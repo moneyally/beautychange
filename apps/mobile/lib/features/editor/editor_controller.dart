@@ -1,0 +1,429 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/billing/entitlements_notifier.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/features/projects/project.dart';
+import 'package:beautychange/features/projects/project_repository.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+
+/// 에디터를 여는 방법: 새 사진 경로 또는 기존 프로젝트 id.
+@immutable
+class EditorArgs {
+  const new({this.sourcePath, this.projectId});
+
+  final String? sourcePath;
+  final String? projectId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EditorArgs && other.sourcePath == sourcePath && other.projectId == projectId;
+
+  @override
+  int get hashCode => Object.hash(sourcePath, projectId);
+}
+
+/// 지금 열어 둔 도구와 아직 적용하지 않은 값.
+@immutable
+class ToolDraft {
+  const new({required this.tool, required this.params, required this.openedAt});
+
+  final ToolDef tool;
+  final Map<String, Object?> params;
+  final DateTime openedAt;
+
+  ToolDraft withParam(String name, Object? value) =>
+      ToolDraft(tool: tool, params: {...params, name: value}, openedAt: openedAt);
+}
+
+enum EditorStatus { empty, loading, ready, failed }
+
+enum SaveStatus { idle, saving, done }
+
+@immutable
+class EditorState {
+  new({
+    this.status = EditorStatus.loading,
+    this.project,
+    EditStack? stack,
+    this.category = ToolCategory.beauty,
+    this.draft,
+    this.comparing = false,
+    this.preview,
+    this.engineAvailable = true,
+    this.save = SaveStatus.idle,
+    this.error,
+  }) : stack = stack ?? EditStack.empty;
+
+  final EditorStatus status;
+  final Project? project;
+  final EditStack stack;
+  final ToolCategory category;
+  final ToolDraft? draft;
+  final bool comparing;
+  final RenderPreview? preview;
+
+  /// false 면 엔진 없이 원본만 보여준다 (기기 미지원 등).
+  final bool engineAvailable;
+  final SaveStatus save;
+  final EngineErrorCode? error;
+
+  EditorState copyWith({
+    EditorStatus? status,
+    Project? project,
+    EditStack? stack,
+    ToolCategory? category,
+    ToolDraft? Function()? draft,
+    bool? comparing,
+    RenderPreview? Function()? preview,
+    bool? engineAvailable,
+    SaveStatus? save,
+    EngineErrorCode? Function()? error,
+  }) => EditorState(
+    status: status ?? this.status,
+    project: project ?? this.project,
+    stack: stack ?? this.stack,
+    category: category ?? this.category,
+    draft: draft != null ? draft() : this.draft,
+    comparing: comparing ?? this.comparing,
+    preview: preview != null ? preview() : this.preview,
+    engineAvailable: engineAvailable ?? this.engineAvailable,
+    save: save ?? this.save,
+    error: error != null ? error() : this.error,
+  );
+}
+
+/// 저장 시도 결과. 화면은 이것만 보고 페이월·완료 시트·오류를 띄운다.
+sealed class SaveOutcome {
+  const new();
+}
+
+class SaveDone extends SaveOutcome {
+  const new(this.result, {required this.inLibrary});
+  final ExportResult result;
+
+  /// false 면 보관함에 넣지 못했다 (권한 없음·저장 실패). 결과 파일은 앱 안에 있다.
+  final bool inLibrary;
+}
+
+class SaveAlreadySaved extends SaveOutcome {
+  const new();
+}
+
+class SaveNeedsPro extends SaveOutcome {
+  const new(this.lockedTools);
+  final Set<String> lockedTools;
+}
+
+class SaveFailed extends SaveOutcome {
+  const new(this.code);
+  final EngineErrorCode code;
+}
+
+/// 에디터가 지금 다룰 수 있는 도구인지. 붓·영역·곡선·글자 같은 전용 입력 UI 가 필요한 도구와
+/// 서버가 필요한 AI 도구는 해당 화면이 붙을 때까지 목록에 넣지 않는다 (누를 수 없는 버튼을 만들지 않는다).
+bool editorSupports(ToolDef tool) {
+  if (tool.isCloud || tool.macro || tool.release == ReleaseScope.later) return false;
+  for (final p in tool.params) {
+    switch (p.type) {
+      case ParamType.int:
+      case ParamType.bool:
+      case ParamType.enumeration:
+      case ParamType.angle:
+        continue;
+      case ParamType.asset:
+        if (p.assetKind == 'filter') continue;
+        return false;
+      case ParamType.color:
+      case ParamType.strokes:
+      case ParamType.rect:
+      case ParamType.text:
+      case ParamType.curve:
+      case ParamType.hsl8:
+        return false;
+    }
+  }
+  return true;
+}
+
+class EditorController extends Notifier<EditorState> {
+  new(this.args);
+
+  final EditorArgs args;
+  int? _previewTexture;
+  final _random = Random();
+
+  RenderEngine get _engine => ref.read(renderEngineProvider);
+  Analytics get _analytics => ref.read(analyticsProvider);
+  ToolRegistry get _registry => ref.read(toolRegistryProvider);
+
+  @override
+  EditorState build() {
+    // onDispose 안에서는 ref 를 쓸 수 없어서 엔진을 미리 잡아 둔다.
+    final engine = _engine;
+    ref.onDispose(() {
+      final id = _previewTexture;
+      if (id != null) unawaited(engine.closePreview(id).catchError((Object _) {}));
+    });
+    if (args.sourcePath == null && args.projectId == null) {
+      return EditorState(status: EditorStatus.empty);
+    }
+    unawaited(_load());
+    return EditorState();
+  }
+
+  String _newId() =>
+      '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
+      '${_random.nextInt(1 << 32).toRadixString(36)}';
+
+  Future<void> _load() async {
+    try {
+      final repo = ref.read(projectRepositoryProvider);
+      Project? project;
+      if (args.projectId != null) project = await repo.find(args.projectId!);
+      if (project == null) {
+        final src = args.sourcePath;
+        if (src == null) {
+          state = state.copyWith(status: EditorStatus.failed, error: () => EngineErrorCode.decode);
+          return;
+        }
+        final id = _newId();
+        final dirs = await ref.read(appDirsProvider.future);
+        final now = DateTime.now();
+        project = Project(
+          id: id,
+          sourcePath: await dirs.adoptSource(src, id: id),
+          stack: EditStack.empty,
+          createdAt: now,
+          updatedAt: now,
+        );
+      }
+      state = state.copyWith(status: EditorStatus.ready, project: project, stack: project.stack);
+      await _openPreview(project.sourcePath);
+    } on Object {
+      state = state.copyWith(status: EditorStatus.failed, error: () => EngineErrorCode.decode);
+    }
+  }
+
+  Future<void> _openPreview(String path) async {
+    try {
+      final preview = await _engine.openPreview(path);
+      _previewTexture = preview.textureId;
+      state = state.copyWith(preview: () => preview, engineAvailable: true);
+      await _pushPreview();
+    } on EngineException catch (e) {
+      state = state.copyWith(
+        engineAvailable: false,
+        error: () => e.code == EngineErrorCode.unsupported ? null : e.code,
+      );
+    }
+  }
+
+  PolicyContext get _policy => ref.read(policyContextProvider);
+
+  /// 화면에 보이는 계획: 적용한 스택 + 열어 둔 도구 값.
+  RenderPlan get previewPlan => RenderPlan.build(
+    state.draft == null ? state.stack : state.stack.apply(_draftOp(state.draft!)),
+    registry: _registry,
+    policy: _policy,
+    sourceId: state.project?.id,
+  );
+
+  RenderPlan get committedPlan => RenderPlan.build(
+    state.stack,
+    registry: _registry,
+    policy: _policy,
+    sourceId: state.project?.id,
+  );
+
+  EditOp _draftOp(ToolDraft d) =>
+      EditOp(id: 'draft', type: d.tool.id, params: d.params, createdAt: d.openedAt);
+
+  Future<void> _pushPreview() async {
+    final id = state.preview?.textureId;
+    if (id == null) return;
+    final plan = state.comparing
+        ? RenderPlan.build(EditStack.empty, registry: _registry, sourceId: state.project?.id)
+        : previewPlan;
+    await _engine.updatePreview(id, plan).catchError((Object _) {});
+  }
+
+  /// 도구 목록: 카테고리 · 출시 범위 · 연령 정책 · 지원 여부로 거른다.
+  List<ToolDef> toolsIn(ToolCategory category) {
+    final gate = ref.read(paywallGateProvider);
+    final e = ref.read(entitlementsProvider);
+    return [
+      for (final t in _registry.byCategory(category))
+        if (editorSupports(t) && gate.toolAccess(t, e, policy: _policy) is! ToolHidden) t,
+    ];
+  }
+
+  List<ToolCategory> get categories => [
+    for (final c in ToolCategory.values)
+      if (toolsIn(c).isNotEmpty) c,
+  ];
+
+  void selectCategory(ToolCategory c) => state = state.copyWith(category: c);
+
+  /// 이미 적용한 값이 있으면 그 값에서 시작한다.
+  void openTool(ToolDef tool) {
+    final existing = state.stack.active.lastWhere(
+      (op) => op.type == tool.id && op.enabled,
+      orElse: () => EditOp(id: '', type: tool.id, params: tool.defaults, createdAt: DateTime.now()),
+    );
+    state = state.copyWith(
+      draft: () => ToolDraft(
+        tool: tool,
+        params: {...tool.defaults, ...existing.params},
+        openedAt: DateTime.now(),
+      ),
+    );
+    _analytics.toolOpen(tool: tool.id);
+    unawaited(_pushPreview());
+  }
+
+  void setParam(String name, Object? value) {
+    final d = state.draft;
+    if (d == null) return;
+    state = state.copyWith(draft: () => d.withParam(name, value));
+    unawaited(_pushPreview());
+  }
+
+  void cancelTool() {
+    final d = state.draft;
+    if (d == null) return;
+    _analytics.toolCancel(tool: d.tool.id);
+    state = state.copyWith(draft: () => null);
+    unawaited(_pushPreview());
+  }
+
+  Future<void> applyTool() async {
+    final d = state.draft;
+    if (d == null) return;
+    final op = EditOp(id: _newId(), type: d.tool.id, params: d.params, createdAt: DateTime.now());
+    final amount = d.params['amount'];
+    _analytics.toolApply(
+      tool: d.tool.id,
+      amount: amount is int ? amount : 0,
+      durationMs: DateTime.now().difference(d.openedAt).inMilliseconds,
+    );
+    state = state.copyWith(stack: state.stack.apply(op), draft: () => null);
+    await _pushPreview();
+    await _persist();
+  }
+
+  Future<void> undo() async {
+    if (!state.stack.canUndo) return;
+    state = state.copyWith(stack: state.stack.undo(), draft: () => null);
+    await _pushPreview();
+    await _persist();
+  }
+
+  Future<void> redo() async {
+    if (!state.stack.canRedo) return;
+    state = state.copyWith(stack: state.stack.redo(), draft: () => null);
+    await _pushPreview();
+    await _persist();
+  }
+
+  void setComparing({required bool on}) {
+    if (state.comparing == on) return;
+    state = state.copyWith(comparing: on);
+    unawaited(_pushPreview());
+  }
+
+  /// 편집할 때마다 프로젝트를 저장한다. 앱이 꺼져도 이어서 고칠 수 있게.
+  Future<void> _persist() async {
+    final p = state.project;
+    if (p == null) return;
+    final next = p.copyWith(stack: state.stack, updatedAt: DateTime.now());
+    state = state.copyWith(project: next);
+    await ref.read(projectsProvider.notifier).save(next);
+  }
+
+  /// PRO 가 필요한 도구가 계획에 들어 있는지 (미리보기 안내용).
+  bool get hasLockedPro {
+    if (ref.read(entitlementsProvider).isPro) return false;
+    return previewPlan.proToolIds.isNotEmpty || _proFilterIds(previewPlan).isNotEmpty;
+  }
+
+  Set<String> _proFilterIds(RenderPlan plan) => {
+    for (final s in plan.steps)
+      if (s.tool.id == 'filter.lut')
+        if (builtInFilters.where((f) => f.id == s.params['filter']).firstOrNull case final f?)
+          if (f.isPro) f.id,
+  };
+
+  /// [toLibrary] 는 화면이 보관함 저장 권한을 확인한 결과. [album] 은 Android 폴더 이름.
+  Future<SaveOutcome> save({required bool toLibrary, required String album}) async {
+    final p = state.project;
+    if (p == null) return const SaveFailed(EngineErrorCode.decode);
+    if (state.draft != null) await applyTool();
+    final plan = committedPlan;
+    final decision = ref
+        .read(paywallGateProvider)
+        .export(plan, ref.read(entitlementsProvider), proFilterIds: _proFilterIds(plan));
+    if (!decision.allowed) return SaveNeedsPro(decision.lockedProTools);
+    if (p.isSaved(plan.hash)) return const SaveAlreadySaved();
+
+    state = state.copyWith(save: SaveStatus.saving);
+    try {
+      final dirs = await ref.read(appDirsProvider.future);
+      final out = '${(await dirs.exports).path}/${p.id}-${plan.hash.substring(0, 8)}.jpg';
+      final settings = ref.read(appSettingsProvider);
+      final result = await _engine.export(
+        ExportRequest(
+          sourcePath: p.sourcePath,
+          plan: plan,
+          outPath: out,
+          maxLongEdge: decision.maxLongEdge ?? 0,
+          watermark: decision.watermark,
+          keepLocation: settings.keepLocation,
+          retouchedLabel: settings.retouchedLabel,
+        ),
+      );
+      final inLibrary = toLibrary && await _saveToLibrary(result.path, p, album: album);
+      final saved = p.copyWith(exportedHash: result.renderHash, updatedAt: DateTime.now());
+      state = state.copyWith(project: saved, save: SaveStatus.done);
+      await ref.read(projectsProvider.notifier).save(saved);
+      _analytics.exportSuccess(
+        source: EvExportSuccessSource.gallery,
+        toolsUsed: [for (final s in plan.steps) s.tool.id],
+        format: EvFormat.jpeg,
+        hdr: false,
+      );
+      return SaveDone(result, inLibrary: inLibrary);
+    } on EngineException catch (e) {
+      state = state.copyWith(save: SaveStatus.idle);
+      return SaveFailed(e.code);
+    }
+  }
+
+  /// 결과를 보관함에 넣는다. '원본도 함께 저장'이 켜져 있으면 원본은 처음 한 번만 넣는다.
+  Future<bool> _saveToLibrary(String path, Project p, {required String album}) async {
+    final media = ref.read(mediaLibraryProvider);
+    try {
+      await media.save(path, album: album);
+      if (ref.read(appSettingsProvider).saveOriginal && p.exportedHash == null) {
+        await media.save(p.sourcePath, album: album);
+      }
+      return true;
+    } on EngineException {
+      return false;
+    }
+  }
+
+  void resetSaveStatus() => state = state.copyWith(save: SaveStatus.idle);
+}
+
+final NotifierProviderFamily<EditorController, EditorState, EditorArgs> editorControllerProvider =
+    NotifierProvider.autoDispose.family<EditorController, EditorState, EditorArgs>(
+      EditorController.new,
+    );

@@ -1,0 +1,160 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:beautychange/core/state/providers.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 기기에 남기는 사용자 설정 (설계서 4.3·8장·16.2). 계정과 무관하게 기기마다 따로 둔다.
+@immutable
+class AppSettings {
+  const new({
+    this.onboardingDone = false,
+    this.birthYear,
+    this.goal,
+    this.highQualityCapture = false,
+    this.mirrorFront = true,
+    this.saveOriginal = false,
+    this.retouchedLabel = false,
+    this.keepLocation = false,
+    this.favoriteFilters = const [],
+    this.intensities = const {},
+    this.beautyOn = true,
+  });
+
+  factory fromJson(Map<String, Object?> j) {
+    bool b(String k, bool d) => j[k] is bool ? j[k]! as bool : d;
+    return AppSettings(
+      onboardingDone: b('onboardingDone', false),
+      birthYear: j['birthYear'] is int ? j['birthYear']! as int : null,
+      goal: j['goal'] is String ? j['goal']! as String : null,
+      highQualityCapture: b('highQualityCapture', false),
+      mirrorFront: b('mirrorFront', true),
+      saveOriginal: b('saveOriginal', false),
+      retouchedLabel: b('retouchedLabel', false),
+      keepLocation: b('keepLocation', false),
+      favoriteFilters: [
+        for (final v in (j['favoriteFilters'] as List<Object?>? ?? const []))
+          if (v is String) v,
+      ],
+      intensities: {
+        for (final e in (j['intensities'] as Map<String, Object?>? ?? const {}).entries)
+          if (e.value is int) e.key: e.value! as int,
+      },
+      beautyOn: b('beautyOn', true),
+    );
+  }
+
+  final bool onboardingDone;
+
+  /// 태어난 해. 나이대 판단에만 쓰고 서버로 보내지 않는다.
+  final int? birthYear;
+  final String? goal;
+
+  /// false 면 무음 촬영(프리뷰 프레임 저장). 셔터음이 없는 것이 기본이다.
+  final bool highQualityCapture;
+  final bool mirrorFront;
+  final bool saveOriginal;
+  final bool retouchedLabel;
+
+  /// 기본값 false: 저장본에서 위치 메타데이터를 지운다.
+  final bool keepLocation;
+  final List<String> favoriteFilters;
+
+  /// FilterIntensityStore.toJson().
+  final Map<String, int> intensities;
+  final bool beautyOn;
+
+  /// 태어난 해만 알 때는 가장 어린 쪽(생일 전)으로 본다. 보호 기능이 꺼지는 쪽으로 틀리지 않게 한다.
+  AgeBand ageBand(DateTime now) {
+    final y = birthYear;
+    if (y == null) return AgeBand.unknown;
+    final minAge = now.year - y - 1;
+    if (minAge < 14) return AgeBand.under14;
+    if (minAge < 18) return AgeBand.age14to17;
+    return AgeBand.adult;
+  }
+
+  AppSettings copyWith({
+    bool? onboardingDone,
+    int? birthYear,
+    String? goal,
+    bool? highQualityCapture,
+    bool? mirrorFront,
+    bool? saveOriginal,
+    bool? retouchedLabel,
+    bool? keepLocation,
+    List<String>? favoriteFilters,
+    Map<String, int>? intensities,
+    bool? beautyOn,
+  }) => AppSettings(
+    onboardingDone: onboardingDone ?? this.onboardingDone,
+    birthYear: birthYear ?? this.birthYear,
+    goal: goal ?? this.goal,
+    highQualityCapture: highQualityCapture ?? this.highQualityCapture,
+    mirrorFront: mirrorFront ?? this.mirrorFront,
+    saveOriginal: saveOriginal ?? this.saveOriginal,
+    retouchedLabel: retouchedLabel ?? this.retouchedLabel,
+    keepLocation: keepLocation ?? this.keepLocation,
+    favoriteFilters: favoriteFilters ?? this.favoriteFilters,
+    intensities: intensities ?? this.intensities,
+    beautyOn: beautyOn ?? this.beautyOn,
+  );
+
+  Map<String, Object?> toJson() => {
+    'v': 1,
+    'onboardingDone': onboardingDone,
+    'birthYear': birthYear,
+    'goal': goal,
+    'highQualityCapture': highQualityCapture,
+    'mirrorFront': mirrorFront,
+    'saveOriginal': saveOriginal,
+    'retouchedLabel': retouchedLabel,
+    'keepLocation': keepLocation,
+    'favoriteFilters': favoriteFilters,
+    'intensities': intensities,
+    'beautyOn': beautyOn,
+  };
+}
+
+class AppSettingsNotifier extends Notifier<AppSettings> {
+  static const _key = 'app_settings.v1';
+
+  SharedPreferences get _prefs => ref.read(sharedPreferencesProvider);
+
+  @override
+  AppSettings build() {
+    final raw = ref.watch(sharedPreferencesProvider).getString(_key);
+    if (raw == null) return const AppSettings();
+    try {
+      return AppSettings.fromJson(jsonDecode(raw) as Map<String, Object?>);
+    } on FormatException {
+      return const AppSettings();
+    }
+  }
+
+  void update(AppSettings Function(AppSettings s) change) {
+    state = change(state);
+    unawaited(_prefs.setString(_key, jsonEncode(state.toJson())));
+  }
+
+  void completeOnboarding() => update((s) => s.copyWith(onboardingDone: true));
+
+  void toggleFavorite(String filterId) => update((s) {
+    final favs = [...s.favoriteFilters];
+    favs.contains(filterId) ? favs.remove(filterId) : favs.insert(0, filterId);
+    return s.copyWith(favoriteFilters: favs);
+  });
+}
+
+final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettings>(
+  AppSettingsNotifier.new,
+);
+
+/// 지금 사용자의 정책 맥락 (나이대). 얼굴별 안경 정보는 에디터가 덧붙인다.
+final policyContextProvider = Provider<PolicyContext>((ref) {
+  final s = ref.watch(appSettingsProvider);
+  return PolicyContext(ageBand: s.ageBand(DateTime.now()));
+});

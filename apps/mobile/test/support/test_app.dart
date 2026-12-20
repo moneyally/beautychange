@@ -1,0 +1,159 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beauty_engine/testing.dart';
+import 'package:beautychange/app/app.dart';
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/billing/billing_service.dart';
+import 'package:beautychange/core/billing/entitlements_notifier.dart';
+import 'package:beautychange/core/billing/products.g.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/features/projects/project.dart';
+import 'package:beautychange/features/projects/project_repository.dart';
+import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 테스트는 영어 기기로 돈다. 기대 문구는 ARB 에서 꺼내 쓴다 (문구를 테스트에 복사하지 않는다).
+final AppLocalizations en = lookupAppLocalizations(const Locale('en'));
+
+class RecordingSink implements AnalyticsSink {
+  final List<(String, Map<String, Object>)> events = [];
+
+  @override
+  void track(String event, Map<String, Object> props) => events.add((event, props));
+
+  List<Map<String, Object>> named(String event) => [
+    for (final e in events)
+      if (e.$1 == event) e.$2,
+  ];
+}
+
+class FakeBilling implements BillingService {
+  new({this.purchaseResult});
+
+  final PurchaseOutcome? purchaseResult;
+  final List<String> purchased = [];
+  int restores = 0;
+
+  @override
+  Future<Entitlements> current() async => Entitlements.free;
+
+  @override
+  Future<List<StoreOffer>> offers() async => [
+    for (final p in builtInProducts)
+      if (p.entitlement == entitlementPro && p.remoteFlag == null)
+        StoreOffer(
+          product: p,
+          priceString: switch (p.period) {
+            'P1W' => r'$2.99',
+            'P1M' => r'$6.99',
+            _ => r'$29.99',
+          },
+        ),
+  ];
+
+  @override
+  Future<PurchaseOutcome> purchase(StoreOffer offer) async {
+    purchased.add(offer.product.id);
+    return purchaseResult ?? const Purchased(Entitlements(isPro: true));
+  }
+
+  @override
+  Future<Entitlements> restore() async {
+    restores++;
+    return Entitlements.free;
+  }
+}
+
+/// 파일을 쓰지 않는 앱 폴더. 위젯 테스트의 가짜 시계 안에서는 실제 파일 입출력이 끝나지 않는다.
+class FakeAppDirs extends AppDirs {
+  new() : super(Directory('/fake'));
+
+  @override
+  Future<Directory> get exports async => Directory('/fake/exports');
+
+  @override
+  Future<String> adoptSource(String path, {required String id}) async => path;
+}
+
+/// 가짜 엔진·저장소를 끼운 앱 한 벌.
+class TestApp {
+  new({
+    this._settings = const AppSettings(onboardingDone: true, birthYear: 1998),
+    FakePermissionGateway? permissions,
+    FakeCameraEngine? camera,
+    FakeRenderEngine? render,
+    FakeMediaLibrary? media,
+    FakeBilling? billing,
+    List<Project> projects = const [],
+  }) : permissions =
+           permissions ??
+           FakePermissionGateway(
+             states: {
+               PermissionKind.camera: PermissionState.granted,
+               PermissionKind.photosAdd: PermissionState.notRequired,
+             },
+           ),
+       camera = camera ?? FakeCameraEngine(),
+       render = render ?? FakeRenderEngine(),
+       media = media ?? FakeMediaLibrary(),
+       billing = billing ?? FakeBilling(),
+       repo = InMemoryProjectRepository() {
+    projects.forEach(_seed);
+  }
+
+  void _seed(Project p) => unawaited(repo.save(p));
+
+  final AppSettings _settings;
+  final FakePermissionGateway permissions;
+  final FakeCameraEngine camera;
+  final FakeRenderEngine render;
+  final FakeMediaLibrary media;
+  final FakeBilling billing;
+  final InMemoryProjectRepository repo;
+  final RecordingSink analytics = RecordingSink();
+  late final ProviderContainer container;
+
+  GoRouter get router => container.read(routerProvider);
+
+  Future<void> pump(WidgetTester tester, {String? location}) async {
+    SharedPreferences.setMockInitialValues({'app_settings.v1': _encode(_settings)});
+    final prefs = await SharedPreferences.getInstance();
+    container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        permissionGatewayProvider.overrideWithValue(permissions),
+        cameraEngineProvider.overrideWithValue(camera),
+        renderEngineProvider.overrideWithValue(render),
+        mediaLibraryProvider.overrideWithValue(media),
+        billingServiceProvider.overrideWithValue(billing),
+        projectRepositoryProvider.overrideWithValue(repo),
+        appDirsProvider.overrideWith((ref) async => FakeAppDirs()),
+        analyticsSinkProvider.overrideWithValue(analytics),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.binding.setSurfaceSize(const Size(400, 860));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const BeautychangeApp()),
+    );
+    await tester.pumpAndSettle();
+    if (location != null) {
+      unawaited(router.push(location));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  static String _encode(AppSettings s) => jsonEncode(s.toJson());
+}

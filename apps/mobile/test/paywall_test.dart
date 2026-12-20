@@ -1,0 +1,50 @@
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/billing/entitlements_notifier.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/test_app.dart';
+
+void main() {
+  testWidgets('연간 체험을 기본으로 고르고 끝나는 날과 금액을 버튼 위에 적는다', (tester) async {
+    final app = TestApp();
+    await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+    expect(find.text(en.paywallYearly), findsOneWidget);
+    expect(find.text(en.paywallMonthly), findsOneWidget);
+    expect(find.text(en.paywallLifetime), findsNothing, reason: '평생 상품은 원격 설정으로만 연다');
+    expect(find.textContaining(r'$29.99'), findsWidgets);
+    expect(find.text(en.paywallStartTrial), findsOneWidget);
+  });
+
+  testWidgets('결제하면 PRO 가 켜지고 체험 시작을 기록한다', (tester) async {
+    final app = TestApp();
+    await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+    await tester.tap(find.text(en.paywallStartTrial));
+    await tester.pumpAndSettle();
+    expect(app.billing.purchased, ['pro_yearly']);
+    expect(app.container.read(entitlementsProvider).isPro, isTrue);
+    expect(app.analytics.named('trial_start').single['product'], 'pro_yearly');
+    expect(find.text(en.paywallTitle), findsNothing);
+  });
+
+  testWidgets('월간을 고르면 구독 버튼이 된다', (tester) async {
+    final app = TestApp();
+    await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+    await tester.tap(find.text(en.paywallMonthly));
+    await tester.pumpAndSettle();
+    expect(find.text(en.paywallSubscribe), findsOneWidget);
+    await tester.tap(find.text(en.paywallSubscribe));
+    await tester.pumpAndSettle();
+    expect(app.billing.purchased, ['pro_monthly']);
+    expect(app.analytics.named('purchase').single['product'], 'pro_monthly');
+  });
+
+  testWidgets('복원할 구매가 없으면 그렇게 알린다', (tester) async {
+    final app = TestApp();
+    await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+    await tester.tap(find.text(en.paywallRestore));
+    await tester.pumpAndSettle();
+    expect(app.billing.restores, 1);
+    expect(find.text(en.paywallRestoreNone), findsOneWidget);
+  });
+}

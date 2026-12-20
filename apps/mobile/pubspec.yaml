@@ -20,9 +20,11 @@ dependencies:
   image_picker: ^1.2.4
   intl: ^0.20.2
   material_ui: ^1.14.0
+  package_info_plus: ^10.2.2
   path_provider: ^2.1.7
   purchases_flutter: ^12.5.0
   shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

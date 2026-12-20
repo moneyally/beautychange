@@ -1,0 +1,636 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/billing/entitlements_notifier.dart';
+import 'package:beautychange/core/design/theme.dart';
+import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/core/permissions/permission_flow.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/photo_source.dart';
+import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 사진 편집 화면 (설계서 5장·7장).
+///
+/// 위: 미리보기 (길게 누르면 원본). 아래: 카테고리 → 도구 → 값 조절 → 적용/취소.
+/// 적용할 때마다 프로젝트에 자동 저장하고, '저장하기'는 사진 파일을 내보낸다.
+class EditorPage extends ConsumerWidget {
+  const new({super.key, this.sourcePath, this.projectId});
+
+  final String? sourcePath;
+  final String? projectId;
+
+  EditorArgs get _args => EditorArgs(sourcePath: sourcePath, projectId: projectId);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final provider = editorControllerProvider(_args);
+    final s = ref.watch(provider);
+    final c = ref.read(provider.notifier);
+
+    if (s.status == EditorStatus.empty) return const _PickPhoto();
+
+    return PopScope(
+      canPop: s.draft == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) c.cancelTool();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: l.commonClose,
+            icon: const Icon(Icons.close),
+            onPressed: () => context.pop(),
+          ),
+          actions: [
+            IconButton(
+              tooltip: l.editorUndo,
+              onPressed: s.stack.canUndo && s.draft == null ? () => unawaited(c.undo()) : null,
+              icon: const Icon(Icons.undo),
+            ),
+            IconButton(
+              tooltip: l.editorRedo,
+              onPressed: s.stack.canRedo && s.draft == null ? () => unawaited(c.redo()) : null,
+              icon: const Icon(Icons.redo),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: BcSpace.sm),
+              child: TextButton(
+                onPressed: s.status == EditorStatus.ready && s.save != SaveStatus.saving
+                    ? () => unawaited(_save(context, ref))
+                    : null,
+                child: Text(s.save == SaveStatus.saving ? l.exportSaving : l.commonSave),
+              ),
+            ),
+          ],
+        ),
+        body: switch (s.status) {
+          EditorStatus.loading => const Center(child: CircularProgressIndicator()),
+          EditorStatus.failed => _Failed(error: s.error),
+          EditorStatus.ready || EditorStatus.empty => Column(
+            children: [
+              Expanded(
+                child: _PreviewArea(state: s, controller: c),
+              ),
+              _Notices(state: s, controller: c),
+              if (s.draft != null)
+                _ToolPanel(draft: s.draft!, controller: c)
+              else
+                _ToolPicker(state: s, controller: c),
+            ],
+          ),
+        },
+      ),
+    );
+  }
+
+  Future<void> _save(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context);
+    final c = ref.read(editorControllerProvider(_args).notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    // iOS 는 보관함 추가 권한이 필요하고, Android 10+ 는 필요 없다(notRequired).
+    final permission = await ensurePermission(context, ref, PermissionKind.photosAdd);
+    if (!context.mounted) return;
+    final outcome = await c.save(toLibrary: permission.usable, album: l.appName);
+    if (!context.mounted) return;
+    switch (outcome) {
+      case SaveNeedsPro():
+        await context.push(Routes.paywallFor(EvTrigger.proToolSave));
+        // 결제했으면 바로 다시 저장한다.
+        if (context.mounted && ref.read(entitlementsProvider).isPro) {
+          await _save(context, ref);
+        }
+      case SaveAlreadySaved():
+        messenger.showSnackBar(SnackBar(content: Text(l.exportAlreadySaved)));
+      case SaveFailed(:final code):
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(switch (code) {
+              EngineErrorCode.unsupported => l.errorEngineUnavailable,
+              EngineErrorCode.gpuLost => l.errorGpu,
+              EngineErrorCode.decode => l.errorDecode,
+              _ => l.commonErrorGeneric,
+            }),
+          ),
+        );
+      case SaveDone(inLibrary: false):
+        // 결과는 앱 안(프로젝트)에 있다. 영구 거부면 ensurePermission 이 같은 안내를 이미 띄웠다.
+        c.resetSaveStatus();
+        if (permission != PermissionState.permanentlyDenied) {
+          messenger.showSnackBar(SnackBar(content: Text(l.permPhotosAddDeniedBody)));
+        }
+      case SaveDone():
+        unawaited(HapticFeedback.mediumImpact());
+        final next = await showBcSheet(
+          context,
+          title: l.exportDoneTitle,
+          primary: l.exportContinue,
+          secondary: l.exportNewPhoto,
+        );
+        c.resetSaveStatus();
+        if (next == false && context.mounted) {
+          final path = await pickPhotoFromSystem();
+          if (path != null && context.mounted) {
+            context.pushReplacement(Routes.editorWith(source: path));
+          }
+        }
+    }
+  }
+}
+
+class _PickPhoto extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: l.commonClose,
+          icon: const Icon(Icons.close),
+          onPressed: () => context.pop(),
+        ),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(BcSpace.xxxl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l.editorPickPhoto,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: BcSpace.xxl),
+              FilledButton(
+                onPressed: () async {
+                  final path = await pickPhotoFromSystem();
+                  if (path != null && context.mounted) {
+                    context.pushReplacement(Routes.editorWith(source: path));
+                  }
+                },
+                child: Text(l.onboardingPickButton),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Failed extends StatelessWidget {
+  const new({required this.error});
+
+  final EngineErrorCode? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(BcSpace.xxxl),
+        child: Text(
+          error == EngineErrorCode.decode ? l.errorDecode : l.commonErrorGeneric,
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+}
+
+class _PreviewArea extends StatelessWidget {
+  const new({required this.state, required this.controller});
+
+  final EditorState state;
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final preview = state.preview;
+    final project = state.project;
+    final Widget image;
+    if (preview != null) {
+      image = AspectRatio(
+        aspectRatio: preview.height == 0 ? 1 : preview.width / preview.height,
+        child: Texture(textureId: preview.textureId),
+      );
+    } else if (project != null) {
+      image = Image.file(
+        File(project.sourcePath),
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => Text(l.errorDecode),
+      );
+    } else {
+      image = const SizedBox.shrink();
+    }
+    return Semantics(
+      label: l.editorCompare,
+      hint: l.onboardingCompareHint,
+      child: GestureDetector(
+        onLongPressStart: (_) => controller.setComparing(on: true),
+        onLongPressEnd: (_) => controller.setComparing(on: false),
+        onLongPressCancel: () => controller.setComparing(on: false),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: Padding(padding: const EdgeInsets.all(BcSpace.lg), child: image),
+            ),
+            if (state.comparing)
+              Positioned(
+                top: BcSpace.lg,
+                left: 0,
+                right: 0,
+                child: Center(child: _Pill(text: l.captureReviewCompare)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const new({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.surfaceRaised,
+        borderRadius: BorderRadius.circular(BcRadius.pill),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: BcSpace.md, vertical: BcSpace.xs),
+        child: Text(text, style: Theme.of(context).textTheme.labelMedium),
+      ),
+    );
+  }
+}
+
+/// 미리보기 아래 한 줄 안내. 우선순위대로 하나만 보여준다.
+class _Notices extends ConsumerWidget {
+  const new({required this.state, required this.controller});
+
+  final EditorState state;
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    ref.watch(entitlementsProvider);
+    final policy = ref.watch(policyContextProvider);
+    final draft = state.draft;
+    final text = switch (()) {
+      _ when !state.engineAvailable => l.errorEngineUnavailable,
+      _ when controller.hasLockedPro => l.editorProPreview,
+      _ when policy.isUnder14 && draft?.tool.category == ToolCategory.reshape => l.editorMinorCap,
+      _ when draft == null && state.stack.active.isEmpty => l.onboardingFirstEditHint,
+      _ => null,
+    };
+    if (text == null) return const SizedBox(height: BcSpace.sm);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(BcSpace.lg, 0, BcSpace.lg, BcSpace.sm),
+      child: Text(text, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+    );
+  }
+}
+
+class _ToolPicker extends StatelessWidget {
+  const new({required this.state, required this.controller});
+
+  final EditorState state;
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final categories = controller.categories;
+    final category = categories.contains(state.category) ? state.category : categories.first;
+    final tools = controller.toolsIn(category);
+    final applied = {
+      for (final op in state.stack.active)
+        if (op.enabled) op.type,
+    };
+    return SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 96,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+              itemCount: tools.length,
+              separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+              itemBuilder: (context, i) => _ToolButton(
+                tool: tools[i],
+                applied: applied.contains(tools[i].id),
+                onTap: () => controller.openTool(tools[i]),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: BcSize.touchTarget,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+              children: [
+                for (final c in categories)
+                  Padding(
+                    padding: const EdgeInsets.only(right: BcSpace.sm),
+                    child: ChoiceChip(
+                      label: Text(toolCategoryLabel(l, c)),
+                      selected: c == category,
+                      showCheckmark: false,
+                      onSelected: (_) => controller.selectCategory(c),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: BcSpace.sm),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToolButton extends StatelessWidget {
+  const new({required this.tool, required this.applied, required this.onTap});
+
+  final ToolDef tool;
+  final bool applied;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final theme = Theme.of(context);
+    final pro = tool.tier == ToolTier.pro;
+    return Semantics(
+      button: true,
+      label: [toolLabel(l, tool.id), if (pro) 'PRO'].join(', '),
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(BcRadius.md),
+        child: SizedBox(
+          width: 72,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: BcSize.touchTarget,
+                    height: BcSize.touchTarget,
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: applied ? p.accent : p.border),
+                    ),
+                    child: Icon(_icon(tool.category), size: BcSize.toolIcon),
+                  ),
+                  if (pro)
+                    Positioned(
+                      right: -BcSpace.xs,
+                      top: -BcSpace.xxs,
+                      child: Text(
+                        'PRO',
+                        style: theme.textTheme.bodySmall?.copyWith(color: p.accentText),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: BcSpace.xs),
+              Text(
+                toolLabel(l, tool.id),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static IconData _icon(ToolCategory c) => switch (c) {
+    ToolCategory.beauty => Icons.face_retouching_natural,
+    ToolCategory.reshape => Icons.face_outlined,
+    ToolCategory.body => Icons.accessibility_new,
+    ToolCategory.makeup => Icons.brush_outlined,
+    ToolCategory.filter => Icons.filter_vintage_outlined,
+    ToolCategory.adjust => Icons.tune,
+    ToolCategory.edit => Icons.crop_rotate,
+    ToolCategory.ai => Icons.auto_awesome,
+  };
+}
+
+/// 열어 둔 도구의 값 조절. 값 종류마다 알맞은 컨트롤을 쓴다.
+class _ToolPanel extends StatelessWidget {
+  const new({required this.draft, required this.controller});
+
+  final ToolDraft draft;
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (final p in draft.tool.params)
+                      _ParamControl(param: p, draft: draft, c: controller),
+                  ],
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: l.commonCancel,
+                  onPressed: controller.cancelTool,
+                  icon: const Icon(Icons.close),
+                ),
+                Expanded(
+                  child: Text(
+                    toolLabel(l, draft.tool.id),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: l.editorApplyTool,
+                  onPressed: () => unawaited(controller.applyTool()),
+                  icon: const Icon(Icons.check),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ParamControl extends StatelessWidget {
+  const new({required this.param, required this.draft, required this.c});
+
+  final ParamDef param;
+  final ToolDraft draft;
+  final EditorController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final label = paramLabel(l, param.name);
+    final value = param.normalize(draft.params[param.name]);
+    switch (param.type) {
+      case ParamType.int:
+      case ParamType.angle:
+        final lo = (param.type == ParamType.angle ? 0 : param.min ?? 0).toDouble();
+        final hi = (param.type == ParamType.angle ? 359 : param.max ?? 100).toDouble();
+        final v = ((value as int?) ?? 0).toDouble().clamp(lo, hi);
+        return Row(
+          children: [
+            SizedBox(width: 88, child: Text(label, style: theme.textTheme.labelMedium)),
+            Expanded(
+              child: GestureDetector(
+                // 두 번 누르면 기본값으로 (카메라 강도 슬라이더와 같은 동작).
+                onDoubleTap: () => c.setParam(param.name, param.defaultValue),
+                child: Slider(
+                  value: v,
+                  min: lo,
+                  max: hi,
+                  semanticFormatterCallback: (x) => '$label ${x.round()}',
+                  onChanged: (x) => c.setParam(param.name, x.round()),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 40,
+              child: Text(
+                '${v.round()}',
+                textAlign: TextAlign.end,
+                style: theme.textTheme.labelMedium,
+              ),
+            ),
+          ],
+        );
+      case ParamType.bool:
+        return SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(label),
+          value: (value as bool?) ?? false,
+          onChanged: (x) => c.setParam(param.name, x),
+        );
+      case ParamType.enumeration:
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: BcSpace.xs),
+          child: Row(
+            children: [
+              SizedBox(width: 88, child: Text(label, style: theme.textTheme.labelMedium)),
+              Expanded(
+                child: Wrap(
+                  spacing: BcSpace.sm,
+                  runSpacing: BcSpace.xs,
+                  children: [
+                    for (final option in param.values)
+                      ChoiceChip(
+                        label: Text(paramValueLabel(l, option)),
+                        selected: option == value,
+                        showCheckmark: false,
+                        onSelected: (_) => c.setParam(param.name, option),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      case ParamType.asset when param.assetKind == 'filter':
+        return _FilterStrip(
+          selected: value as String?,
+          onSelect: (id) => c.setParam(param.name, id),
+        );
+      case ParamType.asset:
+      case ParamType.color:
+      case ParamType.strokes:
+      case ParamType.rect:
+      case ParamType.text:
+      case ParamType.curve:
+      case ParamType.hsl8:
+        // editorSupports 가 이런 도구를 목록에서 뺀다.
+        return const SizedBox.shrink();
+    }
+  }
+}
+
+class _FilterStrip extends StatelessWidget {
+  const new({required this.selected, required this.onSelect});
+
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final order = FilterOrder.build(filters: builtInFilters, categories: builtInFilterCategories);
+    return SizedBox(
+      height: BcSize.touchTarget,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final slot in order.slots)
+            Padding(
+              padding: const EdgeInsets.only(right: BcSpace.sm),
+              child: ChoiceChip(
+                label: Text(
+                  [filterLabel(l, slot.id), if (slot.filter?.isPro ?? false) 'PRO'].join(' · '),
+                ),
+                selected: slot.id == selected,
+                showCheckmark: false,
+                onSelected: (_) => onSelect(slot.id),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

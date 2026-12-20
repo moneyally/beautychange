@@ -1,0 +1,122 @@
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/projects/project.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/test_app.dart';
+
+Project _project() {
+  final t = DateTime(2026, 12, 20);
+  return Project(
+    id: 'p1',
+    sourcePath: '/fake/p1.jpg',
+    stack: EditStack.empty,
+    createdAt: t,
+    updatedAt: t,
+  );
+}
+
+const _args = EditorArgs(projectId: 'p1');
+
+void main() {
+  test('에디터 목록에는 전용 입력이나 서버가 필요한 도구가 없다', () {
+    final tools = ToolRegistry.builtIn.all.where(editorSupports).toList();
+    expect(tools, isNotEmpty);
+    expect(tools.any((t) => t.isCloud), isFalse);
+    expect(tools.any((t) => t.params.any((p) => p.type == ParamType.strokes)), isFalse);
+    expect(tools.any((t) => t.id == 'filter.lut'), isTrue);
+  });
+
+  testWidgets('도구를 적용하면 스택에 쌓이고 프로젝트에 자동 저장된다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+
+    await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
+    await tester.pumpAndSettle();
+    expect(find.text(paramLabelOf('texture')), findsOneWidget);
+    await tester.tap(find.byTooltip(en.editorApplyTool));
+    await tester.pumpAndSettle();
+
+    final s = app.container.read(editorControllerProvider(_args));
+    expect(s.stack.active.single.type, 'skin.smooth');
+    expect((await app.repo.find('p1'))!.stack.active, hasLength(1));
+    expect(app.render.previews.last.steps.single.tool.id, 'skin.smooth');
+    expect(app.analytics.named('tool_apply').single['tool'], 'skin.smooth');
+  });
+
+  testWidgets('저장하면 내보내고 보관함에 넣는다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+    await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(en.editorApplyTool));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(en.commonSave));
+    await tester.pumpAndSettle();
+
+    expect(app.render.exports, hasLength(1));
+    final req = app.render.exports.single;
+    expect(req.keepLocation, isFalse, reason: '위치 정보는 기본으로 지운다');
+    expect(req.watermark, isTrue, reason: '무료 저장은 워터마크');
+    expect(req.maxLongEdge, 2048);
+    expect(app.media.saved, [req.outPath]);
+    expect(find.text(en.exportDoneTitle), findsOneWidget);
+    expect((await app.repo.find('p1'))!.exportedHash, req.plan.hash);
+  });
+
+  testWidgets('같은 결과를 다시 저장하면 이미 저장했다고 알린다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+    await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(en.editorApplyTool));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.commonSave));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.exportContinue));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(en.commonSave));
+    await tester.pumpAndSettle();
+    expect(find.text(en.exportAlreadySaved), findsOneWidget);
+    expect(app.render.exports, hasLength(1));
+  });
+
+  testWidgets('PRO 도구가 들어 있으면 저장할 때 페이월을 연다', (tester) async {
+    final pro = ToolRegistry.builtIn.all.firstWhere(
+      (t) => t.tier == ToolTier.pro && editorSupports(t),
+    );
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+    final c = app.container.read(editorControllerProvider(_args).notifier)..openTool(pro);
+    await c.applyTool();
+    await tester.pumpAndSettle();
+    expect(find.text(en.editorProPreview), findsOneWidget);
+
+    await tester.tap(find.text(en.commonSave));
+    await tester.pumpAndSettle();
+    expect(find.text(en.paywallTitle), findsOneWidget);
+    expect(app.analytics.named('paywall_view').single['trigger'], 'pro_tool_save');
+    expect(app.render.exports, isEmpty);
+  });
+
+  testWidgets('실행 취소하면 마지막 도구가 빠진다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+    await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(en.editorApplyTool));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip(en.editorUndo));
+    await tester.pumpAndSettle();
+    final s = app.container.read(editorControllerProvider(_args));
+    expect(s.stack.active, isEmpty);
+    expect(s.stack.canRedo, isTrue);
+  });
+}
+
+String paramLabelOf(String name) => paramLabel(en, name);

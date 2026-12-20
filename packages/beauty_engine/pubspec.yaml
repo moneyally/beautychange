@@ -1,0 +1,29 @@
+name: beauty_engine
+description: 뷰티체인지 카메라·렌더 엔진 플러그인. Pigeon 계약 + Android(Kotlin)·iOS(Swift) 구현.
+publish_to: none
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.14.3
+  flutter: ">=3.50.0"
+
+dependencies:
+  edit_core: any
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  pigeon: ^31.1.0
+  very_good_analysis: ^11.1.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.beautychange.engine
+        pluginClass: BeautyEnginePlugin
+      ios:
+        pluginClass: BeautyEnginePlugin

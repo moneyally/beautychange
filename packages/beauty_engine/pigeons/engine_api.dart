@@ -1,0 +1,287 @@
+// 엔진 계약의 원본 (설계서 12.3). 이 파일을 고친 뒤:
+//   cd packages/beauty_engine && dart run pigeon --input pigeons/engine_api.dart
+// 생성물은 손으로 고치지 않는다: lib/src/gen/engine_api.g.dart,
+//   android/src/main/kotlin/com/beautychange/engine/gen/EngineApi.g.kt,
+//   ios/beauty_engine/Sources/beauty_engine/gen/EngineApi.g.swift
+//
+// 규칙: 픽셀은 채널로 넘기지 않는다. 텍스처 id·파일 경로·JSON 렌더 계획만 오간다.
+import 'package:pigeon/pigeon.dart';
+
+@ConfigurePigeon(
+  PigeonOptions(
+    dartOut: 'lib/src/gen/engine_api.g.dart',
+    dartOptions: DartOptions(),
+    kotlinOut: 'android/src/main/kotlin/com/beautychange/engine/gen/EngineApi.g.kt',
+    kotlinOptions: KotlinOptions(package: 'com.beautychange.engine.gen'),
+    swiftOut: 'ios/beauty_engine/Sources/beauty_engine/gen/EngineApi.g.swift',
+    swiftOptions: SwiftOptions(),
+    dartPackageName: 'beauty_engine',
+  ),
+)
+// ───────────────────────── 권한 ─────────────────────────
+
+/// ssot/permissions.yaml 의 kinds 와 같은 순서·이름 (bc_tool check 가 비교한다).
+enum PermissionKindMsg { camera, microphone, photosFull, photosAdd, notifications, tracking }
+
+enum PermissionStateMsg {
+  granted,
+
+  /// iOS 사진 '선택한 사진만'.
+  limited,
+
+  /// 아직 묻지 않았거나 한 번 거부. 다시 물을 수 있다.
+  denied,
+
+  /// 다시 물어도 시스템 창이 뜨지 않는다. 설정 이동 안내를 띄운다.
+  permanentlyDenied,
+
+  /// 기기 관리·자녀 보호로 막힘. 안내만 한다.
+  restricted,
+
+  /// 이 OS 버전에서는 권한이 필요 없다 (예: Android 10+ 저장).
+  notRequired,
+}
+
+@HostApi()
+abstract class PermissionHostApi {
+  /// iOS 알림 설정은 비동기로만 읽을 수 있어 status 도 async 다.
+  @async
+  PermissionStateMsg status(PermissionKindMsg kind);
+
+  @async
+  PermissionStateMsg request(PermissionKindMsg kind);
+
+  /// 앱 설정 화면을 연다. 열었으면 true.
+  bool openAppSettings();
+}
+
+// ───────────────────────── 카메라 ─────────────────────────
+
+enum LensMsg { front, rear }
+
+enum CaptureModeMsg {
+  /// 프리뷰 프레임을 그대로 저장한다. 셔터음이 없다 (기본값, remote silent_capture_default).
+  silentFrame,
+
+  /// 플랫폼 사진 촬영 파이프라인. 화질이 가장 높지만 지역 규정상 셔터음이 날 수 있다.
+  platformPhoto,
+}
+
+class CameraConfigMsg {
+  CameraConfigMsg({
+    required this.lens,
+    required this.aspectRatio,
+    required this.mirrorFront,
+    required this.captureMode,
+    required this.targetFps,
+  });
+
+  LensMsg lens;
+
+  /// 가로 ÷ 세로 (3:4 = 0.75, 9:16 = 0.5625, 1:1 = 1).
+  double aspectRatio;
+  bool mirrorFront;
+  CaptureModeMsg captureMode;
+  int targetFps;
+}
+
+class CameraSessionMsg {
+  CameraSessionMsg({
+    required this.textureId,
+    required this.width,
+    required this.height,
+    required this.lens,
+    required this.hasFlash,
+  });
+
+  int textureId;
+  int width;
+  int height;
+  LensMsg lens;
+  bool hasFlash;
+}
+
+/// 스와이프 중에는 두 필터를 split 위치에서 나눠 그린다 (설계서 19.1).
+class FilterBlendMsg {
+  FilterBlendMsg({
+    required this.left,
+    required this.right,
+    required this.split,
+  });
+
+  FilterSlotMsg left;
+  FilterSlotMsg? right;
+
+  /// 0~1, 화면 가로 기준 경계 위치. right 가 null 이면 무시한다.
+  double split;
+}
+
+class FilterSlotMsg {
+  FilterSlotMsg({
+    required this.lutAsset,
+    required this.intensity,
+    required this.skinProtect,
+    required this.effectsJson,
+  });
+
+  /// null 이면 원본.
+  String? lutAsset;
+
+  /// 0~100.
+  int intensity;
+
+  /// 0~100.
+  int skinProtect;
+
+  /// {"grain":20,"sparkle":45,...} 와 sparkle_style·sparkle_source.
+  String effectsJson;
+}
+
+class CaptureResultMsg {
+  CaptureResultMsg({
+    required this.path,
+    required this.width,
+    required this.height,
+    required this.lens,
+    required this.captureMode,
+  });
+
+  /// 앱 전용 폴더의 원본 파일. 갤러리 저장은 내보내기 단계가 한다.
+  String path;
+  int width;
+  int height;
+  LensMsg lens;
+  CaptureModeMsg captureMode;
+}
+
+class FaceBoxMsg {
+  FaceBoxMsg({
+    required this.trackId,
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+    required this.wearsGlasses,
+  });
+
+  int trackId;
+
+  /// 0~1 정규화 좌표 (프리뷰 기준).
+  double left;
+  double top;
+  double right;
+  double bottom;
+  bool wearsGlasses;
+}
+
+sealed class EngineEventMsg {}
+
+class FacesEventMsg extends EngineEventMsg {
+  FacesEventMsg(this.faces);
+  List<FaceBoxMsg> faces;
+}
+
+/// 0 정상 ~ 3 위험. 2 이상이면 앱이 프리뷰 해상도·fps 를 낮춘다 (설계서 15.1).
+class ThermalEventMsg extends EngineEventMsg {
+  ThermalEventMsg(this.level);
+  int level;
+}
+
+/// code: camera_in_use, camera_disconnected, gpu_lost, model_load_failed, unsupported.
+class ErrorEventMsg extends EngineEventMsg {
+  ErrorEventMsg(this.code, this.message);
+  String code;
+  String? message;
+}
+
+@HostApi()
+abstract class CameraHostApi {
+  @async
+  CameraSessionMsg open(CameraConfigMsg config);
+
+  @async
+  CameraSessionMsg switchLens(LensMsg lens);
+
+  void setFilter(FilterBlendMsg blend);
+
+  /// RenderPlan.toEngineJson() 중 카메라 실시간 단계(워프·피부·메이크업·색·효과)만.
+  void setBeautyPlan(String planJson);
+
+  /// null 이면 끈다. id 는 ssot/face_effects.yaml.
+  void setFaceEffect(String? effectId, int glitter);
+
+  @async
+  CaptureResultMsg capture();
+
+  @async
+  void close();
+
+  Stream<EngineEventMsg> events();
+}
+
+// ───────────────────────── 렌더 ─────────────────────────
+
+enum ImageFormatMsg { jpeg, heic, png }
+
+class PreviewMsg {
+  PreviewMsg({required this.textureId, required this.width, required this.height});
+
+  int textureId;
+  int width;
+  int height;
+}
+
+class ExportRequestMsg {
+  ExportRequestMsg({
+    required this.sourcePath,
+    required this.planJson,
+    required this.maxLongEdge,
+    required this.watermark,
+    required this.format,
+    required this.quality,
+    required this.outPath,
+  });
+
+  String sourcePath;
+  String planJson;
+
+  /// 0 이면 원본 크기.
+  int maxLongEdge;
+  bool watermark;
+  ImageFormatMsg format;
+
+  /// 1~100 (jpeg·heic).
+  int quality;
+  String outPath;
+}
+
+class ExportResultMsg {
+  ExportResultMsg({
+    required this.path,
+    required this.width,
+    required this.height,
+    required this.renderHash,
+  });
+
+  String path;
+  int width;
+  int height;
+
+  /// 엔진이 받은 계획의 해시. edit_core RenderPlan.hash 와 같아야 한다.
+  String renderHash;
+}
+
+@HostApi()
+abstract class RenderHostApi {
+  @async
+  PreviewMsg openPreview(String sourcePath, int maxLongEdge);
+
+  @async
+  void updatePreview(int textureId, String planJson);
+
+  @async
+  void closePreview(int textureId);
+
+  @async
+  ExportResultMsg export(ExportRequestMsg request);
+}

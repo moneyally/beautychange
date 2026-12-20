@@ -7,5 +7,7 @@ environment:
   sdk: ^3.14.0
 
 workspace:
+  - apps/mobile
+  - packages/beauty_engine
   - packages/edit_core
   - tool

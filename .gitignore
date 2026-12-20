@@ -35,3 +35,6 @@ google-services.json
 # OS
 .DS_Store
 Thumbs.db
+
+# gen-l10n 출력 (원본은 ARB, flutter pub get·build 가 다시 만든다)
+apps/mobile/lib/l10n/gen/

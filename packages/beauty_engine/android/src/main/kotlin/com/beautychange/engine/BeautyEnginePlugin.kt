@@ -1,0 +1,49 @@
+package com.beautychange.engine
+
+import com.beautychange.engine.gen.CameraHostApi
+import com.beautychange.engine.gen.PermissionHostApi
+import com.beautychange.engine.gen.RenderHostApi
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+
+/**
+ * 엔진 플러그인 진입점. 채널 계약은 pigeons/engine_api.dart 가 원본이다.
+ *
+ * 권한은 실제 구현, 카메라·렌더는 GPU 엔진이 들어올 때까지 [UnsupportedCameraHost] 가
+ * `unsupported` 오류를 돌려준다. 앱은 이 오류를 받으면 errorEngineUnavailable 문구를 보여준다.
+ */
+class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
+    private var permissions: PermissionHost? = null
+
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        val host = PermissionHost(binding.applicationContext)
+        permissions = host
+        PermissionHostApi.setUp(binding.binaryMessenger, host)
+        CameraHostApi.setUp(binding.binaryMessenger, UnsupportedCameraHost())
+        RenderHostApi.setUp(binding.binaryMessenger, UnsupportedRenderHost())
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        PermissionHostApi.setUp(binding.binaryMessenger, null)
+        CameraHostApi.setUp(binding.binaryMessenger, null)
+        RenderHostApi.setUp(binding.binaryMessenger, null)
+        permissions = null
+    }
+
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        permissions?.attach(binding)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() {
+        permissions?.detach()
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        permissions?.attach(binding)
+    }
+
+    override fun onDetachedFromActivity() {
+        permissions?.detach()
+    }
+}

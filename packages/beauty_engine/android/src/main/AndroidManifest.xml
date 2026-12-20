@@ -1,0 +1,2 @@
+<!-- 권한 선언은 앱 manifest 의 bc_tool:permissions 구간이 맡는다 (ssot/permissions.yaml). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

@@ -1,7 +1,18 @@
-include: package:flutter_lints/flutter.yaml
+include: package:very_good_analysis/analysis_options.yaml
+
+formatter:
+  page_width: 100
 
 analyzer:
   exclude:
     - build/**
     - android/**
     - ios/**
+    - lib/**/*.g.dart
+    - lib/l10n/gen/**
+
+linter:
+  rules:
+    lines_longer_than_80_chars: false
+    # 화면 위젯 문서는 ARB @설명과 설계서가 맡는다.
+    public_member_api_docs: false

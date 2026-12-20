@@ -396,6 +396,7 @@ class CameraSessionMsg {
     required this.height,
     required this.lens,
     required this.hasFlash,
+    required this.maxZoom,
   });
 
   int textureId;
@@ -408,8 +409,11 @@ class CameraSessionMsg {
 
   bool hasFlash;
 
+  /// 이 렌즈의 최대 확대 배율 (1 이면 확대 없음). 두 손가락으로 벌릴 때 이 값에서 멈춘다.
+  double maxZoom;
+
   List<Object?> _toList() {
-    return <Object?>[textureId, width, height, lens, hasFlash];
+    return <Object?>[textureId, width, height, lens, hasFlash, maxZoom];
   }
 
   Object encode() {
@@ -424,6 +428,7 @@ class CameraSessionMsg {
       height: result[2]! as int,
       lens: result[3]! as LensMsg,
       hasFlash: result[4]! as bool,
+      maxZoom: result[5]! as double,
     );
   }
 
@@ -440,7 +445,8 @@ class CameraSessionMsg {
         _deepEquals(width, other.width) &&
         _deepEquals(height, other.height) &&
         _deepEquals(lens, other.lens) &&
-        _deepEquals(hasFlash, other.hasFlash);
+        _deepEquals(hasFlash, other.hasFlash) &&
+        _deepEquals(maxZoom, other.maxZoom);
   }
 
   @override
@@ -449,7 +455,7 @@ class CameraSessionMsg {
 
   @override
   String toString() {
-    return 'CameraSessionMsg(textureId: $textureId, width: $width, height: $height, lens: $lens, hasFlash: $hasFlash)';
+    return 'CameraSessionMsg(textureId: $textureId, width: $width, height: $height, lens: $lens, hasFlash: $hasFlash, maxZoom: $maxZoom)';
   }
 }
 
@@ -1378,6 +1384,34 @@ class CameraHostApi {
       effectId,
       glitter,
     ]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  /// 1 ~ maxZoom. 범위 밖이면 엔진이 자른다.
+  Future<void> setZoom(double ratio) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.CameraHostApi.setZoom$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[ratio]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  /// 탭한 곳에 초점·밝기를 맞춘다. x·y 는 프리뷰 기준 0~1.
+  Future<void> setFocusPoint(double x, double y) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.CameraHostApi.setFocusPoint$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[x, y]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }

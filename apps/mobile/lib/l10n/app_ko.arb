@@ -322,6 +322,22 @@
   "@cameraBeautyOff": {
     "description": "실시간 보정 토글 꺼짐"
   },
+  "cameraGridOn": "구도 선 켬",
+  "@cameraGridOn": {
+    "description": "구도 선 토글 켜짐 (3×3)"
+  },
+  "cameraGridOff": "구도 선 끔",
+  "@cameraGridOff": {
+    "description": "구도 선 토글 꺼짐"
+  },
+  "cameraZoomReset": "1배로 돌아가기",
+  "@cameraZoomReset": {
+    "description": "확대를 1배로 되돌리는 버튼 (접근성 라벨)"
+  },
+  "cameraFilterStrip": "필터 고르기",
+  "@cameraFilterStrip": {
+    "description": "셔터 둘레 필터 띠 (접근성 라벨)"
+  },
   "cameraTimer": "타이머",
   "@cameraTimer": {
     "description": "타이머 버튼"

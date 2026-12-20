@@ -547,7 +547,9 @@ data class CameraSessionMsg (
   val width: Long,
   val height: Long,
   val lens: LensMsg,
-  val hasFlash: Boolean
+  val hasFlash: Boolean,
+  /** 이 렌즈의 최대 확대 배율 (1 이면 확대 없음). 두 손가락으로 벌릴 때 이 값에서 멈춘다. */
+  val maxZoom: Double
 )
  {
   companion object {
@@ -557,7 +559,8 @@ data class CameraSessionMsg (
       val height = pigeonVar_list[2] as Long
       val lens = pigeonVar_list[3] as LensMsg
       val hasFlash = pigeonVar_list[4] as Boolean
-      return CameraSessionMsg(textureId, width, height, lens, hasFlash)
+      val maxZoom = pigeonVar_list[5] as Double
+      return CameraSessionMsg(textureId, width, height, lens, hasFlash, maxZoom)
     }
   }
   fun toList(): List<Any?> {
@@ -567,6 +570,7 @@ data class CameraSessionMsg (
       height,
       lens,
       hasFlash,
+      maxZoom,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -577,7 +581,7 @@ data class CameraSessionMsg (
       return true
     }
     val other = other as CameraSessionMsg
-    return EngineApiPigeonUtils.deepEquals(this.textureId, other.textureId) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.lens, other.lens) && EngineApiPigeonUtils.deepEquals(this.hasFlash, other.hasFlash)
+    return EngineApiPigeonUtils.deepEquals(this.textureId, other.textureId) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.lens, other.lens) && EngineApiPigeonUtils.deepEquals(this.hasFlash, other.hasFlash) && EngineApiPigeonUtils.deepEquals(this.maxZoom, other.maxZoom)
   }
 
   override fun hashCode(): Int {
@@ -587,10 +591,11 @@ data class CameraSessionMsg (
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.lens)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.hasFlash)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.maxZoom)
     return result
   }
   override fun toString(): String {
-    return "CameraSessionMsg(textureId=$textureId, width=$width, height=$height, lens=$lens, hasFlash=$hasFlash)"
+    return "CameraSessionMsg(textureId=$textureId, width=$width, height=$height, lens=$lens, hasFlash=$hasFlash, maxZoom=$maxZoom)"
   }
 }
 
@@ -1417,6 +1422,10 @@ interface CameraHostApi {
   fun setBeautyPlan(planJson: String)
   /** null 이면 끈다. id 는 ssot/face_effects.yaml. */
   fun setFaceEffect(effectId: String?, glitter: Long)
+  /** 1 ~ maxZoom. 범위 밖이면 엔진이 자른다. */
+  fun setZoom(ratio: Double)
+  /** 탭한 곳에 초점·밝기를 맞춘다. x·y 는 프리뷰 기준 0~1. */
+  fun setFocusPoint(x: Double, y: Double)
   suspend fun capture(): CaptureResultMsg
   suspend fun close()
   fun events(): Flow<EngineEventMsg>
@@ -1515,6 +1524,43 @@ interface CameraHostApi {
             val glitterArg = args[1] as Long
             val wrapped: List<Any?> = try {
               api.setFaceEffect(effectIdArg, glitterArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              EngineApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.CameraHostApi.setZoom$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val ratioArg = args[0] as Double
+            val wrapped: List<Any?> = try {
+              api.setZoom(ratioArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              EngineApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.CameraHostApi.setFocusPoint$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val xArg = args[0] as Double
+            val yArg = args[1] as Double
+            val wrapped: List<Any?> = try {
+              api.setFocusPoint(xArg, yArg)
               listOf(null)
             } catch (exception: Throwable) {
               EngineApiPigeonUtils.wrapError(exception)

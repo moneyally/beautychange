@@ -51,6 +51,15 @@ class _CameraPageState extends ConsumerState<CameraPage>
 
   static const List<double> _ratios = [3 / 4, 9 / 16, 1.0];
 
+  /// 두 손가락 확대 중이면 그 손가락 짝이 닿았을 때의 배율. 손가락을 다 뗄 때까지 확대 제스처로 보고
+  /// 한 손가락 필터 넘기기를 하지 않는다 (한 손가락만 먼저 떼도 배율이 튀지 않게).
+  double? _zoomFrom;
+  bool _pinching = false;
+
+  /// 탭한 곳 (초점 링). 잠깐 보였다 사라진다.
+  Offset? _focusRing;
+  Timer? _focusTimer;
+
   /// 사진 읽기 권한 상태와 최근 사진 썸네일 (왼쪽 아래 버튼).
   PermissionState? _photoAccess;
   String? _recentThumb;
@@ -80,6 +89,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
     _toast.dispose();
     _toastTimer?.cancel();
     _countdownTimer?.cancel();
+    _focusTimer?.cancel();
     super.dispose();
   }
 
@@ -160,24 +170,69 @@ class _CameraPageState extends ConsumerState<CameraPage>
       ..index = s.index;
   }
 
-  void _onPanStart(DragStartDetails d, double width) {
+  // 한 손가락 = 필터 넘기기, 두 손가락 = 확대 (인스타·기본 카메라와 같다).
+  void _onScaleStart(ScaleStartDetails d, double width) {
+    if (d.pointerCount >= 2) {
+      _beginZoom();
+      return;
+    }
+    if (_pinching) return;
     if (_settle.isAnimating) _settle.stop();
-    _trackerFor(width).start(d.localPosition.dx, d.localPosition.dy);
+    _trackerFor(width).start(d.localFocalPoint.dx, d.localFocalPoint.dy);
   }
 
-  void _onPanUpdate(DragUpdateDetails d) {
+  void _onScaleUpdate(ScaleUpdateDetails d) {
+    if (_pinching) {
+      final from = _zoomFrom;
+      if (from != null && d.pointerCount >= 2) unawaited(_camera.setZoom(from * d.scale));
+      return;
+    }
     final t = _tracker;
     if (t == null) return;
-    t.update(d.localPosition.dx, d.localPosition.dy);
+    t.update(d.localFocalPoint.dx, d.localFocalPoint.dy);
     if (t.phase == SwipePhase.dragging) _camera.previewSplit(t.frame);
   }
 
-  void _onPanEnd(DragEndDetails d) {
+  void _onScaleEnd(ScaleEndDetails d) {
+    if (_pinching) {
+      if (d.pointerCount == 0) {
+        _pinching = false;
+        _zoomFrom = null;
+      }
+      return;
+    }
+    _onSwipeEnd(d.velocity.pixelsPerSecond.dx);
+  }
+
+  /// 필터를 넘기던 중에 손가락이 하나 더 닿으면 넘기기를 접고 확대로 바꾼다.
+  void _beginZoom() {
+    final s = ref.read(cameraControllerProvider);
+    _pinching = true;
+    _zoomFrom = s.zoom;
+    final t = _tracker;
+    if (t != null && t.phase != SwipePhase.idle) {
+      t.cancel();
+      _camera.previewSplit(SplitFrame(leftIndex: s.index, rightIndex: s.index, split: 1));
+    }
+  }
+
+  void _onTapUp(TapUpDetails d, Size box) {
+    if (ref.read(cameraControllerProvider).status != CameraStatus.ready) return;
+    unawaited(_camera.focusAt(d.localPosition.dx / box.width, d.localPosition.dy / box.height));
+    _focusTimer?.cancel();
+    setState(() => _focusRing = d.localPosition);
+    _focusTimer = Timer(_focusRingTime, () {
+      if (mounted) setState(() => _focusRing = null);
+    });
+  }
+
+  static const _focusRingTime = Duration(milliseconds: 900);
+
+  void _onSwipeEnd(double velocity) {
     final t = _tracker;
     if (t == null) return;
     final from = t.frame;
     final before = t.index;
-    final velocity = d.velocity.pixelsPerSecond.dx;
     final outcome = t.end(velocity);
     switch (outcome) {
       case SwipeOutcome.none:
@@ -342,56 +397,82 @@ class _CameraPageState extends ConsumerState<CameraPage>
         body: SafeArea(
           child: Column(
             children: [
-              _TopBar(
-                state: s,
-                timerSeconds: _timerSeconds,
-                onClose: () => context.popOrHome(),
-                onTimer: () => setState(() {
-                  _timerSeconds = switch (_timerSeconds) {
-                    0 => 3,
-                    3 => 10,
-                    _ => 0,
-                  };
-                }),
-                onRatio: () {
-                  final i = _ratios.indexOf(s.aspectRatio);
-                  unawaited(_camera.setAspectRatio(_ratios[(i + 1) % _ratios.length]));
-                },
-                onBeauty: () => unawaited(_camera.setBeautyOn(on: !settings.beautyOn)),
-                beautyOn: settings.beautyOn,
-              ),
               Expanded(
                 child: LayoutBuilder(
-                  builder: (context, box) => GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onPanStart: (d) => _onPanStart(d, box.maxWidth),
-                    onPanUpdate: _onPanUpdate,
-                    onPanEnd: _onPanEnd,
-                    onPanCancel: () => _tracker?.cancel(),
-                    onDoubleTap: s.status == CameraStatus.ready
-                        ? () => unawaited(_camera.flip())
-                        : null,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Center(
-                          child: _Preview(state: s, onRetry: _start),
-                        ),
-                        if (s.status == CameraStatus.ready) ...[
-                          _FilterNameToast(animation: _toast, state: s),
-                          _StatusBanners(state: s, highQuality: settings.highQualityCapture),
-                          if (_countdown != null)
+                  builder: (context, box) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      GestureDetector(
+                        key: const ValueKey('camera.preview'),
+                        behavior: HitTestBehavior.opaque,
+                        onScaleStart: (d) => _onScaleStart(d, box.maxWidth),
+                        onScaleUpdate: _onScaleUpdate,
+                        onScaleEnd: _onScaleEnd,
+                        onTapUp: (d) => _onTapUp(d, box.biggest),
+                        onDoubleTap: s.status == CameraStatus.ready
+                            ? () => unawaited(_camera.flip())
+                            : null,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
                             Center(
-                              child: Text(
-                                '$_countdown',
-                                style: Theme.of(context).textTheme.headlineMedium
-                                    ?.copyWith(color: Colors.white, fontSize: 72),
-                              ),
+                              child: _Preview(state: s, grid: settings.cameraGrid, onRetry: _start),
                             ),
-                          if (s.capturing) ColoredBox(color: p.scrim.withValues(alpha: 0.25)),
-                        ],
-                      ],
-                    ),
+                            if (_focusRing case final at?) _FocusRing(at: at),
+                            if (s.status == CameraStatus.ready) ...[
+                              _FilterNameToast(animation: _toast, state: s),
+                              _StatusBanners(state: s, highQuality: settings.highQualityCapture),
+                              if (_countdown != null)
+                                Center(
+                                  child: Text(
+                                    '$_countdown',
+                                    style: Theme.of(context).textTheme.headlineMedium
+                                        ?.copyWith(color: Colors.white, fontSize: 72),
+                                  ),
+                                ),
+                              if (s.capturing) ColoredBox(color: p.scrim.withValues(alpha: 0.25)),
+                            ],
+                          ],
+                        ),
+                      ),
+                      // 인스타처럼 왼쪽 위: 닫기, 그 밑 세로 도구 줄.
+                      Positioned(
+                        left: BcSpace.xs,
+                        top: BcSpace.xs,
+                        child: _SideTools(
+                          state: s,
+                          timerSeconds: _timerSeconds,
+                          beautyOn: settings.beautyOn,
+                          grid: settings.cameraGrid,
+                          onClose: () => context.popOrHome(),
+                          onBeauty: () => unawaited(_camera.setBeautyOn(on: !settings.beautyOn)),
+                          onFaceEffects: _openFaceEffects,
+                          onTimer: () => setState(() {
+                            _timerSeconds = switch (_timerSeconds) {
+                              0 => 3,
+                              3 => 10,
+                              _ => 0,
+                            };
+                          }),
+                          onRatio: () {
+                            final i = _ratios.indexOf(s.aspectRatio);
+                            unawaited(_camera.setAspectRatio(_ratios[(i + 1) % _ratios.length]));
+                          },
+                          onGrid: () => ref
+                              .read(appSettingsProvider.notifier)
+                              .update((x) => x.copyWith(cameraGrid: !x.cameraGrid)),
+                        ),
+                      ),
+                      if (s.status == CameraStatus.ready && s.zoom > 1)
+                        Positioned(
+                          bottom: BcSpace.md,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: _ZoomBadge(zoom: s.zoom, onReset: () => _camera.setZoom(1)),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -406,7 +487,12 @@ class _CameraPageState extends ConsumerState<CameraPage>
                 onFlip: s.status == CameraStatus.ready ? () => unawaited(_camera.flip()) : null,
                 onGallery: () => unawaited(_openGallery()),
                 recentThumb: _photoAccess?.usable ?? false ? _recentThumb : null,
-                onFaceEffects: s.status == CameraStatus.ready ? _openFaceEffects : null,
+                onPreviewFilter: (i) =>
+                    _camera.previewSplit(SplitFrame(leftIndex: i, rightIndex: i, split: 1)),
+                onSelectFilter: (i) {
+                  unawaited(HapticFeedback.selectionClick());
+                  unawaited(_jumpTo(i));
+                },
               ),
             ],
           ),
@@ -428,9 +514,10 @@ class _CameraPageState extends ConsumerState<CameraPage>
 }
 
 class _Preview extends StatelessWidget {
-  const new({required this.state, required this.onRetry});
+  const new({required this.state, required this.grid, required this.onRetry});
 
   final CameraViewState state;
+  final bool grid;
   final Future<void> Function() onRetry;
 
   @override
@@ -443,7 +530,16 @@ class _Preview extends StatelessWidget {
           aspectRatio: state.aspectRatio,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(BcRadius.lg),
-            child: Texture(textureId: session.textureId),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Texture(textureId: session.textureId),
+                if (grid)
+                  const IgnorePointer(
+                    child: CustomPaint(key: ValueKey('camera.grid'), painter: CameraGridPainter()),
+                  ),
+              ],
+            ),
           ),
         );
       case CameraStatus.needsPermission:
@@ -498,62 +594,216 @@ class _Message extends StatelessWidget {
   );
 }
 
-class _TopBar extends StatelessWidget {
+/// 왼쪽 세로 도구 줄 (인스타 카메라 배치): 닫기 · 보정 · 얼굴 효과 · 타이머 · 비율 · 구도 선.
+/// 밝은 장면에서도 보이게 반투명 검은 동그라미 위에 흰 아이콘.
+class _SideTools extends StatelessWidget {
   const new({
     required this.state,
     required this.timerSeconds,
+    required this.beautyOn,
+    required this.grid,
     required this.onClose,
+    required this.onBeauty,
+    required this.onFaceEffects,
     required this.onTimer,
     required this.onRatio,
-    required this.onBeauty,
-    required this.beautyOn,
+    required this.onGrid,
   });
 
   final CameraViewState state;
   final int timerSeconds;
+  final bool beautyOn;
+  final bool grid;
   final VoidCallback onClose;
+  final VoidCallback onBeauty;
+  final VoidCallback onFaceEffects;
   final VoidCallback onTimer;
   final VoidCallback onRatio;
-  final VoidCallback onBeauty;
-  final bool beautyOn;
+  final VoidCallback onGrid;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
     final ready = state.status == CameraStatus.ready;
     final ratio = switch (state.aspectRatio) {
       1.0 => '1:1',
       < 0.6 => '9:16',
       _ => '3:4',
     };
+    final style = IconButton.styleFrom(
+      foregroundColor: p.onCamera,
+      backgroundColor: p.camera.withValues(alpha: 0.35),
+      disabledForegroundColor: p.onCameraMuted,
+    );
+    Widget gap() => const SizedBox(height: BcSpace.xs);
     return IconTheme(
-      data: const IconThemeData(color: Colors.white),
-      child: SizedBox(
-        height: BcSize.touchTarget,
-        child: Row(
-          children: [
-            IconButton(tooltip: l.commonClose, onPressed: onClose, icon: const Icon(Icons.close)),
-            const Spacer(),
-            IconButton(
-              tooltip: l.cameraTimer,
-              onPressed: ready ? onTimer : null,
-              icon: timerSeconds == 0
-                  ? const Icon(Icons.timer_outlined)
-                  : Text('${timerSeconds}s', style: const TextStyle(color: Colors.white)),
-            ),
-            TextButton(
-              onPressed: ready ? onRatio : null,
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: Semantics(label: l.cameraRatio, child: Text(ratio)),
-            ),
+      data: IconThemeData(color: p.onCamera),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: l.commonClose,
+            style: style,
+            onPressed: onClose,
+            icon: const Icon(Icons.close),
+          ),
+          if (ready) ...[
+            const SizedBox(height: BcSpace.md),
             IconButton(
               tooltip: beautyOn ? l.cameraBeautyOn : l.cameraBeautyOff,
-              onPressed: ready ? onBeauty : null,
+              style: style,
+              onPressed: onBeauty,
               isSelected: beautyOn,
               icon: const Icon(Icons.face_retouching_off),
               selectedIcon: const Icon(Icons.face_retouching_natural),
             ),
+            gap(),
+            IconButton(
+              tooltip: l.faceEffectTray,
+              style: style,
+              onPressed: onFaceEffects,
+              isSelected: state.faceEffect != null,
+              icon: const Icon(Icons.auto_awesome_outlined),
+              selectedIcon: const Icon(Icons.auto_awesome),
+            ),
+            gap(),
+            IconButton(
+              tooltip: l.cameraTimer,
+              style: style,
+              onPressed: onTimer,
+              icon: timerSeconds == 0
+                  ? const Icon(Icons.timer_outlined)
+                  : _Glyph('${timerSeconds}s', color: p.onCamera),
+            ),
+            gap(),
+            IconButton(
+              tooltip: l.cameraRatio,
+              style: style,
+              onPressed: onRatio,
+              icon: _Glyph(ratio, color: p.onCamera),
+            ),
+            gap(),
+            IconButton(
+              tooltip: grid ? l.cameraGridOn : l.cameraGridOff,
+              style: style,
+              onPressed: onGrid,
+              isSelected: grid,
+              icon: const Icon(Icons.grid_off),
+              selectedIcon: const Icon(Icons.grid_on),
+            ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 아이콘 자리에 넣는 짧은 기호(3s, 3:4). 큰 글씨에서도 동그라미 안에 맞게 줄인다.
+class _Glyph extends StatelessWidget {
+  const new(this.text, {required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: BcSize.toolIcon,
+    child: FittedBox(
+      child: Text(text, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color)),
+    ),
+  );
+}
+
+/// 3×3 구도 선.
+class CameraGridPainter extends CustomPainter {
+  const new();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0x66FFFFFF)
+      ..strokeWidth = 1;
+    for (var i = 1; i < 3; i++) {
+      final x = size.width * i / 3;
+      final y = size.height * i / 3;
+      canvas
+        ..drawLine(Offset(x, 0), Offset(x, size.height), paint)
+        ..drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(CameraGridPainter oldDelegate) => false;
+}
+
+/// 탭한 곳에 잠깐 뜨는 초점 링.
+class _FocusRing extends StatelessWidget {
+  const new({required this.at});
+
+  final Offset at;
+
+  static const double size = 64;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: at.dx - size / 2,
+    top: at.dy - size / 2,
+    child: IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey(at),
+        tween: Tween(begin: 1.3, end: 1),
+        duration: BcMotion.baseValue,
+        builder: (_, k, _) => Transform.scale(
+          scale: k,
+          child: Container(
+            key: const ValueKey('camera.focusRing'),
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: BcTheme.of(context).onCamera, width: 1.5),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 확대 중 배율. 누르면 1배로.
+class _ZoomBadge extends StatelessWidget {
+  const new({required this.zoom, required this.onReset});
+
+  final double zoom;
+  final Future<void> Function() onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    return Semantics(
+      button: true,
+      label: l.cameraZoomReset,
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BcRadius.pill),
+        onTap: () => unawaited(onReset()),
+        child: Container(
+          constraints: const BoxConstraints(
+            minWidth: BcSize.touchTarget,
+            minHeight: BcSize.touchTarget,
+          ),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
+          decoration: BoxDecoration(
+            color: p.camera.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(BcRadius.pill),
+          ),
+          child: Text(
+            '${zoom.toStringAsFixed(1)}×',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: p.onCamera),
+          ),
         ),
       ),
     );
@@ -751,6 +1001,7 @@ class _CategoryChips extends StatelessWidget {
   );
 }
 
+/// 아래 막대 (인스타 배치): 왼쪽 최근 사진 · 가운데 필터 띠와 셔터 · 오른쪽 렌즈 전환.
 class _BottomBar extends StatelessWidget {
   const new({
     required this.state,
@@ -758,7 +1009,8 @@ class _BottomBar extends StatelessWidget {
     required this.onShutter,
     required this.onFlip,
     required this.onGallery,
-    required this.onFaceEffects,
+    required this.onPreviewFilter,
+    required this.onSelectFilter,
     this.recentThumb,
   });
 
@@ -770,67 +1022,244 @@ class _BottomBar extends StatelessWidget {
   final VoidCallback? onShutter;
   final VoidCallback? onFlip;
   final VoidCallback onGallery;
-  final VoidCallback? onFaceEffects;
+  final ValueChanged<int> onPreviewFilter;
+  final ValueChanged<int> onSelectFilter;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
     return IconTheme(
-      data: const IconThemeData(color: Colors.white, size: 28),
+      data: IconThemeData(color: p.onCamera, size: 28),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(BcSpace.xxl, BcSpace.sm, BcSpace.xxl, BcSpace.lg),
+        padding: const EdgeInsets.fromLTRB(BcSpace.sm, BcSpace.sm, BcSpace.sm, BcSpace.lg),
         child: Row(
           children: [
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _RecentThumbButton(
-                    path: recentThumb,
-                    label: recentThumb == null ? l.cameraEditFromGallery : l.cameraRecentPhoto,
-                    onTap: onGallery,
-                  ),
-                  IconButton(
-                    tooltip: l.faceEffectTray,
-                    onPressed: onFaceEffects,
-                    isSelected: state.faceEffect != null,
-                    icon: const Icon(Icons.auto_awesome_outlined),
-                    selectedIcon: const Icon(Icons.auto_awesome),
-                  ),
-                ],
-              ),
-            ),
-            Semantics(
-              button: true,
-              label: l.cameraShutter,
-              child: GestureDetector(
-                onTap: onShutter,
-                child: AnimatedContainer(
-                  duration: BcMotion.fast,
-                  width: BcSize.shutter,
-                  height: BcSize.shutter,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 4),
-                    color: countingDown
-                        ? Colors.white24
-                        : onShutter == null
-                        ? Colors.white12
-                        : Colors.white.withValues(alpha: state.capturing ? 0.5 : 0.9),
-                  ),
-                ),
-              ),
+            _RecentThumbButton(
+              path: recentThumb,
+              label: recentThumb == null ? l.cameraEditFromGallery : l.cameraRecentPhoto,
+              onTap: onGallery,
             ),
             Expanded(
-              child: Center(
-                child: IconButton(
-                  tooltip: l.cameraFlip,
-                  onPressed: onFlip,
-                  icon: const Icon(Icons.flip_camera_ios_outlined),
-                ),
+              child: FilterCarousel(
+                state: state,
+                countingDown: countingDown,
+                onShutter: onShutter,
+                onPreview: onPreviewFilter,
+                onSelect: onSelectFilter,
               ),
+            ),
+            IconButton(
+              tooltip: l.cameraFlip,
+              onPressed: onFlip,
+              icon: const Icon(Icons.flip_camera_ios_outlined),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 셔터 둘레 필터 띠. 가운데(셔터 고리 안)가 지금 필터다.
+///
+/// 밀면 지나가는 필터를 프리뷰로 보여 주고([onPreview]), 멈춘 자리를 고른다([onSelect]).
+/// 화면을 밀어 필터를 바꾸면 띠도 따라온다. 가운데를 누르면 촬영, 옆 동그라미를 누르면 그 필터로.
+class FilterCarousel extends StatefulWidget {
+  const new({
+    super.key,
+    required this.state,
+    required this.countingDown,
+    required this.onShutter,
+    required this.onPreview,
+    required this.onSelect,
+  });
+
+  final CameraViewState state;
+  final bool countingDown;
+  final VoidCallback? onShutter;
+  final ValueChanged<int> onPreview;
+  final ValueChanged<int> onSelect;
+
+  /// 동그라미 한 칸 너비.
+  static const double item = 64;
+
+  @override
+  State<FilterCarousel> createState() => _FilterCarouselState();
+}
+
+class _FilterCarouselState extends State<FilterCarousel> {
+  PageController? _pages;
+  double _width = 0;
+
+  /// 사용자가 손으로 미는 중 (프로그램이 옮기는 것과 구분).
+  bool _dragging = false;
+
+  PageController _controllerFor(double width) {
+    if (_pages == null || width != _width) {
+      final old = _pages;
+      _width = width;
+      _pages = PageController(
+        viewportFraction: (FilterCarousel.item / width).clamp(0.05, 1.0),
+        initialPage: widget.state.index,
+      );
+      if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+    return _pages!;
+  }
+
+  @override
+  void didUpdateWidget(FilterCarousel old) {
+    super.didUpdateWidget(old);
+    final pages = _pages;
+    final index = widget.state.index;
+    if (_dragging || pages == null || !pages.hasClients) return;
+    if ((pages.page ?? index.toDouble()).round() != index) {
+      pages.animateToPage(index, duration: BcMotion.baseValue, curve: Curves.easeOutCubic);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pages?.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n is ScrollStartNotification && n.dragDetails != null) _dragging = true;
+    if (n is ScrollEndNotification && _dragging) {
+      _dragging = false;
+      final i = (_pages?.page ?? widget.state.index.toDouble()).round();
+      if (i != widget.state.index) widget.onSelect(i);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final s = widget.state;
+    final ready = s.status == CameraStatus.ready;
+    return SizedBox(
+      height: BcSize.shutter + BcSpace.sm,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final pages = _controllerFor(box.maxWidth);
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              if (ready)
+                Semantics(
+                  label: l.cameraFilterStrip,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _onScroll,
+                    child: PageView.builder(
+                      key: const ValueKey('camera.filterStrip'),
+                      controller: pages,
+                      itemCount: s.order.length,
+                      onPageChanged: (i) {
+                        if (_dragging) widget.onPreview(i);
+                      },
+                      itemBuilder: (_, i) => Center(
+                        child: _FilterDot(
+                          label: filterLabel(l, s.order.slots[i].filter?.id),
+                          selected: i == s.index,
+                          // 가운데 동그라미 = 셔터 자리. 누르면 찍는다.
+                          onTap: i == s.index
+                              ? widget.onShutter
+                              : () {
+                                  pages.animateToPage(
+                                    i,
+                                    duration: BcMotion.baseValue,
+                                    curve: Curves.easeOutCubic,
+                                  );
+                                  widget.onSelect(i);
+                                },
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              // 셔터: 가운데 고리. 안쪽은 비워서 지금 필터 동그라미가 보인다.
+              // 손가락은 통과시켜 고리 위에서 밀어도 띠가 움직이게 하고, 누르기는 가운데 동그라미가 받는다.
+              // 띠가 없을 때(카메라 준비 전)는 고리가 직접 받는다.
+              Semantics(
+                button: true,
+                label: l.cameraShutter,
+                onTap: widget.onShutter,
+                child: IgnorePointer(
+                  ignoring: ready,
+                  child: GestureDetector(
+                    key: const ValueKey('camera.shutter'),
+                    onTap: widget.onShutter,
+                    child: AnimatedContainer(
+                      duration: BcMotion.fast,
+                      width: BcSize.shutter,
+                      height: BcSize.shutter,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: widget.onShutter == null ? p.onCameraMuted : p.onCamera,
+                          width: 4,
+                        ),
+                        color: widget.countingDown
+                            ? p.onCamera.withValues(alpha: 0.24)
+                            : s.capturing
+                            ? p.onCamera.withValues(alpha: 0.5)
+                            : ready
+                            ? Colors.transparent
+                            : p.onCamera.withValues(alpha: 0.9),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FilterDot extends StatelessWidget {
+  const new({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  static const double size = 52;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    return Semantics(
+      button: onTap != null,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: BcMotion.fast,
+          width: selected ? size + 4 : size,
+          height: selected ? size + 4 : size,
+          padding: const EdgeInsets.all(BcSpace.xs),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: p.camera.withValues(alpha: 0.45),
+            border: Border.all(color: p.onCamera.withValues(alpha: selected ? 0 : 0.6)),
+          ),
+          alignment: Alignment.center,
+          child: FittedBox(
+            child: Text(
+              label,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: p.onCamera),
+            ),
+          ),
         ),
       ),
     );

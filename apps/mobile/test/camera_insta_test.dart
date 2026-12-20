@@ -1,0 +1,224 @@
+// 인스타 카메라 배치: 왼쪽 세로 도구 줄, 셔터 둘레 필터 띠, 두 손가락 확대, 탭 초점, 구도 선.
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/camera/camera_controller.dart';
+import 'package:beautychange/features/camera/camera_page.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
+
+Future<void> settle(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pumpAndSettle();
+}
+
+Future<TestApp> openCamera(WidgetTester tester) async {
+  final app = TestApp();
+  await app.pump(tester, location: Routes.camera);
+  await settle(tester);
+  return app;
+}
+
+final Finder strip = find.byKey(const ValueKey('camera.filterStrip'));
+final Finder preview = find.byKey(const ValueKey('camera.preview'));
+
+void main() {
+  group('배치', () {
+    testWidgets('닫기와 도구는 왼쪽 위 세로 줄, 최근 사진은 왼쪽 아래, 전환은 오른쪽 아래', (tester) async {
+      await openCamera(tester);
+      final close = tester.getCenter(find.byTooltip(en.commonClose));
+      final tools = [
+        en.cameraBeautyOn,
+        en.faceEffectTray,
+        en.cameraTimer,
+        en.cameraRatio,
+        en.cameraGridOff,
+      ].map((t) => tester.getCenter(find.byTooltip(t))).toList();
+      final width = tester.getSize(find.byType(Scaffold).first).width;
+      for (final t in tools) {
+        expect(t.dx, closeTo(close.dx, 1), reason: '세로 한 줄');
+        expect(t.dx, lessThan(width / 4));
+        expect(t.dy, greaterThan(close.dy));
+      }
+      for (var i = 1; i < tools.length; i++) {
+        expect(tools[i].dy, greaterThan(tools[i - 1].dy));
+      }
+      final shutter = tester.getCenter(find.bySemanticsLabel(en.cameraShutter));
+      final flip = tester.getCenter(find.byTooltip(en.cameraFlip));
+      final gallery = tester.getCenter(find.byTooltip(en.cameraEditFromGallery));
+      expect(gallery.dx, lessThan(shutter.dx));
+      expect(flip.dx, greaterThan(shutter.dx));
+      expect(shutter.dx, closeTo(width / 2, 2), reason: '셔터는 가운데');
+      expect((flip.dy - shutter.dy).abs(), lessThan(8), reason: '같은 줄');
+    });
+  });
+
+  group('필터 띠', () {
+    testWidgets('띠를 왼쪽으로 밀면 그 자리 필터로 바뀐다', (tester) async {
+      final app = await openCamera(tester);
+      await tester.drag(strip, const Offset(-FilterCarousel.item * 2, 0));
+      await settle(tester);
+      final s = app.container.read(cameraControllerProvider);
+      expect(s.index, 2);
+      expect(app.camera.left?.lutAsset, s.order[2].filter!.lutAsset(CameraLens.front));
+    });
+
+    testWidgets('화면을 밀어 필터를 바꾸면 띠도 따라와 가운데가 지금 필터다', (tester) async {
+      final app = await openCamera(tester);
+      await tester.drag(find.byType(Texture), const Offset(-260, 0));
+      await settle(tester);
+      expect(app.container.read(cameraControllerProvider).index, 1);
+      final pv = tester.widget<PageView>(strip);
+      expect(pv.controller!.page, closeTo(1, 0.01));
+    });
+
+    testWidgets('옆 동그라미를 누르면 그 필터로, 가운데(셔터)를 누르면 찍는다', (tester) async {
+      final app = await openCamera(tester);
+      final s = app.container.read(cameraControllerProvider);
+      final next = find.bySemanticsLabel(
+        RegExp('^${RegExp.escape(filterName(s.order.slots[1].filter!.id))}\$'),
+      );
+      await tester.tap(next.first);
+      await settle(tester);
+      expect(app.container.read(cameraControllerProvider).index, 1);
+      await tester.tap(find.bySemanticsLabel(en.cameraShutter));
+      await settle(tester);
+      expect(app.camera.captures, 1);
+    });
+  });
+
+  group('확대·초점', () {
+    testWidgets('두 손가락으로 벌리면 확대되고, 렌즈 최대 배율에서 멈추며, 배율 표시를 누르면 1배', (tester) async {
+      final app = await openCamera(tester);
+      final c = tester.getCenter(find.byType(Texture));
+      final a = await tester.startGesture(c - const Offset(20, 0));
+      final b = await tester.startGesture(c + const Offset(20, 0), pointer: 7);
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await a.moveBy(const Offset(-10, 0));
+        await b.moveBy(const Offset(10, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await a.up();
+      await b.up();
+      await tester.pumpAndSettle();
+      final s = app.container.read(cameraControllerProvider);
+      expect(s.zoom, greaterThan(1.5));
+      expect(s.index, 0, reason: '확대하는 동안 필터는 안 넘어간다');
+      expect(app.camera.zoom, s.zoom);
+      expect(find.text('${s.zoom.toStringAsFixed(1)}×'), findsOneWidget);
+
+      // 아주 크게 벌려도 최대 배율에서 멈춘다.
+      final a2 = await tester.startGesture(c - const Offset(5, 0));
+      final b2 = await tester.startGesture(c + const Offset(5, 0), pointer: 9);
+      await tester.pump();
+      await a2.moveBy(const Offset(-150, 0));
+      await b2.moveBy(const Offset(150, 0));
+      await tester.pump();
+      await a2.up();
+      await b2.up();
+      await tester.pumpAndSettle();
+      expect(app.container.read(cameraControllerProvider).zoom, app.camera.maxZoom);
+
+      await tester.tap(find.bySemanticsLabel(en.cameraZoomReset));
+      await tester.pumpAndSettle();
+      expect(app.container.read(cameraControllerProvider).zoom, 1);
+      expect(find.bySemanticsLabel(en.cameraZoomReset), findsNothing);
+    });
+
+    testWidgets('한 손가락으로 밀다가 두 번째 손가락이 닿으면 넘기기를 접고 확대한다', (tester) async {
+      final app = await openCamera(tester);
+      final c = tester.getCenter(find.byType(Texture));
+      final a = await tester.startGesture(c);
+      for (var i = 0; i < 4; i++) {
+        await a.moveBy(const Offset(-15, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final b = await tester.startGesture(c + const Offset(40, 0), pointer: 7);
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await a.moveBy(const Offset(-8, 0));
+        await b.moveBy(const Offset(8, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await a.up();
+      await b.up();
+      await settle(tester);
+      final s = app.container.read(cameraControllerProvider);
+      expect(s.zoom, greaterThan(1.2));
+      expect(s.index, 0, reason: '밀던 필터는 제자리');
+      expect(app.camera.right, isNull, reason: '반쯤 나뉜 프리뷰가 남지 않는다');
+    });
+
+    testWidgets('확대한 뒤 한 손가락만 먼저 떼고 움직여도 배율이 그대로고 필터도 안 넘어간다', (tester) async {
+      final app = await openCamera(tester);
+      final c = tester.getCenter(find.byType(Texture));
+      final a = await tester.startGesture(c - const Offset(20, 0));
+      final b = await tester.startGesture(c + const Offset(20, 0), pointer: 7);
+      await tester.pump();
+      for (var i = 0; i < 8; i++) {
+        await a.moveBy(const Offset(-8, 0));
+        await b.moveBy(const Offset(8, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final zoomed = app.container.read(cameraControllerProvider).zoom;
+      expect(zoomed, greaterThan(1.5));
+      await b.up();
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await a.moveBy(const Offset(-25, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await a.up();
+      await settle(tester);
+      final s = app.container.read(cameraControllerProvider);
+      expect(s.zoom, zoomed);
+      expect(s.index, 0);
+    });
+
+    testWidgets('렌즈를 바꾸면 1배로 돌아온다', (tester) async {
+      final app = await openCamera(tester);
+      await app.container.read(cameraControllerProvider.notifier).setZoom(3);
+      await tester.tap(find.byTooltip(en.cameraFlip));
+      await settle(tester);
+      expect(app.container.read(cameraControllerProvider).zoom, 1);
+    });
+
+    testWidgets('프리뷰를 한 번 누르면 그 자리에 초점을 맞추고 링이 잠깐 뜬다', (tester) async {
+      final app = await openCamera(tester);
+      final box = tester.getRect(preview);
+      await tester.tapAt(box.topLeft + Offset(box.width * 0.75, box.height * 0.25));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(app.camera.focusPoints, hasLength(1));
+      expect(app.camera.focusPoints.single.$1, closeTo(0.75, 0.02));
+      expect(app.camera.focusPoints.single.$2, closeTo(0.25, 0.02));
+      expect(find.byKey(const ValueKey('camera.focusRing')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('camera.focusRing')), findsNothing);
+    });
+  });
+
+  group('구도 선', () {
+    testWidgets('구도 선을 켜면 프리뷰 위에 선이 보이고, 다시 열어도 기억한다', (tester) async {
+      final app = await openCamera(tester);
+      expect(find.byKey(const ValueKey('camera.grid')), findsNothing);
+      await tester.tap(find.byTooltip(en.cameraGridOff));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('camera.grid')), findsOneWidget);
+      expect(find.byTooltip(en.cameraGridOn), findsOneWidget);
+      expect(app.container.read(appSettingsProvider).cameraGrid, isTrue);
+    });
+
+    test('설정 저장·읽기에 구도 선이 들어간다', () {
+      const s = AppSettings(cameraGrid: true);
+      expect(AppSettings.fromJson(s.toJson()).cameraGrid, isTrue);
+      expect(AppSettings.fromJson(const AppSettings().toJson()).cameraGrid, isFalse);
+    });
+  });
+}
+
+String filterName(String id) => filterLabel(en, id);

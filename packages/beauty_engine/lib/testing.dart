@@ -52,6 +52,11 @@ class FakeCameraEngine implements CameraEngine {
   RenderPlan? beautyPlan;
   int captures = 0;
   bool closed = false;
+
+  /// 가짜 렌즈의 최대 배율.
+  double maxZoom = 5;
+  double zoom = 1;
+  final List<(double, double)> focusPoints = [];
   final _events = StreamController<EngineEvent>.broadcast();
 
   void emit(EngineEvent e) => _events.add(e);
@@ -71,8 +76,20 @@ class FakeCameraEngine implements CameraEngine {
     return _session();
   }
 
-  CameraSession _session() =>
-      CameraSession(textureId: 1, width: 1080, height: 1440, lens: lens!, hasFlash: true);
+  CameraSession _session() => CameraSession(
+    textureId: 1,
+    width: 1080,
+    height: 1440,
+    lens: lens!,
+    hasFlash: true,
+    maxZoom: maxZoom,
+  );
+
+  @override
+  Future<void> setZoom(double ratio) async => zoom = ratio;
+
+  @override
+  Future<void> setFocusPoint(double x, double y) async => focusPoints.add((x, y));
 
   @override
   Future<void> setFilter(FilterLayer left, {FilterLayer? right, double split = 1}) async {

@@ -11,6 +11,8 @@ final class UnsupportedCameraHost: CameraHostApi {
   func setFilter(blend: FilterBlendMsg) throws { throw unsupported() }
   func setBeautyPlan(planJson: String) throws { throw unsupported() }
   func setFaceEffect(effectId: String?, glitter: Int64) throws { throw unsupported() }
+  func setZoom(ratio: Double) throws { throw unsupported() }
+  func setFocusPoint(x: Double, y: Double) throws { throw unsupported() }
   func capture() async throws -> CaptureResultMsg { throw unsupported() }
   func close() async throws {}
   func events() -> AsyncThrowingStream<EngineEventMsg, Error> { AsyncThrowingStream { $0.finish() } }

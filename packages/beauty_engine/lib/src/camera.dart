@@ -39,6 +39,7 @@ class CameraSession {
     required this.height,
     required this.lens,
     required this.hasFlash,
+    this.maxZoom = 1,
   });
 
   final int textureId;
@@ -46,6 +47,9 @@ class CameraSession {
   final int height;
   final CameraLens lens;
   final bool hasFlash;
+
+  /// 최대 확대 배율 (1 = 확대 없음).
+  final double maxZoom;
 
   double get aspectRatio => height == 0 ? 3 / 4 : width / height;
 }
@@ -155,6 +159,13 @@ abstract interface class CameraEngine {
   Future<void> setBeautyPlan(RenderPlan plan);
   Future<void> setFaceEffect(FaceEffectDef? effect, {int? glitter});
   Future<CaptureResult> capture();
+
+  /// 1 ~ [CameraSession.maxZoom].
+  Future<void> setZoom(double ratio);
+
+  /// 프리뷰 기준 0~1 좌표에 초점·밝기를 맞춘다.
+  Future<void> setFocusPoint(double x, double y);
+
   Future<void> close();
   Stream<EngineEvent> get events;
 }
@@ -213,6 +224,12 @@ class PigeonCameraEngine implements CameraEngine {
   });
 
   @override
+  Future<void> setZoom(double ratio) => guardEngine(() => _api.setZoom(ratio));
+
+  @override
+  Future<void> setFocusPoint(double x, double y) => guardEngine(() => _api.setFocusPoint(x, y));
+
+  @override
   Future<void> close() => guardEngine(_api.close);
 
   @override
@@ -234,6 +251,7 @@ class PigeonCameraEngine implements CameraEngine {
     height: m.height,
     lens: m.lens == LensMsg.front ? CameraLens.front : CameraLens.rear,
     hasFlash: m.hasFlash,
+    maxZoom: m.maxZoom < 1 ? 1 : m.maxZoom,
   );
 
   static FilterSlotMsg _slot(FilterLayer l) => FilterSlotMsg(

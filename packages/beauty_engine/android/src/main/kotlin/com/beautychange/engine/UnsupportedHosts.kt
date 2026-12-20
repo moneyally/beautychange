@@ -28,6 +28,8 @@ internal class UnsupportedCameraHost : CameraHostApi {
     override fun setFilter(blend: FilterBlendMsg) = unsupported()
     override fun setBeautyPlan(planJson: String) = unsupported()
     override fun setFaceEffect(effectId: String?, glitter: Long) = unsupported()
+    override fun setZoom(ratio: Double) = unsupported()
+    override fun setFocusPoint(x: Double, y: Double) = unsupported()
     override suspend fun capture(): CaptureResultMsg = unsupported()
     override suspend fun close() = Unit
     override fun events(): Flow<EngineEventMsg> = emptyFlow()

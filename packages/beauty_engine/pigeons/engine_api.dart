@@ -92,6 +92,7 @@ class CameraSessionMsg {
     required this.height,
     required this.lens,
     required this.hasFlash,
+    required this.maxZoom,
   });
 
   int textureId;
@@ -99,6 +100,9 @@ class CameraSessionMsg {
   int height;
   LensMsg lens;
   bool hasFlash;
+
+  /// 이 렌즈의 최대 확대 배율 (1 이면 확대 없음). 두 손가락으로 벌릴 때 이 값에서 멈춘다.
+  double maxZoom;
 }
 
 /// 스와이프 중에는 두 필터를 split 위치에서 나눠 그린다 (설계서 19.1).
@@ -209,6 +213,12 @@ abstract class CameraHostApi {
 
   /// null 이면 끈다. id 는 ssot/face_effects.yaml.
   void setFaceEffect(String? effectId, int glitter);
+
+  /// 1 ~ maxZoom. 범위 밖이면 엔진이 자른다.
+  void setZoom(double ratio);
+
+  /// 탭한 곳에 초점·밝기를 맞춘다. x·y 는 프리뷰 기준 0~1.
+  void setFocusPoint(double x, double y);
 
   @async
   CaptureResultMsg capture();

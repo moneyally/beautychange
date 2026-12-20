@@ -582,6 +582,8 @@ struct CameraSessionMsg: Hashable, CustomStringConvertible {
   var height: Int64
   var lens: LensMsg
   var hasFlash: Bool
+  /// 이 렌즈의 최대 확대 배율 (1 이면 확대 없음). 두 손가락으로 벌릴 때 이 값에서 멈춘다.
+  var maxZoom: Double
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -591,13 +593,15 @@ struct CameraSessionMsg: Hashable, CustomStringConvertible {
     let height = pigeonVar_list[2] as! Int64
     let lens = pigeonVar_list[3] as! LensMsg
     let hasFlash = pigeonVar_list[4] as! Bool
+    let maxZoom = pigeonVar_list[5] as! Double
 
     return CameraSessionMsg(
       textureId: textureId,
       width: width,
       height: height,
       lens: lens,
-      hasFlash: hasFlash
+      hasFlash: hasFlash,
+      maxZoom: maxZoom
     )
   }
   func toList() -> [Any?] {
@@ -607,13 +611,14 @@ struct CameraSessionMsg: Hashable, CustomStringConvertible {
       height,
       lens,
       hasFlash,
+      maxZoom,
     ]
   }
   static func == (lhs: CameraSessionMsg, rhs: CameraSessionMsg) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return EngineApiPigeonInternal.deepEquals(lhs.textureId, rhs.textureId) && EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height) && EngineApiPigeonInternal.deepEquals(lhs.lens, rhs.lens) && EngineApiPigeonInternal.deepEquals(lhs.hasFlash, rhs.hasFlash)
+    return EngineApiPigeonInternal.deepEquals(lhs.textureId, rhs.textureId) && EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height) && EngineApiPigeonInternal.deepEquals(lhs.lens, rhs.lens) && EngineApiPigeonInternal.deepEquals(lhs.hasFlash, rhs.hasFlash) && EngineApiPigeonInternal.deepEquals(lhs.maxZoom, rhs.maxZoom)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -623,10 +628,11 @@ struct CameraSessionMsg: Hashable, CustomStringConvertible {
     EngineApiPigeonInternal.deepHash(value: height, hasher: &hasher)
     EngineApiPigeonInternal.deepHash(value: lens, hasher: &hasher)
     EngineApiPigeonInternal.deepHash(value: hasFlash, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: maxZoom, hasher: &hasher)
   }
 
   public var description: String {
-    return "CameraSessionMsg(textureId: \(String(describing: textureId)), width: \(String(describing: width)), height: \(String(describing: height)), lens: \(String(describing: lens)), hasFlash: \(String(describing: hasFlash)))"
+    return "CameraSessionMsg(textureId: \(String(describing: textureId)), width: \(String(describing: width)), height: \(String(describing: height)), lens: \(String(describing: lens)), hasFlash: \(String(describing: hasFlash)), maxZoom: \(String(describing: maxZoom)))"
   }
 }
 
@@ -1415,6 +1421,10 @@ protocol CameraHostApi {
   func setBeautyPlan(planJson: String) throws
   /// null 이면 끈다. id 는 ssot/face_effects.yaml.
   func setFaceEffect(effectId: String?, glitter: Int64) throws
+  /// 1 ~ maxZoom. 범위 밖이면 엔진이 자른다.
+  func setZoom(ratio: Double) throws
+  /// 탭한 곳에 초점·밝기를 맞춘다. x·y 는 프리뷰 기준 0~1.
+  func setFocusPoint(x: Double, y: Double) throws
   func capture() async throws -> CaptureResultMsg
   func close() async throws
   func events() -> AsyncThrowingStream<EngineEventMsg, Error>
@@ -1508,6 +1518,39 @@ class CameraHostApiSetup {
       }
     } else {
       setFaceEffectChannel.setMessageHandler(nil)
+    }
+    /// 1 ~ maxZoom. 범위 밖이면 엔진이 자른다.
+    let setZoomChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.CameraHostApi.setZoom\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setZoomChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let ratioArg = args[0] as! Double
+        do {
+          try api.setZoom(ratio: ratioArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setZoomChannel.setMessageHandler(nil)
+    }
+    /// 탭한 곳에 초점·밝기를 맞춘다. x·y 는 프리뷰 기준 0~1.
+    let setFocusPointChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.CameraHostApi.setFocusPoint\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setFocusPointChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let xArg = args[0] as! Double
+        let yArg = args[1] as! Double
+        do {
+          try api.setFocusPoint(x: xArg, y: yArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setFocusPointChannel.setMessageHandler(nil)
     }
     let captureChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.CameraHostApi.capture\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

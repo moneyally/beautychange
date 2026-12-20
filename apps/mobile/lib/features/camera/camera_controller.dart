@@ -26,6 +26,7 @@ class CameraViewState {
     this.lastCapture,
     this.error,
     this.aspectRatio = 3 / 4,
+    this.zoom = 1,
   });
 
   final CameraStatus status;
@@ -41,6 +42,11 @@ class CameraViewState {
   final CaptureResult? lastCapture;
   final EngineErrorCode? error;
   final double aspectRatio;
+
+  /// 지금 확대 배율 (1 ~ session.maxZoom).
+  final double zoom;
+
+  double get maxZoom => session?.maxZoom ?? 1;
 
   FilterSlot get slot => order.slots[index];
   FilterDef? get filter => slot.filter;
@@ -61,6 +67,7 @@ class CameraViewState {
     CaptureResult? Function()? lastCapture,
     EngineErrorCode? Function()? error,
     double? aspectRatio,
+    double? zoom,
   }) => CameraViewState(
     status: status ?? this.status,
     lens: lens ?? this.lens,
@@ -75,6 +82,7 @@ class CameraViewState {
     lastCapture: lastCapture != null ? lastCapture() : this.lastCapture,
     error: error != null ? error() : this.error,
     aspectRatio: aspectRatio ?? this.aspectRatio,
+    zoom: zoom ?? this.zoom,
   );
 }
 
@@ -123,7 +131,8 @@ class CameraController extends Notifier<CameraViewState> {
         ),
       );
       _events ??= _engine.events.listen(_onEvent, onError: (_) {});
-      state = state.copyWith(status: CameraStatus.ready, session: session);
+      // 세션을 새로 열면 렌즈가 1배로 돌아온다.
+      state = state.copyWith(status: CameraStatus.ready, session: session, zoom: 1);
       await _pushFilter();
       await _pushBeauty();
       await _engine.setFaceEffect(state.faceEffect);
@@ -146,7 +155,7 @@ class CameraController extends Notifier<CameraViewState> {
     state = state.copyWith(lens: lens);
     if (state.status != CameraStatus.ready) return;
     try {
-      state = state.copyWith(session: await _engine.switchLens(lens));
+      state = state.copyWith(session: await _engine.switchLens(lens), zoom: 1);
       // 렌즈마다 강도와 LUT(전면 전용)가 다르다.
       await _pushFilter();
     } on EngineException catch (e) {
@@ -256,6 +265,21 @@ class CameraController extends Notifier<CameraViewState> {
       state = state.copyWith(capturing: false, error: () => e.code);
       return null;
     }
+  }
+
+  /// 두 손가락 확대. 1 ~ 렌즈 최대 배율로 자른다. 엔진이 확대를 못 하면(최대 1배) 아무것도 안 한다.
+  Future<void> setZoom(double ratio) async {
+    if (state.status != CameraStatus.ready) return;
+    final z = ratio.clamp(1.0, state.maxZoom);
+    if (z == state.zoom) return;
+    state = state.copyWith(zoom: z);
+    await _engine.setZoom(z).catchError((Object _) {});
+  }
+
+  /// 탭한 곳에 초점. [x]·[y] 는 프리뷰 기준 0~1.
+  Future<void> focusAt(double x, double y) async {
+    if (state.status != CameraStatus.ready) return;
+    await _engine.setFocusPoint(x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)).catchError((Object _) {});
   }
 
   void clearCapture() => state = state.copyWith(lastCapture: () => null);

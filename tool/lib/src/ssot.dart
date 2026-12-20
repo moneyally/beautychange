@@ -622,11 +622,27 @@ class PermissionsSpec {
 // ───────────────────────── app.yaml ─────────────────────────
 
 class AppSpec {
-  new(this.displayName, this.defaultLocale, this.fallbackLocale, this.locales);
+  new(this.displayName, this.defaultLocale, this.fallbackLocale, this.locales, this.links);
 
   factory parse(Map<String, Object?> y, List<String> errors) {
     final f = Fields('app.yaml', y, errors)
-      ..onlyKeys({'display_name', 'default_locale', 'fallback_locale', 'locales'});
+      ..onlyKeys({'display_name', 'default_locale', 'fallback_locale', 'locales', 'links'});
+    final links = <String, String>{};
+    final rawLinks = f.obj('links');
+    for (final k in linkKeys) {
+      final v = rawLinks[k];
+      if (v is! String) {
+        errors.add('app.yaml.links.$k: 문자열이 필요해요 (아직 없으면 "")');
+        continue;
+      }
+      if (v.isNotEmpty && !v.startsWith('https://')) {
+        errors.add('app.yaml.links.$k: https 주소만 써요');
+      }
+      links[k] = v;
+    }
+    for (final k in rawLinks.keys) {
+      if (!linkKeys.contains(k)) errors.add('app.yaml.links.$k: 모르는 키예요');
+    }
     final locales = f.strings('locales');
     final names = <String, String>{};
     for (final e in f.obj('display_name').entries) {
@@ -640,9 +656,14 @@ class AppSpec {
       f.oneOf('default_locale', locales.isEmpty ? ['?'] : locales),
       f.oneOf('fallback_locale', locales.isEmpty ? ['?'] : locales),
       locales,
+      links,
     );
   }
 
+  static const linkKeys = ['terms', 'privacy', 'support'];
+
+  /// 키 → https 주소. 빈 문자열은 아직 정하지 않은 것.
+  final Map<String, String> links;
   final Map<String, String> displayName;
   final String defaultLocale;
   final String fallbackLocale;

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/gen/output.dart';
 import 'package:bc_tool/src/lut/lut3d.dart';
 import 'package:bc_tool/src/lut/verify.dart';
@@ -75,6 +76,15 @@ void runChecks(Ssot s, Issues issues, {required bool release, required List<GenF
   _checkContrast(s, issues);
   _checkGenerated(s, issues, generated);
   _checkFilters(s, issues, release: release);
+  _checkLinks(s, issues, release: release);
+}
+
+/// 결제 화면 법적 고지 주소. 개발 중에는 경고, 출시 검사에서는 오류.
+void _checkLinks(Ssot s, Issues issues, {required bool release}) {
+  for (final k in AppSpec.linkKeys) {
+    if ((s.app.links[k] ?? '').isNotEmpty) continue;
+    (release ? issues.error : issues.warn)('app.yaml.links.$k', '주소가 비어 있어요');
+  }
 }
 
 void _checkArb(Arb template, List<Arb> others, Issues issues) {
@@ -127,6 +137,12 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
     need('filters.yaml.categories[${c.id}]', c.label);
   }
   need('filters.yaml', 'filterOriginal');
+  for (final name in paramNames(s)) {
+    need('tools.yaml params.$name', paramLabelKey(name));
+  }
+  for (final v in paramValues(s)) {
+    need('tools.yaml enum value $v', paramValueLabelKey(v));
+  }
   for (final e in s.faceEffects.effects) {
     need('face_effects.yaml[${e.id}]', e.label);
   }
@@ -135,6 +151,7 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
   }
   need('face_effects.yaml', 'faceEffectNone');
   for (final k in s.permissions.kinds) {
+    need('permissions.yaml.kinds[${k.id}]', permissionKindLabelKey(k.id));
     for (final key in [...?k.rationale?.values, ?k.deniedBody]) {
       need('permissions.yaml.kinds[${k.id}]', key);
     }

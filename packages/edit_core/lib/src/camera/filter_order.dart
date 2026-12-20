@@ -1,4 +1,5 @@
 import 'package:edit_core/src/catalog/filter_def.dart';
+import 'package:edit_core/src/gen/filters.g.dart';
 import 'package:meta/meta.dart';
 
 /// 스와이프 순서의 한 칸. [filter] 가 null 이면 '원본'.
@@ -81,10 +82,10 @@ class FilterOrder {
 /// 필터별·렌즈별 마지막 강도 (설계서 19.5). 앱은 [toJson] 을 그대로 저장한다.
 @immutable
 class FilterIntensityStore {
-  new({Map<String, int> values = const {}, this.frontScale = 0.8})
+  new({Map<String, int> values = const {}, this.frontScale = filterFrontScale})
     : _values = Map.unmodifiable(values);
 
-  factory fromJson(Map<String, Object?> json, {double frontScale = 0.8}) => FilterIntensityStore(
+  factory fromJson(Map<String, Object?> json, {double frontScale = filterFrontScale}) => FilterIntensityStore(
     values: {
       for (final e in json.entries)
         if (e.value is int) e.key: (e.value! as int).clamp(0, 100),

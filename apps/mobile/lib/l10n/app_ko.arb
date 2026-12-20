@@ -1693,5 +1693,515 @@
   "faceEffectNoFace": "얼굴이 보이면 효과가 나타나요",
   "@faceEffectNoFace": {
     "description": "얼굴이 안 보일 때 안내"
+  },
+  "onboardingAgeYear": "{year}년",
+  "@onboardingAgeYear": {
+    "description": "온보딩 나이 단계의 태어난 해 선택지",
+    "placeholders": {
+      "year": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onboardingAgeContinue": "확인",
+  "@onboardingAgeContinue": {
+    "description": "태어난 해를 고른 뒤 누르는 버튼"
+  },
+  "cameraPermissionNeeded": "카메라를 쓰려면 권한이 필요해요",
+  "@cameraPermissionNeeded": {
+    "description": "카메라 권한이 없을 때 프리뷰 자리에 보이는 제목"
+  },
+  "cameraPermissionButton": "카메라 권한 허용",
+  "@cameraPermissionButton": {
+    "description": "카메라 권한 안내에서 누르는 버튼"
+  },
+  "templatesBody": "필터 묶음을 골라 바로 찍거나 사진에 입혀요.",
+  "@templatesBody": {
+    "description": "템플릿 탭 상단 설명"
+  },
+  "editorPickPhoto": "편집할 사진을 골라 주세요",
+  "@editorPickPhoto": {
+    "description": "에디터에 사진이 없을 때"
+  },
+  "editorApplyTool": "적용",
+  "@editorApplyTool": {
+    "description": "도구 슬라이더 시트의 적용 버튼"
+  },
+  "paramAmount": "세기",
+  "@paramAmount": {
+    "description": "도구 값 이름 (tools.yaml params.amount)"
+  },
+  "paramTexture": "피부결",
+  "@paramTexture": {
+    "description": "도구 값 이름 (tools.yaml params.texture)"
+  },
+  "paramSpots": "지울 곳",
+  "@paramSpots": {
+    "description": "도구 값 이름 (tools.yaml params.spots)"
+  },
+  "paramRadius": "붓 크기",
+  "@paramRadius": {
+    "description": "도구 값 이름 (tools.yaml params.radius)"
+  },
+  "paramWarmth": "따뜻함",
+  "@paramWarmth": {
+    "description": "도구 값 이름 (tools.yaml params.warmth)"
+  },
+  "paramBrightness": "밝기",
+  "@paramBrightness": {
+    "description": "도구 값 이름 (tools.yaml params.brightness)"
+  },
+  "paramBand": "범위",
+  "@paramBand": {
+    "description": "도구 값 이름 (tools.yaml params.band)"
+  },
+  "paramStrokes": "붓질",
+  "@paramStrokes": {
+    "description": "도구 값 이름 (tools.yaml params.strokes)"
+  },
+  "paramMode": "방식",
+  "@paramMode": {
+    "description": "도구 값 이름 (tools.yaml params.mode)"
+  },
+  "paramSize": "크기",
+  "@paramSize": {
+    "description": "도구 값 이름 (tools.yaml params.size)"
+  },
+  "paramStrength": "강도",
+  "@paramStrength": {
+    "description": "도구 값 이름 (tools.yaml params.strength)"
+  },
+  "paramLook": "룩",
+  "@paramLook": {
+    "description": "도구 값 이름 (tools.yaml params.look)"
+  },
+  "paramColor": "색",
+  "@paramColor": {
+    "description": "도구 값 이름 (tools.yaml params.color)"
+  },
+  "paramFinish": "질감",
+  "@paramFinish": {
+    "description": "도구 값 이름 (tools.yaml params.finish)"
+  },
+  "paramShade": "음영",
+  "@paramShade": {
+    "description": "도구 값 이름 (tools.yaml params.shade)"
+  },
+  "paramHighlight": "하이라이트",
+  "@paramHighlight": {
+    "description": "도구 값 이름 (tools.yaml params.highlight)"
+  },
+  "paramStyle": "스타일",
+  "@paramStyle": {
+    "description": "도구 값 이름 (tools.yaml params.style)"
+  },
+  "paramArea": "부위",
+  "@paramArea": {
+    "description": "도구 값 이름 (tools.yaml params.area)"
+  },
+  "paramDirection": "빛 방향",
+  "@paramDirection": {
+    "description": "도구 값 이름 (tools.yaml params.direction)"
+  },
+  "paramContrast": "대비",
+  "@paramContrast": {
+    "description": "도구 값 이름 (tools.yaml params.contrast)"
+  },
+  "paramExposure": "노출",
+  "@paramExposure": {
+    "description": "도구 값 이름 (tools.yaml params.exposure)"
+  },
+  "paramHighlights": "밝은 영역",
+  "@paramHighlights": {
+    "description": "도구 값 이름 (tools.yaml params.highlights)"
+  },
+  "paramShadows": "어두운 영역",
+  "@paramShadows": {
+    "description": "도구 값 이름 (tools.yaml params.shadows)"
+  },
+  "paramSaturation": "채도",
+  "@paramSaturation": {
+    "description": "도구 값 이름 (tools.yaml params.saturation)"
+  },
+  "paramVibrance": "생동감",
+  "@paramVibrance": {
+    "description": "도구 값 이름 (tools.yaml params.vibrance)"
+  },
+  "paramTemperature": "색온도",
+  "@paramTemperature": {
+    "description": "도구 값 이름 (tools.yaml params.temperature)"
+  },
+  "paramTint": "색조",
+  "@paramTint": {
+    "description": "도구 값 이름 (tools.yaml params.tint)"
+  },
+  "paramClarity": "선명도",
+  "@paramClarity": {
+    "description": "도구 값 이름 (tools.yaml params.clarity)"
+  },
+  "paramFade": "바랜 느낌",
+  "@paramFade": {
+    "description": "도구 값 이름 (tools.yaml params.fade)"
+  },
+  "paramCurve": "곡선",
+  "@paramCurve": {
+    "description": "도구 값 이름 (tools.yaml params.curve)"
+  },
+  "paramHsl": "색별 조정",
+  "@paramHsl": {
+    "description": "도구 값 이름 (tools.yaml params.hsl)"
+  },
+  "paramFilter": "필터",
+  "@paramFilter": {
+    "description": "도구 값 이름 (tools.yaml params.filter)"
+  },
+  "paramSource": "반짝일 곳",
+  "@paramSource": {
+    "description": "도구 값 이름 (tools.yaml params.source)"
+  },
+  "paramTwinkle": "반짝임 움직임",
+  "@paramTwinkle": {
+    "description": "도구 값 이름 (tools.yaml params.twinkle)"
+  },
+  "paramHalation": "빛 번짐",
+  "@paramHalation": {
+    "description": "도구 값 이름 (tools.yaml params.halation)"
+  },
+  "paramLeak": "빛 샘",
+  "@paramLeak": {
+    "description": "도구 값 이름 (tools.yaml params.leak)"
+  },
+  "paramDust": "먼지",
+  "@paramDust": {
+    "description": "도구 값 이름 (tools.yaml params.dust)"
+  },
+  "paramAngle": "각도",
+  "@paramAngle": {
+    "description": "도구 값 이름 (tools.yaml params.angle)"
+  },
+  "paramFlipH": "좌우 뒤집기",
+  "@paramFlipH": {
+    "description": "도구 값 이름 (tools.yaml params.flipH)"
+  },
+  "paramFlipV": "상하 뒤집기",
+  "@paramFlipV": {
+    "description": "도구 값 이름 (tools.yaml params.flipV)"
+  },
+  "paramVertical": "세로 기울기",
+  "@paramVertical": {
+    "description": "도구 값 이름 (tools.yaml params.vertical)"
+  },
+  "paramHorizontal": "가로 기울기",
+  "@paramHorizontal": {
+    "description": "도구 값 이름 (tools.yaml params.horizontal)"
+  },
+  "paramEdges": "경계",
+  "@paramEdges": {
+    "description": "도구 값 이름 (tools.yaml params.edges)"
+  },
+  "paramBackground": "배경",
+  "@paramBackground": {
+    "description": "도구 값 이름 (tools.yaml params.background)"
+  },
+  "paramText": "글자",
+  "@paramText": {
+    "description": "도구 값 이름 (tools.yaml params.text)"
+  },
+  "paramFont": "글꼴",
+  "@paramFont": {
+    "description": "도구 값 이름 (tools.yaml params.font)"
+  },
+  "paramFrame": "프레임",
+  "@paramFrame": {
+    "description": "도구 값 이름 (tools.yaml params.frame)"
+  },
+  "paramOpacity": "불투명도",
+  "@paramOpacity": {
+    "description": "도구 값 이름 (tools.yaml params.opacity)"
+  },
+  "paramSticker": "스티커",
+  "@paramSticker": {
+    "description": "도구 값 이름 (tools.yaml params.sticker)"
+  },
+  "paramEffect": "효과",
+  "@paramEffect": {
+    "description": "도구 값 이름 (tools.yaml params.effect)"
+  },
+  "paramGlitter": "글리터",
+  "@paramGlitter": {
+    "description": "도구 값 이름 (tools.yaml params.glitter)"
+  },
+  "paramLensTint": "렌즈 색",
+  "@paramLensTint": {
+    "description": "도구 값 이름 (tools.yaml params.lens_tint)"
+  },
+  "paramCorner": "위치",
+  "@paramCorner": {
+    "description": "도구 값 이름 (tools.yaml params.corner)"
+  },
+  "paramRect": "자를 영역",
+  "@paramRect": {
+    "description": "도구 값 이름 (tools.yaml params.rect)"
+  },
+  "paramAspect": "비율",
+  "@paramAspect": {
+    "description": "도구 값 이름 (tools.yaml params.aspect)"
+  },
+  "paramScale": "배율",
+  "@paramScale": {
+    "description": "도구 값 이름 (tools.yaml params.scale)"
+  },
+  "paramOutfit": "옷",
+  "@paramOutfit": {
+    "description": "도구 값 이름 (tools.yaml params.outfit)"
+  },
+  "paramTemplate": "템플릿",
+  "@paramTemplate": {
+    "description": "도구 값 이름 (tools.yaml params.template)"
+  },
+  "paramPrompt": "설명",
+  "@paramPrompt": {
+    "description": "도구 값 이름 (tools.yaml params.prompt)"
+  },
+  "paramMask": "고칠 영역",
+  "@paramMask": {
+    "description": "도구 값 이름 (tools.yaml params.mask)"
+  },
+  "paramValuePush": "밀기",
+  "@paramValuePush": {
+    "description": "선택형 값 이름 (tools.yaml enum push)"
+  },
+  "paramValueBloat": "부풀리기",
+  "@paramValueBloat": {
+    "description": "선택형 값 이름 (tools.yaml enum bloat)"
+  },
+  "paramValuePinch": "줄이기",
+  "@paramValuePinch": {
+    "description": "선택형 값 이름 (tools.yaml enum pinch)"
+  },
+  "paramValueRestore": "되돌리기",
+  "@paramValueRestore": {
+    "description": "선택형 값 이름 (tools.yaml enum restore)"
+  },
+  "paramValueMatte": "매트",
+  "@paramValueMatte": {
+    "description": "선택형 값 이름 (tools.yaml enum matte)"
+  },
+  "paramValueGlossy": "글로시",
+  "@paramValueGlossy": {
+    "description": "선택형 값 이름 (tools.yaml enum glossy)"
+  },
+  "paramValueGradient": "그라데이션",
+  "@paramValueGradient": {
+    "description": "선택형 값 이름 (tools.yaml enum gradient)"
+  },
+  "paramValueEyelid": "눈두덩",
+  "@paramValueEyelid": {
+    "description": "선택형 값 이름 (tools.yaml enum eyelid)"
+  },
+  "paramValueUnderEye": "애교살",
+  "@paramValueUnderEye": {
+    "description": "선택형 값 이름 (tools.yaml enum under_eye)"
+  },
+  "paramValueCheek": "볼",
+  "@paramValueCheek": {
+    "description": "선택형 값 이름 (tools.yaml enum cheek)"
+  },
+  "paramValueLip": "입술",
+  "@paramValueLip": {
+    "description": "선택형 값 이름 (tools.yaml enum lip)"
+  },
+  "paramValueStar": "별",
+  "@paramValueStar": {
+    "description": "선택형 값 이름 (tools.yaml enum star)"
+  },
+  "paramValueCross": "십자",
+  "@paramValueCross": {
+    "description": "선택형 값 이름 (tools.yaml enum cross)"
+  },
+  "paramValueHeart": "하트",
+  "@paramValueHeart": {
+    "description": "선택형 값 이름 (tools.yaml enum heart)"
+  },
+  "paramValueSnow": "눈송이",
+  "@paramValueSnow": {
+    "description": "선택형 값 이름 (tools.yaml enum snow)"
+  },
+  "paramValueRainbow": "무지개",
+  "@paramValueRainbow": {
+    "description": "선택형 값 이름 (tools.yaml enum rainbow)"
+  },
+  "paramValueGold": "골드",
+  "@paramValueGold": {
+    "description": "선택형 값 이름 (tools.yaml enum gold)"
+  },
+  "paramValueHighlights": "밝은 곳",
+  "@paramValueHighlights": {
+    "description": "선택형 값 이름 (tools.yaml enum highlights)"
+  },
+  "paramValueGlasses": "안경",
+  "@paramValueGlasses": {
+    "description": "선택형 값 이름 (tools.yaml enum glasses)"
+  },
+  "paramValueFace": "얼굴",
+  "@paramValueFace": {
+    "description": "선택형 값 이름 (tools.yaml enum face)"
+  },
+  "paramValueAll": "전체",
+  "@paramValueAll": {
+    "description": "선택형 값 이름 (tools.yaml enum all)"
+  },
+  "paramValueStandard": "기본",
+  "@paramValueStandard": {
+    "description": "선택형 값 이름 (tools.yaml enum standard)"
+  },
+  "paramValueHair": "머리카락까지",
+  "@paramValueHair": {
+    "description": "선택형 값 이름 (tools.yaml enum hair)"
+  },
+  "paramValuePixel": "픽셀",
+  "@paramValuePixel": {
+    "description": "선택형 값 이름 (tools.yaml enum pixel)"
+  },
+  "paramValueBlur": "흐림",
+  "@paramValueBlur": {
+    "description": "선택형 값 이름 (tools.yaml enum blur)"
+  },
+  "paramValueDigicam": "디카",
+  "@paramValueDigicam": {
+    "description": "선택형 값 이름 (tools.yaml enum digicam)"
+  },
+  "paramValueFilm": "필름",
+  "@paramValueFilm": {
+    "description": "선택형 값 이름 (tools.yaml enum film)"
+  },
+  "paramValueMinimal": "미니멀",
+  "@paramValueMinimal": {
+    "description": "선택형 값 이름 (tools.yaml enum minimal)"
+  },
+  "paramValueBottomRight": "오른쪽 아래",
+  "@paramValueBottomRight": {
+    "description": "선택형 값 이름 (tools.yaml enum bottom_right)"
+  },
+  "paramValueBottomLeft": "왼쪽 아래",
+  "@paramValueBottomLeft": {
+    "description": "선택형 값 이름 (tools.yaml enum bottom_left)"
+  },
+  "paramValueFree": "자유",
+  "@paramValueFree": {
+    "description": "선택형 값 이름 (tools.yaml enum free)"
+  },
+  "paramValueR11": "1:1",
+  "@paramValueR11": {
+    "description": "선택형 값 이름 (tools.yaml enum r1_1)"
+  },
+  "paramValueR45": "4:5",
+  "@paramValueR45": {
+    "description": "선택형 값 이름 (tools.yaml enum r4_5)"
+  },
+  "paramValueR34": "3:4",
+  "@paramValueR34": {
+    "description": "선택형 값 이름 (tools.yaml enum r3_4)"
+  },
+  "paramValueR916": "9:16",
+  "@paramValueR916": {
+    "description": "선택형 값 이름 (tools.yaml enum r9_16)"
+  },
+  "paramValueR169": "16:9",
+  "@paramValueR169": {
+    "description": "선택형 값 이름 (tools.yaml enum r16_9)"
+  },
+  "paramValueIdPhoto": "증명사진",
+  "@paramValueIdPhoto": {
+    "description": "선택형 값 이름 (tools.yaml enum id_photo)"
+  },
+  "paramValueX2": "2배",
+  "@paramValueX2": {
+    "description": "선택형 값 이름 (tools.yaml enum x2)"
+  },
+  "paramValueX4": "4배",
+  "@paramValueX4": {
+    "description": "선택형 값 이름 (tools.yaml enum x4)"
+  },
+  "permKindCamera": "카메라",
+  "@permKindCamera": {
+    "description": "권한 이름"
+  },
+  "permKindMicrophone": "마이크",
+  "@permKindMicrophone": {
+    "description": "권한 이름"
+  },
+  "permKindPhotosFull": "사진 보관함",
+  "@permKindPhotosFull": {
+    "description": "권한 이름"
+  },
+  "permKindPhotosAdd": "사진 저장",
+  "@permKindPhotosAdd": {
+    "description": "권한 이름"
+  },
+  "permKindNotifications": "알림",
+  "@permKindNotifications": {
+    "description": "권한 이름"
+  },
+  "permKindTracking": "앱 추적",
+  "@permKindTracking": {
+    "description": "권한 이름 (iOS 앱 추적 투명성)"
+  },
+  "permStateGranted": "허용",
+  "@permStateGranted": {
+    "description": "권한 상태"
+  },
+  "permStateLimited": "일부만 허용",
+  "@permStateLimited": {
+    "description": "권한 상태 (선택한 사진만)"
+  },
+  "permStateDenied": "허용 안 함",
+  "@permStateDenied": {
+    "description": "권한 상태"
+  },
+  "permStateRestricted": "기기에서 제한됨",
+  "@permStateRestricted": {
+    "description": "권한 상태 (스크린 타임·관리 기기)"
+  },
+  "permStateNotRequired": "필요 없음",
+  "@permStateNotRequired": {
+    "description": "권한 상태 (이 OS 버전에는 권한이 없음)"
+  },
+  "settingsSectionCamera": "카메라",
+  "@settingsSectionCamera": {
+    "description": "설정 묶음 제목"
+  },
+  "settingsSectionSave": "저장",
+  "@settingsSectionSave": {
+    "description": "설정 묶음 제목"
+  },
+  "settingsSectionPrivacy": "개인정보 · 권한",
+  "@settingsSectionPrivacy": {
+    "description": "설정 묶음 제목"
+  },
+  "settingsSectionAbout": "앱 정보",
+  "@settingsSectionAbout": {
+    "description": "설정 묶음 제목"
+  },
+  "settingsKeepLocationBody": "끄면 저장할 때 사진의 위치 정보를 지워요.",
+  "@settingsKeepLocationBody": {
+    "description": "설정 설명"
+  },
+  "settingsRetouchedLabelBody": "공유할 때 보정한 사진임을 알 수 있게 작은 표기를 넣어요.",
+  "@settingsRetouchedLabelBody": {
+    "description": "설정 설명"
+  },
+  "settingsSaveOriginalBody": "보정한 사진과 함께 원본도 사진 보관함에 남겨요.",
+  "@settingsSaveOriginalBody": {
+    "description": "설정 설명"
+  },
+  "settingsMirrorFrontBody": "켜면 셀피를 화면에서 본 그대로 저장해요.",
+  "@settingsMirrorFrontBody": {
+    "description": "설정 설명"
+  },
+  "settingsLicenses": "오픈소스 라이선스",
+  "@settingsLicenses": {
+    "description": "설정 항목"
   }
 }

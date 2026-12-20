@@ -1,4 +1,5 @@
 import 'package:bc_tool/bc_tool.dart';
+import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/lut/color.dart';
 import 'package:test/test.dart';
 
@@ -151,6 +152,41 @@ void main() {
       expect(s.schemaErrors, isEmpty);
       expect(s.filters.filters.length, greaterThanOrEqualTo(60));
       expect(s.tools.tools.map((t) => t.id), contains('effect.sparkle'));
+    });
+
+    test('값 이름 라벨은 모든 도구 값과 선택지를 덮는다', () {
+      final s = Ssot.load(Repo.find());
+      final dart = labelsDart(s);
+      for (final t in s.tools.tools) {
+        for (final p in t.params) {
+          expect(dart, contains("'${p.name}' => l.${paramLabelKey(p.name)},"));
+          for (final v in p.type == 'enum' ? p.values : const <String>[]) {
+            expect(dart, contains("'$v' => l.${paramValueLabelKey(v)},"));
+          }
+        }
+      }
+      expect(paramLabelKey('lens_tint'), 'paramLensTint');
+      expect(paramValueLabelKey('bottom_right'), 'paramValueBottomRight');
+    });
+
+    test('앱 주소는 https 만 받고 모르는 키를 막는다', () {
+      final errors = <String>[];
+      AppSpec.parse({
+        'display_name': {'ko': '가', 'en': 'A'},
+        'default_locale': 'ko',
+        'fallback_locale': 'en',
+        'locales': ['ko', 'en'],
+        'links': {'terms': 'http://x', 'privacy': '', 'support': '', 'blog': ''},
+      }, errors);
+      expect(errors.join('\n'), allOf(contains('https'), contains('blog')));
+      final app = AppSpec.parse({
+        'display_name': {'ko': '가', 'en': 'A'},
+        'default_locale': 'ko',
+        'fallback_locale': 'en',
+        'locales': ['ko', 'en'],
+        'links': {'terms': 'https://example.com/terms', 'privacy': '', 'support': ''},
+      }, <String>[]);
+      expect(appLinksDart(app), contains("static const terms = 'https://example.com/terms';"));
     });
   });
 }

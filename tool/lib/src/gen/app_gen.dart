@@ -9,7 +9,7 @@ List<GenFile> appFiles(Ssot s) => [
   GenFile(
     '$appLib/core/l10n/labels.g.dart',
     labelsDart(s),
-    sources: ['ssot/tools.yaml', 'ssot/filters.yaml'],
+    sources: ['ssot/tools.yaml', 'ssot/filters.yaml', 'ssot/face_effects.yaml'],
   ),
   GenFile(
     '$appLib/core/permissions/permission_copy.g.dart',
@@ -31,6 +31,7 @@ List<GenFile> appFiles(Ssot s) => [
     productsDart(s.entitlements),
     sources: ['ssot/entitlements.yaml'],
   ),
+  GenFile('$appLib/core/config/app_links.g.dart', appLinksDart(s.app), sources: ['ssot/app.yaml']),
   GenFile(
     '$appLib/core/design/tokens.g.dart',
     tokensDart(s.tokens),
@@ -78,9 +79,63 @@ String labelsDart(Ssot s) {
   }
   b
     ..writeln('  _ => categoryId,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln("/// 얼굴 효과 이름. null 은 '없음'.")
+    ..writeln('String faceEffectLabel(AppLocalizations l, String? effectId) => switch (effectId) {')
+    ..writeln('  null => l.faceEffectNone,');
+  for (final e in s.faceEffects.effects) {
+    b.writeln('  ${dartStr(e.id)} => l.${e.label},');
+  }
+  b
+    ..writeln('  _ => effectId,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln(
+      'String faceEffectGroupLabel(AppLocalizations l, String groupId) => switch (groupId) {',
+    );
+  for (final g in s.faceEffects.groups) {
+    b.writeln('  ${dartStr(g.id)} => l.${g.label},');
+  }
+  b
+    ..writeln('  _ => groupId,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('/// 도구 값 이름 (슬라이더·선택 라벨). ARB 키는 param<Name>.')
+    ..writeln('String paramLabel(AppLocalizations l, String name) => switch (name) {');
+  for (final name in paramNames(s)) {
+    b.writeln('  ${dartStr(name)} => l.${paramLabelKey(name)},');
+  }
+  b
+    ..writeln('  _ => name,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('/// 선택형 값 이름. ARB 키는 paramValue<Value>.')
+    ..writeln('String paramValueLabel(AppLocalizations l, String value) => switch (value) {');
+  for (final v in paramValues(s)) {
+    b.writeln('  ${dartStr(v)} => l.${paramValueLabelKey(v)},');
+  }
+  b
+    ..writeln('  _ => value,')
     ..writeln('};');
   return b.toString();
 }
+
+/// tools.yaml 에 나오는 모든 값 이름 (처음 나온 순서).
+List<String> paramNames(Ssot s) => {
+  for (final t in s.tools.tools)
+    for (final p in t.params) p.name,
+}.toList();
+
+/// tools.yaml 선택형(enum) 값 전체.
+List<String> paramValues(Ssot s) => {
+  for (final t in s.tools.tools)
+    for (final p in t.params)
+      if (p.type == 'enum') ...p.values,
+}.toList();
+
+String paramLabelKey(String name) => 'param${pascal(name)}';
+String paramValueLabelKey(String value) => 'paramValue${pascal(value)}';
 
 String permissionCopyDart(PermissionsSpec p) {
   final b = StringBuffer(dartHeader(['ssot/permissions.yaml']))
@@ -124,9 +179,21 @@ String permissionCopyDart(PermissionsSpec p) {
       '  PermissionKind.${safeIdent(k.id)} => ${k.deniedBody == null ? 'null' : 'l.${k.deniedBody}'},',
     );
   }
+  b
+    ..writeln('};')
+    ..writeln()
+    ..writeln('/// 권한 이름 (설정 화면의 권한 상태 목록). ARB 키는 permKind<Id>.')
+    ..writeln(
+      'String permissionKindLabel(AppLocalizations l, PermissionKind kind) => switch (kind) {',
+    );
+  for (final k in p.kinds) {
+    b.writeln('  PermissionKind.${safeIdent(k.id)} => l.${permissionKindLabelKey(k.id)},');
+  }
   b.writeln('};');
   return b.toString();
 }
+
+String permissionKindLabelKey(String id) => 'permKind${pascal(id)}';
 
 /// 같은 이름·같은 값의 enum 속성은 하나의 Dart enum 을 나눠 쓴다.
 Map<String, String> eventEnumNames(TrackingSpec t) {
@@ -407,6 +474,17 @@ String tokensDart(TokensSpec t) {
     b.writeln(
       '  static const ${safeIdent(e.key)} = BcTypeSpec(${v['size']}, ${v['height']}, FontWeight.w${v['weight']});',
     );
+  }
+  b.writeln('}');
+  return b.toString();
+}
+
+String appLinksDart(AppSpec app) {
+  final b = StringBuffer(dartHeader(['ssot/app.yaml']))
+    ..writeln('/// 앱 안에서 여는 주소. 빈 문자열이면 아직 정하지 않은 것이라 화면이 버튼을 숨긴다.')
+    ..writeln('abstract final class AppLinks {');
+  for (final k in AppSpec.linkKeys) {
+    b.writeln('  static const ${camel(k)} = ${dartStr(app.links[k] ?? '')};');
   }
   b.writeln('}');
   return b.toString();

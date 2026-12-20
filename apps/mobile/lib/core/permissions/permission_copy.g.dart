@@ -54,3 +54,13 @@ String? permissionDeniedBody(AppLocalizations l, PermissionKind kind) => switch 
   PermissionKind.notifications => null,
   PermissionKind.tracking => null,
 };
+
+/// 권한 이름 (설정 화면의 권한 상태 목록). ARB 키는 permKind<Id>.
+String permissionKindLabel(AppLocalizations l, PermissionKind kind) => switch (kind) {
+  PermissionKind.camera => l.permKindCamera,
+  PermissionKind.microphone => l.permKindMicrophone,
+  PermissionKind.photosFull => l.permKindPhotosFull,
+  PermissionKind.photosAdd => l.permKindPhotosAdd,
+  PermissionKind.notifications => l.permKindNotifications,
+  PermissionKind.tracking => l.permKindTracking,
+};

@@ -8,5 +8,11 @@
 | [0004](0004-filter-lut-format.md) | 필터 형식: 33³ LUT, 16비트 PNG, 런타임 피부 보호 |
 | [0005](0005-engine-plugin-pigeon.md) | 엔진 플러그인과 Pigeon 계약 |
 | [0006](0006-face-effects.md) | 얼굴 효과(AR 스티커) 카탈로그 |
+| [0007](0007-rust-engine-core.md) | 사진 엔진은 Rust 한 벌 (bc_engine) |
+| [0008](0008-server-rust-postgres-monolith.md) | 서버는 Rust + PostgreSQL, 한 프로그램 안 모듈 |
+| [0009](0009-ids-time-money.md) | ID · 시간 · 돈 규칙 |
+| [0010](0010-api-contract-openapi.md) | 앱 ↔ 서버 약속은 OpenAPI 한 파일 |
+| [0011](0011-storage-content-packs.md) | 파일은 S3 방식 저장소, 필터는 콘텐츠 팩 |
+| [0012](0012-deploy-docker-iac.md) | 배포는 처음부터 Docker, 설정은 코드로 |
 
 새 결정은 다음 번호로 파일을 만들고 이 표에 넣는다. 형식: 상태 · 맥락 · 결정 · 결과.

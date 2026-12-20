@@ -26,6 +26,8 @@ class ExportRequest {
     this.watermark = false,
     this.format = ImageFormat.jpeg,
     this.quality = 92,
+    this.keepLocation = false,
+    this.retouchedLabel = false,
   });
 
   final String sourcePath;
@@ -37,6 +39,12 @@ class ExportRequest {
   final bool watermark;
   final ImageFormat format;
   final int quality;
+
+  /// false 면 원본 GPS 메타데이터를 옮기지 않는다.
+  final bool keepLocation;
+
+  /// true 면 결과 메타데이터에 '보정한 사진' 표기를 넣는다.
+  final bool retouchedLabel;
 }
 
 @immutable
@@ -91,6 +99,8 @@ class PigeonRenderEngine implements RenderEngine {
         format: ImageFormatMsg.values.byName(request.format.name),
         quality: request.quality,
         outPath: request.outPath,
+        keepLocation: request.keepLocation,
+        retouchedLabel: request.retouchedLabel,
       ),
     );
     if (r.renderHash != request.plan.hash) {

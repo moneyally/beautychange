@@ -992,7 +992,11 @@ data class ExportRequestMsg (
   val format: ImageFormatMsg,
   /** 1~100 (jpeg·heic). */
   val quality: Long,
-  val outPath: String
+  val outPath: String,
+  /** false 면 원본의 GPS 메타데이터를 결과에 옮기지 않는다 (설정 '위치 정보 남기기'). */
+  val keepLocation: Boolean,
+  /** true 면 결과 메타데이터에 '보정한 사진' 표기를 넣는다 (설정 '보정한 사진 표기 넣기'). */
+  val retouchedLabel: Boolean
 )
  {
   companion object {
@@ -1004,7 +1008,9 @@ data class ExportRequestMsg (
       val format = pigeonVar_list[4] as ImageFormatMsg
       val quality = pigeonVar_list[5] as Long
       val outPath = pigeonVar_list[6] as String
-      return ExportRequestMsg(sourcePath, planJson, maxLongEdge, watermark, format, quality, outPath)
+      val keepLocation = pigeonVar_list[7] as Boolean
+      val retouchedLabel = pigeonVar_list[8] as Boolean
+      return ExportRequestMsg(sourcePath, planJson, maxLongEdge, watermark, format, quality, outPath, keepLocation, retouchedLabel)
     }
   }
   fun toList(): List<Any?> {
@@ -1016,6 +1022,8 @@ data class ExportRequestMsg (
       format,
       quality,
       outPath,
+      keepLocation,
+      retouchedLabel,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1026,7 +1034,7 @@ data class ExportRequestMsg (
       return true
     }
     val other = other as ExportRequestMsg
-    return EngineApiPigeonUtils.deepEquals(this.sourcePath, other.sourcePath) && EngineApiPigeonUtils.deepEquals(this.planJson, other.planJson) && EngineApiPigeonUtils.deepEquals(this.maxLongEdge, other.maxLongEdge) && EngineApiPigeonUtils.deepEquals(this.watermark, other.watermark) && EngineApiPigeonUtils.deepEquals(this.format, other.format) && EngineApiPigeonUtils.deepEquals(this.quality, other.quality) && EngineApiPigeonUtils.deepEquals(this.outPath, other.outPath)
+    return EngineApiPigeonUtils.deepEquals(this.sourcePath, other.sourcePath) && EngineApiPigeonUtils.deepEquals(this.planJson, other.planJson) && EngineApiPigeonUtils.deepEquals(this.maxLongEdge, other.maxLongEdge) && EngineApiPigeonUtils.deepEquals(this.watermark, other.watermark) && EngineApiPigeonUtils.deepEquals(this.format, other.format) && EngineApiPigeonUtils.deepEquals(this.quality, other.quality) && EngineApiPigeonUtils.deepEquals(this.outPath, other.outPath) && EngineApiPigeonUtils.deepEquals(this.keepLocation, other.keepLocation) && EngineApiPigeonUtils.deepEquals(this.retouchedLabel, other.retouchedLabel)
   }
 
   override fun hashCode(): Int {
@@ -1038,10 +1046,12 @@ data class ExportRequestMsg (
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.format)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.quality)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.outPath)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.keepLocation)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.retouchedLabel)
     return result
   }
   override fun toString(): String {
-    return "ExportRequestMsg(sourcePath=$sourcePath, planJson=$planJson, maxLongEdge=$maxLongEdge, watermark=$watermark, format=$format, quality=$quality, outPath=$outPath)"
+    return "ExportRequestMsg(sourcePath=$sourcePath, planJson=$planJson, maxLongEdge=$maxLongEdge, watermark=$watermark, format=$format, quality=$quality, outPath=$outPath, keepLocation=$keepLocation, retouchedLabel=$retouchedLabel)"
   }
 }
 
@@ -1583,6 +1593,50 @@ interface RenderHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.export(requestArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/**
+ * 사진 보관함 저장 (설계서 5.4).
+ *
+ * iOS 는 추가 전용 권한(photosAdd)으로 카메라 롤에 넣는다. 추가 전용 권한으로는 앨범을 만들 수 없어
+ * [album] 은 Android 에서만 쓴다. Android 10 이상은 MediaStore 로 권한 없이 Pictures/[album] 에 넣는다.
+ *
+ * Generated interface from Pigeon that represents a handler of messages from Flutter.
+ */
+interface MediaHostApi {
+  /** 저장한 항목 id (iOS localIdentifier, Android content URI). */
+  suspend fun saveToLibrary(path: String, album: String): String
+
+  companion object {
+    /** The codec used by MediaHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      EngineApiPigeonCodec()
+    }
+    /** Sets up an instance of `MediaHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: MediaHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.MediaHostApi.saveToLibrary$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val pathArg = args[0] as String
+            val albumArg = args[1] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.saveToLibrary(pathArg, albumArg))
               } catch (exception: Throwable) {
                 EngineApiPigeonUtils.wrapError(exception)
               }

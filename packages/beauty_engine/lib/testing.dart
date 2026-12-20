@@ -131,3 +131,18 @@ class FakeRenderEngine implements RenderEngine {
     );
   }
 }
+
+class FakeMediaLibrary implements MediaLibrary {
+  new({this.failWith});
+
+  /// 지정하면 저장이 이 오류로 실패한다.
+  final EngineErrorCode? failWith;
+  final List<String> saved = [];
+
+  @override
+  Future<String> save(String path, {required String album}) async {
+    if (failWith != null) throw EngineException(failWith!, 'fake');
+    saved.add(path);
+    return 'fake://${saved.length}';
+  }
+}

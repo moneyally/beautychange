@@ -240,6 +240,8 @@ class ExportRequestMsg {
     required this.format,
     required this.quality,
     required this.outPath,
+    required this.keepLocation,
+    required this.retouchedLabel,
   });
 
   String sourcePath;
@@ -253,6 +255,12 @@ class ExportRequestMsg {
   /// 1~100 (jpeg·heic).
   int quality;
   String outPath;
+
+  /// false 면 원본의 GPS 메타데이터를 결과에 옮기지 않는다 (설정 '위치 정보 남기기').
+  bool keepLocation;
+
+  /// true 면 결과 메타데이터에 '보정한 사진' 표기를 넣는다 (설정 '보정한 사진 표기 넣기').
+  bool retouchedLabel;
 }
 
 class ExportResultMsg {
@@ -284,4 +292,15 @@ abstract class RenderHostApi {
 
   @async
   ExportResultMsg export(ExportRequestMsg request);
+}
+
+/// 사진 보관함 저장 (설계서 5.4).
+///
+/// iOS 는 추가 전용 권한(photosAdd)으로 카메라 롤에 넣는다. 추가 전용 권한으로는 앨범을 만들 수 없어
+/// [album] 은 Android 에서만 쓴다. Android 10 이상은 MediaStore 로 권한 없이 Pictures/[album] 에 넣는다.
+@HostApi()
+abstract class MediaHostApi {
+  /// 저장한 항목 id (iOS localIdentifier, Android content URI).
+  @async
+  String saveToLibrary(String path, String album);
 }

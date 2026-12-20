@@ -1025,6 +1025,10 @@ struct ExportRequestMsg: Hashable, CustomStringConvertible {
   /// 1~100 (jpeg·heic).
   var quality: Int64
   var outPath: String
+  /// false 면 원본의 GPS 메타데이터를 결과에 옮기지 않는다 (설정 '위치 정보 남기기').
+  var keepLocation: Bool
+  /// true 면 결과 메타데이터에 '보정한 사진' 표기를 넣는다 (설정 '보정한 사진 표기 넣기').
+  var retouchedLabel: Bool
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1036,6 +1040,8 @@ struct ExportRequestMsg: Hashable, CustomStringConvertible {
     let format = pigeonVar_list[4] as! ImageFormatMsg
     let quality = pigeonVar_list[5] as! Int64
     let outPath = pigeonVar_list[6] as! String
+    let keepLocation = pigeonVar_list[7] as! Bool
+    let retouchedLabel = pigeonVar_list[8] as! Bool
 
     return ExportRequestMsg(
       sourcePath: sourcePath,
@@ -1044,7 +1050,9 @@ struct ExportRequestMsg: Hashable, CustomStringConvertible {
       watermark: watermark,
       format: format,
       quality: quality,
-      outPath: outPath
+      outPath: outPath,
+      keepLocation: keepLocation,
+      retouchedLabel: retouchedLabel
     )
   }
   func toList() -> [Any?] {
@@ -1056,13 +1064,15 @@ struct ExportRequestMsg: Hashable, CustomStringConvertible {
       format,
       quality,
       outPath,
+      keepLocation,
+      retouchedLabel,
     ]
   }
   static func == (lhs: ExportRequestMsg, rhs: ExportRequestMsg) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return EngineApiPigeonInternal.deepEquals(lhs.sourcePath, rhs.sourcePath) && EngineApiPigeonInternal.deepEquals(lhs.planJson, rhs.planJson) && EngineApiPigeonInternal.deepEquals(lhs.maxLongEdge, rhs.maxLongEdge) && EngineApiPigeonInternal.deepEquals(lhs.watermark, rhs.watermark) && EngineApiPigeonInternal.deepEquals(lhs.format, rhs.format) && EngineApiPigeonInternal.deepEquals(lhs.quality, rhs.quality) && EngineApiPigeonInternal.deepEquals(lhs.outPath, rhs.outPath)
+    return EngineApiPigeonInternal.deepEquals(lhs.sourcePath, rhs.sourcePath) && EngineApiPigeonInternal.deepEquals(lhs.planJson, rhs.planJson) && EngineApiPigeonInternal.deepEquals(lhs.maxLongEdge, rhs.maxLongEdge) && EngineApiPigeonInternal.deepEquals(lhs.watermark, rhs.watermark) && EngineApiPigeonInternal.deepEquals(lhs.format, rhs.format) && EngineApiPigeonInternal.deepEquals(lhs.quality, rhs.quality) && EngineApiPigeonInternal.deepEquals(lhs.outPath, rhs.outPath) && EngineApiPigeonInternal.deepEquals(lhs.keepLocation, rhs.keepLocation) && EngineApiPigeonInternal.deepEquals(lhs.retouchedLabel, rhs.retouchedLabel)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1074,10 +1084,12 @@ struct ExportRequestMsg: Hashable, CustomStringConvertible {
     EngineApiPigeonInternal.deepHash(value: format, hasher: &hasher)
     EngineApiPigeonInternal.deepHash(value: quality, hasher: &hasher)
     EngineApiPigeonInternal.deepHash(value: outPath, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: keepLocation, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: retouchedLabel, hasher: &hasher)
   }
 
   public var description: String {
-    return "ExportRequestMsg(sourcePath: \(String(describing: sourcePath)), planJson: \(String(describing: planJson)), maxLongEdge: \(String(describing: maxLongEdge)), watermark: \(String(describing: watermark)), format: \(String(describing: format)), quality: \(String(describing: quality)), outPath: \(String(describing: outPath)))"
+    return "ExportRequestMsg(sourcePath: \(String(describing: sourcePath)), planJson: \(String(describing: planJson)), maxLongEdge: \(String(describing: maxLongEdge)), watermark: \(String(describing: watermark)), format: \(String(describing: format)), quality: \(String(describing: quality)), outPath: \(String(describing: outPath)), keepLocation: \(String(describing: keepLocation)), retouchedLabel: \(String(describing: retouchedLabel)))"
   }
 }
 
@@ -1563,6 +1575,44 @@ class RenderHostApiSetup {
       }
     } else {
       exportChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// 사진 보관함 저장 (설계서 5.4).
+///
+/// iOS 는 추가 전용 권한(photosAdd)으로 카메라 롤에 넣는다. 추가 전용 권한으로는 앨범을 만들 수 없어
+/// [album] 은 Android 에서만 쓴다. Android 10 이상은 MediaStore 로 권한 없이 Pictures/[album] 에 넣는다.
+///
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol MediaHostApi {
+  /// 저장한 항목 id (iOS localIdentifier, Android content URI).
+  func saveToLibrary(path: String, album: String) async throws -> String
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class MediaHostApiSetup {
+  static var codec: FlutterStandardMessageCodec { EngineApiPigeonCodec.shared }
+  /// Sets up an instance of `MediaHostApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: MediaHostApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// 저장한 항목 id (iOS localIdentifier, Android content URI).
+    let saveToLibraryChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.MediaHostApi.saveToLibrary\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      saveToLibraryChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let pathArg = args[0] as! String
+        let albumArg = args[1] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.saveToLibrary(path: pathArg, album: albumArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      saveToLibraryChannel.setMessageHandler(nil)
     }
   }
 }

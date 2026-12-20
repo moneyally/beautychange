@@ -8,6 +8,11 @@ List<GenFile> editCoreFiles(Ssot s) => [
   GenFile('$editCoreGen/tools.g.dart', toolsDart(s.tools), sources: ['ssot/tools.yaml']),
   GenFile('$editCoreGen/filters.g.dart', filtersDart(s.filters), sources: ['ssot/filters.yaml']),
   GenFile(
+    '$editCoreGen/face_effects.g.dart',
+    faceEffectsDart(s.faceEffects),
+    sources: ['ssot/face_effects.yaml'],
+  ),
+  GenFile(
     '$editCoreGen/permissions.g.dart',
     permissionsDart(s.permissions),
     sources: ['ssot/permissions.yaml'],
@@ -162,5 +167,37 @@ String permissionsDart(PermissionsSpec p) {
     ..writeln('  /// 영구 거부 뒤 설정 이동 안내 문구가 있는지.')
     ..writeln('  final bool hasDeniedCopy;')
     ..writeln('}');
+  return b.toString();
+}
+
+String faceEffectsDart(FaceEffectsSpec f) {
+  final b = StringBuffer(dartHeader(['ssot/face_effects.yaml']))
+    ..writeln("import 'package:edit_core/src/catalog/face_effect_def.dart';")
+    ..writeln("import 'package:edit_core/src/registry/tool_def.dart';")
+    ..writeln()
+    ..writeln('const builtInFaceEffectGroups = <FaceEffectGroup>[');
+  for (final g in f.groups) {
+    b.writeln('  FaceEffectGroup(id: ${dartStr(g.id)}, label: ${dartStr(g.label)}),');
+  }
+  b
+    ..writeln('];')
+    ..writeln()
+    ..writeln('/// ssot/face_effects.yaml 의 모든 얼굴 효과 (${f.effects.length}개).')
+    ..writeln('const builtInFaceEffects = <FaceEffectDef>[');
+  for (final e in f.effects) {
+    b
+      ..writeln('  FaceEffectDef(')
+      ..writeln('    id: ${dartStr(e.id)},')
+      ..writeln('    group: ${dartStr(e.group)},')
+      ..writeln('    render: FaceEffectRender.${camel(e.render)},')
+      ..writeln('    anchors: [${e.anchors.map((a) => 'FaceAnchor.${camel(a)}').join(', ')}],')
+      ..writeln('    faceMeshOcclusion: ${e.occlusion},')
+      ..writeln('    glitter: ${e.glitter},')
+      ..writeln('    sparkle: ${e.sparkle},')
+      ..writeln('    tier: ToolTier.${e.tier},')
+      ..writeln('    label: ${dartStr(e.label)},')
+      ..writeln('  ),');
+  }
+  b.writeln('];');
   return b.toString();
 }

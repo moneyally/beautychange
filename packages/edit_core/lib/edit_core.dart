@@ -6,9 +6,11 @@ library;
 
 export 'src/camera/filter_order.dart';
 export 'src/camera/filter_swipe.dart';
+export 'src/catalog/face_effect_def.dart';
 export 'src/catalog/filter_def.dart';
 export 'src/gate/entitlement.dart';
 export 'src/gate/paywall_gate.dart';
+export 'src/gen/face_effects.g.dart';
 export 'src/gen/filters.g.dart';
 export 'src/gen/permissions.g.dart';
 export 'src/gen/tools.g.dart';

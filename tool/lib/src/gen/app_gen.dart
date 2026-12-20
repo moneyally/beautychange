@@ -39,12 +39,13 @@ List<GenFile> appFiles(Ssot s) => [
 ];
 
 String labelsDart(Ssot s) {
-  final b = StringBuffer(dartHeader(['ssot/tools.yaml', 'ssot/filters.yaml']))
-    ..writeln(_l10nImport)
-    ..writeln("import 'package:edit_core/edit_core.dart';")
-    ..writeln()
-    ..writeln('/// 도구 이름. 모르는 id(새 버전에서 만든 스택)는 id 를 그대로 돌려준다.')
-    ..writeln('String toolLabel(AppLocalizations l, String toolId) => switch (toolId) {');
+  final b =
+      StringBuffer(dartHeader(['ssot/tools.yaml', 'ssot/filters.yaml', 'ssot/face_effects.yaml']))
+        ..writeln(_l10nImport)
+        ..writeln("import 'package:edit_core/edit_core.dart';")
+        ..writeln()
+        ..writeln('/// 도구 이름. 모르는 id(새 버전에서 만든 스택)는 id 를 그대로 돌려준다.')
+        ..writeln('String toolLabel(AppLocalizations l, String toolId) => switch (toolId) {');
   for (final t in s.tools.tools) {
     b.writeln('  ${dartStr(t.id)} => l.${t.label},');
   }

@@ -1593,5 +1593,105 @@
   "errorThermal": "기기가 뜨거워서 실시간 보정을 줄였어요. 찍은 뒤에는 그대로 적용돼요.",
   "@errorThermal": {
     "description": "발열 단계 하향"
+  },
+  "faceEffectGroupAnimal": "동물",
+  "@faceEffectGroupAnimal": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGroupGlasses": "안경",
+  "@faceEffectGroupGlasses": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGroupGlam": "글램",
+  "@faceEffectGroupGlam": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGroupAccessory": "장식",
+  "@faceEffectGroupAccessory": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectPanda": "판다",
+  "@faceEffectPanda": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectPandaGlitter": "반짝 판다",
+  "@faceEffectPandaGlitter": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectCat": "고양이",
+  "@faceEffectCat": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectBunny": "토끼",
+  "@faceEffectBunny": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectPuppy": "강아지",
+  "@faceEffectPuppy": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectBearGlitter": "반짝 곰",
+  "@faceEffectBearGlitter": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGlassesRoundGlitter": "글리터 동글 안경",
+  "@faceEffectGlassesRoundGlitter": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGlassesHeartGlitter": "글리터 하트 안경",
+  "@faceEffectGlassesHeartGlitter": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGlassesStar": "별 안경",
+  "@faceEffectGlassesStar": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGlassesY2kTint": "Y2K 컬러 안경",
+  "@faceEffectGlassesY2kTint": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGlassesClear": "투명 안경",
+  "@faceEffectGlassesClear": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGlitterFreckles": "글리터 주근깨",
+  "@faceEffectGlitterFreckles": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGlitterTears": "반짝 눈물",
+  "@faceEffectGlitterTears": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectCheekHearts": "볼 하트",
+  "@faceEffectCheekHearts": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectGemDots": "보석 점",
+  "@faceEffectGemDots": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectCrownGlitter": "반짝 왕관",
+  "@faceEffectCrownGlitter": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectButterflies": "나비",
+  "@faceEffectButterflies": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectHairPins": "머리핀",
+  "@faceEffectHairPins": {
+    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
+  },
+  "faceEffectTray": "얼굴 효과",
+  "@faceEffectTray": {
+    "description": "카메라 얼굴 효과 트레이 제목"
+  },
+  "faceEffectNone": "효과 없음",
+  "@faceEffectNone": {
+    "description": "얼굴 효과 끄기 칸"
+  },
+  "faceEffectNoFace": "얼굴이 보이면 효과가 나타나요",
+  "@faceEffectNoFace": {
+    "description": "얼굴이 안 보일 때 안내"
   }
 }

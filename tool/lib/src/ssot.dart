@@ -27,6 +27,7 @@ class Ssot {
       ..tracking = TrackingSpec.parse(yaml('ssot/tracking_plan.yaml'), s.schemaErrors)
       ..remoteConfig = RemoteConfigSpec.parse(yaml('ssot/remote_config.yaml'), s.schemaErrors)
       ..entitlements = EntitlementsSpec.parse(yaml('ssot/entitlements.yaml'), s.schemaErrors)
+      ..faceEffects = FaceEffectsSpec.parse(yaml('ssot/face_effects.yaml'), s.schemaErrors)
       ..gates = yaml('ssot/quality_gates.yaml');
     try {
       s.tokens = TokensSpec.parse(
@@ -50,6 +51,7 @@ class Ssot {
   late TrackingSpec tracking;
   late RemoteConfigSpec remoteConfig;
   late EntitlementsSpec entitlements;
+  late FaceEffectsSpec faceEffects;
   late TokensSpec tokens;
   late Map<String, Object?> gates;
 }
@@ -838,4 +840,108 @@ class TokensSpec {
   Map<String, num> group(String name) => {
     for (final e in (json[name]! as Map).entries) e.key as String: e.value as num,
   };
+}
+
+// ───────────────────────── face_effects.yaml ─────────────────────────
+
+const faceEffectRenders = ['anchored_3d', 'anchored_2d', 'face_texture'];
+const faceAnchors = [
+  'head_top',
+  'forehead',
+  'eyes',
+  'nose_bridge',
+  'nose_tip',
+  'cheeks',
+  'lips',
+  'chin',
+  'ears',
+];
+
+class FaceEffectSpec {
+  new({
+    required this.id,
+    required this.group,
+    required this.render,
+    required this.anchors,
+    required this.occlusion,
+    required this.glitter,
+    required this.sparkle,
+    required this.tier,
+    required this.label,
+  });
+
+  final String id;
+  final String group;
+  final String render;
+  final List<String> anchors;
+  final bool occlusion;
+  final int glitter;
+  final bool sparkle;
+  final String tier;
+  final String label;
+}
+
+class FaceEffectsSpec {
+  new(this.groups, this.effects);
+
+  factory parse(Map<String, Object?> y, List<String> errors) {
+    final root = Fields('face_effects.yaml', y, errors)..onlyKeys({'groups', 'effects'});
+    final groups = <CategorySpec>[];
+    for (final g in root.objects('groups')) {
+      final f = Fields('face_effects.yaml.groups', g, errors)..onlyKeys({'id', 'label'});
+      groups.add(
+        CategorySpec(
+          f.str('id', pattern: RegExp(r'^[a-z]+$')),
+          f.str('label', pattern: RegExp(r'^faceEffectGroup[A-Z][A-Za-z]*$')),
+        ),
+      );
+    }
+    final groupIds = {for (final g in groups) g.id};
+    final effects = <FaceEffectSpec>[];
+    final seen = <String>{};
+    for (final m in root.objects('effects')) {
+      final id = m['id'] is String ? m['id']! as String : '?';
+      final f = Fields('face_effects.yaml[$id]', m, errors)
+        ..onlyKeys({
+          'id',
+          'group',
+          'render',
+          'anchors',
+          'occlusion',
+          'glitter',
+          'sparkle',
+          'tier',
+          'label',
+        })
+        ..str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$'));
+      if (!seen.add(id)) errors.add('face_effects.yaml[$id]: id 가 겹쳐요');
+      final anchors = f.strings('anchors');
+      for (final a in anchors) {
+        if (!faceAnchors.contains(a)) errors.add('face_effects.yaml[$id].anchors: 모르는 자리 $a');
+      }
+      if (anchors.isEmpty) errors.add('face_effects.yaml[$id].anchors: 하나 이상 필요해요');
+      final render = f.oneOf('render', faceEffectRenders);
+      final occlusion = f.oneOf('occlusion', const ['face_mesh', 'none']) == 'face_mesh';
+      if (render == 'anchored_3d' && !occlusion) {
+        errors.add('face_effects.yaml[$id]: 3D 효과는 face_mesh 가림이 필요해요 (귀 뒤·안경 다리)');
+      }
+      effects.add(
+        FaceEffectSpec(
+          id: id,
+          group: f.oneOf('group', groupIds.isEmpty ? ['?'] : groupIds),
+          render: render,
+          anchors: anchors,
+          occlusion: occlusion,
+          glitter: f.integer('glitter', min: 0, max: 100),
+          sparkle: f.flag('sparkle'),
+          tier: f.oneOf('tier', const ['free', 'pro']),
+          label: f.str('label', pattern: RegExp(r'^faceEffect[A-Z][A-Za-z0-9]*$')),
+        ),
+      );
+    }
+    return FaceEffectsSpec(groups, effects);
+  }
+
+  final List<CategorySpec> groups;
+  final List<FaceEffectSpec> effects;
 }

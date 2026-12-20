@@ -127,6 +127,13 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
     need('filters.yaml.categories[${c.id}]', c.label);
   }
   need('filters.yaml', 'filterOriginal');
+  for (final e in s.faceEffects.effects) {
+    need('face_effects.yaml[${e.id}]', e.label);
+  }
+  for (final g in s.faceEffects.groups) {
+    need('face_effects.yaml.groups[${g.id}]', g.label);
+  }
+  need('face_effects.yaml', 'faceEffectNone');
   for (final k in s.permissions.kinds) {
     for (final key in [...?k.rationale?.values, ?k.deniedBody]) {
       need('permissions.yaml.kinds[${k.id}]', key);

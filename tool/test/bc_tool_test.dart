@@ -189,4 +189,50 @@ void main() {
       expect(appLinksDart(app), contains("static const terms = 'https://example.com/terms';"));
     });
   });
+
+  group('정책 페이지', () {
+    final s = Ssot.load(Repo.find());
+    final files = {for (final f in legalFiles(s)) f.path: f.content};
+
+    test('세 문서와 목록 페이지를 만든다', () {
+      expect(
+        files.keys,
+        containsAll([
+          'site/legal/privacy.html',
+          'site/legal/terms.html',
+          'site/legal/ai-policy.html',
+          'site/legal/index.html',
+        ]),
+      );
+    });
+
+    test('색은 디자인 토큰에서 오고 어두운 모드도 있다', () {
+      final html = files['site/legal/privacy.html']!;
+      expect(html, contains('--canvas: ${s.tokens.colors('light')['canvas']!.toLowerCase()};'));
+      expect(html, contains('--canvas: ${s.tokens.colors('dark')['canvas']!.toLowerCase()};'));
+      expect(html, contains('prefers-color-scheme: dark'));
+      expect(html, isNot(contains('#B3')), reason: 'Flutter 의 #AARRGGBB 를 그대로 쓰면 CSS 가 다르게 읽는다');
+    });
+
+    test('작성 메모는 빼고 채울 칸은 눈에 띄게 둔다', () {
+      final html = files['site/legal/terms.html']!;
+      expect(html, isNot(contains('가격은 쓰지 않는다')), reason: '맨 위 HTML 주석(작성 메모)은 페이지에 나가지 않는다');
+      expect(html, contains('<mark class="fill"'));
+      expect(html, isNot(contains('{{')));
+    });
+
+    test('외부 글꼴·스크립트를 불러오지 않는다', () {
+      for (final html in files.values) {
+        expect(html, isNot(contains('<script')));
+        expect(html, isNot(contains('<link')));
+        expect(html, isNot(contains('@import')));
+      }
+    });
+
+    test('출시 검사는 채우지 않은 칸을 오류로 막는다', () {
+      final issues = Issues();
+      runChecks(s, issues, release: true, generated: allGenerated(s));
+      expect(issues.errors.any((e) => e.contains('채우지 않은 칸')), isTrue);
+    });
+  });
 }

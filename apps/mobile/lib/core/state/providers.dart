@@ -1,7 +1,9 @@
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/analytics/debug_sink.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/analytics/minor_gate.dart';
 import 'package:beautychange/core/config/remote_config.g.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,7 +26,14 @@ final remoteConfigProvider = Provider<RemoteConfigValues>((ref) => RemoteConfigV
 
 final analyticsSinkProvider = Provider<AnalyticsSink>((ref) => DebugAnalyticsSink());
 
-final analyticsProvider = Provider<Analytics>((ref) => Analytics(ref.watch(analyticsSinkProvider)));
+final analyticsProvider = Provider<Analytics>(
+  (ref) => Analytics(
+    MinorGateSink(
+      ref.watch(analyticsSinkProvider),
+      isMinor: () => ref.read(appSettingsProvider).ageBand(DateTime.now()) == AgeBand.under14,
+    ),
+  ),
+);
 
 final toolRegistryProvider = Provider<ToolRegistry>((ref) => ToolRegistry.builtIn);
 

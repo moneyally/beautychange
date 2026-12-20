@@ -347,6 +347,13 @@ class _Checkout extends StatelessWidget {
                 : l.paywallSubscribe,
           ),
         ),
+        const SizedBox(height: BcSpace.sm),
+        // 청약철회 제한은 결제 전에 알려야 효력이 있다 (전자상거래법 제17조 제2항 단서).
+        Text(
+          l.paywallWithdrawNote,
+          style: Theme.of(context).textTheme.bodySmall,
+          textAlign: TextAlign.center,
+        ),
       ],
     );
   }

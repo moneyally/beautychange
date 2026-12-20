@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:bc_tool/src/gen/app_gen.dart';
+import 'package:bc_tool/src/gen/legal_gen.dart';
 import 'package:bc_tool/src/gen/output.dart';
 import 'package:bc_tool/src/lut/lut3d.dart';
 import 'package:bc_tool/src/lut/verify.dart';
@@ -77,6 +78,7 @@ void runChecks(Ssot s, Issues issues, {required bool release, required List<GenF
   _checkGenerated(s, issues, generated);
   _checkFilters(s, issues, release: release);
   _checkLinks(s, issues, release: release);
+  _checkLegal(s, issues, release: release);
 }
 
 /// 결제 화면 법적 고지 주소. 개발 중에는 경고, 출시 검사에서는 오류.
@@ -84,6 +86,23 @@ void _checkLinks(Ssot s, Issues issues, {required bool release}) {
   for (final k in AppSpec.linkKeys) {
     if ((s.app.links[k] ?? '').isNotEmpty) continue;
     (release ? issues.error : issues.warn)('app.yaml.links.$k', '주소가 비어 있어요');
+  }
+}
+
+/// 정책 문서에 아직 채우지 않은 칸({{운영자}} 같은 것)이 남았는지. 개발 중엔 경고, 출시 검사에선 오류.
+void _checkLegal(Ssot s, Issues issues, {required bool release}) {
+  for (final d in legalDocs) {
+    final text = s.repo.readOrNull(d.source);
+    if (text == null) {
+      (release ? issues.error : issues.warn)(d.source, '정책 문서가 없어요');
+      continue;
+    }
+    final left = {for (final m in fillPattern.allMatches(text)) m[1]!};
+    if (left.isEmpty) continue;
+    (release ? issues.error : issues.warn)(
+      d.source,
+      '채우지 않은 칸 ${left.length}개: ${left.take(6).join(', ')}',
+    );
   }
 }
 

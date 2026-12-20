@@ -27,6 +27,12 @@ void main() {
     expect(app.analytics.named('purchase').single['product'], 'pro_yearly');
   });
 
+  testWidgets('결제 전에 청약철회 제한을 알린다', (tester) async {
+    final app = TestApp();
+    await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+    expect(find.text(en.paywallWithdrawNote), findsOneWidget);
+  });
+
   testWidgets('지급하지 않는 크레딧을 혜택으로 적지 않는다', (tester) async {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));

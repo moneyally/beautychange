@@ -330,6 +330,7 @@
   "paywallPerYear": "{price}/year",
   "paywallPerMonthApprox": "about {price}/mo",
   "paywallRenewNote": "Cancel in the store at least a day before renewal and you won't be charged again.",
+  "paywallWithdrawNote": "Within 7 days of purchase you can cancel PRO or credits you haven't used. Once you've saved with PRO features or used credits, cancellation is limited.",
   "paywallOnce": "{price} one time",
   "paywallRestore": "Restore purchases",
   "paywallTerms": "Terms of Use",

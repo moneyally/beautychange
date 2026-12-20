@@ -19,9 +19,17 @@ services:
     environment:
       DATABASE_URL: postgres://bc:${BC_DB_PASSWORD}@db:5432/bc
       RUST_LOG: info
+      # AI 템플릿 (없으면 AI 경로를 끈다). 키는 .env 에만, 저장소에 넣지 않는다.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      BC_STORAGE_KEY: ${BC_STORAGE_KEY:-}
+      BC_STORAGE_DIR: /data/storage
+      BC_AI_RETENTION_HOURS: ${BC_AI_RETENTION_HOURS:-24}
+      BC_FREE_CREDITS: ${BC_FREE_CREDITS:-0}
+    volumes: [bc_storage:/data/storage]
     ports: ["127.0.0.1:8080:8080"]
     depends_on: { db: { condition: service_healthy } }
     deploy:
       resources: { limits: { cpus: "1.0", memory: 512m } }
 volumes:
   bc_pg: {}
+  bc_storage: {}

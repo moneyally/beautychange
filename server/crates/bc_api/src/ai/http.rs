@@ -1,0 +1,155 @@
+//! AI 템플릿 HTTP (openapi.yaml 의 /v1/devices, /v1/me, /v1/ai/…).
+
+use crate::{
+    AppState,
+    ai::{AiService, JobView, NewJob},
+    auth::{self, AuthUser},
+    credits,
+    error::ApiError,
+};
+use axum::{
+    Json,
+    extract::{Multipart, Path, State},
+    http::{StatusCode, header},
+    response::IntoResponse,
+};
+use serde::Deserialize;
+use serde_json::json;
+use std::sync::Arc;
+use uuid::Uuid;
+
+fn ai(state: &AppState) -> Result<&Arc<AiService>, ApiError> {
+    state.ai.as_ref().ok_or(ApiError::AiUnavailable)
+}
+
+#[derive(Deserialize, Default)]
+pub struct NewDevice {
+    pub birth_year: Option<i32>,
+}
+
+/// 앱을 처음 켰을 때 한 번. 토큰 원문은 이 응답에만 나온다.
+pub async fn create_device(
+    State(state): State<AppState>,
+    body: Option<Json<NewDevice>>,
+) -> Result<impl IntoResponse, ApiError> {
+    let birth_year = body
+        .and_then(|b| b.0.birth_year)
+        .filter(|y| (1900..=2100).contains(y));
+    let token = auth::new_token()?;
+    let mut tx = state.db.begin().await?;
+    let user: Uuid = sqlx::query_scalar("INSERT INTO users (birth_year) VALUES ($1) RETURNING id")
+        .bind(birth_year)
+        .fetch_one(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO devices (token_hash, user_id) VALUES ($1, $2)")
+        .bind(auth::hash(&token))
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    if state.free_credits > 0 {
+        credits::grant(
+            &state.db,
+            user,
+            state.free_credits,
+            "welcome",
+            None,
+            &format!("welcome:{user}"),
+        )
+        .await?;
+    }
+    let balance = credits::balance(&state.db, user).await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({ "token": token, "user_id": user, "credits": balance })),
+    ))
+}
+
+pub async fn me(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+) -> Result<impl IntoResponse, ApiError> {
+    let balance = credits::balance(&state.db, user).await?;
+    Ok(Json(json!({ "user_id": user, "credits": balance })))
+}
+
+/// multipart: template, variants, prompt?, consent_other?, client_key?, image (1~2개, 순서대로)
+pub async fn create_job(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    mut form: Multipart,
+) -> Result<impl IntoResponse, ApiError> {
+    let svc = ai(&state)?;
+    let mut req = NewJob {
+        template: String::new(),
+        variants: 1,
+        prompt: None,
+        consent_other: false,
+        client_key: None,
+        images: Vec::new(),
+    };
+    while let Some(field) = form
+        .next_field()
+        .await
+        .map_err(|_| ApiError::BadRequest("bad_request"))?
+    {
+        let name = field.name().unwrap_or_default().to_string();
+        match name.as_str() {
+            "image" => {
+                if req.images.len() >= 4 {
+                    return Err(ApiError::BadRequest("too_many_images"));
+                }
+                let bytes = field.bytes().await.map_err(|_| ApiError::TooLarge)?;
+                req.images.push(bytes.to_vec());
+            }
+            "template" | "variants" | "prompt" | "consent_other" | "client_key" => {
+                let text = field
+                    .text()
+                    .await
+                    .map_err(|_| ApiError::BadRequest("bad_request"))?;
+                if text.len() > 2000 {
+                    return Err(ApiError::BadRequest("bad_request"));
+                }
+                match name.as_str() {
+                    "template" => req.template = text,
+                    "variants" => {
+                        req.variants = text
+                            .trim()
+                            .parse()
+                            .map_err(|_| ApiError::BadRequest("bad_variants"))?
+                    }
+                    "prompt" => req.prompt = Some(text),
+                    "consent_other" => req.consent_other = text.trim() == "true",
+                    _ => req.client_key = Some(text),
+                }
+            }
+            _ => return Err(ApiError::BadRequest("bad_request")),
+        }
+    }
+    let id = svc.create(user, req).await?;
+    let view = svc.view(user, id).await?;
+    Ok((StatusCode::ACCEPTED, Json(view)))
+}
+
+pub async fn job(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path(id): Path<Uuid>,
+) -> Result<Json<JobView>, ApiError> {
+    Ok(Json(ai(&state)?.view(user, id).await?))
+}
+
+pub async fn result(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path((id, n)): Path<(Uuid, u32)>,
+) -> Result<impl IntoResponse, ApiError> {
+    let bytes = ai(&state)?.result(user, id, n).await?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "private, max-age=86400"),
+        ],
+        bytes,
+    ))
+}

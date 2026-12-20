@@ -270,7 +270,7 @@ templates:
 
     test('옷을 바꾸는 템플릿은 만 14세 미만에게 숨긴다', () {
       final t = parse('''
-${base}  - id: knit
+$base  - id: knit
     category: profile
     label: aiTplKnit
     desc: aiTplKnitDesc
@@ -285,7 +285,7 @@ ${base}  - id: knit
     test('사진 칸을 프롬프트에서 가리키지 않으면 막는다', () {
       expect(
         () => parse('''
-${base}  - id: two
+$base  - id: two
     category: profile
     label: aiTplTwo
     desc: aiTplTwoDesc
@@ -301,7 +301,7 @@ ${base}  - id: two
     test('첫 칸이 다른 사람 사진이면 막는다', () {
       expect(
         () => parse('''
-${base}  - id: x
+$base  - id: x
     category: profile
     label: aiTplX
     desc: aiTplXDesc

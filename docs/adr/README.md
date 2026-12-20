@@ -14,5 +14,7 @@
 | [0010](0010-api-contract-openapi.md) | 앱 ↔ 서버 약속은 OpenAPI 한 파일 |
 | [0011](0011-storage-content-packs.md) | 파일은 S3 방식 저장소, 필터는 콘텐츠 팩 |
 | [0012](0012-deploy-docker-iac.md) | 배포는 처음부터 Docker, 설정은 코드로 |
+| [0013](0013-gallery-read-contract.md) | 카메라 사진 격자: 보관함 읽기 채널은 경로만 |
+| [0014](0014-ai-templates.md) | AI 템플릿: 서버가 프롬프트, 원장 크레딧, 암호화·자동 삭제 |
 
 새 결정은 다음 번호로 파일을 만들고 이 표에 넣는다. 형식: 상태 · 맥락 · 결정 · 결과.

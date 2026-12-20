@@ -2,27 +2,49 @@
 //!
 //! 한 프로그램 안에 모듈로 나눈다. 모듈끼리는 이 크레이트가 내보내는 함수·트레잇으로만 부르고,
 //! 남의 표를 직접 조회하지 않는다 (나중에 모듈을 서버로 떼어 낼 수 있게).
-//! 지금(S1)은 상태 확인과 작업 줄만 있다. 계정·결제·크레딧·콘텐츠는 S6~S7 에서.
+//! 지금: 상태 확인, 작업 줄, 기기 토큰, 크레딧 원장, AI 템플릿(ADR 0014). 계정·결제 연동은 S6.
 
+pub mod ai;
+pub mod auth;
 pub mod config;
+pub mod credits;
 pub mod db;
 pub mod error;
 pub mod health;
 pub mod jobs;
 
-use axum::{Router, routing::get};
+use axum::{
+    Router,
+    extract::DefaultBodyLimit,
+    routing::{get, post},
+};
 use sqlx::PgPool;
+use std::sync::Arc;
 
 /// 요청 처리에 같이 들고 다니는 것.
 #[derive(Clone)]
 pub struct AppState {
     pub db: PgPool,
     pub version: &'static str,
+    /// OpenAI 키가 없으면 None → AI 경로는 503 ai_unavailable.
+    pub ai: Option<Arc<ai::AiService>>,
+    /// 새 기기에 주는 크레딧 (BC_FREE_CREDITS, 기본 0).
+    pub free_credits: i64,
 }
 
 /// 모든 경로. 버전은 경로에 (`/v1/…`, ADR 0010).
 pub fn router(state: AppState) -> Router {
+    // 사진 2장 + 글자 칸. 템플릿 목록의 한 장 상한 × 2 에 여유를 둔다.
+    let upload_limit = ai::templates::catalog().max_input_bytes * 2 + 1_000_000;
     Router::new()
         .route("/v1/health", get(health::health))
+        .route("/v1/devices", post(ai::http::create_device))
+        .route("/v1/me", get(ai::http::me))
+        .route(
+            "/v1/ai/jobs",
+            post(ai::http::create_job).layer(DefaultBodyLimit::max(upload_limit)),
+        )
+        .route("/v1/ai/jobs/{id}", get(ai::http::job))
+        .route("/v1/ai/jobs/{id}/results/{n}", get(ai::http::result))
         .with_state(state)
 }

@@ -22,8 +22,123 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /devices:
+    post:
+      operationId: createDevice
+      summary: 앱 설치 하나 = 익명 사용자 하나. 토큰 원문은 이 응답에만 나온다
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { birth_year: { type: integer } }
+      responses:
+        "201":
+          description: 만듦
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, user_id, credits]
+                properties:
+                  token: { type: string }
+                  user_id: { type: string, format: uuid }
+                  credits: { type: integer, format: int64 }
+  /me:
+    get:
+      operationId: getMe
+      security: [{ device: [] }]
+      responses:
+        "200":
+          description: 내 크레딧
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user_id, credits]
+                properties:
+                  user_id: { type: string, format: uuid }
+                  credits: { type: integer, format: int64 }
+        "401": { $ref: "#/components/responses/Error" }
+  /ai/jobs:
+    post:
+      operationId: createAiJob
+      summary: AI 템플릿 만들기. 크레딧은 이때 빠지고, 실패·거절이면 돌려준다
+      security: [{ device: [] }]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [template, image]
+              properties:
+                template: { type: string, description: ssot/ai_templates.yaml 의 id }
+                variants: { type: integer, minimum: 1, description: 결과 장 수 (max_variants 까지) }
+                prompt: { type: string, description: 더 적는 말 (custom_prompt 템플릿만, prompt_max_chars 글자까지) }
+                consent_other: { type: string, enum: ["true"], description: 다른 사람 사진 칸이 있으면 필수 }
+                client_key: { type: string, maxLength: 64, description: 같은 값이면 같은 작업 (두 번 결제 안 됨) }
+                image: { type: array, items: { type: string, format: binary }, description: 사진 칸 순서대로 png·jpeg·webp }
+      responses:
+        "202":
+          description: 받음
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiJob" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "402": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /ai/jobs/{id}:
+    get:
+      operationId: getAiJob
+      security: [{ device: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200":
+          description: 상태
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiJob" }
+        "404": { $ref: "#/components/responses/Error" }
+  /ai/jobs/{id}/results/{n}:
+    get:
+      operationId: getAiResult
+      security: [{ device: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: n, in: path, required: true, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200":
+          description: 결과 사진
+          content:
+            image/png: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
+        "410": { $ref: "#/components/responses/Error" }
 components:
+  securitySchemes:
+    device: { type: http, scheme: bearer, description: POST /devices 가 준 토큰 }
+  responses:
+    Error:
+      description: 오류 (code 로 앱 문구를 고른다)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    AiJob:
+      type: object
+      required: [id, template, status, variants, credits, results, expired]
+      properties:
+        id: { type: string, format: uuid }
+        template: { type: string }
+        status: { type: string, enum: [queued, running, done, failed] }
+        variants: { type: integer }
+        credits: { type: integer, format: int64 }
+        results: { type: integer, description: 받을 수 있는 결과 장 수 }
+        error: { type: [string, "null"], enum: [blocked, failed, null] }
+        expired: { type: boolean, description: 보관 시간이 지나 사진을 지움 }
     Health:
       type: object
       required: [status, version, schema]

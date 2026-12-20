@@ -7,6 +7,16 @@ pub struct Config {
     pub database_url: String,
     pub listen: SocketAddr,
     pub db_max_connections: u32,
+    /// 없으면 AI 경로를 끈다 (503 ai_unavailable).
+    pub openai_api_key: Option<String>,
+    pub openai_base_url: String,
+    /// AI 사진·결과를 두는 폴더 (24시간 뒤 지움).
+    pub storage_dir: String,
+    pub ai_workers: usize,
+    pub free_credits: i64,
+    /// 저장 사진 암호화 키 (base64 32바이트). AI 를 켜면 꼭 있어야 한다.
+    pub storage_key: Option<String>,
+    pub retention_hours: i32,
 }
 
 impl Config {
@@ -20,10 +30,27 @@ impl Config {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(10);
+        let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
         Ok(Self {
             database_url,
             listen,
             db_max_connections,
+            openai_api_key: env("OPENAI_API_KEY"),
+            openai_base_url: env("OPENAI_BASE_URL")
+                .unwrap_or_else(|| "https://api.openai.com".into()),
+            storage_dir: env("BC_STORAGE_DIR").unwrap_or_else(|| "./data/storage".into()),
+            ai_workers: env("BC_AI_WORKERS")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(2),
+            free_credits: env("BC_FREE_CREDITS")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0)
+                .max(0),
+            storage_key: env("BC_STORAGE_KEY"),
+            retention_hours: env("BC_AI_RETENTION_HOURS")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(24)
+                .clamp(1, 24 * 30),
         })
     }
 }

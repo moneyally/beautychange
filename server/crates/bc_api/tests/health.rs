@@ -14,6 +14,8 @@ async fn health_는_db_가_살아_있으면_ok_와_스키마_번호를_준다() 
     let app = router(AppState {
         db,
         version: "test",
+        ai: None,
+        free_credits: 0,
     });
     let res = app
         .oneshot(Request::get("/v1/health").body(Body::empty()).unwrap())
@@ -37,6 +39,8 @@ async fn health_는_db_가_죽으면_503_과_내부_내용_없는_오류를_준�
     let app = router(AppState {
         db,
         version: "test",
+        ai: None,
+        free_credits: 0,
     });
     let res = app
         .oneshot(Request::get("/v1/health").body(Body::empty()).unwrap())

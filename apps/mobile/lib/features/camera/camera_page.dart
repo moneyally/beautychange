@@ -10,10 +10,9 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
-import 'package:beautychange/core/widgets/photo_source.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
-import 'package:beautychange/features/camera/photo_grid_sheet.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -55,9 +54,6 @@ class _CameraPageState extends ConsumerState<CameraPage>
   /// 사진 읽기 권한 상태와 최근 사진 썸네일 (왼쪽 아래 버튼).
   PermissionState? _photoAccess;
   String? _recentThumb;
-
-  /// 사진 읽기 사전 안내를 한 번 보여 줬는지. 다음부터는 묻지 않고 시스템 선택기로 간다.
-  static const _galleryPromptedKey = 'camera.gallery_prompted.v1';
 
   CameraController get _camera => ref.read(cameraControllerProvider.notifier);
 
@@ -307,48 +303,14 @@ class _CameraPageState extends ConsumerState<CameraPage>
   }
 
   /// 왼쪽 아래 버튼. 사진 읽기 권한이 있으면 아래에서 격자가 올라오고, 없으면 시스템 사진 선택기.
-  /// 권한 사전 안내는 처음 한 번만 띄운다 (매번 묻지 않는다).
   Future<void> _openGallery() async {
-    var access = await ref.read(permissionGatewayProvider).status(PermissionKind.photosFull);
-    if (!mounted) return;
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (access == PermissionState.denied && !(prefs.getBool(_galleryPromptedKey) ?? false)) {
-      await prefs.setBool(_galleryPromptedKey, true);
-      if (!mounted) return;
-      access = await ensurePermission(context, ref, PermissionKind.photosFull);
-      if (!mounted) return;
-      unawaited(_refreshRecent());
-    }
-    if (!access.usable) return await _pickFromAlbum();
-
-    final pick = await showPhotoGridSheet(context, limited: access == PermissionState.limited);
-    if (!mounted) return;
-    switch (pick) {
-      case null:
-        return;
-      case PickFromAlbum():
-        return await _pickFromAlbum();
-      case PickedAsset(:final asset):
-        final String path;
-        try {
-          path = await ref.read(photoGalleryProvider).exportOriginal(asset.id);
-        } on EngineException {
-          if (mounted) {
-            final l = AppLocalizations.of(context);
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(l.galleryOpenFailedToast)));
-          }
-          return;
-        }
-        if (!mounted) return;
-        await _openEditor(path, EvFirstEditStartSource.gallery);
-    }
-  }
-
-  Future<void> _pickFromAlbum() async {
-    final path = await ref.read(systemPhotoPickerProvider)();
-    if (path == null || !mounted) return;
-    await _openEditor(path, EvFirstEditStartSource.gallery);
+    final paths = await pickPhotos(
+      context,
+      ref,
+      onAccessChanged: () => unawaited(_refreshRecent()),
+    );
+    if (paths.isEmpty || !mounted) return;
+    await _openEditor(paths.first, EvFirstEditStartSource.gallery);
   }
 
   Future<void> _openFaceEffects() async {

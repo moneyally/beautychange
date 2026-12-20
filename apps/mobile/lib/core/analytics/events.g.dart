@@ -47,7 +47,12 @@ enum EvTarget {
   kakaotalk('kakaotalk'),
   tiktok('tiktok'),
   system('system'),
-  link('link');
+  link('link'),
+  telegram('telegram'),
+  sms('sms'),
+  whatsapp('whatsapp'),
+  messenger('messenger'),
+  instagramDm('instagram_dm');
 
   const EvTarget(this.wire);
 

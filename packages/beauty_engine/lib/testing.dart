@@ -184,3 +184,20 @@ class FakePhotoGallery implements PhotoGallery {
     return '/fake/pick/$id.jpg';
   }
 }
+
+/// 가짜 공유. 보낸 기록만 남긴다.
+class FakeSharer implements Sharer {
+  new({this.targets = const []});
+
+  final List<ShareTarget> targets;
+  final List<({String path, ShareTarget? target})> shared = [];
+
+  @override
+  Future<List<ShareTarget>> installedTargets() async => targets;
+
+  @override
+  Future<bool> share(String path, {String mime = 'image/png', ShareTarget? target}) async {
+    shared.add((path: path, target: target));
+    return true;
+  }
+}

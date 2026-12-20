@@ -17,7 +17,7 @@ events:
   - {name: first_edit_start, props: {source: {type: enum, values: [camera, gallery, sample]}}}
   - {name: first_edit_wow}
   - {name: export_success, props: {source: {type: enum, values: [camera, gallery, batch, video]}, tools_used: {type: string_list}, format: {type: enum, values: [jpeg, png, heic, avif, webp, mp4]}, hdr: {type: bool}}}
-  - {name: share_tap, props: {target: {type: enum, values: [instagram_feed, instagram_story, kakaotalk, tiktok, system, link]}}}
+  - {name: share_tap, props: {target: {type: enum, values: [instagram_feed, instagram_story, kakaotalk, tiktok, system, link, telegram, sms, whatsapp, messenger, instagram_dm]}}}
   - {name: paywall_view, props: {trigger: {type: enum, values: [onboarding, pro_tool_save, watermark, credits_empty, revisit, settings]}}}
   - {name: trial_start, props: {product: {type: string}}}
   - {name: purchase, props: {product: {type: string}}}

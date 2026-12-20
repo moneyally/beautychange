@@ -9,3 +9,4 @@ export 'src/gallery.dart';
 export 'src/media.dart';
 export 'src/permissions.dart';
 export 'src/render.dart';
+export 'src/share.dart';

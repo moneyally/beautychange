@@ -23,6 +23,8 @@ final mediaLibraryProvider = Provider<MediaLibrary>((ref) => PigeonMediaLibrary(
 
 final photoGalleryProvider = Provider<PhotoGallery>((ref) => PigeonPhotoGallery());
 
+final sharerProvider = Provider<Sharer>((ref) => PigeonSharer());
+
 /// 원격 설정. 서버 연결 전에는 ssot/remote_config.yaml 기본값.
 final remoteConfigProvider = Provider<RemoteConfigValues>((ref) => RemoteConfigValues.defaults);
 

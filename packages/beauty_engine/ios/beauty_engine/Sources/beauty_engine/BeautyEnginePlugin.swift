@@ -10,6 +10,7 @@ public final class BeautyEnginePlugin: NSObject, FlutterPlugin {
   private let render = UnsupportedRenderHost()
   private let media = MediaHost()
   private let gallery = GalleryHost()
+  private let share = ShareHost()
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let plugin = BeautyEnginePlugin()
@@ -19,6 +20,7 @@ public final class BeautyEnginePlugin: NSObject, FlutterPlugin {
     RenderHostApiSetup.setUp(binaryMessenger: messenger, api: plugin.render)
     MediaHostApiSetup.setUp(binaryMessenger: messenger, api: plugin.media)
     GalleryHostApiSetup.setUp(binaryMessenger: messenger, api: plugin.gallery)
+    ShareHostApiSetup.setUp(binaryMessenger: messenger, api: plugin.share)
     registrar.publish(plugin)
   }
 }

@@ -1,0 +1,268 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/design/theme.dart';
+import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/l10n/ai_labels.g.dart';
+import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 만드는 동안 보는 화면. 격자가 물결처럼 빛나고 안개가 천천히 흐른다.
+///
+/// 2초마다 상태를 묻고, 다 되면 결과를 받아 보관함에 넣은 뒤 결과 화면으로 바꾼다.
+/// 화면을 나가도 서버는 계속 만들고, 보관함을 열면 이어서 받는다.
+class AiJobPage extends ConsumerStatefulWidget {
+  const new({super.key, required this.jobId});
+
+  final String jobId;
+
+  /// 상태를 묻는 간격.
+  static const poll = Duration(seconds: 2);
+
+  /// 이만큼 지나면 '몇 분 걸려요' 안내를 더한다.
+  static const longAfter = Duration(seconds: 25);
+
+  @override
+  ConsumerState<AiJobPage> createState() => _AiJobPageState();
+}
+
+class _AiJobPageState extends ConsumerState<AiJobPage> {
+  Timer? _timer;
+  final _started = DateTime.now();
+  String? _templateId;
+  String? _failure;
+  bool _checking = false;
+  int _polls = 0;
+
+  /// 물어본 횟수로 잰다 (벽시계는 시험에서 멈추지 않는다).
+  bool get _long => AiJobPage.poll * _polls >= AiJobPage.longAfter;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(AiJobPage.poll, (_) => unawaited(_check()));
+    unawaited(_check());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    if (_checking || _failure != null) return;
+    final api = ref.read(aiApiProvider);
+    if (api == null) return;
+    _checking = true;
+    try {
+      final job = await api.job(widget.jobId);
+      if (!mounted) return;
+      setState(() {
+        _templateId = job.template;
+        _polls++;
+      });
+      final entry = await collectAiJob(api, ref.read(aiHistoryProvider.notifier), job);
+      if (!mounted || entry == null) return;
+      _timer?.cancel();
+      final ms = DateTime.now().difference(_started).inMilliseconds;
+      final analytics = ref.read(analyticsProvider);
+      if (entry.status == 'done') {
+        analytics.aiJobSuccess(typeValue: job.template, latencyMs: ms);
+        context.pushReplacement(Routes.aiResultWith(widget.jobId));
+      } else {
+        analytics.aiJobFail(
+          typeValue: job.template,
+          latencyMs: ms,
+          reason: entry.status == 'blocked' ? EvReason.safety : EvReason.server,
+        );
+        setState(() => _failure = entry.status);
+      }
+    } on AiApiException {
+      // 잠깐 끊김은 다음 차례에 다시 묻는다.
+    } finally {
+      _checking = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final p = BcTheme.of(context);
+    final failed = _failure;
+    return Scaffold(
+      appBar: AppBar(title: Text(_templateId == null ? '' : aiTemplateLabel(l, _templateId!))),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(BcSpace.xxl),
+          child: Column(
+            children: [
+              Expanded(
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: 3 / 4,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(BcRadius.xl),
+                      child: failed == null
+                          ? const AiWorkingVisual()
+                          : ColoredBox(color: p.surface),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: BcSpace.xl),
+              Text(
+                switch (failed) {
+                  null => l.aiWorking,
+                  'blocked' => l.aiBlockedSafety,
+                  'expired' => l.aiExpired,
+                  _ => l.aiFailed,
+                },
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+              if (failed == null && _long) ...[
+                const SizedBox(height: BcSpace.sm),
+                Text(
+                  l.aiWorkingLong,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                ),
+              ],
+              if (failed != null) ...[
+                const SizedBox(height: BcSpace.lg),
+                FilledButton(onPressed: () => context.pop(), child: Text(l.aiRegenerate)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 격자 + 안개. 시스템에서 '동작 줄이기'를 켰으면 멈춘 그림 한 장.
+class AiWorkingVisual extends StatefulWidget {
+  const new({super.key});
+
+  /// 한 바퀴 시간.
+  static const period = Duration(milliseconds: 2800);
+
+  @override
+  State<AiWorkingVisual> createState() => _AiWorkingVisualState();
+}
+
+class _AiWorkingVisualState extends State<AiWorkingVisual> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: AiWorkingVisual.period,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) => CustomPaint(
+          painter: AiWorkingPainter(
+            t: _c.value,
+            base: p.surface,
+            tile: p.surfaceRaised,
+            glow: p.accentSoft,
+            fog: p.canvas,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 4×5 둥근 칸이 대각선 물결로 밝아지고, 큰 안개 셋이 천천히 떠다닌다. [t] 0~1 이 한 바퀴.
+class AiWorkingPainter extends CustomPainter {
+  const new({
+    required this.t,
+    required this.base,
+    required this.tile,
+    required this.glow,
+    required this.fog,
+  });
+
+  final double t;
+  final Color base;
+  final Color tile;
+  final Color glow;
+  final Color fog;
+
+  static const cols = 4;
+  static const rows = 5;
+
+  /// 칸 (c, r) 의 밝기 0~1. 대각선을 따라 한 바퀴에 한 번 지나간다.
+  static double wave(int c, int r, double t) {
+    final phase = (c + r) / (cols + rows - 2);
+    final x = (t - phase) * 2 * math.pi;
+    return (math.cos(x) + 1) / 2;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = base);
+    const gap = 6.0;
+    final w = (size.width - gap * (cols + 1)) / cols;
+    final h = (size.height - gap * (rows + 1)) / rows;
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final k = wave(c, r, t);
+        final rect = Rect.fromLTWH(gap + c * (w + gap), gap + r * (h + gap), w, h);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect.deflate(k * 2), const Radius.circular(BcRadius.md)),
+          Paint()..color = Color.lerp(tile, glow, k * 0.9)!,
+        );
+      }
+    }
+    for (var i = 0; i < 3; i++) {
+      final a = (t + i / 3) * 2 * math.pi;
+      final center = Offset(
+        size.width * (0.5 + 0.35 * math.cos(a + i)),
+        size.height * (0.5 + 0.3 * math.sin(a * 0.7 + i * 2)),
+      );
+      final radius = size.shortestSide * (0.45 + 0.1 * math.sin(a));
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..shader = RadialGradient(colors: [fog.withValues(alpha: 0.55), fog.withValues(alpha: 0)])
+              .createShader(Rect.fromCircle(center: center, radius: radius)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(AiWorkingPainter old) =>
+      old.t != t || old.base != base || old.tile != tile || old.glow != glow || old.fog != fog;
+}

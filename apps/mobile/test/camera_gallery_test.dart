@@ -149,7 +149,11 @@ void main() {
     );
     await app.pump(tester, location: Routes.camera);
     await settle(tester);
-    expect(find.byTooltip(en.cameraEditFromGallery), findsOneWidget, reason: '최근 사진을 못 불러오면 앨범 아이콘');
+    expect(
+      find.byTooltip(en.cameraEditFromGallery),
+      findsOneWidget,
+      reason: '최근 사진을 못 불러오면 앨범 아이콘',
+    );
     await tester.tap(find.byTooltip(en.cameraEditFromGallery));
     await tester.pumpAndSettle();
     expect(find.text(en.galleryLoadFailed), findsOneWidget);

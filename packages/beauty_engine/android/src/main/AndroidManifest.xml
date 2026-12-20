@@ -1,2 +1,15 @@
 <!-- 권한 선언은 앱 manifest 의 bc_tool:permissions 구간이 맡는다 (ssot/permissions.yaml). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- 결과 사진을 다른 앱에 넘길 때만 쓰는 FileProvider (ShareHost). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.beautychange.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/bc_share_paths" />
+        </provider>
+    </application>
+</manifest>

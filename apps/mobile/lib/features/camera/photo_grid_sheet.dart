@@ -21,6 +21,12 @@ class PickedAsset extends GalleryPick {
   final PhotoAsset asset;
 }
 
+/// 여러 장 고르기에서 고른 순서대로.
+class PickedAssets extends GalleryPick {
+  const new(this.assets);
+  final List<PhotoAsset> assets;
+}
+
 /// '앨범에서 고르기'를 눌렀다 → 시스템 사진 선택기.
 class PickFromAlbum extends GalleryPick {
   const new();
@@ -30,19 +36,23 @@ class PickFromAlbum extends GalleryPick {
 ///
 /// 절반 높이로 올라오고, 위로 끌면 전체 화면이 된다. 카메라 화면이라 늘 검은 바탕이다.
 /// [limited] 면 '선택한 사진만' 권한이라 허용한 사진만 보인다는 안내를 맨 위에 둔다.
-Future<GalleryPick?> showPhotoGridSheet(BuildContext context, {required bool limited}) =>
-    showModalBottomSheet<GalleryPick>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: BcTheme.of(context).camera,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(BcRadius.xl)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      sheetAnimationStyle: const AnimationStyle(duration: BcMotion.sheet),
-      builder: (_) => _PhotoGrid(limited: limited),
-    );
+/// [maxSelect] 가 2 이상이면 눌러서 번호를 붙여 고르고 '완료'로 [PickedAssets] 를 돌려준다.
+Future<GalleryPick?> showPhotoGridSheet(
+  BuildContext context, {
+  required bool limited,
+  int maxSelect = 1,
+}) => showModalBottomSheet<GalleryPick>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: BcTheme.of(context).camera,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(BcRadius.xl)),
+  ),
+  clipBehavior: Clip.antiAlias,
+  sheetAnimationStyle: const AnimationStyle(duration: BcMotion.sheet),
+  builder: (_) => _PhotoGrid(limited: limited, maxSelect: maxSelect),
+);
 
 /// 한 번에 불러오는 장 수. 4열 기준 15줄.
 const _page = 60;
@@ -51,9 +61,10 @@ const _page = 60;
 const _thumbPx = 320;
 
 class _PhotoGrid extends ConsumerStatefulWidget {
-  const new({required this.limited});
+  const new({required this.limited, required this.maxSelect});
 
   final bool limited;
+  final int maxSelect;
 
   @override
   ConsumerState<_PhotoGrid> createState() => _PhotoGridState();
@@ -61,6 +72,22 @@ class _PhotoGrid extends ConsumerStatefulWidget {
 
 class _PhotoGridState extends ConsumerState<_PhotoGrid> {
   final List<PhotoAsset> _items = [];
+
+  /// 여러 장 고르기에서 고른 순서.
+  final List<PhotoAsset> _picked = [];
+
+  bool get _multi => widget.maxSelect > 1;
+
+  void _tap(PhotoAsset a) {
+    if (!_multi) {
+      Navigator.of(context).pop(PickedAsset(a));
+      return;
+    }
+    setState(() {
+      if (!_picked.remove(a) && _picked.length < widget.maxSelect) _picked.add(a);
+    });
+  }
+
   bool _loading = false;
   bool _done = false;
   bool _failed = false;
@@ -154,6 +181,16 @@ class _PhotoGridState extends ConsumerState<_PhotoGrid> {
                           onPressed: () => Navigator.of(context).pop(const PickFromAlbum()),
                           child: Text(l.galleryAlbumButton),
                         ),
+                        if (_multi)
+                          Padding(
+                            padding: const EdgeInsets.only(left: BcSpace.xs),
+                            child: FilledButton(
+                              onPressed: _picked.isEmpty
+                                  ? null
+                                  : () => Navigator.of(context).pop(PickedAssets([..._picked])),
+                              child: Text(l.galleryDoneButton(_picked.length, widget.maxSelect)),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -193,7 +230,9 @@ class _PhotoGridState extends ConsumerState<_PhotoGrid> {
                 itemBuilder: (context, i) => _Tile(
                   asset: _items[i],
                   label: l.galleryPhotoLabel(dateFormat.format(_items[i].takenAt.toLocal())),
-                  onTap: () => Navigator.of(context).pop(PickedAsset(_items[i])),
+                  order: _multi ? _picked.indexOf(_items[i]) + 1 : 0,
+                  multi: _multi,
+                  onTap: () => _tap(_items[i]),
                 ),
               ),
             SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom)),
@@ -205,11 +244,21 @@ class _PhotoGridState extends ConsumerState<_PhotoGrid> {
 }
 
 class _Tile extends ConsumerStatefulWidget {
-  const new({required this.asset, required this.label, required this.onTap});
+  const new({
+    required this.asset,
+    required this.label,
+    required this.onTap,
+    this.order = 0,
+    this.multi = false,
+  });
 
   final PhotoAsset asset;
   final String label;
   final VoidCallback onTap;
+
+  /// 여러 장 고르기에서 몇 번째로 골랐는지 (0 = 안 고름).
+  final int order;
+  final bool multi;
 
   @override
   ConsumerState<_Tile> createState() => _TileState();
@@ -239,29 +288,67 @@ class _TileState extends ConsumerState<_Tile> {
     final path = _path;
     return Semantics(
       button: true,
+      selected: widget.order > 0,
       label: widget.label,
       child: GestureDetector(
         onTap: widget.onTap,
-        child: ColoredBox(
-          color: p.onCamera.withValues(alpha: 0.08),
-          child: path == null
-              ? const SizedBox.expand()
-              : Image.file(
-                  File(path),
-                  fit: BoxFit.cover,
-                  cacheWidth: _thumbPx,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => const SizedBox.expand(),
-                  frameBuilder: (_, child, frame, sync) => sync
-                      ? child
-                      : AnimatedOpacity(
-                          opacity: frame == null ? 0 : 1,
-                          duration: BcMotion.fast,
-                          child: child,
-                        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _image(p, path),
+            if (widget.order > 0)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: p.accent, width: 3),
+                  color: p.camera.withValues(alpha: 0.25),
                 ),
+              ),
+            if (widget.multi)
+              Positioned(
+                top: BcSpace.xs,
+                right: BcSpace.xs,
+                child: AnimatedContainer(
+                  duration: BcMotion.fast,
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: widget.order > 0 ? p.accent : p.camera.withValues(alpha: 0.3),
+                    border: Border.all(color: p.onCamera, width: 1.5),
+                  ),
+                  child: widget.order > 0
+                      ? Text(
+                          '${widget.order}',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: p.onAccent),
+                        )
+                      : null,
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
+
+  Widget _image(BcPalette p, String? path) => ColoredBox(
+    color: p.onCamera.withValues(alpha: 0.08),
+    child: path == null
+        ? const SizedBox.expand()
+        : Image.file(
+            File(path),
+            fit: BoxFit.cover,
+            cacheWidth: _thumbPx,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => const SizedBox.expand(),
+            frameBuilder: (_, child, frame, sync) => sync
+                ? child
+                : AnimatedOpacity(
+                    opacity: frame == null ? 0 : 1,
+                    duration: BcMotion.fast,
+                    child: child,
+                  ),
+          ),
+  );
 }

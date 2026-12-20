@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 공유할 결과 파일이 있는 앱 폴더. 실제로 넘기는 건 공유할 파일 하나의 URI 뿐이다 (읽기 권한만 잠깐). -->
+<paths>
+    <files-path name="files" path="." />
+    <cache-path name="cache" path="." />
+</paths>

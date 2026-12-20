@@ -344,3 +344,19 @@ abstract class GalleryHostApi {
   @async
   String exportOriginal(String id);
 }
+
+// ───────────────────────── 공유 ─────────────────────────
+
+/// 사진 공유 (결과 화면의 공유·앱 바로가기).
+///
+/// 바로가기 id: kakaotalk · telegram · sms · whatsapp · messenger · instagram.
+/// Android 는 설치된 앱만 돌려주고 그 앱으로 바로 보낸다 (매니페스트 queries 의 패키지만 확인, QUERY_ALL_PACKAGES 없음).
+/// iOS 는 앱을 콕 집어 보낼 공개 방법이 없어 빈 목록이고, 공유 창에 설치된 앱이 모두 뜬다.
+@HostApi()
+abstract class ShareHostApi {
+  List<String> installedTargets();
+
+  /// [target] 이 null 이면 시스템 공유 창. 창을 열었으면 true.
+  @async
+  bool share(String path, String mime, String? target);
+}

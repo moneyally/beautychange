@@ -1,0 +1,334 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/design/theme.dart';
+import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/l10n/ai_labels.g.dart';
+import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_copy.dart';
+import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 결과 장 수 선택지 (aiMaxVariants 까지).
+const aiVariantChoices = [1, 2, 4];
+
+/// AI 템플릿 하나: 사진 칸 채우기 → (더 적기) → 장 수 → 만들기. 클링처럼 한 번에.
+class AiTemplatePage extends ConsumerStatefulWidget {
+  const new({super.key, required this.templateId});
+
+  final String templateId;
+
+  @override
+  ConsumerState<AiTemplatePage> createState() => _AiTemplatePageState();
+}
+
+class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
+  late final AiTemplateDef? _t = builtInAiTemplates
+      .where((t) => t.id == widget.templateId)
+      .firstOrNull;
+  late final List<String?> _photos = List.filled(_t?.inputs.length ?? 0, null);
+  final _prompt = TextEditingController();
+  int _variants = 1;
+  bool _consentOther = false;
+  bool _busy = false;
+
+  /// 같은 내용으로 다시 보내면(네트워크 끊김 뒤 재시도) 서버가 한 번만 만들고 한 번만 결제한다.
+  /// 내용을 바꾸거나 작업이 만들어지면 새 열쇠.
+  String _clientKey = newClientKey();
+
+  void _changed() => _clientKey = newClientKey();
+
+  @override
+  void dispose() {
+    _prompt.dispose();
+    super.dispose();
+  }
+
+  bool get _ready =>
+      _photos.every((p) => p != null) && (!(_t?.needsOtherConsent ?? false) || _consentOther);
+
+  Future<void> _pick({int? slot}) async {
+    final empty = [
+      for (var i = 0; i < _photos.length; i++)
+        if (_photos[i] == null) i,
+    ];
+    final targets = slot != null ? [slot] : empty;
+    if (targets.isEmpty) return;
+    final paths = await pickPhotos(context, ref, max: targets.length);
+    if (!mounted || paths.isEmpty) return;
+    setState(() {
+      for (var i = 0; i < paths.length && i < targets.length; i++) {
+        _photos[targets[i]] = paths[i];
+      }
+      _changed();
+    });
+  }
+
+  Future<bool> _ensureConsent() async {
+    if (ref.read(aiConsentProvider)) return true;
+    final l = AppLocalizations.of(context);
+    ref.read(analyticsProvider).aiConsentView(tool: _t!.id);
+    final ok = await showBcSheet(
+      context,
+      title: l.aiConsentTitle,
+      body: '${l.aiConsentBody}\n${l.aiConsentProcessor('OpenAI')}',
+      primary: l.aiConsentAccept,
+      secondary: l.commonLater,
+    );
+    if (ok != true) return false;
+    ref.read(analyticsProvider).aiConsentAccept(tool: _t.id);
+    await ref.read(aiConsentProvider.notifier).set(on: true);
+    return true;
+  }
+
+  Future<void> _generate() async {
+    final t = _t!;
+    if (_busy || !_ready) return;
+    if (!await _ensureConsent() || !mounted) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final l = AppLocalizations.of(context);
+    ref.read(analyticsProvider).aiJobStart(typeValue: t.id);
+    try {
+      final job = await startAiJob(
+        ref,
+        template: t,
+        photoPaths: [for (final p in _photos) p!],
+        variants: _variants,
+        prompt: _prompt.text,
+        consentOther: _consentOther,
+        clientKey: _clientKey,
+      );
+      if (!mounted) return;
+      _changed();
+      unawaited(context.push(Routes.aiJobWith(job.id)));
+    } on Object catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(aiProblemText(l, aiProblemOf(e)))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final theme = Theme.of(context);
+    final t = _t;
+    if (t == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text(l.aiErrorUnavailable)),
+      );
+    }
+    final credits = ref.watch(aiCreditsProvider);
+    final cost = t.costFor(_variants);
+    final variants = [
+      for (final v in aiVariantChoices)
+        if (v <= aiMaxVariants) v,
+    ];
+    final emptyCount = _photos.where((x) => x == null).length;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(aiTemplateLabel(l, t.id))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.sm, BcSpace.lg, BcSpace.xxl),
+        children: [
+          Text(
+            aiTemplateDesc(l, t.id),
+            style: theme.textTheme.bodyMedium?.copyWith(color: p.textSecondary),
+          ),
+          const SizedBox(height: BcSpace.lg),
+          Row(
+            children: [
+              for (var i = 0; i < t.inputs.length; i++) ...[
+                if (i > 0) const SizedBox(width: BcSpace.md),
+                Expanded(
+                  child: _Slot(
+                    label: aiSlotLabel(l, t.inputs[i].label),
+                    path: _photos[i],
+                    onTap: () => unawaited(_pick(slot: i)),
+                    onRemove: () => setState(() {
+                      _photos[i] = null;
+                      _changed();
+                    }),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (t.inputs.length > 1 && emptyCount > 1) ...[
+            const SizedBox(height: BcSpace.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => unawaited(_pick()),
+                icon: const Icon(Icons.collections_outlined),
+                label: Text(l.aiPickTogetherButton),
+              ),
+            ),
+          ],
+          if (t.needsOtherConsent) ...[
+            const SizedBox(height: BcSpace.sm),
+            CheckboxListTile(
+              value: _consentOther,
+              onChanged: (v) => setState(() {
+                _consentOther = v ?? false;
+                _changed();
+              }),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(l.aiConsentOther, style: theme.textTheme.bodyMedium),
+            ),
+          ],
+          if (t.customPrompt) ...[
+            const SizedBox(height: BcSpace.lg),
+            TextField(
+              controller: _prompt,
+              maxLength: aiPromptMaxChars,
+              maxLengthEnforcement: MaxLengthEnforcement.enforced,
+              minLines: 1,
+              maxLines: 3,
+              keyboardType: TextInputType.multiline,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => _changed(),
+              decoration: InputDecoration(
+                labelText: l.aiPromptLabel,
+                hintText: l.aiPromptHint,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(BcRadius.md)),
+              ),
+            ),
+          ],
+          const SizedBox(height: BcSpace.lg),
+          Text(l.aiVariantsLabel, style: theme.textTheme.titleSmall),
+          const SizedBox(height: BcSpace.sm),
+          SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: [
+              for (final v in variants) ButtonSegment(value: v, label: Text(l.aiVariantsValue(v))),
+            ],
+            selected: {_variants},
+            onSelectionChanged: (s) => setState(() {
+              _variants = s.single;
+              _changed();
+            }),
+          ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.sm, BcSpace.lg, BcSpace.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                switch (credits) {
+                  AsyncData(:final value) when value < cost => l.aiOutOfCredits,
+                  AsyncData(:final value) => l.aiCreditCost(cost, value),
+                  AsyncError(:final error) => aiProblemText(l, aiProblemOf(error)),
+                  _ => l.aiCreditsLoading,
+                },
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
+              ),
+              const SizedBox(height: BcSpace.sm),
+              FilledButton(
+                onPressed: _ready && !_busy && (credits.value ?? 0) >= cost
+                    ? () => unawaited(_generate())
+                    : null,
+                child: _busy
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l.aiGenerateButton),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Slot extends StatelessWidget {
+  const new({required this.label, required this.path, required this.onTap, required this.onRemove});
+
+  final String label;
+  final String? path;
+  final VoidCallback onTap;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final theme = Theme.of(context);
+    final photo = path;
+    return AspectRatio(
+      aspectRatio: 3 / 4,
+      child: Semantics(
+        button: true,
+        label: photo == null ? '${l.aiSlotAddButton}, $label' : label,
+        child: Material(
+          color: p.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BcRadius.xl),
+            side: BorderSide(
+              color: photo == null ? p.border : p.accent,
+              width: photo == null ? 1 : 2,
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: photo == null
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_a_photo_outlined, color: p.accentText, size: 32),
+                      const SizedBox(height: BcSpace.sm),
+                      Text(label, style: theme.textTheme.labelLarge),
+                      const SizedBox(height: BcSpace.xxs),
+                      Text(
+                        l.aiSlotAddButton,
+                        style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                      ),
+                    ],
+                  )
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.file(
+                        File(photo),
+                        fit: BoxFit.cover,
+                        cacheWidth: 600,
+                        errorBuilder: (_, _, _) => const SizedBox.expand(),
+                      ),
+                      Positioned(
+                        top: BcSpace.xs,
+                        right: BcSpace.xs,
+                        child: IconButton.filledTonal(
+                          tooltip: l.aiSlotRemove,
+                          onPressed: onRemove,
+                          icon: const Icon(Icons.close),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}

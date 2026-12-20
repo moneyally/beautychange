@@ -1,0 +1,188 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_upload.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _Tokens implements TokenStore {
+  @override
+  String? token;
+
+  @override
+  Future<void> save(String t) async => token = t;
+
+  @override
+  Future<void> clear() async => token = null;
+}
+
+/// 요청을 기록하고 정해 둔 응답을 주는 작은 서버.
+class _Server {
+  late HttpServer http;
+  final List<({String method, String path, Map<String, String> headers, List<int> body})> seen = [];
+  int status = 200;
+  Object reply = {};
+
+  Future<void> start() async {
+    http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    http.listen((req) async {
+      final body = await req.fold<List<int>>([], (a, b) => a..addAll(b));
+      final headers = <String, String>{};
+      req.headers.forEach((k, v) => headers[k] = v.join(','));
+      seen.add((method: req.method, path: req.uri.path, headers: headers, body: body));
+      req.response.statusCode = status;
+      if (reply is List<int>) {
+        req.response.add(reply as List<int>);
+      } else {
+        req.response.write(jsonEncode(reply));
+      }
+      await req.response.close();
+    });
+  }
+
+  Uri get base => Uri.parse('http://127.0.0.1:${http.port}');
+}
+
+Map<String, Object?> _job({String status = 'queued'}) => {
+  'id': 'j1',
+  'template': 'film_couple',
+  'status': status,
+  'variants': 2,
+  'credits': 4,
+  'results': 0,
+  'error': null,
+  'expired': false,
+};
+
+void main() {
+  late _Server server;
+  late _Tokens tokens;
+  late HttpAiApi api;
+
+  setUp(() async {
+    // flutter_test 는 모든 HTTP 요청에 400 을 주는 가짜를 깐다. 이 파일은 진짜 로컬 서버와 말한다.
+    HttpOverrides.global = null;
+    server = _Server();
+    await server.start();
+    tokens = _Tokens();
+    api = HttpAiApi(server.base, tokens);
+  });
+  tearDown(() => server.http.close(force: true));
+
+  test('기기 토큰이 없을 때만 한 번 만들고 저장한다', () async {
+    server
+      ..status = 201
+      ..reply = {'token': 'tok-1', 'user_id': 'u', 'credits': 0};
+    await api.ensureDevice(birthYear: 1998);
+    await api.ensureDevice(birthYear: 1998);
+    expect(tokens.token, 'tok-1');
+    expect(server.seen, hasLength(1));
+    expect(jsonDecode(utf8.decode(server.seen.single.body)), {'birth_year': 1998});
+  });
+
+  test('만들기 요청은 토큰·글자 칸·사진을 순서대로 보낸다', () async {
+    tokens.token = 'tok-1';
+    server
+      ..status = 202
+      ..reply = _job();
+    final job = await api.create(
+      AiJobRequest(
+        template: 'film_couple',
+        images: [
+          Uint8List.fromList([1, 2, 3]),
+          Uint8List.fromList([7, 8, 9]),
+        ],
+        variants: 2,
+        prompt: '  웃으면서  ',
+        consentOther: true,
+        clientKey: 'k-1',
+      ),
+    );
+    expect(job.status, 'queued');
+    final req = server.seen.single;
+    expect(req.headers['authorization'], 'Bearer tok-1');
+    expect(req.headers['content-type'], startsWith('multipart/form-data; boundary='));
+    final text = latin1.decode(req.body);
+    for (final s in [
+      'name="template"\r\n\r\nfilm_couple',
+      'name="variants"\r\n\r\n2',
+      'name="client_key"\r\n\r\nk-1',
+      'name="consent_other"\r\n\r\ntrue',
+    ]) {
+      expect(text, contains(s));
+    }
+    expect(utf8.decode(req.body, allowMalformed: true), contains('name="prompt"\r\n\r\n웃으면서\r\n'));
+    final first = text.indexOf('\x01\x02\x03');
+    final second = text.indexOf('\x07\x08\x09');
+    expect(first, greaterThan(0));
+    expect(second, greaterThan(first), reason: '사진 칸 순서를 지킨다');
+  });
+
+  test('서버 오류 코드를 그대로 돌려준다', () async {
+    tokens.token = 't';
+    server
+      ..status = 402
+      ..reply = {
+        'error': {'code': 'insufficient_credits', 'message': 'insufficient_credits'},
+      };
+    await expectLater(
+      api.credits(),
+      throwsA(isA<AiApiException>().having((e) => e.code, 'code', 'insufficient_credits')),
+    );
+  });
+
+  test('토큰이 사라졌으면 지우고 다음에 새로 만든다', () async {
+    tokens.token = 'old';
+    server
+      ..status = 401
+      ..reply = {
+        'error': {'code': 'unauthorized', 'message': 'unauthorized'},
+      };
+    await expectLater(api.credits(), throwsA(isA<AiApiException>()));
+    expect(tokens.token, isNull);
+  });
+
+  test('서버에 닿지 못하면 network 오류', () async {
+    tokens.token = 't';
+    final port = server.http.port;
+    await server.http.close(force: true);
+    final dead = HttpAiApi(Uri.parse('http://127.0.0.1:$port'), tokens);
+    await expectLater(
+      dead.credits(),
+      throwsA(isA<AiApiException>().having((e) => e.code, 'code', 'network')),
+    );
+  });
+
+  test('결과 사진은 바이트 그대로 받는다', () async {
+    tokens.token = 't';
+    server.reply = <int>[137, 80, 78, 71];
+    expect(await api.result('j1', 0), [137, 80, 78, 71]);
+    expect(server.seen.single.path, '/v1/ai/jobs/j1/results/0');
+  });
+
+  test('같은 화면이 만든 열쇠는 서로 다르다', () {
+    final keys = {for (var i = 0; i < 50; i++) newClientKey()};
+    expect(keys, hasLength(50));
+    expect(keys.first, hasLength(32));
+  });
+
+  testWidgets('올리기 전에 긴 변을 줄이고 PNG 로 다시 그린다', (tester) async {
+    await tester.runAsync(() async {
+      final rec = ui.PictureRecorder();
+      ui.Canvas(rec).drawRect(
+        const ui.Rect.fromLTWH(0, 0, 3000, 1000),
+        ui.Paint()..color = const ui.Color(0xFFD63A62),
+      );
+      final img = await rec.endRecording().toImage(3000, 1000);
+      final png = (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+      final out = await prepareForUpload(png);
+      expect(out.sublist(0, 4), [137, 80, 78, 71]);
+      final codec = await ui.instantiateImageCodec(out);
+      final frame = await codec.getNextFrame();
+      expect(frame.image.width, 2048);
+      expect(frame.image.height, 683);
+    });
+  });
+}

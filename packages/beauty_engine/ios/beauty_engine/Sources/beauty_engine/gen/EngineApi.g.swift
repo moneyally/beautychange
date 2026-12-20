@@ -1755,3 +1755,57 @@ class GalleryHostApiSetup {
     }
   }
 }
+/// 사진 공유 (결과 화면의 공유·앱 바로가기).
+///
+/// 바로가기 id: kakaotalk · telegram · sms · whatsapp · messenger · instagram.
+/// Android 는 설치된 앱만 돌려주고 그 앱으로 바로 보낸다 (매니페스트 queries 의 패키지만 확인, QUERY_ALL_PACKAGES 없음).
+/// iOS 는 앱을 콕 집어 보낼 공개 방법이 없어 빈 목록이고, 공유 창에 설치된 앱이 모두 뜬다.
+///
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol ShareHostApi {
+  func installedTargets() throws -> [String]
+  /// [target] 이 null 이면 시스템 공유 창. 창을 열었으면 true.
+  func share(path: String, mime: String, target: String?) async throws -> Bool
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class ShareHostApiSetup {
+  static var codec: FlutterStandardMessageCodec { EngineApiPigeonCodec.shared }
+  /// Sets up an instance of `ShareHostApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: ShareHostApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let installedTargetsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.ShareHostApi.installedTargets\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      installedTargetsChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.installedTargets()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      installedTargetsChannel.setMessageHandler(nil)
+    }
+    /// [target] 이 null 이면 시스템 공유 창. 창을 열었으면 true.
+    let shareChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.ShareHostApi.share\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      shareChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let pathArg = args[0] as! String
+        let mimeArg = args[1] as! String
+        let targetArg: String? = nilOrValue(args[2])
+        Task { @MainActor in
+          do {
+            let result = try await api.share(path: pathArg, mime: mimeArg, target: targetArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      shareChannel.setMessageHandler(nil)
+    }
+  }
+}

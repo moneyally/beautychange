@@ -1,0 +1,244 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:beautychange/core/state/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 서버 주소. 빌드 때 `--dart-define=BC_API_URL=https://…` 로만 넣는다. 비어 있으면 AI 템플릿을 숨긴다.
+const bcApiUrl = String.fromEnvironment('BC_API_URL');
+
+/// 서버가 준 오류 코드 (server/crates/bc_api/src/error.rs). network = 서버에 닿지 못함.
+class AiApiException implements Exception {
+  const new(this.code, [this.status = 0]);
+
+  final String code;
+  final int status;
+
+  @override
+  String toString() => 'AiApiException($code, $status)';
+}
+
+/// 작업 상태 (GET /v1/ai/jobs/{id}).
+class AiJob {
+  const new({
+    required this.id,
+    required this.template,
+    required this.status,
+    required this.variants,
+    required this.credits,
+    required this.results,
+    required this.error,
+    required this.expired,
+  });
+
+  factory fromJson(Map<String, Object?> j) => AiJob(
+    id: j['id']! as String,
+    template: j['template']! as String,
+    status: j['status']! as String,
+    variants: (j['variants']! as num).toInt(),
+    credits: (j['credits']! as num).toInt(),
+    results: (j['results']! as num).toInt(),
+    error: j['error'] as String?,
+    expired: j['expired'] == true,
+  );
+
+  final String id;
+  final String template;
+
+  /// queued | running | done | failed
+  final String status;
+  final int variants;
+  final int credits;
+  final int results;
+
+  /// blocked | failed
+  final String? error;
+  final bool expired;
+
+  bool get finished => status == 'done' || status == 'failed';
+}
+
+/// 만들기 요청.
+class AiJobRequest {
+  const new({
+    required this.template,
+    required this.images,
+    required this.clientKey,
+    this.variants = 1,
+    this.prompt,
+    this.consentOther = false,
+  });
+
+  final String template;
+
+  /// 사진 칸 순서대로 PNG.
+  final List<Uint8List> images;
+  final int variants;
+  final String? prompt;
+  final bool consentOther;
+
+  /// 버튼을 두 번 눌러도 한 번만 만들고 한 번만 결제되게 (서버 client_key).
+  final String clientKey;
+}
+
+/// 앱 ↔ 서버 AI 약속 (server/openapi.yaml). 테스트는 가짜로 바꾼다.
+abstract interface class AiApi {
+  /// 기기 토큰이 없으면 만든다.
+  Future<void> ensureDevice({int? birthYear});
+  Future<int> credits();
+  Future<AiJob> create(AiJobRequest req);
+  Future<AiJob> job(String id);
+  Future<Uint8List> result(String id, int n);
+}
+
+/// 같은 요청을 다시 보낼 때 쓰는 열쇠. 화면 하나가 '만들기'를 누를 때마다 하나.
+String newClientKey() {
+  final r = Random.secure();
+  return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+}
+
+/// dart:io HttpClient 로 직접 (의존성 없이). 토큰은 기기 설정에 둔다 — 크레딧만 다룰 수 있는 열쇠다.
+class HttpAiApi implements AiApi {
+  new(this.base, this.prefs, {HttpClient? client}) : _http = client ?? HttpClient();
+
+  final Uri base;
+  final TokenStore prefs;
+  final HttpClient _http;
+
+  static const _timeout = Duration(seconds: 60);
+
+  @override
+  Future<void> ensureDevice({int? birthYear}) async {
+    if (prefs.token != null) return;
+    final res = await _send(
+      'POST',
+      '/v1/devices',
+      body: utf8.encode(jsonEncode({'birth_year': ?birthYear})),
+      contentType: 'application/json',
+      auth: false,
+    );
+    final token = (jsonDecode(utf8.decode(res)) as Map<String, Object?>)['token'];
+    if (token is! String || token.isEmpty) throw const AiApiException('internal');
+    await prefs.save(token);
+  }
+
+  @override
+  Future<int> credits() async {
+    final j = jsonDecode(utf8.decode(await _send('GET', '/v1/me'))) as Map<String, Object?>;
+    return (j['credits']! as num).toInt();
+  }
+
+  @override
+  Future<AiJob> create(AiJobRequest req) async {
+    final boundary = 'bc${newClientKey()}';
+    final b = BytesBuilder(copy: false);
+    void field(String name, String value) {
+      b
+        ..add(utf8.encode('--$boundary\r\nContent-Disposition: form-data; name="$name"\r\n\r\n'))
+        ..add(utf8.encode(value))
+        ..add(utf8.encode('\r\n'));
+    }
+
+    field('template', req.template);
+    field('variants', '${req.variants}');
+    field('client_key', req.clientKey);
+    if (req.consentOther) field('consent_other', 'true');
+    if (req.prompt case final p? when p.trim().isNotEmpty) field('prompt', p.trim());
+    for (var i = 0; i < req.images.length; i++) {
+      b
+        ..add(
+          utf8.encode(
+            '--$boundary\r\nContent-Disposition: form-data; name="image"; filename="photo_$i.png"\r\n'
+            'Content-Type: image/png\r\n\r\n',
+          ),
+        )
+        ..add(req.images[i])
+        ..add(utf8.encode('\r\n'));
+    }
+    b.add(utf8.encode('--$boundary--\r\n'));
+    final res = await _send(
+      'POST',
+      '/v1/ai/jobs',
+      body: b.takeBytes(),
+      contentType: 'multipart/form-data; boundary=$boundary',
+    );
+    return AiJob.fromJson(jsonDecode(utf8.decode(res)) as Map<String, Object?>);
+  }
+
+  @override
+  Future<AiJob> job(String id) async => AiJob.fromJson(
+    jsonDecode(utf8.decode(await _send('GET', '/v1/ai/jobs/$id'))) as Map<String, Object?>,
+  );
+
+  @override
+  Future<Uint8List> result(String id, int n) => _send('GET', '/v1/ai/jobs/$id/results/$n');
+
+  Future<Uint8List> _send(
+    String method,
+    String path, {
+    List<int>? body,
+    String? contentType,
+    bool auth = true,
+  }) async {
+    final HttpClientResponse res;
+    try {
+      final req = await _http.openUrl(method, base.resolve(path)).timeout(_timeout);
+      if (auth) {
+        final t = prefs.token;
+        if (t == null) throw const AiApiException('unauthorized', 401);
+        req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $t');
+      }
+      if (contentType != null) req.headers.set(HttpHeaders.contentTypeHeader, contentType);
+      if (body != null) req.add(body);
+      res = await req.close().timeout(_timeout);
+    } on AiApiException {
+      rethrow;
+    } on Object {
+      throw const AiApiException('network');
+    }
+    final bytes = await res.fold<BytesBuilder>(BytesBuilder(copy: false), (b, c) => b..add(c));
+    final data = bytes.takeBytes();
+    if (res.statusCode >= 200 && res.statusCode < 300) return data;
+    if (res.statusCode == 401) await prefs.clear(); // 토큰이 사라졌으면 다음에 새로 만든다.
+    var code = 'server';
+    try {
+      final j = jsonDecode(utf8.decode(data)) as Map<String, Object?>;
+      code = ((j['error'] as Map<String, Object?>?)?['code'] as String?) ?? code;
+    } on Object {
+      // 서버가 JSON 이 아닌 오류를 돌려줌 (프록시 등).
+    }
+    throw AiApiException(code, res.statusCode);
+  }
+}
+
+/// 기기 토큰 저장소.
+abstract interface class TokenStore {
+  String? get token;
+  Future<void> save(String token);
+  Future<void> clear();
+}
+
+class PrefsTokenStore implements TokenStore {
+  new(this._prefs);
+
+  final SharedPreferences _prefs;
+  static const _key = 'ai.device_token.v1';
+
+  @override
+  String? get token => _prefs.getString(_key);
+
+  @override
+  Future<void> save(String token) async => await _prefs.setString(_key, token);
+
+  @override
+  Future<void> clear() async => await _prefs.remove(_key);
+}
+
+/// null 이면 AI 템플릿을 보여주지 않는다 (서버 주소가 없는 빌드).
+final aiApiProvider = Provider<AiApi?>((ref) {
+  if (bcApiUrl.isEmpty) return null;
+  return HttpAiApi(Uri.parse(bcApiUrl), PrefsTokenStore(ref.watch(sharedPreferencesProvider)));
+});

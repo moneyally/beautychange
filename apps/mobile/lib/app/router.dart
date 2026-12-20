@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/ai/ai_history_page.dart';
+import 'package:beautychange/features/ai/ai_job_page.dart';
+import 'package:beautychange/features/ai/ai_result_page.dart';
+import 'package:beautychange/features/ai/ai_template_page.dart';
 import 'package:beautychange/features/camera/camera_page.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
 import 'package:beautychange/features/home/home_page.dart';
@@ -29,6 +33,10 @@ abstract final class Routes {
   static const deleteAccount = '/my/settings/delete-account';
   static const editor = '/editor';
   static const paywall = '/paywall';
+  static const aiTemplate = '/ai/template';
+  static const aiJob = '/ai/job';
+  static const aiResult = '/ai/result';
+  static const aiHistory = '/ai/history';
 
   static String cameraWith({String? filterId}) => filterId == null
       ? camera
@@ -36,6 +44,15 @@ abstract final class Routes {
 
   static String editorWith({String? source, String? project}) =>
       Uri(path: editor, queryParameters: {'src': ?source, 'project': ?project}).toString();
+
+  static String aiTemplateWith(String id) =>
+      Uri(path: aiTemplate, queryParameters: {'id': id}).toString();
+
+  static String aiJobWith(String jobId) =>
+      Uri(path: aiJob, queryParameters: {'id': jobId}).toString();
+
+  static String aiResultWith(String jobId) =>
+      Uri(path: aiResult, queryParameters: {'job': jobId}).toString();
 
   static String paywallFor(EvTrigger trigger) =>
       Uri(path: paywall, queryParameters: {'trigger': trigger.wire}).toString();
@@ -102,6 +119,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           projectId: state.uri.queryParameters['project'],
         ),
       ),
+      GoRoute(
+        path: Routes.aiTemplate,
+        builder: (_, state) => AiTemplatePage(templateId: state.uri.queryParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: Routes.aiJob,
+        builder: (_, state) => AiJobPage(jobId: state.uri.queryParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: Routes.aiResult,
+        builder: (_, state) => AiResultPage(jobId: state.uri.queryParameters['job'] ?? ''),
+      ),
+      GoRoute(path: Routes.aiHistory, builder: (_, _) => const AiHistoryPage()),
       GoRoute(
         path: Routes.paywall,
         pageBuilder: (_, state) => MaterialPage(

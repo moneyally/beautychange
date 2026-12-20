@@ -1626,3 +1626,65 @@ class GalleryHostApi {
     return pigeonVar_replyValue! as String;
   }
 }
+
+/// 사진 공유 (결과 화면의 공유·앱 바로가기).
+///
+/// 바로가기 id: kakaotalk · telegram · sms · whatsapp · messenger · instagram.
+/// Android 는 설치된 앱만 돌려주고 그 앱으로 바로 보낸다 (매니페스트 queries 의 패키지만 확인, QUERY_ALL_PACKAGES 없음).
+/// iOS 는 앱을 콕 집어 보낼 공개 방법이 없어 빈 목록이고, 공유 창에 설치된 앱이 모두 뜬다.
+class ShareHostApi {
+  /// Constructor for [ShareHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  ShareHostApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<List<String>> installedTargets() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.ShareHostApi.installedTargets$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<String>();
+  }
+
+  /// [target] 이 null 이면 시스템 공유 창. 창을 열었으면 true.
+  Future<bool> share(String path, String mime, String? target) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.ShareHostApi.share$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[
+      path,
+      mime,
+      target,
+    ]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+}

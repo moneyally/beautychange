@@ -14,6 +14,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -118,6 +119,9 @@ class TestApp {
     FakeMediaLibrary? media,
     FakePhotoGallery? gallery,
     FakeBilling? billing,
+    FakeSharer? sharer,
+    this.aiApi,
+    this.extraPrefs = const {},
     List<Project> projects = const [],
   }) : permissions =
            permissions ??
@@ -132,6 +136,7 @@ class TestApp {
        media = media ?? FakeMediaLibrary(),
        gallery = gallery ?? FakePhotoGallery(),
        billing = billing ?? FakeBilling(),
+       sharer = sharer ?? FakeSharer(),
        repo = InMemoryProjectRepository() {
     projects.forEach(_seed);
   }
@@ -144,6 +149,13 @@ class TestApp {
   final FakeRenderEngine render;
   final FakeMediaLibrary media;
   final FakePhotoGallery gallery;
+  final FakeSharer sharer;
+
+  /// 넣으면 AI 기능이 보인다 (서버 주소가 있는 빌드처럼).
+  final AiApi? aiApi;
+
+  /// 기기 설정에 미리 넣어 둘 값 (앱 설정 말고).
+  final Map<String, Object> extraPrefs;
 
   /// 시스템 사진 선택기를 연 횟수와 돌려줄 경로.
   int systemPicks = 0;
@@ -156,7 +168,7 @@ class TestApp {
   GoRouter get router => container.read(routerProvider);
 
   Future<void> pump(WidgetTester tester, {String? location}) async {
-    SharedPreferences.setMockInitialValues({'app_settings.v1': _encode(_settings)});
+    SharedPreferences.setMockInitialValues({'app_settings.v1': _encode(_settings), ...extraPrefs});
     final prefs = await SharedPreferences.getInstance();
     container = ProviderContainer(
       overrides: [
@@ -166,6 +178,8 @@ class TestApp {
         renderEngineProvider.overrideWithValue(render),
         mediaLibraryProvider.overrideWithValue(media),
         photoGalleryProvider.overrideWithValue(gallery),
+        sharerProvider.overrideWithValue(sharer),
+        aiApiProvider.overrideWithValue(aiApi),
         systemPhotoPickerProvider.overrideWithValue(() async {
           systemPicks++;
           return systemPickResult;

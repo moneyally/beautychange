@@ -7,6 +7,8 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/permissions/permission_copy.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +68,15 @@ class SettingsPage extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => unawaited(_showPermissions(context, ref)),
           ),
+          // 동의한 뒤에만 보인다. 켜는 것은 AI 기능을 처음 쓸 때 설명과 함께 묻는다 (AI 정책 제1조).
+          if (ref.watch(aiApiProvider) != null && ref.watch(aiConsentProvider))
+            SwitchListTile(
+              key: const ValueKey('settings.aiConsent'),
+              title: Text(l.settingsAiConsent),
+              subtitle: Text(l.settingsAiConsentBody),
+              value: true,
+              onChanged: (_) => unawaited(ref.read(aiConsentProvider.notifier).set(on: false)),
+            ),
           if (account.signedIn)
             ListTile(
               title: Text(l.accountDeleteTitle),

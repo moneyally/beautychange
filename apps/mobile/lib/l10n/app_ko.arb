@@ -1288,7 +1288,7 @@
   "@aiWorking": {
     "description": "AI 작업 진행"
   },
-  "aiWorkingLong": "몇 분 걸려요. 다 되면 알려드릴게요.",
+  "aiWorkingLong": "몇 분 걸릴 수 있어요. 나가도 AI 보관함에서 이어서 받아요.",
   "@aiWorkingLong": {
     "description": "오래 걸리는 AI 작업"
   },
@@ -2291,6 +2291,10 @@
   "@settingsLicenses": {
     "description": "설정 항목"
   },
+  "aiTplCatAll": "전체",
+  "@aiTplCatAll": {
+    "description": "AI 템플릿 묶음 필터: 전부 보기"
+  },
   "aiTplCatProfile": "프로필",
   "@aiTplCatProfile": {
     "description": "AI 템플릿 묶음"
@@ -2386,5 +2390,172 @@
   "aiTplChristmasKnitDesc": "트리 조명 아래 니트를 입은 따뜻한 사진",
   "@aiTplChristmasKnitDesc": {
     "description": "AI 템플릿 설명"
+  },
+  "aiTemplatesSectionTitle": "AI 템플릿",
+  "@aiTemplatesSectionTitle": {
+    "description": "템플릿 탭 AI 묶음 제목"
+  },
+  "aiTemplatesSectionBody": "사진만 넣으면 한 번에 만들어요",
+  "@aiTemplatesSectionBody": {
+    "description": "AI 묶음 설명"
+  },
+  "aiCreditBadge": "{n}크레딧",
+  "@aiCreditBadge": {
+    "description": "템플릿 카드 크레딧 표시",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiPeopleBadge": "{n}명",
+  "@aiPeopleBadge": {
+    "description": "템플릿 카드 인원 표시",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSlotAddButton": "사진 넣기",
+  "@aiSlotAddButton": {
+    "description": "빈 사진 칸"
+  },
+  "aiSlotRemove": "사진 빼기",
+  "@aiSlotRemove": {
+    "description": "사진 칸 지우기 (접근성)"
+  },
+  "aiPickTogetherButton": "한 번에 고르기",
+  "@aiPickTogetherButton": {
+    "description": "사진 칸 여러 개를 격자에서 한 번에"
+  },
+  "aiConsentOther": "함께 나오는 사람에게 사진을 써도 된다는 동의를 받았어요",
+  "@aiConsentOther": {
+    "description": "두 사람 템플릿 동의 확인 (AI 기능 이용 정책 제4조)"
+  },
+  "aiPromptLabel": "원하는 느낌 더 적기 (선택)",
+  "@aiPromptLabel": {
+    "description": "더 적는 칸 이름"
+  },
+  "aiPromptHint": "예: 머리를 풀고 웃는 모습으로",
+  "@aiPromptHint": {
+    "description": "더 적는 칸 예시"
+  },
+  "aiVariantsLabel": "몇 장 만들까요",
+  "@aiVariantsLabel": {
+    "description": "결과 장 수 고르기"
+  },
+  "aiVariantsValue": "{n}장",
+  "@aiVariantsValue": {
+    "description": "결과 장 수",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiGenerateButton": "만들기",
+  "@aiGenerateButton": {
+    "description": "만들기 버튼"
+  },
+  "aiCreditsLoading": "크레딧을 확인하는 중이에요",
+  "@aiCreditsLoading": {
+    "description": "크레딧 불러오는 중"
+  },
+  "aiHistoryTitle": "AI 보관함",
+  "@aiHistoryTitle": {
+    "description": "만든 결과 모음"
+  },
+  "aiHistoryEmpty": "아직 만든 사진이 없어요",
+  "@aiHistoryEmpty": {
+    "description": "보관함이 비었을 때"
+  },
+  "aiHistoryPending": "만드는 중",
+  "@aiHistoryPending": {
+    "description": "보관함의 아직 안 끝난 항목"
+  },
+  "aiHistoryFailed": "만들지 못했어요",
+  "@aiHistoryFailed": {
+    "description": "보관함의 실패 항목"
+  },
+  "aiSaveButton": "사진첩에 저장",
+  "@aiSaveButton": {
+    "description": "결과 저장 버튼"
+  },
+  "aiSavedToast": "사진첩에 저장했어요",
+  "@aiSavedToast": {
+    "description": "저장 완료"
+  },
+  "aiSaveFailedToast": "저장하지 못했어요. 다시 눌러 주세요",
+  "@aiSaveFailedToast": {
+    "description": "저장 실패"
+  },
+  "aiShareButton": "공유",
+  "@aiShareButton": {
+    "description": "결과 공유 버튼"
+  },
+  "aiErrorNetwork": "서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.",
+  "@aiErrorNetwork": {
+    "description": "AI 네트워크 오류"
+  },
+  "aiErrorGuardian": "보호자 동의가 있어야 AI 템플릿을 쓸 수 있어요.",
+  "@aiErrorGuardian": {
+    "description": "만 14세 미만 보호자 동의 없음"
+  },
+  "aiErrorMinor": "이 템플릿은 만 14세 이상부터 쓸 수 있어요.",
+  "@aiErrorMinor": {
+    "description": "만 14세 미만 옷 바꾸기 템플릿"
+  },
+  "aiErrorUnavailable": "지금은 AI 템플릿을 쓸 수 없어요. 잠시 뒤에 다시 해 주세요.",
+  "@aiErrorUnavailable": {
+    "description": "서버 AI 꺼짐"
+  },
+  "aiErrorPhoto": "이 사진은 쓸 수 없어요. 다른 사진으로 해 주세요.",
+  "@aiErrorPhoto": {
+    "description": "사진 형식·크기 오류"
+  },
+  "aiExpired": "보관 시간이 지나 서버에서 지워졌어요.",
+  "@aiExpired": {
+    "description": "결과를 받기 전에 지워짐"
+  },
+  "shareTelegram": "텔레그램",
+  "@shareTelegram": {
+    "description": "공유 대상"
+  },
+  "shareSms": "문자",
+  "@shareSms": {
+    "description": "공유 대상"
+  },
+  "shareWhatsApp": "WhatsApp",
+  "@shareWhatsApp": {
+    "description": "공유 대상"
+  },
+  "shareMessenger": "Messenger",
+  "@shareMessenger": {
+    "description": "공유 대상"
+  },
+  "shareInstagramDm": "Instagram DM",
+  "@shareInstagramDm": {
+    "description": "공유 대상"
+  },
+  "settingsAiConsent": "AI 기능 사진 전송 동의",
+  "@settingsAiConsent": {
+    "description": "설정 > 개인정보: AI 동의 거두기"
+  },
+  "settingsAiConsentBody": "끄면 AI 기능을 쓸 때 다시 물어봐요.",
+  "@settingsAiConsentBody": {
+    "description": "AI 동의 설명"
+  },
+  "galleryDoneButton": "완료 {n}/{max}",
+  "@galleryDoneButton": {
+    "description": "여러 장 고르기 완료",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -21,6 +21,11 @@ class BcPalette {
     required this.warning,
     required this.danger,
     required this.scrim,
+    required this.accentSoft,
+    required this.onAccentSoft,
+    required this.camera,
+    required this.onCamera,
+    required this.onCameraMuted,
   });
 
   final Color canvas;
@@ -37,6 +42,11 @@ class BcPalette {
   final Color warning;
   final Color danger;
   final Color scrim;
+  final Color accentSoft;
+  final Color onAccentSoft;
+  final Color camera;
+  final Color onCamera;
+  final Color onCameraMuted;
 }
 
 abstract final class BcColors {
@@ -55,22 +65,32 @@ abstract final class BcColors {
     warning: Color(0xFFF5A524),
     danger: Color(0xFFFF6369),
     scrim: Color(0xB30E0E10),
+    accentSoft: Color(0xFF3A1F27),
+    onAccentSoft: Color(0xFFFFB8C6),
+    camera: Color(0xFF0E0D10),
+    onCamera: Color(0xFFFFFFFF),
+    onCameraMuted: Color(0xFFB8B8BF),
   );
   static const light = BcPalette(
-    canvas: Color(0xFFFFFFFF),
-    surface: Color(0xFFF5F5F7),
+    canvas: Color(0xFFFFF8F5),
+    surface: Color(0xFFF7EDEA),
     surfaceRaised: Color(0xFFFFFFFF),
-    border: Color(0xFFE3E3E8),
-    textPrimary: Color(0xFF111114),
-    textSecondary: Color(0xFF55555F),
-    textTertiary: Color(0xFF6B6B75),
+    border: Color(0xFFEADBD7),
+    textPrimary: Color(0xFF1C1A1F),
+    textSecondary: Color(0xFF5C5560),
+    textTertiary: Color(0xFF6B636E),
     accent: Color(0xFFD63A62),
     onAccent: Color(0xFFFFFFFF),
     accentText: Color(0xFFB3284F),
-    success: Color(0xFF17864C),
+    success: Color(0xFF127541),
     warning: Color(0xFF9A5B00),
     danger: Color(0xFFC9252C),
     scrim: Color(0x99000000),
+    accentSoft: Color(0xFFF8D9DE),
+    onAccentSoft: Color(0xFF8E1F3E),
+    camera: Color(0xFF0E0D10),
+    onCamera: Color(0xFFFFFFFF),
+    onCameraMuted: Color(0xFFB8B8BF),
   );
 }
 

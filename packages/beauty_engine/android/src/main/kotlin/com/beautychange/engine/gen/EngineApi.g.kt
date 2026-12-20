@@ -1104,6 +1104,61 @@ data class ExportResultMsg (
     return "ExportResultMsg(path=$path, width=$width, height=$height, renderHash=$renderHash)"
   }
 }
+
+/**
+ * 사진 보관함의 사진 한 장. 픽셀은 담지 않는다.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class PhotoAssetMsg (
+  /** iOS PHAsset.localIdentifier, Android MediaStore content URI. */
+  val id: String,
+  val width: Long,
+  val height: Long,
+  /** 찍은 시각(없으면 추가한 시각), 유닉스 밀리초. */
+  val takenAtMs: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PhotoAssetMsg {
+      val id = pigeonVar_list[0] as String
+      val width = pigeonVar_list[1] as Long
+      val height = pigeonVar_list[2] as Long
+      val takenAtMs = pigeonVar_list[3] as Long
+      return PhotoAssetMsg(id, width, height, takenAtMs)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      id,
+      width,
+      height,
+      takenAtMs,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PhotoAssetMsg
+    return EngineApiPigeonUtils.deepEquals(this.id, other.id) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.takenAtMs, other.takenAtMs)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.id)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.takenAtMs)
+    return result
+  }
+  override fun toString(): String {
+    return "PhotoAssetMsg(id=$id, width=$width, height=$height, takenAtMs=$takenAtMs)"
+  }
+}
 private open class EngineApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -1192,6 +1247,11 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
           ExportResultMsg.fromList(it)
         }
       }
+      146.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PhotoAssetMsg.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -1263,6 +1323,10 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       is ExportResultMsg -> {
         stream.write(145)
+        writeValue(stream, value.toList())
+      }
+      is PhotoAssetMsg -> {
+        stream.write(146)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -1637,6 +1701,94 @@ interface MediaHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.saveToLibrary(pathArg, albumArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/**
+ * 카메라 왼쪽 아래 최근 사진·사진 격자 (설계서 4.2 갤러리).
+ *
+ * 사진 보관함 읽기 권한(photosFull: 전체 또는 선택한 사진만)이 있을 때만 부른다. 권한이 없으면
+ * 앱은 시스템 사진 선택기를 쓴다. '선택한 사진만'이면 허용한 사진만 돌아온다.
+ * 썸네일·원본은 픽셀 대신 앱 캐시 폴더의 파일 경로로 돌려준다.
+ *
+ * Generated interface from Pigeon that represents a handler of messages from Flutter.
+ */
+interface GalleryHostApi {
+  /** 최근 사진부터 [offset] 번째에서 [limit] 장. 동영상은 뺀다. */
+  suspend fun recent(offset: Long, limit: Long): List<PhotoAssetMsg>
+  /** 긴 변 [size] px 정사각 썸네일 JPEG 파일 경로. 같은 사진·크기면 캐시를 다시 쓴다. */
+  suspend fun thumbnail(id: String, size: Long): String
+  /** 편집용 원본을 앱 캐시 폴더로 복사한 경로. iCloud 사진이면 내려받는다. */
+  suspend fun exportOriginal(id: String): String
+
+  companion object {
+    /** The codec used by GalleryHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      EngineApiPigeonCodec()
+    }
+    /** Sets up an instance of `GalleryHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: GalleryHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.GalleryHostApi.recent$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val offsetArg = args[0] as Long
+            val limitArg = args[1] as Long
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.recent(offsetArg, limitArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.GalleryHostApi.thumbnail$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val idArg = args[0] as String
+            val sizeArg = args[1] as Long
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.thumbnail(idArg, sizeArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.GalleryHostApi.exportOriginal$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val idArg = args[0] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.exportOriginal(idArg))
               } catch (exception: Throwable) {
                 EngineApiPigeonUtils.wrapError(exception)
               }

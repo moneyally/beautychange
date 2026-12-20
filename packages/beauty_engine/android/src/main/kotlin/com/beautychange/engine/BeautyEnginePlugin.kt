@@ -1,6 +1,7 @@
 package com.beautychange.engine
 
 import com.beautychange.engine.gen.CameraHostApi
+import com.beautychange.engine.gen.GalleryHostApi
 import com.beautychange.engine.gen.MediaHostApi
 import com.beautychange.engine.gen.PermissionHostApi
 import com.beautychange.engine.gen.RenderHostApi
@@ -11,7 +12,7 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 /**
  * 엔진 플러그인 진입점. 채널 계약은 pigeons/engine_api.dart 가 원본이다.
  *
- * 권한·사진 저장은 실제 구현, 카메라·렌더는 GPU 엔진이 들어올 때까지 [UnsupportedCameraHost] 가
+ * 권한·사진 저장·보관함 읽기는 실제 구현, 카메라·렌더는 GPU 엔진이 들어올 때까지 [UnsupportedCameraHost] 가
  * `unsupported` 오류를 돌려준다. 앱은 이 오류를 받으면 errorEngineUnavailable 문구를 보여준다.
  */
 class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
@@ -24,6 +25,7 @@ class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
         CameraHostApi.setUp(binding.binaryMessenger, UnsupportedCameraHost())
         RenderHostApi.setUp(binding.binaryMessenger, UnsupportedRenderHost())
         MediaHostApi.setUp(binding.binaryMessenger, MediaHost(binding.applicationContext))
+        GalleryHostApi.setUp(binding.binaryMessenger, GalleryHost(binding.applicationContext))
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -31,6 +33,7 @@ class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
         CameraHostApi.setUp(binding.binaryMessenger, null)
         RenderHostApi.setUp(binding.binaryMessenger, null)
         MediaHostApi.setUp(binding.binaryMessenger, null)
+        GalleryHostApi.setUp(binding.binaryMessenger, null)
         permissions = null
     }
 

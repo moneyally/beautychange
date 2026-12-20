@@ -13,6 +13,7 @@ import 'package:beautychange/core/billing/products.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -115,6 +116,7 @@ class TestApp {
     FakeCameraEngine? camera,
     FakeRenderEngine? render,
     FakeMediaLibrary? media,
+    FakePhotoGallery? gallery,
     FakeBilling? billing,
     List<Project> projects = const [],
   }) : permissions =
@@ -128,6 +130,7 @@ class TestApp {
        camera = camera ?? FakeCameraEngine(),
        render = render ?? FakeRenderEngine(),
        media = media ?? FakeMediaLibrary(),
+       gallery = gallery ?? FakePhotoGallery(),
        billing = billing ?? FakeBilling(),
        repo = InMemoryProjectRepository() {
     projects.forEach(_seed);
@@ -140,6 +143,11 @@ class TestApp {
   final FakeCameraEngine camera;
   final FakeRenderEngine render;
   final FakeMediaLibrary media;
+  final FakePhotoGallery gallery;
+
+  /// 시스템 사진 선택기를 연 횟수와 돌려줄 경로.
+  int systemPicks = 0;
+  String? systemPickResult;
   final FakeBilling billing;
   final InMemoryProjectRepository repo;
   final RecordingSink analytics = RecordingSink();
@@ -157,6 +165,11 @@ class TestApp {
         cameraEngineProvider.overrideWithValue(camera),
         renderEngineProvider.overrideWithValue(render),
         mediaLibraryProvider.overrideWithValue(media),
+        photoGalleryProvider.overrideWithValue(gallery),
+        systemPhotoPickerProvider.overrideWithValue(() async {
+          systemPicks++;
+          return systemPickResult;
+        }),
         billingServiceProvider.overrideWithValue(billing),
         projectRepositoryProvider.overrideWithValue(repo),
         appDirsProvider.overrideWith((ref) async => FakeAppDirs()),

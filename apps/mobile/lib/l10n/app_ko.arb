@@ -354,6 +354,43 @@
   "@cameraEditFromGallery": {
     "description": "카메라를 쓸 수 없을 때 대안 버튼"
   },
+  "cameraRecentPhoto": "최근 사진 보기",
+  "@cameraRecentPhoto": {
+    "description": "카메라 왼쪽 아래 최근 사진 썸네일 버튼 (접근성 라벨)"
+  },
+  "galleryTitle": "최근 항목",
+  "@galleryTitle": {
+    "description": "카메라에서 올라오는 사진 격자 제목"
+  },
+  "galleryAlbumButton": "앨범에서 고르기",
+  "@galleryAlbumButton": {
+    "description": "사진 격자에서 시스템 사진 선택기 열기"
+  },
+  "galleryEmpty": "보관함에 사진이 없어요",
+  "@galleryEmpty": {
+    "description": "사진 격자가 비었을 때"
+  },
+  "galleryLoadFailed": "사진을 불러오지 못했어요. 앨범에서 골라 주세요.",
+  "@galleryLoadFailed": {
+    "description": "사진 격자를 못 불러왔을 때"
+  },
+  "galleryLimitedNote": "허용한 사진만 보여요. 다른 사진은 앨범에서 골라 주세요.",
+  "@galleryLimitedNote": {
+    "description": "사진 접근이 '선택한 사진만'일 때 격자 위 안내"
+  },
+  "galleryPhotoLabel": "{date} 사진",
+  "@galleryPhotoLabel": {
+    "description": "격자 사진 하나의 접근성 라벨",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "galleryOpenFailedToast": "사진을 열지 못했어요",
+  "@galleryOpenFailedToast": {
+    "description": "고른 사진 원본을 못 가져왔을 때"
+  },
   "captureReviewEdit": "편집",
   "@captureReviewEdit": {
     "description": "촬영 결과 확인 화면 버튼"

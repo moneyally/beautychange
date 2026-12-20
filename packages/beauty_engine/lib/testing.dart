@@ -146,3 +146,41 @@ class FakeMediaLibrary implements MediaLibrary {
     return 'fake://${saved.length}';
   }
 }
+
+/// 가짜 사진 보관함. [count] 장이 최근 순으로 있다. 썸네일·원본 경로는 실제 파일이 아니다.
+class FakePhotoGallery implements PhotoGallery {
+  new({this.count = 0, this.failWith});
+
+  final int count;
+  final EngineErrorCode? failWith;
+  final List<({int offset, int limit})> pages = [];
+  final List<String> exported = [];
+
+  static String idOf(int i) => 'fake-photo-$i';
+
+  @override
+  Future<List<PhotoAsset>> recent({required int limit, int offset = 0}) async {
+    if (failWith != null) throw EngineException(failWith!, 'fake');
+    pages.add((offset: offset, limit: limit));
+    final end = (offset + limit).clamp(0, count);
+    return [
+      for (var i = offset; i < end; i++)
+        PhotoAsset(
+          id: idOf(i),
+          width: 3000,
+          height: 4000,
+          takenAt: DateTime.utc(2026, 12, 20).subtract(Duration(minutes: i)),
+        ),
+    ];
+  }
+
+  @override
+  Future<String> thumbnail(String id, {required int size}) async => '/fake/thumbs/$id-$size.jpg';
+
+  @override
+  Future<String> exportOriginal(String id) async {
+    if (failWith != null) throw EngineException(failWith!, 'fake');
+    exported.add(id);
+    return '/fake/pick/$id.jpg';
+  }
+}

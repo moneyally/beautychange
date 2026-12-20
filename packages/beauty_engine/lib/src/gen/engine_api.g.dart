@@ -10,9 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:meta/meta.dart' show immutable, protected, visibleForTesting;
 
 Object? _extractReplyValueOrThrow(
-    List<Object?>? replyList,
-    String channelName, {
-    required bool isNullValid,
+  List<Object?>? replyList,
+  String channelName, {
+  required bool isNullValid,
 }) {
   if (replyList == null) {
     throw PlatformException(
@@ -33,7 +33,6 @@ Object? _extractReplyValueOrThrow(
   }
   return replyList.firstOrNull;
 }
-
 
 class _PigeonStreamSubscriptionHandler {
   _PigeonStreamSubscriptionHandler({
@@ -71,11 +70,7 @@ class _PigeonChannelStreamRouter {
     final (BinaryMessenger, String) key = (binaryMessenger, eventsChannelName);
     final _PigeonChannelStreamRouter router = _routers.putIfAbsent(key, () {
       final _PigeonChannelStreamRouter created = _PigeonChannelStreamRouter(
-        BasicMessageChannel<Object?>(
-          eventsChannelName,
-          codec,
-          binaryMessenger: binaryMessenger,
-        ),
+        BasicMessageChannel<Object?>(eventsChannelName, codec, binaryMessenger: binaryMessenger),
       );
       created._attach(key);
       return created;
@@ -121,11 +116,7 @@ class _PigeonChannelStreamRouter {
             key,
             subscriptionId,
           );
-          handler?.onError(
-            frame[2]! as String,
-            frame[3] as String?,
-            frame[4],
-          );
+          handler?.onError(frame[2]! as String, frame[3] as String?, frame[4]);
         case _doneFrameKind:
           final _PigeonStreamSubscriptionHandler? handler = _removeSubscription(
             key,
@@ -192,16 +183,15 @@ Stream<T> _pigeonChannelStream<T>({
         );
         id = registeredId;
         subscriptionId = registeredId;
-        final List<Object?>? replyList =
-            await controlChannel.send(<Object?>['listen', registeredId, ...arguments])
-                as List<Object?>?;
-        _extractReplyValueOrThrow(
-          replyList,
-          controlChannelName,
-          isNullValid: true,
-        );
+        final List<Object?>? replyList = await controlChannel.send(<Object?>[
+          'listen',
+          registeredId,
+          ...arguments,
+        ]) as List<Object?>?;
+        _extractReplyValueOrThrow(replyList, controlChannelName, isNullValid: true);
       } catch (e, st) {
-        final bool wasActive = id == null ||
+        final bool wasActive =
+            id == null ||
             _PigeonChannelStreamRouter.unregister(
               eventsChannelName: eventsChannelName,
               binaryMessenger: controlChannel.binaryMessenger,
@@ -251,8 +241,7 @@ bool _deepEquals(Object? a, Object? b) {
   }
   if (a is List && b is List) {
     return a.length == b.length &&
-        a.indexed
-            .every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
+        a.indexed.every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
   }
   if (a is Map && b is Map) {
     if (a.length != b.length) {
@@ -301,48 +290,39 @@ int _deepHash(Object? value) {
   return value.hashCode;
 }
 
-
 /// ssot/permissions.yaml 의 kinds 와 같은 순서·이름 (bc_tool check 가 비교한다).
-enum PermissionKindMsg {
-  camera,
-  microphone,
-  photosFull,
-  photosAdd,
-  notifications,
-  tracking;
-}
+enum PermissionKindMsg { camera, microphone, photosFull, photosAdd, notifications, tracking }
 
 enum PermissionStateMsg {
   granted,
+
   /// iOS 사진 '선택한 사진만'.
   limited,
+
   /// 아직 묻지 않았거나 한 번 거부. 다시 물을 수 있다.
   denied,
+
   /// 다시 물어도 시스템 창이 뜨지 않는다. 설정 이동 안내를 띄운다.
   permanentlyDenied,
+
   /// 기기 관리·자녀 보호로 막힘. 안내만 한다.
   restricted,
+
   /// 이 OS 버전에서는 권한이 필요 없다 (예: Android 10+ 저장).
-  notRequired;
+  notRequired,
 }
 
-enum LensMsg {
-  front,
-  rear;
-}
+enum LensMsg { front, rear }
 
 enum CaptureModeMsg {
   /// 프리뷰 프레임을 그대로 저장한다. 셔터음이 없다 (기본값, remote silent_capture_default).
   silentFrame,
+
   /// 플랫폼 사진 촬영 파이프라인. 화질이 가장 높지만 지역 규정상 셔터음이 날 수 있다.
-  platformPhoto;
+  platformPhoto,
 }
 
-enum ImageFormatMsg {
-  jpeg,
-  heic,
-  png;
-}
+enum ImageFormatMsg { jpeg, heic, png }
 
 class CameraConfigMsg {
   CameraConfigMsg({
@@ -365,17 +345,12 @@ class CameraConfigMsg {
   int targetFps;
 
   List<Object?> _toList() {
-    return <Object?>[
-      lens,
-      aspectRatio,
-      mirrorFront,
-      captureMode,
-      targetFps,
-    ];
+    return <Object?>[lens, aspectRatio, mirrorFront, captureMode, targetFps];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static CameraConfigMsg decode(Object result) {
     result as List<Object?>;
@@ -397,7 +372,11 @@ class CameraConfigMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(lens, other.lens) && _deepEquals(aspectRatio, other.aspectRatio) && _deepEquals(mirrorFront, other.mirrorFront) && _deepEquals(captureMode, other.captureMode) && _deepEquals(targetFps, other.targetFps);
+    return _deepEquals(lens, other.lens) &&
+        _deepEquals(aspectRatio, other.aspectRatio) &&
+        _deepEquals(mirrorFront, other.mirrorFront) &&
+        _deepEquals(captureMode, other.captureMode) &&
+        _deepEquals(targetFps, other.targetFps);
   }
 
   @override
@@ -430,17 +409,12 @@ class CameraSessionMsg {
   bool hasFlash;
 
   List<Object?> _toList() {
-    return <Object?>[
-      textureId,
-      width,
-      height,
-      lens,
-      hasFlash,
-    ];
+    return <Object?>[textureId, width, height, lens, hasFlash];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static CameraSessionMsg decode(Object result) {
     result as List<Object?>;
@@ -462,7 +436,11 @@ class CameraSessionMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(textureId, other.textureId) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(lens, other.lens) && _deepEquals(hasFlash, other.hasFlash);
+    return _deepEquals(textureId, other.textureId) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height) &&
+        _deepEquals(lens, other.lens) &&
+        _deepEquals(hasFlash, other.hasFlash);
   }
 
   @override
@@ -477,11 +455,7 @@ class CameraSessionMsg {
 
 /// 스와이프 중에는 두 필터를 split 위치에서 나눠 그린다 (설계서 19.1).
 class FilterBlendMsg {
-  FilterBlendMsg({
-    required this.left,
-    this.right,
-    required this.split,
-  });
+  FilterBlendMsg({required this.left, this.right, required this.split});
 
   FilterSlotMsg left;
 
@@ -491,15 +465,12 @@ class FilterBlendMsg {
   double split;
 
   List<Object?> _toList() {
-    return <Object?>[
-      left,
-      right,
-      split,
-    ];
+    return <Object?>[left, right, split];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static FilterBlendMsg decode(Object result) {
     result as List<Object?>;
@@ -519,7 +490,9 @@ class FilterBlendMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(left, other.left) && _deepEquals(right, other.right) && _deepEquals(split, other.split);
+    return _deepEquals(left, other.left) &&
+        _deepEquals(right, other.right) &&
+        _deepEquals(split, other.split);
   }
 
   @override
@@ -553,16 +526,12 @@ class FilterSlotMsg {
   String effectsJson;
 
   List<Object?> _toList() {
-    return <Object?>[
-      lutAsset,
-      intensity,
-      skinProtect,
-      effectsJson,
-    ];
+    return <Object?>[lutAsset, intensity, skinProtect, effectsJson];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static FilterSlotMsg decode(Object result) {
     result as List<Object?>;
@@ -583,7 +552,10 @@ class FilterSlotMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(lutAsset, other.lutAsset) && _deepEquals(intensity, other.intensity) && _deepEquals(skinProtect, other.skinProtect) && _deepEquals(effectsJson, other.effectsJson);
+    return _deepEquals(lutAsset, other.lutAsset) &&
+        _deepEquals(intensity, other.intensity) &&
+        _deepEquals(skinProtect, other.skinProtect) &&
+        _deepEquals(effectsJson, other.effectsJson);
   }
 
   @override
@@ -617,17 +589,12 @@ class CaptureResultMsg {
   CaptureModeMsg captureMode;
 
   List<Object?> _toList() {
-    return <Object?>[
-      path,
-      width,
-      height,
-      lens,
-      captureMode,
-    ];
+    return <Object?>[path, width, height, lens, captureMode];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static CaptureResultMsg decode(Object result) {
     result as List<Object?>;
@@ -649,7 +616,11 @@ class CaptureResultMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(path, other.path) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(lens, other.lens) && _deepEquals(captureMode, other.captureMode);
+    return _deepEquals(path, other.path) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height) &&
+        _deepEquals(lens, other.lens) &&
+        _deepEquals(captureMode, other.captureMode);
   }
 
   @override
@@ -686,18 +657,12 @@ class FaceBoxMsg {
   bool wearsGlasses;
 
   List<Object?> _toList() {
-    return <Object?>[
-      trackId,
-      left,
-      top,
-      right,
-      bottom,
-      wearsGlasses,
-    ];
+    return <Object?>[trackId, left, top, right, bottom, wearsGlasses];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static FaceBoxMsg decode(Object result) {
     result as List<Object?>;
@@ -720,7 +685,12 @@ class FaceBoxMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(trackId, other.trackId) && _deepEquals(left, other.left) && _deepEquals(top, other.top) && _deepEquals(right, other.right) && _deepEquals(bottom, other.bottom) && _deepEquals(wearsGlasses, other.wearsGlasses);
+    return _deepEquals(trackId, other.trackId) &&
+        _deepEquals(left, other.left) &&
+        _deepEquals(top, other.top) &&
+        _deepEquals(right, other.right) &&
+        _deepEquals(bottom, other.bottom) &&
+        _deepEquals(wearsGlasses, other.wearsGlasses);
   }
 
   @override
@@ -733,30 +703,24 @@ class FaceBoxMsg {
   }
 }
 
-sealed class EngineEventMsg {
-}
+sealed class EngineEventMsg {}
 
 class FacesEventMsg extends EngineEventMsg {
-  FacesEventMsg({
-    required this.faces,
-  });
+  FacesEventMsg({required this.faces});
 
   List<FaceBoxMsg> faces;
 
   List<Object?> _toList() {
-    return <Object?>[
-      faces,
-    ];
+    return <Object?>[faces];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static FacesEventMsg decode(Object result) {
     result as List<Object?>;
-    return FacesEventMsg(
-      faces: (result[0]! as List<Object?>).cast<FaceBoxMsg>(),
-    );
+    return FacesEventMsg(faces: (result[0]! as List<Object?>).cast<FaceBoxMsg>());
   }
 
   @override
@@ -783,26 +747,21 @@ class FacesEventMsg extends EngineEventMsg {
 
 /// 0 정상 ~ 3 위험. 2 이상이면 앱이 프리뷰 해상도·fps 를 낮춘다 (설계서 15.1).
 class ThermalEventMsg extends EngineEventMsg {
-  ThermalEventMsg({
-    required this.level,
-  });
+  ThermalEventMsg({required this.level});
 
   int level;
 
   List<Object?> _toList() {
-    return <Object?>[
-      level,
-    ];
+    return <Object?>[level];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static ThermalEventMsg decode(Object result) {
     result as List<Object?>;
-    return ThermalEventMsg(
-      level: result[0]! as int,
-    );
+    return ThermalEventMsg(level: result[0]! as int);
   }
 
   @override
@@ -829,31 +788,23 @@ class ThermalEventMsg extends EngineEventMsg {
 
 /// code: camera_in_use, camera_disconnected, gpu_lost, model_load_failed, unsupported.
 class ErrorEventMsg extends EngineEventMsg {
-  ErrorEventMsg({
-    required this.code,
-    this.message,
-  });
+  ErrorEventMsg({required this.code, this.message});
 
   String code;
 
   String? message;
 
   List<Object?> _toList() {
-    return <Object?>[
-      code,
-      message,
-    ];
+    return <Object?>[code, message];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static ErrorEventMsg decode(Object result) {
     result as List<Object?>;
-    return ErrorEventMsg(
-      code: result[0]! as String,
-      message: result[1] as String?,
-    );
+    return ErrorEventMsg(code: result[0]! as String, message: result[1] as String?);
   }
 
   @override
@@ -879,11 +830,7 @@ class ErrorEventMsg extends EngineEventMsg {
 }
 
 class PreviewMsg {
-  PreviewMsg({
-    required this.textureId,
-    required this.width,
-    required this.height,
-  });
+  PreviewMsg({required this.textureId, required this.width, required this.height});
 
   int textureId;
 
@@ -892,15 +839,12 @@ class PreviewMsg {
   int height;
 
   List<Object?> _toList() {
-    return <Object?>[
-      textureId,
-      width,
-      height,
-    ];
+    return <Object?>[textureId, width, height];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static PreviewMsg decode(Object result) {
     result as List<Object?>;
@@ -920,7 +864,9 @@ class PreviewMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(textureId, other.textureId) && _deepEquals(width, other.width) && _deepEquals(height, other.height);
+    return _deepEquals(textureId, other.textureId) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height);
   }
 
   @override
@@ -983,7 +929,8 @@ class ExportRequestMsg {
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static ExportRequestMsg decode(Object result) {
     result as List<Object?>;
@@ -1009,7 +956,15 @@ class ExportRequestMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(sourcePath, other.sourcePath) && _deepEquals(planJson, other.planJson) && _deepEquals(maxLongEdge, other.maxLongEdge) && _deepEquals(watermark, other.watermark) && _deepEquals(format, other.format) && _deepEquals(quality, other.quality) && _deepEquals(outPath, other.outPath) && _deepEquals(keepLocation, other.keepLocation) && _deepEquals(retouchedLabel, other.retouchedLabel);
+    return _deepEquals(sourcePath, other.sourcePath) &&
+        _deepEquals(planJson, other.planJson) &&
+        _deepEquals(maxLongEdge, other.maxLongEdge) &&
+        _deepEquals(watermark, other.watermark) &&
+        _deepEquals(format, other.format) &&
+        _deepEquals(quality, other.quality) &&
+        _deepEquals(outPath, other.outPath) &&
+        _deepEquals(keepLocation, other.keepLocation) &&
+        _deepEquals(retouchedLabel, other.retouchedLabel);
   }
 
   @override
@@ -1040,16 +995,12 @@ class ExportResultMsg {
   String renderHash;
 
   List<Object?> _toList() {
-    return <Object?>[
-      path,
-      width,
-      height,
-      renderHash,
-    ];
+    return <Object?>[path, width, height, renderHash];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static ExportResultMsg decode(Object result) {
     result as List<Object?>;
@@ -1070,7 +1021,10 @@ class ExportResultMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(path, other.path) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(renderHash, other.renderHash);
+    return _deepEquals(path, other.path) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height) &&
+        _deepEquals(renderHash, other.renderHash);
   }
 
   @override
@@ -1083,6 +1037,67 @@ class ExportResultMsg {
   }
 }
 
+/// 사진 보관함의 사진 한 장. 픽셀은 담지 않는다.
+class PhotoAssetMsg {
+  PhotoAssetMsg({
+    required this.id,
+    required this.width,
+    required this.height,
+    required this.takenAtMs,
+  });
+
+  /// iOS PHAsset.localIdentifier, Android MediaStore content URI.
+  String id;
+
+  int width;
+
+  int height;
+
+  /// 찍은 시각(없으면 추가한 시각), 유닉스 밀리초.
+  int takenAtMs;
+
+  List<Object?> _toList() {
+    return <Object?>[id, width, height, takenAtMs];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PhotoAssetMsg decode(Object result) {
+    result as List<Object?>;
+    return PhotoAssetMsg(
+      id: result[0]! as String,
+      width: result[1]! as int,
+      height: result[2]! as int,
+      takenAtMs: result[3]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PhotoAssetMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height) &&
+        _deepEquals(takenAtMs, other.takenAtMs);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PhotoAssetMsg(id: $id, width: $width, height: $height, takenAtMs: $takenAtMs)';
+  }
+}
 
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
@@ -1091,56 +1106,59 @@ class _PigeonCodec extends StandardMessageCodec {
     if (value is int) {
       buffer.putUint8(4);
       buffer.putInt64(value);
-    }    else if (value is PermissionKindMsg) {
+    } else if (value is PermissionKindMsg) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    }    else if (value is PermissionStateMsg) {
+    } else if (value is PermissionStateMsg) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    }    else if (value is LensMsg) {
+    } else if (value is LensMsg) {
       buffer.putUint8(131);
       writeValue(buffer, value.index);
-    }    else if (value is CaptureModeMsg) {
+    } else if (value is CaptureModeMsg) {
       buffer.putUint8(132);
       writeValue(buffer, value.index);
-    }    else if (value is ImageFormatMsg) {
+    } else if (value is ImageFormatMsg) {
       buffer.putUint8(133);
       writeValue(buffer, value.index);
-    }    else if (value is CameraConfigMsg) {
+    } else if (value is CameraConfigMsg) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    }    else if (value is CameraSessionMsg) {
+    } else if (value is CameraSessionMsg) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    }    else if (value is FilterBlendMsg) {
+    } else if (value is FilterBlendMsg) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    }    else if (value is FilterSlotMsg) {
+    } else if (value is FilterSlotMsg) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    }    else if (value is CaptureResultMsg) {
+    } else if (value is CaptureResultMsg) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    }    else if (value is FaceBoxMsg) {
+    } else if (value is FaceBoxMsg) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    }    else if (value is FacesEventMsg) {
+    } else if (value is FacesEventMsg) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    }    else if (value is ThermalEventMsg) {
+    } else if (value is ThermalEventMsg) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    }    else if (value is ErrorEventMsg) {
+    } else if (value is ErrorEventMsg) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    }    else if (value is PreviewMsg) {
+    } else if (value is PreviewMsg) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    }    else if (value is ExportRequestMsg) {
+    } else if (value is ExportRequestMsg) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    }    else if (value is ExportResultMsg) {
+    } else if (value is ExportResultMsg) {
       buffer.putUint8(145);
+      writeValue(buffer, value.encode());
+    } else if (value is PhotoAssetMsg) {
+      buffer.putUint8(146);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1189,6 +1207,8 @@ class _PigeonCodec extends StandardMessageCodec {
         return ExportRequestMsg.decode(readValue(buffer)!);
       case 145:
         return ExportResultMsg.decode(readValue(buffer)!);
+      case 146:
+        return PhotoAssetMsg.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -1199,22 +1219,21 @@ class PermissionHostApi {
   /// Constructor for [PermissionHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
   /// BinaryMessenger will be used which routes to the host platform.
-  PermissionHostApi({
-      BinaryMessenger? binaryMessenger, 
-      String messageChannelSuffix = '', 
-      })
-      : pigeonVar_binaryMessenger = binaryMessenger,
-        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+  PermissionHostApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
 
   final BinaryMessenger? pigeonVar_binaryMessenger;
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
   final String pigeonVar_messageChannelSuffix;
 
-
   /// iOS 알림 설정은 비동기로만 읽을 수 있어 status 도 async 다.
   Future<PermissionStateMsg> status(PermissionKindMsg kind) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.PermissionHostApi.status$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.PermissionHostApi.status$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1223,16 +1242,16 @@ class PermissionHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[kind]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as PermissionStateMsg;
   }
 
   Future<PermissionStateMsg> request(PermissionKindMsg kind) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.PermissionHostApi.request$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.PermissionHostApi.request$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1241,17 +1260,17 @@ class PermissionHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[kind]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as PermissionStateMsg;
   }
 
   /// 앱 설정 화면을 연다. 열었으면 true.
   Future<bool> openAppSettings() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.PermissionHostApi.openAppSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.PermissionHostApi.openAppSettings$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1260,11 +1279,10 @@ class PermissionHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as bool;
   }
 }
@@ -1273,21 +1291,20 @@ class CameraHostApi {
   /// Constructor for [CameraHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
   /// BinaryMessenger will be used which routes to the host platform.
-  CameraHostApi({
-      BinaryMessenger? binaryMessenger, 
-      String messageChannelSuffix = '', 
-      })
-      : pigeonVar_binaryMessenger = binaryMessenger,
-        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+  CameraHostApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
 
   final BinaryMessenger? pigeonVar_binaryMessenger;
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
   final String pigeonVar_messageChannelSuffix;
 
-
   Future<CameraSessionMsg> open(CameraConfigMsg config) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.CameraHostApi.open$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.CameraHostApi.open$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1296,16 +1313,16 @@ class CameraHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[config]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as CameraSessionMsg;
   }
 
   Future<CameraSessionMsg> switchLens(LensMsg lens) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.CameraHostApi.switchLens$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.CameraHostApi.switchLens$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1314,16 +1331,16 @@ class CameraHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[lens]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as CameraSessionMsg;
   }
 
   Future<void> setFilter(FilterBlendMsg blend) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.CameraHostApi.setFilter$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.CameraHostApi.setFilter$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1331,17 +1348,13 @@ class CameraHostApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[blend]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   /// RenderPlan.toEngineJson() 중 카메라 실시간 단계(워프·피부·메이크업·색·효과)만.
   Future<void> setBeautyPlan(String planJson) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.CameraHostApi.setBeautyPlan$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.CameraHostApi.setBeautyPlan$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1349,34 +1362,29 @@ class CameraHostApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[planJson]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   /// null 이면 끈다. id 는 ssot/face_effects.yaml.
   Future<void> setFaceEffect(String? effectId, int glitter) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.CameraHostApi.setFaceEffect$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.CameraHostApi.setFaceEffect$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[effectId, glitter]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[
+      effectId,
+      glitter,
+    ]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<CaptureResultMsg> capture() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.CameraHostApi.capture$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.CameraHostApi.capture$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1385,16 +1393,16 @@ class CameraHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as CaptureResultMsg;
   }
 
   Future<void> close() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.CameraHostApi.close$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.CameraHostApi.close$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1402,16 +1410,12 @@ class CameraHostApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Stream<EngineEventMsg> events() {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.CameraHostApi.events$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.CameraHostApi.events$pigeonVar_messageChannelSuffix';
     return _pigeonChannelStream<EngineEventMsg>(
       controlChannelName: pigeonVar_channelName,
       codec: pigeonChannelCodec,
@@ -1426,56 +1430,57 @@ class RenderHostApi {
   /// Constructor for [RenderHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
   /// BinaryMessenger will be used which routes to the host platform.
-  RenderHostApi({
-      BinaryMessenger? binaryMessenger, 
-      String messageChannelSuffix = '', 
-      })
-      : pigeonVar_binaryMessenger = binaryMessenger,
-        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+  RenderHostApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
 
   final BinaryMessenger? pigeonVar_binaryMessenger;
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
   final String pigeonVar_messageChannelSuffix;
 
-
   Future<PreviewMsg> openPreview(String sourcePath, int maxLongEdge) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.RenderHostApi.openPreview$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.RenderHostApi.openPreview$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[sourcePath, maxLongEdge]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[
+      sourcePath,
+      maxLongEdge,
+    ]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as PreviewMsg;
   }
 
   Future<void> updatePreview(int textureId, String planJson) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.RenderHostApi.updatePreview$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.RenderHostApi.updatePreview$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[textureId, planJson]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[
+      textureId,
+      planJson,
+    ]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> closePreview(int textureId) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.RenderHostApi.closePreview$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.RenderHostApi.closePreview$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1483,16 +1488,12 @@ class RenderHostApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[textureId]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<ExportResultMsg> export(ExportRequestMsg request) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.RenderHostApi.export$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.RenderHostApi.export$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1501,11 +1502,10 @@ class RenderHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[request]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as ExportResultMsg;
   }
 }
@@ -1518,22 +1518,21 @@ class MediaHostApi {
   /// Constructor for [MediaHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
   /// BinaryMessenger will be used which routes to the host platform.
-  MediaHostApi({
-      BinaryMessenger? binaryMessenger, 
-      String messageChannelSuffix = '', 
-      })
-      : pigeonVar_binaryMessenger = binaryMessenger,
-        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+  MediaHostApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
 
   final BinaryMessenger? pigeonVar_binaryMessenger;
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
   final String pigeonVar_messageChannelSuffix;
 
-
   /// 저장한 항목 id (iOS localIdentifier, Android content URI).
   Future<String> saveToLibrary(String path, String album) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.MediaHostApi.saveToLibrary$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.MediaHostApi.saveToLibrary$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1542,11 +1541,88 @@ class MediaHostApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path, album]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as String;
+  }
+}
+
+/// 카메라 왼쪽 아래 최근 사진·사진 격자 (설계서 4.2 갤러리).
+///
+/// 사진 보관함 읽기 권한(photosFull: 전체 또는 선택한 사진만)이 있을 때만 부른다. 권한이 없으면
+/// 앱은 시스템 사진 선택기를 쓴다. '선택한 사진만'이면 허용한 사진만 돌아온다.
+/// 썸네일·원본은 픽셀 대신 앱 캐시 폴더의 파일 경로로 돌려준다.
+class GalleryHostApi {
+  /// Constructor for [GalleryHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  GalleryHostApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// 최근 사진부터 [offset] 번째에서 [limit] 장. 동영상은 뺀다.
+  Future<List<PhotoAssetMsg>> recent(int offset, int limit) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.GalleryHostApi.recent$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[offset, limit]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<PhotoAssetMsg>();
+  }
+
+  /// 긴 변 [size] px 정사각 썸네일 JPEG 파일 경로. 같은 사진·크기면 캐시를 다시 쓴다.
+  Future<String> thumbnail(String id, int size) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.GalleryHostApi.thumbnail$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id, size]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as String;
+  }
+
+  /// 편집용 원본을 앱 캐시 폴더로 복사한 경로. iCloud 사진이면 내려받는다.
+  Future<String> exportOriginal(String id) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.beauty_engine.GalleryHostApi.exportOriginal$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as String;
   }
 }

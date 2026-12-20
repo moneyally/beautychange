@@ -1144,6 +1144,60 @@ struct ExportResultMsg: Hashable, CustomStringConvertible {
   }
 }
 
+/// 사진 보관함의 사진 한 장. 픽셀은 담지 않는다.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PhotoAssetMsg: Hashable, CustomStringConvertible {
+  /// iOS PHAsset.localIdentifier, Android MediaStore content URI.
+  var id: String
+  var width: Int64
+  var height: Int64
+  /// 찍은 시각(없으면 추가한 시각), 유닉스 밀리초.
+  var takenAtMs: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PhotoAssetMsg? {
+    let id = pigeonVar_list[0] as! String
+    let width = pigeonVar_list[1] as! Int64
+    let height = pigeonVar_list[2] as! Int64
+    let takenAtMs = pigeonVar_list[3] as! Int64
+
+    return PhotoAssetMsg(
+      id: id,
+      width: width,
+      height: height,
+      takenAtMs: takenAtMs
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      id,
+      width,
+      height,
+      takenAtMs,
+    ]
+  }
+  static func == (lhs: PhotoAssetMsg, rhs: PhotoAssetMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.id, rhs.id) && EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height) && EngineApiPigeonInternal.deepEquals(lhs.takenAtMs, rhs.takenAtMs)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PhotoAssetMsg")
+    EngineApiPigeonInternal.deepHash(value: id, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: width, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: height, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: takenAtMs, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PhotoAssetMsg(id: \(String(describing: id)), width: \(String(describing: width)), height: \(String(describing: height)), takenAtMs: \(String(describing: takenAtMs)))"
+  }
+}
+
 private class EngineApiPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -1201,6 +1255,8 @@ private class EngineApiPigeonCodecReader: FlutterStandardReader {
       return ExportRequestMsg.fromList(self.readValue() as! [Any?])
     case 145:
       return ExportResultMsg.fromList(self.readValue() as! [Any?])
+    case 146:
+      return PhotoAssetMsg.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -1259,6 +1315,9 @@ private class EngineApiPigeonCodecWriter: FlutterStandardWriter {
       super.writeValue(value.toList())
     } else if let value = value as? ExportResultMsg {
       super.writeByte(145)
+      super.writeValue(value.toList())
+    } else if let value = value as? PhotoAssetMsg {
+      super.writeByte(146)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -1613,6 +1672,86 @@ class MediaHostApiSetup {
       }
     } else {
       saveToLibraryChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// 카메라 왼쪽 아래 최근 사진·사진 격자 (설계서 4.2 갤러리).
+///
+/// 사진 보관함 읽기 권한(photosFull: 전체 또는 선택한 사진만)이 있을 때만 부른다. 권한이 없으면
+/// 앱은 시스템 사진 선택기를 쓴다. '선택한 사진만'이면 허용한 사진만 돌아온다.
+/// 썸네일·원본은 픽셀 대신 앱 캐시 폴더의 파일 경로로 돌려준다.
+///
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol GalleryHostApi {
+  /// 최근 사진부터 [offset] 번째에서 [limit] 장. 동영상은 뺀다.
+  func recent(offset: Int64, limit: Int64) async throws -> [PhotoAssetMsg]
+  /// 긴 변 [size] px 정사각 썸네일 JPEG 파일 경로. 같은 사진·크기면 캐시를 다시 쓴다.
+  func thumbnail(id: String, size: Int64) async throws -> String
+  /// 편집용 원본을 앱 캐시 폴더로 복사한 경로. iCloud 사진이면 내려받는다.
+  func exportOriginal(id: String) async throws -> String
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class GalleryHostApiSetup {
+  static var codec: FlutterStandardMessageCodec { EngineApiPigeonCodec.shared }
+  /// Sets up an instance of `GalleryHostApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: GalleryHostApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// 최근 사진부터 [offset] 번째에서 [limit] 장. 동영상은 뺀다.
+    let recentChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.GalleryHostApi.recent\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      recentChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let offsetArg = args[0] as! Int64
+        let limitArg = args[1] as! Int64
+        Task { @MainActor in
+          do {
+            let result = try await api.recent(offset: offsetArg, limit: limitArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      recentChannel.setMessageHandler(nil)
+    }
+    /// 긴 변 [size] px 정사각 썸네일 JPEG 파일 경로. 같은 사진·크기면 캐시를 다시 쓴다.
+    let thumbnailChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.GalleryHostApi.thumbnail\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      thumbnailChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let idArg = args[0] as! String
+        let sizeArg = args[1] as! Int64
+        Task { @MainActor in
+          do {
+            let result = try await api.thumbnail(id: idArg, size: sizeArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      thumbnailChannel.setMessageHandler(nil)
+    }
+    /// 편집용 원본을 앱 캐시 폴더로 복사한 경로. iCloud 사진이면 내려받는다.
+    let exportOriginalChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.GalleryHostApi.exportOriginal\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      exportOriginalChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let idArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.exportOriginal(id: idArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      exportOriginalChannel.setMessageHandler(nil)
     }
   }
 }

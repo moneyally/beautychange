@@ -128,7 +128,7 @@ dart run tool/bin/bc_tool.dart lut bake|verify|pack|import|identity
 - 앱에는 `*Msg` 타입을 내보내지 않는다. `lib/beauty_engine.dart`가 내보내는 인터페이스만 쓴다.
 - 네이티브 오류 코드는 `EngineErrorCode`와 같은 문자열을 쓴다(`unsupported`, `cameraInUse`, `gpuLost`…).
   플러그인이 없으면(`channel-error`) `unsupported`로 본다 → 앱은 `errorEngineUnavailable`을 보여준다.
-- 지금 실제 구현: 권한(Android·iOS), 사진 보관함 저장(MediaStore·PhotoKit), 필터 셰이더.
+- 지금 실제 구현: 권한(Android·iOS), 사진 보관함 저장·읽기(MediaStore·PhotoKit, ADR 0013), 필터 셰이더.
   카메라·렌더 GPU 엔진은 `Unsupported*Host`가 `unsupported`를 돌려준다. 구현할 때 이 클래스를 바꾼다.
 - 필터 수식은 세 곳이 같아야 한다: `tool/lib/src/lut/recipe.dart`(굽기·검사), `edit_core`(Dart),
   `shaders/filter.frag`(GLSL). 하나를 고치면 셋 다 고치고 `lut verify`를 다시 돌린다.

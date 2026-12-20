@@ -304,3 +304,43 @@ abstract class MediaHostApi {
   @async
   String saveToLibrary(String path, String album);
 }
+
+// ───────────────────────── 보관함 읽기 ─────────────────────────
+
+/// 사진 보관함의 사진 한 장. 픽셀은 담지 않는다.
+class PhotoAssetMsg {
+  PhotoAssetMsg({
+    required this.id,
+    required this.width,
+    required this.height,
+    required this.takenAtMs,
+  });
+
+  /// iOS PHAsset.localIdentifier, Android MediaStore content URI.
+  String id;
+  int width;
+  int height;
+
+  /// 찍은 시각(없으면 추가한 시각), 유닉스 밀리초.
+  int takenAtMs;
+}
+
+/// 카메라 왼쪽 아래 최근 사진·사진 격자 (설계서 4.2 갤러리).
+///
+/// 사진 보관함 읽기 권한(photosFull: 전체 또는 선택한 사진만)이 있을 때만 부른다. 권한이 없으면
+/// 앱은 시스템 사진 선택기를 쓴다. '선택한 사진만'이면 허용한 사진만 돌아온다.
+/// 썸네일·원본은 픽셀 대신 앱 캐시 폴더의 파일 경로로 돌려준다.
+@HostApi()
+abstract class GalleryHostApi {
+  /// 최근 사진부터 [offset] 번째에서 [limit] 장. 동영상은 뺀다.
+  @async
+  List<PhotoAssetMsg> recent(int offset, int limit);
+
+  /// 긴 변 [size] px 정사각 썸네일 JPEG 파일 경로. 같은 사진·크기면 캐시를 다시 쓴다.
+  @async
+  String thumbnail(String id, int size);
+
+  /// 편집용 원본을 앱 캐시 폴더로 복사한 경로. iCloud 사진이면 내려받는다.
+  @async
+  String exportOriginal(String id);
+}

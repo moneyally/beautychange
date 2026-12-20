@@ -13,6 +13,7 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
+import 'package:beautychange/features/camera/photo_grid_sheet.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -50,6 +51,13 @@ class _CameraPageState extends ConsumerState<CameraPage>
   Timer? _countdownTimer;
 
   static const List<double> _ratios = [3 / 4, 9 / 16, 1.0];
+
+  /// 사진 읽기 권한 상태와 최근 사진 썸네일 (왼쪽 아래 버튼).
+  PermissionState? _photoAccess;
+  String? _recentThumb;
+
+  /// 사진 읽기 사전 안내를 한 번 보여 줬는지. 다음부터는 묻지 않고 시스템 선택기로 간다.
+  static const _galleryPromptedKey = 'camera.gallery_prompted.v1';
 
   CameraController get _camera => ref.read(cameraControllerProvider.notifier);
 
@@ -90,6 +98,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
         unawaited(_camera.pause());
       case AppLifecycleState.resumed:
         if (ref.read(cameraControllerProvider).status == CameraStatus.idle) unawaited(_start());
+        unawaited(_refreshRecent());
       case AppLifecycleState.detached:
         break;
     }
@@ -105,6 +114,38 @@ class _CameraPageState extends ConsumerState<CameraPage>
     }
     await _camera.open(initialFilterId: widget.initialFilterId);
     _showFilterName();
+    unawaited(_refreshRecent());
+  }
+
+  /// 왼쪽 아래 버튼에 최근 사진을 띄운다. 권한을 묻지는 않는다 (이미 허용했을 때만 보인다).
+  Future<void> _refreshRecent() async {
+    final access = await ref.read(permissionGatewayProvider).status(PermissionKind.photosFull);
+    String? thumb;
+    if (access.usable) {
+      try {
+        final gallery = ref.read(photoGalleryProvider);
+        final latest = await gallery.recent(limit: 1);
+        if (latest.isNotEmpty) thumb = await gallery.thumbnail(latest.first.id, size: 128);
+      } on EngineException {
+        thumb = null;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _photoAccess = access;
+      _recentThumb = thumb;
+    });
+  }
+
+  /// 편집으로 넘어가는 동안 카메라를 놓고, 돌아오면 다시 켠다 (편집 화면 뒤에서 켜진 채로 두지 않는다).
+  Future<void> _openEditor(String path, EvFirstEditStartSource source) async {
+    ref.read(analyticsProvider).firstEditStart(source: source);
+    _cancelCountdown();
+    await _camera.pause();
+    if (!mounted) return;
+    await context.push(Routes.editorWith(source: path));
+    if (!mounted) return;
+    if (ref.read(cameraControllerProvider).status == CameraStatus.idle) await _start();
   }
 
   // ---- 스와이프 ----
@@ -265,11 +306,49 @@ class _CameraPageState extends ConsumerState<CameraPage>
     await _camera.capture();
   }
 
+  /// 왼쪽 아래 버튼. 사진 읽기 권한이 있으면 아래에서 격자가 올라오고, 없으면 시스템 사진 선택기.
+  /// 권한 사전 안내는 처음 한 번만 띄운다 (매번 묻지 않는다).
   Future<void> _openGallery() async {
-    final path = await pickPhotoFromSystem();
+    var access = await ref.read(permissionGatewayProvider).status(PermissionKind.photosFull);
+    if (!mounted) return;
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (access == PermissionState.denied && !(prefs.getBool(_galleryPromptedKey) ?? false)) {
+      await prefs.setBool(_galleryPromptedKey, true);
+      if (!mounted) return;
+      access = await ensurePermission(context, ref, PermissionKind.photosFull);
+      if (!mounted) return;
+      unawaited(_refreshRecent());
+    }
+    if (!access.usable) return await _pickFromAlbum();
+
+    final pick = await showPhotoGridSheet(context, limited: access == PermissionState.limited);
+    if (!mounted) return;
+    switch (pick) {
+      case null:
+        return;
+      case PickFromAlbum():
+        return await _pickFromAlbum();
+      case PickedAsset(:final asset):
+        final String path;
+        try {
+          path = await ref.read(photoGalleryProvider).exportOriginal(asset.id);
+        } on EngineException {
+          if (mounted) {
+            final l = AppLocalizations.of(context);
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(l.galleryOpenFailedToast)));
+          }
+          return;
+        }
+        if (!mounted) return;
+        await _openEditor(path, EvFirstEditStartSource.gallery);
+    }
+  }
+
+  Future<void> _pickFromAlbum() async {
+    final path = await ref.read(systemPhotoPickerProvider)();
     if (path == null || !mounted) return;
-    ref.read(analyticsProvider).firstEditStart(source: EvFirstEditStartSource.gallery);
-    unawaited(context.push(Routes.editorWith(source: path)));
+    await _openEditor(path, EvFirstEditStartSource.gallery);
   }
 
   Future<void> _openFaceEffects() async {
@@ -363,7 +442,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
                 countingDown: _countdown != null,
                 onShutter: s.status == CameraStatus.ready ? _onShutter : null,
                 onFlip: s.status == CameraStatus.ready ? () => unawaited(_camera.flip()) : null,
-                onGallery: _openGallery,
+                onGallery: () => unawaited(_openGallery()),
+                recentThumb: _photoAccess?.usable ?? false ? _recentThumb : null,
                 onFaceEffects: s.status == CameraStatus.ready ? _openFaceEffects : null,
               ),
             ],
@@ -377,8 +457,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                 onEdit: () {
                   final path = s.lastCapture!.path;
                   _camera.clearCapture();
-                  ref.read(analyticsProvider).firstEditStart(source: EvFirstEditStartSource.camera);
-                  unawaited(context.push(Routes.editorWith(source: path)));
+                  unawaited(_openEditor(path, EvFirstEditStartSource.camera));
                 },
               ),
       ),
@@ -718,7 +797,11 @@ class _BottomBar extends StatelessWidget {
     required this.onFlip,
     required this.onGallery,
     required this.onFaceEffects,
+    this.recentThumb,
   });
+
+  /// 최근 사진 썸네일 경로. null 이면 앨범 아이콘.
+  final String? recentThumb;
 
   final CameraViewState state;
   final bool countingDown;
@@ -740,10 +823,10 @@ class _BottomBar extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  IconButton(
-                    tooltip: l.cameraEditFromGallery,
-                    onPressed: onGallery,
-                    icon: const Icon(Icons.photo_library_outlined),
+                  _RecentThumbButton(
+                    path: recentThumb,
+                    label: recentThumb == null ? l.cameraEditFromGallery : l.cameraRecentPhoto,
+                    onTap: onGallery,
                   ),
                   IconButton(
                     tooltip: l.faceEffectTray,
@@ -786,6 +869,67 @@ class _BottomBar extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 왼쪽 아래 최근 사진 버튼. 썸네일이 있으면 흰 테두리 둥근 사각형, 없으면 앨범 아이콘.
+class _RecentThumbButton extends StatelessWidget {
+  const new({required this.path, required this.label, required this.onTap});
+
+  final String? path;
+  final String label;
+  final VoidCallback onTap;
+
+  static const double _side = 40;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    final thumb = path;
+    if (thumb == null) {
+      return IconButton(
+        tooltip: label,
+        onPressed: onTap,
+        icon: const Icon(Icons.photo_library_outlined),
+      );
+    }
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: InkResponse(
+          onTap: onTap,
+          radius: BcSize.touchTarget / 2,
+          child: SizedBox.square(
+            dimension: BcSize.touchTarget,
+            child: Center(
+              child: AnimatedSwitcher(
+                duration: BcMotion.crossfade,
+                child: Container(
+                  key: ValueKey(thumb),
+                  width: _side,
+                  height: _side,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(BcRadius.sm),
+                    border: Border.all(color: p.onCamera, width: 1.5),
+                    color: p.onCamera.withValues(alpha: 0.08),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Image.file(
+                    File(thumb),
+                    fit: BoxFit.cover,
+                    cacheWidth: 128,
+                    errorBuilder: (_, _, _) =>
+                        Icon(Icons.photo_library_outlined, color: p.onCamera),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

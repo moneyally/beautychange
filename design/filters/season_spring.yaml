@@ -1,0 +1,8 @@
+# 필터 레시피 — season_spring (봄)
+# `dart run tool/bin/bc_tool.dart lut bake --id season_spring` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "봄"
+ops:
+  - {white_balance: {temperature: 0.02, tint: 0.08}}
+  - {exposure: 0.06}
+  - {hsl: [{hue: 330, width: 60, sat: 0.15}, {hue: 100, width: 60, sat: 0.08}]}
+  - {fade: 0.03}

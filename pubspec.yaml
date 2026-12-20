@@ -1,0 +1,11 @@
+# Pub workspace root. Members share one lockfile and one resolution.
+# Add a package here before adding it under apps/ or packages/.
+name: beautychange_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+workspace:
+  - packages/edit_core
+  - tool

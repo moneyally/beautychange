@@ -1,0 +1,8 @@
+# 필터 레시피 — portrait_glow (윤광)
+# `dart run tool/bin/bc_tool.dart lut bake --id portrait_glow` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "은은한 빛 번짐"
+ops:
+  - {exposure: 0.06}
+  - {contrast: -0.05}
+  - {highlights: -0.25}
+  - {shadows: 0.1}

@@ -1,0 +1,9 @@
+# 필터 레시피 — portrait_milk (우유빛)
+# `dart run tool/bin/bc_tool.dart lut bake --id portrait_milk` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "밝고 낮은 채도"
+ops:
+  - {exposure: 0.12}
+  - {fade: 0.05}
+  - {saturation: -0.12}
+  - {contrast: -0.1}
+  - {highlights: -0.3}

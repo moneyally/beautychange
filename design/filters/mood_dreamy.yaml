@@ -1,0 +1,9 @@
+# 필터 레시피 — mood_dreamy (몽글)
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_dreamy` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "몽글"
+ops:
+  - {exposure: 0.08}
+  - {fade: 0.07}
+  - {contrast: -0.14}
+  - {saturation: -0.08}
+  - {split_tone: {shadow_hue: 260, shadow_sat: 0.04, highlight_hue: 340, highlight_sat: 0.04}}

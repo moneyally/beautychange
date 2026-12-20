@@ -1,0 +1,7 @@
+# 필터 레시피 — bw_sepia (세피아)
+# `dart run tool/bin/bc_tool.dart lut bake --id bw_sepia` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "세피아"
+ops:
+  - {mono: {r: 0.3, g: 0.59, b: 0.11}}
+  - {split_tone: {shadow_hue: 35, shadow_sat: 0.12, highlight_hue: 40, highlight_sat: 0.12}}
+  - {fade: 0.04}

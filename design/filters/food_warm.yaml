@@ -1,0 +1,8 @@
+# 필터 레시피 — food_warm (따끈)
+# `dart run tool/bin/bc_tool.dart lut bake --id food_warm` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "따끈"
+ops:
+  - {white_balance: {temperature: 0.14, tint: 0.02}}
+  - {vibrance: 0.12}
+  - {contrast: 0.08}
+  - {hsl: [{hue: 30, width: 60, sat: 0.12}]}

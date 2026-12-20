@@ -1,0 +1,341 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:bc_tool/src/gen/output.dart';
+import 'package:bc_tool/src/lut/lut3d.dart';
+import 'package:bc_tool/src/lut/verify.dart';
+import 'package:bc_tool/src/repo.dart';
+import 'package:bc_tool/src/ssot.dart';
+import 'package:crypto/crypto.dart';
+
+const arbDir = 'apps/mobile/lib/l10n';
+
+/// ARB 한 언어. 값과 메타데이터.
+class Arb {
+  new(this.locale, this.values, this.meta);
+
+  factory load(Repo repo, String locale) {
+    final json = jsonDecode(repo.read('$arbDir/app_$locale.arb')) as Map<String, Object?>;
+    final values = <String, String>{};
+    final meta = <String, Map<String, Object?>>{};
+    for (final e in json.entries) {
+      if (e.key.startsWith('@@')) continue;
+      if (e.key.startsWith('@')) {
+        meta[e.key.substring(1)] = (e.value as Map<String, Object?>?) ?? const {};
+      } else {
+        values[e.key] = e.value! as String;
+      }
+    }
+    return Arb(locale, values, meta);
+  }
+
+  final String locale;
+  final Map<String, String> values;
+  final Map<String, Map<String, Object?>> meta;
+}
+
+/// `{name}` 과 `{name, plural, ...}` 의 이름.
+Set<String> placeholdersIn(String s) => {
+  for (final m in RegExp(r'\{(\w+)\s*[,}]').allMatches(s)) m.group(1)!,
+};
+
+/// 문구 규칙 검사에서 자리 표시자와 ICU 구문은 빼고 본다.
+String visibleText(String s) {
+  var out = s;
+  // 복수형 등 ICU: 가장 안쪽 {...} 를 반복해서 걷어 낸다.
+  for (var i = 0; i < 5; i++) {
+    out = out.replaceAllMapped(RegExp(r'\{(\w+)\s*,\s*\w+\s*,((?:[^{}]|\{[^{}]*\})*)\}'), (m) {
+      final branch = RegExp(r'\{([^{}]*)\}').firstMatch(m.group(2)!);
+      return branch?.group(1) ?? '';
+    });
+  }
+  return out.replaceAll(RegExp(r'\{\w+\}'), '');
+}
+
+final _emoji = RegExp(
+  r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{1F900}-\u{1F9FF}]',
+  unicode: true,
+);
+
+/// 모든 검사. [release] 면 출시 전 검사(LUT 해시·승인 기준)도 한다.
+void runChecks(Ssot s, Issues issues, {required bool release, required List<GenFile> generated}) {
+  for (final e in s.schemaErrors) {
+    issues.error('schema', e);
+  }
+  final ko = Arb.load(s.repo, s.app.defaultLocale);
+  final others = [
+    for (final l in s.app.locales)
+      if (l != s.app.defaultLocale) Arb.load(s.repo, l),
+  ];
+  _checkArb(ko, others, issues);
+  _checkLabels(s, ko, issues);
+  _checkCopy(s, ko, others, issues);
+  _checkTracking(s, issues);
+  _checkPermissions(s, issues);
+  _checkContrast(s, issues);
+  _checkGenerated(s, issues, generated);
+  _checkFilters(s, issues, release: release);
+}
+
+void _checkArb(Arb template, List<Arb> others, Issues issues) {
+  for (final k in template.values.keys) {
+    final meta = template.meta[k];
+    if (meta == null || (meta['description'] as String? ?? '').trim().isEmpty) {
+      issues.error('app_${template.locale}.arb', '$k 에 @$k.description 이 없어요 (번역가가 맥락을 알아야 해요)');
+    }
+    final declared = ((meta?['placeholders'] as Map<String, Object?>?) ?? const {}).keys.toSet();
+    final used = placeholdersIn(template.values[k]!);
+    if (declared.length != used.length || !declared.containsAll(used)) {
+      issues.error('app_${template.locale}.arb', '$k 자리 표시자 선언 $declared 와 사용 $used 가 달라요');
+    }
+    for (final o in others) {
+      final v = o.values[k];
+      if (v == null) {
+        issues.error('app_${o.locale}.arb', '$k 가 없어요');
+        continue;
+      }
+      final ou = placeholdersIn(v);
+      if (ou.length != used.length || !ou.containsAll(used)) {
+        issues.error('app_${o.locale}.arb', '$k 자리 표시자 $ou 가 원본 $used 와 달라요');
+      }
+    }
+  }
+  for (final o in others) {
+    for (final k in o.values.keys) {
+      if (!template.values.containsKey(k)) {
+        issues.error('app_${o.locale}.arb', '$k 는 원본(app_${template.locale}.arb)에 없는 키예요');
+      }
+    }
+  }
+}
+
+void _checkLabels(Ssot s, Arb arb, Issues issues) {
+  void need(String where, String key) {
+    if (!arb.values.containsKey(key)) issues.error(where, 'ARB 에 $key 가 없어요');
+  }
+
+  for (final t in s.tools.tools) {
+    need('tools.yaml[${t.id}]', t.label);
+  }
+  for (final c in s.tools.categories) {
+    need('tools.yaml.categories[${c.id}]', c.label);
+  }
+  for (final f in s.filters.filters) {
+    need('filters.yaml[${f.id}]', f.label);
+  }
+  for (final c in s.filters.categories) {
+    need('filters.yaml.categories[${c.id}]', c.label);
+  }
+  need('filters.yaml', 'filterOriginal');
+  for (final k in s.permissions.kinds) {
+    for (final key in [...?k.rationale?.values, ?k.deniedBody]) {
+      need('permissions.yaml.kinds[${k.id}]', key);
+    }
+  }
+  final toolLabels = {for (final t in s.tools.tools) t.label};
+  for (final k in arb.values.keys) {
+    if (k.startsWith('tool') && !toolLabels.contains(k)) {
+      issues.warn('app_${arb.locale}.arb', '$k 를 쓰는 도구가 없어요');
+    }
+  }
+}
+
+void _checkCopy(Ssot s, Arb ko, List<Arb> others, Issues issues) {
+  final copy = (s.gates['copy'] as Map<String, Object?>?) ?? const {};
+  final maxChars = {
+    for (final e in ((copy['max_chars'] as Map<String, Object?>?) ?? const {}).entries)
+      e.key: e.value! as int,
+  };
+  final bannedKo = [...?(copy['banned_ko'] as List<Object?>?)?.cast<String>()];
+  final bannedBrand = [...?(copy['banned_brand'] as List<Object?>?)?.cast<String>()];
+  final placeholders = [...?(copy['placeholder_words'] as List<Object?>?)?.cast<String>()];
+  final noBang = copy['forbid_exclamation'] == true;
+  final noEmoji = copy['forbid_emoji'] == true;
+
+  void rules(String where, String key, String text, {required bool korean}) {
+    final v = visibleText(text);
+    if (korean) {
+      for (final w in bannedKo) {
+        if (v.contains(w)) issues.error(where, '$key: 쓰지 않는 말 "$w" → "$v"');
+      }
+    }
+    if (!key.startsWith('share')) {
+      for (final w in bannedBrand) {
+        if (v.toLowerCase().contains(w.toLowerCase())) issues.error(where, '$key: 다른 서비스 이름 "$w"');
+      }
+    }
+    for (final w in placeholders) {
+      if (v.contains(w)) issues.error(where, '$key: 자리 표시자 문구 "$w"');
+    }
+    if (noBang && (v.contains('!') || v.contains('！'))) issues.error(where, '$key: 느낌표를 쓰지 않아요');
+    if (noEmoji && _emoji.hasMatch(v)) issues.error(where, '$key: 이모지를 쓰지 않아요');
+    if (text.contains('  ')) issues.error(where, '$key: 공백이 두 칸이에요');
+    if (text != text.trim()) issues.error(where, '$key: 앞뒤 공백');
+  }
+
+  for (final e in ko.values.entries) {
+    rules('app_ko.arb', e.key, e.value, korean: true);
+    for (final m in maxChars.entries) {
+      if (e.key.endsWith(m.key)) {
+        final len = visibleText(e.value).runes.length;
+        if (len > m.value) {
+          issues.error('app_ko.arb', '${e.key}: ${m.key} 는 ${m.value}자 이하 (지금 $len자)');
+        }
+      }
+    }
+  }
+  for (final o in others) {
+    for (final e in o.values.entries) {
+      rules('app_${o.locale}.arb', e.key, e.value, korean: false);
+    }
+  }
+  for (final u in s.permissions.iosUsage) {
+    for (final t in u.text.entries) {
+      final where = 'permissions.yaml.ios.usage[${u.key}].${t.key}';
+      rules(where, u.key, t.value, korean: t.key == 'ko');
+      if (!t.value.trim().endsWith('.')) issues.error(where, '완결된 문장으로 마침표를 찍어요 (App Store 5.1.1)');
+      if (t.value.runes.length < 20) issues.error(where, '이유와 예가 들어가게 더 구체적으로 써요');
+    }
+    for (final l in s.app.locales) {
+      if (u.enabled && !u.text.containsKey(l)) {
+        issues.error('permissions.yaml.ios.usage[${u.key}]', '$l 문구가 없어요');
+      }
+    }
+  }
+}
+
+void _checkTracking(Ssot s, Issues issues) {
+  for (final e in s.tracking.events) {
+    for (final p in e.props) {
+      final tokens = p.name.split('_');
+      for (final f in s.tracking.forbidden) {
+        final hit = p.name == f || tokens.contains(f) || (f.contains('_') && p.name.contains(f));
+        if (hit) issues.error('tracking_plan.yaml[${e.name}]', '${p.name}: 개인·사진 데이터 속성은 금지 ($f)');
+      }
+    }
+  }
+}
+
+void _checkPermissions(Ssot s, Issues issues) {
+  final p = s.permissions;
+  final kinds = {for (final k in p.kinds) k.id: k};
+  for (final a in p.android) {
+    if (p.androidNever.contains(a.name)) {
+      issues.error('permissions.yaml', '${a.name} 는 never 목록에 있어요');
+    }
+    final kind = kinds[a.kind];
+    if (kind != null && !kind.enabled && a.enabled) {
+      issues.error('permissions.yaml', '${a.name}: 꺼진 종류(${kind.id})의 권한은 enabled: false 로 둬요');
+    }
+  }
+  for (final u in p.iosUsage) {
+    if (p.iosNever.contains(u.key)) issues.error('permissions.yaml', '${u.key} 는 never 목록에 있어요');
+    final kind = kinds[u.kind];
+    if (kind != null && !kind.enabled && u.enabled) {
+      issues.error('permissions.yaml', '${u.key}: 꺼진 종류(${kind.id})의 문구는 enabled: false 로 둬요');
+    }
+  }
+  final manifest = s.repo.readOrNull('apps/mobile/android/app/src/main/AndroidManifest.xml');
+  if (manifest != null) {
+    for (final n in p.androidNever) {
+      if (manifest.contains('"$n"')) issues.error('AndroidManifest.xml', '$n 을 선언하면 안 돼요');
+    }
+  }
+  final plist = s.repo.readOrNull('apps/mobile/ios/Runner/Info.plist');
+  if (plist != null) {
+    for (final n in p.iosNever) {
+      if (plist.contains('<key>$n</key>')) issues.error('Info.plist', '$n 을 선언하면 안 돼요');
+    }
+  }
+}
+
+double _luminance(String hex) {
+  final v = int.parse(hex.substring(hex.length - 6), radix: 16);
+  double ch(int c) {
+    final x = c / 255;
+    return x <= 0.04045 ? x / 12.92 : math.pow((x + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  return 0.2126 * ch((v >> 16) & 255) + 0.7152 * ch((v >> 8) & 255) + 0.0722 * ch(v & 255);
+}
+
+double contrastRatio(String a, String b) {
+  final la = _luminance(a);
+  final lb = _luminance(b);
+  final hi = math.max(la, lb);
+  final lo = math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+void _checkContrast(Ssot s, Issues issues) {
+  final min =
+      (((s.gates['accessibility'] as Map<String, Object?>?) ?? const {})['text_contrast_min']
+              as num?)
+          ?.toDouble() ??
+      4.5;
+  final pairs = (s.tokens.json['contrast_pairs'] as List<Object?>?) ?? const [];
+  for (final pair in pairs) {
+    final pr = (pair! as List<Object?>).cast<String>();
+    String color(String ref) {
+      final parts = ref.split('.');
+      return s.tokens.colors(parts[0])[parts[1]] ?? '#000000';
+    }
+
+    final ratio = contrastRatio(color(pr[0]), color(pr[1]));
+    if (ratio < min) {
+      issues.error(
+        'design_tokens.json',
+        '${pr[0]} / ${pr[1]} 대비 ${ratio.toStringAsFixed(2)} < $min',
+      );
+    }
+  }
+}
+
+void _checkGenerated(Ssot s, Issues issues, List<GenFile> generated) {
+  final expected = Materializer(s.repo, issues).materialize(generated);
+  for (final e in expected.entries) {
+    final current = s.repo.readOrNull(e.key);
+    if (current != e.value) {
+      issues.error(e.key, current == null ? '생성물이 없어요' : '생성물이 원본과 달라요');
+    }
+  }
+}
+
+void _checkFilters(Ssot s, Issues issues, {required bool release}) {
+  final gates = FilterGates.fromYaml(s.gates);
+  for (final f in s.filters.filters) {
+    final where = 'filters.yaml[${f.id}]';
+    final hasRecipe = s.repo.exists('design/filters/${f.id}.yaml');
+    final hasCube = s.repo.exists('design/filters/${f.id}.cube');
+    if (!hasRecipe && !hasCube) {
+      issues.warn(where, '레시피(design/filters/${f.id}.yaml)나 .cube 원본이 없어요');
+    }
+    if (!s.repo.exists(f.lutFile)) {
+      (release ? issues.error : issues.warn)(where, '${f.lutFile} 이 없어요 (bc_tool lut bake)');
+      continue;
+    }
+    final bytes = s.repo.readBytes(f.lutFile);
+    final hash = sha256.convert(bytes).toString();
+    if (f.sha256 == null) {
+      (release ? issues.error : issues.warn)(where, 'sha256 이 비어 있어요 (bc_tool lut pack)');
+    } else if (f.sha256 != hash) {
+      issues.error(where, 'LUT 파일 해시가 sha256 과 달라요 (bc_tool lut pack)');
+    }
+    if (!release) continue;
+    final lut = Lut3D.fromPng(bytes);
+    if (lut.size != s.filters.lutSize) {
+      issues.error(where, 'LUT 크기 ${lut.size} ≠ ${s.filters.lutSize}');
+    }
+    final report = verifyLut(
+      lut,
+      gates,
+      intensity: f.rear / 100,
+      tonal: f.tonal,
+      grayExempt: f.exempt.contains('gray_ramp'),
+      skinProtect: f.skinProtect / 100,
+    );
+    for (final failure in report.failures) {
+      issues.error(where, '승인 기준: $failure');
+    }
+  }
+}

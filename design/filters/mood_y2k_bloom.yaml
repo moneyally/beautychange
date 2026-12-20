@@ -1,0 +1,9 @@
+# 필터 레시피 — mood_y2k_bloom (Y2K 블룸)
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_y2k_bloom` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "Y2K 블룸"
+ops:
+  - {white_balance: {temperature: 0.02, tint: 0.1}}
+  - {exposure: 0.08}
+  - {contrast: -0.06}
+  - {split_tone: {shadow_hue: 300, shadow_sat: 0.06, highlight_hue: 330, highlight_sat: 0.06}}
+  - {saturation: 0.05}

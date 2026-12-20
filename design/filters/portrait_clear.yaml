@@ -1,0 +1,9 @@
+# 필터 레시피 — portrait_clear (맑음)
+# `dart run tool/bin/bc_tool.dart lut bake --id portrait_clear` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "맑고 깨끗한 톤"
+ops:
+  - {exposure: 0.08}
+  - {white_balance: {temperature: -0.04, tint: 0}}
+  - {contrast: 0.05}
+  - {vibrance: 0.1}
+  - {highlights: -0.2}

@@ -1,0 +1,7 @@
+# 필터 레시피 — sparkle_star (별빛)
+# `dart run tool/bin/bc_tool.dart lut bake --id sparkle_star` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "별빛"
+ops:
+  - {contrast: 0.06}
+  - {highlights: -0.1}
+  - {vibrance: 0.05}

@@ -1,0 +1,8 @@
+# 필터 레시피 — food_fresh (싱싱)
+# `dart run tool/bin/bc_tool.dart lut bake --id food_fresh` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "싱싱"
+ops:
+  - {vibrance: 0.2}
+  - {contrast: 0.08}
+  - {hsl: [{hue: 100, width: 80, sat: 0.15}, {hue: 0, width: 40, sat: 0.1}]}
+  - {highlights: -0.1}

@@ -1,0 +1,9 @@
+# 필터 레시피 — mood_cocoa (코코아)
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_cocoa` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "코코아"
+ops:
+  - {white_balance: {temperature: 0.12, tint: 0.02}}
+  - {fade: 0.06}
+  - {saturation: -0.16}
+  - {split_tone: {shadow_hue: 25, shadow_sat: 0.06, highlight_hue: 35, highlight_sat: 0.05}}
+  - {contrast: 0.08}

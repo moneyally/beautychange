@@ -1,0 +1,9 @@
+# 필터 레시피 — food_dessert (디저트)
+# `dart run tool/bin/bc_tool.dart lut bake --id food_dessert` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "디저트"
+ops:
+  - {exposure: 0.08}
+  - {white_balance: {temperature: 0.02, tint: 0.06}}
+  - {fade: 0.03}
+  - {contrast: -0.04}
+  - {hsl: [{hue: 340, width: 60, sat: 0.1}]}

@@ -1,0 +1,8 @@
+# 필터 레시피 — tone_natural (자연스럽게)
+# `dart run tool/bin/bc_tool.dart lut bake --id tone_natural` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "보정한 티가 안 나는 정리"
+ops:
+  - {contrast: 0.04}
+  - {vibrance: 0.06}
+  - {shadows: 0.08}
+  - {highlights: -0.12}

@@ -1,0 +1,6 @@
+# 필터 레시피 — sparkle_glasses (안경 반짝)
+# `dart run tool/bin/bc_tool.dart lut bake --id sparkle_glasses` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "안경 반짝"
+ops:
+  - {contrast: 0.04}
+  - {highlights: -0.08}

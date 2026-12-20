@@ -1,0 +1,8 @@
+# 필터 레시피 — tone_deep (깊게)
+# `dart run tool/bin/bc_tool.dart lut bake --id tone_deep` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "대비를 깊게, 채도는 낮게"
+ops:
+  - {contrast: 0.22}
+  - {saturation: -0.08}
+  - {shadows: -0.15}
+  - {highlights: -0.25}

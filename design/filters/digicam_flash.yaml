@@ -1,0 +1,9 @@
+# 필터 레시피 — digicam_flash (플래시 디카)
+# `dart run tool/bin/bc_tool.dart lut bake --id digicam_flash` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "플래시 디카"
+ops:
+  - {exposure: 0.05}
+  - {contrast: 0.18}
+  - {white_balance: {temperature: -0.04, tint: 0}}
+  - {highlights: 0.04}
+  - {shadows: -0.2}

@@ -1,0 +1,68 @@
+{
+  "$comment": "디자인 토큰 — SSOT (설계서 21.1). 생성물: apps/mobile/lib/core/design/tokens.g.dart. 위젯에 색·간격·시간 숫자를 직접 쓰지 않는다.",
+  "color": {
+    "dark": {
+      "canvas": "#0E0E10",
+      "surface": "#17171A",
+      "surfaceRaised": "#212125",
+      "border": "#2C2C31",
+      "textPrimary": "#F4F4F6",
+      "textSecondary": "#A6A6AF",
+      "textTertiary": "#8A8A94",
+      "accent": "#D63A62",
+      "onAccent": "#FFFFFF",
+      "accentText": "#FF7E98",
+      "success": "#3CCB7F",
+      "warning": "#F5A524",
+      "danger": "#FF6369",
+      "scrim": "#B30E0E10"
+    },
+    "light": {
+      "canvas": "#FFFFFF",
+      "surface": "#F5F5F7",
+      "surfaceRaised": "#FFFFFF",
+      "border": "#E3E3E8",
+      "textPrimary": "#111114",
+      "textSecondary": "#55555F",
+      "textTertiary": "#6B6B75",
+      "accent": "#D63A62",
+      "onAccent": "#FFFFFF",
+      "accentText": "#B3284F",
+      "success": "#17864C",
+      "warning": "#9A5B00",
+      "danger": "#C9252C",
+      "scrim": "#99000000"
+    }
+  },
+  "contrast_pairs": [
+    ["dark.textPrimary", "dark.canvas"],
+    ["dark.textSecondary", "dark.canvas"],
+    ["dark.textSecondary", "dark.surface"],
+    ["dark.textTertiary", "dark.canvas"],
+    ["dark.accentText", "dark.canvas"],
+    ["dark.onAccent", "dark.accent"],
+    ["dark.danger", "dark.canvas"],
+    ["light.textPrimary", "light.canvas"],
+    ["light.textSecondary", "light.canvas"],
+    ["light.textSecondary", "light.surface"],
+    ["light.textTertiary", "light.canvas"],
+    ["light.accentText", "light.canvas"],
+    ["light.onAccent", "light.accent"],
+    ["light.danger", "light.canvas"],
+    ["light.success", "light.canvas"],
+    ["light.warning", "light.canvas"]
+  ],
+  "space": {"xxs": 2, "xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 20, "xxl": 24, "xxxl": 32, "huge": 40},
+  "radius": {"sm": 8, "md": 12, "lg": 16, "xl": 24, "pill": 999},
+  "type": {
+    "display":  {"size": 28, "height": 36, "weight": 700},
+    "title":    {"size": 20, "height": 28, "weight": 600},
+    "headline": {"size": 17, "height": 24, "weight": 600},
+    "body":     {"size": 15, "height": 22, "weight": 400},
+    "button":   {"size": 16, "height": 22, "weight": 600},
+    "label":    {"size": 13, "height": 18, "weight": 500},
+    "caption":  {"size": 12, "height": 16, "weight": 400}
+  },
+  "motion": {"fast": 120, "base": 200, "sheet": 280, "springBack": 280, "crossfade": 150, "toast": 800},
+  "size": {"touchTarget": 48, "shutter": 76, "toolIcon": 24, "filterThumbW": 96, "filterThumbH": 128, "edgeGestureInset": 24}
+}

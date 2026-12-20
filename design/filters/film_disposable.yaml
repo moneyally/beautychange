@@ -1,0 +1,9 @@
+# 필터 레시피 — film_disposable (일회용 카메라)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_disposable` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "일회용 카메라"
+ops:
+  - {white_balance: {temperature: 0.08, tint: 0.06}}
+  - {fade: 0.06}
+  - {contrast: 0.14}
+  - {saturation: 0.08}
+  - {hsl: [{hue: 120, width: 60, hue_shift: -8, sat: -0.2}]}

@@ -1,0 +1,20 @@
+/// 뷰티체인지 SSOT 도구.
+library;
+
+import 'package:bc_tool/src/gen/app_gen.dart';
+import 'package:bc_tool/src/gen/edit_core_gen.dart';
+import 'package:bc_tool/src/gen/output.dart';
+import 'package:bc_tool/src/gen/platform_gen.dart';
+import 'package:bc_tool/src/ssot.dart';
+
+export 'src/check/checks.dart';
+export 'src/gen/output.dart';
+export 'src/lut/lut3d.dart';
+export 'src/lut/lut_commands.dart';
+export 'src/lut/recipe.dart';
+export 'src/lut/verify.dart';
+export 'src/repo.dart';
+export 'src/ssot.dart';
+
+/// 모든 생성물.
+List<GenFile> allGenerated(Ssot s) => [...editCoreFiles(s), ...appFiles(s), ...platformFiles(s)];

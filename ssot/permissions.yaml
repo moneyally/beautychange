@@ -1,0 +1,112 @@
+# 권한 — SSOT (설계서 16.1)
+#
+# 이 파일이 OS에 선언하는 권한과 OS 권한 문구의 유일한 원본이다.
+# 생성물 (직접 수정 금지):
+#   apps/mobile/android/app/src/main/AndroidManifest.xml  의 bc_tool:permissions 구간
+#   apps/mobile/ios/Runner/Info.plist                     의 bc_tool:permissions 구간
+#   apps/mobile/ios/Runner/{ko,en}.lproj/InfoPlist.strings
+#   packages/edit_core/lib/src/gen/permissions.g.dart     (PermissionKind, 사전 안내 ARB 키)
+#
+# 앱 안 사전 안내 화면의 문구는 ARB(app_ko.arb)가 원본이고, 여기서는 키만 가리킨다.
+# 사전 안내 화면에는 항상 '나중에'를 둔다. 영구 거부 뒤에는 시스템 창 대신 설정 이동 안내.
+#
+# iOS 문구 규칙 (App Store 5.1.1, HIG): 왜 필요한지 + 구체적인 예, 완결된 문장, 마침표, 광고 문구 금지.
+
+kinds:
+  # 앱이 아는 권한 종류. when = 요청 시점(설계서 16.1)
+  - id: camera
+    when: 카메라 탭 첫 진입
+    rationale: {title: permCameraTitle, body: permCameraBody, allow: permCameraAllow}
+    denied: {body: permCameraDeniedBody}
+  - id: microphone
+    when: 영상 모드 첫 녹화
+    rationale: {title: permMicTitle, body: permMicBody, allow: permMicAllow}
+    denied: {body: permMicDeniedBody}
+  - id: photosFull
+    when: 자체 갤러리의 '전체 사진 보기'를 켤 때만
+    rationale: {title: permPhotosTitle, body: permPhotosBody, allow: permPhotosAllow}
+    denied: {body: permPhotosDeniedBody}
+  - id: photosAdd
+    when: 첫 저장 (iOS만, Android 10+는 권한 없음)
+    rationale: null              # 시스템 창만 띄운다 (저장 버튼을 누른 맥락이 이미 설명)
+    denied: {body: permPhotosAddDeniedBody}
+  - id: notifications
+    when: 오래 걸리는 작업을 처음 시작할 때
+    rationale: {title: permNotifyTitle, body: permNotifyBody, allow: permNotifyAllow}
+    denied: null                 # 거부해도 앱 안 진행 표시로 충분하다
+  - id: tracking
+    when: 첫 저장 이후 1회 (광고 SDK가 추적할 때만)
+    enabled: false               # 광고 SDK를 넣을 때 켠다
+    rationale: {title: permTrackingTitle, body: permTrackingBody, allow: permTrackingContinue}
+    denied: null
+
+android:
+  permissions:
+    - {name: android.permission.CAMERA, kind: camera}
+    - {name: android.permission.RECORD_AUDIO, kind: microphone}
+    - {name: android.permission.READ_MEDIA_IMAGES, kind: photosFull, min_sdk: 33, play_declaration: true}
+    - {name: android.permission.READ_MEDIA_VIDEO, kind: photosFull, min_sdk: 33, play_declaration: true}
+    - {name: android.permission.READ_MEDIA_VISUAL_USER_SELECTED, kind: photosFull, min_sdk: 34}
+    - {name: android.permission.READ_EXTERNAL_STORAGE, kind: photosFull, max_sdk: 32}
+    - {name: android.permission.POST_NOTIFICATIONS, kind: notifications, min_sdk: 33}
+    - {name: android.permission.FOREGROUND_SERVICE, note: 영상·일괄 내보내기}
+    - {name: android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING, note: "mediaProcessing 유형, Play Console 선언 필요"}
+    - {name: android.permission.RUN_USER_INITIATED_JOBS, note: AI 업로드 (API 34+)}
+    - {name: android.permission.INTERNET}
+    - {name: android.permission.ACCESS_NETWORK_STATE}
+    - {name: com.google.android.gms.permission.AD_ID, enabled: false, note: 리워드 광고 SDK를 넣을 때만}
+  queries:
+    # 공유 대상 설치 확인. QUERY_ALL_PACKAGES 는 쓰지 않는다.
+    - com.kakao.talk
+    - com.instagram.android
+    - com.zhiliaoapp.musically
+    - com.ss.android.ugc.trill
+  query_intents:
+    - {action: android.intent.action.PROCESS_TEXT, mime: text/plain, note: Flutter 텍스트 선택 메뉴}
+    - {action: android.intent.action.SEND, mime: "image/*", note: 시스템 공유 대상 확인}
+  never:
+    # 매니페스트에 나타나면 bc_tool check 가 실패한다.
+    - android.permission.ACCESS_MEDIA_LOCATION
+    - android.permission.ACCESS_FINE_LOCATION
+    - android.permission.ACCESS_COARSE_LOCATION
+    - android.permission.QUERY_ALL_PACKAGES
+    - android.permission.ACCESS_LOCAL_NETWORK
+    - android.permission.READ_CONTACTS
+    - android.permission.SYSTEM_ALERT_WINDOW
+
+ios:
+  usage:
+    - key: NSCameraUsageDescription
+      kind: camera
+      ko: 보정을 켠 채로 사진과 영상을 찍으려면 카메라 접근이 필요해요. 예를 들어 피부 보정을 미리 보면서 셀피를 찍을 수 있어요.
+      en: Beautychange uses the camera so you can take photos and videos with retouching on. For example, you can see skin smoothing live while you take a selfie.
+    - key: NSMicrophoneUsageDescription
+      kind: microphone
+      ko: 영상을 소리와 함께 녹화하려면 마이크 접근이 필요해요. 허용하지 않아도 소리 없는 영상은 찍을 수 있어요.
+      en: Beautychange uses the microphone to record sound with your videos. You can still record videos without sound if you don't allow it.
+    - key: NSPhotoLibraryUsageDescription
+      kind: photosFull
+      ko: 앱 안 갤러리에서 사진을 바로 고르고 편집하려면 사진 보관함 접근이 필요해요. 예를 들어 최근 셀피 여러 장을 한 번에 골라 함께 보정할 수 있어요.
+      en: Beautychange uses your photo library so you can browse and edit photos in its own gallery. For example, you can pick several recent selfies and retouch them together.
+    - key: NSPhotoLibraryAddUsageDescription
+      kind: photosAdd
+      ko: 보정한 사진과 영상을 사진 보관함에 저장하려면 추가 권한이 필요해요. 이 권한으로는 기존 사진을 볼 수 없어요.
+      en: Beautychange saves your edited photos and videos to your photo library. This permission can't read your existing photos.
+    - key: NSUserTrackingUsageDescription
+      kind: tracking
+      enabled: false
+      ko: 허용하면 다른 앱과 웹사이트의 활동을 바탕으로 관심 있을 만한 광고를 보여드려요. 허용하지 않아도 모든 기능을 쓸 수 있어요.
+      en: If you allow it, ads in Beautychange can be based on your activity in other apps and websites. Every feature works whether or not you allow it.
+  flags:
+    PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+  query_schemes:
+    # 카카오 앱 키 스킴(kakao{NATIVE_APP_KEY})은 키 발급 후 추가한다.
+    - instagram-stories
+    - kakaolink
+    - kakaokompassauth
+  never:
+    - NSLocationWhenInUseUsageDescription
+    - NSLocationAlwaysAndWhenInUseUsageDescription
+    - NSFaceIDUsageDescription
+    - NSLocalNetworkUsageDescription
+    - NSContactsUsageDescription

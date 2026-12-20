@@ -1,0 +1,9 @@
+# 필터 레시피 — portrait_mocha (모카)
+# `dart run tool/bin/bc_tool.dart lut bake --id portrait_mocha` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "차분한 갈색 톤"
+ops:
+  - {white_balance: {temperature: 0.08, tint: 0}}
+  - {fade: 0.05}
+  - {saturation: -0.12}
+  - {split_tone: {shadow_hue: 30, shadow_sat: 0.05, highlight_hue: 35, highlight_sat: 0.04}}
+  - {contrast: 0.04}

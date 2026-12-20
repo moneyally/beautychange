@@ -1,0 +1,7 @@
+# 필터 레시피 — bw_soft (부드러운 흑백)
+# `dart run tool/bin/bc_tool.dart lut bake --id bw_soft` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "부드러운 흑백"
+ops:
+  - {mono: {r: 0.32, g: 0.58, b: 0.1}}
+  - {contrast: -0.1}
+  - {highlights: -0.2}

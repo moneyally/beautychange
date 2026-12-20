@@ -1,0 +1,166 @@
+import 'package:bc_tool/src/gen/output.dart';
+import 'package:bc_tool/src/ssot.dart';
+import 'package:bc_tool/src/yaml_util.dart';
+
+const editCoreGen = 'packages/edit_core/lib/src/gen';
+
+List<GenFile> editCoreFiles(Ssot s) => [
+  GenFile('$editCoreGen/tools.g.dart', toolsDart(s.tools), sources: ['ssot/tools.yaml']),
+  GenFile('$editCoreGen/filters.g.dart', filtersDart(s.filters), sources: ['ssot/filters.yaml']),
+  GenFile(
+    '$editCoreGen/permissions.g.dart',
+    permissionsDart(s.permissions),
+    sources: ['ssot/permissions.yaml'],
+  ),
+];
+
+String toolsDart(ToolsSpec t) {
+  final b = StringBuffer(dartHeader(['ssot/tools.yaml']))
+    ..writeln("import 'package:edit_core/src/registry/tool_def.dart';")
+    ..writeln()
+    ..writeln('/// 렌더 단계. 이 순서대로 그린다 (사용자 적용 순서와 무관).')
+    ..writeln('enum RenderStage { ${t.stages.map(safeIdent).join(', ')} }')
+    ..writeln()
+    ..writeln('/// 도구 카테고리 (에디터 하단 탭 순서). [label] 은 ARB 키.')
+    ..writeln('enum ToolCategory {');
+  for (final c in t.categories) {
+    b.writeln('  ${safeIdent(c.id)}(${dartStr(c.label)}),');
+  }
+  b
+    ..writeln('  ;')
+    ..writeln()
+    ..writeln('  const ToolCategory(this.label);')
+    ..writeln()
+    ..writeln('  final String label;')
+    ..writeln('}')
+    ..writeln()
+    ..writeln('/// 도구 정책 상한 (%).')
+    ..writeln('final class ToolPolicy {')
+    ..writeln('  const ToolPolicy._();')
+    ..writeln()
+    ..writeln('  /// 만 14세 미만 reshape 강도 상한.')
+    ..writeln('  int get minorReshapeCap => ${t.policy['minor_reshape_cap']};')
+    ..writeln()
+    ..writeln('  /// 안경 감지 시 face.eyes.size 상한.')
+    ..writeln('  int get glassesEyeCap => ${t.policy['glasses_eye_cap']};')
+    ..writeln('}')
+    ..writeln()
+    ..writeln('const toolPolicy = ToolPolicy._();')
+    ..writeln()
+    ..writeln('/// ssot/tools.yaml 의 모든 도구 (${t.tools.length}개).')
+    ..writeln('const builtInTools = <ToolDef>[');
+  for (final tool in t.tools) {
+    b
+      ..writeln('  ToolDef(')
+      ..writeln('    id: ${dartStr(tool.id)},')
+      ..writeln('    category: ToolCategory.${safeIdent(tool.category)},')
+      ..writeln('    stage: RenderStage.${safeIdent(tool.stage)},')
+      ..writeln('    sub: ${tool.sub},')
+      ..writeln('    engine: EngineKind.${tool.engine},')
+      ..writeln('    tier: ToolTier.${tool.tier},')
+      ..writeln('    scope: ToolScope.${tool.scope},')
+      ..writeln('    accumulate: ${tool.accumulate},')
+      ..writeln('    presetable: ${tool.presetable},')
+      ..writeln('    minorHidden: ${tool.minorHidden},')
+      ..writeln('    macro: ${tool.macro},')
+      ..writeln('    release: ReleaseScope.${tool.release},')
+      ..writeln('    label: ${dartStr(tool.label)},');
+    if (tool.camera != null) b.writeln('    cameraTier: QualityTier.${tool.camera},');
+    if (tool.credits > 0) b.writeln('    credits: ${tool.credits},');
+    b.writeln('    params: [');
+    for (final p in tool.params) {
+      b.write('      ParamDef(name: ${dartStr(p.name)}, type: ParamType.${paramTypes[p.type]}');
+      if (p.min != null) b.write(', min: ${p.min}');
+      if (p.max != null) b.write(', max: ${p.max}');
+      if (p.defaultValue != null) b.write(', defaultValue: ${dartLit(p.defaultValue)}');
+      if (p.values.isNotEmpty) b.write(', values: [${p.values.map(dartStr).join(', ')}]');
+      if (p.kind != null) b.write(', assetKind: ${dartStr(p.kind!)}');
+      b.writeln('),');
+    }
+    b
+      ..writeln('    ],')
+      ..writeln('  ),');
+  }
+  b.writeln('];');
+  return b.toString();
+}
+
+String filtersDart(FiltersSpec f) {
+  final b = StringBuffer(dartHeader(['ssot/filters.yaml']))
+    ..writeln("import 'package:edit_core/src/catalog/filter_def.dart';")
+    ..writeln("import 'package:edit_core/src/registry/tool_def.dart';")
+    ..writeln()
+    ..writeln('/// LUT 한 변의 칸 수.')
+    ..writeln('const filterLutSize = ${f.lutSize};')
+    ..writeln()
+    ..writeln('/// 전면 카메라 기본 강도 = 후면 × 이 값.')
+    ..writeln('const filterFrontScale = ${dartLit(f.frontScale)};')
+    ..writeln()
+    ..writeln('const builtInFilterCategories = <FilterCategory>[');
+  for (final c in f.categories) {
+    b.writeln('  FilterCategory(id: ${dartStr(c.id)}, label: ${dartStr(c.label)}),');
+  }
+  b
+    ..writeln('];')
+    ..writeln()
+    ..writeln('/// ssot/filters.yaml 의 모든 필터 (${f.filters.length}개).')
+    ..writeln('const builtInFilters = <FilterDef>[');
+  for (final x in f.filters) {
+    b
+      ..writeln('  FilterDef(')
+      ..writeln('    id: ${dartStr(x.id)},')
+      ..writeln('    version: ${dartStr(x.version)},')
+      ..writeln('    category: ${dartStr(x.category)},')
+      ..writeln('    label: ${dartStr(x.label)},')
+      ..writeln('    tier: ToolTier.${x.tier},')
+      ..writeln('    rearIntensity: ${x.rear},')
+      ..writeln('    skinProtect: ${x.skinProtect},');
+    if (x.front != null) b.writeln('    frontIntensity: ${x.front},');
+    if (x.frontLut != null) b.writeln('    frontLut: ${dartStr(x.frontLut!)},');
+    if (x.effects.isNotEmpty) {
+      b.writeln(
+        '    effects: {${x.effects.entries.map((e) => '${dartStr(e.key)}: ${e.value}').join(', ')}},',
+      );
+    }
+    if (x.sparkleStyle != null) b.writeln('    sparkleStyle: ${dartStr(x.sparkleStyle!)},');
+    if (x.sparkleSource != null) b.writeln('    sparkleSource: ${dartStr(x.sparkleSource!)},');
+    if (x.lowres) b.writeln('    lowresPass: true,');
+    if (x.tonal) b.writeln('    tonal: true,');
+    if (x.sha256 != null) b.writeln('    sha256: ${dartStr(x.sha256!)},');
+    b.writeln('  ),');
+  }
+  b.writeln('];');
+  return b.toString();
+}
+
+String permissionsDart(PermissionsSpec p) {
+  final b = StringBuffer(dartHeader(['ssot/permissions.yaml']))
+    ..writeln('/// 앱이 요청하는 권한 종류. 플랫폼 권한 이름은 네이티브 생성 코드가 가진다.')
+    ..writeln('enum PermissionKind {');
+  for (final k in p.kinds) {
+    b
+      ..writeln('  /// ${k.when}')
+      ..writeln(
+        '  ${safeIdent(k.id)}(enabled: ${k.enabled}, hasRationale: ${k.rationale != null}, '
+        'hasDeniedCopy: ${k.deniedBody != null}),',
+      );
+  }
+  b
+    ..writeln('  ;')
+    ..writeln()
+    ..writeln(
+      '  const PermissionKind({required this.enabled, required this.hasRationale, '
+      'required this.hasDeniedCopy});',
+    )
+    ..writeln()
+    ..writeln('  /// false 면 매니페스트·Info.plist 에 선언하지 않았으므로 요청하지 않는다.')
+    ..writeln('  final bool enabled;')
+    ..writeln()
+    ..writeln('  /// 시스템 창 전에 앱 안 사전 안내를 띄우는지.')
+    ..writeln('  final bool hasRationale;')
+    ..writeln()
+    ..writeln('  /// 영구 거부 뒤 설정 이동 안내 문구가 있는지.')
+    ..writeln('  final bool hasDeniedCopy;')
+    ..writeln('}');
+  return b.toString();
+}

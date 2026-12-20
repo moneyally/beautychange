@@ -1,0 +1,8 @@
+# 필터 레시피 — night_lamp (가로등)
+# `dart run tool/bin/bc_tool.dart lut bake --id night_lamp` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "가로등"
+ops:
+  - {white_balance: {temperature: 0.16, tint: 0.0}}
+  - {split_tone: {shadow_hue: 220, shadow_sat: 0.06, highlight_hue: 40, highlight_sat: 0.08}}
+  - {contrast: 0.06}
+  - {shadows: 0.1}

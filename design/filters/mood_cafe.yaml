@@ -1,0 +1,10 @@
+# 필터 레시피 — mood_cafe (카페)
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_cafe` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "카페"
+ops:
+  - {white_balance: {temperature: 0.1, tint: 0.02}}
+  - {fade: 0.04}
+  - {contrast: 0.06}
+  - {saturation: -0.06}
+  - {split_tone: {shadow_hue: 30, shadow_sat: 0.04, highlight_hue: 40, highlight_sat: 0.05}}
+  - {hsl: [{hue: 120, width: 60, sat: -0.25}]}

@@ -1,0 +1,412 @@
+import 'package:bc_tool/src/gen/output.dart';
+import 'package:bc_tool/src/ssot.dart';
+import 'package:bc_tool/src/yaml_util.dart';
+
+const appLib = 'apps/mobile/lib';
+const _l10nImport = "import 'package:beautychange/l10n/gen/app_localizations.dart';";
+
+List<GenFile> appFiles(Ssot s) => [
+  GenFile(
+    '$appLib/core/l10n/labels.g.dart',
+    labelsDart(s),
+    sources: ['ssot/tools.yaml', 'ssot/filters.yaml'],
+  ),
+  GenFile(
+    '$appLib/core/permissions/permission_copy.g.dart',
+    permissionCopyDart(s.permissions),
+    sources: ['ssot/permissions.yaml'],
+  ),
+  GenFile(
+    '$appLib/core/analytics/events.g.dart',
+    eventsDart(s.tracking),
+    sources: ['ssot/tracking_plan.yaml'],
+  ),
+  GenFile(
+    '$appLib/core/config/remote_config.g.dart',
+    remoteConfigDart(s.remoteConfig),
+    sources: ['ssot/remote_config.yaml'],
+  ),
+  GenFile(
+    '$appLib/core/billing/products.g.dart',
+    productsDart(s.entitlements),
+    sources: ['ssot/entitlements.yaml'],
+  ),
+  GenFile(
+    '$appLib/core/design/tokens.g.dart',
+    tokensDart(s.tokens),
+    sources: ['ssot/design_tokens.json'],
+  ),
+];
+
+String labelsDart(Ssot s) {
+  final b = StringBuffer(dartHeader(['ssot/tools.yaml', 'ssot/filters.yaml']))
+    ..writeln(_l10nImport)
+    ..writeln("import 'package:edit_core/edit_core.dart';")
+    ..writeln()
+    ..writeln('/// 도구 이름. 모르는 id(새 버전에서 만든 스택)는 id 를 그대로 돌려준다.')
+    ..writeln('String toolLabel(AppLocalizations l, String toolId) => switch (toolId) {');
+  for (final t in s.tools.tools) {
+    b.writeln('  ${dartStr(t.id)} => l.${t.label},');
+  }
+  b
+    ..writeln('  _ => toolId,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('String toolCategoryLabel(AppLocalizations l, ToolCategory c) => switch (c) {');
+  for (final c in s.tools.categories) {
+    b.writeln('  ToolCategory.${safeIdent(c.id)} => l.${c.label},');
+  }
+  b
+    ..writeln('};')
+    ..writeln()
+    ..writeln('/// 필터 이름. null 은 원본.')
+    ..writeln('String filterLabel(AppLocalizations l, String? filterId) => switch (filterId) {')
+    ..writeln('  null => l.filterOriginal,');
+  for (final f in s.filters.filters) {
+    b.writeln('  ${dartStr(f.id)} => l.${f.label},');
+  }
+  b
+    ..writeln('  _ => filterId,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln(
+      'String filterCategoryLabel(AppLocalizations l, String categoryId) => switch (categoryId) {',
+    );
+  for (final c in s.filters.categories) {
+    b.writeln('  ${dartStr(c.id)} => l.${c.label},');
+  }
+  b
+    ..writeln('  _ => categoryId,')
+    ..writeln('};');
+  return b.toString();
+}
+
+String permissionCopyDart(PermissionsSpec p) {
+  final b = StringBuffer(dartHeader(['ssot/permissions.yaml']))
+    ..writeln(_l10nImport)
+    ..writeln("import 'package:edit_core/edit_core.dart';")
+    ..writeln()
+    ..writeln('/// 시스템 창 전에 보여주는 사전 안내 문구.')
+    ..writeln('class PermissionRationaleCopy {')
+    ..writeln(
+      '  const PermissionRationaleCopy({required this.title, required this.body, required this.allow});',
+    )
+    ..writeln()
+    ..writeln('  final String title;')
+    ..writeln('  final String body;')
+    ..writeln('  final String allow;')
+    ..writeln('}')
+    ..writeln()
+    ..writeln('/// null 이면 사전 안내 없이 시스템 창만 띄운다.')
+    ..writeln(
+      'PermissionRationaleCopy? permissionRationale(AppLocalizations l, PermissionKind kind) =>',
+    )
+    ..writeln('    switch (kind) {');
+  for (final k in p.kinds) {
+    final r = k.rationale;
+    b.writeln(
+      r == null
+          ? '      PermissionKind.${safeIdent(k.id)} => null,'
+          : '      PermissionKind.${safeIdent(k.id)} => PermissionRationaleCopy( '
+                'title: l.${r['title']}, body: l.${r['body']}, allow: l.${r['allow']}),',
+    );
+  }
+  b
+    ..writeln('    };')
+    ..writeln()
+    ..writeln('/// 영구 거부 뒤 설정 이동 안내 본문. null 이면 안내하지 않는다.')
+    ..writeln(
+      'String? permissionDeniedBody(AppLocalizations l, PermissionKind kind) => switch (kind) {',
+    );
+  for (final k in p.kinds) {
+    b.writeln(
+      '  PermissionKind.${safeIdent(k.id)} => ${k.deniedBody == null ? 'null' : 'l.${k.deniedBody}'},',
+    );
+  }
+  b.writeln('};');
+  return b.toString();
+}
+
+/// 같은 이름·같은 값의 enum 속성은 하나의 Dart enum 을 나눠 쓴다.
+Map<String, String> eventEnumNames(TrackingSpec t) {
+  final byProp = <String, Set<String>>{};
+  for (final e in t.events) {
+    for (final p in e.props) {
+      if (p.type == 'enum') (byProp[p.name] ??= {}).add(p.values.join('|'));
+    }
+  }
+  return {
+    for (final e in t.events)
+      for (final p in e.props)
+        if (p.type == 'enum')
+          '${e.name}.${p.name}': byProp[p.name]!.length == 1
+              ? 'Ev${pascal(p.name)}'
+              : 'Ev${pascal(e.name)}${pascal(p.name)}',
+  };
+}
+
+String eventsDart(TrackingSpec t) {
+  final names = eventEnumNames(t);
+  final b = StringBuffer(dartHeader(['ssot/tracking_plan.yaml']))
+    ..writeln('/// 이벤트를 실제로 보내는 곳 (Firebase 등). 앱 시작 시 하나를 꽂는다.')
+    ..writeln('abstract interface class AnalyticsSink {')
+    ..writeln('  void track(String event, Map<String, Object> props);')
+    ..writeln('}')
+    ..writeln();
+  final emitted = <String>{};
+  for (final e in t.events) {
+    for (final p in e.props) {
+      if (p.type != 'enum') continue;
+      final name = names['${e.name}.${p.name}']!;
+      if (!emitted.add(name)) continue;
+      b.writeln('enum $name {');
+      for (final v in p.values) {
+        b.writeln('  ${safeIdent(v)}(${dartStr(v)}),');
+      }
+      b
+        ..writeln('  ;')
+        ..writeln()
+        ..writeln('  const $name(this.wire);')
+        ..writeln()
+        ..writeln('  final String wire;')
+        ..writeln('}')
+        ..writeln();
+    }
+  }
+  b
+    ..writeln('/// 타입 있는 이벤트 함수. 문자열로 이벤트 이름을 쓰지 않는다.')
+    ..writeln('class Analytics {')
+    ..writeln('  const Analytics(this._sink);')
+    ..writeln()
+    ..writeln('  final AnalyticsSink _sink;');
+  for (final e in t.events) {
+    final params = <String>[];
+    final props = <String>[];
+    for (final p in e.props) {
+      final id = safeIdent(p.name);
+      final type = switch (p.type) {
+        'int' => 'int',
+        'bool' => 'bool',
+        'string' => 'String',
+        'string_list' => 'List<String>',
+        _ => names['${e.name}.${p.name}']!,
+      };
+      params.add('required $type $id');
+      final value = switch (p.type) {
+        'enum' => '$id.wire',
+        'string_list' => "$id.join(',')",
+        _ => id,
+      };
+      props.add('${dartStr(p.name)}: $value');
+    }
+    b
+      ..writeln()
+      ..writeln(
+        '  void ${safeIdent(e.name)}(${params.isEmpty ? '' : '{${params.join(', ')}}'}) => '
+        "_sink.track(${dartStr(e.name)}, {${props.join(', ')}});",
+      );
+  }
+  b.writeln('}');
+  return b.toString();
+}
+
+String remoteConfigDart(RemoteConfigSpec r) {
+  Object lit(RemoteKeySpec k) =>
+      k.type == 'double' ? (k.defaultValue as num).toDouble() : k.defaultValue;
+  final b = StringBuffer(dartHeader(['ssot/remote_config.yaml']))
+    ..writeln('/// 오프라인·첫 실행 기본값. 서버에도 이 키만 둔다.')
+    ..writeln('const remoteConfigDefaults = <String, Object>{');
+  for (final k in r.keys) {
+    b.writeln('  ${dartStr(k.key)}: ${dartLit(lit(k))},');
+  }
+  b
+    ..writeln('};')
+    ..writeln()
+    ..writeln('/// 원격 값 읽기. [_read] 가 null 이나 다른 타입을 주면 기본값을 쓴다.')
+    ..writeln('class RemoteConfigValues {')
+    ..writeln('  const RemoteConfigValues(this._read);')
+    ..writeln()
+    ..writeln('  /// 기본값만 쓰는 인스턴스 (테스트·오프라인).')
+    ..writeln('  static final defaults = RemoteConfigValues((_) => null);')
+    ..writeln()
+    ..writeln('  final Object? Function(String key) _read;')
+    ..writeln()
+    ..writeln('  T? _typed<T>(String key) {')
+    ..writeln('    final v = _read(key);')
+    ..writeln('    return v is T ? v : null;')
+    ..writeln('  }');
+  for (final k in r.keys) {
+    final id = safeIdent(k.key);
+    final key = dartStr(k.key);
+    final def = dartLit(lit(k));
+    final getter = switch (k.type) {
+      'bool' => 'bool get $id => _typed<bool>($key) ?? $def;',
+      'int' => 'int get $id => _typed<num>($key)?.toInt() ?? $def;',
+      'double' => 'double get $id => _typed<num>($key)?.toDouble() ?? $def;',
+      _ => 'String get $id => _typed<String>($key) ?? $def;',
+    };
+    b
+      ..writeln()
+      ..writeln('  /// ${k.desc}')
+      ..writeln('  $getter');
+  }
+  b.writeln('}');
+  return b.toString();
+}
+
+String productsDart(EntitlementsSpec e) {
+  final b = StringBuffer(dartHeader(['ssot/entitlements.yaml']))
+    ..writeln('enum ProductKind { subscription, nonConsumable, consumable }')
+    ..writeln()
+    ..writeln('/// 스토어 상품 정의. 가격은 스토어가 준 현지화 문자열만 쓴다.')
+    ..writeln('class ProductDef {')
+    ..writeln('  const ProductDef({')
+    ..writeln('    required this.id,')
+    ..writeln('    required this.kind,')
+    ..writeln('    required this.appStoreId,')
+    ..writeln('    required this.playProductId,')
+    ..writeln('    this.playBasePlan,')
+    ..writeln('    this.period,')
+    ..writeln('    this.trial,')
+    ..writeln('    this.entitlement,')
+    ..writeln('    this.credits = 0,')
+    ..writeln('    this.grants,')
+    ..writeln('    this.remoteFlag,')
+    ..writeln('    this.primary = false,')
+    ..writeln('  });')
+    ..writeln()
+    ..writeln('  final String id;')
+    ..writeln('  final ProductKind kind;')
+    ..writeln('  final String appStoreId;')
+    ..writeln('  final String playProductId;')
+    ..writeln('  final String? playBasePlan;')
+    ..writeln()
+    ..writeln('  /// ISO 8601 기간 (P1W, P1M, P1Y).')
+    ..writeln('  final String? period;')
+    ..writeln('  final String? trial;')
+    ..writeln('  final String? entitlement;')
+    ..writeln('  final int credits;')
+    ..writeln('  final String? grants;')
+    ..writeln()
+    ..writeln('  /// 이 원격 설정이 true 일 때만 보여준다.')
+    ..writeln('  final String? remoteFlag;')
+    ..writeln('  final bool primary;')
+    ..writeln()
+    ..writeln('  /// 스토어 상품 id (Play 구독은 product:basePlan).')
+    ..writeln('  String storeId({required bool ios}) =>')
+    ..writeln(
+      r"      ios ? appStoreId : (playBasePlan == null ? playProductId : '$playProductId:$playBasePlan');",
+    )
+    ..writeln('}')
+    ..writeln();
+  for (final ent in e.entitlements) {
+    b.writeln('const entitlement${pascal(ent)} = ${dartStr(ent)};');
+  }
+  b
+    ..writeln()
+    ..writeln('abstract final class Products {');
+  for (final p in e.products) {
+    b.writeln('  static const ${safeIdent(p.id)} = ${dartStr(p.id)};');
+  }
+  b
+    ..writeln('}')
+    ..writeln()
+    ..writeln('const builtInProducts = <ProductDef>[');
+  for (final p in e.products) {
+    final m = p.m;
+    final play = m['play']! as Map<String, Object?>;
+    final kind = camel(p.type);
+    b
+      ..writeln('  ProductDef(')
+      ..writeln('    id: ${dartStr(p.id)},')
+      ..writeln('    kind: ProductKind.$kind,')
+      ..writeln('    appStoreId: ${dartStr(m['app_store']! as String)},')
+      ..writeln('    playProductId: ${dartStr(play['product']! as String)},');
+    if (play['base_plan'] != null) {
+      b.writeln('    playBasePlan: ${dartStr(play['base_plan']! as String)},');
+    }
+    for (final f in ['period', 'trial', 'entitlement', 'grants']) {
+      if (m[f] != null) b.writeln('    $f: ${dartStr(m[f]! as String)},');
+    }
+    if (m['remote_flag'] != null) {
+      b.writeln('    remoteFlag: ${dartStr(m['remote_flag']! as String)},');
+    }
+    if (m['credits'] != null) b.writeln('    credits: ${m['credits']},');
+    if (m['primary'] == true) b.writeln('    primary: true,');
+    b.writeln('  ),');
+  }
+  b.writeln('];');
+  return b.toString();
+}
+
+String _color(String hex) {
+  final h = hex.substring(1).toUpperCase();
+  return 'Color(0x${h.length == 6 ? 'FF$h' : h})';
+}
+
+String tokensDart(TokensSpec t) {
+  final dark = t.colors('dark');
+  final light = t.colors('light');
+  final b = StringBuffer(dartHeader(['ssot/design_tokens.json']))
+    ..writeln("import 'dart:ui' show Color, FontWeight;")
+    ..writeln()
+    ..writeln('/// 색 한 벌 (dark / light).')
+    ..writeln('class BcPalette {')
+    ..writeln('  const BcPalette({${dark.keys.map((k) => 'required this.$k').join(', ')}});')
+    ..writeln();
+  for (final k in dark.keys) {
+    b.writeln('  final Color $k;');
+  }
+  b
+    ..writeln('}')
+    ..writeln()
+    ..writeln('abstract final class BcColors {');
+  for (final (name, set) in [('dark', dark), ('light', light)]) {
+    b.writeln('  static const $name = BcPalette(');
+    for (final e in set.entries) {
+      b.writeln('    ${e.key}: ${_color(e.value)},');
+    }
+    b.writeln('  );');
+  }
+  b.writeln('}');
+  for (final (cls, group) in [('BcSpace', 'space'), ('BcRadius', 'radius'), ('BcSize', 'size')]) {
+    b
+      ..writeln()
+      ..writeln('abstract final class $cls {');
+    for (final e in t.group(group).entries) {
+      b.writeln('  static const double ${safeIdent(e.key)} = ${e.value};');
+    }
+    b.writeln('}');
+  }
+  b
+    ..writeln()
+    ..writeln('abstract final class BcMotion {');
+  for (final e in t.group('motion').entries) {
+    b.writeln('  static const ${safeIdent(e.key)} = Duration(milliseconds: ${e.value});');
+  }
+  b
+    ..writeln('}')
+    ..writeln()
+    ..writeln('/// 글자 크기·줄 높이(논리 픽셀)·굵기.')
+    ..writeln('class BcTypeSpec {')
+    ..writeln('  const BcTypeSpec(this.size, this.lineHeightPx, this.weight);')
+    ..writeln()
+    ..writeln('  final double size;')
+    ..writeln('  final double lineHeightPx;')
+    ..writeln('  final FontWeight weight;')
+    ..writeln()
+    ..writeln('  /// TextStyle.height 에 넣는 비율.')
+    ..writeln('  double get height => lineHeightPx / size;')
+    ..writeln('}')
+    ..writeln()
+    ..writeln('abstract final class BcType {');
+  final type = t.json['type']! as Map<String, Object?>;
+  for (final e in type.entries) {
+    final v = e.value! as Map<String, Object?>;
+    b.writeln(
+      '  static const ${safeIdent(e.key)} = BcTypeSpec(${v['size']}, ${v['height']}, FontWeight.w${v['weight']});',
+    );
+  }
+  b.writeln('}');
+  return b.toString();
+}

@@ -1,0 +1,7 @@
+# 필터 레시피 — bw_deep (짙은 흑백)
+# `dart run tool/bin/bc_tool.dart lut bake --id bw_deep` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "짙은 흑백"
+ops:
+  - {mono: {r: 0.4, g: 0.5, b: 0.1}}
+  - {contrast: 0.3}
+  - {shadows: -0.2}

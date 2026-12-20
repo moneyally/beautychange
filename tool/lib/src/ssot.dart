@@ -1,0 +1,841 @@
+import 'dart:convert';
+
+import 'package:bc_tool/src/repo.dart';
+import 'package:bc_tool/src/yaml_util.dart';
+
+/// ssot/ 폴더 전체를 읽고 스키마를 검사한 결과.
+class Ssot {
+  new _(this.repo);
+
+  /// 읽기. 스키마 오류는 [schemaErrors] 에 모은다 (예외를 던지지 않는다).
+  factory load(Repo repo) {
+    final s = Ssot._(repo);
+    Map<String, Object?> yaml(String rel) {
+      try {
+        return loadYamlMap(repo.read(rel), sourceUrl: rel);
+      } on Object catch (e) {
+        s.schemaErrors.add('$rel: 읽을 수 없어요 ($e)');
+        return const {};
+      }
+    }
+
+    s
+      ..tools = ToolsSpec.parse(yaml('ssot/tools.yaml'), s.schemaErrors)
+      ..filters = FiltersSpec.parse(yaml('ssot/filters.yaml'), s.schemaErrors)
+      ..permissions = PermissionsSpec.parse(yaml('ssot/permissions.yaml'), s.schemaErrors)
+      ..app = AppSpec.parse(yaml('ssot/app.yaml'), s.schemaErrors)
+      ..tracking = TrackingSpec.parse(yaml('ssot/tracking_plan.yaml'), s.schemaErrors)
+      ..remoteConfig = RemoteConfigSpec.parse(yaml('ssot/remote_config.yaml'), s.schemaErrors)
+      ..entitlements = EntitlementsSpec.parse(yaml('ssot/entitlements.yaml'), s.schemaErrors)
+      ..gates = yaml('ssot/quality_gates.yaml');
+    try {
+      s.tokens = TokensSpec.parse(
+        jsonDecode(repo.read('ssot/design_tokens.json')) as Map<String, Object?>,
+        s.schemaErrors,
+      );
+    } on Object catch (e) {
+      s
+        ..schemaErrors.add('ssot/design_tokens.json: 읽을 수 없어요 ($e)')
+        ..tokens = TokensSpec.parse(const {}, []);
+    }
+    return s;
+  }
+
+  final Repo repo;
+  final List<String> schemaErrors = [];
+  late ToolsSpec tools;
+  late FiltersSpec filters;
+  late PermissionsSpec permissions;
+  late AppSpec app;
+  late TrackingSpec tracking;
+  late RemoteConfigSpec remoteConfig;
+  late EntitlementsSpec entitlements;
+  late TokensSpec tokens;
+  late Map<String, Object?> gates;
+}
+
+// ───────────────────────── tools.yaml ─────────────────────────
+
+const toolCategories = ['beauty', 'reshape', 'body', 'makeup', 'filter', 'adjust', 'edit', 'ai'];
+const engines = ['gpu', 'warp', 'mask', 'cloud'];
+const tiers = ['free', 'pro', 'credit'];
+const scopes = ['image', 'face', 'body', 'region', 'layer'];
+const releases = ['must', 'should', 'later'];
+const qualityTiers = ['q1', 'q2', 'q3'];
+const paramTypes = {
+  'int': 'int',
+  'bool': 'bool',
+  'enum': 'enumeration',
+  'color': 'color',
+  'asset': 'asset',
+  'strokes': 'strokes',
+  'rect': 'rect',
+  'text': 'text',
+  'curve': 'curve',
+  'hsl8': 'hsl8',
+  'angle': 'angle',
+};
+
+final _toolId = RegExp(r'^[a-z]+(\.[a-z0-9_]+)+$');
+final _arbKey = RegExp(r'^[a-z][A-Za-z0-9]*$');
+final _hex6 = RegExp(r'^#[0-9A-Fa-f]{6}$');
+
+class ParamSpec {
+  new(this.name, this.type, this.min, this.max, this.defaultValue, this.values, this.kind);
+
+  final String name;
+
+  /// ssot 표기 (int, enum …).
+  final String type;
+  final int? min;
+  final int? max;
+  final Object? defaultValue;
+  final List<String> values;
+  final String? kind;
+}
+
+class CategorySpec {
+  new(this.id, this.label);
+
+  final String id;
+  final String label;
+}
+
+class ToolSpec {
+  new({
+    required this.id,
+    required this.category,
+    required this.stage,
+    required this.sub,
+    required this.engine,
+    required this.tier,
+    required this.scope,
+    required this.accumulate,
+    required this.presetable,
+    required this.minorHidden,
+    required this.macro,
+    required this.release,
+    required this.label,
+    required this.params,
+    required this.camera,
+    required this.credits,
+  });
+
+  final String id;
+  final String category;
+  final String stage;
+  final int sub;
+  final String engine;
+  final String tier;
+  final String scope;
+  final bool accumulate;
+  final bool presetable;
+  final bool minorHidden;
+  final bool macro;
+  final String release;
+  final String label;
+  final List<ParamSpec> params;
+  final String? camera;
+  final int credits;
+}
+
+class ToolsSpec {
+  new(this.policy, this.categories, this.stages, this.tools);
+
+  factory parse(Map<String, Object?> y, List<String> errors) {
+    final root = Fields('tools.yaml', y, errors)
+      ..onlyKeys({'policy', 'categories', 'stages', 'tools'});
+    final policyMap = root.obj('policy');
+    final pf = Fields('tools.yaml.policy', policyMap, errors)
+      ..onlyKeys({'minor_reshape_cap', 'glasses_eye_cap'});
+    final policy = {
+      'minor_reshape_cap': pf.integer('minor_reshape_cap', min: 0, max: 100),
+      'glasses_eye_cap': pf.integer('glasses_eye_cap', min: 0, max: 100),
+    };
+    final categories = <CategorySpec>[];
+    for (final c in root.objects('categories')) {
+      final f = Fields('tools.yaml.categories', c, errors)..onlyKeys({'id', 'label'});
+      categories.add(CategorySpec(f.oneOf('id', toolCategories), f.str('label', pattern: _arbKey)));
+    }
+    final catIds = [for (final c in categories) c.id];
+    if (catIds.join(',') != toolCategories.join(',')) {
+      errors.add('tools.yaml.categories: ${toolCategories.join(', ')} 를 이 순서로 모두 둬야 해요');
+    }
+    final stages = root.strings('stages');
+    final tools = <ToolSpec>[];
+    final seen = <String>{};
+    for (final t in root.objects('tools')) {
+      final id = t['id'] is String ? t['id']! as String : '?';
+      final f = Fields('tools.yaml[$id]', t, errors)
+        ..onlyKeys({
+          'id',
+          'category',
+          'stage',
+          'sub',
+          'engine',
+          'tier',
+          'scope',
+          'accumulate',
+          'presetable',
+          'camera',
+          'minor_hidden',
+          'kind',
+          'release',
+          'credits',
+          'label',
+          'params',
+        })
+        ..str('id', pattern: _toolId);
+      if (!seen.add(id)) errors.add('tools.yaml[$id]: id 가 겹쳐요');
+      final tier = f.oneOf('tier', tiers);
+      final engine = f.oneOf('engine', engines);
+      final accumulate = f.flag('accumulate', fallback: false);
+      final presetable = f.flag('presetable');
+      final kind = f.optStr('kind');
+      if (kind != null && kind != 'macro') errors.add('tools.yaml[$id].kind: macro 만 쓸 수 있어요');
+      final credits = f.integer('credits', min: 1, fallback: 0);
+      if ((tier == 'credit') != (credits > 0)) {
+        errors.add('tools.yaml[$id]: credit 등급과 credits 는 함께 써야 해요');
+      }
+      if ((engine == 'cloud') != (tier == 'credit')) {
+        errors.add('tools.yaml[$id]: cloud 엔진은 credit 등급이어야 해요 (반대도 같음)');
+      }
+      if (presetable && accumulate) {
+        errors.add('tools.yaml[$id]: 쌓이는 도구(위치 종속)는 프리셋에 담을 수 없어요');
+      }
+      final camera = f.map['camera'] == null ? null : f.oneOf('camera', qualityTiers);
+      if (camera != null && engine == 'cloud') {
+        errors.add('tools.yaml[$id]: cloud 도구는 카메라에서 쓸 수 없어요');
+      }
+      final params = <ParamSpec>[];
+      for (final e in f.obj('params').entries) {
+        final pm = e.value;
+        if (pm is! Map<String, Object?>) {
+          errors.add('tools.yaml[$id].params.${e.key}: 맵이 필요해요');
+          continue;
+        }
+        params.add(_param(id, e.key, pm, errors));
+      }
+      tools.add(
+        ToolSpec(
+          id: id,
+          category: f.oneOf('category', toolCategories),
+          stage: f.oneOf('stage', stages.isEmpty ? ['?'] : stages),
+          sub: f.integer('sub', min: 0, fallback: 0),
+          engine: engine,
+          tier: tier,
+          scope: f.oneOf('scope', scopes),
+          accumulate: accumulate,
+          presetable: presetable,
+          minorHidden: f.flag('minor_hidden', fallback: false),
+          macro: kind == 'macro',
+          release: f.oneOf('release', releases, fallback: 'must'),
+          label: f.str('label', pattern: RegExp(r'^tool[A-Z][A-Za-z0-9]*$')),
+          params: params,
+          camera: camera,
+          credits: credits,
+        ),
+      );
+    }
+    return ToolsSpec(policy, categories, stages, tools);
+  }
+
+  static ParamSpec _param(String toolId, String name, Map<String, Object?> m, List<String> errors) {
+    final f = Fields('tools.yaml[$toolId].params.$name', m, errors)
+      ..onlyKeys({'type', 'min', 'max', 'default', 'values', 'kind'});
+    final type = f.oneOf('type', paramTypes.keys);
+    int? min;
+    int? max;
+    var def = m['default'];
+    var values = const <String>[];
+    switch (type) {
+      case 'int':
+        min = f.integer('min');
+        max = f.integer('max');
+        if (min >= max) errors.add('${f.where}: min < max 여야 해요');
+        final d = f.integer('default', min: min, max: max);
+        def = d;
+        if (min < 0 && min != -max) errors.add('${f.where}: 양방향 슬라이더는 -n~n 이어야 해요');
+      case 'angle':
+        def = f.integer('default', min: 0, max: 359);
+      case 'bool':
+        def = f.flag('default');
+      case 'enum':
+        values = f.strings('values');
+        if (values.length < 2) errors.add('${f.where}: values 가 2개 이상 필요해요');
+        def = f.oneOf('default', values.isEmpty ? ['?'] : values);
+      case 'color':
+        def = f.str('default', pattern: _hex6).toUpperCase();
+      case 'asset':
+        f.str('kind', pattern: RegExp(r'^[a-z_]+$'));
+        def = null;
+      default:
+        if (def != null) errors.add('${f.where}: $type 은 default 를 쓰지 않아요');
+    }
+    return ParamSpec(name, type, min, max, def, values, m['kind'] as String?);
+  }
+
+  final Map<String, int> policy;
+  final List<CategorySpec> categories;
+  final List<String> stages;
+  final List<ToolSpec> tools;
+}
+
+// ───────────────────────── filters.yaml ─────────────────────────
+
+const filterEffects = ['grain', 'vignette', 'halation', 'dust', 'sparkle'];
+const sparkleStyles = ['star', 'cross', 'heart', 'snow', 'rainbow', 'gold'];
+const sparkleSources = ['highlights', 'glasses', 'face', 'all'];
+const filterExemptions = ['gray_ramp'];
+
+class FilterSpec {
+  new({
+    required this.id,
+    required this.version,
+    required this.category,
+    required this.label,
+    required this.tier,
+    required this.rear,
+    required this.front,
+    required this.frontLut,
+    required this.effects,
+    required this.lowres,
+    required this.tonal,
+    required this.exempt,
+    required this.sha256,
+    required this.skinProtect,
+    this.sparkleStyle,
+    this.sparkleSource,
+  });
+
+  final String id;
+  final String version;
+  final String category;
+  final String label;
+  final String tier;
+  final int rear;
+  final int? front;
+  final String? frontLut;
+  final Map<String, int> effects;
+  final bool lowres;
+  final bool tonal;
+  final List<String> exempt;
+  final String? sha256;
+  final String? sparkleStyle;
+  final String? sparkleSource;
+
+  /// 0~100. 피부 마스크 위 보호 강도.
+  final int skinProtect;
+
+  String get lutFile => 'apps/mobile/assets/luts/${id}_v$version.png';
+  String? get frontLutFile =>
+      frontLut == null ? null : 'apps/mobile/assets/luts/${frontLut}_v$version.png';
+}
+
+class FiltersSpec {
+  new(this.lutSize, this.frontScale, this.categories, this.filters);
+
+  factory parse(Map<String, Object?> y, List<String> errors) {
+    final root = Fields('filters.yaml', y, errors)
+      ..onlyKeys({'lut_size', 'front_scale', 'skin_protect_default', 'categories', 'filters'});
+    final skinDefault = root.integer('skin_protect_default', min: 0, max: 100);
+    final size = root.integer('lut_size', min: 17, max: 65);
+    final frontScale = root.number('front_scale');
+    if (frontScale <= 0 || frontScale > 1) errors.add('filters.yaml.front_scale: 0~1 이어야 해요');
+    final categories = <CategorySpec>[];
+    for (final c in root.objects('categories')) {
+      final f = Fields('filters.yaml.categories', c, errors)..onlyKeys({'id', 'label'});
+      categories.add(
+        CategorySpec(
+          f.str('id', pattern: RegExp(r'^[a-z]+$')),
+          f.str('label', pattern: RegExp(r'^filterCat[A-Z][A-Za-z0-9]*$')),
+        ),
+      );
+    }
+    final catIds = {for (final c in categories) c.id};
+    final filters = <FilterSpec>[];
+    final seen = <String>{};
+    for (final m in root.objects('filters')) {
+      final id = m['id'] is String ? m['id']! as String : '?';
+      final f = Fields('filters.yaml[$id]', m, errors)
+        ..onlyKeys({
+          'id',
+          'version',
+          'category',
+          'label',
+          'tier',
+          'intensity',
+          'variants',
+          'effects',
+          'pass',
+          'tonal',
+          'exempt',
+          'sha256',
+          'sparkle_style',
+          'sparkle_source',
+          'skin_protect',
+        })
+        ..str('id', pattern: RegExp(r'^[a-z]+_[a-z0-9_]+$'));
+      if (!seen.add(id)) errors.add('filters.yaml[$id]: id 가 겹쳐요');
+      final category = f.oneOf('category', catIds.isEmpty ? ['?'] : catIds);
+      if (!id.startsWith('${category}_')) {
+        errors.add('filters.yaml[$id]: id 는 카테고리 이름으로 시작해야 해요 (${category}_…)');
+      }
+      final intensity = Fields('filters.yaml[$id].intensity', f.obj('intensity'), errors)
+        ..onlyKeys({'rear', 'front'});
+      final variants = Fields(
+        'filters.yaml[$id].variants',
+        f.obj('variants', optional: true),
+        errors,
+      )..onlyKeys({'front_lut'});
+      final effects = <String, int>{};
+      for (final e in f.obj('effects', optional: true).entries) {
+        if (!filterEffects.contains(e.key)) {
+          errors.add('filters.yaml[$id].effects: 모르는 효과 ${e.key} (${filterEffects.join(', ')})');
+        }
+        final v = e.value;
+        if (v is! int || v < 0 || v > 100) {
+          errors.add('filters.yaml[$id].effects.${e.key}: 0~100 정수여야 해요');
+        } else {
+          effects[e.key] = v;
+        }
+      }
+      final pass = f.optStr('pass');
+      if (pass != null && pass != 'lowres') errors.add('filters.yaml[$id].pass: lowres 만 쓸 수 있어요');
+      if ((m['sparkle_style'] != null || m['sparkle_source'] != null) &&
+          effects['sparkle'] == null) {
+        errors.add('filters.yaml[$id]: sparkle_style / sparkle_source 는 effects.sparkle 과 함께 써요');
+      }
+      final tonal = f.flag('tonal', fallback: false);
+      final skin = f.integer('skin_protect', min: 0, max: 100, fallback: tonal ? 0 : skinDefault);
+      if (tonal && skin != 0) errors.add('filters.yaml[$id]: tonal 필터는 skin_protect: 0 이어야 해요');
+      final exempt = f.strings('exempt', optional: true);
+      for (final e in exempt) {
+        if (!filterExemptions.contains(e)) errors.add('filters.yaml[$id].exempt: 모르는 예외 $e');
+      }
+      filters.add(
+        FilterSpec(
+          id: id,
+          version: f.str('version', pattern: RegExp(r'^\d+\.\d+$')),
+          category: category,
+          label: f.str('label', pattern: RegExp(r'^filter[A-Z][A-Za-z0-9]*$')),
+          tier: f.oneOf('tier', const ['free', 'pro']),
+          rear: intensity.integer('rear', min: 0, max: 100),
+          front: intensity.optInt('front', min: 0, max: 100),
+          frontLut: variants.optStr('front_lut', pattern: RegExp(r'^[a-z0-9_]+$')),
+          effects: effects,
+          lowres: pass == 'lowres',
+          tonal: tonal,
+          skinProtect: skin,
+          exempt: exempt,
+          sha256: f.optStr('sha256', pattern: RegExp(r'^[0-9a-f]{64}$')),
+          sparkleStyle: m['sparkle_style'] == null ? null : f.oneOf('sparkle_style', sparkleStyles),
+          sparkleSource: m['sparkle_source'] == null
+              ? null
+              : f.oneOf('sparkle_source', sparkleSources),
+        ),
+      );
+    }
+    for (final c in categories) {
+      if (!filters.any((x) => x.category == c.id)) {
+        errors.add('filters.yaml.categories[${c.id}]: 필터가 없는 카테고리는 숨겨지지 않으니 빼 주세요');
+      }
+    }
+    return FiltersSpec(size, frontScale, categories, filters);
+  }
+
+  final int lutSize;
+  final double frontScale;
+  final List<CategorySpec> categories;
+  final List<FilterSpec> filters;
+}
+
+// ───────────────────────── permissions.yaml ─────────────────────────
+
+class PermissionKindSpec {
+  new(this.id, this.enabled, this.rationale, this.deniedBody, this.when);
+
+  final String id;
+  final bool enabled;
+
+  /// title, body, allow 의 ARB 키. null 이면 시스템 창만.
+  final Map<String, String>? rationale;
+  final String? deniedBody;
+  final String when;
+}
+
+class AndroidPermissionSpec {
+  new(this.name, this.kind, this.minSdk, this.maxSdk, this.enabled, this.note);
+
+  final String name;
+  final String? kind;
+  final int? minSdk;
+  final int? maxSdk;
+  final bool enabled;
+  final String? note;
+}
+
+class IosUsageSpec {
+  new(this.key, this.kind, this.enabled, this.text);
+
+  final String key;
+  final String kind;
+  final bool enabled;
+
+  /// locale → 문구.
+  final Map<String, String> text;
+}
+
+class QueryIntentSpec {
+  new(this.action, this.mime);
+
+  final String action;
+  final String? mime;
+}
+
+class PermissionsSpec {
+  new({
+    required this.kinds,
+    required this.android,
+    required this.queries,
+    required this.queryIntents,
+    required this.androidNever,
+    required this.iosUsage,
+    required this.iosFlags,
+    required this.querySchemes,
+    required this.iosNever,
+  });
+
+  factory parse(Map<String, Object?> y, List<String> errors) {
+    final root = Fields('permissions.yaml', y, errors)..onlyKeys({'kinds', 'android', 'ios'});
+    final kinds = <PermissionKindSpec>[];
+    for (final k in root.objects('kinds')) {
+      final f = Fields('permissions.yaml.kinds', k, errors)
+        ..onlyKeys({'id', 'when', 'rationale', 'denied', 'enabled'});
+      final id = f.str('id', pattern: RegExp(r'^[a-z][A-Za-z]*$'));
+      final r = f.optObj('rationale');
+      Map<String, String>? rationale;
+      if (r != null) {
+        final rf = Fields('permissions.yaml.kinds[$id].rationale', r, errors)
+          ..onlyKeys({'title', 'body', 'allow'});
+        rationale = {
+          'title': rf.str('title', pattern: _arbKey),
+          'body': rf.str('body', pattern: _arbKey),
+          'allow': rf.str('allow', pattern: _arbKey),
+        };
+      }
+      final d = f.optObj('denied');
+      final denied = d == null
+          ? null
+          : (Fields(
+              'permissions.yaml.kinds[$id].denied',
+              d,
+              errors,
+            )..onlyKeys({'body'})).str('body', pattern: _arbKey);
+      kinds.add(
+        PermissionKindSpec(id, f.flag('enabled', fallback: true), rationale, denied, f.str('when')),
+      );
+    }
+    final kindIds = {for (final k in kinds) k.id};
+    final a = Fields('permissions.yaml.android', root.obj('android'), errors)
+      ..onlyKeys({'permissions', 'queries', 'query_intents', 'never'});
+    final android = <AndroidPermissionSpec>[];
+    for (final m in a.objects('permissions')) {
+      final f = Fields('permissions.yaml.android.permissions', m, errors)
+        ..onlyKeys({'name', 'kind', 'min_sdk', 'max_sdk', 'play_declaration', 'enabled', 'note'});
+      final kind = m['kind'] == null ? null : f.oneOf('kind', kindIds);
+      android.add(
+        AndroidPermissionSpec(
+          f.str('name', pattern: RegExp(r'^[a-z][a-z0-9_.]*\.[A-Z_]+$')),
+          kind,
+          f.optInt('min_sdk', min: 21),
+          f.optInt('max_sdk', min: 21),
+          f.flag('enabled', fallback: true),
+          f.optStr('note'),
+        ),
+      );
+    }
+    final intents = <QueryIntentSpec>[];
+    for (final m in a.objects('query_intents', optional: true)) {
+      final f = Fields('permissions.yaml.android.query_intents', m, errors)
+        ..onlyKeys({'action', 'mime', 'note'});
+      intents.add(QueryIntentSpec(f.str('action'), f.optStr('mime')));
+    }
+    final i = Fields('permissions.yaml.ios', root.obj('ios'), errors)
+      ..onlyKeys({'usage', 'flags', 'query_schemes', 'never'});
+    final usage = <IosUsageSpec>[];
+    for (final m in i.objects('usage')) {
+      final key = m['key'] is String ? m['key']! as String : '?';
+      final f = Fields('permissions.yaml.ios.usage[$key]', m, errors);
+      final text = <String, String>{};
+      for (final e in m.entries) {
+        if (const {'key', 'kind', 'enabled'}.contains(e.key)) continue;
+        if (e.value is String) {
+          text[e.key] = e.value! as String;
+        } else {
+          errors.add('${f.where}.${e.key}: 문구는 문자열이어야 해요');
+        }
+      }
+      usage.add(
+        IosUsageSpec(
+          f.str('key', pattern: RegExp(r'^NS[A-Za-z]+UsageDescription$')),
+          f.oneOf('kind', kindIds),
+          f.flag('enabled', fallback: true),
+          text,
+        ),
+      );
+    }
+    final flags = <String, bool>{};
+    for (final e in i.obj('flags', optional: true).entries) {
+      if (e.value is bool) {
+        flags[e.key] = e.value! as bool;
+      } else {
+        errors.add('permissions.yaml.ios.flags.${e.key}: true/false 여야 해요');
+      }
+    }
+    return PermissionsSpec(
+      kinds: kinds,
+      android: android,
+      queries: a.strings('queries', optional: true),
+      queryIntents: intents,
+      androidNever: a.strings('never'),
+      iosUsage: usage,
+      iosFlags: flags,
+      querySchemes: i.strings('query_schemes', optional: true),
+      iosNever: i.strings('never'),
+    );
+  }
+
+  final List<PermissionKindSpec> kinds;
+  final List<AndroidPermissionSpec> android;
+  final List<String> queries;
+  final List<QueryIntentSpec> queryIntents;
+  final List<String> androidNever;
+  final List<IosUsageSpec> iosUsage;
+  final Map<String, bool> iosFlags;
+  final List<String> querySchemes;
+  final List<String> iosNever;
+}
+
+// ───────────────────────── app.yaml ─────────────────────────
+
+class AppSpec {
+  new(this.displayName, this.defaultLocale, this.fallbackLocale, this.locales);
+
+  factory parse(Map<String, Object?> y, List<String> errors) {
+    final f = Fields('app.yaml', y, errors)
+      ..onlyKeys({'display_name', 'default_locale', 'fallback_locale', 'locales'});
+    final locales = f.strings('locales');
+    final names = <String, String>{};
+    for (final e in f.obj('display_name').entries) {
+      if (e.value is String) names[e.key] = e.value! as String;
+    }
+    for (final l in locales) {
+      if (!names.containsKey(l)) errors.add('app.yaml.display_name: $l 이름이 없어요');
+    }
+    return AppSpec(
+      names,
+      f.oneOf('default_locale', locales.isEmpty ? ['?'] : locales),
+      f.oneOf('fallback_locale', locales.isEmpty ? ['?'] : locales),
+      locales,
+    );
+  }
+
+  final Map<String, String> displayName;
+  final String defaultLocale;
+  final String fallbackLocale;
+  final List<String> locales;
+}
+
+// ───────────────────────── tracking_plan.yaml ─────────────────────────
+
+class EventPropSpec {
+  new(this.name, this.type, this.values);
+
+  final String name;
+  final String type;
+  final List<String> values;
+}
+
+class EventSpec {
+  new(this.name, this.props);
+
+  final String name;
+  final List<EventPropSpec> props;
+}
+
+class TrackingSpec {
+  new(this.forbidden, this.events);
+
+  factory parse(Map<String, Object?> y, List<String> errors) {
+    final root = Fields('tracking_plan.yaml', y, errors)..onlyKeys({'forbidden_props', 'events'});
+    final events = <EventSpec>[];
+    final seen = <String>{};
+    for (final m in root.objects('events')) {
+      final f = Fields('tracking_plan.yaml.events', m, errors)..onlyKeys({'name', 'props'});
+      final name = f.str('name', pattern: RegExp(r'^[a-z]+(_[a-z0-9]+)+$|^[a-z]+$'));
+      if (!seen.add(name)) errors.add('tracking_plan.yaml[$name]: 이름이 겹쳐요');
+      final props = <EventPropSpec>[];
+      for (final e in f.obj('props', optional: true).entries) {
+        final pm = e.value;
+        if (pm is! Map<String, Object?>) {
+          errors.add('tracking_plan.yaml[$name].${e.key}: 맵이 필요해요');
+          continue;
+        }
+        final pf = Fields('tracking_plan.yaml[$name].${e.key}', pm, errors)
+          ..onlyKeys({'type', 'values'});
+        final type = pf.oneOf('type', const ['string', 'int', 'bool', 'enum', 'string_list']);
+        final values = type == 'enum' ? pf.strings('values') : const <String>[];
+        if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(e.key)) {
+          errors.add('tracking_plan.yaml[$name].${e.key}: 속성 이름은 snake_case 여야 해요');
+        }
+        props.add(EventPropSpec(e.key, type, values));
+      }
+      events.add(EventSpec(name, props));
+    }
+    return TrackingSpec(root.strings('forbidden_props'), events);
+  }
+
+  final List<String> forbidden;
+  final List<EventSpec> events;
+}
+
+// ───────────────────────── remote_config.yaml ─────────────────────────
+
+class RemoteKeySpec {
+  new(this.key, this.type, this.defaultValue, this.desc);
+
+  final String key;
+  final String type;
+  final Object defaultValue;
+  final String desc;
+}
+
+class RemoteConfigSpec {
+  new(this.keys);
+
+  factory parse(Map<String, Object?> y, List<String> errors) {
+    final root = Fields('remote_config.yaml', y, errors)..onlyKeys({'keys'});
+    final keys = <RemoteKeySpec>[];
+    for (final m in root.objects('keys')) {
+      final f = Fields('remote_config.yaml.keys', m, errors)
+        ..onlyKeys({'key', 'type', 'default', 'desc'});
+      final key = f.str('key', pattern: RegExp(r'^[a-z][a-z0-9_]*$'));
+      final type = f.oneOf('type', const ['bool', 'int', 'double', 'string']);
+      final def = switch (type) {
+        'bool' => f.flag('default'),
+        'int' => f.integer('default'),
+        'double' => f.number('default'),
+        _ => f.str('default'),
+      };
+      keys.add(RemoteKeySpec(key, type, def, f.str('desc')));
+    }
+    return RemoteConfigSpec(keys);
+  }
+
+  final List<RemoteKeySpec> keys;
+}
+
+// ───────────────────────── entitlements.yaml ─────────────────────────
+
+class ProductSpec {
+  new(this.m);
+
+  final Map<String, Object?> m;
+  String get id => m['id']! as String;
+  String get type => m['type']! as String;
+}
+
+class EntitlementsSpec {
+  new(this.entitlements, this.products);
+
+  factory parse(Map<String, Object?> y, List<String> errors) {
+    final root = Fields('entitlements.yaml', y, errors)..onlyKeys({'entitlements', 'products'});
+    final ents = [
+      for (final e in root.objects('entitlements'))
+        (Fields('entitlements.yaml.entitlements', e, errors)..onlyKeys({'id', 'desc'})).str('id'),
+    ];
+    final products = <ProductSpec>[];
+    for (final m in root.objects('products')) {
+      final id = m['id'] is String ? m['id']! as String : '?';
+      final f = Fields('entitlements.yaml[$id]', m, errors)
+        ..onlyKeys({
+          'id',
+          'type',
+          'period',
+          'trial',
+          'entitlement',
+          'app_store',
+          'play',
+          'suggested_krw',
+          'primary',
+          'remote_flag',
+          'credits',
+          'grants',
+        })
+        ..str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$'))
+        ..str('app_store', pattern: RegExp(r'^com\.beautychange\.app\.[a-z0-9.]+$'))
+        ..integer('suggested_krw', min: 100);
+      final type = f.oneOf('type', const ['subscription', 'non_consumable', 'consumable']);
+      final play = Fields('entitlements.yaml[$id].play', f.obj('play'), errors)
+        ..onlyKeys({'product', 'base_plan'})
+        ..str('product');
+      if (type == 'subscription') {
+        f.str('period', pattern: RegExp(r'^P\d+[DWMY]$'));
+        play.str('base_plan');
+      }
+      if (m['trial'] != null) f.str('trial', pattern: RegExp(r'^P\d+[DW]$'));
+      if (m['entitlement'] != null) f.oneOf('entitlement', ents);
+      if (type == 'consumable' && m['credits'] == null && m['grants'] == null) {
+        errors.add('entitlements.yaml[$id]: 소모품은 credits 나 grants 가 필요해요');
+      }
+      products.add(ProductSpec(m));
+    }
+    if (products.where((p) => p.m['primary'] == true).length != 1) {
+      errors.add('entitlements.yaml: primary 상품은 정확히 1개여야 해요');
+    }
+    return EntitlementsSpec(ents, products);
+  }
+
+  final List<String> entitlements;
+  final List<ProductSpec> products;
+}
+
+// ───────────────────────── design_tokens.json ─────────────────────────
+
+class TokensSpec {
+  new(this.json);
+
+  factory parse(Map<String, Object?> json, List<String> errors) {
+    final colors = json['color'];
+    if (colors is! Map<String, Object?> || colors['dark'] is! Map || colors['light'] is! Map) {
+      if (json.isNotEmpty) errors.add('design_tokens.json: color.dark / color.light 가 필요해요');
+    } else {
+      final dark = (colors['dark']! as Map).keys.toSet();
+      final light = (colors['light']! as Map).keys.toSet();
+      if (dark.length != light.length || !dark.containsAll(light)) {
+        errors.add('design_tokens.json: dark 와 light 의 색 이름이 같아야 해요');
+      }
+      for (final mode in ['dark', 'light']) {
+        for (final e in (colors[mode]! as Map).entries) {
+          if (e.value is! String ||
+              !RegExp(r'^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$').hasMatch(e.value as String)) {
+            errors.add('design_tokens.json.color.$mode.${e.key}: #RRGGBB 또는 #AARRGGBB 여야 해요');
+          }
+        }
+      }
+    }
+    return TokensSpec(json);
+  }
+
+  final Map<String, Object?> json;
+
+  Map<String, String> colors(String mode) => {
+    for (final e in ((json['color']! as Map)[mode]! as Map).entries)
+      e.key as String: e.value as String,
+  };
+
+  Map<String, num> group(String name) => {
+    for (final e in (json[name]! as Map).entries) e.key as String: e.value as num,
+  };
+}

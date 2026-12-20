@@ -1,0 +1,8 @@
+# 필터 레시피 — film_cine (시네마)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_cine` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "시네마"
+ops:
+  - {split_tone: {shadow_hue: 190, shadow_sat: 0.1, highlight_hue: 35, highlight_sat: 0.08}}
+  - {contrast: 0.12}
+  - {saturation: -0.05}
+  - {hsl: [{hue: 120, width: 80, hue_shift: 20, sat: -0.2}]}

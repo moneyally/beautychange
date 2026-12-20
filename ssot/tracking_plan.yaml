@@ -1,0 +1,47 @@
+# 분석 이벤트 — SSOT (설계서 17장)
+#
+# 생성물: apps/mobile/lib/core/analytics/events.g.dart (직접 수정 금지)
+# 앱에서는 생성된 타입 있는 함수로만 이벤트를 보낸다. 문자열로 이벤트 이름을 쓰지 않는다.
+#
+# 규칙
+#   - 이름은 snake_case, 대상_동작 (tool_apply)
+#   - 사진·얼굴 데이터·파일명·경로·개인 식별 정보는 절대 넣지 않는다 (forbidden_props)
+#   - 속성 type: string | int | bool | enum(values) | string_list
+
+forbidden_props: [photo, image, path, file, file_name, face, landmark, email, name, phone, prompt]
+
+events:
+  # 퍼널
+  - {name: onboarding_step_view, props: {step: {type: int}}}
+  - {name: onboarding_complete}
+  - {name: first_edit_start, props: {source: {type: enum, values: [camera, gallery, sample]}}}
+  - {name: first_edit_wow}
+  - {name: export_success, props: {source: {type: enum, values: [camera, gallery, batch, video]}, tools_used: {type: string_list}, format: {type: enum, values: [jpeg, png, heic, avif, webp, mp4]}, hdr: {type: bool}}}
+  - {name: share_tap, props: {target: {type: enum, values: [instagram_feed, instagram_story, kakaotalk, tiktok, system, link]}}}
+  - {name: paywall_view, props: {trigger: {type: enum, values: [onboarding, pro_tool_save, watermark, credits_empty, revisit, settings]}}}
+  - {name: trial_start, props: {product: {type: string}}}
+  - {name: purchase, props: {product: {type: string}}}
+  - {name: session_start}
+  # 기능
+  - {name: tool_open, props: {tool: {type: string}}}
+  - {name: tool_apply, props: {tool: {type: string}, amount: {type: int}, duration_ms: {type: int}}}
+  - {name: tool_cancel, props: {tool: {type: string}}}
+  - {name: camera_capture, props: {capture_mode: {type: enum, values: [silent, high_quality]}, lens: {type: enum, values: [front, rear]}, beauty_on: {type: bool}, filter_id: {type: string}}}
+  - {name: camera_switch_lens, props: {lens: {type: enum, values: [front, rear]}}}
+  - {name: video_record, props: {duration_bucket: {type: enum, values: [s0_5, s5_15, s15_30, s30_60]}}}
+  - {name: filter_swipe, props: {from: {type: string}, to: {type: string}, committed: {type: bool}, velocity_bucket: {type: enum, values: [slow, medium, fast]}}}
+  - {name: filter_intensity_change, props: {filter_id: {type: string}, lens: {type: enum, values: [front, rear, editor]}}}
+  - {name: filter_favorite, props: {filter_id: {type: string}, on: {type: bool}}}
+  - {name: recipe_create}
+  - {name: recipe_share}
+  - {name: ai_consent_view, props: {tool: {type: string}}}
+  - {name: ai_consent_accept, props: {tool: {type: string}}}
+  - {name: ai_job_start, props: {type: {type: string}}}
+  - {name: ai_job_success, props: {type: {type: string}, latency_ms: {type: int}}}
+  - {name: ai_job_fail, props: {type: {type: string}, latency_ms: {type: int}, reason: {type: enum, values: [network, safety, timeout, server, cancelled]}}}
+  - {name: permission_prompt, props: {kind: {type: enum, values: [camera, microphone, photosFull, photosAdd, notifications, tracking]}, result: {type: enum, values: [granted, limited, denied, permanently_denied, later]}}}
+  - {name: settings_redirect, props: {kind: {type: enum, values: [camera, microphone, photosFull, photosAdd, notifications, tracking]}}}
+  # 품질
+  - {name: perf_tier, props: {tier: {type: enum, values: [q1, q2, q3]}}}
+  - {name: frame_drop, props: {count: {type: int}}}
+  - {name: thermal_state, props: {level: {type: enum, values: [nominal, fair, serious, critical]}}}

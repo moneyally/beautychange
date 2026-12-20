@@ -1,0 +1,9 @@
+# 필터 레시피 — film_warm (필름 웜)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_warm` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "필름 웜"
+ops:
+  - {white_balance: {temperature: 0.12, tint: 0.02}}
+  - {fade: 0.05}
+  - {contrast: 0.06}
+  - {split_tone: {shadow_hue: 190, shadow_sat: 0.04, highlight_hue: 40, highlight_sat: 0.06}}
+  - {saturation: -0.05}

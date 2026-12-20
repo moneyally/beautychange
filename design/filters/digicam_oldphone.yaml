@@ -1,0 +1,8 @@
+# 필터 레시피 — digicam_oldphone (올드폰)
+# `dart run tool/bin/bc_tool.dart lut bake --id digicam_oldphone` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "올드폰"
+ops:
+  - {white_balance: {temperature: 0.06, tint: 0.06}}
+  - {saturation: -0.1}
+  - {contrast: 0.1}
+  - {fade: 0.05}

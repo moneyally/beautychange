@@ -1,0 +1,17 @@
+name: edit_core
+description: 뷰티체인지 편집 코어. 편집 스택, 렌더 계획, 프리셋, 이용 권한 판정. Flutter에 의존하지 않는다.
+publish_to: none
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  crypto: ^3.0.6
+  meta: ^1.16.0
+
+dev_dependencies:
+  test: ^1.25.0
+  very_good_analysis: ^11.0.0
+  yaml: ^3.1.3

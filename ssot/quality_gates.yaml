@@ -1,0 +1,82 @@
+# 품질·성능·문구 기준 — SSOT (설계서 15장, 19.4, 20장, 21장)
+#
+# 테스트와 bc_tool check 가 이 값을 읽는다. 숫자를 코드에 다시 쓰지 않는다.
+
+performance:            # 기준: 보급형 Android (RAM 4GB 급)
+  cold_start_to_preview_ms: 1500
+  camera_preview_fps_min: 30
+  filter_swipe_frame_p95_ms: 16.7
+  silent_capture_latency_ms: 100
+  shutter_to_editor_ms: 800
+  editor_slider_input_latency_ms: 16
+  face_analysis_ms: 300
+  export_12mp_ms: 2000
+  editor_memory_peak_mb: 600
+  crash_free_sessions_pct: 99.8
+  anr_rate_pct_max: 0.47
+  install_size_mb_max: 80
+
+filters:                # 필터 승인 기준 (설계서 19.4). bc_tool lut verify / check --release 가 쓴다.
+  # 측정 방법 (tool/lib/src/lut/verify.dart): 앱 기본 강도로 원본과 섞은 결과를 본다.
+  #   피부 샘플 = Monk Skin Tone 1~10 × 밝기 0.8 / 0.9 / 1.0 / 1.06
+  skin_hue_range_deg: [15, 45]      # HSV 색상. 이 범위의 샘플만 피부 기준을 본다
+  skin_hue_shift_deg_max: 5         # HSV 채도 0.12 이상 샘플의 색상 이동
+  skin_saturation_change_pct_max: 15  # Lab 채도 C* 변화 / max(입력 C*, 20)
+  skin_highlight_lstar_max: 97      # 입력 L* 95 이하 샘플의 출력 L*
+  gray_ramp_delta_e2000_max: 2      # 회색 11단계의 색 틀어짐 (같은 밝기 중립 회색과의 ΔE2000). tonal·exempt 예외
+  black_lift_rgb_max: 40
+  eval_set: [mst1, mst2, mst3, mst4, mst5, mst6, mst7, mst8, mst9, mst10, backlight, indoor, night, sky, food]
+
+accessibility:
+  touch_target_dp_min: 48
+  touch_target_pt_min: 44
+  text_contrast_min: 4.5
+  large_text_contrast_min: 3.0
+  font_scale_max_supported: 2.0
+
+copy:                   # 문구 규칙 (설계서 20장). bc_tool check 가 ko ARB 를 검사한다.
+  max_chars:            # 한국어 기준. ARB 키 접미사로 판단
+    Button: 12
+    Allow: 12
+    Toast: 24
+    Title: 20
+  banned_ko:
+    # 외모 평가
+    - 결점
+    - 못생긴
+    - 뚱뚱
+    - 완벽한 얼굴
+    - 단점 커버
+    # 과장·압박
+    - 최고의
+    - 완벽한
+    - 혁신적
+    - 지금 바로
+    - 놓치지 마세요
+    - 마지막 기회
+    # 기술 용어
+    - LUT
+    - HSL
+    - 인페인팅
+    - 렌더링
+    # 딱딱한 말투·번역투
+    - 습니다
+    - 불가능합니다
+    - 하시겠습니까
+    # 사물 높임
+    - 되셨어요
+    - 나오셨어요
+  banned_brand:         # 다른 서비스 상표 (설계서 16.4). 공유 대상 이름 키(share*)는 예외
+    - 인스타
+    - Instagram
+    - 스노우
+    - Snapchat
+    - VSCO
+    - Aden
+    - Clarendon
+    - Juno
+    - Lark
+    - Valencia
+  forbid_exclamation: true
+  forbid_emoji: true
+  placeholder_words: [TODO, FIXME, Lorem, lorem, 샘플 문구, 테스트 문구]

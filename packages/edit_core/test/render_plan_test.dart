@@ -1,0 +1,145 @@
+import 'package:edit_core/edit_core.dart';
+import 'package:test/test.dart';
+
+import 'helpers.dart';
+
+void main() {
+  group('RenderPlan', () {
+    test('적용 순서와 상관없이 고정 단계 순서로 그린다', () {
+      final plan = RenderPlan.build(
+        stackOf([
+          op('edit.crop', {'aspect': 'r4_5'}),
+          op('filter.lut', {'filter': 'film_warm'}),
+          op('face.shape.slim', {'amount': 30}, face0),
+          op('skin.smooth', {'amount': 40}, face0),
+          op('edit.rotate', {'angle': 90}),
+        ]),
+      );
+      expect(plan.steps.map((s) => s.stage), [
+        RenderStage.geometry,
+        RenderStage.warp,
+        RenderStage.skin,
+        RenderStage.color,
+        RenderStage.crop,
+      ]);
+    });
+
+    test('슬라이더 도구는 같은 대상의 마지막 값만, 쌓이는 도구는 모두', () {
+      final first = op('skin.smooth', {'amount': 10}, face0);
+      final plan = RenderPlan.build(
+        stackOf([
+          first,
+          op('skin.smooth', {'amount': 60}, face0),
+          op('skin.smooth', {'amount': 20}, face1),
+          op('overlay.sticker', {'sticker': 'heart'}),
+          op('overlay.sticker', {'sticker': 'star'}),
+        ]),
+      );
+      final smooth = plan.steps.where((s) => s.tool.id == 'skin.smooth').toList();
+      expect(smooth.map((s) => s.params['amount']), [60, 20]);
+      expect(plan.steps.where((s) => s.tool.id == 'overlay.sticker').length, 2);
+      expect(plan.dropped[first.id], DropReason.superseded);
+    });
+
+    test('기본값을 채우고 범위를 맞춘다', () {
+      final plan = RenderPlan.build(
+        stackOf([
+          op('skin.smooth', {'amount': 400}, face0),
+        ]),
+      );
+      expect(plan.steps.single.params, {'amount': 100, 'texture': 35});
+    });
+
+    test('매크로·모르는 도구·끈 op 는 그리지 않는다', () {
+      final macro = op('beauty.auto');
+      final unknown = op('future.tool');
+      final off = op('adjust.basic', {'brightness': 10});
+      final s = stackOf([macro, unknown, off]).toggle(off.id);
+      final plan = RenderPlan.build(s);
+      expect(plan.steps, isEmpty);
+      expect(plan.dropped, {
+        macro.id: DropReason.macroOp,
+        unknown.id: DropReason.unknownTool,
+        off.id: DropReason.disabled,
+      });
+    });
+
+    test('AI 결과가 새 기준 이미지가 되고 앞의 op 는 구워진 것으로 본다', () {
+      final before = op('skin.smooth', {'amount': 40}, face0);
+      final ai = op('ai.restore', {'scale': 'x2'}, OpTarget.none, null, 'gen-1');
+      final after = op('filter.lut', {'filter': 'film_warm'});
+      final plan = RenderPlan.build(stackOf([before, ai, after]));
+      expect(plan.baseImageRef, 'gen-1');
+      expect(plan.steps.map((s) => s.tool.id), ['filter.lut']);
+      expect(plan.isBakedIntoAi(before.id), isTrue);
+    });
+
+    test('결과를 기다리는 AI op 는 기준이 되지 않는다', () {
+      final ai = op('ai.hair', {'style': 'wave'});
+      final plan = RenderPlan.build(stackOf([op('skin.smooth', {}, face0), ai]));
+      expect(plan.baseImageRef, isNull);
+      expect(plan.pendingAiOpIds, [ai.id]);
+      expect(plan.steps.single.tool.id, 'skin.smooth');
+    });
+
+    test('만 14세 미만: 몸매 도구는 숨기고 얼굴형은 상한을 둔다', () {
+      final plan = RenderPlan.build(
+        stackOf([
+          op('body.waist', {'amount': 80}),
+          op('face.shape.slim', {'amount': 90}, face0),
+        ]),
+        policy: const PolicyContext(ageBand: AgeBand.under14),
+      );
+      expect(plan.steps.single.tool.id, 'face.shape.slim');
+      expect(plan.steps.single.params['amount'], toolPolicy.minorReshapeCap);
+    });
+
+    test('안경을 쓴 얼굴은 눈 크기 상한을 둔다', () {
+      final plan = RenderPlan.build(
+        stackOf([
+          op('face.eyes.size', {'amount': 90}, face0),
+          op('face.eyes.size', {'amount': 90}, face1),
+        ]),
+        policy: const PolicyContext(glassesFaceIds: {1}),
+      );
+      expect(plan.steps.map((s) => s.params['amount']), [90, toolPolicy.glassesEyeCap]);
+    });
+
+    test('해시는 실제로 그리는 내용만 본다', () {
+      final a = stackOf([
+        op('skin.smooth', {'amount': 40}, face0),
+        op('filter.lut', {'filter': 'film_warm'}),
+      ]);
+      final b = stackOf([
+        op('filter.lut', {'filter': 'film_warm'}),
+        op('skin.smooth', {'amount': 40}, face0),
+      ]);
+      final c = stackOf([
+        op('skin.smooth', {'amount': 41}, face0),
+        op('filter.lut', {'filter': 'film_warm'}),
+      ]);
+      final ha = RenderPlan.build(a, sourceId: 'src').hash;
+      expect(RenderPlan.build(b, sourceId: 'src').hash, ha, reason: '적용 순서만 다르면 같은 결과');
+      expect(RenderPlan.build(c, sourceId: 'src').hash, isNot(ha));
+      expect(RenderPlan.build(a, sourceId: 'other').hash, isNot(ha));
+      final withOff = a.apply(op('adjust.basic', {'brightness': 20}));
+      final offId = withOff.active.last.id;
+      expect(RenderPlan.build(withOff.toggle(offId), sourceId: 'src').hash, ha);
+    });
+
+    test('한글 텍스트도 해시가 안정적이다', () {
+      final s = stackOf([
+        op('overlay.text', {'text': '오늘의 셀피'}),
+      ]);
+      expect(RenderPlan.build(s).hash, RenderPlan.build(s).hash);
+      expect(RenderPlan.build(s).hash, hasLength(64));
+    });
+
+    test('PRO 도구 목록', () {
+      final plan = RenderPlan.build(
+        stackOf([op('skin.wrinkle', {}, face0), op('skin.smooth', {}, face0)]),
+      );
+      expect(plan.proToolIds, {'skin.wrinkle'});
+    });
+  });
+}

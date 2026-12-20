@@ -1,0 +1,6 @@
+# 필터 레시피 — sparkle_rainbow (무지개)
+# `dart run tool/bin/bc_tool.dart lut bake --id sparkle_rainbow` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "무지개"
+ops:
+  - {vibrance: 0.12}
+  - {contrast: 0.05}

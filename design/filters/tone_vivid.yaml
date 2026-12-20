@@ -1,0 +1,7 @@
+# 필터 레시피 — tone_vivid (선명)
+# `dart run tool/bin/bc_tool.dart lut bake --id tone_vivid` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "채도와 대비를 고르게 올림"
+ops:
+  - {vibrance: 0.25}
+  - {contrast: 0.1}
+  - {highlights: -0.15}

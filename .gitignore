@@ -1,0 +1,37 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+coverage/
+*.iml
+.idea/
+.vscode/*
+!.vscode/settings.json
+
+# Platform build outputs
+**/android/.gradle/
+**/android/local.properties
+**/android/app/release/
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/xcuserdata/
+DerivedData/
+
+# Secrets never live in the repo (see CLAUDE.md §보안)
+*.keystore
+*.jks
+key.properties
+GoogleService-Info.plist
+google-services.json
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db

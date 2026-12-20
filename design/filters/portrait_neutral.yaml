@@ -1,0 +1,7 @@
+# 필터 레시피 — portrait_neutral (뉴트럴 무드)
+# `dart run tool/bin/bc_tool.dart lut bake --id portrait_neutral` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "색을 거의 안 바꾸고 대비만 정리"
+ops:
+  - {contrast: 0.06}
+  - {vibrance: 0.08}
+  - {highlights: -0.15}

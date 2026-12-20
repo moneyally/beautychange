@@ -1,0 +1,6 @@
+# 필터 레시피 — bw_classic (클래식 흑백)
+# `dart run tool/bin/bc_tool.dart lut bake --id bw_classic` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "클래식 흑백"
+ops:
+  - {mono: {r: 0.3, g: 0.59, b: 0.11}}
+  - {contrast: 0.1}

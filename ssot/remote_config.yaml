@@ -1,0 +1,20 @@
+# 원격 설정 — SSOT (설계서 11.3, 19.1)
+#
+# 생성물: apps/mobile/lib/core/config/remote_config.g.dart (직접 수정 금지)
+# 서버 RemoteConfig 는 여기 있는 키만 허용한다. 기본값은 오프라인·첫 실행에서 쓰는 값이다.
+# type: bool | int | double | string
+
+keys:
+  - {key: paywall_variant,                type: string, default: "a",   desc: 페이월 디자인 A/B}
+  - {key: trial_days,                     type: int,    default: 3,     desc: 연간 상품 무료 체험 일수 표시값 (실제 체험은 스토어 설정)}
+  - {key: show_lifetime,                  type: bool,   default: false, desc: 평생 상품 노출 (실험)}
+  - {key: paywall_revisit_session,        type: int,    default: 3,     desc: 재방문 페이월을 1회 보여줄 세션 번호}
+  - {key: watermark_enabled,              type: bool,   default: true,  desc: 무료 저장본 워터마크}
+  - {key: silent_capture_default,         type: bool,   default: true,  desc: 기본 촬영을 무음(영상 프레임)으로}
+  - {key: filter_swipe_commit_progress,   type: double, default: 0.35,  desc: 스와이프 확정 진행률}
+  - {key: filter_swipe_commit_velocity,   type: double, default: 600,   desc: "스와이프 확정 속도 (dp/s)"}
+  - {key: filter_swipe_spring_ms,         type: int,    default: 280,   desc: 되돌림 스프링 시간}
+  - {key: filter_name_toast_ms,           type: int,    default: 800,   desc: 필터 이름 표시 시간}
+  - {key: credits_weekly,                 type: int,    default: 5,     desc: 주간 구독 포함 크레딧 (주)}
+  - {key: credits_monthly,                type: int,    default: 15,    desc: 월간 구독 포함 크레딧 (월)}
+  - {key: credits_yearly_per_month,       type: int,    default: 20,    desc: 연간 구독 포함 크레딧 (월)}

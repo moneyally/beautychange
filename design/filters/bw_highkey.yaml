@@ -1,0 +1,8 @@
+# 필터 레시피 — bw_highkey (하이키 흑백)
+# `dart run tool/bin/bc_tool.dart lut bake --id bw_highkey` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+desc: "하이키 흑백"
+ops:
+  - {mono: {r: 0.33, g: 0.57, b: 0.1}}
+  - {exposure: 0.25}
+  - {contrast: -0.06}
+  - {highlights: -0.3}

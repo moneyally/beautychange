@@ -1,0 +1,27 @@
+# 로컬·첫 운영: API + PostgreSQL 18 (ADR 0008·0012). 비밀번호는 .env 로 (저장소에 넣지 않음).
+# 같은 VPS 에 다른 서비스와 같이 둘 때를 대비해 CPU·메모리 상한을 둔다.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: bc
+      POSTGRES_DB: bc
+      POSTGRES_PASSWORD: ${BC_DB_PASSWORD:?BC_DB_PASSWORD 를 .env 에 넣어 주세요}
+    volumes: [bc_pg:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bc -d bc"]
+      interval: 5s
+      retries: 20
+    deploy:
+      resources: { limits: { cpus: "1.0", memory: 1g } }
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgres://bc:${BC_DB_PASSWORD}@db:5432/bc
+      RUST_LOG: info
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: { db: { condition: service_healthy } }
+    deploy:
+      resources: { limits: { cpus: "1.0", memory: 512m } }
+volumes:
+  bc_pg: {}

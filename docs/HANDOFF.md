@@ -5,15 +5,26 @@
 
 ## 지금 (2026-12-20)
 
-- 단계: **S0 설계 — 끝 (오너 확인 대기)** → 다음 S1 서버 뼈대.
+- 단계: **S1 서버 뼈대 — 끝** → 다음 S2 바닥 고치기.
 - 브랜치: `claude/determined-gauss-1hiyed`
 - 앱은 화면·편집 코어·SSOT·권한·보관함 저장까지 있고, **카메라·렌더 엔진은 없음**(`Unsupported*Host`). 실제 사진 편집은 아직 안 됨.
 
 ## 다음 할 일 (순서대로)
 
-1. **S1 서버 뼈대**: `server/` Cargo 워크스페이스(bc_api), PostgreSQL 18 docker compose, `migrations/0001` (PLATFORM 3.1 표), `openapi.yaml` + `/v1/health`, 시험.
-2. **S2 바닥 고치기**: 아래 '알려진 버그' 11개 + 피부 검사 강화.
-3. **S3 엔진 시험**: 실제 기기 필요 (오너 폰 또는 로컬 PC).
+1. **S2 바닥 고치기**: 아래 '알려진 버그' 11개 + 피부 검사 강화. (앱 쪽은 Flutter 가 있어야 시험 가능 — 이 환경에 Flutter 깔기부터)
+2. **S3 엔진 시험**: 실제 기기 필요 (오너 폰 또는 로컬 PC).
+3. 서버 다음 할 일(S6 에서): 계정·RevenueCat 웹훅·크레딧 원장 함수, openapi → Dart 클라이언트 생성을 `bc_tool` 에 연결.
+
+## S1 끝 조건 확인 (2026-12-20)
+
+- [x] `server/` Rust 워크스페이스 `bc_api` (axum 0.8 · sqlx 0.9 · tokio), 모듈 경계 주석
+- [x] PostgreSQL 18 에서 `migrations/0001_init.sql` 적용 (표 8개, uuidv7 기본값, 원장 idem_key, 이벤트 파티션)
+- [x] `openapi.yaml` + `GET /v1/health` (DB 상태·스키마 번호, 죽으면 503·내부 내용 안 샘)
+- [x] 작업 줄 `jobs::PgQueue` (SKIP LOCKED + 임대 + 재시도 + 늦은 보고 무시)
+- [x] 시험 10개 통과 (`cargo test`, PostgreSQL 18.7), 뮤테이션 4개 잡힘(잠금·늦은 보고·uuidv7·중복 결제)
+- [x] 실행 파일을 실제 DB 에 붙여 `/v1/health` 응답 확인
+- [x] `cargo fmt`·`cargo clippy --all-targets` 경고 0
+- [ ] **미확인**: Docker 이미지 빌드·compose 기동 — 이 환경에서 Docker Hub 가 `rust:1.97-bookworm` 받기를 429(요청 너무 많음)로 거절. 다음 세션이나 서버에서 `docker compose up --build` 로 확인할 것
 
 ## 알려진 버그 (2026-12-20 검토, 아직 안 고침)
 
@@ -39,6 +50,7 @@
 
 ## 기록
 
+- 2026-12-20 S1: server/ 뼈대(bc_api·마이그레이션 0001·openapi·health·작업 줄·Dockerfile·compose·README), 시험 10개·뮤테이션 4개. Docker 이미지 빌드는 미확인(429).
 - 2026-12-20 S0: PLATFORM 설계서, ADR 0007~0012(0005 일부 대체), ROADMAP, HANDOFF, CLAUDE.md 12장 보고 규칙.
 - 2026-12-20 디자인 토큰: 따뜻한 흰색·블러시·카메라 색 (`a5b2977`), `docs/visual-direction.md`.
 - 2026-12-20 검토: 앱·엔진·도구 세 갈래 → 위 '알려진 버그'.

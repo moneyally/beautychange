@@ -1,0 +1,43 @@
+# 앱 ↔ 서버 약속의 원본 (ADR 0010). 서버 타입·앱 Dart 클라이언트는 여기서 생성한다.
+# 쓰기 요청은 Idempotency-Key 헤더 필수. 깨지는 변경은 /v2/ 로만.
+openapi: 3.1.0
+info:
+  title: 뷰티체인지 API
+  version: 0.1.0
+servers:
+  - url: /v1
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: 서버·DB 상태
+      responses:
+        "200":
+          description: 정상
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: DB 연결 안 됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status, version, schema]
+      properties:
+        status: { type: string, enum: [ok] }
+        version: { type: string }
+        schema: { type: integer, format: int64, description: 적용된 마지막 마이그레이션 번호 }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }

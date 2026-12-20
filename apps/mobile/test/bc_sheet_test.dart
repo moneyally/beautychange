@@ -42,11 +42,8 @@ void main() {
           builder: (context) => Scaffold(
             body: Center(
               child: TextButton(
-                onPressed: () => showBcSheet(
-                  context,
-                  body: List.filled(60, 'line').join('\n'),
-                  primary: 'OK',
-                ),
+                onPressed: () =>
+                    showBcSheet(context, body: List.filled(60, 'line').join('\n'), primary: 'OK'),
                 child: const Text('open'),
               ),
             ),

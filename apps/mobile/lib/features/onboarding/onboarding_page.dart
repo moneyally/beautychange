@@ -124,25 +124,33 @@ class _StepScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(BcSpace.xxl, BcSpace.huge, BcSpace.xxl, BcSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: theme.textTheme.headlineMedium),
-          if (body != null) ...[
-            const SizedBox(height: BcSpace.md),
-            Text(body!, style: theme.textTheme.bodyMedium),
-          ],
-          const SizedBox(height: BcSpace.xxl),
-          Expanded(child: child ?? const SizedBox.shrink()),
-          FilledButton(onPressed: onPrimary, child: Text(primary)),
-          if (secondary != null) ...[
-            const SizedBox(height: BcSpace.xs),
-            TextButton(onPressed: onSecondary, child: Text(secondary!)),
-          ],
-        ],
-      ),
+    // 글자를 크게 키운 기기에서도 넘치지 않게: 화면에 맞으면 버튼이 아래에 붙고, 넘치면 통째로 스크롤.
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(BcSpace.xxl, BcSpace.huge, BcSpace.xxl, BcSpace.lg),
+          sliver: SliverFillRemaining(
+            hasScrollBody: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title, style: theme.textTheme.headlineMedium),
+                if (body != null) ...[
+                  const SizedBox(height: BcSpace.md),
+                  Text(body!, style: theme.textTheme.bodyMedium),
+                ],
+                const SizedBox(height: BcSpace.xxl),
+                Expanded(child: child ?? const SizedBox.shrink()),
+                FilledButton(onPressed: onPrimary, child: Text(primary)),
+                if (secondary != null) ...[
+                  const SizedBox(height: BcSpace.xs),
+                  TextButton(onPressed: onSecondary, child: Text(secondary!)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -239,19 +247,23 @@ class _AgeStep extends StatelessWidget {
       body: l.onboardingAgeBody,
       primary: l.onboardingAgeContinue,
       onPrimary: onConfirm,
-      child: ListWheelScrollView.useDelegate(
-        itemExtent: BcSize.touchTarget,
-        physics: const FixedExtentScrollPhysics(),
-        controller: FixedExtentScrollController(
-          initialItem: years.indexOf(year).clamp(0, years.length - 1),
-        ),
-        onSelectedItemChanged: (i) => onChanged(years[i]),
-        childDelegate: ListWheelChildBuilderDelegate(
-          childCount: years.length,
-          builder: (context, i) => Center(
-            child: Text(
-              l.onboardingAgeYear(years[i]),
-              style: Theme.of(context).textTheme.titleMedium,
+      // 바퀴는 높이가 정해져야 한다 (밖이 스크롤일 때 크기를 못 정함).
+      child: SizedBox(
+        height: BcSize.touchTarget * 5,
+        child: ListWheelScrollView.useDelegate(
+          itemExtent: BcSize.touchTarget,
+          physics: const FixedExtentScrollPhysics(),
+          controller: FixedExtentScrollController(
+            initialItem: years.indexOf(year).clamp(0, years.length - 1),
+          ),
+          onSelectedItemChanged: (i) => onChanged(years[i]),
+          childDelegate: ListWheelChildBuilderDelegate(
+            childCount: years.length,
+            builder: (context, i) => Center(
+              child: Text(
+                l.onboardingAgeYear(years[i]),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
           ),
         ),

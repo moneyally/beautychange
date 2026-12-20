@@ -1,0 +1,181 @@
+// 모든 화면을 열고 눌리는 것을 하나씩 다 눌러 본다. 빨간 오류 화면(ErrorWidget)·칸 넘침 줄무늬·
+// 예외가 하나도 없어야 한다.
+//
+// Flutter 문서 기준 빨간 화면이 뜨는 길 (docs.flutter.dev/testing/common-errors):
+//  - build 중 예외 → ErrorWidget (디버그 빨강, 출시판 회색)
+//  - RenderFlex overflowed → 노랑·검정 줄무늬 + FlutterError
+//  - 크기 없는 스크롤 안 스크롤(unbounded height), setState() after dispose,
+//    Navigator 에 닫을 화면이 없을 때 pop, 같은 GlobalKey·Hero 태그 두 번
+// 작은 폰(360×640)·큰 글씨(quality_gates.yaml font_scale_max_supported)까지 본다.
+import 'dart:io';
+
+import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beauty_engine/testing.dart';
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/projects/project.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/fake_ai_api.dart';
+import 'support/test_app.dart';
+
+/// SSOT 의 최대 글자 크기 배율.
+final double maxFontScale = () {
+  final src = File('../../ssot/quality_gates.yaml').readAsStringSync();
+  final m = RegExp(r'font_scale_max_supported:\s*([\d.]+)').firstMatch(src)!;
+  return double.parse(m.group(1)!);
+}();
+
+typedef SweepDevice = ({String name, Size size, double text});
+
+final List<SweepDevice> devices = [
+  (name: '작은 폰·큰 글씨', size: const Size(360, 640), text: maxFontScale),
+  (name: '작은 폰', size: const Size(360, 640), text: 1.0),
+  (name: '큰 폰', size: const Size(430, 932), text: 1.0),
+];
+
+Project _project() {
+  final t = DateTime(2026, 12, 20);
+  return Project(
+    id: 'p1',
+    sourcePath: '/fake/p1.jpg',
+    stack: EditStack.empty,
+    createdAt: t,
+    updatedAt: t,
+  );
+}
+
+final Map<String, Object> _aiPrefs = {
+  'ai.consent.v1': true,
+  'ai.history.v1':
+      '[{"job":"j-done","template":"studio_profile","at":0,"paths":["/fake/a.png","/fake/b.png"],"status":"done"},'
+      '{"job":"j-fail","template":"film_couple","at":0,"paths":[],"status":"failed"}]',
+};
+
+typedef SweepScreen = ({String name, String location, bool onboarding});
+
+final List<SweepScreen> screens = [
+  (name: '온보딩', location: Routes.onboarding, onboarding: true),
+  (name: '홈', location: Routes.home, onboarding: false),
+  (name: '템플릿', location: Routes.templates, onboarding: false),
+  (name: '프로젝트', location: Routes.projects, onboarding: false),
+  (name: '내 정보', location: Routes.my, onboarding: false),
+  (name: '설정', location: Routes.settings, onboarding: false),
+  (name: '카메라', location: Routes.camera, onboarding: false),
+  (name: '편집', location: Routes.editorWith(project: 'p1'), onboarding: false),
+  (name: '결제', location: Routes.paywall, onboarding: false),
+  (name: 'AI 한 명', location: Routes.aiTemplateWith('studio_profile'), onboarding: false),
+  (name: 'AI 두 명', location: Routes.aiTemplateWith('film_couple'), onboarding: false),
+  (name: 'AI 없는 템플릿', location: Routes.aiTemplateWith('nope'), onboarding: false),
+  (name: 'AI 만드는 중', location: Routes.aiJobWith('j-run'), onboarding: false),
+  (name: 'AI 실패', location: Routes.aiJobWith('j-fail'), onboarding: false),
+  (name: 'AI 결과', location: Routes.aiResultWith('j-done'), onboarding: false),
+  (name: 'AI 보관함', location: Routes.aiHistory, onboarding: false),
+];
+
+/// 반복 애니메이션이 있는 화면도 끝나게, 정해진 만큼만 흘린다.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (!tester.binding.hasScheduledFrame) break;
+  }
+}
+
+/// 눌리는 것: 잉크 반응·제스처(onTap 있는 것)·스위치·체크박스.
+Finder tappables() => find
+    .byWidgetPredicate(
+      (w) =>
+          (w is InkWell && (w.onTap != null || w.onLongPress != null)) ||
+          (w is GestureDetector && w.onTap != null) ||
+          w is Switch ||
+          w is Checkbox,
+    )
+    .hitTestable();
+
+class _Run {
+  new(this.tester, this.screen, this.device);
+
+  final WidgetTester tester;
+  final SweepScreen screen;
+  final SweepDevice device;
+  final List<String> problems = [];
+  late TestApp app;
+
+  Future<void> open() async {
+    final ai = FakeAiApi(status: screen.location.contains('j-fail') ? 'failed' : 'running');
+    app = TestApp(
+      settings: AppSettings(onboardingDone: !screen.onboarding, birthYear: 1998),
+      projects: [_project()],
+      aiApi: ai,
+      gallery: FakePhotoGallery(count: 12),
+      sharer: FakeSharer(targets: const [ShareTarget.kakaotalk, ShareTarget.telegram]),
+      permissions: FakePermissionGateway(
+        states: {
+          PermissionKind.camera: PermissionState.granted,
+          PermissionKind.photosAdd: PermissionState.notRequired,
+          PermissionKind.photosFull: PermissionState.granted,
+        },
+      ),
+      extraPrefs: _aiPrefs,
+    )..systemPickResult = '/fake/picked.jpg';
+    await app.pump(tester);
+    await tester.binding.setSurfaceSize(device.size);
+    if (!screen.onboarding) app.router.go(screen.location);
+    await settle(tester);
+  }
+
+  void check(String step) {
+    if (find.byType(ErrorWidget).evaluate().isNotEmpty) problems.add('$step: 빨간 화면(ErrorWidget)');
+  }
+}
+
+void main() {
+  for (final device in devices) {
+    for (final screen in screens) {
+      testWidgets('${device.name} — ${screen.name}: 열고 모든 버튼을 눌러도 오류 화면이 없다', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = device.text;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final errors = <String>[];
+        final original = FlutterError.onError;
+        FlutterError.onError = (d) {
+          final where = RegExp(r'lib/[\w/]+\.dart:\d+').firstMatch(d.toString())?.group(0);
+          errors.add([d.exceptionAsString().split('\n').first, ?where].join(' @ '));
+        };
+        try {
+          final run = _Run(tester, screen, device);
+          await run.open();
+          run.check('열기');
+          final count = tappables().evaluate().length;
+          for (var i = 0; i < count; i++) {
+            await run.open();
+            final targets = tappables().evaluate().toList();
+            if (i >= targets.length) break;
+            final label = targets[i].widget.runtimeType.toString();
+            final before = errors.length;
+            await tester.tap(tappables().at(i), warnIfMissed: false);
+            await settle(tester);
+            run.check('$i번째 $label 누름');
+            // 열린 시트·화면을 닫는 것까지.
+            final nav = tester.state<NavigatorState>(find.byType(Navigator).last);
+            if (nav.canPop()) {
+              nav.pop();
+              await settle(tester);
+              run.check('$i번째 뒤 닫기');
+            }
+            for (final e in errors.skip(before)) {
+              run.problems.add('$i번째 $label 누름: $e');
+            }
+          }
+          final all = <dynamic>{...run.problems, ...errors.map((e) => '전체: $e')}.toList();
+          // 시험 실패 전에 원래 오류 처리기를 돌려놓아야 시험 틀이 결과를 제대로 낸다.
+          FlutterError.onError = original;
+          expect(all, isEmpty, reason: all.join('\n'));
+        } finally {
+          FlutterError.onError = original;
+        }
+      });
+    }
+  }
+}

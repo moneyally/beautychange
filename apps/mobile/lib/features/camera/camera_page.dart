@@ -345,7 +345,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
               _TopBar(
                 state: s,
                 timerSeconds: _timerSeconds,
-                onClose: () => context.pop(),
+                onClose: () => context.popOrHome(),
                 onTimer: () => setState(() {
                   _timerSeconds = switch (_timerSeconds) {
                     0 => 3,

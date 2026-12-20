@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
@@ -11,7 +12,6 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -77,7 +77,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
         } else {
           analytics.purchase(product: offer.product.id);
         }
-        context.pop(true);
+        context.popOrHome(true);
       case PurchaseCancelled():
         break;
       case PurchaseFailed():
@@ -96,7 +96,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
       messenger.showSnackBar(
         SnackBar(content: Text(e.isPro ? l.paywallRestoreDone : l.paywallRestoreNone)),
       );
-      if (e.isPro) context.pop(true);
+      if (e.isPro) context.popOrHome(true);
     } on Object {
       messenger.showSnackBar(SnackBar(content: Text(l.commonErrorGeneric)));
     } finally {
@@ -116,93 +116,109 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
         leading: IconButton(
           tooltip: l.commonClose,
           icon: const Icon(Icons.close),
-          onPressed: () => context.pop(false),
+          onPressed: () => context.popOrHome(false),
         ),
       ),
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
-                children: [
-                  Text(l.paywallTitle, style: theme.textTheme.headlineMedium),
-                  const SizedBox(height: BcSpace.xl),
-                  for (final b in [
-                    l.paywallBenefitTools,
-                    l.paywallBenefitWatermark,
-                    // l.paywallBenefitCredits: 서버가 PRO 크레딧을 실제로 주기 시작하면(로드맵 S5) 다시 넣는다.
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: BcSpace.md),
-                      child: Row(
+        child: LayoutBuilder(
+          builder: (context, box) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
+                  children: [
+                    Text(l.paywallTitle, style: theme.textTheme.headlineMedium),
+                    const SizedBox(height: BcSpace.xl),
+                    for (final b in [
+                      l.paywallBenefitTools,
+                      l.paywallBenefitWatermark,
+                      // l.paywallBenefitCredits: 서버가 PRO 크레딧을 실제로 주기 시작하면(로드맵 S5) 다시 넣는다.
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: BcSpace.md),
+                        child: Row(
+                          children: [
+                            Icon(Icons.check, color: BcTheme.of(context).accentText),
+                            const SizedBox(width: BcSpace.md),
+                            Expanded(child: Text(b, style: theme.textTheme.bodyLarge)),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: BcSpace.xl),
+                    ...switch (offers) {
+                      AsyncData(:final value) when _plans(value, rc).isNotEmpty => [
+                        for (final o in _plans(value, rc))
+                          _PlanTile(
+                            offer: o,
+                            selected: o == _selected(_plans(value, rc)),
+                            onTap: () => setState(() => _selectedId = o.product.id),
+                            trialDays: o.trial == null ? null : _trialDays(o.trial, rc.trialDays),
+                          ),
+                      ],
+                      AsyncLoading() => const [
+                        Padding(
+                          padding: EdgeInsets.all(BcSpace.xxl),
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
+                      ],
+                      _ => [_Unavailable(onRetry: () => ref.invalidate(storeOffersProvider))],
+                    },
+                  ],
+                ),
+              ),
+              // 결제 버튼과 고지는 스크롤과 상관없이 항상 보이게 아래에 붙인다. 글자를 키워 이 칸이
+              // 화면 대부분을 차지하면 넘치는 대신 이 칸 안에서 스크롤한다 (위 혜택 목록도 남게).
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.maxHeight * _checkoutMaxShare),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(BcSpace.xxl, BcSpace.md, BcSpace.xxl, 0),
+                        child: _Checkout(
+                          selected: switch (offers) {
+                            AsyncData(:final value) => _selected(_plans(value, rc)),
+                            _ => null,
+                          },
+                          trialDays: (o) => _trialDays(o.trial, rc.trialDays),
+                          busy: _busy,
+                          onBuy: (o) => unawaited(_buy(o)),
+                        ),
+                      ),
+                      Wrap(
+                        alignment: WrapAlignment.center,
                         children: [
-                          Icon(Icons.check, color: BcTheme.of(context).accentText),
-                          const SizedBox(width: BcSpace.md),
-                          Expanded(child: Text(b, style: theme.textTheme.bodyLarge)),
+                          TextButton(
+                            onPressed: _busy ? null : () => unawaited(_restore()),
+                            child: Text(l.paywallRestore),
+                          ),
+                          if (AppLinks.terms.isNotEmpty)
+                            TextButton(
+                              onPressed: () => unawaited(_open(AppLinks.terms)),
+                              child: Text(l.paywallTerms),
+                            ),
+                          if (AppLinks.privacy.isNotEmpty)
+                            TextButton(
+                              onPressed: () => unawaited(_open(AppLinks.privacy)),
+                              child: Text(l.paywallPrivacy),
+                            ),
                         ],
                       ),
-                    ),
-                  const SizedBox(height: BcSpace.xl),
-                  ...switch (offers) {
-                    AsyncData(:final value) when _plans(value, rc).isNotEmpty => [
-                      for (final o in _plans(value, rc))
-                        _PlanTile(
-                          offer: o,
-                          selected: o == _selected(_plans(value, rc)),
-                          onTap: () => setState(() => _selectedId = o.product.id),
-                          trialDays: o.trial == null ? null : _trialDays(o.trial, rc.trialDays),
-                        ),
                     ],
-                    AsyncLoading() => const [
-                      Padding(
-                        padding: EdgeInsets.all(BcSpace.xxl),
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
-                    ],
-                    _ => [_Unavailable(onRetry: () => ref.invalidate(storeOffersProvider))],
-                  },
-                ],
-              ),
-            ),
-            // 결제 버튼과 고지는 스크롤과 상관없이 항상 보이게 아래에 붙인다.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(BcSpace.xxl, BcSpace.md, BcSpace.xxl, 0),
-              child: _Checkout(
-                selected: switch (offers) {
-                  AsyncData(:final value) => _selected(_plans(value, rc)),
-                  _ => null,
-                },
-                trialDays: (o) => _trialDays(o.trial, rc.trialDays),
-                busy: _busy,
-                onBuy: (o) => unawaited(_buy(o)),
-              ),
-            ),
-            Wrap(
-              alignment: WrapAlignment.center,
-              children: [
-                TextButton(
-                  onPressed: _busy ? null : () => unawaited(_restore()),
-                  child: Text(l.paywallRestore),
+                  ),
                 ),
-                if (AppLinks.terms.isNotEmpty)
-                  TextButton(
-                    onPressed: () => unawaited(_open(AppLinks.terms)),
-                    child: Text(l.paywallTerms),
-                  ),
-                if (AppLinks.privacy.isNotEmpty)
-                  TextButton(
-                    onPressed: () => unawaited(_open(AppLinks.privacy)),
-                    child: Text(l.paywallPrivacy),
-                  ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  /// 아래 결제 칸이 쓸 수 있는 화면 높이 비율.
+  static const _checkoutMaxShare = 0.6;
 
   static Future<void> _open(String url) =>
       launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);

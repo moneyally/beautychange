@@ -140,7 +140,7 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
               ],
               if (failed != null) ...[
                 const SizedBox(height: BcSpace.lg),
-                FilledButton(onPressed: () => context.pop(), child: Text(l.aiRegenerate)),
+                FilledButton(onPressed: () => context.popOrHome(), child: Text(l.aiRegenerate)),
               ],
             ],
           ),

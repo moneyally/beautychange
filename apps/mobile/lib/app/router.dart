@@ -58,6 +58,18 @@ abstract final class Routes {
       Uri(path: paywall, queryParameters: {'trigger': trigger.wire}).toString();
 }
 
+/// 화면 닫기. 밑에 화면이 있으면 돌아가고, 없으면(알림·링크로 바로 열린 경우) 홈으로.
+/// `context.pop()`을 그냥 부르면 밑에 화면이 없을 때 GoError 가 난다.
+extension SafePop on BuildContext {
+  void popOrHome<T extends Object?>([T? result]) {
+    if (canPop()) {
+      pop(result);
+    } else {
+      go(Routes.home);
+    }
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final onboardingDone = ValueNotifier(ref.read(appSettingsProvider).onboardingDone);
   ref

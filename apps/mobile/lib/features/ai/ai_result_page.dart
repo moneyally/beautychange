@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
@@ -12,7 +13,6 @@ import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 공유 바로가기 앱 이름 (ARB share* 키 — 상표 예외).
@@ -162,7 +162,7 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
                   children: [
                     if (targets.isNotEmpty) ...[
                       SizedBox(
-                        height: 76,
+                        height: _ShareTargetButton.heightOf(context),
                         child: ListView(
                           scrollDirection: Axis.horizontal,
                           children: [
@@ -195,7 +195,7 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
                         ),
                       ],
                     ),
-                    TextButton(onPressed: () => context.pop(), child: Text(l.aiRegenerate)),
+                    TextButton(onPressed: () => context.popOrHome(), child: Text(l.aiRegenerate)),
                   ],
                 ),
               ),
@@ -209,6 +209,13 @@ class _ShareTargetButton extends StatelessWidget {
 
   final String label;
   final VoidCallback onTap;
+
+  /// 동그라미 + 간격 + 이름 한 줄 (기기 글자 배율 반영).
+  static double heightOf(BuildContext context) {
+    final s = Theme.of(context).textTheme.labelSmall;
+    final line = MediaQuery.textScalerOf(context).scale(s?.fontSize ?? 11) * (s?.height ?? 1.45);
+    return 48 + BcSpace.xs + line + 2;
+  }
 
   @override
   Widget build(BuildContext context) {

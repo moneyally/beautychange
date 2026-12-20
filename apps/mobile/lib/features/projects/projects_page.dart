@@ -37,11 +37,12 @@ class ProjectsPage extends ConsumerWidget {
               )
             : GridView.builder(
                 padding: const EdgeInsets.all(BcSpace.lg),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: _columns,
                   mainAxisSpacing: BcSpace.sm,
                   crossAxisSpacing: BcSpace.sm,
-                  childAspectRatio: 3 / 4,
+                  // 사진은 정사각형, 그 밑 두 줄은 글자 크기를 따라 늘어난다 (큰 글씨에서 넘치지 않게).
+                  mainAxisExtent: _thumbSize(context) + _labelsHeight(context),
                 ),
                 itemCount: items.length,
                 itemBuilder: (context, i) => _ProjectTile(project: items[i]),
@@ -49,6 +50,21 @@ class ProjectsPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+const _columns = 3;
+
+double _thumbSize(BuildContext context) {
+  final width = MediaQuery.sizeOf(context).width - BcSpace.lg * 2 - BcSpace.sm * (_columns - 1);
+  return width / _columns;
+}
+
+/// 제목·저장 상태 두 줄 높이 (기기 글자 배율 반영).
+double _labelsHeight(BuildContext context) {
+  final t = Theme.of(context).textTheme;
+  final scaler = MediaQuery.textScalerOf(context);
+  double line(TextStyle? s) => scaler.scale(s?.fontSize ?? 14) * (s?.height ?? 1.4);
+  return BcSpace.xs + line(t.bodyMedium) + line(t.bodySmall) + 2;
 }
 
 class _Empty extends StatelessWidget {
@@ -110,9 +126,16 @@ class _ProjectTile extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: BcSpace.xs),
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
           Text(
             saved ? l.projectsSaved : l.projectsUnsaved,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

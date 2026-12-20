@@ -1,0 +1,47 @@
+import 'dart:typed_data';
+
+import 'package:beautychange/features/ai/ai_api.dart';
+
+/// 서버 없이 정해진 대답만 하는 AI.
+class FakeAiApi implements AiApi {
+  new({this.status = 'running', this.error, this.results = 0, this.balance = 10});
+
+  String status;
+  String? error;
+  int results;
+  int balance;
+  int jobCalls = 0;
+  final List<AiJobRequest> created = [];
+
+  AiJob _job(String id) => AiJob(
+    id: id,
+    template: 'studio_profile',
+    status: status,
+    variants: 1,
+    credits: 1,
+    results: results,
+    error: error,
+    expired: false,
+  );
+
+  @override
+  Future<void> ensureDevice({int? birthYear}) async {}
+
+  @override
+  Future<int> credits() async => balance;
+
+  @override
+  Future<AiJob> create(AiJobRequest req) async {
+    created.add(req);
+    return _job('job-1');
+  }
+
+  @override
+  Future<AiJob> job(String id) async {
+    jobCalls++;
+    return _job(id);
+  }
+
+  @override
+  Future<Uint8List> result(String id, int n) async => Uint8List(0);
+}

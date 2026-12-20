@@ -293,18 +293,24 @@ class _Slot extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: photo == null
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.add_a_photo_outlined, color: p.accentText, size: 32),
-                      const SizedBox(height: BcSpace.sm),
-                      Text(label, style: theme.textTheme.labelLarge),
-                      const SizedBox(height: BcSpace.xxs),
-                      Text(
-                        l.aiSlotAddButton,
-                        style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                ? Padding(
+                    padding: const EdgeInsets.all(BcSpace.sm),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_a_photo_outlined, color: p.accentText, size: 32),
+                          const SizedBox(height: BcSpace.sm),
+                          Text(label, style: theme.textTheme.labelLarge),
+                          const SizedBox(height: BcSpace.xxs),
+                          Text(
+                            l.aiSlotAddButton,
+                            style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   )
                 : Stack(
                     fit: StackFit.expand,

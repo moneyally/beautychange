@@ -157,13 +157,7 @@ class EditorPage extends ConsumerWidget {
 }
 
 /// 편집 화면 닫기. 밑에 화면이 있으면 돌아가고, 없으면(온보딩에서 바로 온 경우) 홈으로.
-void _leave(BuildContext context) {
-  if (context.canPop()) {
-    context.pop();
-  } else {
-    context.go(Routes.home);
-  }
-}
+void _leave(BuildContext context) => context.popOrHome();
 
 class _PickPhoto extends StatelessWidget {
   const new();

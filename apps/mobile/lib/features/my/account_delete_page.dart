@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/billing/store_links.dart';
@@ -7,7 +8,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 /// 계정 삭제 (App Store 5.1.1(v), Google Play 계정 삭제 요건). 로그인했을 때만 들어올 수 있다.
@@ -40,7 +41,7 @@ class _AccountDeletePageState extends ConsumerState<AccountDeletePage> {
       await ref.read(accountServiceProvider).deleteAccount();
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l.accountDeleteDone)));
-      context.pop();
+      context.popOrHome();
     } on Object {
       messenger.showSnackBar(SnackBar(content: Text(l.commonErrorGeneric)));
     } finally {

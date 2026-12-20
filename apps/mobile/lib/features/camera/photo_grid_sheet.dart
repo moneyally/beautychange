@@ -165,13 +165,15 @@ class _PhotoGridState extends ConsumerState<_PhotoGrid> {
                       BcSpace.sm,
                       BcSpace.sm,
                     ),
-                    child: Row(
+                    // 글자를 키우면 한 줄에 다 안 들어가서, 모자라면 버튼이 다음 줄로 내려간다.
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: BcSpace.xs,
                       children: [
-                        Expanded(
-                          child: Text(
-                            l.galleryTitle,
-                            style: theme.textTheme.titleMedium?.copyWith(color: p.onCamera),
-                          ),
+                        Text(
+                          l.galleryTitle,
+                          style: theme.textTheme.titleMedium?.copyWith(color: p.onCamera),
                         ),
                         TextButton(
                           style: TextButton.styleFrom(
@@ -182,14 +184,11 @@ class _PhotoGridState extends ConsumerState<_PhotoGrid> {
                           child: Text(l.galleryAlbumButton),
                         ),
                         if (_multi)
-                          Padding(
-                            padding: const EdgeInsets.only(left: BcSpace.xs),
-                            child: FilledButton(
-                              onPressed: _picked.isEmpty
-                                  ? null
-                                  : () => Navigator.of(context).pop(PickedAssets([..._picked])),
-                              child: Text(l.galleryDoneButton(_picked.length, widget.maxSelect)),
-                            ),
+                          FilledButton(
+                            onPressed: _picked.isEmpty
+                                ? null
+                                : () => Navigator.of(context).pop(PickedAssets([..._picked])),
+                            child: Text(l.galleryDoneButton(_picked.length, widget.maxSelect)),
                           ),
                       ],
                     ),

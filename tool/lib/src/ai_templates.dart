@@ -1,0 +1,336 @@
+import 'dart:convert';
+
+import 'package:bc_tool/src/gen/output.dart';
+import 'package:bc_tool/src/yaml_util.dart';
+
+/// scene 부품. 이 순서대로 프롬프트를 짠다.
+const scenePartOrder = ['subject', 'place', 'light', 'look', 'camera', 'wardrobe', 'layout'];
+const aiTemplateSizes = ['portrait', 'square', 'landscape'];
+
+class AiSlotSpec {
+  const new(this.slot, this.label, {required this.otherPerson});
+  final String slot;
+  final String label;
+  final bool otherPerson;
+}
+
+class AiTemplateSpec {
+  const new({
+    required this.id,
+    required this.category,
+    required this.label,
+    required this.desc,
+    required this.inputs,
+    required this.credits,
+    required this.size,
+    required this.customPrompt,
+    required this.scene,
+  });
+
+  final String id;
+  final String category;
+  final String label;
+  final String desc;
+  final List<AiSlotSpec> inputs;
+  final int credits;
+  final String size;
+  final bool customPrompt;
+  final Map<String, String> scene;
+
+  /// 옷을 바꾸는 템플릿은 만 14세 미만에게 숨긴다 (AI 기능 이용 정책 제2조).
+  bool get minorHidden => scene.containsKey('wardrobe');
+}
+
+class AiTemplatesSpec {
+  const new({
+    required this.model,
+    required this.quality,
+    required this.rules,
+    required this.promptMaxChars,
+    required this.maxVariants,
+    required this.maxInputBytes,
+    required this.sizes,
+    required this.categories,
+    required this.templates,
+  });
+
+  factory empty() => const AiTemplatesSpec(
+    model: '',
+    quality: 'medium',
+    rules: [],
+    promptMaxChars: 0,
+    maxVariants: 1,
+    maxInputBytes: 0,
+    sizes: {},
+    categories: [],
+    templates: [],
+  );
+
+  factory parse(Map<String, Object?> y, List<String> errors) {
+    const where = 'ai_templates.yaml';
+    final root = Fields(where, y, errors)
+      ..onlyKeys({'defaults', 'limits', 'sizes', 'categories', 'templates'});
+    final d = Fields('$where.defaults', root.obj('defaults'), errors)
+      ..onlyKeys({'model', 'quality', 'rules'});
+    final lim = Fields('$where.limits', root.obj('limits'), errors)
+      ..onlyKeys({'prompt_max_chars', 'max_variants', 'max_input_bytes'});
+    final sizesRaw = root.obj('sizes');
+    final sizes = <String, String>{};
+    for (final k in aiTemplateSizes) {
+      final v = sizesRaw[k];
+      if (v is! String || !RegExp(r'^\d{3,4}x\d{3,4}$').hasMatch(v)) {
+        errors.add('$where.sizes.$k: 1024x1536 같은 모양이어야 해요');
+      } else {
+        sizes[k] = v;
+      }
+    }
+    final categories = <({String id, String label})>[];
+    for (final c in root.objects('categories')) {
+      final f = Fields('$where.categories', c, errors)..onlyKeys({'id', 'label'});
+      categories.add((
+        id: f.str('id', pattern: RegExp(r'^[a-z]+$')),
+        label: f.str('label', pattern: RegExp(r'^aiTplCat[A-Z][A-Za-z0-9]*$')),
+      ));
+    }
+    final catIds = {for (final c in categories) c.id};
+    final templates = <AiTemplateSpec>[];
+    final seen = <String>{};
+    for (final m in root.objects('templates')) {
+      final id = m['id'] is String ? m['id']! as String : '?';
+      final w = '$where[$id]';
+      final f = Fields(w, m, errors)
+        ..onlyKeys({
+          'id',
+          'category',
+          'label',
+          'desc',
+          'inputs',
+          'credits',
+          'size',
+          'custom_prompt',
+          'scene',
+        })
+        ..str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$'));
+      if (!seen.add(id)) errors.add('$w: id 가 겹쳐요');
+      final category = f.str('category');
+      if (!catIds.contains(category)) errors.add('$w.category: categories 에 없는 묶음이에요');
+      final inputs = <AiSlotSpec>[];
+      final slots = <String>{};
+      for (final i in f.objects('inputs')) {
+        final s = Fields('$w.inputs', i, errors)..onlyKeys({'slot', 'label', 'other_person'});
+        final slot = s.str('slot', pattern: RegExp(r'^[a-z]+$'));
+        if (!slots.add(slot)) errors.add('$w.inputs: slot $slot 이 겹쳐요');
+        inputs.add(
+          AiSlotSpec(
+            slot,
+            s.str('label', pattern: RegExp(r'^aiTplSlot[A-Z][A-Za-z0-9]*$')),
+            otherPerson: s.flag('other_person', fallback: false),
+          ),
+        );
+      }
+      if (inputs.isEmpty || inputs.length > 2) errors.add('$w.inputs: 사진 칸은 1~2개예요');
+      if (inputs.isNotEmpty && inputs.first.otherPerson) {
+        errors.add('$w.inputs: 첫 칸은 본인 사진이어야 해요 (other_person 은 둘째 칸부터)');
+      }
+      final scene = <String, String>{};
+      final sceneRaw = f.obj('scene');
+      for (final e in sceneRaw.entries) {
+        if (!scenePartOrder.contains(e.key)) {
+          errors.add('$w.scene.${e.key}: 모르는 부품이에요 (${scenePartOrder.join(', ')})');
+        } else if (e.value is! String || (e.value! as String).trim().isEmpty) {
+          errors.add('$w.scene.${e.key}: 영어 문장이어야 해요');
+        } else {
+          scene[e.key] = (e.value! as String).trim();
+        }
+      }
+      final subject = scene['subject'] ?? '';
+      if (subject.isEmpty) errors.add('$w.scene.subject: 꼭 있어야 해요');
+      for (var n = 1; n <= inputs.length; n++) {
+        if (!subject.contains('image $n')) {
+          errors.add('$w.scene.subject: 사진 칸 $n 을 "image $n" 으로 가리켜야 해요');
+        }
+      }
+      if (subject.contains('image ${inputs.length + 1}')) {
+        errors.add('$w.scene.subject: 없는 사진 칸(image ${inputs.length + 1})을 가리켜요');
+      }
+      templates.add(
+        AiTemplateSpec(
+          id: id,
+          category: category,
+          label: f.str('label', pattern: RegExp(r'^aiTpl[A-Z][A-Za-z0-9]*$')),
+          desc: f.str('desc', pattern: RegExp(r'^aiTpl[A-Z][A-Za-z0-9]*Desc$')),
+          inputs: inputs,
+          credits: f.integer('credits', min: 1, max: 10),
+          size: f.oneOf('size', aiTemplateSizes),
+          customPrompt: f.flag('custom_prompt', fallback: false),
+          scene: scene,
+        ),
+      );
+    }
+    final rules = d.strings('rules');
+    if (rules.isEmpty) errors.add('$where.defaults.rules: 얼굴을 지키는 규칙이 있어야 해요');
+    return AiTemplatesSpec(
+      model: d.str('model'),
+      quality: d.oneOf('quality', ['low', 'medium', 'high']),
+      rules: rules,
+      promptMaxChars: lim.integer('prompt_max_chars', min: 10, max: 500),
+      maxVariants: lim.integer('max_variants', min: 1, max: 8),
+      maxInputBytes: lim.integer('max_input_bytes', min: 100000, max: 50000000),
+      sizes: sizes,
+      categories: categories,
+      templates: templates,
+    );
+  }
+
+  final String model;
+  final String quality;
+  final List<String> rules;
+  final int promptMaxChars;
+  final int maxVariants;
+  final int maxInputBytes;
+  final Map<String, String> sizes;
+  final List<({String id, String label})> categories;
+  final List<AiTemplateSpec> templates;
+
+  /// 서버가 그대로 OpenAI 에 보내는 프롬프트. 사용자가 더 적은 말은 서버가 맨 끝에 덧붙인다.
+  String promptOf(AiTemplateSpec t) {
+    String sentence(String s) => s.endsWith('.') ? s : '$s.';
+    final s = t.scene;
+    final lines = <String>[
+      sentence(s['subject']!.replaceFirstMapped(RegExp('^.'), (m) => m[0]!.toUpperCase())),
+      if (s['place'] case final v?) sentence('Setting: $v'),
+      if (s['light'] case final v?) sentence('Lighting: $v'),
+      if (s['look'] case final v?) sentence('Look: $v'),
+      if (s['camera'] case final v?) sentence('Camera: $v'),
+      if (s['wardrobe'] case final v?) sentence('Wardrobe: $v'),
+      if (s['layout'] case final v?) sentence('Layout: $v'),
+      ...rules.map(sentence),
+    ];
+    return lines.join('\n');
+  }
+}
+
+const _editCoreGen = 'packages/edit_core/lib/src/gen';
+
+List<GenFile> aiTemplateFiles(AiTemplatesSpec spec) {
+  if (spec.templates.isEmpty) return const [];
+  return [
+    GenFile('$_editCoreGen/ai_templates.g.dart', _dart(spec), sources: ['ssot/ai_templates.yaml']),
+    GenFile(
+      'apps/mobile/lib/core/l10n/ai_labels.g.dart',
+      _labels(spec),
+      sources: ['ssot/ai_templates.yaml'],
+    ),
+    GenFile('server/crates/bc_api/src/ai/templates.g.json', serverJson(spec)),
+  ];
+}
+
+String _dart(AiTemplatesSpec s) {
+  final b = StringBuffer(dartHeader(['ssot/ai_templates.yaml']))
+    ..writeln("import 'package:edit_core/src/catalog/ai_template_def.dart';")
+    ..writeln()
+    ..writeln('/// 사용자가 더 적을 수 있는 글자 수.')
+    ..writeln('const aiPromptMaxChars = ${s.promptMaxChars};')
+    ..writeln()
+    ..writeln('/// 한 번에 만들 수 있는 결과 장 수.')
+    ..writeln('const aiMaxVariants = ${s.maxVariants};')
+    ..writeln()
+    ..writeln('/// 사진 한 장 업로드 상한 (바이트).')
+    ..writeln('const aiMaxInputBytes = ${s.maxInputBytes};')
+    ..writeln()
+    ..writeln('const aiTemplateCategories = <AiTemplateCategory>[');
+  for (final c in s.categories) {
+    b.writeln('  AiTemplateCategory(id: ${dartStr(c.id)}, label: ${dartStr(c.label)}),');
+  }
+  b
+    ..writeln('];')
+    ..writeln()
+    ..writeln('const builtInAiTemplates = <AiTemplateDef>[');
+  for (final t in s.templates) {
+    b
+      ..writeln('  AiTemplateDef(')
+      ..writeln('    id: ${dartStr(t.id)},')
+      ..writeln('    category: ${dartStr(t.category)},')
+      ..writeln('    label: ${dartStr(t.label)},')
+      ..writeln('    desc: ${dartStr(t.desc)},')
+      ..writeln('    inputs: [');
+    for (final i in t.inputs) {
+      b.writeln(
+        '      AiSlotDef(slot: ${dartStr(i.slot)}, label: ${dartStr(i.label)}, otherPerson: ${i.otherPerson}),',
+      );
+    }
+    b
+      ..writeln('    ],')
+      ..writeln('    credits: ${t.credits},')
+      ..writeln('    size: AiTemplateSize.${t.size},')
+      ..writeln('    customPrompt: ${t.customPrompt},')
+      ..writeln('    minorHidden: ${t.minorHidden},')
+      ..writeln('  ),');
+  }
+  b.writeln('];');
+  return b.toString();
+}
+
+String _labels(AiTemplatesSpec s) {
+  final b = StringBuffer(dartHeader(['ssot/ai_templates.yaml']))
+    ..writeln("import 'package:beautychange/l10n/gen/app_localizations.dart';")
+    ..writeln()
+    ..writeln('String aiTemplateLabel(AppLocalizations l, String id) => switch (id) {');
+  for (final t in s.templates) {
+    b.writeln('  ${dartStr(t.id)} => l.${t.label},');
+  }
+  b
+    ..writeln('  _ => id,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('String aiTemplateDesc(AppLocalizations l, String id) => switch (id) {');
+  for (final t in s.templates) {
+    b.writeln('  ${dartStr(t.id)} => l.${t.desc},');
+  }
+  b
+    ..writeln("  _ => '',")
+    ..writeln('};')
+    ..writeln()
+    ..writeln('String aiSlotLabel(AppLocalizations l, String labelKey) => switch (labelKey) {');
+  for (final k in {for (final t in s.templates) ...t.inputs.map((i) => i.label)}) {
+    b.writeln('  ${dartStr(k)} => l.$k,');
+  }
+  b
+    ..writeln('  _ => labelKey,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('String aiCategoryLabel(AppLocalizations l, String id) => switch (id) {');
+  for (final c in s.categories) {
+    b.writeln('  ${dartStr(c.id)} => l.${c.label},');
+  }
+  b
+    ..writeln('  _ => id,')
+    ..writeln('};');
+  return b.toString();
+}
+
+/// 서버용. 프롬프트는 여기서 한 번 짜서 넣는다 (서버·앱이 따로 짜지 않게).
+String serverJson(AiTemplatesSpec s) {
+  final out = {
+    'generated_from': 'ssot/ai_templates.yaml',
+    'note': generatedNote,
+    'model': s.model,
+    'quality': s.quality,
+    'prompt_max_chars': s.promptMaxChars,
+    'max_variants': s.maxVariants,
+    'max_input_bytes': s.maxInputBytes,
+    'templates': {
+      for (final t in s.templates)
+        t.id: {
+          'inputs': t.inputs.length,
+          'other_person': [for (final i in t.inputs) i.otherPerson],
+          'credits': t.credits,
+          'size': s.sizes[t.size],
+          'custom_prompt': t.customPrompt,
+          'minor_hidden': t.minorHidden,
+          'prompt': s.promptOf(t),
+        },
+    },
+  };
+  return '${const JsonEncoder.withIndent('  ').convert(out)}\n';
+}

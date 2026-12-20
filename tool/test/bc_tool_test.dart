@@ -1,6 +1,7 @@
 import 'package:bc_tool/bc_tool.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/lut/color.dart';
+import 'package:bc_tool/src/yaml_util.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -233,6 +234,93 @@ void main() {
       final issues = Issues();
       runChecks(s, issues, release: true, generated: allGenerated(s));
       expect(issues.errors.any((e) => e.contains('채우지 않은 칸')), isTrue);
+    });
+  });
+
+  group('AI 템플릿', () {
+    final s = Ssot.load(Repo.find());
+    final spec = s.aiTemplates;
+
+    AiTemplatesSpec parse(String yaml) {
+      final errors = <String>[];
+      final y = loadYamlMap(yaml);
+      final spec = AiTemplatesSpec.parse(y, errors);
+      if (errors.isNotEmpty) throw StateError(errors.join('\n'));
+      return spec;
+    }
+
+    const base = '''
+defaults: {model: m, quality: medium, rules: [Keep faces.]}
+limits: {prompt_max_chars: 100, max_variants: 4, max_input_bytes: 1000000}
+sizes: {portrait: 1024x1536, square: 1024x1024, landscape: 1536x1024}
+categories: [{id: profile, label: aiTplCatProfile}]
+templates:
+''';
+
+    test('저장소 템플릿은 스키마 오류가 없고 프롬프트에 얼굴 규칙이 붙는다', () {
+      expect(s.schemaErrors, isEmpty);
+      expect(spec.templates, isNotEmpty);
+      for (final t in spec.templates) {
+        final p = spec.promptOf(t);
+        for (final r in spec.rules) {
+          expect(p, contains(r), reason: t.id);
+        }
+      }
+    });
+
+    test('옷을 바꾸는 템플릿은 만 14세 미만에게 숨긴다', () {
+      final t = parse('''
+${base}  - id: knit
+    category: profile
+    label: aiTplKnit
+    desc: aiTplKnitDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    scene: {subject: the person in image 1, wardrobe: a sweater}
+''').templates.single;
+      expect(t.minorHidden, isTrue);
+    });
+
+    test('사진 칸을 프롬프트에서 가리키지 않으면 막는다', () {
+      expect(
+        () => parse('''
+${base}  - id: two
+    category: profile
+    label: aiTplTwo
+    desc: aiTplTwoDesc
+    inputs: [{slot: me, label: aiTplSlotMe}, {slot: friend, label: aiTplSlotFriend, other_person: true}]
+    credits: 2
+    size: portrait
+    scene: {subject: the person in image 1 alone}
+'''),
+        throwsA(isA<StateError>().having((e) => e.message, 'm', contains('image 2'))),
+      );
+    });
+
+    test('첫 칸이 다른 사람 사진이면 막는다', () {
+      expect(
+        () => parse('''
+${base}  - id: x
+    category: profile
+    label: aiTplX
+    desc: aiTplXDesc
+    inputs: [{slot: friend, label: aiTplSlotFriend, other_person: true}]
+    credits: 1
+    size: portrait
+    scene: {subject: the person in image 1}
+'''),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('서버 목록에는 프롬프트가, 앱 목록에는 프롬프트가 없다', () {
+      final files = {for (final f in aiTemplateFiles(spec)) f.path: f.content};
+      final json = files['server/crates/bc_api/src/ai/templates.g.json']!;
+      final dart = files['packages/edit_core/lib/src/gen/ai_templates.g.dart']!;
+      expect(json, contains('"prompt"'));
+      expect(dart, isNot(contains('Keep every person')));
+      expect(dart, isNot(contains('Setting:')));
     });
   });
 }

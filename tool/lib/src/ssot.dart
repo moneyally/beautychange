@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:bc_tool/src/ai_templates.dart';
+
 import 'package:bc_tool/src/repo.dart';
 import 'package:bc_tool/src/yaml_util.dart';
 
@@ -39,6 +41,9 @@ class Ssot {
         ..schemaErrors.add('ssot/design_tokens.json: 읽을 수 없어요 ($e)')
         ..tokens = TokensSpec.parse(const {}, []);
     }
+    s.aiTemplates = repo.exists('ssot/ai_templates.yaml')
+        ? AiTemplatesSpec.parse(yaml('ssot/ai_templates.yaml'), s.schemaErrors)
+        : AiTemplatesSpec.empty();
     return s;
   }
 
@@ -53,6 +58,7 @@ class Ssot {
   late EntitlementsSpec entitlements;
   late FaceEffectsSpec faceEffects;
   late TokensSpec tokens;
+  late AiTemplatesSpec aiTemplates;
   late Map<String, Object?> gates;
 }
 

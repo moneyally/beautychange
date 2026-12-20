@@ -1,0 +1,101 @@
+{
+  "generated_from": "ssot/ai_templates.yaml",
+  "note": "직접 수정 금지. 원본을 고친 뒤 `dart run tool/bin/bc_tool.dart gen`",
+  "model": "gpt-image-2.5-sunburst",
+  "quality": "medium",
+  "prompt_max_chars": 120,
+  "max_variants": 4,
+  "max_input_bytes": 15000000,
+  "templates": {
+    "studio_profile": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "A chest-up studio portrait of the person in image 1, relaxed natural expression.\nSetting: a seamless warm light-gray paper backdrop.\nLighting: soft beauty-dish key light with gentle fill, small catchlights in the eyes.\nLook: clean high-end photo studio profile, natural skin texture, true-to-life color.\nCamera: 85mm lens, eye-level, shallow depth of field.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "yearbook_y2k": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": false,
+      "minor_hidden": false,
+      "prompt": "A school yearbook portrait of the person in image 1, slight smile, shoulders square to the camera.\nSetting: a plain mottled blue studio backdrop typical of early-2000s school photos.\nLighting: flat on-camera flash with soft falloff.\nLook: early-2000s film scan, mild grain, slightly warm color cast.\nCamera: 70mm lens, centered head-and-shoulders crop.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "cinematic_night": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 standing on a city street at night, looking slightly off camera.\nSetting: a rain-wet downtown street with blurred neon shop signs in the background.\nLighting: mixed teal and warm practical lights, soft rim light on the hair.\nLook: cinematic color grade, gentle film grain, moody but natural skin tones.\nCamera: 50mm lens, waist-up, shallow depth of field with round bokeh.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "cafe_snap": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "A candid snapshot of the person in image 1 sitting at a small table by a window.\nSetting: a bright minimal cafe with light wood, white walls and a latte on the table.\nLighting: soft daylight from the window, gentle shadows.\nLook: airy, slightly faded pastel tones like a lifestyle magazine snap.\nCamera: 35mm lens, half-body, natural candid framing.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "film_couple": {
+      "inputs": 2,
+      "other_person": [
+        false,
+        true
+      ],
+      "credits": 2,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 and the person in image 2 walking side by side and laughing together.\nSetting: a quiet tree-lined street at golden hour.\nLighting: warm low sun from behind, soft natural fill on the faces.\nLook: 35mm color film snapshot, soft grain, warm highlights.\nCamera: 35mm lens, full-body to knees, candid moment.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "photo_booth": {
+      "inputs": 2,
+      "other_person": [
+        false,
+        true
+      ],
+      "credits": 2,
+      "size": "1024x1536",
+      "custom_prompt": false,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 and the person in image 2 posing together with playful expressions.\nSetting: a self photo booth with a plain light pink backdrop.\nLighting: bright even booth flash.\nLook: crisp, slightly high-contrast photo booth print.\nCamera: frontal, chest-up, both faces fully visible.\nLayout: a vertical strip of four frames with thin white borders, a different pose in each frame.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "cherry_blossom": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 under cherry blossom trees, turning slightly toward the camera.\nSetting: a park path covered with pink petals, blossoms filling the background.\nLighting: soft spring daylight, gentle backlight through the petals.\nLook: bright, soft pastel spring tones.\nCamera: 85mm lens, waist-up, blossoms blurred in the foreground.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "christmas_knit": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": false,
+      "minor_hidden": true,
+      "prompt": "The person in image 1 holding a warm mug, cozy smile.\nSetting: a living room with a decorated Christmas tree and warm string lights.\nLighting: warm tungsten ambient light with glowing bokeh from the tree lights.\nLook: cozy winter holiday mood, rich warm color.\nCamera: 50mm lens, chest-up.\nWardrobe: a cream cable-knit sweater.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    }
+  }
+}

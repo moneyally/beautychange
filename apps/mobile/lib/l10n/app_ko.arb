@@ -1255,7 +1255,7 @@
   "@aiConsentTitle": {
     "description": "AI 업로드 동의 제목"
   },
-  "aiConsentBody": "AI 기능은 사진을 서버에서 처리해요. 사진과 결과는 24시간 안에 지워지고 AI 학습에 쓰지 않아요.",
+  "aiConsentBody": "AI 기능은 사진을 서버로 보내 처리해요. 우리 서버에서는 24시간 안에 지우고, 처리 업체는 남용 방지 확인을 위해 최대 30일 보관한 뒤 지워요. 어디서도 AI 학습에 쓰지 않아요.",
   "@aiConsentBody": {
     "description": "AI 업로드 동의 본문"
   },
@@ -2290,5 +2290,101 @@
   "settingsLicenses": "오픈소스 라이선스",
   "@settingsLicenses": {
     "description": "설정 항목"
+  },
+  "aiTplCatProfile": "프로필",
+  "@aiTplCatProfile": {
+    "description": "AI 템플릿 묶음"
+  },
+  "aiTplCatCouple": "커플",
+  "@aiTplCatCouple": {
+    "description": "AI 템플릿 묶음"
+  },
+  "aiTplCatFriends": "친구",
+  "@aiTplCatFriends": {
+    "description": "AI 템플릿 묶음"
+  },
+  "aiTplCatMood": "무드",
+  "@aiTplCatMood": {
+    "description": "AI 템플릿 묶음"
+  },
+  "aiTplCatSeason": "계절",
+  "@aiTplCatSeason": {
+    "description": "AI 템플릿 묶음"
+  },
+  "aiTplSlotMe": "내 사진",
+  "@aiTplSlotMe": {
+    "description": "AI 템플릿 사진 칸"
+  },
+  "aiTplSlotPartner": "상대 사진",
+  "@aiTplSlotPartner": {
+    "description": "AI 템플릿 사진 칸 (다른 사람)"
+  },
+  "aiTplSlotFriend": "친구 사진",
+  "@aiTplSlotFriend": {
+    "description": "AI 템플릿 사진 칸 (다른 사람)"
+  },
+  "aiTplStudioProfile": "스튜디오 프로필",
+  "@aiTplStudioProfile": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplStudioProfileDesc": "깔끔한 배경과 부드러운 조명으로 찍은 프로필 사진",
+  "@aiTplStudioProfileDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplYearbookY2k": "2000년대 졸업 앨범",
+  "@aiTplYearbookY2k": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplYearbookY2kDesc": "파란 배경에 플래시가 터진 그 시절 졸업 사진",
+  "@aiTplYearbookY2kDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplCinematicNight": "시네마 야경",
+  "@aiTplCinematicNight": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplCinematicNightDesc": "비 온 뒤 네온 거리, 영화 같은 색감",
+  "@aiTplCinematicNightDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplCafeSnap": "카페 스냅",
+  "@aiTplCafeSnap": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplCafeSnapDesc": "창가 햇살이 드는 카페에서 찍힌 듯한 사진",
+  "@aiTplCafeSnapDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplFilmCouple": "필름 커플",
+  "@aiTplFilmCouple": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplFilmCoupleDesc": "노을 지는 거리에서 필름 카메라로 찍은 커플 사진",
+  "@aiTplFilmCoupleDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplPhotoBooth": "네 컷 사진관",
+  "@aiTplPhotoBooth": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplPhotoBoothDesc": "친구와 함께 찍는 네 컷 사진 한 장",
+  "@aiTplPhotoBoothDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplCherryBlossom": "벚꽃 산책",
+  "@aiTplCherryBlossom": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplCherryBlossomDesc": "꽃잎이 흩날리는 봄날 공원",
+  "@aiTplCherryBlossomDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplChristmasKnit": "크리스마스 니트",
+  "@aiTplChristmasKnit": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplChristmasKnitDesc": "트리 조명 아래 니트를 입은 따뜻한 사진",
+  "@aiTplChristmasKnitDesc": {
+    "description": "AI 템플릿 설명"
   }
 }

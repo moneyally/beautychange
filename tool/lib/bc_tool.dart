@@ -1,6 +1,7 @@
 /// 뷰티체인지 SSOT 도구.
 library;
 
+import 'package:bc_tool/src/ai_templates.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/gen/edit_core_gen.dart';
 import 'package:bc_tool/src/gen/legal_gen.dart';
@@ -8,6 +9,7 @@ import 'package:bc_tool/src/gen/output.dart';
 import 'package:bc_tool/src/gen/platform_gen.dart';
 import 'package:bc_tool/src/ssot.dart';
 
+export 'src/ai_templates.dart';
 export 'src/check/checks.dart';
 export 'src/gen/legal_gen.dart';
 export 'src/gen/output.dart';
@@ -24,4 +26,5 @@ List<GenFile> allGenerated(Ssot s) => [
   ...appFiles(s),
   ...platformFiles(s),
   ...legalFiles(s),
+  ...aiTemplateFiles(s.aiTemplates),
 ];

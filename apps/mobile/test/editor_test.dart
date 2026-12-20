@@ -1,4 +1,7 @@
+import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/projects/project.dart';
@@ -83,6 +86,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(en.exportAlreadySaved), findsOneWidget);
     expect(app.render.exports, hasLength(1));
+  });
+
+  testWidgets('고치던 도구가 열린 채 저장해도 그 편집이 프로젝트에 남는다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+    final c = app.container.read(editorControllerProvider(_args).notifier)
+      ..openTool(ToolRegistry.builtIn['skin.smooth']!);
+    final out = await c.save(toLibrary: true, album: 'BeautyChange');
+    await tester.pumpAndSettle();
+
+    expect(out, isA<SaveDone>());
+    final saved = (await app.repo.find('p1'))!;
+    expect(saved.stack.active.single.type, 'skin.smooth', reason: '저장이 편집 전 프로젝트로 덮으면 안 된다');
+    expect(saved.isSaved(RenderPlan.build(saved.stack, sourceId: 'p1').hash), isTrue);
+  });
+
+  testWidgets('보관함에 못 넣었으면 저장됨으로 남기지 않고 다시 저장할 수 있다', (tester) async {
+    final app = TestApp(
+      projects: [_project()],
+      media: FakeMediaLibrary(failWith: EngineErrorCode.unknown),
+    );
+    await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+    final c = app.container.read(editorControllerProvider(_args).notifier)
+      ..openTool(ToolRegistry.builtIn['skin.smooth']!);
+    final first = await c.save(toLibrary: true, album: 'BeautyChange');
+    await tester.pumpAndSettle();
+    expect(first, isA<SaveDone>().having((d) => d.inLibrary, 'inLibrary', isFalse));
+    expect((await app.repo.find('p1'))!.exportedHash, isNull);
+
+    final again = await c.save(toLibrary: true, album: 'BeautyChange');
+    expect(again, isNot(isA<SaveAlreadySaved>()));
+    expect(app.render.exports, hasLength(2));
+  });
+
+  testWidgets('워터마크로 저장한 뒤 PRO 가 되면 깨끗한 사진으로 다시 저장할 수 있다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+    final c = app.container.read(editorControllerProvider(_args).notifier)
+      ..openTool(ToolRegistry.builtIn['skin.smooth']!);
+    expect(await c.save(toLibrary: true, album: 'BeautyChange'), isA<SaveDone>());
+    expect(await c.save(toLibrary: true, album: 'BeautyChange'), isA<SaveAlreadySaved>());
+
+    app.container.read(entitlementsProvider.notifier).entitlements = const Entitlements(
+      isPro: true,
+    );
+    expect(await c.save(toLibrary: true, album: 'BeautyChange'), isA<SaveDone>());
+    expect(app.render.exports.last.watermark, isFalse);
+    expect(app.render.exports.last.maxLongEdge, 0);
+    expect(await c.save(toLibrary: true, album: 'BeautyChange'), isA<SaveAlreadySaved>());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('밑에 화면 없이 열린 편집 화면은 닫으면 홈으로 간다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester);
+    // 온보딩처럼 go 로 바로 들어온다 (밑에 화면 없음).
+    app.router.go(Routes.editorWith(project: 'p1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(en.commonClose));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(app.router.state.uri.path, Routes.home);
+  });
+
+  testWidgets('밑에 화면 없이 열린 편집 화면에서 뒤로 가기는 앱을 끄지 않고 홈으로 간다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester);
+    // 온보딩처럼 go 로 바로 들어온다 (밑에 화면 없음).
+    app.router.go(Routes.editorWith(project: 'p1'));
+    await tester.pumpAndSettle();
+    final handled = await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(handled, isTrue, reason: 'false 면 시스템이 앱을 닫는다');
+    expect(app.router.state.uri.path, Routes.home);
   });
 
   testWidgets('PRO 도구가 들어 있으면 저장할 때 페이월을 연다', (tester) async {

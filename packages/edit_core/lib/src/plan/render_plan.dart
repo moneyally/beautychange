@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:edit_core/src/catalog/filter_def.dart';
+import 'package:edit_core/src/gen/filters.g.dart';
 import 'package:edit_core/src/gen/tools.g.dart';
 import 'package:edit_core/src/model/edit_op.dart';
 import 'package:edit_core/src/model/edit_stack.dart';
@@ -53,7 +55,9 @@ class RenderPlan {
     required this.dropped,
     required this.pendingAiOpIds,
     required this.hash,
-  });
+    this.baked = const [],
+    Map<String, FilterDef>? filters,
+  }) : _catalog = filters;
 
   /// [stack] 에서 렌더 계획을 만든다.
   factory build(
@@ -61,8 +65,10 @@ class RenderPlan {
     ToolRegistry? registry,
     PolicyContext policy = PolicyContext.standard,
     String? sourceId,
+    Iterable<FilterDef>? filters,
   }) {
     final reg = registry ?? ToolRegistry.builtIn;
+    final catalog = filters == null ? _builtInFilters : {for (final f in filters) f.id: f};
     final dropped = <String, DropReason>{};
     final pending = <String>[];
     final active = stack.active;
@@ -82,11 +88,18 @@ class RenderPlan {
 
     // 2. 그릴 후보 고르기.
     final candidates = <({int order, ToolDef tool, EditOp op})>[];
+    final baked = <RenderStep>[];
     for (var i = 0; i < active.length; i++) {
       final op = active[i];
       final tool = reg[op.type];
       if (i < baseIndex) {
         dropped[op.id] = DropReason.bakedIntoAiResult;
+        // 그리지는 않지만 AI 입력에 들어간 효과다. 이용 권한 판정은 이것까지 본다.
+        if (op.enabled && tool != null && !tool.macro && !tool.isCloud) {
+          if (!(policy.isUnder14 && tool.minorHidden)) {
+            baked.add(RenderStep(tool: tool, op: op, params: _normalize(tool, op, policy)));
+          }
+        }
       } else if (!op.enabled) {
         dropped[op.id] = DropReason.disabled;
       } else if (tool == null) {
@@ -141,7 +154,9 @@ class RenderPlan {
       steps: List.unmodifiable(steps),
       dropped: Map.unmodifiable(dropped),
       pendingAiOpIds: List.unmodifiable(pending),
-      hash: _hash(sourceId, baseRef, steps),
+      hash: _hash(sourceId, baseRef, steps, catalog),
+      baked: List.unmodifiable(baked),
+      filters: catalog,
     );
   }
 
@@ -153,16 +168,35 @@ class RenderPlan {
   /// 결과를 기다리는 AI op.
   final List<String> pendingAiOpIds;
 
+  /// AI 결과에 구워진 단계. 그리지 않지만 그 효과는 결과 사진에 들어 있다.
+  final List<RenderStep> baked;
+
   /// 실제로 그리는 내용만으로 만든 해시. 같은 입력 + 같은 계획 = 같은 해시.
   final String hash;
 
   bool get isEmpty => steps.isEmpty && baseImageRef == null;
 
-  /// 계획에 쓰인 PRO 도구 id.
+  /// 계획에 쓰인 PRO 도구 id. AI 결과에 구워진 도구도 포함한다
+  /// (AI 를 한 번 돌리면 PRO 효과가 결제 검사에서 빠지던 버그).
   Set<String> get proToolIds => {
-    for (final s in steps)
+    for (final s in [...baked, ...steps])
       if (s.tool.tier == ToolTier.pro) s.tool.id,
   };
+
+  /// 계획에 쓰인 PRO 필터 id (AI 결과에 구워진 것 포함).
+  Set<String> get proFilterIds => {
+    for (final s in [...baked, ...steps])
+      if (_filterOf(s)?.isPro ?? false) _filterOf(s)!.id,
+  };
+
+  final Map<String, FilterDef>? _catalog;
+
+  FilterDef? _filterOf(RenderStep s) => _lookup(_catalog ?? _builtInFilters, s);
+
+  static final Map<String, FilterDef> _builtInFilters = {for (final f in builtInFilters) f.id: f};
+
+  static FilterDef? _lookup(Map<String, FilterDef> catalog, RenderStep s) =>
+      s.tool.id == 'filter.lut' ? catalog[s.params['filter']] : null;
 
   /// AI 결과에 구워진 op 인지. 이런 op 는 끄거나 고쳐도 화면이 바뀌지 않으므로
   /// 에디터는 'AI 다시 실행' 안내를 띄운다 (설계서 6장 규칙).
@@ -201,12 +235,22 @@ class RenderPlan {
     return v.clamp(-limit, limit);
   }
 
-  static String _hash(String? sourceId, String? baseRef, List<RenderStep> steps) {
+  static String _hash(
+    String? sourceId,
+    String? baseRef,
+    List<RenderStep> steps,
+    Map<String, FilterDef> catalog,
+  ) {
+    // v2: 필터 색 버전을 넣는다. 같은 필터 id 라도 색이 바뀌면 다른 결과다.
     final payload = canonicalJson({
-      'v': 1,
+      'v': 2,
       'src': sourceId,
       'base': baseRef,
       'steps': [for (final s in steps) s.toEngineJson()],
+      'luts': {
+        for (final s in steps)
+          if (_lookup(catalog, s) case final f?) f.id: f.version,
+      },
     });
     return sha256.convert(utf8.encode(payload)).toString();
   }

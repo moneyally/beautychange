@@ -79,16 +79,43 @@ void main() {
     });
 
     test('무료 저장은 PRO 도구가 없을 때만, 해상도 상한과 워터마크', () {
-      final plan = RenderPlan.build(stackOf([op('skin.wrinkle', {}, face0)]));
-      final free = gate.export(plan, Entitlements.free, proFilterIds: {'film_cool'});
+      final plan = RenderPlan.build(
+        stackOf([
+          op('skin.wrinkle', {}, face0),
+          op('filter.lut', {'filter': 'portrait_rosy'}),
+        ]),
+      );
+      final free = gate.export(plan, Entitlements.free);
       expect(free.allowed, isFalse);
-      expect(free.lockedProTools, {'skin.wrinkle', 'film_cool'});
+      expect(free.lockedProTools, {'skin.wrinkle', 'portrait_rosy'});
       expect(free.maxLongEdge, 2048);
       expect(free.watermark, isTrue);
       final pro = gate.export(plan, const Entitlements(isPro: true));
       expect(pro.allowed, isTrue);
       expect(pro.maxLongEdge, isNull);
       expect(pro.watermark, isFalse);
+    });
+
+    test('AI 결과에 구워진 PRO 도구·필터도 무료 저장을 막는다', () {
+      final plan = RenderPlan.build(
+        stackOf([
+          op('skin.wrinkle', {}, face0),
+          op('filter.lut', {'filter': 'portrait_rosy'}),
+          op('ai.restore', {}, OpTarget.none, null, 'asset1'),
+        ]),
+      );
+      expect(plan.steps, isEmpty, reason: 'AI 앞 단계는 그리지 않는다');
+      final free = gate.export(plan, Entitlements.free);
+      expect(free.lockedProTools, {'skin.wrinkle', 'portrait_rosy'});
+      expect(gate.export(plan, const Entitlements(isPro: true)).allowed, isTrue);
+    });
+
+    test('꺼 둔 op 는 AI 앞이어도 결제 검사에 안 들어간다', () {
+      final s = stackOf([op('skin.wrinkle', {}, face0)]);
+      final off = s
+          .toggle(s.active.single.id)
+          .apply(op('ai.restore', {}, OpTarget.none, null, 'a'));
+      expect(gate.export(RenderPlan.build(off), Entitlements.free).allowed, isTrue);
     });
   });
 }

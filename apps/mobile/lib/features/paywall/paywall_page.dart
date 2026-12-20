@@ -72,7 +72,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
     switch (outcome) {
       case Purchased(:final entitlements):
         ref.read(entitlementsProvider.notifier).entitlements = entitlements;
-        if (offer.product.trial != null) {
+        if (offer.trial != null) {
           analytics.trialStart(product: offer.product.id);
         } else {
           analytics.purchase(product: offer.product.id);
@@ -132,7 +132,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                   for (final b in [
                     l.paywallBenefitTools,
                     l.paywallBenefitWatermark,
-                    l.paywallBenefitCredits,
+                    // l.paywallBenefitCredits: 서버가 PRO 크레딧을 실제로 주기 시작하면(로드맵 S5) 다시 넣는다.
                   ])
                     Padding(
                       padding: const EdgeInsets.only(bottom: BcSpace.md),
@@ -152,9 +152,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                           offer: o,
                           selected: o == _selected(_plans(value, rc)),
                           onTap: () => setState(() => _selectedId = o.product.id),
-                          trialDays: o.product.trial == null
-                              ? null
-                              : _trialDays(o.product.trial, rc.trialDays),
+                          trialDays: o.trial == null ? null : _trialDays(o.trial, rc.trialDays),
                         ),
                     ],
                     AsyncLoading() => const [
@@ -176,7 +174,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                   AsyncData(:final value) => _selected(_plans(value, rc)),
                   _ => null,
                 },
-                trialDays: (o) => _trialDays(o.product.trial, rc.trialDays),
+                trialDays: (o) => _trialDays(o.trial, rc.trialDays),
                 busy: _busy,
                 onBuy: (o) => unawaited(_buy(o)),
               ),
@@ -318,7 +316,7 @@ class _Checkout extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final o = selected;
-    final trial = o?.product.trial != null;
+    final trial = o?.trial != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

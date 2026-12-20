@@ -79,12 +79,13 @@ class PaywallGate {
   bool canSaveFilter({required bool filterIsPro, required Entitlements e}) =>
       !filterIsPro || e.isPro;
 
-  ExportDecision export(RenderPlan plan, Entitlements e, {Set<String> proFilterIds = const {}}) {
+  /// PRO 도구·필터는 계획이 직접 센다 (AI 결과에 구워진 것 포함). 화면이 따로 넘기지 않는다.
+  ExportDecision export(RenderPlan plan, Entitlements e) {
     if (e.isPro) {
       return const ExportDecision(lockedProTools: {}, maxLongEdge: null, watermark: false);
     }
     return ExportDecision(
-      lockedProTools: {...plan.proToolIds, ...proFilterIds},
+      lockedProTools: {...plan.proToolIds, ...plan.proFilterIds},
       maxLongEdge: freeMaxLongEdge,
       watermark: watermarkEnabled,
     );

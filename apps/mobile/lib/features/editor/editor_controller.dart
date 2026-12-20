@@ -351,27 +351,27 @@ class EditorController extends Notifier<EditorState> {
   /// PRO 가 필요한 도구가 계획에 들어 있는지 (미리보기 안내용).
   bool get hasLockedPro {
     if (ref.read(entitlementsProvider).isPro) return false;
-    return previewPlan.proToolIds.isNotEmpty || _proFilterIds(previewPlan).isNotEmpty;
+    return previewPlan.proToolIds.isNotEmpty || previewPlan.proFilterIds.isNotEmpty;
   }
-
-  Set<String> _proFilterIds(RenderPlan plan) => {
-    for (final s in plan.steps)
-      if (s.tool.id == 'filter.lut')
-        if (builtInFilters.where((f) => f.id == s.params['filter']).firstOrNull case final f?)
-          if (f.isPro) f.id,
-  };
 
   /// [toLibrary] 는 화면이 보관함 저장 권한을 확인한 결과. [album] 은 Android 폴더 이름.
   Future<SaveOutcome> save({required bool toLibrary, required String album}) async {
+    if (state.project == null) return const SaveFailed(EngineErrorCode.decode);
+    if (state.draft != null) await applyTool();
+    // applyTool 이 프로젝트를 새 스택으로 바꿨다. 앞에서 잡아 둔 프로젝트로 저장하면
+    // 마지막 편집이 날아간다.
     final p = state.project;
     if (p == null) return const SaveFailed(EngineErrorCode.decode);
-    if (state.draft != null) await applyTool();
     final plan = committedPlan;
-    final decision = ref
-        .read(paywallGateProvider)
-        .export(plan, ref.read(entitlementsProvider), proFilterIds: _proFilterIds(plan));
+    final decision = ref.read(paywallGateProvider).export(plan, ref.read(entitlementsProvider));
     if (!decision.allowed) return SaveNeedsPro(decision.lockedProTools);
-    if (p.isSaved(plan.hash)) return const SaveAlreadySaved();
+    // 워터마크·해상도가 다르면 다른 결과다 (PRO 가 된 뒤 깨끗한 사진으로 다시 저장할 수 있게).
+    final key = Project.exportKey(
+      plan.hash,
+      watermark: decision.watermark,
+      maxLongEdge: decision.maxLongEdge,
+    );
+    if (p.isSavedAs(key)) return const SaveAlreadySaved();
 
     state = state.copyWith(save: SaveStatus.saving);
     try {
@@ -390,9 +390,12 @@ class EditorController extends Notifier<EditorState> {
         ),
       );
       final inLibrary = toLibrary && await _saveToLibrary(result.path, p, album: album);
-      final saved = p.copyWith(exportedHash: result.renderHash, updatedAt: DateTime.now());
+      // 보관함에 못 넣었으면 '저장됨'으로 남기지 않는다. 다시 누르면 다시 저장한다.
+      final saved = inLibrary
+          ? p.copyWith(exportedHash: result.renderHash, exportedKey: key, updatedAt: DateTime.now())
+          : p;
       state = state.copyWith(project: saved, save: SaveStatus.done);
-      await ref.read(projectsProvider.notifier).save(saved);
+      if (inLibrary) await ref.read(projectsProvider.notifier).save(saved);
       _analytics.exportSuccess(
         source: EvExportSuccessSource.gallery,
         toolsUsed: [for (final s in plan.steps) s.tool.id],

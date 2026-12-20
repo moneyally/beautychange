@@ -141,5 +141,33 @@ void main() {
       );
       expect(plan.proToolIds, {'skin.wrinkle'});
     });
+
+    test('필터 색 버전이 바뀌면 해시도 바뀐다', () {
+      final s = stackOf([
+        op('filter.lut', {'filter': 'portrait_cream'}),
+      ]);
+      final v1 = builtInFilters.firstWhere((f) => f.id == 'portrait_cream');
+      final v2 = FilterDef(
+        id: v1.id,
+        version: '2.0',
+        category: v1.category,
+        label: v1.label,
+        tier: v1.tier,
+        rearIntensity: v1.rearIntensity,
+        skinProtect: v1.skinProtect,
+      );
+      final plan = RenderPlan.build(s, sourceId: 'src');
+      expect(RenderPlan.build(s, sourceId: 'src', filters: [v1]).hash, plan.hash);
+      expect(RenderPlan.build(s, sourceId: 'src', filters: [v2]).hash, isNot(plan.hash));
+      expect(plan.proFilterIds, isEmpty);
+      expect(
+        RenderPlan.build(
+          stackOf([
+            op('filter.lut', {'filter': 'portrait_rosy'}),
+          ]),
+        ).proFilterIds,
+        {'portrait_rosy'},
+      );
+    });
   });
 }

@@ -42,16 +42,23 @@ class EditorPage extends ConsumerWidget {
     if (s.status == EditorStatus.empty) return const _PickPhoto();
 
     return PopScope(
-      canPop: s.draft == null,
+      // 온보딩에서 context.go 로 바로 들어오면 밑에 화면이 없다. 그때 뒤로 가기가 앱을 끄지 않게
+      // 직접 받아서 홈으로 보낸다.
+      canPop: s.draft == null && context.canPop(),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) c.cancelTool();
+        if (didPop) return;
+        if (s.draft != null) {
+          c.cancelTool();
+        } else {
+          _leave(context);
+        }
       },
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
             tooltip: l.commonClose,
             icon: const Icon(Icons.close),
-            onPressed: () => context.pop(),
+            onPressed: () => _leave(context),
           ),
           actions: [
             IconButton(
@@ -149,6 +156,15 @@ class EditorPage extends ConsumerWidget {
   }
 }
 
+/// 편집 화면 닫기. 밑에 화면이 있으면 돌아가고, 없으면(온보딩에서 바로 온 경우) 홈으로.
+void _leave(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go(Routes.home);
+  }
+}
+
 class _PickPhoto extends StatelessWidget {
   const new();
 
@@ -160,7 +176,7 @@ class _PickPhoto extends StatelessWidget {
         leading: IconButton(
           tooltip: l.commonClose,
           icon: const Icon(Icons.close),
-          onPressed: () => context.pop(),
+          onPressed: () => _leave(context),
         ),
       ),
       body: Center(

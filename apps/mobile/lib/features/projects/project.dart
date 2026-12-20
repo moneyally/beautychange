@@ -12,6 +12,7 @@ class Project {
     required this.updatedAt,
     this.name,
     this.exportedHash,
+    this.exportedKey,
   });
 
   factory fromJson(Map<String, Object?> j) => Project(
@@ -22,6 +23,7 @@ class Project {
     createdAt: DateTime.fromMillisecondsSinceEpoch(j['createdAt']! as int, isUtc: true),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(j['updatedAt']! as int, isUtc: true),
     exportedHash: j['exportedHash'] as String?,
+    exportedKey: j['exportedKey'] as String?,
   );
 
   final String id;
@@ -36,18 +38,34 @@ class Project {
   /// 마지막으로 저장(내보내기)한 렌더 해시. 지금 계획과 다르면 '저장 안 함'.
   final String? exportedHash;
 
+  /// 마지막 저장의 [exportKey] (계획 해시 + 워터마크 + 해상도).
+  final String? exportedKey;
+
+  /// 이 계획을 한 번이라도 보관함에 저장했는지 (목록 '저장됨' 표시).
   bool isSaved(String currentHash) => exportedHash == currentHash;
 
-  Project copyWith({String? name, EditStack? stack, DateTime? updatedAt, String? exportedHash}) =>
-      Project(
-        id: id,
-        name: name ?? this.name,
-        sourcePath: sourcePath,
-        stack: stack ?? this.stack,
-        createdAt: createdAt,
-        updatedAt: updatedAt ?? this.updatedAt,
-        exportedHash: exportedHash ?? this.exportedHash,
-      );
+  /// 지금 조건(워터마크·해상도)과 똑같이 이미 저장했는지.
+  bool isSavedAs(String key) => exportedKey == key;
+
+  static String exportKey(String planHash, {required bool watermark, required int? maxLongEdge}) =>
+      '$planHash|wm=${watermark ? 1 : 0}|edge=${maxLongEdge ?? 0}';
+
+  Project copyWith({
+    String? name,
+    EditStack? stack,
+    DateTime? updatedAt,
+    String? exportedHash,
+    String? exportedKey,
+  }) => Project(
+    id: id,
+    name: name ?? this.name,
+    sourcePath: sourcePath,
+    stack: stack ?? this.stack,
+    createdAt: createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    exportedHash: exportedHash ?? this.exportedHash,
+    exportedKey: exportedKey ?? this.exportedKey,
+  );
 
   Map<String, Object?> toJson() => {
     'v': 1,
@@ -58,5 +76,6 @@ class Project {
     'createdAt': createdAt.toUtc().millisecondsSinceEpoch,
     'updatedAt': updatedAt.toUtc().millisecondsSinceEpoch,
     'exportedHash': exportedHash,
+    'exportedKey': exportedKey,
   };
 }

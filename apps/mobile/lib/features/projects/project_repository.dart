@@ -15,15 +15,24 @@ abstract interface class ProjectRepository {
 /// 앱 문서 폴더의 projects/{id}.json. 설계서 14.1 의 Drift 스키마로 옮기기 전까지 쓰는 저장소다.
 /// 쓰기는 임시 파일 → rename 으로 해서 중간에 꺼져도 파일이 깨지지 않게 한다.
 /// 삭제는 projects/.trash 로 옮기고 [trashDays] 일이 지나면 목록을 읽을 때 지운다 (projectsDeleteBody).
+/// 그때 원본 사진도 지운다. 단, 복제한 프로젝트가 같은 사진을 쓰고 있으면 남긴다.
 class FileProjectRepository implements ProjectRepository {
-  new([Future<Directory> Function()? root]) : _root = root ?? _defaultRoot;
+  new([Future<Directory> Function()? root, Future<Directory> Function()? sources])
+    : _root = root ?? _defaultRoot,
+      _sources = sources ?? _defaultSources;
 
   final Future<Directory> Function() _root;
+
+  /// 앱이 복사해 둔 원본 사진 폴더 (AppDirs.sources). 이 안의 파일만 지운다.
+  final Future<Directory> Function() _sources;
 
   static const trashDays = 30;
 
   static Future<Directory> _defaultRoot() async =>
       Directory('${(await getApplicationDocumentsDirectory()).path}/projects');
+
+  static Future<Directory> _defaultSources() async =>
+      Directory('${(await getApplicationSupportDirectory()).path}/sources');
 
   Future<Directory> _dir() async => await (await _root()).create(recursive: true);
 
@@ -31,8 +40,38 @@ class FileProjectRepository implements ProjectRepository {
 
   Future<void> _purgeTrash() async {
     final cutoff = DateTime.now().subtract(const Duration(days: trashDays));
+    final orphans = <String>{};
     await for (final f in (await _trash()).list()) {
-      if (f is File && f.statSync().modified.isBefore(cutoff)) await f.delete();
+      if (f is File && f.statSync().modified.isBefore(cutoff)) {
+        if (await _sourceOf(f) case final src?) orphans.add(src);
+        await f.delete();
+      }
+    }
+    if (orphans.isEmpty) return;
+    // 아직 남은 프로젝트(휴지통 포함)가 쓰는 사진은 지우지 않는다.
+    for (final dir in [await _dir(), await _trash()]) {
+      await for (final f in dir.list()) {
+        if (f is File && f.path.endsWith('.json')) orphans.remove(await _sourceOf(f));
+      }
+    }
+    final root = (await _sources()).absolute.path;
+    for (final src in orphans) {
+      final file = File(src).absolute;
+      if (!file.path.startsWith('$root/')) continue;
+      try {
+        if (file.existsSync()) await file.delete();
+      } on FileSystemException {
+        // 다음 정리 때 다시 시도하지 않는다. 남은 파일은 앱 저장 공간에서만 차지한다.
+      }
+    }
+  }
+
+  static Future<String?> _sourceOf(File f) async {
+    try {
+      final j = jsonDecode(await f.readAsString()) as Map<String, Object?>;
+      return j['sourcePath'] as String?;
+    } on Object {
+      return null;
     }
   }
 

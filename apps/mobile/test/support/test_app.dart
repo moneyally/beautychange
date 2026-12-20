@@ -39,9 +39,12 @@ class RecordingSink implements AnalyticsSink {
 }
 
 class FakeBilling implements BillingService {
-  new({this.purchaseResult});
+  new({this.purchaseResult, this.trialEligible = true});
 
   final PurchaseOutcome? purchaseResult;
+
+  /// false 면 이미 체험을 쓴 사용자 (스토어가 체험을 주지 않는다).
+  final bool trialEligible;
   final List<String> purchased = [];
   int restores = 0;
 
@@ -59,6 +62,7 @@ class FakeBilling implements BillingService {
             'P1M' => r'$6.99',
             _ => r'$29.99',
           },
+          trial: trialEligible ? p.trial : null,
         ),
   ];
 

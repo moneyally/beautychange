@@ -16,6 +16,24 @@ void main() {
     expect(find.text(en.paywallStartTrial), findsOneWidget);
   });
 
+  testWidgets('체험을 이미 쓴 사람에게는 체험 문구 대신 구독 버튼을 보여준다', (tester) async {
+    final app = TestApp(billing: FakeBilling(trialEligible: false));
+    await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+    expect(find.text(en.paywallStartTrial), findsNothing);
+    expect(find.text(en.paywallSubscribe), findsOneWidget);
+    await tester.tap(find.text(en.paywallSubscribe));
+    await tester.pumpAndSettle();
+    expect(app.analytics.named('trial_start'), isEmpty);
+    expect(app.analytics.named('purchase').single['product'], 'pro_yearly');
+  });
+
+  testWidgets('지급하지 않는 크레딧을 혜택으로 적지 않는다', (tester) async {
+    final app = TestApp();
+    await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+    expect(find.text(en.paywallBenefitCredits), findsNothing);
+    expect(find.text(en.paywallBenefitWatermark), findsOneWidget);
+  });
+
   testWidgets('결제하면 PRO 가 켜지고 체험 시작을 기록한다', (tester) async {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));

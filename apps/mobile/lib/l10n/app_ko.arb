@@ -1279,11 +1279,11 @@
   "@paywallTitle": {
     "description": "페이월 제목"
   },
-  "paywallBenefitTools": "모든 보정 도구 저장",
+  "paywallBenefitTools": "PRO 도구로 고친 사진도 저장",
   "@paywallBenefitTools": {
     "description": "PRO 혜택"
   },
-  "paywallBenefitWatermark": "워터마크 없이 원본 화질로",
+  "paywallBenefitWatermark": "워터마크 없이, 찍은 화질 그대로",
   "@paywallBenefitWatermark": {
     "description": "PRO 혜택"
   },
@@ -1303,7 +1303,7 @@
       }
     }
   },
-  "paywallTrialDisclosure": "체험은 {date}에 끝나고 그날부터 {price}가 결제돼요. 끝나기 하루 전에 알려드리고, 언제든 스토어에서 해지할 수 있어요.",
+  "paywallTrialDisclosure": "체험은 {date}에 끝나고 그날부터 {price}가 결제돼요. 그 전에 스토어에서 해지하면 결제되지 않아요.",
   "@paywallTrialDisclosure": {
     "description": "체험 종료일·청구 금액 고지 (App Store 3.1.2, 전자상거래법)",
     "placeholders": {
@@ -1315,11 +1315,16 @@
       }
     }
   },
-  "paywallStartTrial": "무료로 시작하기",
+  "paywallStartTrial": "{days}일 무료로 써 보기",
   "@paywallStartTrial": {
-    "description": "체험 시작 버튼"
+    "description": "체험 시작 버튼. days 는 스토어가 이 사용자에게 준 체험 일수",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
   },
-  "paywallSubscribe": "구독하기",
+  "paywallSubscribe": "구독 시작하기",
   "@paywallSubscribe": {
     "description": "체험 없는 상품 구독 버튼"
   },
@@ -1365,6 +1370,19 @@
         "type": "String"
       }
     }
+  },
+  "paywallPerMonthApprox": "월 {price}꼴",
+  "@paywallPerMonthApprox": {
+    "description": "연간 상품의 월 환산 가격. price 는 스토어가 계산한 현지화 문자열",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallRenewNote": "다음 결제일 하루 전까지 스토어에서 해지하면 더 결제되지 않아요.",
+  "@paywallRenewNote": {
+    "description": "체험 없는 구독 결제 버튼 위 안내"
   },
   "paywallOnce": "{price} 한 번 결제",
   "@paywallOnce": {
@@ -1466,6 +1484,34 @@
   "mySubscription": "구독 관리",
   "@mySubscription": {
     "description": "내 정보 메뉴"
+  },
+  "myRefund": "결제·환불",
+  "@myRefund": {
+    "description": "내 정보 메뉴. 환불 요청으로 넘어간다"
+  },
+  "refundSheetTitle": "환불 요청",
+  "@refundSheetTitle": {
+    "description": "환불 안내 시트 제목"
+  },
+  "refundBodyIos": "구입 내역에서 바로 요청할 수 있어요. 결과는 스토어가 메일로 알려줘요.",
+  "@refundBodyIos": {
+    "description": "iOS 환불 안내. 앱 안 환불 창이 열린다"
+  },
+  "refundBodyAndroid": "스토어 주문 내역으로 넘어가요. 결제하고 48시간이 지났다면 스토어 고객센터에서 도와줄 수 있어요.",
+  "@refundBodyAndroid": {
+    "description": "Android 환불 안내. 주문 내역 페이지가 열린다"
+  },
+  "refundRequestButton": "환불 요청하기",
+  "@refundRequestButton": {
+    "description": "환불 시트 버튼"
+  },
+  "refundSentToast": "환불 요청을 보냈어요",
+  "@refundSentToast": {
+    "description": "앱 안 환불 창에서 요청을 마쳤을 때"
+  },
+  "refundFailedToast": "스토어를 못 열었어요. 다시 눌러 주세요",
+  "@refundFailedToast": {
+    "description": "스토어 페이지를 열지 못했을 때"
   },
   "myPresets": "내 얼굴 프리셋",
   "@myPresets": {

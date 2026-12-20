@@ -62,6 +62,7 @@ class FakeBilling implements BillingService {
             'P1M' => r'$6.99',
             _ => r'$29.99',
           },
+          perMonthString: p.period == 'P1Y' ? r'$2.49' : null,
           trial: trialEligible ? p.trial : null,
         ),
   ];
@@ -76,6 +77,22 @@ class FakeBilling implements BillingService {
   Future<Entitlements> restore() async {
     restores++;
     return Entitlements.free;
+  }
+
+  int manages = 0;
+  RefundOutcome refundResult = RefundOutcome.requested;
+  int refunds = 0;
+
+  @override
+  Future<bool> manageSubscriptions() async {
+    manages++;
+    return true;
+  }
+
+  @override
+  Future<RefundOutcome> requestRefund() async {
+    refunds++;
+    return refundResult;
   }
 }
 

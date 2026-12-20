@@ -232,7 +232,10 @@ class _PlanTile extends StatelessWidget {
       'P1M' => (l.paywallMonthly, l.paywallPerMonth(price)),
       'P1Y' => (
         l.paywallYearly,
-        trialDays == null ? l.paywallPerYear(price) : l.paywallTrialLine(trialDays!, price),
+        [
+          if (trialDays == null) l.paywallPerYear(price) else l.paywallTrialLine(trialDays!, price),
+          if (offer.perMonthString case final m?) l.paywallPerMonthApprox(m),
+        ].join(' · '),
       ),
       _ => (l.paywallLifetime, l.paywallOnce(price)),
     };
@@ -330,12 +333,15 @@ class _Checkout extends StatelessWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: BcSpace.md),
+        ] else if (o != null && o.product.period != null) ...[
+          Text(l.paywallRenewNote, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: BcSpace.md),
         ],
         FilledButton(
           onPressed: o == null || busy ? null : () => onBuy(o),
           child: Text(
             trial
-                ? l.paywallStartTrial
+                ? l.paywallStartTrial(trialDays(o!))
                 : o?.product.period == null && o != null
                 ? l.commonContinue
                 : l.paywallSubscribe,

@@ -2,7 +2,8 @@
 #
 # 생성물: apps/mobile/lib/core/billing/products.g.dart (직접 수정 금지)
 # 가격은 스토어 콘솔이 원본이다. 앱은 스토어가 준 현지화 가격 문자열만 보여준다.
-# 아래 suggested_krw 는 설계서 11.1 의 제안가를 콘솔에 넣을 때 참고하는 값이다.
+# 아래 suggested_krw 는 스토어 콘솔에 넣을 때 참고하는 값이다.
+# 근거: docs/pricing.md (2026-12-20 한국 App Store 경쟁 앱 가격표). 최종 금액은 오너가 정한다.
 
 entitlements:
   - id: pro
@@ -15,14 +16,14 @@ products:
     entitlement: pro
     app_store: com.beautychange.app.pro.weekly
     play: {product: pro, base_plan: weekly}
-    suggested_krw: 4400
+    suggested_krw: 3300
   - id: pro_monthly
     type: subscription
     period: P1M
     entitlement: pro
     app_store: com.beautychange.app.pro.monthly
     play: {product: pro, base_plan: monthly}
-    suggested_krw: 8900
+    suggested_krw: 9900
   - id: pro_yearly
     type: subscription
     period: P1Y
@@ -30,27 +31,27 @@ products:
     entitlement: pro
     app_store: com.beautychange.app.pro.yearly
     play: {product: pro, base_plan: yearly}
-    suggested_krw: 44000
+    suggested_krw: 39000
     primary: true
   - id: pro_lifetime
     type: non_consumable
     entitlement: pro
     app_store: com.beautychange.app.pro.lifetime
     play: {product: pro_lifetime}
-    suggested_krw: 119000
+    suggested_krw: 99000
     remote_flag: show_lifetime
   - id: credits_10
     type: consumable
     credits: 10
     app_store: com.beautychange.app.credits.10
     play: {product: credits_10}
-    suggested_krw: 2200
+    suggested_krw: 3300
   - id: credits_50
     type: consumable
     credits: 50
     app_store: com.beautychange.app.credits.50
     play: {product: credits_50}
-    suggested_krw: 8800
+    suggested_krw: 11000
   - id: ai_profile_pack
     type: consumable
     grants: ai_profile_pack

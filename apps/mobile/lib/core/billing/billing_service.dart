@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:beautychange/core/billing/products.g.dart';
+import 'package:beautychange/core/billing/store_links.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -9,10 +10,19 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 /// 스토어에서 받은 상품 하나. 가격은 스토어의 현지화 문자열만 쓴다 (설계서 11.4).
 @immutable
 class StoreOffer {
-  const new({required this.product, required this.priceString, this.trial, this.handle});
+  const new({
+    required this.product,
+    required this.priceString,
+    this.perMonthString,
+    this.trial,
+    this.handle,
+  });
 
   final ProductDef product;
   final String priceString;
+
+  /// 스토어가 계산한 월 환산 가격 (연간 상품에서 '월 ○○꼴'). 없으면 null.
+  final String? perMonthString;
 
   /// 이 사용자가 실제로 받는 무료 체험 기간 (ISO 8601, P3D). 체험이 없거나 이미 써서 자격이
   /// 없으면 null. 상품 정의(product.trial)가 아니라 스토어가 이 사용자에게 준 값이다.
@@ -40,6 +50,21 @@ class PurchaseFailed extends PurchaseOutcome {
   const new();
 }
 
+/// 환불 요청 결과.
+enum RefundOutcome {
+  /// 앱 안 환불 창에서 요청을 보냈다 (iOS). 결과는 스토어가 따로 알려준다.
+  requested,
+
+  /// 사용자가 환불 창을 닫았다.
+  cancelled,
+
+  /// 스토어 환불 페이지(주문 내역)를 열었다.
+  openedStore,
+
+  /// 아무것도 열지 못했다.
+  failed,
+}
+
 abstract interface class BillingService {
   Future<Entitlements> current();
   Future<List<StoreOffer>> offers();
@@ -47,6 +72,12 @@ abstract interface class BillingService {
 
   /// 복원한 뒤의 권한. PRO 가 없으면 [Entitlements.free].
   Future<Entitlements> restore();
+
+  /// 스토어의 이 앱 구독 관리 화면을 연다 (해지·결제 수단 변경은 스토어에서만 된다).
+  Future<bool> manageSubscriptions();
+
+  /// 환불을 요청한다. iOS 는 앱 안 환불 창, Android 는 스토어 주문 내역.
+  Future<RefundOutcome> requestRefund();
 }
 
 /// 키가 없는 빌드(개발·테스트). 상품이 없고 구매는 실패한다.
@@ -64,6 +95,13 @@ class UnavailableBillingService implements BillingService {
 
   @override
   Future<Entitlements> restore() async => Entitlements.free;
+
+  @override
+  Future<bool> manageSubscriptions() async => await openStoreSubscriptions();
+
+  @override
+  Future<RefundOutcome> requestRefund() async =>
+      await openStoreRefund() ? RefundOutcome.openedStore : RefundOutcome.failed;
 }
 
 /// RevenueCat 연결. API 키는 빌드 때 --dart-define 으로만 넣고 저장소에 두지 않는다.
@@ -97,6 +135,7 @@ class RevenueCatBillingService implements BillingService {
         StoreOffer(
           product: def,
           priceString: pkg.storeProduct.priceString,
+          perMonthString: pkg.storeProduct.pricePerMonthString,
           trial: Platform.isIOS
               ? (eligible.contains(pkg.storeProduct.identifier)
                     ? _iosFreeTrial(pkg.storeProduct)
@@ -155,6 +194,41 @@ class RevenueCatBillingService implements BillingService {
 
   @override
   Future<Entitlements> restore() async => _map(await Purchases.restorePurchases());
+
+  /// RevenueCat 이 주는 managementURL 은 이 앱·이 구독으로 바로 가는 주소다
+  /// (Android 는 sku·package 가 붙은 Play 구독 화면).
+  @override
+  Future<bool> manageSubscriptions() async {
+    String? url;
+    try {
+      url = (await Purchases.getCustomerInfo()).managementURL;
+    } on PlatformException {
+      url = null;
+    }
+    return await openStoreSubscriptions(url: url);
+  }
+
+  /// iOS 15+ 는 StoreKit 환불 창을 앱 안에 띄운다 (Transaction.beginRefundRequest).
+  /// 못 띄우면(이전 OS·오류) 스토어 환불 페이지로 보낸다. Android 는 앱 안 환불 API 가 없다.
+  @override
+  Future<RefundOutcome> requestRefund() async {
+    if (Platform.isIOS) {
+      try {
+        final status = await Purchases.beginRefundRequestForActiveEntitlement();
+        switch (status) {
+          case RefundRequestStatus.success:
+            return RefundOutcome.requested;
+          case RefundRequestStatus.userCancelled:
+            return RefundOutcome.cancelled;
+          case RefundRequestStatus.error:
+            break;
+        }
+      } on Object {
+        // 활성 권한 없음·iOS 15 미만 → 아래 스토어 페이지로.
+      }
+    }
+    return await openStoreRefund() ? RefundOutcome.openedStore : RefundOutcome.failed;
+  }
 
   static Entitlements _map(CustomerInfo info) {
     final pro = info.entitlements.active[entitlementPro];

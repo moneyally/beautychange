@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
-import 'package:beautychange/core/billing/store_links.dart';
 import 'package:beautychange/core/config/app_links.g.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -39,12 +40,19 @@ class MyPage extends ConsumerWidget {
             title: Text(e.isPro ? l.subscriptionManage : l.mySubscription),
             onTap: () {
               if (e.isPro && !e.lifetime) {
-                unawaited(openStoreSubscriptions());
+                unawaited(ref.read(billingServiceProvider).manageSubscriptions());
               } else if (!e.isPro) {
                 unawaited(context.push(Routes.paywallFor(EvTrigger.settings)));
               }
             },
           ),
+          // 산 게 있을 때만. 해지·환불은 스토어가 하지만 찾아가는 길은 앱이 바로 열어 준다.
+          if (e.isPro)
+            ListTile(
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: Text(l.myRefund),
+              onTap: () => unawaited(_refund(context, ref)),
+            ),
           ListTile(
             leading: const Icon(Icons.settings_outlined),
             title: Text(l.mySettings),
@@ -61,5 +69,27 @@ class MyPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _refund(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showBcSheet(
+      context,
+      title: l.refundSheetTitle,
+      body: Theme.of(context).platform == TargetPlatform.iOS
+          ? l.refundBodyIos
+          : l.refundBodyAndroid,
+      primary: l.refundRequestButton,
+      secondary: l.commonClose,
+    );
+    if (ok != true) return;
+    final out = await ref.read(billingServiceProvider).requestRefund();
+    final msg = switch (out) {
+      RefundOutcome.requested => l.refundSentToast,
+      RefundOutcome.failed => l.refundFailedToast,
+      RefundOutcome.cancelled || RefundOutcome.openedStore => null,
+    };
+    if (msg != null) messenger.showSnackBar(SnackBar(content: Text(msg)));
   }
 }

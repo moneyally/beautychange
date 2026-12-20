@@ -13,13 +13,13 @@ void main() {
     expect(find.text(en.paywallMonthly), findsOneWidget);
     expect(find.text(en.paywallLifetime), findsNothing, reason: '평생 상품은 원격 설정으로만 연다');
     expect(find.textContaining(r'$29.99'), findsWidgets);
-    expect(find.text(en.paywallStartTrial), findsOneWidget);
+    expect(find.text(en.paywallStartTrial(3)), findsOneWidget);
   });
 
   testWidgets('체험을 이미 쓴 사람에게는 체험 문구 대신 구독 버튼을 보여준다', (tester) async {
     final app = TestApp(billing: FakeBilling(trialEligible: false));
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
-    expect(find.text(en.paywallStartTrial), findsNothing);
+    expect(find.text(en.paywallStartTrial(3)), findsNothing);
     expect(find.text(en.paywallSubscribe), findsOneWidget);
     await tester.tap(find.text(en.paywallSubscribe));
     await tester.pumpAndSettle();
@@ -37,7 +37,7 @@ void main() {
   testWidgets('결제하면 PRO 가 켜지고 체험 시작을 기록한다', (tester) async {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
-    await tester.tap(find.text(en.paywallStartTrial));
+    await tester.tap(find.text(en.paywallStartTrial(3)));
     await tester.pumpAndSettle();
     expect(app.billing.purchased, ['pro_yearly']);
     expect(app.container.read(entitlementsProvider).isPro, isTrue);
@@ -45,12 +45,20 @@ void main() {
     expect(find.text(en.paywallTitle), findsNothing);
   });
 
+  testWidgets('연간 상품에 스토어가 계산한 월 환산 가격을 같이 적는다', (tester) async {
+    final app = TestApp();
+    await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+    expect(find.textContaining(en.paywallPerMonthApprox(r'$2.49')), findsOneWidget);
+  });
+
   testWidgets('월간을 고르면 구독 버튼이 된다', (tester) async {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+    expect(find.text(en.paywallRenewNote), findsNothing, reason: '체험 중엔 체험 고지가 대신한다');
     await tester.tap(find.text(en.paywallMonthly));
     await tester.pumpAndSettle();
     expect(find.text(en.paywallSubscribe), findsOneWidget);
+    expect(find.text(en.paywallRenewNote), findsOneWidget);
     await tester.tap(find.text(en.paywallSubscribe));
     await tester.pumpAndSettle();
     expect(app.billing.purchased, ['pro_monthly']);

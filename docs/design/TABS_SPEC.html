@@ -1,0 +1,323 @@
+<title>뷰티체인지 4탭 설계</title>
+<meta name="claude:search" content="뷰티체인지 앱의 아래 탭 네 개(홈·템플릿·AI·나)를 새로 짜는 설계서. 화면 흐름도, 4열 8pt 격자 규칙, 휴대폰 화면 네 장의 와이어프레임(격자 겹쳐 보기 단추), 버튼마다 가는 곳과 움직임 표, 색·글자·움직임 토큰을 담았다. 앱 화면 설계, 와이어프레임, UI 스펙, 디자인 가이드 같은 문서.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#FFF8F5,#0E0E10);--sf:light-dark(#F7EDEA,#17171A);--raised:light-dark(#FFFFFF,#212125);
+--line:light-dark(#EADBD7,#2C2C31);--ink:light-dark(#1C1A1F,#F4F4F6);--ink2:light-dark(#5C5560,#A6A6AF);--ink3:light-dark(#6B636E,#8A8A94);
+--accent:#D63A62;--accentText:light-dark(#B3284F,#FF7E98);--soft:light-dark(#F8D9DE,#3A1F27);--onSoft:light-dark(#8E1F3E,#FFB8C6);
+--grid:rgba(214,58,98,.13);--gridLine:rgba(214,58,98,.55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR","Pretendard",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.08;margin:0 0 12px;font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:18px;color:var(--ink2)}
+.hero{background:var(--soft);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 3rem)}
+.tabs4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px;max-width:760px}
+.tab{background:var(--raised);border-radius:16px;padding:14px;border:1px solid var(--line)}
+.tab b{display:block;font-size:20px}.tab span{font-size:13px;color:var(--ink2)}
+.tab.now{outline:2px solid var(--accent)}
+.scroll{display:flex;gap:16px;overflow-x:auto;padding-bottom:6px;font-size:14px;white-space:nowrap}
+.scroll a{color:var(--accentText);text-decoration:none;flex:none}
+.mermaid{background:var(--raised);border:1px solid var(--line);border-radius:16px;padding:16px;overflow-x:auto}
+.gridrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.gridrow{grid-template-columns:minmax(0,1fr)}}
+.ruler{background:var(--raised);border:1px solid var(--line);border-radius:16px;padding:16px}
+.cols{display:grid;grid-template-columns:16px repeat(4,minmax(0,1fr)) 16px;column-gap:0;height:120px}
+.cols .m{background:repeating-linear-gradient(45deg,transparent 0 4px,var(--grid) 4px 8px)}
+.cols .c{background:var(--grid);border-left:1px dashed var(--gridLine);border-right:1px dashed var(--gridLine);margin:0 6px;display:flex;align-items:flex-end;justify-content:center;font-size:12px;color:var(--accentText);padding-bottom:6px}
+.cap{font-size:13px;color:var(--ink3);margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--ink2);font-weight:600}
+.tw{overflow-x:auto;background:var(--raised);border:1px solid var(--line);border-radius:16px;padding:4px 6px}
+.st{white-space:nowrap}
+.ok{color:#127541}.todo{color:var(--accentText)}
+/* phones */
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px;margin-top:18px}
+.ph{background:var(--bg);border:8px solid light-dark(#1C1A1F,#2C2C31);border-radius:34px;aspect-ratio:360/760;position:relative;overflow:hidden;font-size:11px;color:var(--ink)}
+.ph .in{position:absolute;inset:0;padding:28px 16px 0;display:flex;flex-direction:column;gap:8px}
+.ph .bar{position:absolute;left:0;right:0;bottom:0;height:52px;background:color-mix(in srgb,var(--raised) 88%,transparent);border-top:1px solid var(--line);border-radius:18px 18px 0 0;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;text-align:center;font-size:12px;color:var(--ink3)}
+.ph .bar .on{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+.ph .ov{position:absolute;inset:0;pointer-events:none;display:none;grid-template-columns:16px repeat(4,1fr) 16px;column-gap:0}
+.ph .ov i{background:var(--grid);border-left:1px dashed var(--gridLine);border-right:1px dashed var(--gridLine);margin:0 6px}
+.ph .ov i.m{background:repeating-linear-gradient(45deg,transparent 0 4px,var(--grid) 4px 8px);border:0;margin:0}
+.showgrid .ph .ov{display:grid}
+.blk{background:var(--sf);border-radius:12px;padding:8px;display:flex;align-items:center;gap:6px}
+.raisedb{background:var(--raised);border:1px solid var(--line)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ic{width:100%;aspect-ratio:1;border-radius:12px;background:var(--sf);display:grid;place-items:center;font-size:9px;color:var(--ink2);text-align:center}
+.pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:10px;background:var(--sf)}
+.pill.on{background:var(--ink);color:var(--bg)}
+.pro{background:linear-gradient(90deg,#D63A62,#F08AA0);color:#fff;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:700}
+.card{border-radius:12px;background:linear-gradient(160deg,#F3C9D3,#C9A6B8);position:relative;overflow:hidden}
+.card.b{background:linear-gradient(160deg,#BFD3EC,#8FA7C9)}.card.c{background:linear-gradient(160deg,#E9D8C4,#C7A98A)}
+.card .lab{position:absolute;left:8px;bottom:6px;color:#fff;font-size:10px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.foot{display:grid;grid-template-columns:28px 1fr;gap:6px;margin-top:4px}
+.star{border-radius:999px;background:var(--sf);display:grid;place-items:center;height:24px}
+.use{border-radius:10px;background:var(--sf);display:grid;place-items:center;height:24px;font-weight:600}
+.list div{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.list div::after{content:"›";color:var(--ink3)}
+.sec{height:6px;background:var(--sf);margin:2px -16px}
+.input{border:1.5px solid var(--accent);border-radius:16px;padding:8px;display:grid;grid-template-columns:28px 1fr 28px;gap:6px;align-items:center;background:var(--raised)}
+.input .sq{height:28px;border-radius:8px;background:var(--sf)}.input .go{height:28px;border-radius:999px;background:var(--ink3)}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 6px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.label{font-size:12px;color:var(--ink2);margin-top:6px;text-align:center}
+.tok{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.sw{border-radius:12px;padding:10px;border:1px solid var(--line);background:var(--raised);font-size:13px}
+.sw i{display:block;height:34px;border-radius:8px;margin-bottom:6px}
+.steps{counter-reset:s;display:grid;gap:8px;padding:0;margin:0;list-style:none}
+.steps li{counter-increment:s;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 44px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:12px;top:10px;width:22px;height:22px;border-radius:999px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<section class="band hero"><div class="wrap">
+<h1>아래 탭은 홈·템플릿·AI·나, 네 개로</h1>
+<p class="lead">참고 앱과 같은 순서로 맞춘다. 프로젝트는 <b>나 → 작업</b>으로 들어가고, 카메라는 탭에서 빠져 <b>홈의 [바로 찍기]</b>와 홈 위쪽 카메라 단추로 연다. 배치·기능만 같게, 로고·색·이름·문구는 우리 것(장미빛 토큰, 해요체)이다.</p>
+<div class="tabs4">
+<div class="tab"><b>홈</b><span>바로 찍기·편집 시작·도구·이어서 편집</span></div>
+<div class="tab"><b>템플릿</b><span>검색·인기·최근·즐겨찾기·엇갈린 격자</span></div>
+<div class="tab now"><b>AI</b><span>말로 고치기·지우기·글자 바꾸기 — 새 탭</span></div>
+<div class="tab"><b>나</b><span>이용권 카드·작업·설정 목록</span></div>
+</div>
+<p class="cap">지금 앱: 홈 · 템플릿 · 카메라 · 프로젝트 · 나 (5칸). 바뀌는 것은 카메라·프로젝트 두 칸이 빠지고 AI 가 들어가는 것뿐이다.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<div class="scroll"><a href="#flow">흐름</a><a href="#grid">격자</a><a href="#screens">화면</a><a href="#buttons">버튼 표</a><a href="#design">디자인 규칙</a><a href="#order">만드는 순서</a></div>
+</div></section>
+
+<section class="band" id="flow"><div class="wrap">
+<h2>흐름: 어디서 시작해도 사진 → 편집·AI → 저장·공유</h2>
+<p>모든 길은 세 갈래로 모인다. 사진을 고르면 편집기, 템플릿·AI 를 고르면 AI 만들기, 카메라는 찍고 바로 편집기로 넘긴다. 결제는 PRO 를 누를 때만 열리고, 저장 순간에는 막지 않는다(ADR 0019).</p>
+<pre class="mermaid">
+flowchart LR
+  subgraph 탭
+    H[홈]
+    T[템플릿]
+    A[AI]
+    M[나]
+  end
+  H -- 바로 찍기 --> C[카메라]
+  H -- 편집 시작·도구 칸 --> P[사진 고르기]
+  H -- 이어서 편집 --> E[편집기]
+  C -- 찍기 --> R[찍은 사진 확인]
+  R -- 편집 --> E
+  R -- 저장 --> S[(사진첩)]
+  P --> E
+  E -- 저장 --> S
+  E -- PRO 도구 --> W[결제]
+  T -- 필터 카드 사용 --> C
+  T -- AI 카드 사용 --> AT[AI 템플릿]
+  A -- 사진+말 보내기 --> AJ[만드는 중]
+  A -- 추천 카드 --> AT
+  AT --> AJ
+  AJ --> AR[AI 결과]
+  AR -- 저장·공유 --> S
+  AR -- 신고 --> X[숨김 + 운영 검토]
+  A -- 기록 --> AH[AI 보관함]
+  M -- 작업 --> PJ[내 작업: 프로젝트·AI 보관함]
+  PJ --> E
+  M -- 이용권 카드 --> W
+  M -- 설정 줄 --> ST[설정 화면들]
+</pre>
+</div></section>
+
+<section class="band" id="grid"><div class="wrap">
+<h2>격자: 8pt 기준, 폰은 4열 · 여백 16 · 사이 12</h2>
+<div class="gridrow">
+<div class="ruler">
+<div class="cols"><i class="m"></i><i class="c">1</i><i class="c">2</i><i class="c">3</i><i class="c">4</i><i class="m"></i></div>
+<p class="cap">360dp 폰 기준. 바깥 여백 16(space.lg), 열 사이 12(space.md), 열 너비 = (화면 − 32 − 36) ÷ 4. 빗금이 여백, 분홍 칸이 열.</p>
+</div>
+<div class="tw"><table>
+<tr><th>폭</th><th>열</th><th>바깥 여백</th><th>열 사이</th><th>본문 최대</th></tr>
+<tr><td>~599 (폰)</td><td>4</td><td>16</td><td>12</td><td>화면 꽉</td></tr>
+<tr><td>600~839 (작은 태블릿·접는 폰)</td><td>8</td><td>24</td><td>16</td><td>720 (size.contentMax)</td></tr>
+<tr><td>840 이상 (태블릿)</td><td>12</td><td>32</td><td>16</td><td>720, 격자 카드만 넓게</td></tr>
+</table></div>
+</div>
+<h3>세로 리듬과 고정 칸</h3>
+<div class="tw"><table>
+<tr><th>칸</th><th>높이·크기</th><th>토큰</th></tr>
+<tr><td>모든 간격</td><td>4의 배수, 주로 8·12·16·24</td><td>space.xs~xxl</td></tr>
+<tr><td>누를 수 있는 것</td><td>최소 48×48</td><td>size.touchTarget</td></tr>
+<tr><td>아래 탭 줄</td><td>48 + 12 + 기기 아래 안전 영역, 위 모서리 24 둥글게, 뒤 흐림</td><td>touchTarget + space.md, radius.xl</td></tr>
+<tr><td>목록 한 줄 (나 탭)</td><td>56 (부제 있으면 72), 왼쪽 16 들여 구분선</td><td>space.lg</td></tr>
+<tr><td>카드 모서리</td><td>템플릿·AI 카드 16, 칩·검색칸 둥근 알약</td><td>radius.lg, radius.pill</td></tr>
+<tr><td>템플릿 격자</td><td>2열(폰)·3열(600↑)·4열(840↑), 열 하나 = 격자 열 2개</td><td>gridCardMax 240</td></tr>
+<tr><td>홈 도구 칸</td><td>4열 × 2줄, 칸 하나 = 격자 열 1개</td><td>homeToolCell 94</td></tr>
+</table></div>
+</div></section>
+
+<section class="band" id="screens"><div class="wrap">
+<h2>화면 네 장 (와이어프레임)</h2>
+<p>회색 칸은 자리만 잡은 것이다. 사진 자리에는 가상의 어른 그림(오너가 만드는 표지)이 들어간다. 단추를 누르면 4열 격자가 겹쳐 보인다.</p>
+<div class="btnrow"><button id="gbtn" type="button" aria-pressed="false">격자 겹쳐 보기</button></div>
+<div class="phones" id="phones">
+
+<div><div class="ph"><div class="in">
+ <div style="display:flex;justify-content:space-between;align-items:center"><span class="ic" style="width:28px;font-size:8px">앱</span><span class="pro">PRO</span></div>
+ <div class="row2"><div class="blk" style="background:var(--ink);color:var(--bg);justify-content:center;height:40px;font-weight:700">편집 시작</div><div class="blk raisedb" style="justify-content:center;height:40px;font-weight:700">바로 찍기</div></div>
+ <div class="row4">
+  <div class="ic">뷰티</div><div class="ic">얼굴형</div><div class="ic">몸매</div><div class="ic">메이크업</div>
+  <div class="ic">필터</div><div class="ic">조정</div><div class="ic">편집</div><div class="ic">AI</div>
+ </div>
+ <b style="font-size:12px;margin-top:4px">이어서 편집</b>
+ <div class="row4"><div class="card" style="aspect-ratio:3/4"></div><div class="card b" style="aspect-ratio:3/4"></div><div class="card c" style="aspect-ratio:3/4"></div><div class="ic" style="aspect-ratio:3/4">더 보기</div></div>
+ <b style="font-size:12px;margin-top:4px">요즘 많이 쓰는 AI</b>
+ <div class="row2"><div class="card" style="aspect-ratio:3/4"><span class="lab">스튜디오 프로필</span></div><div class="card b" style="aspect-ratio:3/4"><span class="lab">여행 엽서</span></div></div>
+</div><div class="ov"><i class="m"></i><i></i><i></i><i></i><i></i><i class="m"></i></div>
+<div class="bar"><span class="on">홈</span><span>템플릿</span><span>AI</span><span>나</span></div></div>
+<p class="label">홈 — 카메라는 [바로 찍기]로</p></div>
+
+<div><div class="ph"><div class="in">
+ <div class="blk" style="border-radius:999px;height:34px">⌕ <span style="color:var(--ink3)">템플릿 찾기</span></div>
+ <div style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow:hidden"><span class="pill on">인기</span><span class="pill">내 작품</span><span class="pill">최근</span><span class="pill">즐겨찾기</span><span style="margin-left:auto">☰</span></div>
+ <div class="row2" style="align-items:start">
+  <div style="display:grid;gap:8px">
+   <div><div class="card" style="height:120px"><span class="lab" style="right:8px;left:auto;top:6px;bottom:auto">◐</span></div><div class="foot"><span class="star">☆</span><span class="use">사용</span></div></div>
+   <div><div class="card c" style="height:90px"></div><div class="foot"><span class="star">☆</span><span class="use"><span style="color:var(--accent);font-size:9px">PRO</span> 사용</span></div></div>
+  </div>
+  <div style="display:grid;gap:8px">
+   <div><div class="card b" style="height:88px"></div><div class="foot"><span class="star">☆</span><span class="use"><span style="color:var(--accent);font-size:9px">PRO</span> 사용</span></div></div>
+   <div><div class="card" style="height:130px"></div><div class="foot"><span class="star">☆</span><span class="use">사용</span></div></div>
+  </div>
+ </div>
+</div><div class="ov"><i class="m"></i><i></i><i></i><i></i><i></i><i class="m"></i></div>
+<div class="bar"><span>홈</span><span class="on">템플릿</span><span>AI</span><span>나</span></div></div>
+<p class="label">템플릿 — 엇갈린 2열, 카드 아래 ☆·사용</p></div>
+
+<div><div class="ph"><div class="in">
+ <div style="display:flex;justify-content:space-between;align-items:center"><span>✦</span><span style="display:flex;gap:8px;align-items:center"><span class="pro">크레딧 12</span><span>⟲</span></span></div>
+ <div style="text-align:center;margin-top:34px"><div style="font-size:20px;font-weight:700;line-height:1.2">말 한마디로<br>사진을 바꿔요</div><div style="color:var(--ink2);font-size:11px;margin-top:6px">사진을 넣고 하고 싶은 걸 적어 주세요</div></div>
+ <div style="font-size:10px;color:var(--ink2);margin-top:14px">✦ 이렇게 써 보세요</div>
+ <div style="display:grid;grid-template-columns:1fr 1fr .45fr;gap:8px">
+  <div class="card" style="aspect-ratio:3/4.3"><span class="lab">말로 고치기<br><span style="font-weight:400">배경·옷·분위기</span></span></div>
+  <div class="card b" style="aspect-ratio:3/4.3"><span class="lab">지우기<br><span style="font-weight:400">칠한 곳만 깔끔히</span></span></div>
+  <div class="card c" style="border-radius:12px 0 0 12px"></div>
+ </div>
+ <div style="flex:1"></div>
+ <div class="input" style="margin-bottom:60px"><span class="sq"></span><span style="color:var(--ink3)">사진을 넣거나 하고 싶은 걸 적어 주세요</span><span class="go"></span></div>
+</div><div class="ov"><i class="m"></i><i></i><i></i><i></i><i></i><i class="m"></i></div>
+<div class="bar"><span>홈</span><span>템플릿</span><span class="on">AI</span><span>나</span></div></div>
+<p class="label">AI — 아래 고정 입력줄 (마이크는 나중)</p></div>
+
+<div><div class="ph"><div class="in">
+ <div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="width:44px;height:44px;border-radius:999px;background:var(--sf)"></span><b style="font-size:15px">로그인</b></div>
+ <div style="border-radius:16px;background:linear-gradient(120deg,#D63A62,#F08AA0);color:#fff;padding:12px;margin-top:4px">
+  <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">뷰티체인지 PRO</b><span style="background:#1C1A1F;color:#fff;border-radius:999px;padding:4px 10px;font-size:10px">둘러보기</span></div>
+  <div style="font-size:10px;opacity:.9;margin-top:4px">스토어 가격 그대로 표시</div>
+ </div>
+ <div style="background:var(--soft);color:var(--onSoft);border-radius:0 0 12px 12px;margin-top:-10px;padding:12px 10px 6px;font-size:10px">원본 크기 저장 · PRO 필터·도구 ›</div>
+ <div class="list">
+  <div>계정</div><div>작업 (프로젝트 · AI 보관함)</div><div>개인 맞춤 (어두운 화면·화질)</div>
+ </div>
+ <div class="sec"></div>
+ <div class="list"><div>도움말 · 의견 보내기</div><div>임시 파일 지우기</div><div>언어</div><div>친구에게 알리기</div><div>AI 결과 신고 내역</div></div>
+</div><div class="ov"><i class="m"></i><i></i><i></i><i></i><i></i><i class="m"></i></div>
+<div class="bar"><span>홈</span><span>템플릿</span><span>AI</span><span class="on">나</span></div></div>
+<p class="label">나 — 이용권 카드 + 묶음 목록</p></div>
+
+</div>
+</div></section>
+
+<section class="band" id="buttons"><div class="wrap">
+<h2>버튼마다 가는 곳과 움직임</h2>
+<p><span class="ok">● 있음</span> · <span class="todo">● 만들 것</span>. 움직임 시간은 토큰 이름(fast 120 · base 200 · sheet 280)으로만 쓴다.</p>
+<h3>홈</h3>
+<div class="tw"><table>
+<tr><th>버튼</th><th>가는 곳</th><th>움직임</th><th>상태</th></tr>
+<tr><td>바로 찍기</td><td>카메라 (전체 화면, 실시간 필터·반짝이)</td><td>누름 97% · fast</td><td class="st todo">● 위치만 그대로, 탭에서 뺌</td></tr>
+<tr><td>편집 시작 · 도구 칸</td><td>사진 고르기 → 그 묶음 펼친 편집기</td><td>누름 97%</td><td class="st ok">● 있음</td></tr>
+<tr><td>도구 칸 'AI'</td><td>AI 탭</td><td>탭 밑줄 이동 fast</td><td class="st todo">● 만들 것</td></tr>
+<tr><td>PRO 알약</td><td>결제 (아래에서 올라옴)</td><td>sheet</td><td class="st ok">● 있음</td></tr>
+</table></div>
+<h3>템플릿</h3>
+<div class="tw"><table>
+<tr><th>버튼</th><th>가는 곳</th><th>움직임</th><th>상태</th></tr>
+<tr><td>검색칸</td><td>같은 화면에서 이름·분위기 낱말로 거르기 (기기 안)</td><td>글자 칠 때마다 바로</td><td class="st todo">● 만들 것</td></tr>
+<tr><td>인기 · 내 작품 · 최근 · 즐겨찾기</td><td>목록 바꾸기 (인기는 서버 있을 때만)</td><td>칩 색 바뀜 fast, 목록 스며듦 crossfade</td><td class="st todo">● 만들 것</td></tr>
+<tr><td>☰</td><td>분류 고르기 시트</td><td>sheet</td><td class="st todo">● 만들 것</td></tr>
+<tr><td>카드 ◐ (전후)</td><td>누르는 동안 '전', 떼면 '후'</td><td>바로</td><td class="st todo">● 만들 것</td></tr>
+<tr><td>☆</td><td>즐겨찾기 넣기·빼기 (기기 저장)</td><td>별 채워짐 fast</td><td class="st todo">● 만들 것</td></tr>
+<tr><td>사용</td><td>필터 → 카메라, AI → AI 템플릿 화면</td><td>커지며 열림 94→100% sheet</td><td class="st ok">● 열림 있음</td></tr>
+</table></div>
+<h3>AI</h3>
+<div class="tw"><table>
+<tr><th>버튼</th><th>가는 곳</th><th>움직임</th><th>상태</th></tr>
+<tr><td>⟲ (오른쪽 위)</td><td>AI 보관함</td><td>플랫폼 기본</td><td class="st ok">● 보관함 있음, 자리만 옮김</td></tr>
+<tr><td>추천 카드 '말로 고치기'</td><td>입력줄에 예시 말 넣고 사진 고르기</td><td>입력줄 살짝 떠오름 base</td><td class="st todo">● 만들 것 (서버 그대로 씀)</td></tr>
+<tr><td>추천 카드 '지우기'</td><td>사진 위 붓 화면 → 칠한 곳만 서버로</td><td>sheet</td><td class="st todo">● 만들 것 (서버에 가림판 추가)</td></tr>
+<tr><td>입력줄 [사진]</td><td>앱 사진 격자</td><td>sheet</td><td class="st ok">● 격자 있음</td></tr>
+<tr><td>입력줄 [보내기]</td><td>동의(처음 한 번) → 만드는 중 → 결과</td><td>격자 물결</td><td class="st todo">● 연결만</td></tr>
+</table></div>
+<h3>나</h3>
+<div class="tw"><table>
+<tr><th>버튼</th><th>가는 곳</th><th>움직임</th><th>상태</th></tr>
+<tr><td>얼굴 칸 · 로그인</td><td>로그인 (계정 생기면, 그 전엔 숨김)</td><td>—</td><td class="st todo">● 서버 계정 뒤 (S6)</td></tr>
+<tr><td>이용권 카드 · 둘러보기</td><td>결제. PRO 면 이용 중·다음 결제일</td><td>sheet</td><td class="st todo">● 만들 것</td></tr>
+<tr><td>작업</td><td>프로젝트 + AI 보관함 두 칸 화면</td><td>플랫폼 기본</td><td class="st todo">● 프로젝트 화면 옮김</td></tr>
+<tr><td>개인 맞춤</td><td>어두운 화면(시스템·밝게·어둡게)·저장 화질·조용한 촬영</td><td>—</td><td class="st todo">● 일부 있음</td></tr>
+<tr><td>임시 파일 지우기</td><td>크기 보여 주고 확인 시트 → 지움 (원본·작업은 안 지움)</td><td>sheet</td><td class="st todo">● 만들 것</td></tr>
+<tr><td>언어 · 친구에게 알리기 · 도움말 · 의견 · 약관</td><td>각 화면 또는 시스템 공유</td><td>—</td><td class="st todo">● 만들 것</td></tr>
+<tr><td>AI 결과 신고 내역</td><td>내가 신고한 결과와 처리 상태</td><td>—</td><td class="st todo">● 신고는 있음, 목록 만들 것</td></tr>
+</table></div>
+<p class="cap">참고 앱에 있지만 안 만드는 것: 문서 스캔(뷰티 앱 범위 밖), 네트워크 분석(실패 문구가 대신), 하루 가격 환산 표시(스토어가 준 가격만 보여 줌).</p>
+</div></section>
+
+<section class="band" id="design"><div class="wrap">
+<h2>디자인 규칙: 따뜻한 흰 바탕 + 장미빛 하나</h2>
+<p>참고 앱의 분홍·로고·글자 모양은 쓰지 않는다. 색은 우리 토큰(ssot/design_tokens.json)만, 장미빛은 지금 고른 것·PRO·저장에만 쓴다.</p>
+<div class="tok">
+<div class="sw"><i style="background:#FFF8F5;border:1px solid #EADBD7"></i>canvas · 바탕</div>
+<div class="sw"><i style="background:#F7EDEA"></i>surface · 칸</div>
+<div class="sw"><i style="background:#1C1A1F"></i>textPrimary · 글자</div>
+<div class="sw"><i style="background:#D63A62"></i>accent · 고른 것·PRO</div>
+<div class="sw"><i style="background:#F8D9DE"></i>accentSoft · 배지 바탕</div>
+<div class="sw"><i style="background:#0E0D10"></i>camera · 카메라는 늘 검정</div>
+</div>
+<div class="tw" style="margin-top:14px"><table>
+<tr><th>글자</th><th>크기/줄높이</th><th>쓰는 곳</th></tr>
+<tr><td>display 700</td><td>28/36</td><td>AI 탭 큰 제목</td></tr>
+<tr><td>title 600</td><td>20/28</td><td>화면 제목, 나 탭 이름</td></tr>
+<tr><td>headline 600</td><td>17/24</td><td>묶음 제목, 이용권 카드 제목</td></tr>
+<tr><td>body 400</td><td>15/22</td><td>목록 줄, 설명</td></tr>
+<tr><td>label 500</td><td>13/18</td><td>탭 글자, 칩, 카드 아래 [사용]</td></tr>
+<tr><td>caption 400</td><td>12/16</td><td>부제, 가격 안내</td></tr>
+</table></div>
+<p class="cap">글꼴은 앱과 같은 Pretendard. 이 페이지는 웹이라 비슷한 Noto Sans KR 로 보인다.</p>
+</div></section>
+
+<section class="band" id="order"><div class="wrap">
+<h2>만드는 순서</h2>
+<ol class="steps">
+<li><b>아래 탭 4칸으로</b> — 카메라·프로젝트 칸을 빼고 AI 탭 자리 만들기. 프로젝트는 나 → 작업으로. 화면 전수 시험(작은 폰·큰 글씨)에 새 탭 넣기.</li>
+<li><b>카메라 실시간 필터·반짝이</b> — 지금 진행 중. 홈 [바로 찍기]로 열린다.</li>
+<li><b>템플릿 탭</b> — 엇갈린 2열 → ☆·사용 → 최근·즐겨찾기 → 검색 → 분류 시트 → 전후 비교.</li>
+<li><b>나 탭</b> — 이용권 카드 → 작업 → 개인 맞춤 → 임시 파일 지우기 → 언어·공유·도움말·약관 → 신고 내역.</li>
+<li><b>AI 탭</b> — 아래 입력줄 + 추천 카드 → 지우기(붓 + 서버 가림판) → 글자 바꾸기(조사 뒤).</li>
+<li><b>서버</b> — 템플릿 목록·인기 수, 계정(로그인), 크레딧 결제 지급.</li>
+</ol>
+<h3>오너가 정할 것</h3>
+<p>마이크로 말하기를 넣을지(마이크 권한·방침이 늘어남), 로그인 수단(애플·구글·카카오), 인기 순위용 사용 수를 서버에 모을지(템플릿 번호만, 사람 정보 없음).</p>
+</div></section>
+
+<script>
+{
+  const b=document.getElementById('gbtn'),p=document.getElementById('phones');
+  b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));p.classList.toggle('showgrid',on);b.textContent=on?'격자 끄기':'격자 겹쳐 보기';});
+}
+</script>

@@ -142,6 +142,9 @@ abstract final class BcMotion {
   static const springBack = Duration(milliseconds: 280);
   static const crossfade = Duration(milliseconds: 150);
   static const toast = Duration(milliseconds: 800);
+  static const focusRing = Duration(milliseconds: 900);
+  static const twinkle = Duration(milliseconds: 1600);
+  static const workingLoop = Duration(milliseconds: 2800);
 }
 
 /// 글자 크기·줄 높이(논리 픽셀)·굵기.

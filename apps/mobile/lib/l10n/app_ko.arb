@@ -3464,5 +3464,29 @@
   "aiErrorMask": "칠한 곳을 읽지 못했어요. 다시 칠해 주세요.",
   "@aiErrorMask": {
     "description": "서버가 마스크를 거절함"
+  },
+  "aiShareFailedToast": "공유하지 못했어요. 다시 시도해 주세요",
+  "@aiShareFailedToast": {
+    "description": "공유 창을 열지 못했을 때"
+  },
+  "aiHistoryDeleteTooltip": "기록 지우기",
+  "@aiHistoryDeleteTooltip": {
+    "description": "보관함 카드의 지우기 버튼 설명"
+  },
+  "aiHistoryDeleteTitle": "이 기록을 지울까요?",
+  "@aiHistoryDeleteTitle": {
+    "description": "보관함 기록 지우기 확인 제목"
+  },
+  "aiHistoryDeleteBody": "이 앱에 둔 AI 사진과 기록만 지워요. 사진 보관함에 저장한 사진은 그대로예요.",
+  "@aiHistoryDeleteBody": {
+    "description": "보관함 기록 지우기 확인 설명"
+  },
+  "aiHistoryDeleteButton": "지우기",
+  "@aiHistoryDeleteButton": {
+    "description": "보관함 기록 지우기 버튼"
+  },
+  "aiHistoryDeletedToast": "기록을 지웠어요",
+  "@aiHistoryDeletedToast": {
+    "description": "보관함 기록 지운 뒤"
   }
 }

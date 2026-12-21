@@ -831,5 +831,11 @@
   "aiEraseUndo": "Undo",
   "aiEraseClearAll": "Clear all painting",
   "aiEraseSendButton": "Erase",
-  "aiErrorMask": "Couldn't read the painted area. Please paint it again."
+  "aiErrorMask": "Couldn't read the painted area. Please paint it again.",
+  "aiShareFailedToast": "Couldn't share. Please try again",
+  "aiHistoryDeleteTooltip": "Delete record",
+  "aiHistoryDeleteTitle": "Delete this record?",
+  "aiHistoryDeleteBody": "This removes the AI photos and record kept in this app only. Photos you saved to your library stay.",
+  "aiHistoryDeleteButton": "Delete",
+  "aiHistoryDeletedToast": "Record deleted"
 }

@@ -79,8 +79,11 @@ abstract final class Routes {
   static String aiEraseWith(String photo) =>
       Uri(path: aiErase, queryParameters: {'photo': photo}).toString();
 
-  static String aiJobWith(String jobId) =>
-      Uri(path: aiJob, queryParameters: {'id': jobId}).toString();
+  /// [fromHistory] = 보관함에서 열었음 → 실패했을 때 [다시 만들기]가 뒤(보관함)가 아니라 그 템플릿으로 간다.
+  static String aiJobWith(String jobId, {bool fromHistory = false}) => Uri(
+    path: aiJob,
+    queryParameters: {'id': jobId, if (fromHistory) 'from': 'history'},
+  ).toString();
 
   static String aiResultWith(String jobId) =>
       Uri(path: aiResult, queryParameters: {'job': jobId}).toString();
@@ -199,8 +202,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.aiJob,
-        builder: (_, state) =>
-            PageWidth(child: AiJobPage(jobId: state.uri.queryParameters['id'] ?? '')),
+        builder: (_, state) => PageWidth(
+          child: AiJobPage(
+            jobId: state.uri.queryParameters['id'] ?? '',
+            fromHistory: state.uri.queryParameters['from'] == 'history',
+          ),
+        ),
       ),
       GoRoute(
         path: Routes.aiResult,

@@ -91,7 +91,7 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
     } on EngineException {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).aiSaveFailedToast)));
+          .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).aiShareFailedToast)));
     }
   }
 

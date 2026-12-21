@@ -11,6 +11,7 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,9 +21,12 @@ import 'package:material_ui/material_ui.dart';
 /// 2초마다 상태를 묻고, 다 되면 결과를 받아 보관함에 넣은 뒤 결과 화면으로 바꾼다.
 /// 화면을 나가도 서버는 계속 만들고, 보관함을 열면 이어서 받는다.
 class AiJobPage extends ConsumerStatefulWidget {
-  const new({super.key, required this.jobId});
+  const new({super.key, required this.jobId, this.fromHistory = false});
 
   final String jobId;
+
+  /// 보관함에서 열었는지. 실패 뒤 [다시 만들기]가 갈 곳이 달라진다.
+  final bool fromHistory;
 
   /// 상태를 묻는 간격.
   static const poll = Duration(seconds: 2);
@@ -93,6 +97,18 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
     }
   }
 
+  /// 템플릿 화면에서 왔으면 뒤로(넣은 사진·말이 그대로 있다). 보관함에서 왔으면 그 템플릿을 새로 연다.
+  /// 목록 밖 템플릿(말로 고치기·지우기)은 AI 탭에서 다시 한다.
+  void _retry() {
+    final t = builtInAiTemplates.where((t) => t.id == _templateId).firstOrNull;
+    if (!widget.fromHistory || t == null) return context.popOrHome();
+    if (t.listed) {
+      context.pushReplacement(Routes.aiTemplateWith(t.id));
+    } else {
+      context.go(Routes.ai);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -140,7 +156,11 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
               ],
               if (failed != null) ...[
                 const SizedBox(height: BcSpace.lg),
-                FilledButton(onPressed: () => context.popOrHome(), child: Text(l.aiRegenerate)),
+                FilledButton(
+                  key: const ValueKey('ai.job.retry'),
+                  onPressed: _retry,
+                  child: Text(l.aiRegenerate),
+                ),
               ],
             ],
           ),
@@ -155,7 +175,7 @@ class AiWorkingVisual extends StatefulWidget {
   const new({super.key});
 
   /// 한 바퀴 시간.
-  static const period = Duration(milliseconds: 2800);
+  static const Duration period = BcMotion.workingLoop;
 
   @override
   State<AiWorkingVisual> createState() => _AiWorkingVisualState();

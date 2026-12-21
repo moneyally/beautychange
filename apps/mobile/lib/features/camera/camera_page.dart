@@ -235,12 +235,10 @@ class _CameraPageState extends ConsumerState<CameraPage>
     unawaited(_camera.focusAt(d.localPosition.dx / box.width, d.localPosition.dy / box.height));
     _focusTimer?.cancel();
     setState(() => _focusRing = d.localPosition);
-    _focusTimer = Timer(_focusRingTime, () {
+    _focusTimer = Timer(BcMotion.focusRing, () {
       if (mounted) setState(() => _focusRing = null);
     });
   }
-
-  static const _focusRingTime = Duration(milliseconds: 900);
 
   void _onSwipeEnd(double velocity) {
     final t = _tracker;

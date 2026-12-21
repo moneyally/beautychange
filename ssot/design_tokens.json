@@ -203,7 +203,10 @@
     "sheet": 280,
     "springBack": 280,
     "crossfade": 150,
-    "toast": 800
+    "toast": 800,
+    "focusRing": 900,
+    "twinkle": 1600,
+    "workingLoop": 2800
   },
   "size": {
     "touchTarget": 48,

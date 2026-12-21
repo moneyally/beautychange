@@ -228,7 +228,7 @@ class EditorPage extends ConsumerWidget {
                   .then(
                     (_) {},
                     onError: (Object _) {
-                      messenger.showSnackBar(SnackBar(content: Text(l.commonErrorGeneric)));
+                      messenger.showSnackBar(SnackBar(content: Text(l.aiShareFailedToast)));
                     },
                   ),
             ),

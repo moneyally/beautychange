@@ -5,6 +5,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
+import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
@@ -53,6 +54,23 @@ class _AiHistoryViewState extends ConsumerState<AiHistoryView> {
       }
       if (!mounted) return;
     }
+  }
+
+  /// 이 앱에 둔 결과 파일과 기록만 지운다 (사진 보관함에 저장한 것은 그대로).
+  Future<void> _delete(String jobId) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showBcSheet(
+      context,
+      title: l.aiHistoryDeleteTitle,
+      body: l.aiHistoryDeleteBody,
+      primary: l.aiHistoryDeleteButton,
+      secondary: l.commonCancel,
+      destructive: true,
+    );
+    if (ok != true) return;
+    await ref.read(aiHistoryProvider.notifier).remove(jobId);
+    messenger.showSnackBar(SnackBar(content: Text(l.aiHistoryDeletedToast)));
   }
 
   @override
@@ -106,7 +124,7 @@ class _AiHistoryViewState extends ConsumerState<AiHistoryView> {
                   borderRadius: BorderRadius.circular(BcRadius.lg),
                   onTap: switch (e.status) {
                     'done' => () => context.push(Routes.aiResultWith(e.jobId)),
-                    'pending' => () => context.push(Routes.aiJobWith(e.jobId)),
+                    'pending' => () => context.push(Routes.aiJobWith(e.jobId, fromHistory: true)),
                     // 실패한 건 같은 템플릿을 다시 열어 새로 만들게 한다 (빈 탭 금지).
                     _ when builtInAiTemplates.any((t) => t.id == e.template) => () => context.push(
                       Routes.aiTemplateWith(e.template),
@@ -127,6 +145,21 @@ class _AiHistoryViewState extends ConsumerState<AiHistoryView> {
                           )
                         else
                           ColoredBox(color: p.surface),
+                        // 만드는 중인 건 지우지 않는다 (결과를 받으면 거기서 지운다 — 크레딧을 이미 썼다).
+                        if (e.status != 'pending')
+                          Positioned(
+                            top: 0,
+                            right: 0,
+                            child: IconButton(
+                              key: ValueKey('ai.history.delete.${e.jobId}'),
+                              tooltip: l.aiHistoryDeleteTooltip,
+                              style: IconButton.styleFrom(
+                                backgroundColor: p.canvas.withValues(alpha: 0.85),
+                              ),
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () => unawaited(_delete(e.jobId)),
+                            ),
+                          ),
                         Positioned(
                           left: 0,
                           right: 0,

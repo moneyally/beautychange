@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:flutter/services.dart';
@@ -50,7 +51,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
   ui.Image? _blank;
   late final AnimationController _twinkle = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1600),
+    duration: BcMotion.twinkle,
   );
 
   @override

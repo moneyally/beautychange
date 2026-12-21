@@ -1,0 +1,9 @@
+# 필터 레시피 — mood_matcha (말차)
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_matcha` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "이끼와 민트 사이 초록, 크림빛 밝은 곳"
+ops:
+  - {split_tone: {highlight_hue: 50, highlight_sat: 0.04, shadow_hue: 120, shadow_sat: 0.06}}
+  - {hsl: [{hue: 100, hue_shift: 8, light: 0.05, sat: -0.1, width: 60}]}
+  - {fade: 0.04}
+  - {contrast: -0.04}

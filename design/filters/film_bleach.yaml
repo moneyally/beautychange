@@ -1,0 +1,9 @@
+# 필터 레시피 — film_bleach (탈색 필름)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_bleach` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "색은 빼고 대비는 세게, 은빛이 도는 거친 영화 톤"
+ops:
+  - {contrast: 0.18}
+  - {highlights: -0.15}
+  - {saturation: -0.18}
+  - {white_balance: {temperature: -0.02, tint: 0}}

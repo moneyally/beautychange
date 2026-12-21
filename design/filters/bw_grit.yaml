@@ -1,0 +1,8 @@
+# 필터 레시피 — bw_grit (거친 흑백)
+# `dart run tool/bin/bc_tool.dart lut bake --id bw_grit` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "빨강 필터를 낀 듯 하늘이 짙고 입자가 굵은 흑백"
+ops:
+  - {mono: {b: 0.1, g: 0.45, r: 0.45}}
+  - {contrast: 0.2}
+  - {shadows: -0.05}

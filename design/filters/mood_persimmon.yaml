@@ -1,0 +1,9 @@
+# 필터 레시피 — mood_persimmon (감빛)
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_persimmon` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "잘 익은 감 같은 붉은 주황, 파랑은 눌러 따뜻하게"
+ops:
+  - {white_balance: {temperature: 0.08, tint: 0.03}}
+  - {split_tone: {highlight_hue: 22, highlight_sat: 0.07, shadow_hue: 15, shadow_sat: 0.04}}
+  - {contrast: 0.06}
+  - {hsl: [{hue: 215, sat: -0.2, width: 50}]}

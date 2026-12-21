@@ -1,0 +1,12 @@
+# 필터 레시피 — food_grill (숯불)
+# `dart run tool/bin/bc_tool.dart lut bake --id food_grill` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "고기·구이의 진한 빨강과 단단한 그림자"
+ops:
+  - {exposure: -0.06}
+  - {white_balance: {temperature: 0.06, tint: 0.02}}
+  - {contrast: 0.16}
+  - {shadows: -0.1}
+  - {vibrance: 0.08}
+  - {hsl: [{hue: 0, light: -0.05, sat: 0.18, width: 30}]}
+  - {split_tone: {highlight_hue: 30, highlight_sat: 0, shadow_hue: 15, shadow_sat: 0.06}}

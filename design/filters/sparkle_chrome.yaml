@@ -1,0 +1,10 @@
+# 필터 레시피 — sparkle_chrome (메탈릭)
+# `dart run tool/bin/bc_tool.dart lut bake --id sparkle_chrome` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "차갑고 단단한 금속빛 톤에 밝은 곳 십자 반짝임"
+ops:
+  - {white_balance: {temperature: -0.05, tint: 0}}
+  - {contrast: 0.1}
+  - {saturation: -0.1}
+  - {highlights: -0.08}
+  - {split_tone: {highlight_hue: 210, highlight_sat: 0, shadow_hue: 210, shadow_sat: 0.05}}

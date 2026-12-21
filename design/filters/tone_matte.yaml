@@ -1,0 +1,9 @@
+# 필터 레시피 — tone_matte (매트)
+# `dart run tool/bin/bc_tool.dart lut bake --id tone_matte` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "검정을 살짝 띄우고 대비는 유지한 무광 마감"
+ops:
+  - {fade: 0.07}
+  - {contrast: 0.06}
+  - {highlights: -0.12}
+  - {saturation: -0.06}

@@ -1,0 +1,12 @@
+# 필터 레시피 — portrait_satin (새틴)
+# `dart run tool/bin/bc_tool.dart lut bake --id portrait_satin` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "피부 결은 남기고 밝은 곳만 은은하게 눌러 윤기 있는 마감"
+ops:
+  - {fade: 0.02}
+  - {contrast: 0.02}
+  - {highlights: -0.3}
+  - {shadows: 0.04}
+  - {saturation: -0.04}
+  - {vibrance: 0.06}
+  - {split_tone: {highlight_hue: 350, highlight_sat: 0.03, shadow_hue: 30, shadow_sat: 0}}

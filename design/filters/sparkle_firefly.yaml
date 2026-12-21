@@ -1,0 +1,10 @@
+# 필터 레시피 — sparkle_firefly (반딧불)
+# `dart run tool/bin/bc_tool.dart lut bake --id sparkle_firefly` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "어둑한 저녁, 노란 불빛에 작은 별 반짝이"
+ops:
+  - {exposure: -0.08}
+  - {white_balance: {temperature: 0.06, tint: -0.02}}
+  - {contrast: 0.08}
+  - {highlights: -0.1}
+  - {split_tone: {highlight_hue: 50, highlight_sat: 0.06, shadow_hue: 160, shadow_sat: 0.05}}

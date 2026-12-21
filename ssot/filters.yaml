@@ -56,11 +56,18 @@ filters:
   - {id: portrait_clear, version: "1.0", category: portrait, label: filterPortraitClear, tier: free, intensity: {rear: 80}, skin_protect: 90, sha256: 8be220a091ee769445ca01c6130549386c22413cf8420c9d302439e951b23859}
   - {id: portrait_glow, version: "1.0", category: portrait, label: filterPortraitGlow, tier: pro, intensity: {rear: 70}, effects: {halation: 18}, skin_protect: 90, sha256: 0cbbfaf99e33b22e6cc265f7b368aeaf512fd7d7b8ae54e64057547ea1b24b64}
   - {id: portrait_mocha, version: "1.0", category: portrait, label: filterPortraitMocha, tier: pro, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: a01723614963561df77353d6b6d9415704d6b18f220aa395ebc3d5170a93dd67}
+  - {id: portrait_butter, version: "1.0", category: portrait, label: filterPortraitButter, tier: free, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: 4ea2dcf7b65134f0a477af803abc025d576ba65a6a15a26f5e94735e888e4fd5}
+  - {id: portrait_satin, version: "1.0", category: portrait, label: filterPortraitSatin, tier: free, intensity: {rear: 80}, exempt: [gray_ramp], skin_protect: 90, sha256: 7fbc5da947f34f9e099fb82c479274cf35949ee4a687248a9eaafced597a5b10}
+  - {id: portrait_sunkissed, version: "1.0", category: portrait, label: filterPortraitSunkissed, tier: free, intensity: {rear: 70}, effects: {sparkle: 18}, sparkle_style: gold, sparkle_source: face, exempt: [gray_ramp], skin_protect: 100, sha256: b7a2d217bcb96ab85cbd9debfe8f15a2121356c2a08d91028663a7b0ff7c50a1}
+  - {id: portrait_cloud, version: "1.0", category: portrait, label: filterPortraitCloud, tier: free, intensity: {rear: 70}, effects: {sparkle: 18, halation: 8}, sparkle_style: star, sparkle_source: face, skin_protect: 100, sha256: a10e8809bd2fc19dd6dd6acf672b452a38d5faf6bbe02a8d5cf84aed08648427}
   # ── 데일리 폰카 (쨍한 폰 기본 사진을 덜 꾸민 맑은 톤으로. 조사 docs/research/daily_phone_look_2026-12-21.md)
   - {id: daily_clear, version: "1.0", category: daily, label: filterDailyClear, tier: free, intensity: {rear: 70}, sha256: 6ae6d42f1ce2f233cc1c3c358432ae9699b90eec8c9c0b106519774f699bd7c6}
   - {id: daily_cool, version: "1.0", category: daily, label: filterDailyCool, tier: free, intensity: {rear: 70}, sha256: f58a04186b3bf395fd4b3765109fd11c3bc3ef2c21694a09d93960623d42ebbc}
   - {id: daily_cozy, version: "1.0", category: daily, label: filterDailyCozy, tier: free, intensity: {rear: 55}, exempt: [gray_ramp], sha256: dc54f402281b86b88209cc9f14f4209dfc494d1f164a34a264e5281d59f14213}
   - {id: daily_rose, version: "1.0", category: daily, label: filterDailyRose, tier: free, intensity: {rear: 60}, sha256: 85e69fd685d5acb62c4b495df0fe128e7738658497ebb321ce160e37c29c7905}
+  - {id: daily_oat, version: "1.0", category: daily, label: filterDailyOat, tier: free, intensity: {rear: 65}, exempt: [gray_ramp], sha256: d2532cecbc0f8174ecfa52b7bfdf2a1c27266a16fcb77bd1bf0960a1bd29ec50}
+  - {id: daily_muted, version: "1.0", category: daily, label: filterDailyMuted, tier: free, intensity: {rear: 65}, sha256: bce607c7a1ba386c54878c320b9fdacc9603e7a6e9356c757d7b6f68a5f0d96b}
+  - {id: daily_picnic, version: "1.0", category: daily, label: filterDailyPicnic, tier: free, intensity: {rear: 70}, sha256: 090c655c8ec7632e044789864495ac789f56ced784d7dd910a2d668f7d7ba4cf}
   # ── 기본
   - {id: tone_vivid, version: "1.0", category: tone, label: filterToneVivid, tier: free, intensity: {rear: 80}, sha256: 1e8c6607ab0bf4f4838934a5a9932d1d059081dc6b1a24d686c90caaf16d30f1}
   - {id: tone_vivid_warm, version: "1.0", category: tone, label: filterToneVividWarm, tier: free, intensity: {rear: 80}, sha256: 77b5040688f0e56af587ff263804ddfb967f38487ef1d3a7796fab5cd074dcca}
@@ -70,6 +77,7 @@ filters:
   - {id: tone_deep_cool, version: "1.0", category: tone, label: filterToneDeepCool, tier: free, intensity: {rear: 80}, sha256: fecfb17ef9011fbdc3fbdda06e4bf96deebf1d8e9ffcd6f3be295c8f6fa6049f}
   - {id: tone_natural, version: "1.0", category: tone, label: filterToneNatural, tier: free, intensity: {rear: 85}, sha256: 5780bde1411ec88d332849652e8360cac5a27e199ff30d90f8d0ff49561a2435}
   - {id: tone_soft, version: "1.0", category: tone, label: filterToneSoft, tier: free, intensity: {rear: 85}, sha256: 70e1f5715ec2033d923758db108c8f14b5e6a7be8f7a7a1f070eb1a5d99f5d62}
+  - {id: tone_matte, version: "1.0", category: tone, label: filterToneMatte, tier: free, intensity: {rear: 75}, sha256: fc058b259682f2f7b90f4c114b87818100032c6ff7aa1f2b2108e60827f00c47}
   # ── 필름
   - {id: film_warm, version: "1.0", category: film, label: filterFilmWarm, tier: free, intensity: {rear: 80}, effects: {grain: 18}, exempt: [gray_ramp], skin_protect: 100, sha256: fe6af8cc517bd3698208042219e3b38bbe00f70a8acf284741d365e14aed1a3e}
   - {id: film_cool, version: "1.0", category: film, label: filterFilmCool, tier: pro, intensity: {rear: 80}, effects: {grain: 18}, exempt: [gray_ramp], skin_protect: 100, sha256: 4bd957bc98e04805fee2f21b0390a88541945cd8ce4ced2ea5cde822fffa051e}
@@ -79,6 +87,11 @@ filters:
   - {id: film_slide, version: "1.0", category: film, label: filterFilmSlide, tier: pro, intensity: {rear: 80}, effects: {grain: 12}, sha256: f7f95b0a4c39360a9a71a09af77cfd710e003d295dc031f81798740e047dc2b1}
   - {id: film_cine, version: "1.0", category: film, label: filterFilmCine, tier: pro, intensity: {rear: 80}, effects: {grain: 10, vignette: 10}, exempt: [gray_ramp], skin_protect: 100, sha256: ff624a9670045b9c9b49aac6e4550595b52aed465d6c7f95102b2a8ff51a51f6}
   - {id: film_studio, version: "1.0", category: film, label: filterFilmStudio, tier: pro, intensity: {rear: 80}, effects: {grain: 8}, sha256: 4d911994d394a9c1b083add9d5996685c3a26fe5846187c8122bebcc7b83fb20}
+  - {id: film_gold, version: "1.0", category: film, label: filterFilmGold, tier: free, intensity: {rear: 75}, effects: {grain: 16}, exempt: [gray_ramp], skin_protect: 100, sha256: 184c46fa1b59f3c42722e10f0bfebe3dac75bedfa5811ccdfbf1fe3ea9d955bc}
+  - {id: film_bleach, version: "1.0", category: film, label: filterFilmBleach, tier: pro, intensity: {rear: 70}, effects: {grain: 12}, skin_protect: 100, sha256: 51b28b9202e409b65f4649f1b7a2ec5c51775915cca75ebd429c2cd0f02e916c}
+  - {id: film_coast, version: "1.0", category: film, label: filterFilmCoast, tier: pro, intensity: {rear: 75}, effects: {grain: 14}, exempt: [gray_ramp], skin_protect: 100, sha256: 480ecf6b82fdd7cbdd2ca32b7cc81e3fdd41da41ab748358e6636f6eccbbef4d}
+  - {id: film_half, version: "1.0", category: film, label: filterFilmHalf, tier: pro, intensity: {rear: 80}, effects: {grain: 22, halation: 14}, exempt: [gray_ramp], skin_protect: 100, sha256: 8a67e60510c8d82f76a0056b0f16c09b95c5a2669dd3efc7fb7fb0cec3c6599e}
+  - {id: film_neutral, version: "1.0", category: film, label: filterFilmNeutral, tier: pro, intensity: {rear: 80}, effects: {grain: 10}, skin_protect: 90, sha256: 4630ffb96987159eb4f463dd2fae3fb5eb1f81d843ecae3c8b57a50bd082cc5d}
   # ── 디카
   - {id: digicam_ccd, version: "1.0", category: digicam, label: filterDigicamCcd, tier: free, intensity: {rear: 85}, sha256: bf9b8905adfc8c940f712f9c1573384ee1b52d4f627dc3d528311dcd2fb924f3}
   - {id: digicam_flash, version: "1.0", category: digicam, label: filterDigicamFlash, tier: pro, intensity: {rear: 85}, effects: {vignette: 18}, skin_protect: 100, sha256: 3dc63ed04851bd20a9f92a9605df87157d0dc1da8af2fc8a75d1f44fc8d0c786}
@@ -86,6 +99,9 @@ filters:
   - {id: digicam_camcorder, version: "1.0", category: digicam, label: filterDigicamCamcorder, tier: pro, intensity: {rear: 85}, effects: {grain: 14, vignette: 8}, sha256: 50809a663778a79c31ab5e8d98028ed910266e496038a4145d16cd07533f8cee}
   - {id: digicam_cyber, version: "1.0", category: digicam, label: filterDigicamCyber, tier: pro, intensity: {rear: 80}, exempt: [gray_ramp], skin_protect: 100, sha256: 3ddfc0f1f5c7e338c334434970d9aa8fe34018e185d0ff188f5bb54a9df7f4f3}
   - {id: digicam_bluish, version: "1.0", category: digicam, label: filterDigicamBluish, tier: pro, intensity: {rear: 85}, sha256: 9eade80f0ce774c7f0fe78ee2e90dd1659a187d2af8a50c875d289f060d43d2d}
+  - {id: digicam_throwback, version: "1.0", category: digicam, label: filterDigicamThrowback, tier: free, intensity: {rear: 75}, effects: {vignette: 14}, skin_protect: 100, sha256: 83ecc258c7f7dedcabf4c66de8f14f0fc68335048086771f6d4f27fb2e2fc1e4}
+  - {id: digicam_toy, version: "1.0", category: digicam, label: filterDigicamToy, tier: pro, intensity: {rear: 75}, effects: {vignette: 30, grain: 10}, exempt: [gray_ramp], skin_protect: 100, sha256: 7b99affb4dec7d789e78a986cfbada29c89100ad7fdc18220b27ff9abcc23cd6}
+  - {id: digicam_lofi, version: "1.0", category: digicam, label: filterDigicamLofi, tier: pro, intensity: {rear: 75}, effects: {grain: 24}, exempt: [gray_ramp], skin_protect: 100, sha256: 31523ad82b4d87ff97abe6acc97698dd439c32a44f9f6335420cac7b4b7f0268}
   # ── 무드
   - {id: mood_y2k_bloom, version: "1.0", category: mood, label: filterMoodY2kBloom, tier: pro, intensity: {rear: 70}, effects: {halation: 25}, exempt: [gray_ramp], skin_protect: 100, sha256: e53ef7e624fb079c078771c592aeced7f9cad5d856292b9b68f040ce86d24e41}
   - {id: mood_fresh, version: "1.0", category: mood, label: filterMoodFresh, tier: free, intensity: {rear: 75}, sha256: b5fab87ac02bf204db4cc075aad69eec7e8f2c71e850e0777a8ed0fd62ee88d8}
@@ -96,6 +112,14 @@ filters:
   - {id: mood_cocoa, version: "1.0", category: mood, label: filterMoodCocoa, tier: pro, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: 9c8348bc71d87125ce4a46af5b9c1dcf7be94fd4a959f7c2a85910400404b694}
   - {id: mood_rainy, version: "1.0", category: mood, label: filterMoodRainy, tier: pro, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: ebe8d4d86830171183a42813d3fcf73399b2a1cce087818393fb69978814adae}
   - {id: mood_cafe, version: "1.0", category: mood, label: filterMoodCafe, tier: free, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: 1afeb8e4af0c2d15e49f7f9d368c1883aceb5d90be558b9c2aa0d6006fe09d68}
+  - {id: mood_cherry, version: "1.0", category: mood, label: filterMoodCherry, tier: pro, intensity: {rear: 70}, effects: {sparkle: 20}, sparkle_style: heart, exempt: [gray_ramp], skin_protect: 100, sha256: f5087635d31a77dd06acdcfaf90c50c1eb64e68420a3cfe3cd7f858478f5af86}
+  - {id: mood_ash, version: "1.0", category: mood, label: filterMoodAsh, tier: free, intensity: {rear: 70}, skin_protect: 100, sha256: 8f658f54abe7283b85bdcec6de228c97fec9e7f6ff1425fd64bcaecc74be378b}
+  - {id: mood_matcha, version: "1.0", category: mood, label: filterMoodMatcha, tier: pro, intensity: {rear: 70}, exempt: [gray_ramp], skin_protect: 100, sha256: 3139b11a3f85f0b5ac43b1d1bc78b21122bbe0942af9c7ddfc17fd9c1958ca82}
+  - {id: mood_persimmon, version: "1.0", category: mood, label: filterMoodPersimmon, tier: pro, intensity: {rear: 70}, exempt: [gray_ramp], skin_protect: 100, sha256: 2fef5606c088876002c0968bd281c33593e2ffd6d9bd9754e404b9855504c728}
+  - {id: mood_haze, version: "1.0", category: mood, label: filterMoodHaze, tier: pro, intensity: {rear: 70}, effects: {halation: 16, grain: 14, sparkle: 18}, sparkle_style: star, exempt: [gray_ramp], skin_protect: 100, sha256: 1d6316c917aaa8e86b60b59383b47f071c63a0d3e6b807ddf40f170dfab64008}
+  - {id: mood_candy, version: "1.0", category: mood, label: filterMoodCandy, tier: free, intensity: {rear: 70}, effects: {sparkle: 22}, sparkle_style: heart, sparkle_source: face, exempt: [gray_ramp], skin_protect: 100, sha256: 304d80a193714118b217584852990c07f4073a6a9e9e8f15825bc3666b1ff863}
+  - {id: mood_river, version: "1.0", category: mood, label: filterMoodRiver, tier: pro, intensity: {rear: 70}, exempt: [gray_ramp], skin_protect: 100, sha256: 8f037557172a3ef2d72068373cc2a92f7fbba52e92ed10aa925e792b0e075b64}
+  - {id: mood_aura, version: "1.0", category: mood, label: filterMoodAura, tier: pro, intensity: {rear: 70}, effects: {sparkle: 22, halation: 10}, sparkle_style: rainbow, exempt: [gray_ramp], skin_protect: 100, sha256: 3f61505aad8a98eacb565571cb16cef2e23c3f5a60ef42e78dc69c8c7796be25}
   # ── 반짝
   - {id: sparkle_star, version: "1.0", category: sparkle, label: filterSparkleStar, tier: free, intensity: {rear: 75}, effects: {sparkle: 45}, sparkle_style: star, sha256: 54e96fdd7fc751c86101136bd5c36d8f7f6f5106f1d946d318e6ea0f6993b261}
   - {id: sparkle_gold, version: "1.0", category: sparkle, label: filterSparkleGold, tier: pro, intensity: {rear: 75}, effects: {sparkle: 50, halation: 10}, sparkle_style: gold, exempt: [gray_ramp], skin_protect: 100, sha256: 44bf742d7204319cabc086053536e34e8cb3b20a67ac6a60951c90294b78eb2c}
@@ -104,23 +128,36 @@ filters:
   - {id: sparkle_snow, version: "1.0", category: sparkle, label: filterSparkleSnow, tier: pro, intensity: {rear: 75}, effects: {sparkle: 40}, sparkle_style: snow, sha256: 15a14a70af0d41ce6ed3347e4c3c10f7ea597ab7a41334c058bf4785747bedf5}
   - {id: sparkle_glasses, version: "1.0", category: sparkle, label: filterSparkleGlasses, tier: free, intensity: {rear: 80}, effects: {sparkle: 55}, sparkle_style: cross, sparkle_source: glasses, sha256: 36218f38b8d3dea87e7e6f3d4513d3af79d141f4a023ccf6596b84b42eb76aa2}
   - {id: sparkle_dream, version: "1.0", category: sparkle, label: filterSparkleDream, tier: pro, intensity: {rear: 70}, effects: {sparkle: 35, halation: 20}, sparkle_style: star, exempt: [gray_ramp], skin_protect: 100, sha256: e971ee909f80fbb741f6575b3a3a93a5ced17c2f847a64a895a0d57bf4f3ce54}
+  - {id: sparkle_chrome, version: "1.0", category: sparkle, label: filterSparkleChrome, tier: free, intensity: {rear: 75}, effects: {sparkle: 30}, sparkle_style: cross, exempt: [gray_ramp], skin_protect: 100, sha256: b0076bf5cfce748223a35c9b8b7dde7e5a85d8d37907cf96d201001fbce63897}
+  - {id: sparkle_firefly, version: "1.0", category: sparkle, label: filterSparkleFirefly, tier: pro, intensity: {rear: 70}, effects: {sparkle: 28, halation: 12}, sparkle_style: star, exempt: [gray_ramp], skin_protect: 100, sha256: c94964acd4b8be2b1c1b85d6bf5b8edf6bab5eeac23916fc5916943081b3df8d}
   # ── 음식
   - {id: food_fresh, version: "1.0", category: food, label: filterFoodFresh, tier: free, intensity: {rear: 80}, sha256: de03252f464aa8f3b418507a6d456dbb97e7162848b3dfed1c3a4662ee3f2ea0}
   - {id: food_warm, version: "1.0", category: food, label: filterFoodWarm, tier: free, intensity: {rear: 80}, sha256: 9e05f4348d552ed68cf95cc773e884db5bd58201629092eced5747306a2df512}
   - {id: food_dessert, version: "1.0", category: food, label: filterFoodDessert, tier: pro, intensity: {rear: 75}, sha256: 483921b2b10e9a021b9675711930f192bf41707db46f7c0a3314840186d3547e}
   - {id: food_bright, version: "1.0", category: food, label: filterFoodBright, tier: pro, intensity: {rear: 80}, sha256: a1e0bcea22e44eb4177060b35aa3d6a5d7d6d66bf7941375278c42e166be8b72}
   - {id: food_night, version: "1.0", category: food, label: filterFoodNight, tier: pro, intensity: {rear: 80}, sha256: 343f159e627aee0b967e5e9f3e1dc968e13c16e221cbb3cac3e4ace580929426}
+  - {id: food_brunch, version: "1.0", category: food, label: filterFoodBrunch, tier: free, intensity: {rear: 75}, skin_protect: 100, sha256: a3544e32c441a7f7ca1c1708abc52a811526a45954bea71972dfbff484abad60}
+  - {id: food_grill, version: "1.0", category: food, label: filterFoodGrill, tier: pro, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: b4b0176190185c1f2a3687a737355e1073a84d203f1ecafc4bc0474f5be4b9d1}
+  - {id: food_espresso, version: "1.0", category: food, label: filterFoodEspresso, tier: free, intensity: {rear: 70}, exempt: [gray_ramp], skin_protect: 100, sha256: 4672fbc4cd0f203bf3b6253b0a4b0984b1bc655d472590dd2b55aa5257fd77e6}
+  - {id: food_iced, version: "1.0", category: food, label: filterFoodIced, tier: free, intensity: {rear: 70}, effects: {sparkle: 20}, sparkle_style: cross, skin_protect: 100, sha256: b27530f0077068f8897765c502bf85218a0a6a427ded9cccdf27aa7070730cc4}
   # ── 풍경
   - {id: scenery_sky, version: "1.0", category: scenery, label: filterScenerySky, tier: free, intensity: {rear: 80}, sha256: d41a524656a8d02e7096d4b363d2017d12a52363255f74d39a81ccd87997c8f3}
   - {id: scenery_golden, version: "1.0", category: scenery, label: filterSceneryGolden, tier: pro, intensity: {rear: 80}, exempt: [gray_ramp], skin_protect: 100, sha256: bfbc31fcc96c1362b873c68f9a8601ae944d452718e11fc0dd67a9faf3e0505b}
   - {id: scenery_sea, version: "1.0", category: scenery, label: filterScenerySea, tier: pro, intensity: {rear: 80}, sha256: 3323b53aab8190660fd193a90abcab0ebc6f1112f34b9988bc96e1374d9c3877}
   - {id: scenery_forest, version: "1.0", category: scenery, label: filterSceneryForest, tier: pro, intensity: {rear: 80}, sha256: 982f3187e95194b753c42b706f76b4fb60f362647d30673ed3fc2274ab453451}
   - {id: scenery_city, version: "1.0", category: scenery, label: filterSceneryCity, tier: pro, intensity: {rear: 80}, exempt: [gray_ramp], skin_protect: 100, sha256: b637fe2a3d9ca9d92d4fb57250eba73662a3b5ea48251a501e967047f1062af3}
+  - {id: scenery_bluehour, version: "1.0", category: scenery, label: filterSceneryBluehour, tier: pro, intensity: {rear: 75}, effects: {sparkle: 24}, sparkle_style: star, exempt: [gray_ramp], skin_protect: 100, sha256: c17dc4baba560fdf74fd540e54c38bdbd01b50e957b5462b818a48a50e82c1ac}
+  - {id: scenery_flower, version: "1.0", category: scenery, label: filterSceneryFlower, tier: free, intensity: {rear: 75}, sha256: 40b7a876b12c8108af109eff50b2ead42d7059f778a2e4460c790a9be860de8b}
+  - {id: scenery_mist, version: "1.0", category: scenery, label: filterSceneryMist, tier: pro, intensity: {rear: 70}, exempt: [gray_ramp], skin_protect: 100, sha256: bc38229d15e511960018d93c8bb4bd1a9c1922ad39e8dc95214f3f13b2cad57d}
+  - {id: scenery_clear, version: "1.0", category: scenery, label: filterSceneryClear, tier: free, intensity: {rear: 75}, sha256: 059e6e09a886e15a7336358b36a6c9ed2330e638085bea3f6ed3ed551a5e6394}
   # ── 밤
   - {id: night_city, version: "1.0", category: night, label: filterNightCity, tier: free, intensity: {rear: 80}, exempt: [gray_ramp], skin_protect: 100, sha256: 92d65c61b8d899605451df6de7345254b3f79c0278d19abcf50140079fda3033}
   - {id: night_neon, version: "1.0", category: night, label: filterNightNeon, tier: pro, intensity: {rear: 80}, exempt: [gray_ramp], skin_protect: 100, sha256: aa919eeaff98d5e295a7d0b5de36551c0c428d21d93a708dfc70d100af181014}
   - {id: night_moon, version: "1.0", category: night, label: filterNightMoon, tier: pro, intensity: {rear: 80}, skin_protect: 100, sha256: c5a45c4f165e069a0e2f9f2069620789f7f1ee05b6c5108d826dca25abe3e5af}
   - {id: night_lamp, version: "1.0", category: night, label: filterNightLamp, tier: pro, intensity: {rear: 80}, exempt: [gray_ramp], skin_protect: 100, sha256: 92523f8d0ed5d94d8fb90f78020a9ff42aabfea32a195d02edc5ee2d985be445}
+  - {id: night_tungsten, version: "1.0", category: night, label: filterNightTungsten, tier: pro, intensity: {rear: 75}, effects: {halation: 30, grain: 16}, exempt: [gray_ramp], skin_protect: 100, sha256: f30771af4ec1dd917dff2f7cff812666aa7ede2415f40a228f366ea4e9a9ffad}
+  - {id: night_deepsea, version: "1.0", category: night, label: filterNightDeepsea, tier: pro, intensity: {rear: 70}, effects: {sparkle: 20}, sparkle_style: cross, exempt: [gray_ramp], skin_protect: 100, sha256: c74ecc80db346de4eef77844a3a939a83a5eb36f7b5c0015a97fa7f4650abc0c}
+  - {id: night_plum, version: "1.0", category: night, label: filterNightPlum, tier: pro, intensity: {rear: 70}, exempt: [gray_ramp], skin_protect: 100, sha256: 065a5df3c764407c93f3ef2e76cf7f8c6c271d41538b4a67062f06a97a166556}
   # ── 흑백
   - {id: bw_classic, version: "1.0", category: bw, label: filterBwClassic, tier: free, intensity: {rear: 100}, tonal: true, skin_protect: 0, sha256: eff5e5236dc7441f4fccecc96d42d5eaae95b6cb378d2d45ba32da387e62dc77}
   - {id: bw_highkey, version: "1.0", category: bw, label: filterBwHighkey, tier: pro, intensity: {rear: 100}, tonal: true, skin_protect: 0, sha256: b08e688d12caf8d235cbe58ca10e2741e74896f48b5c1fd44ffae934607ad3a0}
@@ -128,9 +165,12 @@ filters:
   - {id: bw_silver, version: "1.0", category: bw, label: filterBwSilver, tier: pro, intensity: {rear: 100}, tonal: true, skin_protect: 0, sha256: 397fb9d32391e1da003c3ca1abac7e57d38fe0568c1bea8a31de3460021e3009}
   - {id: bw_soft, version: "1.0", category: bw, label: filterBwSoft, tier: free, intensity: {rear: 100}, tonal: true, skin_protect: 0, sha256: 4fe5453fd7fd257ae891ab573f06a8562f0f780a854c1095372ae1a9331146f6}
   - {id: bw_sepia, version: "1.0", category: bw, label: filterBwSepia, tier: pro, intensity: {rear: 100}, tonal: true, skin_protect: 0, sha256: 0d91e8f90eb8f0d93b54c6b9bc8f8e2a161f5b1f996456db0abb7d8b2c6907d2}
+  - {id: bw_grit, version: "1.0", category: bw, label: filterBwGrit, tier: free, intensity: {rear: 100}, effects: {grain: 35}, tonal: true, skin_protect: 0, sha256: 5cac656be02c567a3d214238c64e4ec8c762bdfda6650aca97711849f821cb7d}
+  - {id: bw_cyan, version: "1.0", category: bw, label: filterBwCyan, tier: pro, intensity: {rear: 100}, tonal: true, skin_protect: 0, sha256: 70e1ba4eb6aa27ff2c99a14a66d2beb30e17504a87a78f98bf67e94dad951079}
   # ── 계절
   - {id: season_spring, version: "1.0", category: season, label: filterSeasonSpring, tier: free, intensity: {rear: 75}, skin_protect: 100, sha256: 985c0457b2e0a3763f9caa618fe560c2f497a164e8de842ddc02e59217017b12}
   - {id: season_summer, version: "1.0", category: season, label: filterSeasonSummer, tier: pro, intensity: {rear: 80}, sha256: 5becc424d64fe6f888cb97178f758efd16e0c94993002a274c6addcc24ddc7da}
   - {id: season_autumn, version: "1.0", category: season, label: filterSeasonAutumn, tier: pro, intensity: {rear: 80}, skin_protect: 100, sha256: 1cc32105ad575a58847938bb4f7598ef2e374ef79f97601f21a906e50c61971c}
   - {id: season_winter, version: "1.0", category: season, label: filterSeasonWinter, tier: free, intensity: {rear: 80}, sha256: bdd2efc76c3537be5274e534b07054f30280215cf6a2707874714e1291fe236e}
   - {id: season_holiday, version: "1.0", category: season, label: filterSeasonHoliday, tier: pro, intensity: {rear: 75}, effects: {sparkle: 30}, sparkle_style: gold, skin_protect: 100, sha256: 02893ca34729d9ec99177ed43b35451c5a41317cc236941a2fac4d7bd09dbae6}
+  - {id: season_barley, version: "1.0", category: season, label: filterSeasonBarley, tier: free, intensity: {rear: 70}, skin_protect: 100, sha256: baf6c57bb6c0c6edd501e99e554155a5ee51576ed3e777a4767c9a2519c1a44f}

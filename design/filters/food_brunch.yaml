@@ -1,0 +1,11 @@
+# 필터 레시피 — food_brunch (브런치)
+# `dart run tool/bin/bc_tool.dart lut bake --id food_brunch` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "밝은 창가 자연광, 노른자·빵의 노랑과 초록 채소가 사는 톤"
+ops:
+  - {exposure: 0.12}
+  - {highlights: -0.25}
+  - {shadows: 0.1}
+  - {vibrance: 0.12}
+  - {white_balance: {temperature: 0.07, tint: 0}}
+  - {hsl: [{hue: 55, sat: 0.15, width: 30}, {hue: 100, sat: 0.1, width: 50}]}

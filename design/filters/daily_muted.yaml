@@ -1,0 +1,11 @@
+# 필터 레시피 — daily_muted (슴슴)
+# `dart run tool/bin/bc_tool.dart lut bake --id daily_muted` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "우유 탄 듯 뽀얗고 채도 낮은 일상 톤"
+ops:
+  - {saturation: -0.12}
+  - {fade: 0.05}
+  - {contrast: -0.08}
+  - {highlights: -0.1}
+  - {shadows: 0.06}
+  - {white_balance: {temperature: 0.01, tint: 0.01}}

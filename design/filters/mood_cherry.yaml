@@ -1,0 +1,10 @@
+# 필터 레시피 — mood_cherry (체리)
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_cherry` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "버건디 그림자의 진한 빨강 무드에 밝은 곳 작은 하트"
+ops:
+  - {contrast: 0.12}
+  - {shadows: -0.08}
+  - {split_tone: {highlight_hue: 20, highlight_sat: 0.03, shadow_hue: 345, shadow_sat: 0.1}}
+  - {hsl: [{hue: 355, light: -0.06, sat: 0.15, width: 24}, {hue: 110, sat: -0.3, width: 60}]}
+  - {saturation: -0.05}

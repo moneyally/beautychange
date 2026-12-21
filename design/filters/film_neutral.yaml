@@ -1,0 +1,10 @@
+# 필터 레시피 — film_neutral (중성 필름)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_neutral` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "색은 정확하게, 초록은 청록 쪽으로 차분한 네거티브"
+ops:
+  - {fade: 0.04}
+  - {contrast: 0.06}
+  - {highlights: -0.2}
+  - {hsl: [{hue: 110, hue_shift: 10, sat: -0.1, width: 50}, {hue: 215, hue_shift: -6, sat: -0.08, width: 40}]}
+  - {saturation: -0.03}

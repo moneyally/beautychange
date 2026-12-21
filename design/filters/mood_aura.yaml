@@ -1,0 +1,10 @@
+# 필터 레시피 — mood_aura (아우라)
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_aura` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "남보라 그림자에 무지갯빛 반사 반짝임과 옅은 빛 번짐"
+ops:
+  - {split_tone: {highlight_hue: 300, highlight_sat: 0.04, shadow_hue: 255, shadow_sat: 0.1}}
+  - {white_balance: {temperature: -0.04, tint: 0.03}}
+  - {contrast: 0.08}
+  - {saturation: -0.06}
+  - {highlights: -0.1}

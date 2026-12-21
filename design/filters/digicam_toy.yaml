@@ -1,0 +1,9 @@
+# 필터 레시피 — digicam_toy (토이 카메라)
+# `dart run tool/bin/bc_tool.dart lut bake --id digicam_toy` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "진한 색, 노랑·청록 크로스 톤, 진한 비네트"
+ops:
+  - {contrast: 0.14}
+  - {saturation: 0.1}
+  - {split_tone: {highlight_hue: 55, highlight_sat: 0.08, shadow_hue: 200, shadow_sat: 0.07}}
+  - {hsl: [{hue: 120, hue_shift: -8, sat: 0.15, width: 60}]}

@@ -1,0 +1,12 @@
+# 필터 레시피 — scenery_mist (안개)
+# `dart run tool/bin/bc_tool.dart lut bake --id scenery_mist` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "대비를 크게 빼고 차갑게 뿌연 새벽 공기"
+ops:
+  - {fade: 0.08}
+  - {contrast: -0.12}
+  - {highlights: -0.15}
+  - {saturation: -0.12}
+  - {white_balance: {temperature: -0.06, tint: -0.01}}
+  - {shadows: 0.1}
+  - {split_tone: {highlight_hue: 200, highlight_sat: 0, shadow_hue: 200, shadow_sat: 0.04}}

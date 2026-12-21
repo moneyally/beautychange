@@ -1,0 +1,9 @@
+# 필터 레시피 — scenery_flower (꽃길)
+# `dart run tool/bin/bc_tool.dart lut bake --id scenery_flower` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "분홍·노랑 꽃과 잎 초록을 또렷하게"
+ops:
+  - {vibrance: 0.1}
+  - {hsl: [{hue: 330, light: 0.04, sat: 0.18, width: 50}, {hue: 55, sat: 0.1, width: 30}, {hue: 110, hue_shift: -4, sat: 0.08, width: 50}]}
+  - {highlights: -0.15}
+  - {exposure: 0.04}

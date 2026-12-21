@@ -1,0 +1,9 @@
+# 필터 레시피 — mood_river (강가)
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_river` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "물빛 청록 그림자와 커피 갈색 하이라이트의 두 색 톤"
+ops:
+  - {split_tone: {highlight_hue: 30, highlight_sat: 0.07, shadow_hue: 190, shadow_sat: 0.08}}
+  - {contrast: 0.04}
+  - {saturation: -0.08}
+  - {hsl: [{hue: 210, hue_shift: -8, sat: -0.05, width: 50}]}

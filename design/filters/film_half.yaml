@@ -1,0 +1,11 @@
+# 필터 레시피 — film_half (하프 프레임)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_half` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "따뜻하고 바랜, 빛번짐과 입자가 있는 반쪽 필름 카메라 느낌"
+ops:
+  - {white_balance: {temperature: 0.06, tint: 0.04}}
+  - {fade: 0.06}
+  - {contrast: 0.04}
+  - {highlights: -0.18}
+  - {split_tone: {highlight_hue: 45, highlight_sat: 0.06, shadow_hue: 350, shadow_sat: 0.05}}
+  - {saturation: -0.04}

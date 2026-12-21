@@ -1,0 +1,11 @@
+# 필터 레시피 — mood_haze (흐린 꿈)
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_haze` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
+desc: "뿌옇고 몽환적인데 그림자는 단단한 톤, 밝은 곳에 별빛 몇 점"
+ops:
+  - {fade: 0.08}
+  - {contrast: 0.08}
+  - {highlights: -0.2}
+  - {saturation: -0.14}
+  - {white_balance: {temperature: -0.02, tint: 0.02}}
+  - {split_tone: {highlight_hue: 40, highlight_sat: 0.03, shadow_hue: 250, shadow_sat: 0.05}}

@@ -1,0 +1,666 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beauty_engine/testing.dart';
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/features/camera/live/camera_frame.dart';
+import 'package:beautychange/features/camera/live/camera_source.dart';
+import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
+import 'package:beautychange/features/camera/live/frame_faces.dart';
+import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/live/live_camera_preview.dart';
+import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_effects.dart';
+import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
+
+/// NV21 프레임 (센서 [w]×[h]). [y] 가 밝기, 색은 회색 (U = V = 128).
+CameraFrame nv21(
+  int w,
+  int h,
+  int Function(int x, int y) y, {
+  int rotation = 0,
+  bool mirror = false,
+}) {
+  final bytes = Uint8List(w * h * 3 ~/ 2)..fillRange(w * h, w * h * 3 ~/ 2, 128);
+  for (var sy = 0; sy < h; sy++) {
+    for (var sx = 0; sx < w; sx++) {
+      bytes[sy * w + sx] = y(sx, sy);
+    }
+  }
+  return CameraFrame(
+    width: w,
+    height: h,
+    format: FrameFormat.nv21,
+    planes: [FramePlane(bytes, bytesPerRow: w)],
+    rotation: rotation,
+    mirror: mirror,
+  );
+}
+
+/// BGRA 프레임 (줄 끝 여백 [pad] 바이트).
+CameraFrame bgra(int w, int h, (int, int, int) Function(int x, int y) rgb, {int pad = 0}) {
+  final row = w * 4 + pad;
+  final bytes = Uint8List(row * h);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final (r, g, b) = rgb(x, y);
+      final i = y * row + x * 4;
+      bytes[i] = b;
+      bytes[i + 1] = g;
+      bytes[i + 2] = r;
+      bytes[i + 3] = 255;
+    }
+  }
+  return CameraFrame(
+    width: w,
+    height: h,
+    format: FrameFormat.bgra8888,
+    planes: [FramePlane(bytes, bytesPerRow: row, bytesPerPixel: 4)],
+  );
+}
+
+class FakeCameraSource implements CameraSource {
+  new({this.width = 30, this.height = 40});
+
+  final int width;
+  final int height;
+  CameraLens? opened;
+  void Function(CameraFrame frame)? onFrame;
+  int pictures = 0;
+  bool closed = false;
+  String picturePath = '';
+  Exception? openError;
+
+  @override
+  Future<CameraSourceInfo> open(CameraLens lens) async {
+    if (openError case final e?) throw e;
+    opened = lens;
+    closed = false;
+    return CameraSourceInfo(lens: lens, width: width, height: height, maxZoom: 4);
+  }
+
+  @override
+  Widget preview() => const ColoredBox(key: ValueKey('fake.preview'), color: Color(0xFF808080));
+
+  @override
+  Future<void> startFrames(void Function(CameraFrame frame) onFrame) async =>
+      this.onFrame = onFrame;
+
+  @override
+  Future<void> stopFrames() async => onFrame = null;
+
+  @override
+  Future<void> setZoom(double ratio) async {}
+
+  @override
+  Future<void> setFocusPoint(double x, double y) async {}
+
+  @override
+  Future<String> takePicture() async {
+    pictures++;
+    return picturePath;
+  }
+
+  @override
+  Future<void> close() async => closed = true;
+}
+
+/// 저장기가 받은 요청과 그때 원본 파일을 기억한다 (실제 그리기는 건너뛴다).
+class RecordingExporter extends DartExporter {
+  ExportRequest? request;
+  CameraLens? lens;
+  img.Image? source;
+
+  @override
+  Future<ExportResult> export(ExportRequest request, {CameraLens lens = CameraLens.rear}) async {
+    this.request = request;
+    this.lens = lens;
+    final file = File(request.sourcePath);
+    if (request.sourcePath.endsWith('.bmp')) source = img.decodeBmp(await file.readAsBytes());
+    return ExportResult(
+      path: request.outPath,
+      width: source?.width ?? 1,
+      height: source?.height ?? 1,
+      renderHash: request.plan.hash,
+    );
+  }
+}
+
+class FakeFaces implements FrameFaceFinder {
+  new(this.faces);
+
+  final List<FaceGeometry> faces;
+  int calls = 0;
+
+  @override
+  Future<List<FaceGeometry>> find(CameraFrame frame) async {
+    calls++;
+    return faces;
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
+FilterDef _filterWith(bool Function(FilterDef f) test) => builtInFilters.firstWhere(test);
+
+FilterLayer _layer(FilterDef f, {CameraLens lens = CameraLens.rear, int? intensity}) =>
+    FilterLayer.of(f, lens, intensity ?? f.rearIntensity);
+
+void main() {
+  group('카메라 프레임', () {
+    test('NV21 을 90° 돌리면 센서 왼쪽 아래가 바로 선 그림의 왼쪽 위가 된다', () {
+      // 센서 4×2: 왼쪽 아래 (0,1) 만 밝다.
+      final f = nv21(4, 2, (x, y) => x == 0 && y == 1 ? 250 : 10, rotation: 90);
+      expect((f.uprightWidth, f.uprightHeight), (2, 4));
+      final (luma, w, h) = uprightLuma(f);
+      expect((w, h), (2, 4));
+      expect(luma[0], 250, reason: '바로 선 (0,0) = 센서 (0, 높이-1)');
+      expect(luma.where((v) => v == 250).length, 1);
+    });
+
+    test('270° 와 거울: 바로 세운 뒤 좌우가 뒤집힌다', () {
+      final f = nv21(4, 2, (x, y) => x == 0 && y == 0 ? 250 : 10, rotation: 270);
+      // 270°: 바로 선 (ux, uy) = 센서 (W-1-uy, ux) → 센서 (0,0) 은 바로 선 (0, 3).
+      final (plain, w, _) = uprightLuma(f);
+      expect(plain[3 * w + 0], 250);
+      final (mirrored, mw, _) = uprightLuma(f.withMirror(true));
+      expect(mirrored[3 * mw + (mw - 1)], 250, reason: '거울이면 같은 줄 반대쪽');
+    });
+
+    test('BGRA 는 줄 끝 여백을 건너뛰고 색 순서를 바로 읽는다', () {
+      final f = bgra(3, 2, (x, y) => x == 2 && y == 1 ? (200, 40, 10) : (0, 0, 0), pad: 8);
+      expect(f.rgbAt(2, 1), (200, 40, 10));
+      expect(f.lumaAt(2, 1), (0.2126 * 200 + 0.7152 * 40 + 0.0722 * 10).round());
+    });
+
+    test('NV21 색: 회색(U=V=128)은 회색, V 가 크면 붉다', () {
+      final f = nv21(2, 2, (x, y) => 120);
+      expect(f.rgbAt(1, 1), (120, 120, 120));
+      // NV21 색 칸: Y 다음 V, U 순서.
+      f.planes.first.bytes[4] = 200; // V
+      f.planes.first.bytes[5] = 128; // U
+      final (r, g, b) = f.rgbAt(0, 0);
+      expect(r, greaterThan(200));
+      expect(g, lessThan(120));
+      expect(b, 120);
+    });
+
+    test('비율에 맞춰 가운데를 자른다', () {
+      expect(centerCrop(300, 400, 3 / 4), (x: 0, y: 0, w: 300, h: 400));
+      expect(centerCrop(300, 400, 1), (x: 0, y: 50, w: 300, h: 300));
+      expect(centerCrop(400, 300, 1), (x: 50, y: 0, w: 300, h: 300));
+      final rgba = uprightRgba(nv21(4, 8, (x, y) => y * 30), aspect: 1);
+      expect((rgba.w, rgba.h), (4, 4));
+      expect(rgba.rgba[0], 60, reason: '위 두 줄을 잘라낸 다음 줄부터');
+    });
+  });
+
+  group('반짝이 따라가기', () {
+    test('가까운 점은 앞 자리를 이어받아 조금씩 따라가고, 먼 점은 새로 생긴다', () {
+      final prev = [(x: 0.5, y: 0.5, strength: 1.0)];
+      final next = [(x: 0.52, y: 0.5, strength: 0.6), (x: 0.1, y: 0.9, strength: 0.8)];
+      final out = trackSparkles(prev, next);
+      expect(out.length, 2);
+      expect(out[0].x, closeTo(0.51, 1e-9));
+      expect(out[0].strength, closeTo(0.8, 1e-9));
+      expect(out[1], next[1]);
+    });
+
+    test('앞 점 하나는 한 번만 이어받는다', () {
+      final out = trackSparkles(
+        [(x: 0.5, y: 0.5, strength: 1.0)],
+        [(x: 0.51, y: 0.5, strength: 1.0), (x: 0.49, y: 0.5, strength: 1.0)],
+      );
+      expect(out[1].x, 0.49, reason: '둘째 점은 짝이 없어 그대로');
+    });
+  });
+
+  group('필터 → 효과·저장 계획', () {
+    test('LUT 자산으로 필터를 찾고, 필터 기본 효과를 강도에 맞춰 준다', () {
+      final glitter = _filterWith((f) => (f.effects['sparkle'] ?? 0) > 0);
+      final layer = _layer(glitter);
+      expect(filterIdOfAsset(layer.lutAsset), glitter.id);
+      final fx = effectsOfLayer(layer);
+      expect(fx.sparkle, closeTo(glitter.effects['sparkle']! / 100, 1e-9));
+      expect(fx.sparkleStyle, glitter.sparkleStyle ?? 'star');
+      expect(effectsOfLayer(FilterLayer.original), noEffects);
+    });
+
+    test('전면 전용 LUT 도 그 필터로 알아본다', () {
+      final f = _filterWith((f) => f.lutAsset(CameraLens.front) != f.lutAsset(CameraLens.rear));
+      expect(filterIdOfAsset(f.lutAsset(CameraLens.front)), f.id);
+    });
+
+    test('찍은 사진 계획에는 지금 필터 하나가 강도 그대로 들어간다', () {
+      final f = builtInFilters.first;
+      final plan = capturePlan(_layer(f, intensity: 63));
+      expect(plan.steps.single.tool.id, 'filter.lut');
+      expect(plan.steps.single.params['filter'], f.id);
+      expect(plan.steps.single.params['amount'], 63);
+      expect(capturePlan(FilterLayer.original).steps, isEmpty);
+    });
+  });
+
+  group('실시간 카메라 엔진', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('bc_live_test'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    LiveCameraEngine engine(
+      FakeCameraSource source,
+      RecordingExporter exporter, {
+      FrameFaceFinder? faces,
+    }) => LiveCameraEngine(
+      source: source,
+      exporter: exporter,
+      faces: faces,
+      analyzeEvery: Duration.zero,
+      facesEvery: Duration.zero,
+      captureDir: () async => dir,
+    );
+
+    test('열면 플러그인 미리보기 크기로 세션을 주고 프레임을 받기 시작한다', () async {
+      final source = FakeCameraSource();
+      final e = engine(source, RecordingExporter());
+      final s = await e.open(const CameraConfig(lens: CameraLens.front));
+      expect(s.textureId, -1);
+      expect((s.width, s.height, s.lens, s.maxZoom), (30, 40, CameraLens.front, 4.0));
+      expect(source.onFrame, isNotNull);
+      expect(e.liveLook.info, isNotNull);
+      await e.close();
+      expect(source.closed, isTrue);
+      expect(e.liveLook.info, isNull);
+    });
+
+    test('플러그인이 없는 빌드면 unsupported', () async {
+      final source = FakeCameraSource()..openError = MissingPluginException();
+      final e = engine(source, RecordingExporter());
+      await expectLater(
+        e.open(const CameraConfig(lens: CameraLens.rear)),
+        throwsA(isA<EngineException>().having((x) => x.code, 'code', EngineErrorCode.unsupported)),
+      );
+    });
+
+    test('반짝이 필터면 밝은 점 근처에 반짝이를 찾고, 원본으로 돌리면 지운다', () async {
+      final source = FakeCameraSource(width: 120, height: 160);
+      final e = engine(source, RecordingExporter());
+      await e.open(const CameraConfig(lens: CameraLens.rear));
+      final glitter = _filterWith(
+        (f) => (f.effects['sparkle'] ?? 0) > 0 && (f.sparkleSource ?? 'highlights') == 'highlights',
+      );
+      await e.setFilter(_layer(glitter));
+      // 어두운 바탕에 밝은 점 하나 (센서 (90, 40)).
+      source.onFrame!(
+        nv21(120, 160, (x, y) => (x - 90).abs() < 3 && (y - 40).abs() < 3 ? 250 : 20),
+      );
+      final pts = e.liveLook.sparkles.value;
+      expect(pts, isNotEmpty);
+      expect(pts.first.x, closeTo(90 / 120, 0.05));
+      expect(pts.first.y, closeTo(40 / 160, 0.05));
+
+      await e.setFilter(FilterLayer.original);
+      source.onFrame!(nv21(120, 160, (x, y) => 20));
+      expect(e.liveLook.sparkles.value, isEmpty);
+    });
+
+    test('스와이프 중이면 두 필터와 경계를, 다 넘기면 한 필터만 미리보기에 건다', () async {
+      final e = engine(FakeCameraSource(), RecordingExporter());
+      await e.open(const CameraConfig(lens: CameraLens.rear));
+      final a = _layer(builtInFilters[0]);
+      final b = _layer(builtInFilters[1]);
+      await e.setFilter(a, right: b, split: 0.4);
+      expect((e.liveLook.left, e.liveLook.right, e.liveLook.split), (a, b, 0.4));
+      await e.setFilter(b);
+      expect((e.liveLook.left, e.liveLook.right, e.liveLook.split), (b, null, 1.0));
+    });
+
+    test('얼굴을 찾으면 얼굴 상자 알림을 보낸다', () async {
+      final face = FaceGeometry(
+        oval: [for (var i = 0; i < 12; i++) Offset(0.3 + i * 0.03, 0.2 + (i % 4) * 0.1)],
+        leftEye: const [Offset(0.4, 0.4), Offset(0.42, 0.4), Offset(0.41, 0.41)],
+        rightEye: const [Offset(0.6, 0.4), Offset(0.62, 0.4), Offset(0.61, 0.41)],
+      );
+      final source = FakeCameraSource();
+      final e = engine(source, RecordingExporter(), faces: FakeFaces([face]));
+      final events = <EngineEvent>[];
+      final sub = e.events.listen(events.add);
+      await e.open(const CameraConfig(lens: CameraLens.front));
+      source.onFrame!(nv21(30, 40, (x, y) => 100));
+      await pumpEventQueue();
+      final got = events.whereType<FacesDetected>().single.faces.single;
+      expect(got.left, closeTo(0.3, 1e-9));
+      expect(got.top, closeTo(0.2, 1e-9));
+      expect(got.wearsGlasses, isFalse);
+      await sub.cancel();
+    });
+
+    test('조용한 촬영: 마지막 프레임을 비율대로 잘라 저장기에 넘긴다 (기기 사진 찍기 없음)', () async {
+      final source = FakeCameraSource(width: 4, height: 8);
+      final exporter = RecordingExporter();
+      final e = engine(source, exporter);
+      await e.open(const CameraConfig(lens: CameraLens.rear, aspectRatio: 1));
+      final f = builtInFilters.first;
+      await e.setFilter(_layer(f, intensity: 55));
+      source.onFrame!(nv21(4, 8, (x, y) => 10 + y * 20));
+      final r = await e.capture();
+      expect(source.pictures, 0, reason: '셔터음이 날 수 있는 기기 사진 찍기를 하지 않는다');
+      expect(r.silent, isTrue);
+      expect((r.width, r.height), (4, 4));
+      expect(exporter.source!.getPixel(0, 0).r, 10 + 2 * 20, reason: '가운데 정사각형 (위 2줄 잘림)');
+      expect(exporter.request!.plan.steps.single.params['amount'], 55);
+      expect(exporter.lens, CameraLens.rear);
+      expect(r.path, exporter.request!.outPath);
+    });
+
+    test('전면을 보이는 그대로 저장하지 않으면 거울을 풀어 저장한다', () async {
+      Future<img.Image> shoot({required bool mirrorFront}) async {
+        final source = FakeCameraSource(width: 4, height: 2);
+        final exporter = RecordingExporter();
+        final e = engine(source, exporter);
+        await e.open(
+          CameraConfig(lens: CameraLens.front, mirrorFront: mirrorFront, aspectRatio: 2),
+        );
+        // Android 전면처럼 거울로 보여 주는 프레임. 센서 왼쪽 끝만 밝다.
+        source.onFrame!(nv21(4, 2, (x, y) => x == 0 ? 250 : 10, mirror: true));
+        await e.capture();
+        return exporter.source!;
+      }
+
+      final shown = await shoot(mirrorFront: true);
+      expect(shown.getPixel(3, 0).r, 250, reason: '화면(거울)과 같게: 밝은 쪽이 오른쪽');
+      final plain = await shoot(mirrorFront: false);
+      expect(plain.getPixel(0, 0).r, 250, reason: '거울을 풀면 밝은 쪽이 왼쪽');
+    });
+
+    test('고화질 촬영을 켰을 때만 기기 사진 찍기를 쓴다', () async {
+      final source = FakeCameraSource()..picturePath = '${dir.path}/photo.jpg';
+      final exporter = RecordingExporter();
+      final e = engine(source, exporter);
+      await e.open(const CameraConfig(lens: CameraLens.rear, silent: false));
+      final r = await e.capture();
+      expect(source.pictures, 1);
+      expect(r.silent, isFalse);
+      expect(exporter.request!.sourcePath, source.picturePath);
+    });
+
+    test('프레임이 오기 전에 찍으면 busy', () async {
+      final e = engine(FakeCameraSource(), RecordingExporter());
+      await e.open(const CameraConfig(lens: CameraLens.rear));
+      await expectLater(
+        e.capture(),
+        throwsA(isA<EngineException>().having((x) => x.code, 'code', EngineErrorCode.busy)),
+      );
+    });
+  });
+
+  group('엔진 고르기', () {
+    test('네이티브 엔진이 없으면 실시간 엔진으로 열고 미리보기 모양을 내준다', () async {
+      final live = LiveCameraEngine(source: FakeCameraSource(), exporter: RecordingExporter());
+      final e = FallbackCameraEngine(FakeCameraEngine(failWith: EngineErrorCode.unsupported), live);
+      expect(e.liveLook, isNull);
+      final s = await e.open(const CameraConfig(lens: CameraLens.rear));
+      expect(s.textureId, -1);
+      expect(e.liveLook, same(live.liveLook));
+      await e.setFilter(_layer(builtInFilters.first));
+      expect(live.liveLook.left.lutAsset, builtInFilters.first.lutAsset(CameraLens.rear));
+    });
+
+    test('네이티브 엔진이 있으면 그쪽을 쓰고 실시간 모양은 없다', () async {
+      final native = FakeCameraEngine();
+      final e = FallbackCameraEngine(
+        native,
+        LiveCameraEngine(source: FakeCameraSource(), exporter: RecordingExporter()),
+      );
+      await e.open(const CameraConfig(lens: CameraLens.rear));
+      expect(e.liveLook, isNull);
+      await e.setFilter(_layer(builtInFilters.first));
+      expect(native.left, isNotNull);
+    });
+
+    test('다른 오류는 실시간 엔진으로 넘기지 않는다', () async {
+      final e = FallbackCameraEngine(
+        FakeCameraEngine(failWith: EngineErrorCode.cameraInUse),
+        LiveCameraEngine(source: FakeCameraSource(), exporter: RecordingExporter()),
+      );
+      await expectLater(
+        e.open(const CameraConfig(lens: CameraLens.rear)),
+        throwsA(isA<EngineException>()),
+      );
+      expect(e.liveLook, isNull);
+    });
+  });
+
+  group('필터 셰이더 (live_camera.frag)', () {
+    /// 색 띠 그림 (가로 = 색상, 세로 = 밝기) RGBA.
+    Uint8List swatch(int w, int h) {
+      final out = Uint8List(w * h * 4);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final c = HSVColor.fromAHSV(
+            1,
+            x / w * 360,
+            0.15 + 0.8 * (y % 3) / 2,
+            0.15 + 0.8 * y / h,
+          ).toColor();
+          final i = (y * w + x) * 4;
+          out[i] = (c.r * 255).round();
+          out[i + 1] = (c.g * 255).round();
+          out[i + 2] = (c.b * 255).round();
+          out[i + 3] = 255;
+        }
+      }
+      return out;
+    }
+
+    Future<ui.Image> imageOf(Uint8List rgba, int w, int h) {
+      final done = Completer<ui.Image>();
+      ui.decodeImageFromPixels(rgba, w, h, ui.PixelFormat.rgba8888, done.complete);
+      return done.future;
+    }
+
+    /// 셰이더를 그림 붓으로 그려 픽셀을 읽는다 (시험 렌더러는 ImageFilter.shader 를 못 써서 같은 셰이더를 붓으로).
+    Future<Uint8List> runShader(
+      ui.Image input,
+      ui.Image lutL,
+      ui.Image lutR, {
+      required List<double> left,
+      required List<double> right,
+      double split = 1,
+    }) async {
+      final prog = (await liveCameraProgram())!;
+      final w = input.width.toDouble();
+      final h = input.height.toDouble();
+      final shader = prog.fragmentShader()
+        ..setFloat(0, w)
+        ..setFloat(1, h);
+      for (final (i, v) in [...left, ...right, split].indexed) {
+        shader.setFloat(2 + i, v);
+      }
+      shader
+        ..setImageSampler(0, input)
+        ..setImageSampler(1, lutL)
+        ..setImageSampler(2, lutR);
+      final rec = ui.PictureRecorder();
+      Canvas(rec).drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..shader = shader);
+      final out = await rec.endRecording().toImage(input.width, input.height);
+      return (await out.toByteData())!.buffer.asUint8List();
+    }
+
+    testWidgets('편집기 LUT 계산(4면체 보간·강도 섞기)과 같은 색을 낸다', (tester) async {
+      final f = builtInFilters.firstWhere((d) => !d.tonal && d.id.startsWith('film'));
+      const w = 48;
+      const h = 24;
+      final src = swatch(w, h);
+      final result = await tester.runAsync(() async {
+        final asset = f.lutAsset(CameraLens.rear);
+        final strip = (await lutStripImage(asset))!;
+        final table = decodeLutPng((await rootBundle.load(asset)).buffer.asUint8List());
+        final input = await imageOf(src, w, h);
+        final gpu = await runShader(
+          input,
+          strip,
+          strip,
+          left: [strip.height.toDouble(), 0.7, 0, 0],
+          right: [0, 0, 0, 0],
+        );
+        return (gpu, applyLutRgba(src, table, 0.7));
+      });
+      final (gpu, cpu) = result!;
+      var worst = 0;
+      for (var i = 0; i < gpu.length; i++) {
+        if (i % 4 == 3) continue;
+        worst = math.max(worst, (gpu[i] - cpu[i]).abs());
+      }
+      // LUT 그림을 8비트로 풀고(표는 16비트) CPU 쪽엔 디더가 있어 몇 단계 차이는 난다.
+      expect(worst, lessThanOrEqualTo(4), reason: '필터 ${f.id}');
+      final changed = [
+        for (var i = 0; i < gpu.length; i++)
+          if (i % 4 != 3 && gpu[i] != src[i]) i,
+      ].length;
+      expect(changed, greaterThan(gpu.length ~/ 4), reason: '필터가 실제로 색을 바꿨다');
+    });
+
+    testWidgets('경계 오른쪽은 오른쪽 필터(원본이면 그대로)로 그린다', (tester) async {
+      final f = builtInFilters.firstWhere((d) => d.id.startsWith('film'));
+      const w = 40;
+      const h = 8;
+      final src = swatch(w, h);
+      final gpu = await tester.runAsync(() async {
+        final strip = (await lutStripImage(f.lutAsset(CameraLens.rear)))!;
+        final input = await imageOf(src, w, h);
+        return await runShader(
+          input,
+          strip,
+          strip,
+          left: [strip.height.toDouble(), 1, 0, 0],
+          right: [0, 0, 0, 0],
+          split: 0.5,
+        );
+      });
+      for (var y = 0; y < h; y++) {
+        for (var x = w ~/ 2 + 1; x < w; x++) {
+          final i = (y * w + x) * 4;
+          expect((gpu![i] - src[i]).abs(), lessThanOrEqualTo(1), reason: '오른쪽 ($x, $y) 은 원본');
+        }
+      }
+      var leftChanged = 0;
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w ~/ 2 - 1; x++) {
+          final i = (y * w + x) * 4;
+          if ((gpu![i] - src[i]).abs() > 2) leftChanged++;
+        }
+      }
+      expect(leftChanged, greaterThan(0));
+    });
+
+    testWidgets('피부 보호를 켜면 피부색의 색상 변화가 4° 상한 안으로 줄어든다', (tester) async {
+      final skin = Uint8List.fromList([224, 172, 140, 255]);
+      double hue(List<int> p) => HSVColor.fromColor(Color.fromARGB(255, p[0], p[1], p[2])).hue;
+      final base = hue(skin);
+      double dh(double a) => ((a - base + 540) % 360 - 180).abs();
+      final out = await tester.runAsync(() async {
+        // 피부색 색상을 가장 많이 돌리는 필터로 (보호가 없으면 상한을 넘어야 시험이 뜻이 있다).
+        FilterDef? pick;
+        var most = 0.0;
+        final s3 = Float32List(3);
+        for (final f in builtInFilters.where((d) => !d.tonal)) {
+          decodeLutPng(
+            (await rootBundle.load(f.lutAsset(CameraLens.rear))).buffer.asUint8List(),
+          ).sampleInto(skin[0] / 255, skin[1] / 255, skin[2] / 255, s3);
+          final d = dh(hue([for (final v in s3) (v * 255).round()]));
+          if (d > most) {
+            most = d;
+            pick = f;
+          }
+        }
+        final strip = (await lutStripImage(pick!.lutAsset(CameraLens.rear)))!;
+        final input = await imageOf(skin, 1, 1);
+        final size = strip.height.toDouble();
+        final off = await runShader(
+          input,
+          strip,
+          strip,
+          left: [size, 1, 0, 0],
+          right: [0, 0, 0, 0],
+        );
+        final on = await runShader(input, strip, strip, left: [size, 1, 1, 0], right: [0, 0, 0, 0]);
+        return (off, on, pick.id);
+      });
+      final (off, on, id) = out!;
+      expect(dh(hue(off)), greaterThan(6), reason: '$id 는 보호 없이 피부색을 크게 돌린다');
+      expect(dh(hue(on)), lessThanOrEqualTo(4.5), reason: '$id: 상한 4° (+ 8비트 반올림)');
+    });
+  });
+
+  group('화면', () {
+    testWidgets('효과·반짝이가 있는 필터면 미리보기 위에 효과 칸을 그린다', (tester) async {
+      final source = FakeCameraSource(width: 120, height: 160);
+      final e = LiveCameraEngine(
+        source: source,
+        exporter: RecordingExporter(),
+        analyzeEvery: Duration.zero,
+      );
+      await tester.runAsync(() => e.open(const CameraConfig(lens: CameraLens.rear)));
+      final glitter = _filterWith((f) => (f.effects['sparkle'] ?? 0) > 0);
+      await e.setFilter(_layer(glitter));
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(width: 300, height: 400, child: LiveCameraPreview(look: e.liveLook)),
+          ),
+        ),
+      );
+      source.onFrame!(
+        nv21(120, 160, (x, y) => (x - 60).abs() < 3 && (y - 80).abs() < 3 ? 250 : 20),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('fake.preview')), findsOneWidget);
+      expect(find.byKey(const ValueKey('camera.live.sparkles')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await e.setFilter(FilterLayer.original);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('camera.live.sparkles')), findsNothing);
+      expect(find.byKey(const ValueKey('camera.live.effects')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('네이티브 엔진이 없는 빌드: 카메라 화면이 실시간 미리보기를 쓰고 얼굴 보정 버튼을 숨긴다', (tester) async {
+      final source = FakeCameraSource();
+      final app = TestApp(
+        cameraEngine: FallbackCameraEngine(
+          FakeCameraEngine(failWith: EngineErrorCode.unsupported),
+          LiveCameraEngine(source: source, exporter: RecordingExporter()),
+        ),
+      );
+      await app.pump(tester, location: Routes.camera);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+      expect(find.byKey(const ValueKey('camera.live')), findsOneWidget);
+      expect(find.byType(Texture), findsNothing);
+      expect(find.byTooltip(l.cameraBeautyAdjust), findsNothing);
+      expect(find.byTooltip(l.faceEffectTray), findsNothing);
+      expect(find.byTooltip(l.cameraTimer), findsOneWidget, reason: '나머지 도구는 그대로');
+      expect(source.opened, CameraLens.front);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

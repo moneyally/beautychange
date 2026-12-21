@@ -471,6 +471,10 @@ class LiveRecipe {
     );
   }
 
+  /// 필터 하나만 건 효과 단계 값 (카메라 실시간 — 효과 도구 없이 필터 기본 효과만).
+  static Effects effectsForFilter(String? filterId, double amount) =>
+      _effectsOf(filterId, amount, null, null, null, null);
+
   /// 효과 단계 값: 필터가 정해 둔 기본 효과(filters.yaml effects)를 필터 강도에 맞춰 키우고 줄인다
   /// (기본 강도에서 정해 둔 값 그대로). 효과 도구를 쓰면 그 도구 값이 이긴다.
   static Effects _effectsOf(

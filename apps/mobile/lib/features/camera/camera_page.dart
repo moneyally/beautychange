@@ -14,6 +14,8 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
+import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/tool_icons.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -397,6 +399,11 @@ class _CameraPageState extends ConsumerState<CameraPage>
     final s = ref.watch(cameraControllerProvider);
     final settings = ref.watch(appSettingsProvider);
     final p = BcTheme.of(context);
+    // 네이티브 엔진이 없는 빌드면 실시간 카메라 엔진(ADR 0023) — 미리보기를 Flutter 가 그린다.
+    final live = switch (ref.watch(cameraEngineProvider)) {
+      final LiveCameraView v => v.liveLook,
+      _ => null,
+    };
 
     ref.listen(cameraControllerProvider.select((v) => v.index), (prev, next) {
       _tracker?.index = next;
@@ -430,6 +437,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                             Center(
                               child: _Preview(
                                 state: s,
+                                live: live,
                                 grid: settings.cameraGrid,
                                 spins: _spins,
                                 onRetry: _start,
@@ -463,6 +471,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                           grid: settings.cameraGrid,
                           onClose: () => context.popOrHome(),
                           beautyOpen: _beautyOpen,
+                          drawsFace: live == null,
                           onBeauty: () => setState(() => _beautyOpen = !_beautyOpen),
                           onFaceEffects: _openFaceEffects,
                           onTimer: () => setState(() {
@@ -496,7 +505,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                   ),
                 ),
               ),
-              if (s.status == CameraStatus.ready && _beautyOpen)
+              if (s.status == CameraStatus.ready && _beautyOpen && live == null)
                 const _BeautyPanel()
               else if (s.status == CameraStatus.ready) ...[
                 _IntensityRow(state: s),
@@ -537,9 +546,18 @@ class _CameraPageState extends ConsumerState<CameraPage>
 }
 
 class _Preview extends StatelessWidget {
-  const new({required this.state, required this.grid, required this.spins, required this.onRetry});
+  const new({
+    required this.state,
+    required this.grid,
+    required this.spins,
+    required this.onRetry,
+    this.live,
+  });
 
   final CameraViewState state;
+
+  /// 실시간 카메라 엔진의 미리보기 모양 (null 이면 네이티브 텍스처).
+  final LiveLook? live;
   final bool grid;
 
   /// 돌리기 누른 횟수. 미리보기가 90°씩 돌아간다.
@@ -567,7 +585,13 @@ class _Preview extends StatelessWidget {
                       ? Duration.zero
                       : BcMotion.baseValue,
                   curve: Curves.easeOutCubic,
-                  child: Texture(textureId: session.textureId),
+                  child: switch (live) {
+                    final look? => LiveCameraPreview(
+                      key: const ValueKey('camera.live'),
+                      look: look,
+                    ),
+                    null => Texture(textureId: session.textureId),
+                  },
                 ),
                 if (grid)
                   const IgnorePointer(
@@ -646,9 +670,13 @@ class _SideTools extends StatelessWidget {
     required this.onRotate,
     required this.onRatio,
     required this.onGrid,
+    this.drawsFace = true,
   });
 
   final CameraViewState state;
+
+  /// 엔진이 얼굴 보정·얼굴 효과를 그리는가. 실시간 카메라 엔진(ADR 0023)은 못 그려서 그 버튼을 숨긴다.
+  final bool drawsFace;
   final int spins;
   final VoidCallback onRotate;
   final int timerSeconds;
@@ -693,24 +721,26 @@ class _SideTools extends StatelessWidget {
           ),
           if (ready) ...[
             const SizedBox(height: BcSpace.md),
-            IconButton(
-              tooltip: l.cameraBeautyAdjust,
-              style: style,
-              onPressed: onBeauty,
-              isSelected: beautyOpen || beautyOn,
-              icon: const Icon(Icons.face_retouching_off),
-              selectedIcon: const Icon(Icons.face_retouching_natural),
-            ),
-            gap(),
-            IconButton(
-              tooltip: l.faceEffectTray,
-              style: style,
-              onPressed: onFaceEffects,
-              isSelected: state.faceEffect != null,
-              icon: const Icon(Icons.auto_awesome_outlined),
-              selectedIcon: const Icon(Icons.auto_awesome),
-            ),
-            gap(),
+            if (drawsFace) ...[
+              IconButton(
+                tooltip: l.cameraBeautyAdjust,
+                style: style,
+                onPressed: onBeauty,
+                isSelected: beautyOpen || beautyOn,
+                icon: const Icon(Icons.face_retouching_off),
+                selectedIcon: const Icon(Icons.face_retouching_natural),
+              ),
+              gap(),
+              IconButton(
+                tooltip: l.faceEffectTray,
+                style: style,
+                onPressed: onFaceEffects,
+                isSelected: state.faceEffect != null,
+                icon: const Icon(Icons.auto_awesome_outlined),
+                selectedIcon: const Icon(Icons.auto_awesome),
+              ),
+              gap(),
+            ],
             IconButton(
               tooltip: l.cameraTimer,
               style: style,

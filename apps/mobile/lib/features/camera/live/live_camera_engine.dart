@@ -1,0 +1,368 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:math' as math;
+
+import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/features/camera/live/camera_frame.dart';
+import 'package:beautychange/features/camera/live/camera_source.dart';
+import 'package:beautychange/features/camera/live/frame_faces.dart';
+import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_effects.dart';
+import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
+
+/// 실시간 카메라 엔진이 화면에 넘기는 것. 네이티브 엔진이면 [liveLook] 이 null (텍스처를 그대로 쓴다).
+abstract interface class LiveCameraView {
+  LiveLook? get liveLook;
+}
+
+/// 지금 미리보기에 그릴 모양 (필터 두 장·경계·효과). 필터를 바꾸면 알린다.
+class LiveLook extends ChangeNotifier {
+  CameraSource? _source;
+  CameraSourceInfo? _info;
+  FilterLayer _left = FilterLayer.original;
+  FilterLayer? _right;
+  double _split = 1;
+  Effects _effects = noEffects;
+
+  /// 반짝이 자리 (바로 세운 프레임 0~1). 프레임을 볼 때마다 바뀐다 — 필터와 따로 알려 효과 칸만 다시 그린다.
+  final ValueNotifier<List<SparklePoint>> sparkles = ValueNotifier(const []);
+
+  CameraSource? get source => _source;
+  CameraSourceInfo? get info => _info;
+  FilterLayer get left => _left;
+  FilterLayer? get right => _right;
+  double get split => _split;
+  Effects get effects => _effects;
+
+  void _attach(CameraSource? source, CameraSourceInfo? info) {
+    _source = source;
+    _info = info;
+    notifyListeners();
+  }
+
+  void _setFilter(FilterLayer left, FilterLayer? right, double split, Effects effects) {
+    _left = left;
+    _right = right;
+    _split = split;
+    _effects = effects;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    sparkles.dispose();
+    super.dispose();
+  }
+}
+
+/// 필터 한 장의 효과 단계 값 (filters.yaml effects × 강도, 편집기와 같은 식). 필터 없으면 효과 없음.
+Effects effectsOfLayer(FilterLayer layer) {
+  final id = filterIdOfAsset(layer.lutAsset);
+  if (id == null) return noEffects;
+  return LiveRecipe.effectsForFilter(id, layer.intensity / 100);
+}
+
+/// LUT 자산 경로 → 필터 id (전면 전용 LUT 도 그 필터로).
+String? filterIdOfAsset(String? asset) {
+  if (asset == null) return null;
+  for (final f in builtInFilters) {
+    if (f.lutAsset(CameraLens.rear) == asset || f.lutAsset(CameraLens.front) == asset) return f.id;
+  }
+  return null;
+}
+
+/// 새로 찾은 반짝이 자리를 앞 자리와 이어 준다: 가까운(긴 변 [gap] 비율 안) 앞 점은 반쯤 따라가고,
+/// 짝 없는 새 점만 새로 생긴다. 프레임마다 반짝이가 튀어 다니지 않게.
+List<SparklePoint> trackSparkles(
+  List<SparklePoint> prev,
+  List<SparklePoint> next, {
+  double gap = 0.06,
+  double follow = 0.5,
+}) {
+  final used = List<bool>.filled(prev.length, false);
+  final out = <SparklePoint>[];
+  for (final n in next) {
+    var best = -1;
+    var bestD = gap * gap;
+    for (var i = 0; i < prev.length; i++) {
+      if (used[i]) continue;
+      final dx = prev[i].x - n.x;
+      final dy = prev[i].y - n.y;
+      final d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best < 0) {
+      out.add(n);
+      continue;
+    }
+    used[best] = true;
+    final p = prev[best];
+    out.add((
+      x: p.x + (n.x - p.x) * follow,
+      y: p.y + (n.y - p.y) * follow,
+      strength: p.strength + (n.strength - p.strength) * follow,
+    ));
+  }
+  return out.take(maxSparkles).toList();
+}
+
+/// 네이티브 카메라 엔진이 아직 없는 빌드에서 쓰는 카메라 (ADR 0023).
+///
+/// - 미리보기: 공식 camera 플러그인 화면 위에 필터 셰이더(live_camera.frag)와 효과 칸을 Flutter 가 그린다.
+/// - 반짝이: 프레임을 [analyzeEvery] 마다 작게 보고 밝은 점·얼굴 둘레를 찾는다 (편집기와 같은 고르기).
+/// - 찍기: 셔터음 없이 마지막 프레임을 저장해 편집기 저장기(DartExporter)로 같은 필터·효과를 입힌다.
+///   고화질 촬영을 켰을 때만 기기 사진 찍기 (셔터음이 날 수 있다 — 설정 화면이 알린다).
+/// - 얼굴형·피부 보정·얼굴 효과는 그리지 않는다 ([drawsBeauty] false — 화면이 그 버튼을 숨긴다).
+class LiveCameraEngine implements CameraEngine, LiveCameraView {
+  new({
+    required this.source,
+    required this.exporter,
+    this.faces,
+    this.analyzeEvery = const Duration(milliseconds: 150),
+    this.facesEvery = const Duration(milliseconds: 400),
+    Future<Directory> Function()? captureDir,
+    DateTime Function()? clock,
+  }) : _captureDir = captureDir ?? _defaultDir,
+       _clock = clock ?? DateTime.now;
+
+  final CameraSource source;
+  final DartExporter exporter;
+
+  /// 얼굴 찾기 (없으면 반짝이 '얼굴 둘레'가 밝은 곳으로 바뀐다).
+  final FrameFaceFinder? faces;
+  final Duration analyzeEvery;
+  final Duration facesEvery;
+  final Future<Directory> Function() _captureDir;
+  final DateTime Function() _clock;
+
+  /// 이 엔진은 얼굴형·피부·얼굴 효과를 그리지 못한다.
+  static const drawsBeauty = false;
+
+  final LiveLook _look = LiveLook();
+  final _events = StreamController<EngineEvent>.broadcast();
+
+  CameraConfig? _config;
+  CameraLens _lens = CameraLens.rear;
+  CameraFrame? _last;
+  DateTime? _lastLook;
+  DateTime? _lastFaces;
+  bool _findingFaces = false;
+  List<FaceGeometry> _faceGeo = const [];
+  bool _open = false;
+
+  @override
+  LiveLook get liveLook => _look;
+
+  static Future<Directory> _defaultDir() => Directory.systemTemp.createTemp('bc_capture');
+
+  @override
+  Future<CameraSession> open(CameraConfig config) async {
+    _config = config;
+    return await _start(config.lens);
+  }
+
+  Future<CameraSession> _start(CameraLens lens) async {
+    final CameraSourceInfo info;
+    try {
+      info = await source.open(lens);
+      await source.startFrames(_onFrame);
+    } on MissingPluginException {
+      throw const EngineException(EngineErrorCode.unsupported);
+    } on PlatformException catch (e) {
+      throw EngineException(_codeOf(e.code), e.message);
+    }
+    _lens = info.lens;
+    _open = true;
+    _last = null;
+    _faceGeo = const [];
+    _look.sparkles.value = const [];
+    _look._attach(source, info);
+    return CameraSession(
+      // 네이티브 텍스처가 아니라 플러그인 미리보기를 쓴다 (화면은 liveLook 을 본다).
+      textureId: -1,
+      width: info.width,
+      height: info.height,
+      lens: info.lens,
+      hasFlash: info.hasFlash,
+      maxZoom: math.max(1, info.maxZoom),
+    );
+  }
+
+  /// camera 플러그인 오류 코드 (CameraException.code) → 엔진 오류.
+  static EngineErrorCode _codeOf(String code) => switch (code) {
+    'CameraAccessDenied' ||
+    'CameraAccessDeniedWithoutPrompt' ||
+    'CameraAccessRestricted' => EngineErrorCode.unknown,
+    'cameraNotFound' || 'CameraNotFound' => EngineErrorCode.unsupported,
+    'cameraInUse' || 'CameraInUse' || 'maxCamerasInUse' => EngineErrorCode.cameraInUse,
+    _ => EngineErrorCode.unknown,
+  };
+
+  @override
+  Future<CameraSession> switchLens(CameraLens lens) async {
+    await _stop();
+    return await _start(lens);
+  }
+
+  @override
+  Future<void> setFilter(FilterLayer left, {FilterLayer? right, double split = 1}) async {
+    _look._setFilter(left, split >= 1 ? null : right, split.clamp(0.0, 1.0), effectsOfLayer(left));
+  }
+
+  @override
+  Future<void> setBeautyPlan(RenderPlan plan) async {
+    // 이 엔진은 보정을 그리지 않는다 (화면이 보정 버튼을 숨긴다). 받기만 한다.
+  }
+
+  @override
+  Future<void> setFaceEffect(FaceEffectDef? effect, {int? glitter}) async {}
+
+  @override
+  Future<void> setZoom(double ratio) => source.setZoom(ratio);
+
+  @override
+  Future<void> setFocusPoint(double x, double y) => source.setFocusPoint(x, y);
+
+  @override
+  Stream<EngineEvent> get events => _events.stream;
+
+  void _onFrame(CameraFrame frame) {
+    _last = frame;
+    final now = _clock();
+    final effects = _look.effects;
+    if (effects.sparkle > 0 && (_lastLook == null || now.difference(_lastLook!) >= analyzeEvery)) {
+      _lastLook = now;
+      final (luma, w, h) = uprightLuma(frame);
+      final found = findSparklesLuma(luma, w, h, source: effects.sparkleSource, faces: _faceGeo);
+      _look.sparkles.value = trackSparkles(_look.sparkles.value, found);
+    } else if (effects.sparkle <= 0 && _look.sparkles.value.isNotEmpty) {
+      _look.sparkles.value = const [];
+    }
+    final finder = faces;
+    if (finder != null &&
+        !_findingFaces &&
+        (_lastFaces == null || now.difference(_lastFaces!) >= facesEvery)) {
+      _lastFaces = now;
+      _findingFaces = true;
+      unawaited(
+        finder
+            .find(frame)
+            .then((found) {
+              if (!_open) return;
+              _faceGeo = found;
+              _events.add(FacesDetected([for (final (i, f) in found.indexed) _boxOf(i, f)]));
+            }, onError: (Object _) {})
+            .whenComplete(() => _findingFaces = false),
+      );
+    }
+  }
+
+  static FaceBox _boxOf(int i, FaceGeometry f) {
+    var l = 1.0;
+    var t = 1.0;
+    var r = 0.0;
+    var b = 0.0;
+    for (final p in f.oval) {
+      l = math.min(l, p.dx);
+      t = math.min(t, p.dy);
+      r = math.max(r, p.dx);
+      b = math.max(b, p.dy);
+    }
+    // 실제 안경은 네이티브 엔진만 안다 (ML Kit 윤곽엔 안경 정보가 없다).
+    return FaceBox(trackId: i, left: l, top: t, right: r, bottom: b, wearsGlasses: false);
+  }
+
+  @override
+  Future<CaptureResult> capture() async {
+    final config = _config;
+    if (!_open || config == null) throw const EngineException(EngineErrorCode.busy);
+    final dir = await _captureDir();
+    final stamp = _clock().microsecondsSinceEpoch;
+    final front = _lens == CameraLens.front;
+    final String raw;
+    final bool silent;
+    if (config.silent) {
+      // 조용한 촬영: 마지막 미리보기 프레임 (화면과 같은 방향·거울·비율).
+      var frame = _last;
+      if (frame == null) throw const EngineException(EngineErrorCode.busy);
+      // 화면은 전면을 거울로 보여 준다. '보이는 그대로 저장'을 끄면 거울을 풀어 저장한다.
+      if (front && !config.mirrorFront) frame = frame.withMirror(!frame.mirror);
+      final aspect = config.aspectRatio;
+      final shot = frame;
+      raw = '${dir.path}/frame_$stamp.bmp';
+      final bytes = await Isolate.run(() {
+        final px = uprightRgba(shot, aspect: aspect);
+        final image = img.Image.fromBytes(
+          width: px.w,
+          height: px.h,
+          bytes: px.rgba.buffer,
+          numChannels: 4,
+        );
+        return img.encodeBmp(image);
+      });
+      await File(raw).writeAsBytes(bytes, flush: true);
+      silent = true;
+    } else {
+      // 고화질 촬영: 기기 사진 (셔터음은 기기 설정에 따른다 — 우회하지 않는다).
+      try {
+        raw = await source.takePicture();
+      } on PlatformException catch (e) {
+        throw EngineException(_codeOf(e.code), e.message);
+      }
+      silent = false;
+    }
+    final out = '${dir.path}/capture_$stamp.jpg';
+    final result = await exporter.export(
+      ExportRequest(sourcePath: raw, plan: capturePlan(_look.left), outPath: out, quality: 95),
+      lens: _lens,
+    );
+    if (silent) unawaited(File(raw).delete().then((_) {}, onError: (Object _) {}));
+    return CaptureResult(
+      path: result.path,
+      width: result.width,
+      height: result.height,
+      lens: _lens,
+      silent: silent,
+    );
+  }
+
+  Future<void> _stop() async {
+    _open = false;
+    await faces?.close().catchError((Object _) {});
+    try {
+      await source.stopFrames();
+      await source.close();
+    } on PlatformException {
+      // 이미 닫힌 카메라 — 그대로 둔다.
+    }
+    _look._attach(null, null);
+  }
+
+  @override
+  Future<void> close() => _stop();
+}
+
+/// 찍은 사진에 입힐 계획: 지금 필터 한 장 (강도 그대로). 저장기가 필터 기본 효과(반짝이 등)도 같이 그린다.
+RenderPlan capturePlan(FilterLayer layer) {
+  final id = filterIdOfAsset(layer.lutAsset);
+  if (id == null || layer.intensity <= 0) return RenderPlan.build(EditStack.empty);
+  return RenderPlan.build(
+    EditStack.empty.apply(
+      EditOp(
+        id: 'cam.filter',
+        type: 'filter.lut',
+        params: {'filter': id, 'amount': layer.intensity},
+        createdAt: DateTime.utc(2026),
+      ),
+    ),
+  );
+}

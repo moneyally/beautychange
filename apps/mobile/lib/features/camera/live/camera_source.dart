@@ -1,0 +1,183 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:beautychange/features/camera/live/camera_frame.dart';
+import 'package:camera/camera.dart' as cam;
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+/// 실시간 카메라가 쓰는 기기 카메라 (ADR 0023). 진짜는 공식 camera 플러그인, 시험은 가짜.
+abstract interface class CameraSource {
+  /// 렌즈를 연다. 이미 열려 있으면 닫고 다시.
+  Future<CameraSourceInfo> open(CameraLens lens);
+
+  /// 미리보기 위젯 (Android 는 회전·거울 보정이 들어간 플러그인 미리보기).
+  Widget preview();
+
+  /// 프레임을 계속 받는다. [onFrame] 이 끝나기 전 프레임은 버려도 된다.
+  Future<void> startFrames(void Function(CameraFrame frame) onFrame);
+  Future<void> stopFrames();
+
+  Future<void> setZoom(double ratio);
+  Future<void> setFocusPoint(double x, double y);
+
+  /// 기기 사진 찍기 (셔터음이 날 수 있다 — 고화질 촬영을 켰을 때만).
+  Future<String> takePicture();
+
+  Future<void> close();
+}
+
+@immutable
+class CameraSourceInfo {
+  const new({
+    required this.lens,
+    required this.width,
+    required this.height,
+    this.maxZoom = 1,
+    this.hasFlash = false,
+  });
+
+  final CameraLens lens;
+
+  /// 바로 세운 미리보기 크기.
+  final int width;
+  final int height;
+  final double maxZoom;
+  final bool hasFlash;
+}
+
+/// 공식 camera 플러그인 (0.12.x). 소리 녹음은 끈다(마이크 권한을 묻지 않게).
+class PluginCameraSource implements CameraSource {
+  cam.CameraController? _c;
+  cam.CameraDescription? _desc;
+  bool _busy = false;
+
+  @override
+  Future<CameraSourceInfo> open(CameraLens lens) async {
+    await close();
+    final all = await _plugin(cam.availableCameras);
+    if (all.isEmpty) throw PlatformException(code: 'cameraNotFound');
+    final want = lens == CameraLens.front
+        ? cam.CameraLensDirection.front
+        : cam.CameraLensDirection.back;
+    final desc = all.firstWhere((d) => d.lensDirection == want, orElse: () => all.first);
+    final c = cam.CameraController(
+      desc,
+      cam.ResolutionPreset.veryHigh,
+      enableAudio: false,
+      // Android 는 NV21 한 덩어리, iOS 는 BGRA (ML Kit 공식 예제와 같은 고르기).
+      imageFormatGroup: Platform.isIOS ? cam.ImageFormatGroup.bgra8888 : cam.ImageFormatGroup.nv21,
+    );
+    await _plugin(c.initialize);
+    await _plugin(() => c.lockCaptureOrientation(DeviceOrientation.portraitUp));
+    _c = c;
+    _desc = desc;
+    final size = c.value.previewSize;
+    final maxZoom = await c.getMaxZoomLevel();
+    // previewSize 는 센서(가로) 기준이라 세로 화면에선 바꿔 준다.
+    final w = size == null ? 1080 : size.shortestSide.round();
+    final h = size == null ? 1440 : size.longestSide.round();
+    return CameraSourceInfo(
+      lens: desc.lensDirection == cam.CameraLensDirection.front
+          ? CameraLens.front
+          : CameraLens.rear,
+      width: w,
+      height: h,
+      maxZoom: maxZoom,
+      hasFlash: desc.lensDirection == cam.CameraLensDirection.back,
+    );
+  }
+
+  @override
+  Widget preview() {
+    final c = _c;
+    if (c == null || !c.value.isInitialized) return const SizedBox.shrink();
+    return cam.CameraPreview(c);
+  }
+
+  @override
+  Future<void> startFrames(void Function(CameraFrame frame) onFrame) async {
+    final c = _c;
+    final desc = _desc;
+    if (c == null || desc == null || c.value.isStreamingImages) return;
+    await c.startImageStream((img) {
+      if (_busy) return;
+      _busy = true;
+      try {
+        onFrame(_frameOf(img, desc));
+      } finally {
+        _busy = false;
+      }
+    });
+  }
+
+  static CameraFrame _frameOf(cam.CameraImage img, cam.CameraDescription desc) {
+    final front = desc.lensDirection == cam.CameraLensDirection.front;
+    final format = switch (img.format.group) {
+      cam.ImageFormatGroup.bgra8888 => FrameFormat.bgra8888,
+      cam.ImageFormatGroup.yuv420 => FrameFormat.yuv420,
+      _ => FrameFormat.nv21,
+    };
+    final ios = Platform.isIOS;
+    return CameraFrame(
+      width: img.width,
+      height: img.height,
+      format: format,
+      planes: [
+        for (final p in img.planes)
+          FramePlane(p.bytes, bytesPerRow: p.bytesPerRow, bytesPerPixel: p.bytesPerPixel ?? 1),
+      ],
+      // iOS 프레임은 이미 기기 방향대로 돌아 있고 전면은 거울이다 (플러그인 소스). Android 는 센서 그대로.
+      rotation: ios ? 0 : desc.sensorOrientation,
+      mirror: !ios && front,
+    );
+  }
+
+  @override
+  Future<void> stopFrames() async {
+    final c = _c;
+    if (c != null && c.value.isStreamingImages) await c.stopImageStream();
+  }
+
+  @override
+  Future<void> setZoom(double ratio) async => await _c?.setZoomLevel(ratio);
+
+  @override
+  Future<void> setFocusPoint(double x, double y) async {
+    final c = _c;
+    if (c == null) return;
+    try {
+      await c.setFocusPoint(Offset(x, y));
+      await c.setExposurePoint(Offset(x, y));
+    } on cam.CameraException {
+      // 초점 맞추기를 못 하는 렌즈 (고정 초점 전면 등) — 그대로 둔다.
+    }
+  }
+
+  @override
+  Future<String> takePicture() async {
+    final c = _c;
+    if (c == null) throw StateError('camera closed');
+    return (await _plugin(c.takePicture)).path;
+  }
+
+  /// 플러그인 CameraException 을 엔진이 아는 PlatformException 으로 (코드·설명 그대로).
+  static Future<T> _plugin<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on cam.CameraException catch (e) {
+      throw PlatformException(code: e.code, message: e.description);
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    final c = _c;
+    _c = null;
+    _desc = null;
+    if (c == null) return;
+    if (c.value.isStreamingImages) await c.stopImageStream();
+    await c.dispose();
+  }
+}

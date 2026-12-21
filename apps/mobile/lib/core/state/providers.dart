@@ -4,6 +4,10 @@ import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/analytics/minor_gate.dart';
 import 'package:beautychange/core/config/remote_config.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/camera/live/camera_source.dart';
+import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
+import 'package:beautychange/features/camera/live/frame_faces.dart';
+import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
@@ -19,7 +23,20 @@ final sharedPreferencesProvider = Provider<SharedPreferences>(
 
 final permissionGatewayProvider = Provider<PermissionGateway>((ref) => PigeonPermissionGateway());
 
-final cameraEngineProvider = Provider<CameraEngine>((ref) => PigeonCameraEngine());
+/// 네이티브 카메라 엔진 먼저, 이 빌드에 없으면 실시간 카메라 엔진 (camera 플러그인 + Flutter 셰이더, ADR 0023).
+final cameraEngineProvider = Provider<CameraEngine>(
+  (ref) => FallbackCameraEngine(
+    PigeonCameraEngine(),
+    LiveCameraEngine(
+      source: PluginCameraSource(),
+      exporter: DartExporter(
+        luts: ref.watch(lutCacheProvider),
+        faces: ref.watch(faceStoreProvider),
+      ),
+      faces: MlKitFrameFaceFinder(),
+    ),
+  ),
+);
 
 /// 필터 LUT 표 (실시간 렌더러가 미리보기·저장에서 같이 쓴다).
 final lutCacheProvider = Provider<LutCache>((ref) => LutCache());

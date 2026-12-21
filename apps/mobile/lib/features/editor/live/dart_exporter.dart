@@ -29,7 +29,8 @@ class DartExporter {
   /// 긴 변 상한 (메모리·GPU 텍스처 한계). 요청이 더 작으면 그것.
   static const maxLongEdge = 4096;
 
-  Future<ExportResult> export(ExportRequest request) async {
+  /// [lens] 는 카메라 찍기에서만 — 전면 전용 LUT 를 쓰는 필터가 미리보기와 같은 색이 되게.
+  Future<ExportResult> export(ExportRequest request, {CameraLens lens = CameraLens.rear}) async {
     final limit = request.maxLongEdge > 0
         ? math.min(request.maxLongEdge, maxLongEdge)
         : maxLongEdge;
@@ -37,7 +38,7 @@ class DartExporter {
     final r = LiveRecipe.from(request.plan);
     ui.Image? filtered;
     if (r.filterId case final id?) {
-      filtered = await bakeLut(base, await luts.table(id));
+      filtered = await bakeLut(base, await luts.table(id, lens: lens));
     }
     // 얼굴형: 미리보기와 같은 순서 — 원본·필터 그림을 같은 휘기로 (필터는 픽셀마다라 순서가 달라도 같은 색).
     if (r.reshape != noReshape) {

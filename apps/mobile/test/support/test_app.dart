@@ -117,6 +117,7 @@ class TestApp {
     this._settings = const AppSettings(onboardingDone: true, birthYear: 1998),
     FakePermissionGateway? permissions,
     FakeCameraEngine? camera,
+    this.cameraEngine,
     FakeRenderEngine? render,
     this.fullEngine = true,
     FakeMediaLibrary? media,
@@ -152,6 +153,9 @@ class TestApp {
   final AppSettings _settings;
   final FakePermissionGateway permissions;
   final FakeCameraEngine camera;
+
+  /// 넣으면 [camera] 대신 이 엔진 (실시간 카메라 엔진 시험, ADR 0023).
+  final CameraEngine? cameraEngine;
   final FakeRenderEngine render;
 
   /// false = 네이티브 엔진 없는 빌드 (ADR 0016).
@@ -189,7 +193,7 @@ class TestApp {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         permissionGatewayProvider.overrideWithValue(permissions),
-        cameraEngineProvider.overrideWithValue(camera),
+        cameraEngineProvider.overrideWithValue(cameraEngine ?? camera),
         renderEngineProvider.overrideWithValue(render),
         // 가짜 엔진은 모든 도구를 그린다 = 네이티브 엔진이 붙은 빌드처럼. 실시간 렌더러만 있는 빌드는 fullEngine: false.
         fullEngineProvider.overrideWithValue(fullEngine),

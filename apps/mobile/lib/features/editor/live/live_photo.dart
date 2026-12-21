@@ -17,10 +17,11 @@ import 'package:material_ui/material_ui.dart';
 class LutCache {
   final _tables = <String, Future<LutTable>>{};
 
-  Future<LutTable> table(String filterId, {AssetBundle? bundle}) {
+  /// [lens] 가 전면이면 전면 전용 LUT 가 있는 필터는 그것 (카메라 찍기 — 미리보기와 같은 색).
+  Future<LutTable> table(String filterId, {AssetBundle? bundle, CameraLens lens = CameraLens.rear}) {
     final f = builtInFilters.where((d) => d.id == filterId).firstOrNull;
     if (f == null) return Future.error(ArgumentError('모르는 필터: $filterId'));
-    final asset = f.lutAsset(CameraLens.rear);
+    final asset = f.lutAsset(lens);
     final skin = f.skinProtect / 100;
     return _tables.putIfAbsent(asset, () async {
       final data = await (bundle ?? rootBundle).load(asset);

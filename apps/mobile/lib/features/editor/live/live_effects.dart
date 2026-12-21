@@ -64,20 +64,39 @@ List<SparklePoint> findSparkles(
     for (final f in faces)
       if (f.usable) f,
   ];
-  return switch (source) {
-    'face' when usable.isNotEmpty => _facePoints(usable, ring: true),
-    'glasses' when usable.isNotEmpty => _facePoints(usable, ring: false),
-    'all' => _interleave(_highlightPoints(rgba, w, h), _spreadPoints()),
-    _ => _highlightPoints(rgba, w, h),
-  };
-}
-
-List<SparklePoint> _highlightPoints(Uint8List rgba, int w, int h) {
-  if (w < 3 || h < 3) return const [];
   double lum(int x, int y) {
     final i = (y * w + x) * 4;
     return (0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]) / 255;
   }
+
+  return _pick(source, usable, () => _highlightPoints(lum, w, h));
+}
+
+/// [findSparkles] 와 같은 고르기를 밝기만 있는 그림([luma] 0~255, [w]×[h])에서 — 카메라 프레임의 Y 칸을 그대로 쓴다.
+List<SparklePoint> findSparklesLuma(
+  Uint8List luma,
+  int w,
+  int h, {
+  String source = 'highlights',
+  List<FaceGeometry> faces = const [],
+}) {
+  final usable = [
+    for (final f in faces)
+      if (f.usable) f,
+  ];
+  return _pick(source, usable, () => _highlightPoints((x, y) => luma[y * w + x] / 255, w, h));
+}
+
+List<SparklePoint> _pick(String source, List<FaceGeometry> faces, List<SparklePoint> Function() bright) =>
+    switch (source) {
+      'face' when faces.isNotEmpty => _facePoints(faces, ring: true),
+      'glasses' when faces.isNotEmpty => _facePoints(faces, ring: false),
+      'all' => _interleave(bright(), _spreadPoints()),
+      _ => bright(),
+    };
+
+List<SparklePoint> _highlightPoints(double Function(int x, int y) lum, int w, int h) {
+  if (w < 3 || h < 3) return const [];
 
   final step = math.max(2, math.max(w, h) ~/ 160);
   final ring = step * 3;
@@ -232,7 +251,7 @@ Future<ui.Image> _makeGrain() {
   return done.future;
 }
 
-/// 효과를 [out] 칸에 그린다 (색·톤 단계를 그린 다음 위에). [toOut] 은 원본 그림 0~1 좌표를 결과 칸 좌표로 옮긴다.
+/// 효과를 [out] 칸에 그린다 (색·톤 단계를 그린 다음 위에). [twinkle] 은 0~1 반짝임 박자 (카메라만). [toOut] 은 원본 그림 0~1 좌표를 결과 칸 좌표로 옮긴다.
 /// [withBase] 는 원본 그림을 레시피와 같은 자리에 그리는 함수 (빛번짐용, 층 칠하기 · 그림 칠하기).
 void paintEffects(
   Canvas canvas,
@@ -242,6 +261,7 @@ void paintEffects(
   required void Function(Canvas canvas, Paint layer, Paint image) withBase,
   List<SparklePoint> sparkles = const [],
   ui.Image? grain,
+  double? twinkle,
 }) {
   final long = math.max(out.width, out.height);
   final area = Offset.zero & out;
@@ -315,8 +335,10 @@ void paintEffects(
       final p = sparkles[i];
       final at = toOut(p.x, p.y);
       if (at == null || !area.contains(at)) continue;
-      final r = base * (0.55 + 0.55 * p.strength) * const [1.0, 0.7, 0.45][i % 3];
-      final alpha = (0.45 + 0.55 * e.sparkle) * (0.6 + 0.4 * p.strength);
+      // 반짝임 (카메라 실시간): 점마다 다른 박자로 밝기·크기가 살짝 오르내린다. 저장 그림은 [twinkle] 없이 그대로.
+      final tw = twinkle == null ? 1.0 : 0.55 + 0.45 * math.sin((twinkle + i * 0.382) * math.pi * 2);
+      final r = base * (0.55 + 0.55 * p.strength) * const [1.0, 0.7, 0.45][i % 3] * (0.8 + 0.2 * tw);
+      final alpha = (0.45 + 0.55 * e.sparkle) * (0.6 + 0.4 * p.strength) * tw;
       _drawSparkle(canvas, at, r, i % 3 == 2 ? 'dot' : e.sparkleStyle, i, alpha.clamp(0, 1));
     }
   }

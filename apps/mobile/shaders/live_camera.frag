@@ -1,0 +1,171 @@
+#version 460 core
+// 실시간 카메라 필터 (ADR 0023): 카메라 미리보기 위에 ImageFilter.shader 로 건다 (Impeller 에서만).
+// 순서는 packages/beauty_engine/shaders/filter.frag 와 같다: LUT(4면체 보간) → 강도 섞기 → 피부 변화 상한 → 스와이프 경계.
+// 수식은 filter.frag · tool/lib/src/lut/recipe.dart · lib/features/editor/live/live_color.dart 와 같아야 한다.
+//
+// Flutter 실행 셰이더 제약 (docs.flutter.dev fragment-shaders): 두 인자 texture() 만 → texelFetch 대신 칸 한가운데를
+// 가까운 점(FilterQuality.none)으로 읽는다. 첫 float 칸(vec2)과 첫 sampler 는 엔진이 넣는다 (입력 그림·크기).
+// GLES 는 엔진이 넣은 입력 그림의 y 가 뒤집혀 있어 바로잡는다.
+#include <flutter/runtime_effect.glsl>
+
+uniform vec2 uSize;
+// x = LUT 한 변 칸 수 (0 = 필터 없음), y = 강도 0~1, z = 피부 보호 0~1.
+uniform vec4 uLeft;
+uniform vec4 uRight;
+// 화면 가로 0~1 경계. 1 이면 왼쪽 필터만.
+uniform float uSplit;
+uniform sampler2D uImage;
+uniform sampler2D uLutLeft;
+uniform sampler2D uLutRight;
+
+out vec4 fragColor;
+
+// LUT 띠: 가로 size², 세로 size. x = r + b·size, y = g.
+// 스키아(SkSL) 번역은 sampler 를 함수 인자로 못 받아서, 같은 몸통을 매크로로 두 번 만든다 (왼쪽·오른쪽 LUT).
+#define LUT_AT(S, size, r, g, b) \
+  texture(S, vec2(((r) + (b) * (size) + 0.5) / ((size) * (size)), ((g) + 0.5) / (size))).rgb
+
+// tool/lib/src/lut/lut3d.dart Lut3D.sample 과 같은 4면체 보간.
+#define DEFINE_SAMPLE_LUT(NAME, S)                                                           \
+  vec3 NAME(float size, vec3 c) {                                                            \
+    float n = size - 1.0;                                                                    \
+    vec3 f = clamp(c, 0.0, 1.0) * n;                                                         \
+    vec3 i0 = min(floor(f), vec3(n - 1.0));                                                  \
+    vec3 d = f - i0;                                                                         \
+    float r0 = i0.r;                                                                         \
+    float g0 = i0.g;                                                                         \
+    float b0 = i0.b;                                                                         \
+    vec3 c000 = LUT_AT(S, size, r0, g0, b0);                                                 \
+    vec3 c111 = LUT_AT(S, size, r0 + 1.0, g0 + 1.0, b0 + 1.0);                               \
+    if (d.r >= d.g) {                                                                        \
+      if (d.g >= d.b) {                                                                      \
+        return c000 * (1.0 - d.r) + LUT_AT(S, size, r0 + 1.0, g0, b0) * (d.r - d.g) +        \
+               LUT_AT(S, size, r0 + 1.0, g0 + 1.0, b0) * (d.g - d.b) + c111 * d.b;            \
+      } else if (d.r >= d.b) {                                                               \
+        return c000 * (1.0 - d.r) + LUT_AT(S, size, r0 + 1.0, g0, b0) * (d.r - d.b) +        \
+               LUT_AT(S, size, r0 + 1.0, g0, b0 + 1.0) * (d.b - d.g) + c111 * d.g;            \
+      }                                                                                      \
+      return c000 * (1.0 - d.b) + LUT_AT(S, size, r0, g0, b0 + 1.0) * (d.b - d.r) +          \
+             LUT_AT(S, size, r0 + 1.0, g0, b0 + 1.0) * (d.r - d.g) + c111 * d.g;              \
+    }                                                                                        \
+    if (d.b >= d.g) {                                                                        \
+      return c000 * (1.0 - d.b) + LUT_AT(S, size, r0, g0, b0 + 1.0) * (d.b - d.g) +          \
+             LUT_AT(S, size, r0, g0 + 1.0, b0 + 1.0) * (d.g - d.r) + c111 * d.r;              \
+    } else if (d.b >= d.r) {                                                                 \
+      return c000 * (1.0 - d.g) + LUT_AT(S, size, r0, g0 + 1.0, b0) * (d.g - d.b) +          \
+             LUT_AT(S, size, r0, g0 + 1.0, b0 + 1.0) * (d.b - d.r) + c111 * d.r;              \
+    }                                                                                        \
+    return c000 * (1.0 - d.g) + LUT_AT(S, size, r0, g0 + 1.0, b0) * (d.g - d.r) +            \
+           LUT_AT(S, size, r0 + 1.0, g0 + 1.0, b0) * (d.r - d.b) + c111 * d.b;                \
+  }
+
+DEFINE_SAMPLE_LUT(sampleLeft, uLutLeft)
+DEFINE_SAMPLE_LUT(sampleRight, uLutRight)
+
+// ───── 색 공간 (tool/lib/src/lut/color.dart 와 같은 상수) ─────
+
+vec3 toLinear(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+vec3 toSrgb(vec3 c) {
+  c = max(c, vec3(0.0));
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+
+float cbrtSigned(float x) { return sign(x) * pow(abs(x), 1.0 / 3.0); }
+float cube(float x) { return x * x * x; }
+
+vec3 srgbToOkLch(vec3 c) {
+  vec3 lin = toLinear(c);
+  float l = cbrtSigned(dot(vec3(0.4122214708, 0.5363325363, 0.0514459929), lin));
+  float m = cbrtSigned(dot(vec3(0.2119034982, 0.6806995451, 0.1073969566), lin));
+  float s = cbrtSigned(dot(vec3(0.0883024619, 0.2817188376, 0.6299787005), lin));
+  float okL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+  float okA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  float okB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  float h = degrees(atan(okB, okA));
+  return vec3(okL, length(vec2(okA, okB)), h < 0.0 ? h + 360.0 : h);
+}
+
+vec3 okLchToSrgb(vec3 v) {
+  float hr = radians(v.z);
+  float a = v.y * cos(hr);
+  float b = v.y * sin(hr);
+  float l = cube(v.x + 0.3963377774 * a + 0.2158037573 * b);
+  float m = cube(v.x - 0.1055613458 * a - 0.0638541728 * b);
+  float s = cube(v.x - 0.0894841775 * a - 1.2914855480 * b);
+  return toSrgb(vec3(
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s));
+}
+
+vec3 rgbToHsv(vec3 c) {
+  float mx = max(c.r, max(c.g, c.b));
+  float mn = min(c.r, min(c.g, c.b));
+  float d = mx - mn;
+  float h = 0.0;
+  if (d > 0.0) {
+    if (mx == c.r) {
+      h = 60.0 * mod((c.g - c.b) / d, 6.0);
+    } else if (mx == c.g) {
+      h = 60.0 * ((c.b - c.r) / d + 2.0);
+    } else {
+      h = 60.0 * ((c.r - c.g) / d + 4.0);
+    }
+  }
+  if (h < 0.0) h += 360.0;
+  return vec3(h, mx <= 0.0 ? 0.0 : d / mx, mx);
+}
+
+float hueDelta(float from, float to) {
+  return mod(to - from + 540.0, 360.0) - 180.0;
+}
+
+// recipe.dart protectSkin (ADR 0021): 피부 색상·채도 변화에 부드러운 상한, 밝기는 필터 결과 그대로.
+// 카메라에는 피부 마스크가 없어 색으로만 판단한다 (live_color.dart 와 같음).
+const float SKIN_HUE_CAP = 4.0;
+const float SKIN_CHROMA_CAP = 0.1;
+
+float softCap(float x, float m) { return x / sqrt(1.0 + (x / m) * (x / m)); }
+
+vec3 protectSkin(vec3 inputColor, vec3 outputColor, float amount) {
+  vec3 hsv = rgbToHsv(inputColor);
+  float hueW = 1.0 - smoothstep(18.0, 28.0, abs(hsv.x - 30.0));
+  float satW = smoothstep(0.015, 0.05, hsv.y) * (1.0 - smoothstep(0.7, 0.85, hsv.y));
+  float valW = smoothstep(0.02, 0.06, hsv.z);
+  float w = hueW * satW * valW * amount;
+  if (w <= 0.0) return outputColor;
+  vec3 a = srgbToOkLch(inputColor);
+  vec3 b = srgbToOkLch(outputColor);
+  float dh = hueDelta(a.z, b.z);
+  float dc = b.y - a.y;
+  float h2 = dh + (softCap(dh, SKIN_HUE_CAP) - dh) * w;
+  float cm = SKIN_CHROMA_CAP * max(a.y, 0.02);
+  float c2 = dc + (softCap(dc, cm) - dc) * w;
+  return clamp(okLchToSrgb(vec3(b.x, max(0.0, a.y + c2), a.z + h2)), 0.0, 1.0);
+}
+
+// 강도 섞기 → 피부 변화 상한 (filter.frag applyFilter 와 같음). [graded] 는 LUT 를 거친 색.
+vec3 finish(vec4 p, vec3 src, vec3 graded) {
+  vec3 mixed = mix(src, clamp(graded, 0.0, 1.0), p.y);
+  return p.z > 0.0 ? protectSkin(src, mixed, p.z) : mixed;
+}
+
+void main() {
+  vec2 pos = FlutterFragCoord().xy / uSize;
+  vec2 uv = pos;
+#ifdef IMPELLER_TARGET_OPENGLES
+  uv.y = 1.0 - uv.y;
+#endif
+  vec4 px = texture(uImage, uv);
+  vec3 src = px.a > 0.0 ? px.rgb / px.a : px.rgb;
+  vec3 c = src;
+  if (uSplit < 1.0 && pos.x >= uSplit) {
+    if (uRight.x >= 2.0 && uRight.y > 0.0) c = finish(uRight, src, sampleRight(uRight.x, src));
+  } else if (uLeft.x >= 2.0 && uLeft.y > 0.0) {
+    c = finish(uLeft, src, sampleLeft(uLeft.x, src));
+  }
+  fragColor = vec4(c * px.a, px.a);
+}

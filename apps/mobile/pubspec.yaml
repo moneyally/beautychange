@@ -10,6 +10,7 @@ environment:
 
 dependencies:
   beauty_engine: any
+  camera: ^0.12.2
   edit_core: any
   flutter:
     sdk: flutter
@@ -45,6 +46,7 @@ flutter:
   shaders:
     - shaders/live_tone.frag
     - shaders/live_warp.frag
+    - shaders/live_camera.frag
   fonts:
     - family: Pretendard
       fonts:

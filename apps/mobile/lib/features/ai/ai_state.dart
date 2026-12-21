@@ -24,8 +24,9 @@ class AiConsent extends Notifier<bool> {
 
 final aiConsentProvider = NotifierProvider<AiConsent, bool>(AiConsent.new);
 
-/// 보이는 템플릿. 만 14세 미만에게는 옷을 바꾸는 템플릿을 숨긴다 (서버도 막는다).
-final aiTemplatesProvider = Provider<List<AiTemplateDef>>((ref) {
+/// 이 사용자에게 쓸 수 있는 템플릿 전부 (목록에 안 보이는 말로 고치기 포함).
+/// 만 14세 미만에게는 옷을 바꾸거나 자유롭게 고치는 템플릿을 숨긴다 (서버도 막는다).
+final aiUsableTemplatesProvider = Provider<List<AiTemplateDef>>((ref) {
   final minor =
       ref.watch(appSettingsProvider.select((s) => s.ageBand(DateTime.now()))) == AgeBand.under14;
   return [
@@ -33,6 +34,20 @@ final aiTemplatesProvider = Provider<List<AiTemplateDef>>((ref) {
       if (!(minor && t.minorHidden)) t,
   ];
 });
+
+/// 템플릿 목록에 보이는 것.
+final aiTemplatesProvider = Provider<List<AiTemplateDef>>(
+  (ref) => [
+    for (final t in ref.watch(aiUsableTemplatesProvider))
+      if (t.listed) t,
+  ],
+);
+
+/// AI 탭의 말로 고치기 (말이 꼭 있어야 하는 목록 밖 템플릿). 쓸 수 없으면 null — 입력줄을 숨긴다.
+final aiFreeEditProvider = Provider<AiTemplateDef?>(
+  (ref) =>
+      ref.watch(aiUsableTemplatesProvider).where((t) => !t.listed && t.promptRequired).firstOrNull,
+);
 
 /// 남은 크레딧. 기기 토큰이 없으면 먼저 만든다.
 final FutureProvider<int> aiCreditsProvider = FutureProvider.autoDispose<int>((ref) async {
@@ -90,7 +105,7 @@ Future<AiHistoryEntry?> collectAiJob(AiApi api, AiHistory history, AiJob job) as
 }
 
 /// 서버 오류 코드 → 화면 문구 고르기용 종류.
-enum AiProblem { network, credits, guardian, minor, unavailable, photo, consent, other }
+enum AiProblem { network, credits, guardian, minor, unavailable, photo, consent, prompt, other }
 
 AiProblem aiProblemOf(Object e) => switch (e) {
   AiApiException(code: 'network') => AiProblem.network,
@@ -103,5 +118,6 @@ AiProblem aiProblemOf(Object e) => switch (e) {
   ) =>
     AiProblem.photo,
   AiApiException(code: 'consent_required') => AiProblem.consent,
+  AiApiException(code: 'prompt_required') => AiProblem.prompt,
   _ => AiProblem.other,
 };

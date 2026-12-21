@@ -499,6 +499,13 @@ async fn 요청이_틀리면_알맞은_이유로_거절한다() {
             415,
             "unsupported_media",
         ),
+        (&[("template", "free_edit")], &[PNG], 400, "prompt_required"),
+        (
+            &[("template", "free_edit"), ("prompt", " \n ")],
+            &[PNG],
+            400,
+            "prompt_required",
+        ),
     ];
     for (fields, images, code, err) in cases {
         let (s, v) = create(&env, &t, fields, images).await;
@@ -549,6 +556,82 @@ async fn 만_14세_미만은_보호자_동의가_필요하고_옷_바꾸기는_�
         (s, v["error"]["code"].as_str().unwrap()),
         (403, "minor_restricted")
     );
+    // 말로 고치기는 옷도 바꿔 달라고 적을 수 있어서 막는다.
+    let (s, v) = create(
+        &env,
+        &t,
+        &[("template", "free_edit"), ("prompt", "옷을 바꿔 줘")],
+        &[PNG],
+    )
+    .await;
+    assert_eq!(
+        (s, v["error"]["code"].as_str().unwrap()),
+        (403, "minor_restricted")
+    );
+}
+
+/// 가로 [w] × 세로 [h] 인 PNG 머리 (IHDR 까지만 — 서버는 크기만 읽는다).
+fn png_of(w: u32, h: u32) -> Vec<u8> {
+    let mut b = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+    b.extend_from_slice(&w.to_be_bytes());
+    b.extend_from_slice(&h.to_be_bytes());
+    b.extend_from_slice(&[8, 6, 0, 0, 0]);
+    b
+}
+
+#[tokio::test]
+async fn 말로_고치기는_사진_비율대로_만들고_적은_말을_붙인다() {
+    let env = env(0).await;
+    let t = device(&env, Some(1998)).await;
+    grant(&env, &t, 2).await;
+    let photo = png_of(1200, 900);
+    let (s, v) = create(
+        &env,
+        &t,
+        &[("template", "free_edit"), ("prompt", "하늘을 노을로")],
+        &[&photo],
+    )
+    .await;
+    assert_eq!(s, 202, "{v}");
+    assert!(env.svc.work_once().await.unwrap());
+    let req = env.editor.calls.lock().unwrap()[0].clone();
+    assert_eq!(req.size, "1456x1088", "4:3 사진 → 4:3 결과 (16 배수)");
+    assert!(req.prompt.contains("하늘을 노을로"));
+    assert!(req.prompt.contains("image 1"));
+}
+
+#[test]
+fn 사진_비율_크기는_openai_직접_크기_규칙을_지킨다() {
+    let t = &templates::catalog().templates["free_edit"];
+    for (w, h) in [
+        (1200, 900),
+        (900, 1600),
+        (1000, 1000),
+        (6000, 500),
+        (300, 4000),
+        (4032, 3024),
+    ] {
+        let s = templates::output_size(t, Some((w, h)));
+        let (ow, oh) = s.split_once('x').unwrap();
+        let (ow, oh): (u32, u32) = (ow.parse().unwrap(), oh.parse().unwrap());
+        assert_eq!((ow % 16, oh % 16), (0, 0), "{s}");
+        assert!(ow <= 3840 && oh <= 3840, "{s}");
+        assert!(ow <= oh * 3 && oh <= ow * 3, "비율 1:3~3:1 — {s}");
+        let px = ow * oh;
+        assert!((655_360..=8_294_400).contains(&px), "픽셀 수 {px} — {s}");
+        let want = (f64::from(w) / f64::from(h)).clamp(1.0 / 3.0, 3.0);
+        let got = f64::from(ow) / f64::from(oh);
+        assert!((got / want - 1.0).abs() < 0.03, "비율 {want} → {got} ({s})");
+    }
+    assert_eq!(
+        templates::output_size(t, None),
+        "auto",
+        "크기를 못 읽으면 auto"
+    );
+    let fixed = &templates::catalog().templates["studio_profile"];
+    assert_eq!(templates::output_size(fixed, Some((1200, 900))), fixed.size);
+    assert_eq!(templates::png_size(&png_of(1200, 900)), Some((1200, 900)));
+    assert_eq!(templates::png_size(b"\x89PNG\r\n\x1a\nfake-png-body"), None);
 }
 
 #[tokio::test]

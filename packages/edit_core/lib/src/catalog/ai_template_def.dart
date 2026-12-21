@@ -1,7 +1,8 @@
 import 'package:meta/meta.dart';
 
 /// 결과 사진 비율.
-enum AiTemplateSize { portrait, square, landscape }
+/// 결과 크기. match = 첫 사진 비율 그대로 (서버가 정한다).
+enum AiTemplateSize { portrait, square, landscape, match }
 
 /// AI 템플릿 묶음 (프로필·커플·친구·무드·계절).
 @immutable
@@ -41,6 +42,8 @@ class AiTemplateDef {
     required this.size,
     required this.customPrompt,
     required this.minorHidden,
+    this.promptRequired = false,
+    this.listed = true,
     this.cover,
   });
 
@@ -56,6 +59,12 @@ class AiTemplateDef {
 
   /// '원하는 내용 더 적기' 칸을 열지.
   final bool customPrompt;
+
+  /// '더 적기' 말이 꼭 있어야 하는지 (말로 고치기).
+  final bool promptRequired;
+
+  /// 템플릿 목록에 보이는지. false 면 AI 탭 같은 다른 화면에서만 쓴다.
+  final bool listed;
 
   /// 옷을 바꾸는 템플릿 → 만 14세 미만에게 숨김.
   final bool minorHidden;

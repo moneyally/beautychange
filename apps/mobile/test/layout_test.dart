@@ -86,7 +86,7 @@ void main() {
   testWidgets('프로젝트 격자는 폰 3칸, 넓으면 칸 수가 늘고 칸은 커지지 않는다', (tester) async {
     await open(tester, phone, Routes.projects, count: 9);
     final tiles = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_ProjectTile');
-    expect(find.byType(ProjectsPage), findsOneWidget);
+    expect(find.byType(ProjectsView), findsOneWidget);
     expect(perRow(tester, tiles), 3);
 
     await tester.binding.setSurfaceSize(tablet);

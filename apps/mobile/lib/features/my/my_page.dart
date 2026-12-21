@@ -7,6 +7,7 @@ import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/config/app_links.g.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -56,6 +57,13 @@ class MyPage extends ConsumerWidget {
               title: Text(l.myRefund),
               onTap: () => unawaited(_refund(context, ref)),
             ),
+          ListTile(
+            key: const ValueKey('my.works'),
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(l.myWorks),
+            subtitle: ref.watch(aiApiProvider) == null ? null : Text(l.myWorksSubtitle),
+            onTap: () => context.push(Routes.projects),
+          ),
           ListTile(
             leading: const Icon(Icons.settings_outlined),
             title: Text(l.mySettings),

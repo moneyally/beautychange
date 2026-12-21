@@ -126,7 +126,7 @@ class HomePage extends ConsumerWidget {
                         label: toolCategoryLabel(l, c),
                         onTap: () => _edit(context, ref, category: c),
                       ),
-                    // 도구 칸 뒤에 바로 가는 칸: 카메라 · AI 템플릿(서버 있을 때) · 프로젝트.
+                    // 도구 칸 뒤에 바로 가는 칸: 카메라 · AI 탭(서버 있을 때) · 나의 작업.
                     _ToolCell(
                       key: const ValueKey('home.go.camera'),
                       icon: Icons.photo_camera_outlined,
@@ -137,14 +137,14 @@ class HomePage extends ConsumerWidget {
                       _ToolCell(
                         key: const ValueKey('home.go.ai'),
                         icon: Icons.auto_awesome_outlined,
-                        label: l.aiTemplatesSectionTitle,
-                        onTap: () => context.go(Routes.templates),
+                        label: l.tabAi,
+                        onTap: () => context.go(Routes.ai),
                       ),
                     _ToolCell(
                       key: const ValueKey('home.go.projects'),
                       icon: Icons.collections_outlined,
-                      label: l.tabProjects,
-                      onTap: () => context.go(Routes.projects),
+                      label: l.myWorks,
+                      onTap: () => context.push(Routes.projects),
                     ),
                   ]),
                 ),

@@ -45,6 +45,7 @@ String aiTemplateLabel(AppLocalizations l, String id) => switch (id) {
   'angel_wings' => l.aiTplAngelWings,
   'kpop_stage' => l.aiTplKpopStage,
   'santa_red' => l.aiTplSantaRed,
+  'free_edit' => l.aiTplFreeEdit,
   _ => id,
 };
 
@@ -89,6 +90,7 @@ String aiTemplateDesc(AppLocalizations l, String id) => switch (id) {
   'angel_wings' => l.aiTplAngelWingsDesc,
   'kpop_stage' => l.aiTplKpopStageDesc,
   'santa_red' => l.aiTplSantaRedDesc,
+  'free_edit' => l.aiTplFreeEditDesc,
   _ => '',
 };
 
@@ -96,6 +98,7 @@ String aiSlotLabel(AppLocalizations l, String labelKey) => switch (labelKey) {
   'aiTplSlotMe' => l.aiTplSlotMe,
   'aiTplSlotPartner' => l.aiTplSlotPartner,
   'aiTplSlotFriend' => l.aiTplSlotFriend,
+  'aiTplSlotPhoto' => l.aiTplSlotPhoto,
   _ => labelKey,
 };
 

@@ -7,6 +7,9 @@ import 'package:bc_tool/src/yaml_util.dart';
 const scenePartOrder = ['subject', 'place', 'light', 'look', 'camera', 'wardrobe', 'layout'];
 const aiTemplateSizes = ['portrait', 'square', 'landscape'];
 
+/// 템플릿 size 값: 정해진 셋 + match (서버가 첫 사진 비율에 맞춰 크기를 정한다 — 말로 고치기처럼 원본을 그대로 두는 것).
+const List<String> aiTemplateSizeChoices = [...aiTemplateSizes, 'match'];
+
 class AiSlotSpec {
   const new(this.slot, this.label, {required this.otherPerson});
   final String slot;
@@ -26,6 +29,9 @@ class AiTemplateSpec {
     required this.customPrompt,
     required this.scene,
     this.cover,
+    this.listed = true,
+    this.promptRequired = false,
+    this.minorOnly = false,
   });
 
   final String id;
@@ -41,8 +47,17 @@ class AiTemplateSpec {
   /// 표지(예시) 사진. apps/mobile 기준 경로. 없으면 앱이 묶음 색 카드로 그린다.
   final String? cover;
 
+  /// false 면 템플릿 목록에 안 보이고 다른 화면(AI 탭)에서만 쓴다.
+  final bool listed;
+
+  /// true 면 '더 적기' 말이 꼭 있어야 한다 (말로 고치기 — 말이 없으면 할 일이 없다).
+  final bool promptRequired;
+
+  /// yaml 의 minor_hidden: 옷 부품이 없어도 만 14세 미만에게 숨긴다 (자유롭게 적는 고치기 등).
+  final bool minorOnly;
+
   /// 옷을 바꾸는 템플릿은 만 14세 미만에게 숨긴다 (AI 기능 이용 정책 제2조).
-  bool get minorHidden => scene.containsKey('wardrobe');
+  bool get minorHidden => minorOnly || scene.containsKey('wardrobe');
 }
 
 class AiTemplatesSpec {
@@ -114,6 +129,9 @@ class AiTemplatesSpec {
           'custom_prompt',
           'scene',
           'cover',
+          'listed',
+          'prompt_required',
+          'minor_hidden',
         })
         ..str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$'));
       if (!seen.add(id)) errors.add('$w: id 가 겹쳐요');
@@ -158,6 +176,11 @@ class AiTemplatesSpec {
       if (subject.contains('image ${inputs.length + 1}')) {
         errors.add('$w.scene.subject: 없는 사진 칸(image ${inputs.length + 1})을 가리켜요');
       }
+      final customPrompt = f.flag('custom_prompt', fallback: false);
+      final promptRequired = f.flag('prompt_required', fallback: false);
+      if (promptRequired && !customPrompt) {
+        errors.add('$w.prompt_required: custom_prompt 가 true 여야 해요');
+      }
       templates.add(
         AiTemplateSpec(
           id: id,
@@ -166,10 +189,13 @@ class AiTemplatesSpec {
           desc: f.str('desc', pattern: RegExp(r'^aiTpl[A-Z][A-Za-z0-9]*Desc$')),
           inputs: inputs,
           credits: f.integer('credits', min: 1, max: 10),
-          size: f.oneOf('size', aiTemplateSizes),
-          customPrompt: f.flag('custom_prompt', fallback: false),
+          size: f.oneOf('size', aiTemplateSizeChoices),
+          customPrompt: customPrompt,
           scene: scene,
           cover: _cover(w, id, m['cover'], errors),
+          listed: f.flag('listed', fallback: true),
+          promptRequired: promptRequired,
+          minorOnly: f.flag('minor_hidden', fallback: false),
         ),
       );
     }
@@ -287,6 +313,8 @@ String _dart(AiTemplatesSpec s) {
       ..writeln('    credits: ${t.credits},')
       ..writeln('    size: AiTemplateSize.${t.size},')
       ..writeln('    customPrompt: ${t.customPrompt},')
+      ..writeln('    promptRequired: ${t.promptRequired},')
+      ..writeln('    listed: ${t.listed},')
       ..writeln('    minorHidden: ${t.minorHidden},')
       ..writeln('    cover: ${t.cover == null ? 'null' : dartStr(t.cover!)},')
       ..writeln('  ),');
@@ -349,8 +377,9 @@ String serverJson(AiTemplatesSpec s) {
           'inputs': t.inputs.length,
           'other_person': [for (final i in t.inputs) i.otherPerson],
           'credits': t.credits,
-          'size': s.sizes[t.size],
+          'size': s.sizes[t.size] ?? t.size,
           'custom_prompt': t.customPrompt,
+          'prompt_required': t.promptRequired,
           'minor_hidden': t.minorHidden,
           'prompt': s.promptOf(t),
         },

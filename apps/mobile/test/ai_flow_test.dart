@@ -78,13 +78,17 @@ void main() {
       final shown = app.container.read(aiTemplatesProvider);
       expect(builtInAiTemplates.any((t) => t.minorHidden), isTrue);
       expect(shown.any((t) => t.minorHidden), isFalse);
-      expect(shown.length, builtInAiTemplates.where((t) => !t.minorHidden).length);
+      expect(shown.length, builtInAiTemplates.where((t) => t.listed && !t.minorHidden).length);
+      expect(app.container.read(aiFreeEditProvider), isNull, reason: '말로 고치기는 옷도 바꿀 수 있어 숨김');
     });
 
     testWidgets('어른에게는 템플릿이 모두 보인다', (tester) async {
       final app = TestApp(aiApi: FakeAiApi());
       await app.pump(tester);
-      expect(app.container.read(aiTemplatesProvider), hasLength(builtInAiTemplates.length));
+      final listed = builtInAiTemplates.where((t) => t.listed);
+      expect(app.container.read(aiTemplatesProvider), hasLength(listed.length));
+      expect(builtInAiTemplates.length, greaterThan(listed.length), reason: '말로 고치기는 목록 밖');
+      expect(app.container.read(aiFreeEditProvider)?.id, 'free_edit');
     });
   });
 

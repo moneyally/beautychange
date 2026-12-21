@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:bc_tool/bc_tool.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/lut/color.dart';
@@ -374,6 +376,47 @@ $base  - id: knit
       expect(t.minorHidden, isTrue);
     });
 
+    test('말로 고치기: 목록 밖·말 필수·사진 비율 크기·만 14세 미만 숨김이 앱·서버 목록에 그대로', () {
+      final sp = parse('''
+$base  - id: edit
+    category: profile
+    label: aiTplEdit
+    desc: aiTplEditDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: match
+    custom_prompt: true
+    prompt_required: true
+    listed: false
+    minor_hidden: true
+    scene: {subject: the same photo as image 1}
+''');
+      final t = sp.templates.single;
+      expect((t.listed, t.promptRequired, t.minorHidden, t.size), (false, true, true, 'match'));
+      final server = jsonDecode(serverJson(sp)) as Map<String, Object?>;
+      final st = (server['templates']! as Map)['edit'] as Map;
+      expect(st['size'], 'match', reason: '서버가 첫 사진 비율로 크기를 정한다');
+      expect(st['prompt_required'], isTrue);
+      expect(st['minor_hidden'], isTrue);
+    });
+
+    test('말 필수인데 더 적기 칸이 없으면 막는다', () {
+      expect(
+        () => parse('''
+$base  - id: edit
+    category: profile
+    label: aiTplEdit
+    desc: aiTplEditDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    prompt_required: true
+    scene: {subject: the same photo as image 1}
+'''),
+        throwsA(isA<StateError>().having((e) => e.message, 'm', contains('custom_prompt'))),
+      );
+    });
+
     test('사진 칸을 프롬프트에서 가리키지 않으면 막는다', () {
       expect(
         () => parse('''
@@ -434,13 +477,22 @@ $base  - id: x
       expect(dev.errors.where((e) => e.contains('.cover') || e.contains('ai_covers')), isEmpty);
       final missing = [
         for (final t in spec.templates)
-          if (t.cover == null) t.id,
+          if (t.cover == null && t.listed) t.id,
       ];
       expect(spec.templates.where((t) => t.cover != null), isNotEmpty);
+      // 목록에 안 보이는 템플릿(말로 고치기)은 표지 카드가 없어 표지를 묻지 않는다.
+      final hidden = [
+        for (final t in spec.templates)
+          if (!t.listed) t.id,
+      ];
+      expect(hidden, isNotEmpty);
       final release = Issues();
       runChecks(s, release, release: true, generated: allGenerated(s));
       for (final id in missing) {
         expect(release.errors.any((e) => e.contains('[$id].cover')), isTrue, reason: id);
+      }
+      for (final id in hidden) {
+        expect(release.errors.any((e) => e.contains('[$id].cover')), isFalse, reason: id);
       }
     });
 

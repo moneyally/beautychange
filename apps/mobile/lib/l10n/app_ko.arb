@@ -3145,5 +3145,97 @@
   "cameraBeautyAdjust": "보정 조절",
   "@cameraBeautyAdjust": {
     "description": "카메라 왼쪽 도구 줄: 보정 판(아이콘 줄 + 막대)을 여닫는 버튼"
+  },
+  "aiTplFreeEdit": "말로 고치기",
+  "@aiTplFreeEdit": {
+    "description": "AI 탭: 사진을 말로 고치는 기능 이름"
+  },
+  "aiTplFreeEditDesc": "사진은 그대로 두고 적은 것만 바꿔요",
+  "@aiTplFreeEditDesc": {
+    "description": "말로 고치기 설명"
+  },
+  "aiTplSlotPhoto": "사진",
+  "@aiTplSlotPhoto": {
+    "description": "말로 고치기의 사진 칸 이름"
+  },
+  "tabAi": "AI",
+  "@tabAi": {
+    "description": "아래 탭: AI (말로 고치기)"
+  },
+  "myWorks": "작업",
+  "@myWorks": {
+    "description": "나 탭: 프로젝트와 AI 보관함을 모은 곳"
+  },
+  "myWorksSubtitle": "프로젝트 · AI 보관함",
+  "@myWorksSubtitle": {
+    "description": "나 탭 '작업' 줄 부제 (AI 가 있는 빌드)"
+  },
+  "aiTabTitle": "말 한마디로 사진을 바꿔요",
+  "@aiTabTitle": {
+    "description": "AI 탭 큰 제목"
+  },
+  "aiTabSubtitle": "사진을 넣고 바꾸고 싶은 걸 적어 주세요",
+  "@aiTabSubtitle": {
+    "description": "AI 탭 제목 밑 설명"
+  },
+  "aiTabTryTitle": "이렇게 써 보세요",
+  "@aiTabTryTitle": {
+    "description": "AI 탭: 예시 말 묶음 제목"
+  },
+  "aiTabExampleSky": "하늘을 노을 진 하늘로 바꿔 줘",
+  "@aiTabExampleSky": {
+    "description": "AI 탭 예시 말"
+  },
+  "aiTabExampleBackground": "뒤 배경을 바닷가로 바꿔 줘",
+  "@aiTabExampleBackground": {
+    "description": "AI 탭 예시 말"
+  },
+  "aiTabExampleLight": "빛을 따뜻한 오후 햇살처럼",
+  "@aiTabExampleLight": {
+    "description": "AI 탭 예시 말"
+  },
+  "aiTabExampleErase": "뒤에 지나가는 사람을 지워 줘",
+  "@aiTabExampleErase": {
+    "description": "AI 탭 예시 말"
+  },
+  "aiTabTemplatesTitle": "템플릿으로 바로 만들기",
+  "@aiTabTemplatesTitle": {
+    "description": "AI 탭: 템플릿 카드 줄 제목"
+  },
+  "aiTabInputHint": "바꾸고 싶은 걸 적어 주세요",
+  "@aiTabInputHint": {
+    "description": "AI 탭 입력줄 안내"
+  },
+  "aiTabPhotoButton": "사진 넣기",
+  "@aiTabPhotoButton": {
+    "description": "AI 탭 입력줄 사진 단추 (도움말)"
+  },
+  "aiTabPhotoChange": "사진 바꾸기",
+  "@aiTabPhotoChange": {
+    "description": "AI 탭 입력줄: 넣은 사진을 바꾸는 단추 (도움말)"
+  },
+  "aiTabSendButton": "보내기",
+  "@aiTabSendButton": {
+    "description": "AI 탭 입력줄 보내기 단추 (도움말)"
+  },
+  "aiTabNeedPhotoToast": "사진을 먼저 넣어 주세요",
+  "@aiTabNeedPhotoToast": {
+    "description": "AI 탭: 사진 없이 보냈을 때"
+  },
+  "aiFreeEditPromptLabel": "바꾸고 싶은 것",
+  "@aiFreeEditPromptLabel": {
+    "description": "말로 고치기 화면 입력 칸 이름 (꼭 적어야 함)"
+  },
+  "aiErrorPrompt": "바꾸고 싶은 걸 적어 주세요. 적은 말이 있어야 만들 수 있어요.",
+  "@aiErrorPrompt": {
+    "description": "말로 고치기: 말 없이 보냈을 때 서버 거절"
+  },
+  "aiTabTitleTemplates": "템플릿으로 AI 사진 만들기",
+  "@aiTabTitleTemplates": {
+    "description": "AI 탭 큰 제목 (말로 고치기를 못 쓰는 만 14세 미만)"
+  },
+  "aiTabSubtitleTemplates": "템플릿을 고르고 사진을 넣어 주세요",
+  "@aiTabSubtitleTemplates": {
+    "description": "AI 탭 제목 밑 설명 (만 14세 미만)"
   }
 }

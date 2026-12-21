@@ -108,6 +108,9 @@ impl AiService {
             .as_deref()
             .map(templates::clean)
             .filter(|s| !s.is_empty());
+        if t.prompt_required && extra.is_none() {
+            return Err(ApiError::BadRequest("prompt_required"));
+        }
         if let Some(e) = &extra {
             if !t.custom_prompt {
                 return Err(ApiError::BadRequest("prompt_not_allowed"));
@@ -399,11 +402,12 @@ impl AiService {
         if images.len() != t.inputs {
             return Err(EditError::Fatal("사진 수가 템플릿과 달라요".into()));
         }
+        let first = images.first().and_then(|(b, _)| templates::png_size(b));
         self.editor
             .edit(EditRequest {
                 model: cat.model.clone(),
                 prompt: templates::final_prompt(t, p["prompt"].as_str()),
-                size: t.size.clone(),
+                size: templates::output_size(t, first),
                 quality: cat.quality.clone(),
                 n: p["variants"].as_u64().unwrap_or(1) as u32,
                 images,

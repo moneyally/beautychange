@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:beautychange/core/analytics/events.g.dart';
@@ -6,9 +5,11 @@ import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history_page.dart';
 import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
+import 'package:beautychange/features/ai/ai_tab_page.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
 import 'package:beautychange/features/camera/camera_page.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
@@ -16,9 +17,9 @@ import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/my/account_delete_page.dart';
 import 'package:beautychange/features/my/my_page.dart';
 import 'package:beautychange/features/my/settings_page.dart';
+import 'package:beautychange/features/my/works_page.dart';
 import 'package:beautychange/features/onboarding/onboarding_page.dart';
 import 'package:beautychange/features/paywall/paywall_page.dart';
-import 'package:beautychange/features/projects/projects_page.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -32,8 +33,11 @@ abstract final class Routes {
   static const home = '/home';
   static const templates = '/templates';
   static const camera = '/camera';
-  static const projects = '/projects';
+  static const ai = '/ai';
   static const my = '/my';
+
+  /// 나 → 작업 (프로젝트 · AI 보관함). 예전 '프로젝트' 탭.
+  static const projects = '/my/works';
   static const settings = '/my/settings';
   static const deleteAccount = '/my/settings/delete-account';
   static const editor = '/editor';
@@ -98,6 +102,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     )
     ..onDispose(onboardingDone.dispose);
 
+  final ai = ref.read(aiApiProvider) != null;
   final router = GoRouter(
     initialLocation: Routes.home,
     refreshListenable: onboardingDone,
@@ -112,7 +117,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const PageWidth(dark: true, child: OnboardingPage()),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => PageWidth(child: _TabShell(shell: shell)),
+        builder: (context, state, shell) => PageWidth(
+          child: _TabShell(shell: shell, ai: ai),
+        ),
         branches: [
           StatefulShellBranch(
             routes: [GoRoute(path: Routes.home, builder: (_, _) => const HomePage())],
@@ -120,15 +127,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [GoRoute(path: Routes.templates, builder: (_, _) => const TemplatesPage())],
           ),
-          StatefulShellBranch(
-            routes: [GoRoute(path: Routes.projects, builder: (_, _) => const ProjectsPage())],
-          ),
+          // AI 탭은 서버가 있는 빌드에서만 (빈 탭 금지).
+          if (ai)
+            StatefulShellBranch(
+              routes: [GoRoute(path: Routes.ai, builder: (_, _) => const AiTabPage())],
+            ),
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: Routes.my,
                 builder: (_, _) => const MyPage(),
                 routes: [
+                  GoRoute(path: 'works', builder: (_, _) => const WorksPage()),
                   GoRoute(
                     path: 'settings',
                     builder: (_, _) => const SettingsPage(),
@@ -216,26 +226,14 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// 템플릿 화면이 열릴 때 시작 크기.
 const _zoomFrom = 0.94;
 
-/// 하단 탭 5개. 카메라는 탭 안이 아니라 전체 화면으로 연다 (설계서 2장).
-/// 모양은 메이투 배치 참고(오너 2026-12-21): 아이콘 없이 글자만, 고른 탭은 굵게 + 밑줄, 뒤가 비치는 판.
+/// 아래 탭 4칸 [홈][템플릿][AI][나] (TABS_SPEC, 오너 2026-12-21). AI 가 없는 빌드면 3칸.
+/// 카메라는 탭이 아니라 홈의 [바로 찍기]로 전체 화면을 연다. 프로젝트는 나 → 작업.
+/// 모양은 메이투 배치 참고: 아이콘 없이 글자만, 고른 탭은 굵게 + 밑줄, 뒤가 비치는 판.
 class _TabShell extends StatelessWidget {
-  const new({required this.shell});
+  const new({required this.shell, required this.ai});
 
   final StatefulNavigationShell shell;
-
-  static const _cameraSlot = 2;
-
-  int get _selected =>
-      shell.currentIndex >= _cameraSlot ? shell.currentIndex + 1 : shell.currentIndex;
-
-  void _onTap(BuildContext context, int i) {
-    if (i == _cameraSlot) {
-      unawaited(context.push(Routes.camera));
-      return;
-    }
-    final branch = i > _cameraSlot ? i - 1 : i;
-    shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
-  }
+  final bool ai;
 
   @override
   Widget build(BuildContext context) {
@@ -243,9 +241,10 @@ class _TabShell extends StatelessWidget {
     return Scaffold(
       body: shell,
       bottomNavigationBar: TextTabBar(
-        labels: [l.tabHome, l.tabTemplates, l.tabCamera, l.tabProjects, l.tabMy],
-        selected: _selected,
-        onTap: (i) => _onTap(context, i),
+        labels: [l.tabHome, l.tabTemplates, if (ai) l.tabAi, l.tabMy],
+        selected: shell.currentIndex,
+        // 같은 탭을 다시 누르면 그 탭의 처음 화면으로.
+        onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
       ),
     );
   }

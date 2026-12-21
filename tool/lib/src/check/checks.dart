@@ -393,6 +393,8 @@ void _checkAiCovers(Ssot s, Issues issues, {required bool release}) {
   for (final t in templates) {
     final where = 'ai_templates.yaml[${t.id}].cover';
     final cover = t.cover;
+    // 목록에 안 보이는 템플릿(말로 고치기)은 표지 카드가 없다.
+    if (cover == null && !t.listed) continue;
     if (cover == null) {
       (release ? issues.error : issues.warn)(where, '표지 사진이 없어요');
       continue;

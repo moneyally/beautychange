@@ -20,6 +20,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// AI 사진 전송 동의를 처음 한 번 묻는다 (AI 기능 이용 정책 제1조). 동의했으면 바로 true.
+Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref, String templateId) async {
+  if (ref.read(aiConsentProvider)) return true;
+  final l = AppLocalizations.of(context);
+  ref.read(analyticsProvider).aiConsentView(tool: templateId);
+  final ok = await showBcSheet(
+    context,
+    title: l.aiConsentTitle,
+    body: '${l.aiConsentBody}\n${l.aiConsentProcessor('OpenAI')}',
+    primary: l.aiConsentAccept,
+    secondary: l.commonLater,
+  );
+  if (ok != true) return false;
+  ref.read(analyticsProvider).aiConsentAccept(tool: templateId);
+  await ref.read(aiConsentProvider.notifier).set(on: true);
+  return true;
+}
+
 /// 결과 장 수 선택지 (aiMaxVariants 까지).
 const aiVariantChoices = [1, 2, 4];
 
@@ -56,7 +74,9 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
   }
 
   bool get _ready =>
-      _photos.every((p) => p != null) && (!(_t?.needsOtherConsent ?? false) || _consentOther);
+      _photos.every((p) => p != null) &&
+      (!(_t?.needsOtherConsent ?? false) || _consentOther) &&
+      (!(_t?.promptRequired ?? false) || _prompt.text.trim().isNotEmpty);
 
   Future<void> _pick({int? slot}) async {
     final empty = [
@@ -75,27 +95,10 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
     });
   }
 
-  Future<bool> _ensureConsent() async {
-    if (ref.read(aiConsentProvider)) return true;
-    final l = AppLocalizations.of(context);
-    ref.read(analyticsProvider).aiConsentView(tool: _t!.id);
-    final ok = await showBcSheet(
-      context,
-      title: l.aiConsentTitle,
-      body: '${l.aiConsentBody}\n${l.aiConsentProcessor('OpenAI')}',
-      primary: l.aiConsentAccept,
-      secondary: l.commonLater,
-    );
-    if (ok != true) return false;
-    ref.read(analyticsProvider).aiConsentAccept(tool: _t.id);
-    await ref.read(aiConsentProvider.notifier).set(on: true);
-    return true;
-  }
-
   Future<void> _generate() async {
     final t = _t!;
     if (_busy || !_ready) return;
-    if (!await _ensureConsent() || !mounted) return;
+    if (!await ensureAiConsent(context, ref, t.id) || !mounted) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final l = AppLocalizations.of(context);
@@ -211,9 +214,10 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
               maxLines: 3,
               keyboardType: TextInputType.multiline,
               textInputAction: TextInputAction.done,
-              onChanged: (_) => _changed(),
+              // 말이 꼭 있어야 하는 템플릿은 적을 때마다 만들기 단추를 다시 판단한다.
+              onChanged: (_) => t.promptRequired ? setState(_changed) : _changed(),
               decoration: InputDecoration(
-                labelText: l.aiPromptLabel,
+                labelText: t.promptRequired ? l.aiFreeEditPromptLabel : l.aiPromptLabel,
                 hintText: l.aiPromptHint,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(BcRadius.md)),
               ),

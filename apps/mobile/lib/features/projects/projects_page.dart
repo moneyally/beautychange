@@ -16,53 +16,62 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-class ProjectsPage extends ConsumerWidget {
+/// 프로젝트 목록 화면 (제목 줄 포함). 나 → 작업 안에서는 [ProjectsView] 만 쓴다.
+class ProjectsPage extends StatelessWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(AppLocalizations.of(context).projectsTitle)),
+    body: const ProjectsView(),
+  );
+}
+
+/// 프로젝트 격자 (제목 줄 없이).
+class ProjectsView extends ConsumerWidget {
   const new({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context);
     final projects = ref.watch(projectsProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(l.projectsTitle)),
-      body: projects.when(
-        loading: () => const Center(child: CircularProgressIndicator.adaptive()),
-        error: (_, _) => Center(child: Text(l.commonErrorGeneric)),
-        data: (items) => items.isEmpty
-            ? _Empty(
-                onPick: () async {
-                  final path = await pickPhotoFromSystem();
-                  if (path != null && context.mounted) {
-                    await context.push(Routes.editorWith(source: path));
-                  }
-                },
-              )
-            : LayoutBuilder(
-                builder: (context, box) {
-                  // 폰 3칸, 넓으면 칸이 [BcSize.gridThumbMax] 를 넘지 않게 칸 수를 늘린다.
-                  final inner = box.maxWidth - BcSpace.lg * 2;
-                  final columns = gridColumns(
-                    inner,
-                    maxCell: BcSize.gridThumbMax,
-                    min: 3,
-                    gap: BcSpace.sm,
-                  );
-                  final thumb = (inner - BcSpace.sm * (columns - 1)) / columns;
-                  return GridView.builder(
-                    padding: const EdgeInsets.all(BcSpace.lg),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      mainAxisSpacing: BcSpace.sm,
-                      crossAxisSpacing: BcSpace.sm,
-                      // 사진은 정사각형, 그 밑 두 줄은 글자 크기를 따라 늘어난다 (큰 글씨에서 넘치지 않게).
-                      mainAxisExtent: thumb + _labelsHeight(context),
-                    ),
-                    itemCount: items.length,
-                    itemBuilder: (context, i) => _ProjectTile(project: items[i]),
-                  );
-                },
-              ),
-      ),
+    final l = AppLocalizations.of(context);
+    return projects.when(
+      loading: () => const Center(child: CircularProgressIndicator.adaptive()),
+      error: (_, _) => Center(child: Text(l.commonErrorGeneric)),
+      data: (items) => items.isEmpty
+          ? _Empty(
+              onPick: () async {
+                final path = await pickPhotoFromSystem();
+                if (path != null && context.mounted) {
+                  await context.push(Routes.editorWith(source: path));
+                }
+              },
+            )
+          : LayoutBuilder(
+              builder: (context, box) {
+                // 폰 3칸, 넓으면 칸이 [BcSize.gridThumbMax] 를 넘지 않게 칸 수를 늘린다.
+                final inner = box.maxWidth - BcSpace.lg * 2;
+                final columns = gridColumns(
+                  inner,
+                  maxCell: BcSize.gridThumbMax,
+                  min: 3,
+                  gap: BcSpace.sm,
+                );
+                final thumb = (inner - BcSpace.sm * (columns - 1)) / columns;
+                return GridView.builder(
+                  padding: const EdgeInsets.all(BcSpace.lg),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisSpacing: BcSpace.sm,
+                    crossAxisSpacing: BcSpace.sm,
+                    // 사진은 정사각형, 그 밑 두 줄은 글자 크기를 따라 늘어난다 (큰 글씨에서 넘치지 않게).
+                    mainAxisExtent: thumb + _labelsHeight(context),
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (context, i) => _ProjectTile(project: items[i]),
+                );
+              },
+            ),
     );
   }
 }

@@ -685,3 +685,21 @@ templates:
       look: festive holiday studio portrait, rich red and gold
       camera: 85mm lens, waist-up
       wardrobe: a modest red velvet Santa-style dress with white faux-fur trim and long sleeves, a Santa hat
+
+  # ── 목록에 안 보이는 것 (AI 탭에서 씀) ──
+  # 말로 고치기: 사진은 그대로 두고 적은 말만 바꾼다. 무엇을 바꿀지는 사용자가 적으므로 장면 부품은 '지킬 것'만 적는다.
+  # 옷을 바꿔 달라고 적을 수 있어서 만 14세 미만에게는 숨긴다 (minor_hidden).
+  - id: free_edit
+    category: concept
+    label: aiTplFreeEdit
+    desc: aiTplFreeEditDesc
+    inputs: [{slot: me, label: aiTplSlotPhoto}]
+    credits: 1
+    size: match
+    custom_prompt: true
+    prompt_required: true
+    listed: false
+    minor_hidden: true
+    scene:
+      subject: the same photograph as image 1, edited only as the additional request asks
+      look: keep the original framing, background, lighting, colors and grain; change nothing the request does not mention

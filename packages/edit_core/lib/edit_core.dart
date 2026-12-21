@@ -16,6 +16,7 @@ export 'src/gen/face_effects.g.dart';
 export 'src/gen/filters.g.dart';
 export 'src/gen/permissions.g.dart';
 export 'src/gen/tools.g.dart';
+export 'src/geometry/crop.dart';
 export 'src/model/edit_op.dart';
 export 'src/model/edit_stack.dart';
 export 'src/plan/render_plan.dart';

@@ -83,8 +83,23 @@ Future<ui.Image> bakeLut(ui.Image source, LutTable lut, {double amount = 1}) asy
   return frame.image;
 }
 
-/// 같은 레시피를 캔버스에 그린다 (미리보기·저장 공통): 원본 → 필터(섞기) → 색 행렬 → 돌리기·뒤집기.
+/// 같은 레시피를 캔버스에 그린다 (미리보기·저장 공통): 원본 → 필터(섞기) → 색 행렬 → 돌리기·뒤집기 → 자르기.
+///
+/// [size] 는 결과(자른 뒤) 칸. 자르기는 셰이더보다 앞인 여기서 끝낸다 — 톤 셰이더는 이미 잘린 그림만 받는다.
 void paintRecipe(Canvas canvas, Size size, ui.Image base, ui.Image? filtered, LiveRecipe r) {
+  final rot = r.rotatedSize(base.width, base.height);
+  final crop = r.cropFor(rot.w, rot.h);
+  // 자르기 전 전체 그림이 차지할 칸. 잘린 칸이 [size] 를 꽉 채우게 늘리고, 자를 자리만큼 옮긴다.
+  final full = Size(size.width / crop.w, size.height / crop.h);
+  canvas
+    ..save()
+    ..clipRect(Offset.zero & size)
+    ..translate(-crop.x * full.width, -crop.y * full.height);
+  _paintRotated(canvas, full, base, filtered, r);
+  canvas.restore();
+}
+
+void _paintRotated(Canvas canvas, Size size, ui.Image base, ui.Image? filtered, LiveRecipe r) {
   final src = Rect.fromLTWH(0, 0, base.width.toDouble(), base.height.toDouble());
   canvas
     ..save()
@@ -207,11 +222,24 @@ void paintTone(
 
 /// 편집기 미리보기 (네이티브 엔진이 없을 때). 계획이 바뀌면 바로 다시 그린다 — 필터를 바꿀 때만 한 번 굽는다.
 class LivePhoto extends StatefulWidget {
-  const new({super.key, required this.sourcePath, required this.plan, required this.luts});
+  const new({
+    super.key,
+    required this.sourcePath,
+    required this.plan,
+    required this.luts,
+    this.applyCrop = true,
+    this.overlay,
+  });
 
   final String sourcePath;
   final RenderPlan plan;
   final LutCache luts;
+
+  /// false 면 자르기 없이 전체 그림 (자르기 틀을 고르는 동안).
+  final bool applyCrop;
+
+  /// 그림 칸 위에 꼭 맞게 얹는 것 (자르기 틀). 그림이 차지한 칸 크기 그대로 받는다.
+  final WidgetBuilder? overlay;
 
   /// 미리보기 긴 변 상한. 폰 화면 사진 칸(긴 변 ~1300 물리 픽셀)보다 조금 크게 — 필터를 바꿀 때 굽는 시간이 픽셀 수에 비례한다.
   static const previewLongEdge = 1400;
@@ -275,9 +303,8 @@ class _LivePhotoState extends State<LivePhoto> {
       return _toneImages;
     }
     _dropTone();
-    final w = r.swapsSides ? base.height : base.width;
-    final h = r.swapsSides ? base.width : base.height;
-    final made = toneInputsSync(base, filtered, r, w, h);
+    final out = r.outputSize(base.width, base.height);
+    final made = toneInputsSync(base, filtered, r, out.w, out.h);
     _toneImages = made;
     _toneFor = r;
     _toneFiltered = filtered;
@@ -355,19 +382,26 @@ class _LivePhotoState extends State<LivePhoto> {
     if (base == null) {
       return SizedBox.expand(key: ValueKey(_failed ? 'live.failed' : 'live.loading'));
     }
-    final r = LiveRecipe.from(widget.plan);
-    final aspect = r.swapsSides ? base.height / base.width : base.width / base.height;
+    final r = LiveRecipe.from(widget.plan, crop: widget.applyCrop);
+    final out = r.outputSize(base.width, base.height);
+    final aspect = out.w / out.h;
     final filtered = r.filterId == _filteredFor ? _filtered : null;
     final tone = _tone(base, filtered, r);
     final program = _program;
     return Center(
       child: AspectRatio(
         aspectRatio: aspect,
-        child: CustomPaint(
-          key: const ValueKey('editor.live'),
-          painter: tone != null && program != null
-              ? _TonePainter(program, tone.$1, tone.$2, r.tone)
-              : _RecipePainter(base, filtered, r),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(
+              key: const ValueKey('editor.live'),
+              painter: tone != null && program != null
+                  ? _TonePainter(program, tone.$1, tone.$2, r.tone)
+                  : _RecipePainter(base, filtered, r),
+            ),
+            if (widget.overlay case final overlay?) Builder(builder: overlay),
+          ],
         ),
       ),
     );
@@ -395,6 +429,8 @@ class _RecipePainter extends CustomPainter {
       a.flipH == b.flipH &&
       a.flipV == b.flipV &&
       a.tone == b.tone &&
+      a.cropAspect == b.cropAspect &&
+      CropRect.tryParse(a.cropRect) == CropRect.tryParse(b.cropRect) &&
       _listEq(a.matrix, b.matrix);
 
   static bool _listEq(List<double> a, List<double> b) {

@@ -193,7 +193,7 @@ const Tone noTone = (highlights: 0, shadows: 0, vibrance: 0, clarity: 0);
 }
 
 /// 실시간 렌더러가 그릴 수 있는 도구와 값.
-const liveTools = {'adjust.basic', 'filter.lut', 'edit.rotate'};
+const liveTools = {'adjust.basic', 'filter.lut', 'edit.rotate', 'edit.crop'};
 
 bool liveSupportsTool(ToolDef t) => liveTools.contains(t.id);
 
@@ -297,9 +297,12 @@ class LiveRecipe {
     this.flipH = false,
     this.flipV = false,
     this.tone = noTone,
+    this.cropRect,
+    this.cropAspect,
   });
 
-  factory from(RenderPlan plan) {
+  /// [crop] 이 false 면 자르기를 빼고 만든다 (자르기 틀을 고르는 동안 전체 그림을 보여 줄 때).
+  factory from(RenderPlan plan, {bool crop = true}) {
     String? filterId;
     var amount = 0.0;
     var matrix = identityMatrix;
@@ -307,6 +310,8 @@ class LiveRecipe {
     var flipH = false;
     var flipV = false;
     var tone = noTone;
+    Object? cropRect;
+    String? cropAspect;
     for (final s in plan.steps) {
       switch (s.tool.id) {
         case 'adjust.basic':
@@ -328,6 +333,10 @@ class LiveRecipe {
           angle = (((s.params['angle'] as num?) ?? 0).round() % 360 + 360) % 360;
           flipH = s.params['flipH'] == true;
           flipV = s.params['flipV'] == true;
+        case 'edit.crop' when crop:
+          cropRect = s.params['rect'];
+          final a = s.params['aspect'];
+          cropAspect = a is String ? a : null;
       }
     }
     return LiveRecipe(
@@ -338,6 +347,8 @@ class LiveRecipe {
       flipH: flipH,
       flipV: flipV,
       tone: tone,
+      cropRect: cropRect,
+      cropAspect: cropAspect,
     );
   }
 
@@ -355,6 +366,30 @@ class LiveRecipe {
 
   bool get hasTone => tone != noTone;
 
+  /// 자르기 저장 값 그대로 (`{x, y, w, h}` 또는 null). 실제 칸은 [cropFor].
+  final Object? cropRect;
+
+  /// 자르기 비율 선택지 (`free`, `r4_5` …).
+  final String? cropAspect;
+
   /// 90°·270° 면 가로세로가 바뀐다.
   bool get swapsSides => angle == 90 || angle == 270;
+
+  /// 돌린 뒤(자르기 전) 그림 크기.
+  ({int w, int h}) rotatedSize(int baseW, int baseH) =>
+      swapsSides ? (w: baseH, h: baseW) : (w: baseW, h: baseH);
+
+  /// 실제로 자를 칸 (edit_core [resolveCrop] — 엔진과 같은 계산).
+  CropRect cropFor(num width, num height) => resolveCrop(
+    width: width.toDouble(),
+    height: height.toDouble(),
+    rect: cropRect,
+    aspect: cropAspect,
+  );
+
+  /// 결과 그림 크기: 돌리고 자른 뒤.
+  ({int w, int h}) outputSize(int baseW, int baseH) {
+    final r = rotatedSize(baseW, baseH);
+    return cropFor(r.w, r.h).pixelSize(r.w, r.h);
+  }
 }

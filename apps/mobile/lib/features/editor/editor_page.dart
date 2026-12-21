@@ -13,6 +13,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
+import 'package:beautychange/features/editor/crop_frame.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -285,6 +286,27 @@ class _PreviewArea extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final preview = state.preview;
     final project = state.project;
+    final draft = state.draft;
+    if (project != null && draft != null && controller.cropping) {
+      // 자르기: 자르기 전 전체 그림 위에 틀을 얹는다. 길게 눌러 비교는 끄기와 겹치니 쓰지 않는다.
+      final aspect = draft.params['aspect'];
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(BcSpace.lg),
+          child: LivePhoto(
+            sourcePath: project.sourcePath,
+            plan: controller.previewPlan,
+            luts: controller.luts,
+            applyCrop: false,
+            overlay: (_) => CropFrame(
+              rect: draft.params['rect'],
+              aspect: aspect is String ? aspect : null,
+              onChanged: (r) => controller.setParam('rect', r.toJson()),
+            ),
+          ),
+        ),
+      );
+    }
     final Widget image;
     if (preview != null) {
       image = AspectRatio(
@@ -555,6 +577,15 @@ class _ToolPanel extends StatelessWidget {
                 ),
               ),
             ),
+            if (controller.cropping)
+              Align(
+                child: TextButton.icon(
+                  key: const ValueKey('editor.tool.reset'),
+                  onPressed: controller.resetDraft,
+                  icon: const Icon(Icons.restart_alt),
+                  label: Text(l.commonReset),
+                ),
+              ),
             Text(
               toolLabel(l, draft.tool.id),
               textAlign: TextAlign.center,

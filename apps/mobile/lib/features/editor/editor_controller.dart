@@ -153,9 +153,12 @@ bool editorSupports(ToolDef tool) {
       case ParamType.asset:
         if (p.assetKind == 'filter') continue;
         return false;
+      case ParamType.rect:
+        // 자르기 영역은 사진 위 틀(crop_frame.dart)로 고른다. 글자·스티커 자리는 아직 없다.
+        if (tool.stage == RenderStage.crop) continue;
+        return false;
       case ParamType.color:
       case ParamType.strokes:
-      case ParamType.rect:
       case ParamType.text:
       case ParamType.curve:
       case ParamType.hsl8:
@@ -344,9 +347,25 @@ class EditorController extends Notifier<EditorState> {
   void setParam(String name, Object? value) {
     final d = state.draft;
     if (d == null) return;
-    state = state.copyWith(draft: () => d.withParam(name, value));
+    var next = d.withParam(name, value);
+    // 자르기 비율을 바꾸면 그 비율로 가운데에서 가장 크게 다시 잡는다 (옮겨 둔 틀은 버린다).
+    if (d.tool.stage == RenderStage.crop && name == 'aspect') next = next.withParam('rect', null);
+    state = state.copyWith(draft: () => next);
     unawaited(_pushPreview());
   }
+
+  /// 지금 고치는 도구를 처음 값으로 (자르기: 자유 비율·전체 그림).
+  void resetDraft() {
+    final d = state.draft;
+    if (d == null) return;
+    state = state.copyWith(
+      draft: () => ToolDraft(tool: d.tool, params: d.tool.defaults, openedAt: d.openedAt),
+    );
+    unawaited(_pushPreview());
+  }
+
+  /// 자르기 틀을 고르는 중 (미리보기는 자르기 전 전체 그림 + 틀).
+  bool get cropping => state.draft?.tool.stage == RenderStage.crop;
 
   void cancelTool() {
     final d = state.draft;

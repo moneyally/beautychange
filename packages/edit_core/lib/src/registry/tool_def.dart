@@ -1,4 +1,5 @@
 import 'package:edit_core/src/gen/tools.g.dart';
+import 'package:edit_core/src/geometry/crop.dart';
 import 'package:meta/meta.dart';
 
 export 'package:edit_core/src/gen/tools.g.dart' show RenderStage, ToolCategory;
@@ -73,8 +74,10 @@ class ParamDef {
       case ParamType.asset:
       case ParamType.text:
         return value is String ? value : defaultValue;
-      case ParamType.strokes:
       case ParamType.rect:
+        // {x, y, w, h} 0~1 — 그림 안으로·최소 크기·소수 넷째 자리 (geometry/crop.dart).
+        return CropRect.tryParse(value)?.toJson() ?? defaultValue;
+      case ParamType.strokes:
       case ParamType.curve:
       case ParamType.hsl8:
         return value ?? defaultValue;

@@ -30,8 +30,7 @@ class DartExporter {
     if (r.filterId case final id?) {
       filtered = await bakeLut(base, await luts.table(id));
     }
-    final w = r.swapsSides ? base.height : base.width;
-    final h = r.swapsSides ? base.width : base.height;
+    final (:w, :h) = r.outputSize(base.width, base.height);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     final program = r.hasTone ? await liveToneProgram() : null;

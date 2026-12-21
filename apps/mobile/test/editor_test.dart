@@ -7,6 +7,7 @@ import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/test_app.dart';
 
@@ -47,6 +48,22 @@ void main() {
     );
   });
 
+  testWidgets('조절판은 왼쪽 취소 · 오른쪽 완료, 취소하면 아무것도 남지 않는다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+    await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
+    await tester.pumpAndSettle();
+    final cancel = find.byKey(const ValueKey('editor.tool.cancel'));
+    final done = find.byKey(const ValueKey('editor.tool.done'));
+    expect(tester.getCenter(cancel).dx, lessThan(tester.getCenter(done).dx));
+    expect(find.descendant(of: cancel, matching: find.text(en.commonCancel)), findsOneWidget);
+    expect(find.descendant(of: done, matching: find.text(en.commonDone)), findsOneWidget);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(app.container.read(editorControllerProvider(_args)).stack.active, isEmpty);
+    expect((await app.repo.find('p1'))!.stack.active, isEmpty);
+  });
+
   testWidgets('도구를 적용하면 스택에 쌓이고 프로젝트에 자동 저장된다', (tester) async {
     final app = TestApp(projects: [_project()]);
     await app.pump(tester, location: Routes.editorWith(project: 'p1'));
@@ -54,7 +71,7 @@ void main() {
     await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
     await tester.pumpAndSettle();
     expect(find.text(paramLabelOf('texture')), findsOneWidget);
-    await tester.tap(find.byTooltip(en.editorApplyTool));
+    await tester.tap(find.byKey(const ValueKey('editor.tool.done')));
     await tester.pumpAndSettle();
 
     final s = app.container.read(editorControllerProvider(_args));
@@ -69,7 +86,7 @@ void main() {
     await app.pump(tester, location: Routes.editorWith(project: 'p1'));
     await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip(en.editorApplyTool));
+    await tester.tap(find.byKey(const ValueKey('editor.tool.done')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(en.commonSave));
@@ -90,7 +107,7 @@ void main() {
     await app.pump(tester, location: Routes.editorWith(project: 'p1'));
     await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip(en.editorApplyTool));
+    await tester.tap(find.byKey(const ValueKey('editor.tool.done')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(en.commonSave));
     await tester.pumpAndSettle();
@@ -200,7 +217,7 @@ void main() {
     await app.pump(tester, location: Routes.editorWith(project: 'p1'));
     await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip(en.editorApplyTool));
+    await tester.tap(find.byKey(const ValueKey('editor.tool.done')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip(en.editorUndo));

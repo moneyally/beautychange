@@ -1851,10 +1851,6 @@
   "@editorPickPhoto": {
     "description": "에디터에 사진이 없을 때"
   },
-  "editorApplyTool": "적용",
-  "@editorApplyTool": {
-    "description": "도구 슬라이더 시트의 적용 버튼"
-  },
   "paramAmount": "세기",
   "@paramAmount": {
     "description": "도구 값 이름 (tools.yaml params.amount)"

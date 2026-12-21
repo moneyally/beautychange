@@ -437,7 +437,6 @@
   "cameraPermissionButton": "Allow camera",
   "templatesBody": "Pick a look to shoot with or apply to a photo.",
   "editorPickPhoto": "Choose a photo to edit",
-  "editorApplyTool": "Apply",
   "paramAmount": "Amount",
   "paramTexture": "Texture",
   "paramSpots": "Spots",

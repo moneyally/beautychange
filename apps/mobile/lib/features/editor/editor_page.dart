@@ -555,24 +555,29 @@ class _ToolPanel extends StatelessWidget {
                 ),
               ),
             ),
+            Text(
+              toolLabel(l, draft.tool.id),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: BcSpace.sm),
+            // 왼쪽 취소 · 오른쪽 완료 (오너 2026-12-21). 완료 = 이 보정을 확정하고 프로젝트에 바로 저장.
             Row(
               children: [
-                IconButton(
-                  tooltip: l.commonCancel,
-                  onPressed: controller.cancelTool,
-                  icon: const Icon(Icons.close),
-                ),
                 Expanded(
-                  child: Text(
-                    toolLabel(l, draft.tool.id),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
+                  child: OutlinedButton(
+                    key: const ValueKey('editor.tool.cancel'),
+                    onPressed: controller.cancelTool,
+                    child: Text(l.commonCancel),
                   ),
                 ),
-                IconButton(
-                  tooltip: l.editorApplyTool,
-                  onPressed: () => unawaited(controller.applyTool()),
-                  icon: const Icon(Icons.check),
+                const SizedBox(width: BcSpace.md),
+                Expanded(
+                  child: FilledButton(
+                    key: const ValueKey('editor.tool.done'),
+                    onPressed: () => unawaited(controller.applyTool()),
+                    child: Text(l.commonDone),
+                  ),
                 ),
               ],
             ),

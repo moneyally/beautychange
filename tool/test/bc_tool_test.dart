@@ -314,6 +314,41 @@ $base  - id: x
       );
     });
 
+    test('표지는 그 템플릿 id 의 webp 한 곳만 받는다 (다른 템플릿 사진을 잘못 붙이지 않게)', () {
+      const one = '''
+    category: profile
+    label: aiTplA
+    desc: aiTplADesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    scene: {subject: the person in image 1}
+''';
+      final ok = parse('$base  - id: a\n    cover: assets/ai_covers/a.webp\n$one').templates.single;
+      expect(ok.cover, 'assets/ai_covers/a.webp');
+      expect(parse('$base  - id: a\n$one').templates.single.cover, isNull);
+      for (final bad in ['assets/ai_covers/b.webp', 'assets/ai_covers/a.png', '../a.webp']) {
+        expect(
+          () => parse('$base  - id: a\n    cover: $bad\n$one'),
+          throwsA(isA<StateError>().having((e) => e.message, 'm', contains('cover'))),
+          reason: bad,
+        );
+      }
+    });
+
+    test('저장소 표지는 모두 있고, 표지 없는 템플릿은 출시 검사에서 막힌다', () {
+      final dev = Issues();
+      runChecks(s, dev, release: false, generated: allGenerated(s));
+      expect(dev.errors.where((e) => e.contains('.cover') || e.contains('ai_covers')), isEmpty);
+      final missing = [for (final t in spec.templates) if (t.cover == null) t.id];
+      expect(spec.templates.where((t) => t.cover != null), isNotEmpty);
+      final release = Issues();
+      runChecks(s, release, release: true, generated: allGenerated(s));
+      for (final id in missing) {
+        expect(release.errors.any((e) => e.contains('[$id].cover')), isTrue, reason: id);
+      }
+    });
+
     test('서버 목록에는 프롬프트가, 앱 목록에는 프롬프트가 없다', () {
       final files = {for (final f in aiTemplateFiles(spec)) f.path: f.content};
       final json = files['server/crates/bc_api/src/ai/templates.g.json']!;

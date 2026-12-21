@@ -25,6 +25,7 @@ class AiTemplateSpec {
     required this.size,
     required this.customPrompt,
     required this.scene,
+    this.cover,
   });
 
   final String id;
@@ -36,6 +37,9 @@ class AiTemplateSpec {
   final String size;
   final bool customPrompt;
   final Map<String, String> scene;
+
+  /// 표지(예시) 사진. apps/mobile 기준 경로. 없으면 앱이 묶음 색 카드로 그린다.
+  final String? cover;
 
   /// 옷을 바꾸는 템플릿은 만 14세 미만에게 숨긴다 (AI 기능 이용 정책 제2조).
   bool get minorHidden => scene.containsKey('wardrobe');
@@ -109,6 +113,7 @@ class AiTemplatesSpec {
           'size',
           'custom_prompt',
           'scene',
+          'cover',
         })
         ..str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$'));
       if (!seen.add(id)) errors.add('$w: id 가 겹쳐요');
@@ -164,6 +169,7 @@ class AiTemplatesSpec {
           size: f.oneOf('size', aiTemplateSizes),
           customPrompt: f.flag('custom_prompt', fallback: false),
           scene: scene,
+          cover: _cover(w, id, m['cover'], errors),
         ),
       );
     }
@@ -209,6 +215,23 @@ class AiTemplatesSpec {
     return lines.join('\n');
   }
 }
+
+/// 표지 경로 규칙: `assets/ai_covers/<id>.webp` 하나만 (다른 템플릿 사진을 잘못 붙이지 않게).
+String? _cover(String w, String id, Object? v, List<String> errors) {
+  if (v == null) return null;
+  final want = '$aiCoverDir$id.webp';
+  if (v != want) {
+    errors.add('$w.cover: "$want" 이어야 해요');
+    return null;
+  }
+  return want;
+}
+
+/// 표지 사진 폴더 (apps/mobile 기준). pubspec assets 에 이 폴더가 있어야 한다.
+const aiCoverDir = 'assets/ai_covers/';
+
+/// 표지 한 장 상한. 목록에 여러 장이 한꺼번에 뜨므로 작게 둔다.
+const aiCoverMaxBytes = 200000;
 
 const _editCoreGen = 'packages/edit_core/lib/src/gen';
 
@@ -265,6 +288,7 @@ String _dart(AiTemplatesSpec s) {
       ..writeln('    size: AiTemplateSize.${t.size},')
       ..writeln('    customPrompt: ${t.customPrompt},')
       ..writeln('    minorHidden: ${t.minorHidden},')
+      ..writeln('    cover: ${t.cover == null ? 'null' : dartStr(t.cover!)},')
       ..writeln('  ),');
   }
   b.writeln('];');

@@ -36,6 +36,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/luts/
+    - assets/ai_covers/
     - assets/fonts/Pretendard-LICENSE.txt
   # 글꼴의 원본은 ssot/design_tokens.json font (bc_tool check 가 맞춰 본다).
   fonts:

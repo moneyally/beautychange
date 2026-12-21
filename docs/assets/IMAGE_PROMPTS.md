@@ -61,7 +61,11 @@ symbol about 55% of the width, centered, plenty of margin. No letters, no sparkl
 
 ## 2. AI 템플릿 표지 — `tpl_<id>.png` (세로 1024×1536)
 
-카드에 3:4 로 잘라 쓴다 → **사람 얼굴은 가운데 위쪽**, 위아래 여백 조금. 템플릿 결과가 실제로 이렇게 나온다는 '예시'다.
+카드에 2:3 그대로 쓴다 → **사람 얼굴은 가운데 위쪽**, 위아래 여백 조금. 템플릿 결과가 실제로 이렇게 나온다는 '예시'다.
+
+받음(2026-12-21, 앱에 붙음): studio_profile · yearbook_y2k · cinematic_night · cafe_snap · film_couple · photo_booth.
+**남은 것: cherry_blossom · christmas_knit.** 받은 6장과 같은 대화에서 이어 만들면 톤이 맞는다.
+표지를 바꾸면 `ssot/ai_templates.yaml` 그 템플릿의 scene(프롬프트)도 표지 장면에 맞춘다 — 예시와 결과가 달라 보이면 안 된다.
 
 | 파일 | 붙여 넣을 말 |
 |---|---|

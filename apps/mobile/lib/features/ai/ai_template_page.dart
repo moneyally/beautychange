@@ -11,6 +11,7 @@ import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -143,6 +144,15 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.sm, BcSpace.lg, BcSpace.xxl),
         children: [
+          if (t.cover != null) ...[
+            _Sample(template: t),
+            const SizedBox(height: BcSpace.sm),
+            Text(
+              l.aiTplSampleNote,
+              style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
+            ),
+            const SizedBox(height: BcSpace.md),
+          ],
           Text(
             aiTemplateDesc(l, t.id),
             style: theme.textTheme.bodyMedium?.copyWith(color: p.textSecondary),
@@ -335,6 +345,61 @@ class _Slot extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 템플릿 화면 맨 위 예시(표지) 사진 + '예시' 표시. 화면 높이의 40% 를 넘지 않는다 (아래 사진 칸이 첫 화면에 보이게).
+class _Sample extends StatelessWidget {
+  const new({required this.template});
+
+  final AiTemplateDef template;
+
+  /// 화면 높이 중 예시 사진이 차지할 수 있는 몫.
+  static const maxShare = 0.4;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final theme = Theme.of(context);
+    final maxH = MediaQuery.sizeOf(context).height * maxShare;
+    return LayoutBuilder(
+      builder: (_, box) {
+        final h = (box.maxWidth / AiCoverCard.aspect).clamp(0.0, maxH);
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(BcRadius.lg),
+          child: SizedBox(
+            height: h,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                AiCoverImage(template: template),
+                Positioned(
+                  left: BcSpace.sm,
+                  top: BcSpace.sm,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: p.scrim,
+                      borderRadius: BorderRadius.circular(BcRadius.sm),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: BcSpace.sm,
+                        vertical: BcSpace.xxs,
+                      ),
+                      child: Text(
+                        l.aiTplSampleBadge,
+                        style: theme.textTheme.labelSmall?.copyWith(color: p.onCamera),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

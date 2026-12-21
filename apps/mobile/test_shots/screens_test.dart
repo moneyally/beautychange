@@ -35,6 +35,7 @@ final _shots = <(String, String, bool)>[
   ('06_camera', Routes.camera, false),
   ('07_paywall', Routes.paywall, false),
   ('08_ai_template', Routes.aiTemplateWith('film_couple'), false),
+  ('08b_ai_template_one', Routes.aiTemplateWith('studio_profile'), false),
   ('09_ai_job', Routes.aiJobWith('j-run'), false),
   ('10_ai_history', Routes.aiHistory, false),
   ('11_onboarding', Routes.onboarding, true),
@@ -77,11 +78,23 @@ void main() {
         extraPrefs: {'ai.consent.v1': true},
       );
       await app.pump(tester);
-      await tester.binding.setSurfaceSize(const Size(390, 844));
+      // 템플릿 탭은 아래까지 길게 찍는다 (묶음 줄 전부 보이게).
+      final tall = name == '02_templates';
+      await tester.binding.setSurfaceSize(Size(390, tall ? 2000 : 844));
       if (!onboarding) app.router.go(location);
       for (var i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
+      // 표지 사진(에셋)은 진짜 시간에 풀린다. 다 풀린 뒤 한 번 더 그린다.
+      await tester.runAsync(() async {
+        for (final e in find.byType(Image).evaluate()) {
+          final image = (e.widget as Image).image;
+          final asset = image is ResizeImage ? image.imageProvider : image;
+          if (asset is! AssetImage) continue;
+          await precacheImage(image, e).timeout(const Duration(seconds: 10));
+        }
+      });
+      await tester.pump();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
     });
   }

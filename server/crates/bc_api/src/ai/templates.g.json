@@ -38,7 +38,7 @@
       "size": "1024x1536",
       "custom_prompt": true,
       "minor_hidden": false,
-      "prompt": "The person in image 1 standing on a city street at night, looking slightly off camera.\nSetting: a rain-wet downtown street with blurred neon shop signs in the background.\nLighting: mixed teal and warm practical lights, soft rim light on the hair.\nLook: cinematic color grade, gentle film grain, moody but natural skin tones.\nCamera: 50mm lens, waist-up, shallow depth of field with round bokeh.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+      "prompt": "The person in image 1 on a city street at night, glancing back over the shoulder toward the camera.\nSetting: a rain-wet downtown street with blurred neon shop signs and car lights in the background, no readable text.\nLighting: pink, violet and warm yellow neon reflections on the wet road, soft rim light on the hair.\nLook: cinematic night snapshot, gentle film grain, moody but natural skin tones.\nCamera: 50mm lens, chest-up, shallow depth of field with round bokeh.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
     },
     "cafe_snap": {
       "inputs": 1,
@@ -49,7 +49,7 @@
       "size": "1024x1536",
       "custom_prompt": true,
       "minor_hidden": false,
-      "prompt": "A candid snapshot of the person in image 1 sitting at a small table by a window.\nSetting: a bright minimal cafe with light wood, white walls and a latte on the table.\nLighting: soft daylight from the window, gentle shadows.\nLook: airy, slightly faded pastel tones like a lifestyle magazine snap.\nCamera: 35mm lens, half-body, natural candid framing.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+      "prompt": "A candid snapshot of the person in image 1 resting the chin on one hand at a small table by a window.\nSetting: a cozy cafe with a wooden window frame, a quiet street outside and an iced latte in a glass on the table.\nLighting: soft daylight from the window, gentle shadows.\nLook: warm, slightly faded tones like a casual phone snap from a friend.\nCamera: 35mm lens, half-body, natural candid framing.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
     },
     "film_couple": {
       "inputs": 2,
@@ -61,7 +61,7 @@
       "size": "1024x1536",
       "custom_prompt": true,
       "minor_hidden": false,
-      "prompt": "The person in image 1 and the person in image 2 walking side by side and laughing together.\nSetting: a quiet tree-lined street at golden hour.\nLighting: warm low sun from behind, soft natural fill on the faces.\nLook: 35mm color film snapshot, soft grain, warm highlights.\nCamera: 35mm lens, full-body to knees, candid moment.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+      "prompt": "A close selfie-style photo of the person in image 1 and the person in image 2 side by side, laughing together.\nSetting: a park with tall pine trees against an orange sunset sky.\nLighting: warm backlight from the setting sun, glowing rim light on the hair, soft fill on the faces.\nLook: 35mm color film snapshot, soft grain, warm highlights.\nCamera: phone held at arm's length, chest-up, both faces in the upper half.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
     },
     "photo_booth": {
       "inputs": 2,
@@ -73,7 +73,7 @@
       "size": "1024x1536",
       "custom_prompt": false,
       "minor_hidden": false,
-      "prompt": "The person in image 1 and the person in image 2 posing together with playful expressions.\nSetting: a self photo booth with a plain light pink backdrop.\nLighting: bright even booth flash.\nLook: crisp, slightly high-contrast photo booth print.\nCamera: frontal, chest-up, both faces fully visible.\nLayout: a vertical strip of four frames with thin white borders, a different pose in each frame.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+      "prompt": "The person in image 1 and the person in image 2 posing cheek to cheek with playful expressions such as a wink, a pout and peace signs.\nSetting: a self photo booth with a plain light pink backdrop.\nLighting: bright even booth flash.\nLook: crisp, slightly high-contrast photo booth print, a single frame.\nCamera: frontal, chest-up, both faces fully visible.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
     },
     "cherry_blossom": {
       "inputs": 1,

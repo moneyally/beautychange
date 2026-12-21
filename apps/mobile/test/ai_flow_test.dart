@@ -255,6 +255,8 @@ void main() {
       final app = TestApp(aiApi: api, extraPrefs: {galleryPromptedKey: true})
         ..systemPickResult = '/fake/a.jpg';
       await app.pump(tester, location: Routes.aiTemplateWith('studio_profile'));
+      await tester.ensureVisible(find.text(en.aiSlotAddButton).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text(en.aiSlotAddButton).first);
       await tester.pumpAndSettle();
       expect(app.systemPicks, 1);

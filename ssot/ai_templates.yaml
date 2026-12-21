@@ -23,6 +23,8 @@
 #   credits       결과 한 장마다 드는 크레딧 (실패·거절이면 돌려줌)
 #   size          portrait | square | landscape
 #   custom_prompt true 면 '원하는 내용 더 적기' 칸을 연다 (limits.prompt_max_chars)
+#   cover         표지(예시 결과) 사진. 꼭 apps/mobile/assets/ai_covers/<id>.webp (200KB 안, bc_tool check 가 본다)
+#                 표지는 그 템플릿 프롬프트로 나올 결과와 같은 장면이어야 한다 (오너 2026-12-21: 클링처럼 '이렇게 나와요')
 
 defaults:
   model: gpt-image-2.5-sunburst      # 원본 얼굴 유지가 정확한 고치기 모델 (OpenAI 이미지 문서 기본값)
@@ -58,6 +60,7 @@ templates:
     credits: 1
     size: portrait
     custom_prompt: true
+    cover: assets/ai_covers/studio_profile.webp
     scene:
       subject: a chest-up studio portrait of the person in image 1, relaxed natural expression
       place: a seamless warm light-gray paper backdrop
@@ -72,6 +75,7 @@ templates:
     inputs: [{slot: me, label: aiTplSlotMe}]
     credits: 1
     size: portrait
+    cover: assets/ai_covers/yearbook_y2k.webp
     scene:
       subject: a school yearbook portrait of the person in image 1, slight smile, shoulders square to the camera
       place: a plain mottled blue studio backdrop typical of early-2000s school photos
@@ -87,12 +91,13 @@ templates:
     credits: 1
     size: portrait
     custom_prompt: true
+    cover: assets/ai_covers/cinematic_night.webp
     scene:
-      subject: the person in image 1 standing on a city street at night, looking slightly off camera
-      place: a rain-wet downtown street with blurred neon shop signs in the background
-      light: mixed teal and warm practical lights, soft rim light on the hair
-      look: cinematic color grade, gentle film grain, moody but natural skin tones
-      camera: 50mm lens, waist-up, shallow depth of field with round bokeh
+      subject: the person in image 1 on a city street at night, glancing back over the shoulder toward the camera
+      place: a rain-wet downtown street with blurred neon shop signs and car lights in the background, no readable text
+      light: pink, violet and warm yellow neon reflections on the wet road, soft rim light on the hair
+      look: cinematic night snapshot, gentle film grain, moody but natural skin tones
+      camera: 50mm lens, chest-up, shallow depth of field with round bokeh
 
   - id: cafe_snap
     category: mood
@@ -102,11 +107,12 @@ templates:
     credits: 1
     size: portrait
     custom_prompt: true
+    cover: assets/ai_covers/cafe_snap.webp
     scene:
-      subject: a candid snapshot of the person in image 1 sitting at a small table by a window
-      place: a bright minimal cafe with light wood, white walls and a latte on the table
+      subject: a candid snapshot of the person in image 1 resting the chin on one hand at a small table by a window
+      place: a cozy cafe with a wooden window frame, a quiet street outside and an iced latte in a glass on the table
       light: soft daylight from the window, gentle shadows
-      look: airy, slightly faded pastel tones like a lifestyle magazine snap
+      look: warm, slightly faded tones like a casual phone snap from a friend
       camera: 35mm lens, half-body, natural candid framing
 
   - id: film_couple
@@ -119,12 +125,13 @@ templates:
     credits: 2
     size: portrait
     custom_prompt: true
+    cover: assets/ai_covers/film_couple.webp
     scene:
-      subject: the person in image 1 and the person in image 2 walking side by side and laughing together
-      place: a quiet tree-lined street at golden hour
-      light: warm low sun from behind, soft natural fill on the faces
+      subject: a close selfie-style photo of the person in image 1 and the person in image 2 side by side, laughing together
+      place: a park with tall pine trees against an orange sunset sky
+      light: warm backlight from the setting sun, glowing rim light on the hair, soft fill on the faces
       look: 35mm color film snapshot, soft grain, warm highlights
-      camera: 35mm lens, full-body to knees, candid moment
+      camera: phone held at arm's length, chest-up, both faces in the upper half
 
   - id: photo_booth
     category: friends
@@ -135,13 +142,13 @@ templates:
       - {slot: friend, label: aiTplSlotFriend, other_person: true}
     credits: 2
     size: portrait
+    cover: assets/ai_covers/photo_booth.webp
     scene:
-      subject: the person in image 1 and the person in image 2 posing together with playful expressions
+      subject: the person in image 1 and the person in image 2 posing cheek to cheek with playful expressions such as a wink, a pout and peace signs
       place: a self photo booth with a plain light pink backdrop
       light: bright even booth flash
-      look: crisp, slightly high-contrast photo booth print
+      look: crisp, slightly high-contrast photo booth print, a single frame
       camera: frontal, chest-up, both faces fully visible
-      layout: a vertical strip of four frames with thin white borders, a different pose in each frame
 
   - id: cherry_blossom
     category: season

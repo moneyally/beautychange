@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:bc_tool/src/ai_templates.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/gen/legal_gen.dart';
 import 'package:bc_tool/src/gen/output.dart';
@@ -76,6 +77,7 @@ void runChecks(Ssot s, Issues issues, {required bool release, required List<GenF
   _checkPermissions(s, issues);
   _checkContrast(s, issues);
   _checkFont(s, issues);
+  _checkAiCovers(s, issues, release: release);
   _checkGenerated(s, issues, generated);
   _checkFilters(s, issues, release: release);
   _checkLinks(s, issues, release: release);
@@ -381,6 +383,45 @@ void _checkFont(Ssot s, Issues issues) {
   final license = font['license'] as String?;
   if (license != null && !s.repo.exists('apps/mobile/$license')) {
     issues.error(where, '글꼴 사용 허락 파일이 없어요: apps/mobile/$license');
+  }
+}
+
+/// AI 템플릿 표지: 파일이 있고, WebP 이고, 너무 크지 않고, pubspec assets 에 폴더가 있는지.
+/// 표지 없는 템플릿은 개발 중 경고(묶음 색 카드로 보임), 출시 검사에서는 오류.
+void _checkAiCovers(Ssot s, Issues issues, {required bool release}) {
+  final templates = s.aiTemplates.templates;
+  if (templates.isEmpty) return;
+  final used = <String>{};
+  for (final t in templates) {
+    final where = 'ai_templates.yaml[${t.id}].cover';
+    final cover = t.cover;
+    if (cover == null) {
+      (release ? issues.error : issues.warn)(where, '표지 사진이 없어요');
+      continue;
+    }
+    used.add(cover);
+    final path = 'apps/mobile/$cover';
+    if (!s.repo.exists(path)) {
+      issues.error(where, '파일이 없어요: $path');
+      continue;
+    }
+    final bytes = s.repo.readBytes(path);
+    final webp = bytes.length > 12 &&
+        ascii.decode(bytes.sublist(0, 4), allowInvalid: true) == 'RIFF' &&
+        ascii.decode(bytes.sublist(8, 12), allowInvalid: true) == 'WEBP';
+    if (!webp) issues.error(where, 'WebP 파일이어야 해요');
+    if (bytes.length > aiCoverMaxBytes) {
+      issues.error(where, '${bytes.length} 바이트예요 (상한 $aiCoverMaxBytes)');
+    }
+  }
+  final pubspec = s.repo.readOrNull('apps/mobile/pubspec.yaml') ?? '';
+  if (used.isNotEmpty &&
+      !RegExp('^\\s*-\\s*${RegExp.escape(aiCoverDir)}\\s*\$', multiLine: true).hasMatch(pubspec)) {
+    issues.error('apps/mobile/pubspec.yaml', 'assets 에 $aiCoverDir 가 없어요');
+  }
+  for (final f in s.repo.list('apps/mobile/$aiCoverDir')) {
+    final rel = '$aiCoverDir${f.split('/').last}';
+    if (!used.contains(rel)) issues.warn('apps/mobile/$rel', '쓰는 템플릿이 없는 표지예요');
   }
 }
 

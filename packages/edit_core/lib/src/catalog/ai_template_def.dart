@@ -41,6 +41,7 @@ class AiTemplateDef {
     required this.size,
     required this.customPrompt,
     required this.minorHidden,
+    this.cover,
   });
 
   final String id;
@@ -58,6 +59,9 @@ class AiTemplateDef {
 
   /// 옷을 바꾸는 템플릿 → 만 14세 미만에게 숨김.
   final bool minorHidden;
+
+  /// 표지(예시) 사진의 앱 에셋 경로. 없으면 null.
+  final String? cover;
 
   bool get needsOtherConsent => inputs.any((i) => i.otherPerson);
 

@@ -2363,7 +2363,7 @@
   "@aiTplCinematicNight": {
     "description": "AI 템플릿 이름"
   },
-  "aiTplCinematicNightDesc": "비 온 뒤 네온 거리, 영화 같은 색감",
+  "aiTplCinematicNightDesc": "비 갠 밤 네온 거리에서 뒤돌아본 순간",
   "@aiTplCinematicNightDesc": {
     "description": "AI 템플릿 설명"
   },
@@ -2371,7 +2371,7 @@
   "@aiTplCafeSnap": {
     "description": "AI 템플릿 이름"
   },
-  "aiTplCafeSnapDesc": "창가 햇살이 드는 카페에서 찍힌 듯한 사진",
+  "aiTplCafeSnapDesc": "창가 자리에서 친구가 찍어 준 듯한 사진",
   "@aiTplCafeSnapDesc": {
     "description": "AI 템플릿 설명"
   },
@@ -2379,15 +2379,15 @@
   "@aiTplFilmCouple": {
     "description": "AI 템플릿 이름"
   },
-  "aiTplFilmCoupleDesc": "노을 지는 거리에서 필름 카메라로 찍은 커플 사진",
+  "aiTplFilmCoupleDesc": "노을 지는 공원에서 둘이 붙어 찍은 필름 사진",
   "@aiTplFilmCoupleDesc": {
     "description": "AI 템플릿 설명"
   },
-  "aiTplPhotoBooth": "네 컷 사진관",
+  "aiTplPhotoBooth": "분홍 포토부스",
   "@aiTplPhotoBooth": {
     "description": "AI 템플릿 이름"
   },
-  "aiTplPhotoBoothDesc": "친구와 함께 찍는 네 컷 사진 한 장",
+  "aiTplPhotoBoothDesc": "친구와 볼을 맞대고 찍는 사진관 한 장",
   "@aiTplPhotoBoothDesc": {
     "description": "AI 템플릿 설명"
   },
@@ -2414,6 +2414,18 @@
   "aiTemplatesSectionBody": "사진만 넣으면 한 번에 만들어요",
   "@aiTemplatesSectionBody": {
     "description": "AI 묶음 설명"
+  },
+  "aiTplSeeAllButton": "모두 보기",
+  "@aiTplSeeAllButton": {
+    "description": "AI 묶음 줄 오른쪽, 그 묶음만 보기"
+  },
+  "aiTplSampleBadge": "예시",
+  "@aiTplSampleBadge": {
+    "description": "표지 사진 위 작은 표시 (실제 사람 아님)"
+  },
+  "aiTplSampleNote": "예시 사진이에요. 넣은 얼굴은 그대로 두고 이 장면으로 만들어요.",
+  "@aiTplSampleNote": {
+    "description": "템플릿 화면 표지 아래 안내"
   },
   "aiCreditBadge": "{n}크레딧",
   "@aiCreditBadge": {

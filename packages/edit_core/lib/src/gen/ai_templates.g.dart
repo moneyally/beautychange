@@ -32,6 +32,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     size: AiTemplateSize.portrait,
     customPrompt: true,
     minorHidden: false,
+    cover: 'assets/ai_covers/studio_profile.webp',
   ),
   AiTemplateDef(
     id: 'yearbook_y2k',
@@ -43,6 +44,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     size: AiTemplateSize.portrait,
     customPrompt: false,
     minorHidden: false,
+    cover: 'assets/ai_covers/yearbook_y2k.webp',
   ),
   AiTemplateDef(
     id: 'cinematic_night',
@@ -54,6 +56,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     size: AiTemplateSize.portrait,
     customPrompt: true,
     minorHidden: false,
+    cover: 'assets/ai_covers/cinematic_night.webp',
   ),
   AiTemplateDef(
     id: 'cafe_snap',
@@ -65,6 +68,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     size: AiTemplateSize.portrait,
     customPrompt: true,
     minorHidden: false,
+    cover: 'assets/ai_covers/cafe_snap.webp',
   ),
   AiTemplateDef(
     id: 'film_couple',
@@ -79,6 +83,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     size: AiTemplateSize.portrait,
     customPrompt: true,
     minorHidden: false,
+    cover: 'assets/ai_covers/film_couple.webp',
   ),
   AiTemplateDef(
     id: 'photo_booth',
@@ -93,6 +98,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     size: AiTemplateSize.portrait,
     customPrompt: false,
     minorHidden: false,
+    cover: 'assets/ai_covers/photo_booth.webp',
   ),
   AiTemplateDef(
     id: 'cherry_blossom',
@@ -104,6 +110,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     size: AiTemplateSize.portrait,
     customPrompt: true,
     minorHidden: false,
+    cover: null,
   ),
   AiTemplateDef(
     id: 'christmas_knit',
@@ -115,5 +122,6 @@ const builtInAiTemplates = <AiTemplateDef>[
     size: AiTemplateSize.portrait,
     customPrompt: false,
     minorHidden: true,
+    cover: null,
   ),
 ];

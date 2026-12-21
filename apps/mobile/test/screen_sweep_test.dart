@@ -54,25 +54,39 @@ final Map<String, Object> _aiPrefs = {
       '{"job":"j-fail","template":"film_couple","at":0,"paths":[],"status":"failed"}]',
 };
 
-typedef SweepScreen = ({String name, String location, bool onboarding});
+/// live = 네이티브 엔진 없는 빌드(실시간 렌더러만, ADR 0016) 로 연다.
+typedef SweepScreen = ({String name, String location, bool onboarding, bool live});
 
 final List<SweepScreen> screens = [
-  (name: '온보딩', location: Routes.onboarding, onboarding: true),
-  (name: '홈', location: Routes.home, onboarding: false),
-  (name: '템플릿', location: Routes.templates, onboarding: false),
-  (name: '프로젝트', location: Routes.projects, onboarding: false),
-  (name: '내 정보', location: Routes.my, onboarding: false),
-  (name: '설정', location: Routes.settings, onboarding: false),
-  (name: '카메라', location: Routes.camera, onboarding: false),
-  (name: '편집', location: Routes.editorWith(project: 'p1'), onboarding: false),
-  (name: '결제', location: Routes.paywall, onboarding: false),
-  (name: 'AI 한 명', location: Routes.aiTemplateWith('studio_profile'), onboarding: false),
-  (name: 'AI 두 명', location: Routes.aiTemplateWith('film_couple'), onboarding: false),
-  (name: 'AI 없는 템플릿', location: Routes.aiTemplateWith('nope'), onboarding: false),
-  (name: 'AI 만드는 중', location: Routes.aiJobWith('j-run'), onboarding: false),
-  (name: 'AI 실패', location: Routes.aiJobWith('j-fail'), onboarding: false),
-  (name: 'AI 결과', location: Routes.aiResultWith('j-done'), onboarding: false),
-  (name: 'AI 보관함', location: Routes.aiHistory, onboarding: false),
+  (name: '온보딩', location: Routes.onboarding, onboarding: true, live: false),
+  (name: '홈', location: Routes.home, onboarding: false, live: false),
+  (name: '템플릿', location: Routes.templates, onboarding: false, live: false),
+  (name: '프로젝트', location: Routes.projects, onboarding: false, live: false),
+  (name: '내 정보', location: Routes.my, onboarding: false, live: false),
+  (name: '설정', location: Routes.settings, onboarding: false, live: false),
+  (name: '카메라', location: Routes.camera, onboarding: false, live: false),
+  (name: '편집', location: Routes.editorWith(project: 'p1'), onboarding: false, live: false),
+  (name: '결제', location: Routes.paywall, onboarding: false, live: false),
+  (
+    name: 'AI 한 명',
+    location: Routes.aiTemplateWith('studio_profile'),
+    onboarding: false,
+    live: false,
+  ),
+  (name: 'AI 두 명', location: Routes.aiTemplateWith('film_couple'), onboarding: false, live: false),
+  (name: 'AI 없는 템플릿', location: Routes.aiTemplateWith('nope'), onboarding: false, live: false),
+  (name: 'AI 만드는 중', location: Routes.aiJobWith('j-run'), onboarding: false, live: false),
+  (name: 'AI 실패', location: Routes.aiJobWith('j-fail'), onboarding: false, live: false),
+  (name: 'AI 결과', location: Routes.aiResultWith('j-done'), onboarding: false, live: false),
+  (name: 'AI 보관함', location: Routes.aiHistory, onboarding: false, live: false),
+  (name: '홈 (엔진 없음)', location: Routes.home, onboarding: false, live: true),
+  (name: '편집 (엔진 없음)', location: Routes.editorWith(project: 'p1'), onboarding: false, live: true),
+  (
+    name: '편집 조정 (엔진 없음)',
+    location: Routes.editorWith(project: 'p1', category: ToolCategory.adjust),
+    onboarding: false,
+    live: true,
+  ),
 ];
 
 /// 반복 애니메이션이 있는 화면도 끝나게, 정해진 만큼만 흘린다.
@@ -106,6 +120,7 @@ class _Run {
   Future<void> open() async {
     final ai = FakeAiApi(status: screen.location.contains('j-fail') ? 'failed' : 'running');
     app = TestApp(
+      fullEngine: !screen.live,
       settings: AppSettings(onboardingDone: !screen.onboarding, birthYear: 1998),
       projects: [_project()],
       aiApi: ai,

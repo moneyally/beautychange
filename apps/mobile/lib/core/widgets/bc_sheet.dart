@@ -12,6 +12,9 @@ Future<bool?> showBcSheet(
   String? title,
   String? secondary,
   bool destructive = false,
+
+  /// 시트를 닫지 않는 덧 버튼 (저장 뒤 '공유' 등). 아이콘과 같이 주 버튼 위에 놓는다.
+  ({String label, IconData icon, VoidCallback onTap})? extra,
 }) => showModalBottomSheet<bool>(
   context: context,
   useSafeArea: true,
@@ -31,6 +34,14 @@ Future<bool?> showBcSheet(
             ],
             if (body != null) Text(body, style: theme.textTheme.bodyMedium),
             const SizedBox(height: BcSpace.xxl),
+            if (extra != null) ...[
+              OutlinedButton.icon(
+                onPressed: extra.onTap,
+                icon: Icon(extra.icon),
+                label: Text(extra.label),
+              ),
+              const SizedBox(height: BcSpace.sm),
+            ],
             FilledButton(
               style: destructive
                   ? FilledButton.styleFrom(backgroundColor: theme.colorScheme.error)

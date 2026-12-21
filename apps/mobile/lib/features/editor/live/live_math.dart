@@ -1,0 +1,279 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:edit_core/edit_core.dart';
+
+/// 실시간 렌더러가 그리는 값 계산 (ADR 0016). 픽셀 바깥 계산만 — 화면·파일 일은 live_photo / dart_exporter.
+
+/// 3D LUT 표 (sRGB 0~1). data[((b·size+g)·size+r)·3 + 채널].
+/// 사면체 보간은 tool/lib/src/lut/lut3d.dart `Lut3D.sample`·`shaders/filter.frag` 와 같은 식 (시험이 값으로 대조).
+class LutTable {
+  new(this.size, this.data) : assert(data.length == size * size * size * 3, 'data length');
+
+  factory identity(int size) {
+    final data = Float32List(size * size * size * 3);
+    final n = size - 1;
+    for (var b = 0; b < size; b++) {
+      for (var g = 0; g < size; g++) {
+        for (var r = 0; r < size; r++) {
+          final i = ((b * size + g) * size + r) * 3;
+          data[i] = r / n;
+          data[i + 1] = g / n;
+          data[i + 2] = b / n;
+        }
+      }
+    }
+    return LutTable(size, data);
+  }
+
+  /// 앱 LUT PNG 를 풀어 낸 RGB(또는 RGBA) 픽셀 (가로 size², 세로 size, 채널 0~[maxValue]).
+  factory fromStrip(int size, List<int> pixels, {required int channels, required int maxValue}) {
+    final data = Float32List(size * size * size * 3);
+    final w = size * size;
+    for (var b = 0; b < size; b++) {
+      for (var g = 0; g < size; g++) {
+        for (var r = 0; r < size; r++) {
+          final p = (g * w + r + b * size) * channels;
+          final i = ((b * size + g) * size + r) * 3;
+          data[i] = pixels[p] / maxValue;
+          data[i + 1] = pixels[p + 1] / maxValue;
+          data[i + 2] = pixels[p + 2] / maxValue;
+        }
+      }
+    }
+    return LutTable(size, data);
+  }
+
+  final int size;
+  final Float32List data;
+
+  /// 사면체 보간. [out] 에 r·g·b (0~1) 를 쓴다.
+  void sampleInto(double r, double g, double b, Float32List out) {
+    final n = size - 1;
+    final fr = r.clamp(0.0, 1.0) * n;
+    final fg = g.clamp(0.0, 1.0) * n;
+    final fb = b.clamp(0.0, 1.0) * n;
+    final r0 = fr.floor().clamp(0, n - 1);
+    final g0 = fg.floor().clamp(0, n - 1);
+    final b0 = fb.floor().clamp(0, n - 1);
+    final dr = fr - r0;
+    final dg = fg - g0;
+    final db = fb - b0;
+    int at(int rr, int gg, int bb) => ((bb * size + gg) * size + rr) * 3;
+    final c000 = at(r0, g0, b0);
+    final c111 = at(r0 + 1, g0 + 1, b0 + 1);
+    late final int c1;
+    late final int c2;
+    late final double w0;
+    late final double w1;
+    late final double w2;
+    late final double w3;
+    if (dr >= dg) {
+      if (dg >= db) {
+        (c1, c2) = (at(r0 + 1, g0, b0), at(r0 + 1, g0 + 1, b0));
+        (w0, w1, w2, w3) = (1 - dr, dr - dg, dg - db, db);
+      } else if (dr >= db) {
+        (c1, c2) = (at(r0 + 1, g0, b0), at(r0 + 1, g0, b0 + 1));
+        (w0, w1, w2, w3) = (1 - dr, dr - db, db - dg, dg);
+      } else {
+        (c1, c2) = (at(r0, g0, b0 + 1), at(r0 + 1, g0, b0 + 1));
+        (w0, w1, w2, w3) = (1 - db, db - dr, dr - dg, dg);
+      }
+    } else if (db > dg) {
+      (c1, c2) = (at(r0, g0, b0 + 1), at(r0, g0 + 1, b0 + 1));
+      (w0, w1, w2, w3) = (1 - db, db - dg, dg - dr, dr);
+    } else if (db > dr) {
+      (c1, c2) = (at(r0, g0 + 1, b0), at(r0, g0 + 1, b0 + 1));
+      (w0, w1, w2, w3) = (1 - dg, dg - db, db - dr, dr);
+    } else {
+      (c1, c2) = (at(r0, g0 + 1, b0), at(r0 + 1, g0 + 1, b0));
+      (w0, w1, w2, w3) = (1 - dg, dg - dr, dr - db, db);
+    }
+    for (var k = 0; k < 3; k++) {
+      out[k] = data[c000 + k] * w0 + data[c1 + k] * w1 + data[c2 + k] * w2 + data[c111 + k] * w3;
+    }
+  }
+}
+
+/// RGBA 8비트 픽셀에 LUT 를 [amount](0~1) 만큼 씌운다 (원본과 sRGB 에서 섞음 — filter.frag '강도 섞기'와 같음).
+/// Isolate 에서 돌리도록 최상위 함수로 둔다.
+Uint8List applyLutRgba(Uint8List rgba, LutTable lut, double amount) {
+  final out = Uint8List(rgba.length);
+  final s = Float32List(3);
+  final a = amount.clamp(0.0, 1.0);
+  for (var i = 0; i < rgba.length; i += 4) {
+    final r = rgba[i] / 255;
+    final g = rgba[i + 1] / 255;
+    final b = rgba[i + 2] / 255;
+    lut.sampleInto(r, g, b, s);
+    out[i] = ((r + (s[0] - r) * a) * 255).round().clamp(0, 255);
+    out[i + 1] = ((g + (s[1] - g) * a) * 255).round().clamp(0, 255);
+    out[i + 2] = ((b + (s[2] - b) * a) * 255).round().clamp(0, 255);
+    out[i + 3] = rgba[i + 3];
+  }
+  return out;
+}
+
+/// adjust.basic 값 중 실시간 렌더러가 그리는 것. 나머지(하이라이트·그림자·선명도·생동감)는 픽셀별 곡선이라
+/// 네이티브 엔진이 붙을 때까지 숨긴다 (ADR 0016).
+const liveAdjustParams = {
+  'brightness',
+  'exposure',
+  'contrast',
+  'saturation',
+  'temperature',
+  'tint',
+  'fade',
+};
+
+/// 실시간 렌더러가 그릴 수 있는 도구와 값.
+const liveTools = {'adjust.basic', 'filter.lut', 'edit.rotate'};
+
+bool liveSupportsTool(ToolDef t) => liveTools.contains(t.id);
+
+bool liveSupportsParam(ToolDef t, String param) =>
+    t.id != 'adjust.basic' || liveAdjustParams.contains(param);
+
+/// 5×4 색 행렬 (Flutter ColorFilter.matrix 형식, 더하는 값은 0~255).
+typedef ColorMatrix = List<double>;
+
+const ColorMatrix identityMatrix = [
+  1, 0, 0, 0, 0, //
+  0, 1, 0, 0, 0, //
+  0, 0, 1, 0, 0, //
+  0, 0, 0, 1, 0, //
+];
+
+/// a 다음 b (b·a).
+ColorMatrix composeMatrix(ColorMatrix a, ColorMatrix b) {
+  final out = List<double>.filled(20, 0);
+  for (var r = 0; r < 4; r++) {
+    for (var c = 0; c < 5; c++) {
+      var v = c == 4 ? b[r * 5 + 4] : 0.0;
+      for (var k = 0; k < 4; k++) {
+        v += b[r * 5 + k] * (c == 4 ? a[k * 5 + 4] : a[k * 5 + c]);
+      }
+      out[r * 5 + c] = v;
+    }
+  }
+  return out;
+}
+
+ColorMatrix _scale(double k, [double offset = 0]) => [
+  k, 0, 0, 0, offset, //
+  0, k, 0, 0, offset, //
+  0, 0, k, 0, offset, //
+  0, 0, 0, 1, 0, //
+];
+
+/// adjust.basic 값(-50~50, fade 0~100) → 색 행렬. 순서: 노출 → 대비 → 밝기 → 채도 → 색온도·색조 → 흐리게.
+ColorMatrix adjustMatrix(Map<String, Object?> params) {
+  double v(String k) => ((params[k] as num?) ?? 0).toDouble();
+  var m = identityMatrix;
+  final exposure = v('exposure');
+  if (exposure != 0) m = composeMatrix(m, _scale(math.pow(2, exposure / 50).toDouble()));
+  final contrast = v('contrast');
+  if (contrast != 0) {
+    final k = 1 + contrast / 50 * 0.6;
+    m = composeMatrix(m, _scale(k, 127.5 * (1 - k)));
+  }
+  final brightness = v('brightness');
+  if (brightness != 0) m = composeMatrix(m, _scale(1, brightness / 50 * 0.25 * 255));
+  final saturation = v('saturation');
+  if (saturation != 0) {
+    final s = 1 + saturation / 50;
+    const lr = 0.2126;
+    const lg = 0.7152;
+    const lb = 0.0722;
+    m = composeMatrix(m, [
+      lr * (1 - s) + s, lg * (1 - s), lb * (1 - s), 0, 0, //
+      lr * (1 - s), lg * (1 - s) + s, lb * (1 - s), 0, 0, //
+      lr * (1 - s), lg * (1 - s), lb * (1 - s) + s, 0, 0, //
+      0, 0, 0, 1, 0, //
+    ]);
+  }
+  final temperature = v('temperature');
+  final tint = v('tint');
+  if (temperature != 0 || tint != 0) {
+    final t = temperature / 50 * 20;
+    final g = -tint / 50 * 15;
+    m = composeMatrix(m, [
+      1, 0, 0, 0, t, //
+      0, 1, 0, 0, g, //
+      0, 0, 1, 0, -t, //
+      0, 0, 0, 1, 0, //
+    ]);
+  }
+  final fade = v('fade');
+  if (fade > 0) {
+    final f = fade / 100 * 0.25;
+    m = composeMatrix(m, _scale(1 - f, f * 255));
+  }
+  return m;
+}
+
+/// 색 행렬을 픽셀 하나(0~255)에 적용 — 시험·내보내기 대조용.
+List<int> applyMatrix(ColorMatrix m, int r, int g, int b) => [
+  for (var row = 0; row < 3; row++)
+    (m[row * 5] * r + m[row * 5 + 1] * g + m[row * 5 + 2] * b + m[row * 5 + 4]).round().clamp(
+      0,
+      255,
+    ),
+];
+
+/// 계획에서 실시간 렌더러가 쓰는 값만 뽑은 것. 같은 계획이면 미리보기와 저장이 같은 그림이 된다.
+class LiveRecipe {
+  const new({
+    this.filterId,
+    this.filterAmount = 0,
+    this.matrix = identityMatrix,
+    this.angle = 0,
+    this.flipH = false,
+    this.flipV = false,
+  });
+
+  factory from(RenderPlan plan) {
+    String? filterId;
+    var amount = 0.0;
+    var matrix = identityMatrix;
+    var angle = 0;
+    var flipH = false;
+    var flipV = false;
+    for (final s in plan.steps) {
+      switch (s.tool.id) {
+        case 'adjust.basic':
+          matrix = composeMatrix(matrix, adjustMatrix(s.params));
+        case 'filter.lut':
+          final f = s.params['filter'];
+          if (f is String && f.isNotEmpty) {
+            filterId = f;
+            amount = (((s.params['amount'] as num?) ?? 0) / 100).clamp(0.0, 1.0);
+          }
+        case 'edit.rotate':
+          angle = (((s.params['angle'] as num?) ?? 0).round() % 360 + 360) % 360;
+          flipH = s.params['flipH'] == true;
+          flipV = s.params['flipV'] == true;
+      }
+    }
+    return LiveRecipe(
+      filterId: filterId,
+      filterAmount: amount,
+      matrix: matrix,
+      angle: angle,
+      flipH: flipH,
+      flipV: flipV,
+    );
+  }
+
+  final String? filterId;
+  final double filterAmount;
+  final ColorMatrix matrix;
+
+  /// 0~359 (시계 방향).
+  final int angle;
+  final bool flipH;
+  final bool flipV;
+
+  /// 90°·270° 면 가로세로가 바뀐다.
+  bool get swapsSides => angle == 90 || angle == 270;
+}

@@ -10,9 +10,11 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -162,13 +164,29 @@ class EditorPage extends ConsumerWidget {
         if (permission != PermissionState.permanentlyDenied) {
           messenger.showSnackBar(SnackBar(content: Text(l.permPhotosAddDeniedBody)));
         }
-      case SaveDone():
+      case SaveDone(:final result):
         unawaited(HapticFeedback.mediumImpact());
+        final sharer = ref.read(sharerProvider);
         final next = await showBcSheet(
           context,
           title: l.exportDoneTitle,
           primary: l.exportContinue,
           secondary: l.exportNewPhoto,
+          // 저장 다음 단계 = 공유 (설계서 7장). 시트는 그대로 두고 시스템 공유 창을 연다.
+          extra: (
+            label: l.aiShareButton,
+            icon: Icons.ios_share,
+            onTap: () => unawaited(
+              sharer
+                  .share(result.path, mime: 'image/jpeg')
+                  .then(
+                    (_) {},
+                    onError: (Object _) {
+                      messenger.showSnackBar(SnackBar(content: Text(l.commonErrorGeneric)));
+                    },
+                  ),
+            ),
+          ),
         );
         c.resetSaveStatus();
         if (next == false && context.mounted) {
@@ -273,6 +291,13 @@ class _PreviewArea extends StatelessWidget {
         aspectRatio: preview.height == 0 ? 1 : preview.width / preview.height,
         child: Texture(textureId: preview.textureId),
       );
+    } else if (project != null && controller.liveOnly) {
+      // 네이티브 엔진이 없으면 Flutter 안에서 같은 계획을 바로 그린다 (ADR 0016). 비교 중이면 원본.
+      image = LivePhoto(
+        sourcePath: project.sourcePath,
+        plan: state.comparing ? controller.originalPlan : controller.previewPlan,
+        luts: controller.luts,
+      );
     } else if (project != null) {
       image = Image.file(
         File(project.sourcePath),
@@ -350,7 +375,7 @@ class _Notices extends ConsumerWidget {
     final policy = ref.watch(policyContextProvider);
     final draft = state.draft;
     final text = switch (()) {
-      _ when !state.engineAvailable => l.errorEngineUnavailable,
+      _ when !state.engineAvailable && !controller.liveOnly => l.errorEngineUnavailable,
       _ when controller.hasLockedPro => l.editorProPreview,
       _ when policy.isUnder14 && draft?.tool.category == ToolCategory.reshape => l.editorMinorCap,
       _ when draft == null && state.stack.active.isEmpty => l.onboardingFirstEditHint,
@@ -524,7 +549,7 @@ class _ToolPanel extends StatelessWidget {
               child: SingleChildScrollView(
                 child: Column(
                   children: [
-                    for (final p in draft.tool.params)
+                    for (final p in controller.paramsOf(draft.tool))
                       _ParamControl(param: p, draft: draft, c: controller),
                   ],
                 ),

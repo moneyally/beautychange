@@ -4,6 +4,8 @@ import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/analytics/minor_gate.dart';
 import 'package:beautychange/core/config/remote_config.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,7 +19,20 @@ final permissionGatewayProvider = Provider<PermissionGateway>((ref) => PigeonPer
 
 final cameraEngineProvider = Provider<CameraEngine>((ref) => PigeonCameraEngine());
 
-final renderEngineProvider = Provider<RenderEngine>((ref) => PigeonRenderEngine());
+/// 필터 LUT 표 (실시간 렌더러가 미리보기·저장에서 같이 쓴다).
+final lutCacheProvider = Provider<LutCache>((ref) => LutCache());
+
+/// 네이티브 엔진 먼저, 저장이 안 되면 Flutter 저장기 (ADR 0016).
+final renderEngineProvider = Provider<RenderEngine>(
+  (ref) => LiveFallbackRenderEngine(
+    PigeonRenderEngine(),
+    DartExporter(luts: ref.watch(lutCacheProvider)),
+  ),
+);
+
+/// 이 빌드에 네이티브 사진 엔진(bc_engine, ADR 0007)이 붙었는지. 붙기 전(false)에는 실시간 렌더러가
+/// 그리는 도구·값만 홈·편집기에 보인다 (ADR 0016 — 눌러도 안 바뀌는 버튼 금지). 엔진이 붙으면 true 로.
+final fullEngineProvider = Provider<bool>((ref) => false);
 
 final mediaLibraryProvider = Provider<MediaLibrary>((ref) => PigeonMediaLibrary());
 

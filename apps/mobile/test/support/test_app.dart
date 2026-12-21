@@ -116,6 +116,7 @@ class TestApp {
     FakePermissionGateway? permissions,
     FakeCameraEngine? camera,
     FakeRenderEngine? render,
+    this.fullEngine = true,
     FakeMediaLibrary? media,
     FakePhotoGallery? gallery,
     FakeBilling? billing,
@@ -132,7 +133,7 @@ class TestApp {
              },
            ),
        camera = camera ?? FakeCameraEngine(),
-       render = render ?? FakeRenderEngine(),
+       render = render ?? FakeRenderEngine(unsupported: !fullEngine),
        media = media ?? FakeMediaLibrary(),
        gallery = gallery ?? FakePhotoGallery(),
        billing = billing ?? FakeBilling(),
@@ -147,6 +148,9 @@ class TestApp {
   final FakePermissionGateway permissions;
   final FakeCameraEngine camera;
   final FakeRenderEngine render;
+
+  /// false = 네이티브 엔진 없는 빌드 (ADR 0016).
+  final bool fullEngine;
   final FakeMediaLibrary media;
   final FakePhotoGallery gallery;
   final FakeSharer sharer;
@@ -176,6 +180,8 @@ class TestApp {
         permissionGatewayProvider.overrideWithValue(permissions),
         cameraEngineProvider.overrideWithValue(camera),
         renderEngineProvider.overrideWithValue(render),
+        // 가짜 엔진은 모든 도구를 그린다 = 네이티브 엔진이 붙은 빌드처럼. 실시간 렌더러만 있는 빌드는 fullEngine: false.
+        fullEngineProvider.overrideWithValue(fullEngine),
         mediaLibraryProvider.overrideWithValue(media),
         photoGalleryProvider.overrideWithValue(gallery),
         sharerProvider.overrideWithValue(sharer),

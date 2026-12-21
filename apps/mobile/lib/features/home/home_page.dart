@@ -12,6 +12,7 @@ import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -54,9 +55,10 @@ class HomePage extends ConsumerWidget {
 
   /// 홈에 보일 도구 묶음: 편집기에서 실제로 열 수 있는 도구가 하나라도 있는 묶음만
   /// (눌러도 빈 묶음이 열리는 칸을 만들지 않는다).
-  static List<ToolCategory> shownCategories(ToolRegistry registry) => [
+  /// [full] = 네이티브 엔진이 붙은 빌드. 아니면 실시간 렌더러가 그리는 도구가 있는 묶음만 (ADR 0016).
+  static List<ToolCategory> shownCategories(ToolRegistry registry, {required bool full}) => [
     for (final c in ToolCategory.values)
-      if (registry.byCategory(c).any(editorSupports)) c,
+      if (registry.byCategory(c).any((t) => editorSupports(t) && (full || liveSupportsTool(t)))) c,
   ];
 
   @override
@@ -100,13 +102,36 @@ class HomePage extends ConsumerWidget {
                 crossAxisCount: 4,
                 childAspectRatio: 1 / _ToolCell.heightFactor(context),
                 children: [
-                  for (final c in shownCategories(ref.watch(toolRegistryProvider)))
+                  for (final c in shownCategories(
+                    ref.watch(toolRegistryProvider),
+                    full: ref.watch(fullEngineProvider),
+                  ))
                     _ToolCell(
                       key: ValueKey('home.tool.${c.name}'),
                       icon: toolIcon(c),
                       label: toolCategoryLabel(l, c),
                       onTap: () => _edit(context, ref, category: c),
                     ),
+                  // 도구 칸 뒤에 바로 가는 칸: 카메라 · AI 템플릿(서버 있을 때) · 프로젝트.
+                  _ToolCell(
+                    key: const ValueKey('home.go.camera'),
+                    icon: Icons.photo_camera_outlined,
+                    label: l.tabCamera,
+                    onTap: () => context.push(Routes.camera),
+                  ),
+                  if (ai)
+                    _ToolCell(
+                      key: const ValueKey('home.go.ai'),
+                      icon: Icons.auto_awesome_outlined,
+                      label: l.aiTemplatesSectionTitle,
+                      onTap: () => context.go(Routes.templates),
+                    ),
+                  _ToolCell(
+                    key: const ValueKey('home.go.projects'),
+                    icon: Icons.collections_outlined,
+                    label: l.tabProjects,
+                    onTap: () => context.go(Routes.projects),
+                  ),
                 ],
               ),
             ),

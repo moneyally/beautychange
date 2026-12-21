@@ -18,7 +18,7 @@ import 'support/test_app.dart';
 
 /// 메이투 배치 손질 (오너 2026-12-21): 홈 도구 칸·큰 버튼·배너, 글자 탭, 결제 위 사진, 처음 화면 번짐.
 void main() {
-  final shown = HomePage.shownCategories(ToolRegistry.builtIn);
+  final shown = HomePage.shownCategories(ToolRegistry.builtIn, full: true);
 
   test('홈에는 편집기에서 실제로 열 수 있는 도구 묶음만 칸으로 보인다', () {
     expect(shown, isNotEmpty);

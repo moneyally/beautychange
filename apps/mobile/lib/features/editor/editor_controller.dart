@@ -7,6 +7,8 @@ import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:edit_core/edit_core.dart';
@@ -262,6 +264,17 @@ class EditorController extends Notifier<EditorState> {
     sourceId: state.project?.id,
   );
 
+  /// 아무것도 안 한 계획 (길게 눌러 원본 비교).
+  RenderPlan get originalPlan => RenderPlan.build(
+    EditStack.empty,
+    registry: _registry,
+    policy: _policy,
+    sourceId: state.project?.id,
+  );
+
+  /// 실시간 렌더러가 쓰는 LUT 표 기억 (미리보기·저장 공통).
+  LutCache get luts => ref.read(lutCacheProvider);
+
   RenderPlan get committedPlan => RenderPlan.build(
     state.stack,
     registry: _registry,
@@ -285,11 +298,24 @@ class EditorController extends Notifier<EditorState> {
   List<ToolDef> toolsIn(ToolCategory category) {
     final gate = ref.read(paywallGateProvider);
     final e = ref.read(entitlementsProvider);
+    final live = liveOnly;
     return [
       for (final t in _registry.byCategory(category))
-        if (editorSupports(t) && gate.toolAccess(t, e, policy: _policy) is! ToolHidden) t,
+        if (editorSupports(t) &&
+            (!live || liveSupportsTool(t)) &&
+            gate.toolAccess(t, e, policy: _policy) is! ToolHidden)
+          t,
     ];
   }
+
+  /// 네이티브 엔진이 없는 빌드: 실시간 렌더러(ADR 0016)가 그리는 도구·값만.
+  bool get liveOnly => !ref.read(fullEngineProvider);
+
+  /// 조절판에 보일 값. 실시간 렌더러만 있으면 그리는 값만 (하이라이트·그림자 등은 엔진이 붙을 때).
+  List<ParamDef> paramsOf(ToolDef tool) => [
+    for (final p in tool.params)
+      if (!liveOnly || liveSupportsParam(tool, p.name)) p,
+  ];
 
   List<ToolCategory> get categories => [
     for (final c in ToolCategory.values)

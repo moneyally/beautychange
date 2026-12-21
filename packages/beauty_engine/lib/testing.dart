@@ -124,12 +124,19 @@ class FakeCameraEngine implements CameraEngine {
 }
 
 class FakeRenderEngine implements RenderEngine {
+  new({this.unsupported = false});
+
+  /// true 면 네이티브 엔진이 없는 기기처럼 미리보기·저장이 `unsupported` (ADR 0016 실시간 렌더러 시험).
+  final bool unsupported;
+
   final List<RenderPlan> previews = [];
   final List<ExportRequest> exports = [];
 
   @override
-  Future<RenderPreview> openPreview(String sourcePath, {int maxLongEdge = 2048}) async =>
-      const RenderPreview(textureId: 2, width: 1080, height: 1440);
+  Future<RenderPreview> openPreview(String sourcePath, {int maxLongEdge = 2048}) async {
+    if (unsupported) throw const EngineException(EngineErrorCode.unsupported);
+    return const RenderPreview(textureId: 2, width: 1080, height: 1440);
+  }
 
   @override
   Future<void> updatePreview(int textureId, RenderPlan plan) async => previews.add(plan);
@@ -140,6 +147,7 @@ class FakeRenderEngine implements RenderEngine {
   @override
   Future<ExportResult> export(ExportRequest request) async {
     exports.add(request);
+    if (unsupported) throw const EngineException(EngineErrorCode.unsupported);
     return ExportResult(
       path: request.outPath,
       width: 1080,

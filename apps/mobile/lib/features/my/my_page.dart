@@ -38,13 +38,16 @@ class MyPage extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.workspace_premium_outlined),
             title: Text(e.isPro ? l.subscriptionManage : l.mySubscription),
-            onTap: () {
-              if (e.isPro && !e.lifetime) {
-                unawaited(ref.read(billingServiceProvider).manageSubscriptions());
-              } else if (!e.isPro) {
-                unawaited(context.push(Routes.paywallFor(EvTrigger.settings)));
-              }
-            },
+            // 평생 이용권은 관리할 구독이 없다 → 누를 수 없게 (빈 탭 금지, 설계서 9장).
+            onTap: e.lifetime
+                ? null
+                : () {
+                    if (e.isPro) {
+                      unawaited(ref.read(billingServiceProvider).manageSubscriptions());
+                    } else {
+                      unawaited(context.push(Routes.paywallFor(EvTrigger.settings)));
+                    }
+                  },
           ),
           // 산 게 있을 때만. 해지·환불은 스토어가 하지만 찾아가는 길은 앱이 바로 열어 준다.
           if (e.isPro)

@@ -7,6 +7,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/bc_pressable.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -173,7 +174,10 @@ class HomePage extends ConsumerWidget {
                           for (final t in templates)
                             if (t.category == c) t,
                         ],
-                        onSeeAll: () => context.go(Routes.templates),
+                        onSeeAll: () {
+                          ref.read(aiTemplatesCategoryProvider.notifier).set(c);
+                          context.go(Routes.templates);
+                        },
                       ),
                   ],
                 ),
@@ -222,23 +226,28 @@ class _ProPill extends StatelessWidget {
       excludeSemantics: true,
       child: Tooltip(
         message: l.homeProTooltip,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const StadiumBorder(),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: BcSize.touchTarget),
-            child: Center(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(BcRadius.pill),
-                  gradient: LinearGradient(colors: [p.accent, p.accentText]),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg, vertical: BcSpace.xs),
-                  child: Text(
-                    'PRO',
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(color: p.onAccent, fontWeight: FontWeight.w700),
+        child: BcPressable(
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const StadiumBorder(),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: BcSize.touchTarget),
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(BcRadius.pill),
+                    gradient: LinearGradient(colors: [p.accent, p.accentText]),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: BcSpace.lg,
+                      vertical: BcSpace.xs,
+                    ),
+                    child: Text(
+                      'PRO',
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(color: p.onAccent, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ),
@@ -267,26 +276,28 @@ class _ToolCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = BcTheme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(BcRadius.md),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxs, vertical: BcSpace.xs),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: BcSize.homeToolIcon, color: p.textPrimary),
-            const SizedBox(height: BcSpace.xs),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelMedium,
+    return BcPressable(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(BcRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxs, vertical: BcSpace.xs),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: BcSize.homeToolIcon, color: p.textPrimary),
+              const SizedBox(height: BcSpace.xs),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -338,24 +349,26 @@ class _EntryBar extends SliverPersistentHeaderDelegate {
       required Color fg,
       required VoidCallback onTap,
     }) => Expanded(
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(BcRadius.xl),
-        child: InkWell(
-          onTap: onTap,
+      child: BcPressable(
+        child: Material(
+          color: bg,
           borderRadius: BorderRadius.circular(BcRadius.xl),
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, color: fg),
-                    const SizedBox(width: BcSpace.sm),
-                    Text(label, style: style?.copyWith(color: fg)),
-                  ],
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(BcRadius.xl),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, color: fg),
+                      const SizedBox(width: BcSpace.sm),
+                      Text(label, style: style?.copyWith(color: fg)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -409,87 +422,89 @@ class _Banner extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final dpr = MediaQuery.devicePixelRatioOf(context);
-        return Material(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(BcRadius.xl),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            // 높이는 글자가 정한다 (최소는 배너 비율). 글자를 키워도 잘리지 않는다.
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: box.maxWidth / aspect),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Image.asset(
-                      HomePage.bannerAsset,
-                      key: const ValueKey('home.banner'),
-                      fit: BoxFit.cover,
-                      alignment: const Alignment(0.6, -0.4),
-                      cacheWidth: (box.maxWidth * dpr).round(),
-                      excludeFromSemantics: true,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        return BcPressable(
+          child: Material(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(BcRadius.xl),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              // 높이는 글자가 정한다 (최소는 배너 비율). 글자를 키워도 잘리지 않는다.
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxWidth / aspect),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Image.asset(
+                        HomePage.bannerAsset,
+                        key: const ValueKey('home.banner'),
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0.6, -0.4),
+                        cacheWidth: (box.maxWidth * dpr).round(),
+                        excludeFromSemantics: true,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
                     ),
-                  ),
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          stops: const [0, 0.65],
-                          colors: [p.scrim, p.scrim.withValues(alpha: 0)],
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            stops: const [0, 0.65],
+                            colors: [p.scrim, p.scrim.withValues(alpha: 0)],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(BcSpace.lg),
-                    child: FractionallySizedBox(
-                      widthFactor: 0.62,
-                      alignment: Alignment.centerLeft,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: box.maxWidth / aspect - BcSpace.lg * 2,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              l.homeBannerTitle,
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: p.onCamera,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: BcSpace.xs),
-                            Text(
-                              l.homeBannerBody,
-                              style: theme.textTheme.bodyMedium?.copyWith(color: p.onCameraMuted),
-                            ),
-                            const SizedBox(height: BcSpace.md),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: p.onCamera,
-                                borderRadius: BorderRadius.circular(BcRadius.pill),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: BcSpace.md,
-                                  vertical: BcSpace.xs,
-                                ),
-                                child: Text(
-                                  l.homeBannerButton,
-                                  style: theme.textTheme.labelMedium?.copyWith(color: p.camera),
+                    Padding(
+                      padding: const EdgeInsets.all(BcSpace.lg),
+                      child: FractionallySizedBox(
+                        widthFactor: 0.62,
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: box.maxWidth / aspect - BcSpace.lg * 2,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                l.homeBannerTitle,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  color: p.onCamera,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: BcSpace.xs),
+                              Text(
+                                l.homeBannerBody,
+                                style: theme.textTheme.bodyMedium?.copyWith(color: p.onCameraMuted),
+                              ),
+                              const SizedBox(height: BcSpace.md),
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: p.onCamera,
+                                  borderRadius: BorderRadius.circular(BcRadius.pill),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: BcSpace.md,
+                                    vertical: BcSpace.xs,
+                                  ),
+                                  child: Text(
+                                    l.homeBannerButton,
+                                    style: theme.textTheme.labelMedium?.copyWith(color: p.camera),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

@@ -86,17 +86,35 @@ class EditorPage extends ConsumerWidget {
         ),
         body: switch (s.status) {
           EditorStatus.loading => const Center(child: CircularProgressIndicator()),
-          EditorStatus.failed => _Failed(error: s.error),
+          EditorStatus.failed => _Failed(error: s.error, onRetry: () => ref.invalidate(provider)),
           EditorStatus.ready || EditorStatus.empty => Column(
             children: [
               Expanded(
                 child: _PreviewArea(state: s, controller: c),
               ),
               _Notices(state: s, controller: c),
-              if (s.draft != null)
-                _ToolPanel(draft: s.draft!, controller: c)
-              else
-                _ToolPicker(state: s, controller: c),
+              // 도구 목록 ↔ 값 조절판: 아래에서 올라오며 바뀐다 (설계서 7장).
+              AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : BcMotion.sheet,
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(begin: const Offset(0, 0.25), end: Offset.zero).animate(a),
+                    child: child,
+                  ),
+                ),
+                child: s.draft != null
+                    ? KeyedSubtree(
+                        key: ValueKey('panel.${s.draft!.tool.id}'),
+                        child: _ToolPanel(draft: s.draft!, controller: c),
+                      )
+                    : KeyedSubtree(
+                        key: const ValueKey('picker'),
+                        child: _ToolPicker(state: s, controller: c),
+                      ),
+              ),
             ],
           ),
         },
@@ -204,10 +222,12 @@ class _PickPhoto extends StatelessWidget {
   }
 }
 
+/// 불러오기 실패: 무엇이 안 됐는지 + 다시 시도 (막다른 곳 금지, 설계서 7장).
 class _Failed extends StatelessWidget {
-  const new({required this.error});
+  const new({required this.error, required this.onRetry});
 
   final EngineErrorCode? error;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -215,9 +235,16 @@ class _Failed extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(BcSpace.xxxl),
-        child: Text(
-          error == EngineErrorCode.decode ? l.errorDecode : l.commonErrorGeneric,
-          textAlign: TextAlign.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              error == EngineErrorCode.decode ? l.errorDecode : l.commonErrorGeneric,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: BcSpace.lg),
+            OutlinedButton(onPressed: onRetry, child: Text(l.commonRetry)),
+          ],
         ),
       ),
     );
@@ -263,13 +290,19 @@ class _PreviewArea extends StatelessWidget {
             Center(
               child: Padding(padding: const EdgeInsets.all(BcSpace.lg), child: image),
             ),
-            if (state.comparing)
-              Positioned(
-                top: BcSpace.lg,
-                left: 0,
-                right: 0,
-                child: Center(child: _Pill(text: l.captureReviewCompare)),
+            Positioned(
+              top: BcSpace.lg,
+              left: 0,
+              right: 0,
+              // 원본 비교 알약: 누르는 동안 스며들어 나타난다.
+              child: AnimatedOpacity(
+                opacity: state.comparing ? 1 : 0,
+                duration: BcMotion.crossfade,
+                child: state.comparing
+                    ? Center(child: _Pill(text: l.captureReviewCompare))
+                    : const SizedBox.shrink(),
               ),
+            ),
           ],
         ),
       ),

@@ -9,6 +9,7 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +52,26 @@ class _AiHistoryPageState extends ConsumerState<AiHistoryPage> {
     return Scaffold(
       appBar: AppBar(title: Text(l.aiHistoryTitle)),
       body: entries.isEmpty
-          ? Center(child: Text(l.aiHistoryEmpty, style: theme.textTheme.bodyMedium))
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(BcSpace.xxl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l.aiHistoryEmpty,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: BcSpace.lg),
+                    FilledButton(
+                      onPressed: () => context.go(Routes.templates),
+                      child: Text(l.aiHistoryEmptyButton),
+                    ),
+                  ],
+                ),
+              ),
+            )
           : GridView.builder(
               padding: const EdgeInsets.all(BcSpace.lg),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -77,6 +97,9 @@ class _AiHistoryPageState extends ConsumerState<AiHistoryPage> {
                     onTap: switch (e.status) {
                       'done' => () => context.push(Routes.aiResultWith(e.jobId)),
                       'pending' => () => context.push(Routes.aiJobWith(e.jobId)),
+                      // 실패한 건 같은 템플릿을 다시 열어 새로 만들게 한다 (빈 탭 금지).
+                      _ when builtInAiTemplates.any((t) => t.id == e.template) =>
+                        () => context.push(Routes.aiTemplateWith(e.template)),
                       _ => null,
                     },
                     child: ClipRRect(

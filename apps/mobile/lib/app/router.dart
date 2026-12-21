@@ -141,7 +141,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.aiTemplate,
-        builder: (_, state) => AiTemplatePage(templateId: state.uri.queryParameters['id'] ?? ''),
+        // 표지 카드를 누르면 화면이 커지며 스며든다 (설계서 0장 화면 전환).
+        pageBuilder: (_, state) => CustomTransitionPage(
+          key: state.pageKey,
+          transitionDuration: BcMotion.sheet,
+          reverseTransitionDuration: BcMotion.baseValue,
+          child: AiTemplatePage(templateId: state.uri.queryParameters['id'] ?? ''),
+          transitionsBuilder: (context, a, _, child) {
+            if (MediaQuery.disableAnimationsOf(context)) return child;
+            final curved = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+            return FadeTransition(
+              opacity: curved,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: _zoomFrom, end: 1).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        ),
       ),
       GoRoute(
         path: Routes.aiJob,
@@ -169,6 +186,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+/// 템플릿 화면이 열릴 때 시작 크기.
+const _zoomFrom = 0.94;
 
 /// 하단 탭 5개. 카메라는 탭 안이 아니라 전체 화면으로 연다 (설계서 2장).
 /// 모양은 메이투 배치 참고(오너 2026-12-21): 아이콘 없이 글자만, 고른 탭은 굵게 + 밑줄, 뒤가 비치는 판.

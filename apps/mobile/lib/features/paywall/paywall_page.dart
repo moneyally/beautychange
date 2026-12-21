@@ -335,7 +335,9 @@ class _PlanTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(BcRadius.lg),
-          child: Container(
+          // 고른 칸이 바뀔 때 색·테두리가 스며들게 (설계서 8장).
+          child: AnimatedContainer(
+            duration: BcMotion.fast,
             padding: const EdgeInsets.all(BcSpace.lg),
             decoration: BoxDecoration(
               color: p.surface,

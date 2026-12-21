@@ -256,7 +256,7 @@
   "@homeQuickTools": {
     "description": "빠른 도구 섹션 제목"
   },
-  "homeTrending": "지금 많이 쓰는 템플릿",
+  "homeTrending": "필터로 바로 찍기",
   "@homeTrending": {
     "description": "트렌드 템플릿 섹션 제목"
   },
@@ -2517,6 +2517,10 @@
   "aiHistoryEmpty": "아직 만든 사진이 없어요",
   "@aiHistoryEmpty": {
     "description": "보관함이 비었을 때"
+  },
+  "aiHistoryEmptyButton": "템플릿 보러 가기",
+  "@aiHistoryEmptyButton": {
+    "description": "AI 보관함이 비었을 때 템플릿 탭으로 가는 버튼"
   },
   "aiHistoryPending": "만드는 중",
   "@aiHistoryPending": {

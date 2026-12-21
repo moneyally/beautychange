@@ -7,6 +7,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/bc_pressable.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -133,6 +134,19 @@ class _CategoryCard extends StatelessWidget {
   }
 }
 
+/// 템플릿 탭에서 고른 AI 묶음 (null = 전체). 홈 '모두 보기'가 미리 골라 두고 탭으로 넘어온다.
+final aiTemplatesCategoryProvider = NotifierProvider<AiTemplatesCategory, String?>(
+  AiTemplatesCategory.new,
+);
+
+class AiTemplatesCategory extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  // ignore: use_setters_to_change_properties — 다른 Notifier 들과 같은 모양(set)으로 둔다.
+  void set(String? category) => state = category;
+}
+
 /// AI 템플릿 묶음 (마켓 모양, 오너 2026-12-21 '클링처럼'): 묶음 칩.
 /// '전체'면 묶음마다 한 줄씩 옆으로 넘기는 표지 카드, 묶음을 고르면 2열 표지 격자.
 /// 표지 = 그 템플릿으로 나오는 예시 사진(ssot cover). 없으면 묶음 색 카드.
@@ -147,7 +161,9 @@ class AiTemplatesSection extends ConsumerStatefulWidget {
 }
 
 class _AiTemplatesSectionState extends ConsumerState<AiTemplatesSection> {
-  String? _category;
+  String? get _category => ref.watch(aiTemplatesCategoryProvider);
+
+  void _pick(String? c) => ref.read(aiTemplatesCategoryProvider.notifier).set(c);
 
   @override
   Widget build(BuildContext context) {
@@ -173,37 +189,52 @@ class _AiTemplatesSectionState extends ConsumerState<AiTemplatesSection> {
                   child: ChoiceChip(
                     label: Text(c == null ? l.aiTplCatAll : aiCategoryLabel(l, c)),
                     selected: _category == c,
-                    onSelected: (_) => setState(() => _category = c),
+                    onSelected: (_) => _pick(c),
                   ),
                 ),
             ],
           ),
         ),
         const SizedBox(height: BcSpace.lg),
-        if (selected == null)
-          for (final c in categories)
-            AiCategoryRow(
-              category: c,
-              templates: [
-                for (final t in all)
-                  if (t.category == c) t,
+        // 전체 ↔ 묶음 격자를 서로 스며들게 바꾼다 (설계서 4장).
+        AnimatedSwitcher(
+          duration: BcMotion.crossfade,
+          layoutBuilder: (current, previous) =>
+              Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+          child: KeyedSubtree(
+            key: ValueKey(selected ?? '_all'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (selected == null)
+                  for (final c in categories)
+                    AiCategoryRow(
+                      category: c,
+                      templates: [
+                        for (final t in all)
+                          if (t.category == c) t,
+                      ],
+                      onSeeAll: () => _pick(c),
+                    )
+                else
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: BcSpace.md,
+                      crossAxisSpacing: BcSpace.md,
+                      childAspectRatio: AiCoverCard.aspect,
+                    ),
+                    itemCount: all.where((t) => t.category == selected).length,
+                    itemBuilder: (_, i) => AiCoverCard(
+                      template: all.where((t) => t.category == selected).elementAt(i),
+                    ),
+                  ),
               ],
-              onSeeAll: () => setState(() => _category = c),
-            )
-        else
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: BcSpace.md,
-              crossAxisSpacing: BcSpace.md,
-              childAspectRatio: AiCoverCard.aspect,
             ),
-            itemCount: all.where((t) => t.category == selected).length,
-            itemBuilder: (_, i) =>
-                AiCoverCard(template: all.where((t) => t.category == selected).elementAt(i)),
           ),
+        ),
       ],
     );
   }
@@ -247,8 +278,10 @@ class AiCategoryRow extends StatelessWidget {
                   scrollDirection: Axis.horizontal,
                   itemCount: templates.length,
                   separatorBuilder: (_, _) => const SizedBox(width: BcSpace.md),
-                  itemBuilder: (_, i) =>
-                      SizedBox(width: width, child: AiCoverCard(template: templates[i])),
+                  itemBuilder: (_, i) => SizedBox(
+                    width: width,
+                    child: AiCoverCard(template: templates[i]),
+                  ),
                 ),
               );
             },
@@ -288,53 +321,56 @@ class AiCoverCard extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(BcRadius.lg),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => context.push(Routes.aiTemplateWith(t.id)),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              AiCoverImage(template: t),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0.45, 1],
-                    colors: [p.scrim.withValues(alpha: 0), p.scrim],
+      child: BcPressable(
+        child: Material(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(BcRadius.lg),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => context.push(Routes.aiTemplateWith(t.id)),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                AiCoverImage(template: t),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.45, 1],
+                      colors: [p.scrim.withValues(alpha: 0), p.scrim],
+                    ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: BcSpace.sm,
-                right: BcSpace.sm,
-                bottom: BcSpace.sm,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(color: p.onCamera),
-                    ),
-                    const SizedBox(height: BcSpace.xxs),
-                    Text(
-                      [l.aiCreditBadge(t.credits), if (people > 1) l.aiPeopleBadge(people)].join(
-                        ' · ',
+                Positioned(
+                  left: BcSpace.sm,
+                  right: BcSpace.sm,
+                  bottom: BcSpace.sm,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(color: p.onCamera),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(color: p.onCameraMuted),
-                    ),
-                  ],
+                      const SizedBox(height: BcSpace.xxs),
+                      Text(
+                        [
+                          l.aiCreditBadge(t.credits),
+                          if (people > 1) l.aiPeopleBadge(people),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(color: p.onCameraMuted),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

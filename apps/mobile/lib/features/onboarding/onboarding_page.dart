@@ -33,6 +33,13 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     ref.read(analyticsProvider).onboardingStepView(step: 0);
   }
 
+  /// 한 단계 뒤로. 보호자 안내·사진 고르기에서는 나이로, 나이에서는 목표로.
+  void _back() => _go(switch (_step) {
+    _Step.value || _Step.goal => _Step.value,
+    _Step.age => _Step.goal,
+    _Step.guardian || _Step.pick => _Step.age,
+  });
+
   void _go(_Step next) {
     setState(() => _step = next);
     ref.read(analyticsProvider).onboardingStepView(step: next.index);
@@ -63,53 +70,60 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     // 처음 화면은 어두운 판 + 위쪽 장미빛 번짐 (메이투 배치 참고, 오너 2026-12-21). 사진 없이 토큰 색으로 그린다.
-    return Theme(
-      data: buildTheme(Brightness.dark),
-      child: Builder(
-        builder: (context) => Scaffold(
-          body: Stack(
-            children: [
-              const Positioned.fill(child: OnboardingGlow()),
-              SafeArea(
-                child: AnimatedSwitcher(
-                  duration: BcMotion.baseValue,
-                  child: KeyedSubtree(
-                    key: ValueKey(_step),
-                    child: switch (_step) {
-                      _Step.value => _ValueStep(onStart: () => _go(_Step.goal)),
-                      _Step.goal => _GoalStep(
-                        onPicked: (goal) {
-                          if (goal != null) {
-                            ref
-                                .read(appSettingsProvider.notifier)
-                                .update((s) => s.copyWith(goal: goal));
-                          }
-                          _go(_Step.age);
-                        },
-                      ),
-                      _Step.age => _AgeStep(
-                        year: _year,
-                        onChanged: (y) => _year = y,
-                        onConfirm: _confirmAge,
-                      ),
-                      _Step.guardian => _StepScaffold(
-                        title: l.guardianTitle,
-                        body: l.guardianBody,
-                        primary: l.commonContinue,
-                        onPrimary: () => _go(_Step.pick),
-                      ),
-                      _Step.pick => _StepScaffold(
-                        title: l.onboardingPickTitle,
-                        primary: l.onboardingPickButton,
-                        onPrimary: _pick,
-                        secondary: l.onboardingSkip,
-                        onSecondary: _finishWithoutPhoto,
-                      ),
-                    },
+    // 시스템 뒤로 = 앞 단계 (첫 단계에서만 앱을 닫는다, 설계서 1장).
+    return PopScope(
+      canPop: _step == _Step.value,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Theme(
+        data: buildTheme(Brightness.dark),
+        child: Builder(
+          builder: (context) => Scaffold(
+            body: Stack(
+              children: [
+                const Positioned.fill(child: OnboardingGlow()),
+                SafeArea(
+                  child: AnimatedSwitcher(
+                    duration: BcMotion.baseValue,
+                    child: KeyedSubtree(
+                      key: ValueKey(_step),
+                      child: switch (_step) {
+                        _Step.value => _ValueStep(onStart: () => _go(_Step.goal)),
+                        _Step.goal => _GoalStep(
+                          onPicked: (goal) {
+                            if (goal != null) {
+                              ref
+                                  .read(appSettingsProvider.notifier)
+                                  .update((s) => s.copyWith(goal: goal));
+                            }
+                            _go(_Step.age);
+                          },
+                        ),
+                        _Step.age => _AgeStep(
+                          year: _year,
+                          onChanged: (y) => _year = y,
+                          onConfirm: _confirmAge,
+                        ),
+                        _Step.guardian => _StepScaffold(
+                          title: l.guardianTitle,
+                          body: l.guardianBody,
+                          primary: l.commonContinue,
+                          onPrimary: () => _go(_Step.pick),
+                        ),
+                        _Step.pick => _StepScaffold(
+                          title: l.onboardingPickTitle,
+                          primary: l.onboardingPickButton,
+                          onPrimary: _pick,
+                          secondary: l.onboardingSkip,
+                          onSecondary: _finishWithoutPhoto,
+                        ),
+                      },
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

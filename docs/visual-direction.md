@@ -32,4 +32,17 @@
 
 - `camera_page.dart`가 아직 `Colors.black`·`Colors.white`를 직접 쓴다. 카메라 화면 작업 때 `camera`·`onCamera`·`onCameraMuted`로 바꾼다.
   지금은 Flutter 분석·시험을 돌릴 수 없는 환경이라 화면 코드는 건드리지 않았다.
-- 글꼴(Pretendard, OFL)은 아직 넣지 않았다. 넣으려면 폰트 파일을 앱 자산으로 추가하고, 토큰에 글꼴 이름을 넣는 생성기 지원이 필요하다.
+- ~~글꼴~~ 2026-12-21 넣음: Pretendard 1.3.9 (OFL, 예약 글꼴 이름 때문에 잘라 줄이지 않고 공식 파일 그대로, 굵기 4개 약 6MB). 원본 `design_tokens.json font`, `bc_tool check` 가 파일·pubspec 을 맞춰 본다. 라이선스 화면에 OFL 전문.
+
+## 레퍼런스 (2026-12-21 오너가 보낸 메이투 화면)
+
+배치만 참고한다 (로고·색 조합·캐릭터·문구는 따라 하지 않는다):
+- 홈 맨 위 큰 버튼 두 개(검정 '편집 시작' + 연한 보조), 그 밑 선 아이콘 4×2 도구 줄.
+- 템플릿은 **실제 사진 카드**(세로, 둥근 모서리)를 묶음별 가로 줄로. 아이콘만 있는 카드는 쓰지 않는다 — 'AI 티'가 가장 크게 나는 곳.
+- 아래 탭은 글자 위주, 고른 탭은 밑줄·진한 글자.
+- 처음 화면·결제 화면은 위쪽에 큰 사진, 아래에 큰 제목 + 버튼 두 개.
+- 그림 주문서: `docs/assets/IMAGE_PROMPTS.md` (오너가 GPT 로 만들어 올리면 연결).
+
+## 화면 캡처 (점검용)
+
+`flutter test test_shots/screens_test.dart --update-goldens` → `apps/mobile/test_shots/out/*.png` (저장소에 안 넣음). 앱 글꼴 그대로, 한국어로 찍는다.

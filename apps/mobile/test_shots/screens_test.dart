@@ -1,0 +1,88 @@
+// 화면 캡처 (디자인 점검용). 평소 `flutter test` 에는 안 들어간다 (test/ 밖).
+//   flutter test test_shots/screens_test.dart --update-goldens --dart-define=SHOT_FONT=<글꼴 폴더>
+// 결과: test_shots/out/<이름>.png (저장소에 안 넣음).
+import 'dart:io';
+
+import 'package:beauty_engine/testing.dart';
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/projects/project.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../test/support/fake_ai_api.dart';
+import '../test/support/test_app.dart';
+
+const _fontDir = String.fromEnvironment('SHOT_FONT');
+
+Future<void> _load(String family, List<String> files) async {
+  final loader = FontLoader(family);
+  for (final f in files) {
+    final bytes = File(f).readAsBytesSync();
+    loader.addFont(Future.syncValue(ByteData.sublistView(bytes)));
+  }
+  await loader.load();
+}
+
+final _shots = <(String, String, bool)>[
+  ('01_home', Routes.home, false),
+  ('02_templates', Routes.templates, false),
+  ('03_projects', Routes.projects, false),
+  ('04_my', Routes.my, false),
+  ('05_settings', Routes.settings, false),
+  ('06_camera', Routes.camera, false),
+  ('07_paywall', Routes.paywall, false),
+  ('08_ai_template', Routes.aiTemplateWith('film_couple'), false),
+  ('09_ai_job', Routes.aiJobWith('j-run'), false),
+  ('10_ai_history', Routes.aiHistory, false),
+  ('11_onboarding', Routes.onboarding, true),
+];
+
+void main() {
+  setUpAll(() async {
+    final cache = '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter'}/bin/cache/artifacts/material_fonts';
+    await _load('MaterialIcons', ['$cache/MaterialIcons-Regular.otf']);
+    // 앱에 넣은 글꼴 그대로 (assets/fonts, design_tokens.json font).
+    await _load('Pretendard', [
+      for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) 'assets/fonts/Pretendard-$w.otf',
+    ]);
+    if (_fontDir.isNotEmpty) await _load('Roboto', ['$_fontDir/Pretendard-Regular.otf']);
+  });
+
+  for (final (name, location, onboarding) in _shots) {
+    testWidgets(name, (tester) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('ko', 'KR')];
+      tester.platformDispatcher.localeTestValue = const Locale('ko', 'KR');
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final t = DateTime(2026, 12, 20);
+      final app = TestApp(
+        settings: AppSettings(onboardingDone: !onboarding, birthYear: 1998),
+        projects: [
+          for (var i = 0; i < 5; i++)
+            Project(
+              id: 'p$i',
+              sourcePath: '/fake/p$i.jpg',
+              stack: EditStack.empty,
+              createdAt: t,
+              updatedAt: t.subtract(Duration(days: i)),
+            ),
+        ],
+        aiApi: FakeAiApi(),
+        gallery: FakePhotoGallery(count: 12),
+        extraPrefs: {'ai.consent.v1': true},
+      );
+      await app.pump(tester);
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      if (!onboarding) app.router.go(location);
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
+    });
+  }
+}

@@ -75,6 +75,7 @@ void runChecks(Ssot s, Issues issues, {required bool release, required List<GenF
   _checkTracking(s, issues);
   _checkPermissions(s, issues);
   _checkContrast(s, issues);
+  _checkFont(s, issues);
   _checkGenerated(s, issues, generated);
   _checkFilters(s, issues, release: release);
   _checkLinks(s, issues, release: release);
@@ -341,6 +342,45 @@ void _checkContrast(Ssot s, Issues issues) {
         '${pr[0]} / ${pr[1]} 대비 ${ratio.toStringAsFixed(2)} < $min',
       );
     }
+  }
+}
+
+/// 글꼴: 토큰이 쓰는 굵기마다 파일이 있고, 그 파일이 앱에 있고, pubspec.yaml fonts 에 같은 이름·굵기로 적혀 있는지.
+void _checkFont(Ssot s, Issues issues) {
+  final font = s.tokens.json['font'] as Map<String, Object?>?;
+  if (font == null) return;
+  const where = 'design_tokens.json.font';
+  final family = font['family'] as String? ?? '';
+  final dir = font['dir'] as String? ?? '';
+  final weights = (font['weights'] as Map<String, Object?>? ?? const {}).map(
+    (k, v) => MapEntry(k, v as String? ?? ''),
+  );
+  final used = {
+    for (final v in ((s.tokens.json['type'] as Map<String, Object?>?) ?? const {}).values)
+      '${(v! as Map<String, Object?>)['weight']}',
+  };
+  for (final w in used) {
+    if (!weights.containsKey(w)) issues.error(where, '글자 토큰이 굵기 $w 를 쓰는데 글꼴 파일이 없어요');
+  }
+  final pubspec = s.repo.readOrNull('apps/mobile/pubspec.yaml') ?? '';
+  if (!RegExp('family:\\s*${RegExp.escape(family)}\\s*\$', multiLine: true).hasMatch(pubspec)) {
+    issues.error('apps/mobile/pubspec.yaml', 'fonts 에 family: $family 가 없어요');
+  }
+  for (final e in weights.entries) {
+    final asset = '$dir/${e.value}';
+    if (!s.repo.exists('apps/mobile/$asset')) {
+      issues.error(where, '글꼴 파일이 없어요: apps/mobile/$asset');
+    }
+    final entry = RegExp(
+      'asset:\\s*${RegExp.escape(asset)}\\s*\\n\\s*weight:\\s*${e.key}\\b',
+    );
+    if (!entry.hasMatch(pubspec)) {
+      issues.error('apps/mobile/pubspec.yaml', 'fonts 에 $asset (weight: ${e.key}) 가 없어요');
+    }
+  }
+  final license = font['license'] as String?;
+  if (license != null && !s.repo.exists('apps/mobile/$license')) {
+    issues.error(where, '글꼴 사용 허락 파일이 없어요: apps/mobile/$license');
   }
 }
 

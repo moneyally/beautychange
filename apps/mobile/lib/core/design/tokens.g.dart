@@ -153,3 +153,9 @@ abstract final class BcType {
   static const label = BcTypeSpec(13, 18, FontWeight.w500);
   static const caption = BcTypeSpec(12, 16, FontWeight.w400);
 }
+
+/// 앱 글꼴 (pubspec.yaml fonts 와 같은 이름).
+abstract final class BcFont {
+  static const family = 'Pretendard';
+  static const license = 'assets/fonts/Pretendard-LICENSE.txt';
+}

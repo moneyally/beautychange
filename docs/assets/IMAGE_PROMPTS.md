@@ -1,0 +1,97 @@
+# 앱 그림 주문서 (GPT 이미지용)
+
+오너가 ChatGPT(이미지 만들기)에 하나씩 붙여 넣어 만든다. 다 되면 파일 이름 그대로 이 대화에 올리면
+Claude 가 크기 맞추기·압축(webp)·앱에 연결·아이콘 세트(iOS·Android)까지 한다.
+
+규칙
+- **글자·로고·워터마크는 그림에 넣지 않는다.** 글자는 앱이 위에 얹는다 (번역·문구 규칙 때문).
+- 사람은 **실존 인물이 아닌 20대 성인**만. 연예인 닮게 X, 브랜드 옷·로고 X.
+- 다른 앱(메이투 등)의 로고·색 조합·캐릭터를 따라 하지 않는다. 배치(사진 카드·큰 버튼)만 참고.
+- 'AI 티' 막기: 피부 결이 보이게, 지나치게 매끈·반짝·대칭 X, 손가락·귀걸이·글자 깨짐 다시 뽑기.
+- 같은 묶음은 한 대화에서 이어서 만들면 톤이 맞는다. 맨 처음에 아래 **공통 말**을 한 번 보내 두면 좋다.
+
+## 0. 공통 말 (대화 처음에 한 번)
+
+```
+I'm making images for a Korean beauty camera app called "Beautychange". Keep every image in one consistent look:
+real photography, not illustration. Natural skin with visible pores and texture, no plastic smoothing, no over-sharpening.
+Soft, believable light. Warm off-white and blush-rose (#D63A62) accents where color is needed, otherwise true-to-life color.
+People are fictional adults in their 20s (East Asian), not lookalikes of any celebrity.
+Never put any text, letters, numbers, logos, watermarks or UI in the image. No brand logos on clothes.
+Avoid the typical AI look: no glossy skin, no perfect symmetry, no extra fingers, no warped jewelry.
+```
+
+## 1. 앱 아이콘 — `icon_master.png` (1024×1024)
+
+두 안 중 마음에 드는 것 하나. 둘 다 뽑아 봐도 된다.
+
+**A안 — 손거울 + 렌즈**
+```
+App icon, 1024x1024, square, full-bleed background (no rounded corners, no transparency — the store rounds it).
+Solid blush-rose background (#D63A62) with a very subtle top-to-bottom tonal shift, no strong gradient.
+In the center, a single bold white symbol: a round compact mirror seen from the front whose mirror is also a camera lens —
+a thick white ring, inside it a smaller off-center white circle like a highlight, and a tiny white dot.
+Flat, geometric, perfectly centered, generous empty margin (the symbol fills about 55% of the width).
+No letters, no sparkles, no stars, no faces, no 3D, no shadows, no gloss. Clean vector look.
+```
+
+**B안 — 셔터 + 뒤바뀌는 곡선**
+```
+App icon, 1024x1024, square, full-bleed, no transparency, no rounded corners.
+Warm off-white background (#FFF8F6). In the center, a bold blush-rose (#D63A62) camera shutter made of 6 rounded blades,
+where one blade curves outward into a soft wave, suggesting "change". Flat vector shapes, 2 colors only,
+symbol about 55% of the width, centered, plenty of margin. No letters, no sparkles, no gradient, no shadow, no 3D.
+```
+
+> 받은 뒤 할 일(Claude): 안드로이드 적응형 아이콘(앞 그림·배경 분리, 가운데 66% 안전 영역), iOS AppIcon 세트,
+> 스토어 512 아이콘, 알림용 흰 단색 아이콘을 여기서 만든다.
+
+## 2. AI 템플릿 표지 — `tpl_<id>.png` (세로 1024×1536)
+
+카드에 3:4 로 잘라 쓴다 → **사람 얼굴은 가운데 위쪽**, 위아래 여백 조금. 템플릿 결과가 실제로 이렇게 나온다는 '예시'다.
+
+| 파일 | 붙여 넣을 말 |
+|---|---|
+| `tpl_studio_profile.png` | `Portrait 1024x1536. A chest-up studio profile photo of a woman in her 20s with a relaxed natural expression, seamless warm light-gray paper backdrop, soft key light from the left, clean high-end studio look, natural skin texture, true-to-life color. Face in the upper middle of the frame.` |
+| `tpl_yearbook_y2k.png` | `Portrait 1024x1536. An early-2000s school yearbook portrait of a young man in his early 20s, slight smile, shoulders square to the camera, plain mottled blue studio backdrop, flat school-photo lighting, film scan with mild grain and a slightly warm cast. Face in the upper middle.` |
+| `tpl_cinematic_night.png` | `Portrait 1024x1536. A woman in her 20s standing on a rain-wet downtown street at night, looking slightly off camera, blurred neon shop lights behind her (no readable signs), cinematic color grade, gentle film grain, moody but natural skin tones.` |
+| `tpl_cafe_snap.png` | `Portrait 1024x1536. A candid snapshot of a woman in her 20s sitting at a small table by a window in a bright minimal cafe, light wood, white walls, a latte on the table, airy faded pastel tones like a lifestyle magazine, natural daylight.` |
+| `tpl_film_couple.png` | `Portrait 1024x1536. A young adult couple in their 20s walking side by side and laughing on a quiet tree-lined street at golden hour, 35mm color film snapshot, soft grain, warm highlights, both faces visible in the upper half.` |
+| `tpl_photo_booth.png` | `Portrait 1024x1536. Two female friends in their 20s posing together with playful expressions in a self photo booth with a plain light pink backdrop, crisp slightly high-contrast photo booth print look, single frame (not a strip), no text.` |
+| `tpl_cherry_blossom.png` | `Portrait 1024x1536. A woman in her 20s under cherry blossom trees, turning slightly toward the camera, park path covered with pink petals, blossoms filling the background, bright soft pastel spring light.` |
+| `tpl_christmas_knit.png` | `Portrait 1024x1536. A woman in her 20s in a cream knit sweater holding a warm mug with a cozy smile, living room with a decorated Christmas tree and warm string lights softly out of focus, rich warm winter color.` |
+
+## 3. 홈 맨 위 큰 그림 — `home_hero.png` (가로 1536×1024)
+
+```
+Landscape 1536x1024. Bright lifestyle photo: a woman in her 20s taking a selfie with her phone near a window,
+soft morning light, warm off-white room, a few blush-rose accents (a mug, a scarf). The phone screen faces away from the viewer.
+Leave the left 40% calm and uncluttered (soft wall) so text can sit there. No text, no logos.
+```
+
+## 4. 처음 화면(온보딩) 위쪽 — `onboarding_hero.png` (세로 1024×1536)
+
+```
+Portrait 1024x1536. Close-up beauty portrait of a woman in her 20s, natural makeup, soft glowing skin with real texture,
+looking into the camera with a calm smile. Background fades smoothly into a deep near-black at the bottom 40%
+(so white text can sit on it). Gentle blush-rose rim light on one side. No text.
+```
+
+## 5. 결제 화면 위쪽 — `paywall_hero.png` (가로 1536×1024)
+
+```
+Landscape 1536x1024. Before-and-after feel without a split line: the same woman in her 20s photographed twice side by side,
+left slightly dull flat phone photo, right the same shot with natural retouching (even skin tone, brighter eyes, warm color) —
+still clearly the same face, no reshaping. Clean warm off-white studio. No text, no arrows, no labels.
+```
+
+## 6. 빠른 도구 아이콘 (선택) — `tool_<이름>.png` (1024×1024, 나중에 Claude 가 단색으로 바꿈)
+
+지금은 기본 아이콘을 쓴다. 메이투처럼 우리만의 선 아이콘이 필요하면 한 번에 묶어서:
+```
+A set of 8 matching line icons on a white background, arranged in a 4x2 grid, 1024x1024 total.
+Thin even stroke (2px at 48px size), rounded caps, single color #1C1A1F, no fill, no shading, no text.
+Icons: 1) face with soft skin dots (skin retouch) 2) face outline with small inward arrows (face shape)
+3) body silhouette with arrows (body) 4) lipstick (makeup) 5) three overlapping circles (filter)
+6) slider knobs (adjust) 7) crop corners (edit) 8) a small magic wand without sparkles (AI).
+```

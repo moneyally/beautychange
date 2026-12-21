@@ -476,6 +476,16 @@ String tokensDart(TokensSpec t) {
     );
   }
   b.writeln('}');
+  final font = t.json['font'] as Map<String, Object?>?;
+  if (font != null) {
+    b
+      ..writeln()
+      ..writeln('/// 앱 글꼴 (pubspec.yaml fonts 와 같은 이름).')
+      ..writeln('abstract final class BcFont {')
+      ..writeln('  static const family = ${dartStr(font['family']! as String)};')
+      ..writeln('  static const license = ${dartStr(font['license']! as String)};')
+      ..writeln('}');
+  }
   return b.toString();
 }
 

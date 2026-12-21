@@ -18,10 +18,18 @@ ThemeData buildTheme(Brightness brightness) {
     outline: p.border,
     outlineVariant: p.border,
     surfaceContainerHighest: p.surfaceRaised,
+    // 탭 표시줄·선택 칩이 쓰는 칸. 안 정하면 secondary 를 그대로 써서, 고른 탭 아이콘이 흰 알약 위 흰색이 돼 안 보였다.
+    secondaryContainer: p.accentSoft,
+    onSecondaryContainer: p.onAccentSoft,
     scrim: p.scrim,
   );
-  TextStyle t(BcTypeSpec s, Color c) =>
-      TextStyle(fontSize: s.size, height: s.height, fontWeight: s.weight, color: c);
+  TextStyle t(BcTypeSpec s, Color c) => TextStyle(
+    fontFamily: BcFont.family,
+    fontSize: s.size,
+    height: s.height,
+    fontWeight: s.weight,
+    color: c,
+  );
   final text = TextTheme(
     headlineMedium: t(BcType.display, p.textPrimary),
     titleLarge: t(BcType.title, p.textPrimary),
@@ -36,6 +44,7 @@ ThemeData buildTheme(Brightness brightness) {
   const minButton = Size(BcSize.touchTarget, BcSize.touchTarget);
   return ThemeData(
     useMaterial3: true,
+    fontFamily: BcFont.family,
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: p.canvas,
@@ -76,7 +85,12 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: p.canvas,
-      indicatorColor: p.surfaceRaised,
+      indicatorColor: p.accentSoft,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? p.onAccentSoft : p.textSecondary,
+        ),
+      ),
       labelTextStyle: WidgetStatePropertyAll(text.labelMedium),
       height: 64,
     ),

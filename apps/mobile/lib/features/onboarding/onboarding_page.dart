@@ -6,6 +6,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -168,13 +169,13 @@ class _StepScaffold extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
+                KeepWordsText(
                   title,
                   style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 if (body != null) ...[
                   const SizedBox(height: BcSpace.md),
-                  Text(body!, style: theme.textTheme.bodyMedium),
+                  KeepWordsText(body!, style: theme.textTheme.bodyMedium),
                 ],
                 const SizedBox(height: BcSpace.xxl),
                 Expanded(child: child ?? const SizedBox.shrink()),

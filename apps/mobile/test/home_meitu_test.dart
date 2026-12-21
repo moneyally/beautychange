@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
@@ -49,6 +50,18 @@ void main() {
     // 편집 시작 버튼은 네모 + 대신 사진첩 그림 (오너: + 는 AI 티).
     expect(find.byIcon(Icons.add_box_outlined), findsNothing);
     expect(find.byIcon(Icons.photo_library_outlined), findsOneWidget);
+  });
+
+  testWidgets('배너 문구는 낱말 사이에서만 줄을 바꾼다 (보세/요 처럼 끊기지 않게)', (tester) async {
+    final app = TestApp(aiApi: FakeAiApi());
+    await app.pump(tester);
+    for (final t in [en.homeBannerTitle, en.homeBannerBody]) {
+      expect(
+        find.byWidgetPredicate((w) => w is KeepWordsText && w.text == t),
+        findsOneWidget,
+        reason: t,
+      );
+    }
   });
 
   testWidgets('편집 시작은 묶음 없이 편집기를 연다', (tester) async {

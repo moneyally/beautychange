@@ -1,4 +1,5 @@
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 제목·본문·주 버튼·보조 버튼으로 된 하단 시트. 권한 안내·확인 창이 모두 이 모양을 쓴다.
@@ -29,10 +30,10 @@ Future<bool?> showBcSheet(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (title != null) ...[
-              Text(title, style: theme.textTheme.titleLarge),
+              KeepWordsText(title, style: theme.textTheme.titleLarge),
               const SizedBox(height: BcSpace.sm),
             ],
-            if (body != null) Text(body, style: theme.textTheme.bodyMedium),
+            if (body != null) KeepWordsText(body, style: theme.textTheme.bodyMedium),
             const SizedBox(height: BcSpace.xxl),
             if (extra != null) ...[
               OutlinedButton.icon(

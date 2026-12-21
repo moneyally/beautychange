@@ -5,6 +5,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
+import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -58,7 +59,7 @@ class _AiHistoryPageState extends ConsumerState<AiHistoryPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
+                    KeepWordsText(
                       l.aiHistoryEmpty,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium,

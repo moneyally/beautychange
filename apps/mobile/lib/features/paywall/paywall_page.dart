@@ -10,6 +10,7 @@ import 'package:beautychange/core/config/remote_config.g.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -285,7 +286,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
   /// 이 높이보다 짧은 화면(작은 폰·가로 화면·큰 글씨)에서는 사진을 빼서 상품 목록이 첫 화면에 보이게 한다.
   static const _tallScreen = 760.0;
 
-  static Widget _title(BuildContext context, AppLocalizations l) => Text(
+  static Widget _title(BuildContext context, AppLocalizations l) => KeepWordsText(
     l.paywallTitle,
     textAlign: TextAlign.center,
     style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -421,7 +422,7 @@ class _Checkout extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (o != null && trial) ...[
-          Text(
+          KeepWordsText(
             l.paywallTrialDisclosure(
               DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag())
                   .format(DateTime.now().add(Duration(days: trialDays(o)))),
@@ -431,7 +432,7 @@ class _Checkout extends StatelessWidget {
           ),
           const SizedBox(height: BcSpace.md),
         ] else if (o != null && o.product.period != null) ...[
-          Text(l.paywallRenewNote, style: Theme.of(context).textTheme.bodySmall),
+          KeepWordsText(l.paywallRenewNote, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: BcSpace.md),
         ],
         FilledButton(
@@ -450,7 +451,7 @@ class _Checkout extends StatelessWidget {
         ),
         const SizedBox(height: BcSpace.sm),
         // 청약철회 제한은 결제 전에 알려야 효력이 있다 (전자상거래법 제17조 제2항 단서).
-        Text(
+        KeepWordsText(
           l.paywallWithdrawNote,
           style: Theme.of(context).textTheme.bodySmall,
           textAlign: TextAlign.center,

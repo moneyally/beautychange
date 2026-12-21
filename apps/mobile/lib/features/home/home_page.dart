@@ -9,6 +9,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
+import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -198,7 +199,7 @@ class HomePage extends ConsumerWidget {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xl, BcSpace.lg, 0),
                 sliver: SliverToBoxAdapter(
-                  child: Text(l.homeEmptyProjects, style: theme.textTheme.bodyMedium),
+                  child: KeepWordsText(l.homeEmptyProjects, style: theme.textTheme.bodyMedium),
                 ),
               ),
             if (aiCategories.isNotEmpty)
@@ -511,7 +512,7 @@ class _Banner extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(
+                              KeepWordsText(
                                 l.homeBannerTitle,
                                 style: theme.textTheme.titleLarge?.copyWith(
                                   color: p.onCamera,
@@ -519,7 +520,7 @@ class _Banner extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: BcSpace.xs),
-                              Text(
+                              KeepWordsText(
                                 l.homeBannerBody,
                                 style: theme.textTheme.bodyMedium?.copyWith(color: p.onCameraMuted),
                               ),

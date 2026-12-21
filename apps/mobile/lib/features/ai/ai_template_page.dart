@@ -7,6 +7,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
@@ -147,7 +148,7 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
           if (t.cover != null) ...[
             _Sample(template: t),
             const SizedBox(height: BcSpace.sm),
-            Text(
+            KeepWordsText(
               l.aiTplSampleNote,
               style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
             ),

@@ -19,7 +19,20 @@ Soft, believable light. Warm off-white and blush-rose (#D63A62) accents where co
 People are fictional adults in their 20s (East Asian), not lookalikes of any celebrity.
 Never put any text, letters, numbers, logos, watermarks or UI in the image. No brand logos on clothes.
 Avoid the typical AI look: no glossy skin, no perfect symmetry, no extra fingers, no warped jewelry.
+Make it look like a real phone photo, not a render: one clear light source so one side of the face is a little darker,
+slight noise in shadows, matte skin with visible pores and a little natural redness, lips without gloss,
+slightly asymmetric face and smile, a few clearly defined flyaway hairs, consistent fabric texture.
+Hands fully visible with five correct fingers each, or kept out of frame. No extended selfie arm. Shoulders covered.
+Ordinary pretty, not idol-like: relaxed genuine expression, no pout, no doll face.
 ```
+
+### 받은 그림 고르는 법 (하나라도 걸리면 다시 뽑기)
+
+1. 손가락 수·손목·팔꿈치가 맞나 (셀카 팔이 옷 덩어리면 탈락)
+2. 볼·코에 모공·결이 보이나 (전체가 똑같이 반짝이면 탈락)
+3. 빛이 한쪽에서 오나 (얼굴만 고르게 밝으면 탈락)
+4. 옷 무늬·머리카락 끝이 녹지 않았나
+5. 어깨·가슴 노출, 아이돌 같은 무표정·입 내밀기 없나 (스토어·만 14세 이상 기준)
 
 ## 1. 앱 아이콘 — `icon_master.png` (1024×1024)
 
@@ -59,7 +72,7 @@ symbol about 55% of the width, centered, plenty of margin. No letters, no sparkl
 | `tpl_film_couple.png` | `Portrait 1024x1536. A young adult couple in their 20s walking side by side and laughing on a quiet tree-lined street at golden hour, 35mm color film snapshot, soft grain, warm highlights, both faces visible in the upper half.` |
 | `tpl_photo_booth.png` | `Portrait 1024x1536. Two female friends in their 20s posing together with playful expressions in a self photo booth with a plain light pink backdrop, crisp slightly high-contrast photo booth print look, single frame (not a strip), no text.` |
 | `tpl_cherry_blossom.png` | `Portrait 1024x1536. A woman in her 20s under cherry blossom trees, turning slightly toward the camera, park path covered with pink petals, blossoms filling the background, bright soft pastel spring light.` |
-| `tpl_christmas_knit.png` | `Portrait 1024x1536. A woman in her 20s in a cream knit sweater holding a warm mug with a cozy smile, living room with a decorated Christmas tree and warm string lights softly out of focus, rich warm winter color.` |
+| `tpl_christmas_knit.png` | `Portrait 1024x1536. A candid photo of an ordinary Korean woman in her mid-20s at home on a December evening, sitting on a sofa in a cream crew-neck knit sweater (shoulders covered), holding a warm mug with both hands, small genuine smile, looking slightly past the camera, a decorated Christmas tree with warm string lights softly out of focus behind her. Shot by a friend on an iPhone back camera, natural lamp light from one side, slight noise in the shadows, not retouched. Both hands and all ten fingers clearly visible around the mug. Face in the upper middle.` |
 
 ## 3. 홈 맨 위 큰 그림 — `home_hero.png` (가로 1536×1024)
 

@@ -129,6 +129,45 @@ void main() {
       expect((uSmall * 2 - uBig).distance, lessThan(0.01));
     });
 
+    test('고개를 기울여도 같은 모양이다 (돌린 얼굴의 결과 = 똑바른 얼굴 결과를 돌린 것)', () {
+      const deg = 30.0;
+      const rad = deg * math.pi / 180;
+      Offset rot(Offset p, Offset o) {
+        final d = p - o;
+        return o + Offset(d.dx * math.cos(rad) - d.dy * math.sin(rad), d.dx * math.sin(rad) + d.dy * math.cos(rad));
+      }
+
+      final f = roundFace();
+      const o = Offset(0.5, 0.5);
+      final tilted = FaceGeometry(
+        oval: [for (final p in f.oval) rot(p, o)],
+        leftEye: [for (final p in f.leftEye) rot(p, o)],
+        rightEye: [for (final p in f.rightEye) rot(p, o)],
+      );
+      for (final tool in ['face.shape.slim', 'face.chin.length', 'face.jaw.vline', 'face.width', 'face.eyes.size']) {
+        final v = reshapeOf(plan(tool, 40));
+        final straight = orderedWarps(faceWarps(f, v, size));
+        final turned = orderedWarps(faceWarps(tilted, v, size));
+        const center = Offset(500, 500);
+        for (final p in const [Offset(560, 640), Offset(440, 660), Offset(500, 700), Offset(455, 440), Offset(640, 520)]) {
+          final want = rot(warpSource(p, straight), center);
+          final got = warpSource(rot(p, center), turned);
+          expect((got - want).distance, lessThan(0.5), reason: '$tool $p');
+        }
+      }
+    });
+
+    test('왼눈·오른눈 순서가 바뀌어 와도 같은 결과다', () {
+      final f = roundFace();
+      final swapped = FaceGeometry(oval: f.oval, leftEye: f.rightEye, rightEye: f.leftEye);
+      final v = reshapeOf(plan('face.chin.length', 50));
+      const p = Offset(500, 705);
+      expect(
+        warpSource(p, orderedWarps(faceWarps(swapped, v, size))),
+        warpSource(p, orderedWarps(faceWarps(f, v, size))),
+      );
+    });
+
     test('윤곽이 모자라는 얼굴은 건드리지 않는다', () {
       const bad = FaceGeometry(oval: [Offset(0.5, 0.5)], leftEye: [], rightEye: []);
       expect(faceWarps(bad, reshapeOf(plan('face.shape.slim', 100)), size).moves, isEmpty);

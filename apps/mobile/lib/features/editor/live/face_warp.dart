@@ -155,27 +155,45 @@ const maxScaleWarps = 3;
   Offset px(Offset p) => Offset(p.dx * size.width, p.dy * size.height);
   final oval = [for (final p in face.oval) px(p)];
   final c = px(face.center);
+
+  // 얼굴 축: 가로 = 두 눈을 잇는 방향, 아래 = 그에 수직이면서 눈에서 멀어지는 쪽(턱 쪽).
+  // 고개가 기울어져도 턱·볼·눈을 제자리로 고른다. 눈 순서(ML Kit 의 왼쪽·오른쪽)에는 기대지 않는다.
+  final eyeL = px(face.leftEyeCenter);
+  final eyeR = px(face.rightEyeCenter);
+  var ax = eyeR - eyeL;
+  if (ax.distance == 0) ax = const Offset(1, 0);
+  ax = ax / ax.distance;
+  var down = Offset(-ax.dy, ax.dx);
+  final eyesMid = (eyeL + eyeR) / 2;
+  final toChin = c - eyesMid;
+  if (toChin.dx * down.dx + toChin.dy * down.dy < 0) down = -down;
+  // 화면 오른쪽(+x 쪽)이 가로 +가 되게 — 각도 부호(±)를 사진 방향 그대로 쓰려고.
+  if (ax.dx < 0 || (ax.dx == 0 && ax.dy < 0)) ax = -ax;
+
+  double along(Offset v, Offset axis) => v.dx * axis.dx + v.dy * axis.dy;
   var minX = double.infinity;
   var maxX = -double.infinity;
-  var maxY = -double.infinity;
   var minY = double.infinity;
+  var maxY = -double.infinity;
   for (final p in oval) {
-    minX = math.min(minX, p.dx);
-    maxX = math.max(maxX, p.dx);
-    minY = math.min(minY, p.dy);
-    maxY = math.max(maxY, p.dy);
+    final x = along(p - c, ax);
+    final y = along(p - c, down);
+    minX = math.min(minX, x);
+    maxX = math.max(maxX, x);
+    minY = math.min(minY, y);
+    maxY = math.max(maxY, y);
   }
   final w = maxX - minX;
   final h = maxY - minY;
   if (w <= 0 || h <= 0) return (moves: moves, scales: scales);
 
-  // 얼굴 중심에서 본 각도(아래 = 0°, 오른쪽 = +)에 가장 가까운 테두리 점.
+  // 얼굴 축으로 본 각도(아래 = 0°, 가로 + 쪽 = +)에 가장 가까운 테두리 점.
   Offset at(double deg) {
     final want = deg * math.pi / 180;
     Offset? best;
     var bestD = double.infinity;
     for (final p in oval) {
-      final a = math.atan2(p.dx - c.dx, p.dy - c.dy);
+      final a = math.atan2(along(p - c, ax), along(p - c, down));
       var d = (a - want).abs();
       if (d > math.pi) d = 2 * math.pi - d;
       if (d < bestD) {
@@ -191,48 +209,51 @@ const maxScaleWarps = 3;
     moves.add(TranslateWarp(p, d, r));
   }
 
+  // 점 p 의 가로 거리(얼굴 가운데에서)만큼 가로 축으로 [k] 배 옮긴다 (+ = 바깥, − = 안).
+  Offset sideways(Offset p, double k) => ax * (along(p - c, ax) * k);
+
   // 갸름하게: 아래 볼(±50°)을 얼굴 가운데 쪽으로.
   if (v.slim > 0) {
     for (final deg in [50.0, -50.0]) {
       final p = at(deg);
-      move(p, Offset((c.dx - p.dx) * 0.22 * v.slim, 0), w * 0.32);
+      move(p, sideways(p, -0.22 * v.slim), w * 0.32);
     }
   }
   // V라인: 턱 옆(±28°)을 턱 끝 쪽(안쪽·조금 아래)으로.
   if (v.vline > 0) {
     for (final deg in [28.0, -28.0]) {
       final p = at(deg);
-      move(p, Offset((c.dx - p.dx) * 0.28 * v.vline, h * 0.02 * v.vline), w * 0.24);
+      move(p, sideways(p, -0.28 * v.vline) + down * (h * 0.02 * v.vline), w * 0.24);
     }
   }
   // 얼굴 폭: 광대 높이(±85°)를 안(−)·밖(+)으로.
   if (v.width != 0) {
     for (final deg in [85.0, -85.0]) {
       final p = at(deg);
-      move(p, Offset((p.dx - c.dx) * 0.10 * v.width, 0), w * 0.35);
+      move(p, sideways(p, 0.10 * v.width), w * 0.35);
     }
   }
   // 턱 길이: 턱 끝(0°)을 아래(+)·위(−)로.
   if (v.chin != 0) {
     final p = at(0);
-    move(p, Offset(0, h * 0.06 * v.chin), w * 0.3);
+    move(p, down * (h * 0.06 * v.chin), w * 0.3);
   }
   // 얼굴 작게: 얼굴 전체를 가운데로 조금 줄인다.
   if (v.small > 0) {
     scales.add(ScaleWarp(c, -0.25 * v.small, math.max(w, h) * 0.75));
   }
-  // 눈 크게: 눈마다 키운다. 반경 = 눈 폭.
+  // 눈 크게: 눈마다 키운다. 반경 = 눈 폭(얼굴 가로 축으로 잰 것).
   if (v.eyes > 0) {
     for (final eye in [face.leftEye, face.rightEye]) {
-      final ps = [for (final p in eye) px(p)];
-      var ex0 = double.infinity;
-      var ex1 = -double.infinity;
-      for (final p in ps) {
-        ex0 = math.min(ex0, p.dx);
-        ex1 = math.max(ex1, p.dx);
-      }
       final center = px(FaceGeometry._mean(eye));
-      final r = math.max(ex1 - ex0, 1).toDouble();
+      var e0 = double.infinity;
+      var e1 = -double.infinity;
+      for (final q in eye) {
+        final x = along(px(q) - center, ax);
+        e0 = math.min(e0, x);
+        e1 = math.max(e1, x);
+      }
+      final r = math.max(e1 - e0, 1).toDouble();
       if (scales.length < maxScaleWarps) scales.add(ScaleWarp(center, 0.35 * v.eyes, r));
     }
   }

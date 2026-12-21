@@ -1,3 +1,4 @@
+// ignore_for_file: avoid_print — 재기만 하는 도구라 숫자를 바로 찍는다.
 // 실시간 렌더러 속도 재기 (전체 시험에 안 들어감): flutter test test_shots/live_speed_test.dart
 import 'dart:io';
 
@@ -30,6 +31,10 @@ void main() {
       sw = Stopwatch()..start();
       final preview = await decodePhoto(src, maxLongEdge: LivePhoto.previewLongEdge);
       print('미리보기 풀기 ${preview.width}x${preview.height} ${sw.elapsedMilliseconds}ms');
+      final small = await decodePhoto(src, maxLongEdge: LivePhoto.quickLongEdge);
+      sw = Stopwatch()..start();
+      await bakeLut(small, lut);
+      print('필터 먼저 보여 주기(작은 그림) ${sw.elapsedMilliseconds}ms');
       for (var i = 0; i < 3; i++) {
         sw = Stopwatch()..start();
         await bakeLut(preview, lut);

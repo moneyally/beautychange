@@ -34,7 +34,15 @@ class DartExporter {
     final h = r.swapsSides ? base.width : base.height;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    paintRecipe(canvas, Size(w.toDouble(), h.toDouble()), base, filtered, r);
+    final program = r.hasTone ? await liveToneProgram() : null;
+    (ui.Image, ui.Image)? tone;
+    if (program != null) {
+      // 미리보기와 같은 톤 단계 (하이라이트·그림자·생동감·선명도).
+      tone = await toneInputs(base, filtered, r, w, h);
+      paintTone(canvas, program, tone.$1, tone.$2, r.tone, w, h);
+    } else {
+      paintRecipe(canvas, Size(w.toDouble(), h.toDouble()), base, filtered, r);
+    }
     if (request.watermark) _watermark(canvas, Size(w.toDouble(), h.toDouble()));
     final picture = recorder.endRecording();
     final out = await picture.toImage(w, h);
@@ -43,6 +51,10 @@ class DartExporter {
     out.dispose();
     base.dispose();
     filtered?.dispose();
+    if (tone != null) {
+      tone.$1.dispose();
+      if (!identical(tone.$1, tone.$2)) tone.$2.dispose();
+    }
     if (data == null) throw const EngineException(EngineErrorCode.unknown, 'no pixels');
     final rgba = data.buffer.asUint8List();
     final quality = request.quality;

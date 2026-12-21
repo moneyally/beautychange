@@ -41,6 +41,8 @@ flutter:
     - assets/brand/
     - assets/fonts/Pretendard-LICENSE.txt
   # 글꼴의 원본은 ssot/design_tokens.json font (bc_tool check 가 맞춰 본다).
+  shaders:
+    - shaders/live_tone.frag
   fonts:
     - family: Pretendard
       fonts:

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:edit_core/edit_core.dart';
 
 /// 실시간 렌더러가 그리는 값 계산 (ADR 0016). 픽셀 바깥 계산만 — 화면·파일 일은 live_photo / dart_exporter.
@@ -46,6 +47,30 @@ class LutTable {
 
   final int size;
   final Float32List data;
+
+  /// 피부 보호([amount] 0~1, filters.yaml skin_protect/100)를 표 안에 구운 새 표. 실시간 렌더러는 얼굴 마스크가
+  /// 없어 피부 보호가 '원래 색'만의 함수가 되므로 표 칸마다 한 번만 계산하면 된다 (그리는 비용 0).
+  LutTable withSkinProtect(double amount) {
+    if (amount <= 0) return this;
+    final out = Float32List.fromList(data);
+    final n = size - 1;
+    for (var b = 0; b < size; b++) {
+      for (var g = 0; g < size; g++) {
+        for (var r = 0; r < size; r++) {
+          final i = ((b * size + g) * size + r) * 3;
+          final p = protectSkin(
+            (r: r / n, g: g / n, b: b / n),
+            (r: data[i], g: data[i + 1], b: data[i + 2]),
+            amount,
+          );
+          out[i] = p.r;
+          out[i + 1] = p.g;
+          out[i + 2] = p.b;
+        }
+      }
+    }
+    return LutTable(size, out);
+  }
 
   /// 사면체 보간. [out] 에 r·g·b (0~1) 를 쓴다.
   void sampleInto(double r, double g, double b, Float32List out) {
@@ -101,10 +126,11 @@ Uint8List applyLutRgba(Uint8List rgba, LutTable lut, double amount) {
   final out = Uint8List(rgba.length);
   final s = Float32List(3);
   final a = amount.clamp(0.0, 1.0);
+  const k = 1 / 255;
   for (var i = 0; i < rgba.length; i += 4) {
-    final r = rgba[i] / 255;
-    final g = rgba[i + 1] / 255;
-    final b = rgba[i + 2] / 255;
+    final r = rgba[i] * k;
+    final g = rgba[i + 1] * k;
+    final b = rgba[i + 2] * k;
     lut.sampleInto(r, g, b, s);
     out[i] = ((r + (s[0] - r) * a) * 255).round().clamp(0, 255);
     out[i + 1] = ((g + (s[1] - g) * a) * 255).round().clamp(0, 255);
@@ -124,7 +150,47 @@ const liveAdjustParams = {
   'temperature',
   'tint',
   'fade',
+  // 톤 단계 (shaders/live_tone.frag): 밝은 곳·어두운 곳·중간 대비·덜 진한 색만.
+  'highlights',
+  'shadows',
+  'vibrance',
+  'clarity',
 };
+
+/// 톤 단계 값 (-1~1): 하이라이트 · 그림자 · 생동감 · 선명도. 셰이더 uTone 과 같은 순서.
+typedef Tone = ({double highlights, double shadows, double vibrance, double clarity});
+
+const Tone noTone = (highlights: 0, shadows: 0, vibrance: 0, clarity: 0);
+
+/// 톤 계산 (셰이더 live_tone.frag 와 같은 식, 0~1 sRGB). 시험이 셰이더 그림과 이 값을 대조한다.
+({double r, double g, double b}) toneOf(
+  double r,
+  double g,
+  double b,
+  ({double r, double g, double b}) blur,
+  Tone t,
+) {
+  double luma(double r, double g, double b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  final l = luma(r, g, b);
+  double step(double c, double bc) {
+    final v = c + t.highlights * 0.35 * l * l + t.shadows * 0.35 * (1 - l) * (1 - l);
+    final mid = 1 - (l * 2 - 1).abs();
+    final vb = bc;
+    return (v + (v - vb) * t.clarity * 1.2 * mid).clamp(0.0, 1.0);
+  }
+
+  // 선명도는 '이미 하이라이트·그림자를 더한 값 − 흐린 값'.
+  var cr = step(r, blur.r);
+  var cg = step(g, blur.g);
+  var cb = step(b, blur.b);
+  final lc = luma(cr, cg, cb);
+  final sat = math.max(cr, math.max(cg, cb)) - math.min(cr, math.min(cg, cb));
+  final k = 1 + t.vibrance * (1 - sat);
+  cr = (lc + (cr - lc) * k).clamp(0.0, 1.0);
+  cg = (lc + (cg - lc) * k).clamp(0.0, 1.0);
+  cb = (lc + (cb - lc) * k).clamp(0.0, 1.0);
+  return (r: cr, g: cg, b: cb);
+}
 
 /// 실시간 렌더러가 그릴 수 있는 도구와 값.
 const liveTools = {'adjust.basic', 'filter.lut', 'edit.rotate'};
@@ -230,6 +296,7 @@ class LiveRecipe {
     this.angle = 0,
     this.flipH = false,
     this.flipV = false,
+    this.tone = noTone,
   });
 
   factory from(RenderPlan plan) {
@@ -239,10 +306,18 @@ class LiveRecipe {
     var angle = 0;
     var flipH = false;
     var flipV = false;
+    var tone = noTone;
     for (final s in plan.steps) {
       switch (s.tool.id) {
         case 'adjust.basic':
           matrix = composeMatrix(matrix, adjustMatrix(s.params));
+          double v(String k) => ((s.params[k] as num?) ?? 0) / 50;
+          tone = (
+            highlights: v('highlights'),
+            shadows: v('shadows'),
+            vibrance: v('vibrance'),
+            clarity: v('clarity'),
+          );
         case 'filter.lut':
           final f = s.params['filter'];
           if (f is String && f.isNotEmpty) {
@@ -262,6 +337,7 @@ class LiveRecipe {
       angle: angle,
       flipH: flipH,
       flipV: flipV,
+      tone: tone,
     );
   }
 
@@ -273,6 +349,11 @@ class LiveRecipe {
   final int angle;
   final bool flipH;
   final bool flipV;
+
+  /// 톤 단계 (하이라이트·그림자·생동감·선명도).
+  final Tone tone;
+
+  bool get hasTone => tone != noTone;
 
   /// 90°·270° 면 가로세로가 바뀐다.
   bool get swapsSides => angle == 90 || angle == 270;

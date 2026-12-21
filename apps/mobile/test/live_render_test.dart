@@ -8,13 +8,16 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
 
 import 'support/test_app.dart';
 
@@ -80,6 +83,83 @@ void main() {
     });
   });
 
+  group('피부 보호', () {
+    test('굽는 도구(tool protectSkin)와 같은 값을 낸다', () {
+      // tool/lib/src/lut/recipe.dart protectSkin 으로 뽑은 기준값 (2026-12-21).
+      const gold = [
+        (
+          (0.85, 0.62, 0.5),
+          (0.7, 0.75, 0.8),
+          0.9,
+          (0.9190782766849944, 0.6750242811516396, 0.6220992437549391),
+        ),
+        (
+          (0.55, 0.38, 0.3),
+          (0.4, 0.4, 0.6),
+          0.6,
+          (0.5550020961738402, 0.3563118859031602, 0.4264635484462754),
+        ),
+        (
+          (0.95, 0.8, 0.7),
+          (1.0, 0.7, 0.9),
+          1.0,
+          (0.9251460674183831, 0.7760184878043512, 0.6765245606442835),
+        ),
+        (
+          (0.3, 0.2, 0.15),
+          (0.35, 0.3, 0.1),
+          0.75,
+          (0.38291506276304854, 0.2768707601574732, 0.19260141149184234),
+        ),
+        ((0.2, 0.5, 0.9), (0.1, 0.6, 0.7), 0.9, (0.1, 0.6, 0.7)),
+      ];
+      for (final (i, o, a, want) in gold) {
+        final got = protectSkin((r: i.$1, g: i.$2, b: i.$3), (r: o.$1, g: o.$2, b: o.$3), a);
+        expect(got.r, closeTo(want.$1, 1e-9), reason: '$i r');
+        expect(got.g, closeTo(want.$2, 1e-9), reason: '$i g');
+        expect(got.b, closeTo(want.$3, 1e-9), reason: '$i b');
+      }
+    });
+
+    test('표에 구운 피부 보호는 표 칸마다 protectSkin 과 같고, 0 이면 표를 그대로 둔다', () {
+      final lut = _generate(9, (r, g, b) => (b, g, r));
+      expect(identical(lut.withSkinProtect(0), lut), isTrue);
+      final p = lut.withSkinProtect(0.9);
+      const n = 8;
+      for (final (r, g, b) in [(7, 5, 4), (6, 4, 3), (2, 4, 7), (8, 7, 6)]) {
+        final i = ((b * 9 + g) * 9 + r) * 3;
+        final want = protectSkin(
+          (r: r / n, g: g / n, b: b / n),
+          (r: lut.data[i], g: lut.data[i + 1], b: lut.data[i + 2]),
+          0.9,
+        );
+        expect(p.data[i], closeTo(want.r, 1e-6));
+        expect(p.data[i + 1], closeTo(want.g, 1e-6));
+        expect(p.data[i + 2], closeTo(want.b, 1e-6));
+      }
+    });
+
+    testWidgets('피부 보호가 있는 필터는 표에 피부 보호가 구워져 있다', (tester) async {
+      final f = builtInFilters.firstWhere((d) => d.skinProtect > 0);
+      final cached = await tester.runAsync(() => LutCache().table(f.id));
+      final raw = await tester.runAsync(() async {
+        final data = await rootBundle.load(f.lutAsset(CameraLens.rear));
+        return decodeLutPng(data.buffer.asUint8List());
+      });
+      final want = raw!.withSkinProtect(f.skinProtect / 100);
+      expect(cached!.data, want.data);
+      expect(cached.data, isNot(raw.data), reason: '피부 보호가 실제로 무언가를 바꿔야 한다');
+    });
+
+    testWidgets('모든 기본 필터 LUT 를 읽고 피부 보호까지 구울 수 있다', (tester) async {
+      final cache = LutCache();
+      for (final f in builtInFilters) {
+        final t = await tester.runAsync(() => cache.table(f.id));
+        expect(t!.size, 33, reason: f.id);
+      }
+    });
+  });
+
   group('색 행렬', () {
     test('값이 모두 0 이면 아무것도 바꾸지 않는다', () {
       expect(applyMatrix(adjustMatrix(const {}), 12, 128, 240), [12, 128, 240]);
@@ -137,13 +217,24 @@ void main() {
       expect(r.angle, 90);
       expect(r.swapsSides, isTrue);
       expect(r.flipH, isTrue);
+      final t = LiveRecipe.from(
+        plan([
+          ('adjust.basic', {'highlights': 50, 'shadows': -25, 'vibrance': 10, 'clarity': -50}),
+        ]),
+      ).tone;
+      expect((t.highlights, t.shadows, t.vibrance, t.clarity), (1.0, -0.5, 0.2, -1.0));
       expect(applyMatrix(r.matrix, 100, 100, 100).first, greaterThan(100));
     });
 
-    test('실시간 렌더러가 못 그리는 조정 값은 조절판에서 빠진다', () {
+    test('조정 값은 전부 그리고, 얼굴 도구는 엔진이 붙을 때', () {
       final basic = ToolRegistry.builtIn['adjust.basic']!;
       expect(liveSupportsParam(basic, 'brightness'), isTrue);
-      expect(liveSupportsParam(basic, 'highlights'), isFalse);
+      expect(liveSupportsParam(basic, 'highlights'), isTrue, reason: '톤 셰이더로 그린다');
+      expect(
+        basic.params.every((p) => liveSupportsParam(basic, p.name)),
+        isTrue,
+        reason: '조정 값 전부 열림',
+      );
       expect(liveSupportsTool(ToolRegistry.builtIn['skin.smooth']!), isFalse);
     });
   });
@@ -216,6 +307,75 @@ void main() {
       expect((px.r - want).abs(), lessThanOrEqualTo(2), reason: '계산($want) 과 실제 그림이 같아야 한다');
     });
 
+    testWidgets('사진에 적힌 방향(EXIF)대로 돌려서 푼다', (tester) async {
+      final im = img.Image(width: 40, height: 20)..clear(img.ColorRgb8(255, 0, 0));
+      im.exif.imageIfd.orientation = 6;
+      final path = '${dir.path}/o6.jpg';
+      File(path).writeAsBytesSync(img.encodeJpg(im));
+      final ui = await tester.runAsync(() => decodePhoto(path, maxLongEdge: 0));
+      expect((ui!.width, ui.height), (20, 40));
+    });
+
+    for (final (name, params, rgb) in [
+      ('하이라이트', {'highlights': 50}, (150, 150, 150)),
+      ('그림자', {'shadows': 50}, (40, 40, 40)),
+      ('생동감', {'vibrance': 50}, (150, 120, 110)),
+    ]) {
+      testWidgets('$name 은 셰이더 그림과 계산(toneOf)이 같다', (tester) async {
+        final src = photo(8, 8, img.ColorRgb8(rgb.$1, rgb.$2, rgb.$3));
+        final out = '${dir.path}/tone.png';
+        await tester.runAsync(
+          () => DartExporter().export(
+            ExportRequest(
+              sourcePath: src,
+              plan: plan([('adjust.basic', params)]),
+              outPath: out,
+              format: ImageFormat.png,
+            ),
+          ),
+        );
+        final px = img.decodePng(File(out).readAsBytesSync())!.getPixel(4, 4);
+        final c = (r: rgb.$1 / 255, g: rgb.$2 / 255, b: rgb.$3 / 255);
+        final r = LiveRecipe.from(plan([('adjust.basic', params)]));
+        final want = toneOf(c.r, c.g, c.b, c, r.tone);
+        expect((px.r - want.r * 255).abs(), lessThanOrEqualTo(2), reason: '$name r');
+        expect((px.g - want.g * 255).abs(), lessThanOrEqualTo(2), reason: '$name g');
+        expect((px.b - want.b * 255).abs(), lessThanOrEqualTo(2), reason: '$name b');
+        expect((px.r, px.g, px.b) != rgb, isTrue, reason: '$name 이 실제로 바뀌어야 한다');
+      });
+    }
+
+    testWidgets('선명도는 경계의 대비를 키우고 평평한 곳은 그대로 둔다', (tester) async {
+      // 흐림 세기는 긴 변에 비례(1/200) — 실제 사진 크기에 가깝게 800 으로.
+      final im = img.Image(width: 800, height: 16);
+      for (final p in im) {
+        final v = p.x < 400 ? 90 : 160;
+        p
+          ..r = v
+          ..g = v
+          ..b = v;
+      }
+      final src = '${dir.path}/edge.png';
+      File(src).writeAsBytesSync(img.encodePng(im));
+      final out = '${dir.path}/clar.png';
+      await tester.runAsync(
+        () => DartExporter().export(
+          ExportRequest(
+            sourcePath: src,
+            plan: plan([
+              ('adjust.basic', {'clarity': 50}),
+            ]),
+            outPath: out,
+            format: ImageFormat.png,
+          ),
+        ),
+      );
+      final o = img.decodePng(File(out).readAsBytesSync())!;
+      expect(o.getPixel(398, 8).r, lessThan(90), reason: '경계 바로 앞 어두운 쪽은 더 어둡게');
+      expect(o.getPixel(402, 8).r, greaterThan(160), reason: '경계 바로 뒤 밝은 쪽은 더 밝게');
+      expect((o.getPixel(100, 8).r - 90).abs(), lessThanOrEqualTo(3), reason: '멀리 평평한 곳은 그대로');
+    });
+
     testWidgets('흑백 필터를 끝까지 씌워 저장하면 결과가 회색이다', (tester) async {
       final bw = builtInFilters.firstWhere((f) => f.id.startsWith('bw_'));
       final src = photo(16, 16, img.ColorRgb8(30, 160, 220));
@@ -248,6 +408,79 @@ void main() {
       final native = LiveFallbackRenderEngine(FakeRenderEngine(), dart);
       await native.export(req);
       expect(dart.calls, 1, reason: '네이티브가 되면 그쪽 결과');
+    });
+  });
+
+  group('실시간 그림판', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('live_photo'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    Future<void> show(WidgetTester tester, String path, RenderPlan p) async {
+      // 파일 읽기·풀기는 진짜 시간에 끝난다 → runAsync 안에서 띄우고 기다린다.
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SizedBox(
+              width: 300,
+              height: 300,
+              child: LivePhoto(sourcePath: path, plan: p, luts: LutCache()),
+            ),
+          ),
+        );
+        for (var i = 0; i < 10; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          await tester.pump();
+        }
+      });
+      await tester.pump();
+    }
+
+    String photo() {
+      final path = '${dir.path}/p.png';
+      File(path).writeAsBytesSync(
+        img.encodePng(img.Image(width: 30, height: 20)..clear(img.ColorRgb8(90, 140, 200))),
+      );
+      return path;
+    }
+
+    String painterOf(WidgetTester tester) => tester
+        .widget<CustomPaint>(find.byKey(const ValueKey('editor.live')))
+        .painter
+        .runtimeType
+        .toString();
+
+    testWidgets('톤 값이 없으면 바로 그리기, 하이라이트를 올리면 톤 셰이더로 그린다', (tester) async {
+      final path = photo();
+      await show(
+        tester,
+        path,
+        plan([
+          ('adjust.basic', {'brightness': 10}),
+        ]),
+      );
+      expect(painterOf(tester), '_RecipePainter');
+      await show(
+        tester,
+        path,
+        plan([
+          ('adjust.basic', {'highlights': 30}),
+        ]),
+      );
+      expect(painterOf(tester), '_TonePainter');
+    });
+
+    testWidgets('90° 돌리면 그림 칸의 가로세로가 바뀐다', (tester) async {
+      final path = photo();
+      await show(
+        tester,
+        path,
+        plan([
+          ('edit.rotate', {'angle': 90, 'flipH': false, 'flipV': false}),
+        ]),
+      );
+      final box = tester.getSize(find.byKey(const ValueKey('editor.live')));
+      expect(box.height, greaterThan(box.width));
     });
   });
 
@@ -298,7 +531,7 @@ void main() {
 }
 
 class _FailingEngine extends FakeRenderEngine {
-  _FailingEngine(this.code);
+  new(this.code);
 
   final EngineErrorCode code;
 

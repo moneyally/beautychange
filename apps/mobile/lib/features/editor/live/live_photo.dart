@@ -18,9 +18,11 @@ class LutCache {
     final f = builtInFilters.where((d) => d.id == filterId).firstOrNull;
     if (f == null) return Future.error(ArgumentError('모르는 필터: $filterId'));
     final asset = f.lutAsset(CameraLens.rear);
+    final skin = f.skinProtect / 100;
     return _tables.putIfAbsent(asset, () async {
       final data = await (bundle ?? rootBundle).load(asset);
-      return await Isolate.run(() => decodeLutPng(data.buffer.asUint8List()));
+      // 피부 보호까지 표에 구워 둔다 (filters.yaml skin_protect, 흑백·톤 필터는 0).
+      return await Isolate.run(() => decodeLutPng(data.buffer.asUint8List()).withSkinProtect(skin));
     });
   }
 }
@@ -64,6 +66,7 @@ Future<ui.Image> bakeLut(ui.Image source, LutTable lut, {double amount = 1}) asy
   final data = await source.toByteData();
   if (data == null) throw StateError('픽셀을 읽지 못했어요');
   final rgba = data.buffer.asUint8List();
+  // Isolate.run 결과는 Isolate.exit 로 복사 없이 돌아온다 (Flutter 동시성 문서).
   final out = await Isolate.run(() => applyLutRgba(rgba, lut, amount));
   final buffer = await ui.ImmutableBuffer.fromUint8List(out);
   final desc = ui.ImageDescriptor.raw(
@@ -101,7 +104,8 @@ void paintRecipe(Canvas canvas, Size size, ui.Image base, ui.Image? filtered, Li
   if (filtered != null && r.filterAmount > 0) {
     canvas.drawImageRect(
       filtered,
-      src,
+      // 먼저 보여 주는 작은 필터 그림도 같은 자리에 맞춰 늘린다 (자기 크기 기준).
+      Rect.fromLTWH(0, 0, filtered.width.toDouble(), filtered.height.toDouble()),
       dst,
       Paint()
         ..filterQuality = FilterQuality.medium
@@ -113,6 +117,94 @@ void paintRecipe(Canvas canvas, Size size, ui.Image base, ui.Image? filtered, Li
     ..restore();
 }
 
+/// 톤 셰이더 (shaders/live_tone.frag). 한 번만 읽는다. 못 읽으면 null (톤은 그리지 않고 나머지는 그대로).
+Future<ui.FragmentProgram?> liveToneProgram() =>
+    _toneProgram ??= ui.FragmentProgram.fromAsset('shaders/live_tone.frag')
+        .then<ui.FragmentProgram?>((p) => p, onError: (Object _) => null);
+Future<ui.FragmentProgram?>? _toneProgram;
+
+/// 선명도용 흐림 세기: 그림 긴 변에 비례 (미리보기·저장 크기가 달라도 같은 느낌).
+double clarityBlurSigma(int width, int height) => math.max(width, height) / 200;
+
+/// 톤 단계 입력 그림 그리기: 레시피를 [w]×[h] 로 + (선명도면) 흐린 것. 미리보기·저장 공통.
+void _drawMid(Canvas c, ui.Image base, ui.Image? filtered, LiveRecipe r, int w, int h) =>
+    paintRecipe(c, Size(w.toDouble(), h.toDouble()), base, filtered, r);
+
+void _drawBlur(Canvas c, ui.Image mid) {
+  final sigma = clarityBlurSigma(mid.width, mid.height);
+  c.drawImage(
+    mid,
+    Offset.zero,
+    Paint()
+      ..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.clamp),
+  );
+}
+
+ui.Picture _record(void Function(Canvas c) draw) {
+  final rec = ui.PictureRecorder();
+  draw(Canvas(rec));
+  return rec.endRecording();
+}
+
+/// 미리보기용: 그래픽 칩에서 바로 (toImageSync).
+(ui.Image mid, ui.Image blur) toneInputsSync(
+  ui.Image base,
+  ui.Image? filtered,
+  LiveRecipe r,
+  int w,
+  int h,
+) {
+  final p1 = _record((c) => _drawMid(c, base, filtered, r, w, h));
+  final mid = p1.toImageSync(w, h);
+  p1.dispose();
+  if (r.tone.clarity == 0) return (mid, mid);
+  final p2 = _record((c) => _drawBlur(c, mid));
+  final blur = p2.toImageSync(w, h);
+  p2.dispose();
+  return (mid, blur);
+}
+
+/// 저장용: 다 그려질 때까지 기다린다 (toImage).
+Future<(ui.Image mid, ui.Image blur)> toneInputs(
+  ui.Image base,
+  ui.Image? filtered,
+  LiveRecipe r,
+  int w,
+  int h,
+) async {
+  final p1 = _record((c) => _drawMid(c, base, filtered, r, w, h));
+  final mid = await p1.toImage(w, h);
+  p1.dispose();
+  if (r.tone.clarity == 0) return (mid, mid);
+  final p2 = _record((c) => _drawBlur(c, mid));
+  final blur = await p2.toImage(w, h);
+  p2.dispose();
+  return (mid, blur);
+}
+
+/// 톤 셰이더로 [w]×[h] 칸을 칠한다 (미리보기·저장 공통).
+void paintTone(
+  Canvas canvas,
+  ui.FragmentProgram program,
+  ui.Image mid,
+  ui.Image blur,
+  Tone t,
+  int w,
+  int h,
+) {
+  final shader = program.fragmentShader()
+    ..setFloat(0, w.toDouble())
+    ..setFloat(1, h.toDouble())
+    ..setFloat(2, t.highlights)
+    ..setFloat(3, t.shadows)
+    ..setFloat(4, t.vibrance)
+    ..setFloat(5, t.clarity)
+    ..setImageSampler(0, mid)
+    ..setImageSampler(1, blur);
+  canvas.drawRect(Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), Paint()..shader = shader);
+  shader.dispose();
+}
+
 /// 편집기 미리보기 (네이티브 엔진이 없을 때). 계획이 바뀌면 바로 다시 그린다 — 필터를 바꿀 때만 한 번 굽는다.
 class LivePhoto extends StatefulWidget {
   const new({super.key, required this.sourcePath, required this.plan, required this.luts});
@@ -121,8 +213,11 @@ class LivePhoto extends StatefulWidget {
   final RenderPlan plan;
   final LutCache luts;
 
-  /// 미리보기 긴 변 상한 (화면보다 크게 풀 필요 없다).
-  static const previewLongEdge = 1600;
+  /// 미리보기 긴 변 상한. 폰 화면 사진 칸(긴 변 ~1300 물리 픽셀)보다 조금 크게 — 필터를 바꿀 때 굽는 시간이 픽셀 수에 비례한다.
+  static const previewLongEdge = 1400;
+
+  /// 필터를 바꿀 때 먼저 보여 주는 작은 그림의 긴 변.
+  static const quickLongEdge = 480;
 
   @override
   State<LivePhoto> createState() => _LivePhotoState();
@@ -130,15 +225,63 @@ class LivePhoto extends StatefulWidget {
 
 class _LivePhotoState extends State<LivePhoto> {
   ui.Image? _base;
+  ui.Image? _small;
   ui.Image? _filtered;
   String? _filteredFor;
   bool _failed = false;
   int _gen = 0;
+  ui.FragmentProgram? _program;
+
+  // 톤 단계 입력 (레시피가 같으면 다시 안 만든다).
+  LiveRecipe? _toneFor;
+  ui.Image? _toneFiltered;
+  (ui.Image, ui.Image)? _toneImages;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(
+      liveToneProgram().then((p) {
+        if (mounted) setState(() => _program = p);
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    _dropTone();
+    super.dispose();
+  }
+
+  void _dropTone() {
+    final t = _toneImages;
+    if (t != null) {
+      t.$1.dispose();
+      if (!identical(t.$1, t.$2)) t.$2.dispose();
+    }
+    _toneImages = null;
+    _toneFor = null;
+  }
+
+  /// 톤이 있으면 셰이더 입력 그림을 바로(sync) 만든다. 슬라이더마다 그래픽 칩에서 다시 그린다.
+  (ui.Image, ui.Image)? _tone(ui.Image base, ui.Image? filtered, LiveRecipe r) {
+    final program = _program;
+    if (!r.hasTone || program == null) return null;
+    if (_toneImages != null &&
+        _toneFor != null &&
+        _RecipePainter.same(_toneFor!, r) &&
+        identical(_toneFiltered, filtered)) {
+      return _toneImages;
+    }
+    _dropTone();
+    final w = r.swapsSides ? base.height : base.width;
+    final h = r.swapsSides ? base.width : base.height;
+    final made = toneInputsSync(base, filtered, r, w, h);
+    _toneImages = made;
+    _toneFor = r;
+    _toneFiltered = filtered;
+    return made;
   }
 
   @override
@@ -155,15 +298,30 @@ class _LivePhotoState extends State<LivePhoto> {
     final gen = ++_gen;
     try {
       final image = await decodePhoto(widget.sourcePath, maxLongEdge: LivePhoto.previewLongEdge);
+      final small = await decodePhoto(widget.sourcePath, maxLongEdge: LivePhoto.quickLongEdge);
       if (!mounted || gen != _gen) return;
       setState(() {
         _base = image;
+        _small = small;
         _filtered = null;
         _filteredFor = null;
       });
       await _ensureFilter();
+      unawaited(_prefetch(gen));
     } on Object {
       if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  /// 사진이 뜬 뒤 필터 표를 하나씩 미리 읽어 둔다 — 처음 고르는 필터도 표 읽는 시간(~0.1초) 없이 바로.
+  Future<void> _prefetch(int gen) async {
+    for (final f in builtInFilters) {
+      if (!mounted || gen != _gen) return;
+      try {
+        await widget.luts.table(f.id);
+      } on Object {
+        // 못 읽은 필터는 고를 때 다시 시도한다.
+      }
     }
   }
 
@@ -174,6 +332,13 @@ class _LivePhotoState extends State<LivePhoto> {
     _filteredFor = id;
     try {
       final lut = await widget.luts.table(id);
+      // 먼저 작은 그림으로 바로 보여 주고(수십 ms), 선명한 그림이 구워지면 바꾼다 — 필터 바꿀 때 멈칫 줄이기.
+      final small = _small;
+      if (small != null) {
+        final quick = await bakeLut(small, lut);
+        if (!mounted || _filteredFor != id) return;
+        setState(() => _filtered = quick);
+      }
       final baked = await bakeLut(base, lut);
       if (!mounted || _filteredFor != id) return;
       setState(() => _filtered = baked);
@@ -187,15 +352,22 @@ class _LivePhotoState extends State<LivePhoto> {
   Widget build(BuildContext context) {
     final base = _base;
     // 사진을 푸는 동안·못 풀었을 때는 빈 자리 (빙글 도는 표시 없이 — 큰 사진도 보통 한순간이다).
-    if (base == null) return SizedBox.expand(key: ValueKey(_failed ? 'live.failed' : 'live.loading'));
+    if (base == null) {
+      return SizedBox.expand(key: ValueKey(_failed ? 'live.failed' : 'live.loading'));
+    }
     final r = LiveRecipe.from(widget.plan);
     final aspect = r.swapsSides ? base.height / base.width : base.width / base.height;
+    final filtered = r.filterId == _filteredFor ? _filtered : null;
+    final tone = _tone(base, filtered, r);
+    final program = _program;
     return Center(
       child: AspectRatio(
         aspectRatio: aspect,
         child: CustomPaint(
           key: const ValueKey('editor.live'),
-          painter: _RecipePainter(base, r.filterId == _filteredFor ? _filtered : null, r),
+          painter: tone != null && program != null
+              ? _TonePainter(program, tone.$1, tone.$2, r.tone)
+              : _RecipePainter(base, filtered, r),
         ),
       ),
     );
@@ -214,14 +386,15 @@ class _RecipePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RecipePainter old) =>
-      old.base != base || old.filtered != filtered || !_same(old.recipe, recipe);
+      old.base != base || old.filtered != filtered || !same(old.recipe, recipe);
 
-  static bool _same(LiveRecipe a, LiveRecipe b) =>
+  static bool same(LiveRecipe a, LiveRecipe b) =>
       a.filterId == b.filterId &&
       a.filterAmount == b.filterAmount &&
       a.angle == b.angle &&
       a.flipH == b.flipH &&
       a.flipV == b.flipV &&
+      a.tone == b.tone &&
       _listEq(a.matrix, b.matrix);
 
   static bool _listEq(List<double> a, List<double> b) {
@@ -230,4 +403,25 @@ class _RecipePainter extends CustomPainter {
     }
     return true;
   }
+}
+
+class _TonePainter extends CustomPainter {
+  new(this.program, this.mid, this.blur, this.tone);
+
+  final ui.FragmentProgram program;
+  final ui.Image mid;
+  final ui.Image blur;
+  final Tone tone;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..scale(size.width / mid.width, size.height / mid.height);
+    paintTone(canvas, program, mid, blur, tone, mid.width, mid.height);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_TonePainter old) => old.mid != mid || old.blur != blur || old.tone != tone;
 }

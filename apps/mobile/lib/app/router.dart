@@ -47,9 +47,20 @@ abstract final class Routes {
       : Uri(path: camera, queryParameters: {'filter': filterId}).toString();
 
   /// [category] 를 주면 편집기가 그 도구 묶음을 펼친 채 열린다 (홈 도구 칸).
-  static String editorWith({String? source, String? project, ToolCategory? category}) => Uri(
+  /// [rotateTurns] 는 카메라에서 돌려 찍은 사진(90° 단위 횟수) — 새 프로젝트에 회전 한 줄로 들어간다.
+  static String editorWith({
+    String? source,
+    String? project,
+    ToolCategory? category,
+    int rotateTurns = 0,
+  }) => Uri(
     path: editor,
-    queryParameters: {'src': ?source, 'project': ?project, 'tool': ?category?.name},
+    queryParameters: {
+      'src': ?source,
+      'project': ?project,
+      'tool': ?category?.name,
+      if (rotateTurns % 4 != 0) 'rot': '${rotateTurns % 4}',
+    },
   ).toString();
 
   static String aiTemplateWith(String id) =>
@@ -137,6 +148,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           sourcePath: state.uri.queryParameters['src'],
           projectId: state.uri.queryParameters['project'],
           category: ToolCategory.values.asNameMap()[state.uri.queryParameters['tool']],
+          rotateTurns: int.tryParse(state.uri.queryParameters['rot'] ?? '') ?? 0,
         ),
       ),
       GoRoute(

@@ -17,7 +17,7 @@ import 'package:flutter_riverpod/misc.dart';
 /// 에디터를 여는 방법: 새 사진 경로 또는 기존 프로젝트 id.
 @immutable
 class EditorArgs {
-  const new({this.sourcePath, this.projectId, this.category});
+  const new({this.sourcePath, this.projectId, this.category, this.rotateTurns = 0});
 
   final String? sourcePath;
   final String? projectId;
@@ -25,15 +25,19 @@ class EditorArgs {
   /// 처음에 펼쳐 둘 도구 묶음 (홈 도구 칸에서 들어올 때). 없으면 기본 묶음.
   final ToolCategory? category;
 
+  /// 새 사진을 이만큼(90° 단위) 돌린 채 시작한다 (카메라 돌리기). 기존 프로젝트에는 쓰지 않는다.
+  final int rotateTurns;
+
   @override
   bool operator ==(Object other) =>
       other is EditorArgs &&
       other.sourcePath == sourcePath &&
       other.projectId == projectId &&
-      other.category == category;
+      other.category == category &&
+      other.rotateTurns == rotateTurns;
 
   @override
-  int get hashCode => Object.hash(sourcePath, projectId, category);
+  int get hashCode => Object.hash(sourcePath, projectId, category, rotateTurns);
 }
 
 /// 지금 열어 둔 도구와 아직 적용하지 않은 값.
@@ -206,7 +210,7 @@ class EditorController extends Notifier<EditorState> {
         project = Project(
           id: id,
           sourcePath: await dirs.adoptSource(src, id: id),
-          stack: EditStack.empty,
+          stack: _startStack(now),
           createdAt: now,
           updatedAt: now,
         );
@@ -217,6 +221,22 @@ class EditorController extends Notifier<EditorState> {
       state = state.copyWith(status: EditorStatus.failed, error: () => EngineErrorCode.decode);
     }
   }
+
+  /// 새 프로젝트의 첫 편집 기록. 카메라에서 돌려 찍었으면 회전 한 줄 (되돌리기로 뺄 수 있다).
+  EditStack _startStack(DateTime now) {
+    final turns = args.rotateTurns % 4;
+    if (turns == 0) return EditStack.empty;
+    return EditStack.empty.apply(
+      EditOp(
+        id: _newId(),
+        type: _rotateTool,
+        params: {'angle': turns * 90, 'flipH': false, 'flipV': false},
+        createdAt: now,
+      ),
+    );
+  }
+
+  static const _rotateTool = 'edit.rotate';
 
   Future<void> _openPreview(String path) async {
     try {

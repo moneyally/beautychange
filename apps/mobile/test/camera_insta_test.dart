@@ -4,6 +4,8 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/camera_page.dart';
+import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/editor_page.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,6 +90,60 @@ void main() {
       await tester.tap(find.bySemanticsLabel(en.cameraShutter));
       await settle(tester);
       expect(app.camera.captures, 1);
+    });
+  });
+
+  group('돌리기', () {
+    testWidgets('돌리기를 누를 때마다 미리보기가 90도씩 돌고 네 번이면 한 바퀴다', (tester) async {
+      await openCamera(tester);
+      double turns() =>
+          tester.widget<AnimatedRotation>(find.byKey(const ValueKey('camera.rotation'))).turns;
+      final rotate = find.byKey(const ValueKey('camera.rotate'));
+      expect(turns(), 0);
+      for (var i = 1; i <= 4; i++) {
+        await tester.tap(rotate);
+        await settle(tester);
+        expect(turns(), i / 4, reason: '앞으로만 돈다 (270→360 도 거꾸로 돌지 않음)');
+      }
+      expect(find.text('90°'), findsNothing, reason: '한 바퀴 돌면 처음 아이콘으로');
+      await tester.tap(rotate);
+      await settle(tester);
+      expect(find.text('90°'), findsOneWidget);
+    });
+
+    testWidgets('돌려 찍은 사진은 확인 화면도 돌아가 있고 편집기에 회전 한 줄로 넘어간다', (tester) async {
+      final app = await openCamera(tester);
+      final rotate = find.byKey(const ValueKey('camera.rotate'));
+      await tester.tap(rotate);
+      await tester.tap(rotate);
+      await tester.tap(rotate);
+      await settle(tester);
+      await tester.tap(find.bySemanticsLabel(en.cameraShutter));
+      await settle(tester);
+      final review = tester.widget<RotatedBox>(
+        find.byKey(const ValueKey('camera.review.rotation')),
+      );
+      expect(review.quarterTurns, 3);
+      await tester.tap(find.text(en.captureReviewEdit));
+      await settle(tester);
+      final page = tester.widget<EditorPage>(find.byType(EditorPage));
+      expect(page.rotateTurns, 3);
+      final args = EditorArgs(sourcePath: page.sourcePath, rotateTurns: 3);
+      final op = app.container.read(editorControllerProvider(args)).stack.active.single;
+      expect(op.type, 'edit.rotate');
+      expect(op.params['angle'], 270);
+    });
+
+    testWidgets('안 돌리고 찍으면 편집 기록이 비어 있다', (tester) async {
+      final app = await openCamera(tester);
+      await tester.tap(find.bySemanticsLabel(en.cameraShutter));
+      await settle(tester);
+      await tester.tap(find.text(en.captureReviewEdit));
+      await settle(tester);
+      final page = tester.widget<EditorPage>(find.byType(EditorPage));
+      expect(page.rotateTurns, 0);
+      final args = EditorArgs(sourcePath: page.sourcePath);
+      expect(app.container.read(editorControllerProvider(args)).stack.active, isEmpty);
     });
   });
 

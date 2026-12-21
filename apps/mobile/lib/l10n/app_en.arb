@@ -89,6 +89,7 @@
   "cameraFilterStrip": "Choose filter",
   "cameraTimer": "Timer",
   "cameraRatio": "Ratio",
+  "cameraRotate": "Rotate",
   "cameraFilterNext": "Next filter",
   "cameraFilterPrevious": "Previous filter",
   "cameraFilterIntensity": "Filter strength",

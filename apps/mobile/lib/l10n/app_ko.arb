@@ -366,6 +366,10 @@
   "@cameraRatio": {
     "description": "화면 비율 버튼"
   },
+  "cameraRotate": "돌리기",
+  "@cameraRotate": {
+    "description": "카메라 옆 도구: 누를 때마다 90도씩 돌림 (접근성 이름)"
+  },
   "cameraFilterNext": "다음 필터",
   "@cameraFilterNext": {
     "description": "스크린 리더 사용자 동작"

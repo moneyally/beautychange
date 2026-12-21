@@ -46,6 +46,11 @@ class _CameraPageState extends ConsumerState<CameraPage>
   Timer? _toastTimer;
 
   int _timerSeconds = 0;
+
+  /// 돌리기 버튼을 누른 횟수 (계속 늘어난다 — 270°→360° 도 앞으로 도는 움직임이 되게). 실제 방향 = % 4.
+  int _spins = 0;
+
+  int get _turns => _spins % 4;
   int? _countdown;
   Timer? _countdownTimer;
 
@@ -144,12 +149,13 @@ class _CameraPageState extends ConsumerState<CameraPage>
   }
 
   /// 편집으로 넘어가는 동안 카메라를 놓고, 돌아오면 다시 켠다 (편집 화면 뒤에서 켜진 채로 두지 않는다).
-  Future<void> _openEditor(String path, EvFirstEditStartSource source) async {
+  Future<void> _openEditor(String path, EvFirstEditStartSource source, {int turns = 0}) async {
     ref.read(analyticsProvider).firstEditStart(source: source);
     _cancelCountdown();
     await _camera.pause();
     if (!mounted) return;
-    await context.push(Routes.editorWith(source: path));
+    // 찍은 사진은 돌려 둔 방향 그대로 편집기에 넘긴다 (편집 기록의 회전 한 줄, 되돌리기 가능).
+    await context.push(Routes.editorWith(source: path, rotateTurns: turns));
     if (!mounted) return;
     if (ref.read(cameraControllerProvider).status == CameraStatus.idle) await _start();
   }
@@ -416,7 +422,12 @@ class _CameraPageState extends ConsumerState<CameraPage>
                           fit: StackFit.expand,
                           children: [
                             Center(
-                              child: _Preview(state: s, grid: settings.cameraGrid, onRetry: _start),
+                              child: _Preview(
+                                state: s,
+                                grid: settings.cameraGrid,
+                                spins: _spins,
+                                onRetry: _start,
+                              ),
                             ),
                             if (_focusRing case final at?) _FocusRing(at: at),
                             if (s.status == CameraStatus.ready) ...[
@@ -454,6 +465,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
                               _ => 0,
                             };
                           }),
+                          spins: _spins,
+                          onRotate: () => setState(() => _spins++),
                           onRatio: () {
                             final i = _ratios.indexOf(s.aspectRatio);
                             unawaited(_camera.setAspectRatio(_ratios[(i + 1) % _ratios.length]));
@@ -501,11 +514,12 @@ class _CameraPageState extends ConsumerState<CameraPage>
             ? null
             : _CaptureReview(
                 capture: s.lastCapture!,
+                turns: _turns,
                 onRetake: _camera.clearCapture,
                 onEdit: () {
                   final path = s.lastCapture!.path;
                   _camera.clearCapture();
-                  unawaited(_openEditor(path, EvFirstEditStartSource.camera));
+                  unawaited(_openEditor(path, EvFirstEditStartSource.camera, turns: _turns));
                 },
               ),
       ),
@@ -514,10 +528,13 @@ class _CameraPageState extends ConsumerState<CameraPage>
 }
 
 class _Preview extends StatelessWidget {
-  const new({required this.state, required this.grid, required this.onRetry});
+  const new({required this.state, required this.grid, required this.spins, required this.onRetry});
 
   final CameraViewState state;
   final bool grid;
+
+  /// 돌리기 누른 횟수. 미리보기가 90°씩 돌아간다.
+  final int spins;
   final Future<void> Function() onRetry;
 
   @override
@@ -533,7 +550,16 @@ class _Preview extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Texture(textureId: session.textureId),
+                // 돌리기: 한 번에 90°, 넘어갈 때 부드럽게 돈다 (동작 줄이기면 바로).
+                AnimatedRotation(
+                  key: const ValueKey('camera.rotation'),
+                  turns: spins / 4,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : BcMotion.baseValue,
+                  curve: Curves.easeOutCubic,
+                  child: Texture(textureId: session.textureId),
+                ),
                 if (grid)
                   const IgnorePointer(
                     child: CustomPaint(key: ValueKey('camera.grid'), painter: CameraGridPainter()),
@@ -594,7 +620,7 @@ class _Message extends StatelessWidget {
   );
 }
 
-/// 왼쪽 세로 도구 줄 (인스타 카메라 배치): 닫기 · 보정 · 얼굴 효과 · 타이머 · 비율 · 구도 선.
+/// 왼쪽 세로 도구 줄 (인스타 카메라 배치): 닫기 · 보정 · 얼굴 효과 · 타이머 · 비율 · 돌리기 · 구도 선.
 /// 밝은 장면에서도 보이게 반투명 검은 동그라미 위에 흰 아이콘.
 class _SideTools extends StatelessWidget {
   const new({
@@ -606,11 +632,15 @@ class _SideTools extends StatelessWidget {
     required this.onBeauty,
     required this.onFaceEffects,
     required this.onTimer,
+    required this.spins,
+    required this.onRotate,
     required this.onRatio,
     required this.onGrid,
   });
 
   final CameraViewState state;
+  final int spins;
+  final VoidCallback onRotate;
   final int timerSeconds;
   final bool beautyOn;
   final bool grid;
@@ -682,6 +712,17 @@ class _SideTools extends StatelessWidget {
               style: style,
               onPressed: onRatio,
               icon: _Glyph(ratio, color: p.onCamera),
+            ),
+            gap(),
+            // 돌리기: 누를 때마다 90° → 180° → 270° → 처음. 돌린 상태면 각도를 보여준다.
+            IconButton(
+              key: const ValueKey('camera.rotate'),
+              tooltip: l.cameraRotate,
+              style: style,
+              onPressed: onRotate,
+              icon: spins % 4 == 0
+                  ? const Icon(Icons.rotate_90_degrees_cw_outlined)
+                  : _Glyph('${spins % 4 * 90}°', color: p.onCamera),
             ),
             gap(),
             IconButton(
@@ -1328,9 +1369,17 @@ class _RecentThumbButton extends StatelessWidget {
 }
 
 class _CaptureReview extends StatelessWidget {
-  const new({required this.capture, required this.onRetake, required this.onEdit});
+  const new({
+    required this.capture,
+    required this.turns,
+    required this.onRetake,
+    required this.onEdit,
+  });
 
   final CaptureResult capture;
+
+  /// 돌리기로 돌려 둔 방향 (90° 단위). 편집기로도 이 방향 그대로 간다.
+  final int turns;
   final VoidCallback onRetake;
   final VoidCallback onEdit;
 
@@ -1347,10 +1396,14 @@ class _CaptureReview extends StatelessWidget {
               borderRadius: BorderRadius.circular(BcRadius.md),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 320),
-                child: Image.file(
-                  File(capture.path),
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const SizedBox(height: 160),
+                child: RotatedBox(
+                  key: const ValueKey('camera.review.rotation'),
+                  quarterTurns: turns,
+                  child: Image.file(
+                    File(capture.path),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const SizedBox(height: 160),
+                  ),
                 ),
               ),
             ),

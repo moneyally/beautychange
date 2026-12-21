@@ -1,7 +1,7 @@
 # 브랜드 — 앱 아이콘
 
 - 두 안 (오너가 GPT 로 만든 그림, 2026-12-21):
-  - **A 손거울 + 렌즈** (로즈 바탕·흰 도형) `icon_original_reference.png` → 지금 앱에 들어감
+  - **A 손거울 + 렌즈** (로즈 바탕·흰 도형) `icon_original_reference.png` → **확정** (오너 2026-12-21), 앱에 들어감
   - **B 셔터 + 물결** (흰 바탕·로즈 도형) `icon_b_original_reference.png`
   - 바꾸려면 `make_icons.py` 의 `DESIGN = "b"` 후 실행. 두 안 미리보기: `--preview` → `icon_a/b_preview_1024.png`.
 - 원본은 `make_icons.py` 안의 도형 값(1024 기준 좌표)과 색(`ssot/design_tokens.json` light.accent `#D63A62`).

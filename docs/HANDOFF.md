@@ -61,7 +61,7 @@
 
 ## 기록
 
-- 2026-12-21 앱 아이콘: 오너가 고른 손거울+렌즈 그림을 같은 비율로 깔끔한 도형으로 다시 그림(`design/brand/make_icons.py`) → iOS AppIcon 세트·안드로이드 적응형(앞·배경·테마 단색)·스토어 512. 실기기 모양 미확인.
+- 2026-12-21 앱 아이콘 **A 손거울+렌즈 확정**(B 셔터안은 make_icons.py 에 남김): 오너가 고른 손거울+렌즈 그림을 같은 비율로 깔끔한 도형으로 다시 그림(`design/brand/make_icons.py`) → iOS AppIcon 세트·안드로이드 적응형(앞·배경·테마 단색)·스토어 512. 실기기 모양 미확인.
 
 - 2026-12-21 디자인 1단계: 앱 글꼴 Pretendard(SSOT font + 생성 BcFont + check), 고른 탭 아이콘이 흰 알약에 가려 안 보이던 것 고침(secondaryContainer), 한국어 화면 캡처 도구(`test_shots/`), 그림 주문서. 시험 mobile 142 통과.
 

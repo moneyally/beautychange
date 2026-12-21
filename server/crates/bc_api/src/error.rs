@@ -21,7 +21,7 @@ pub enum ApiError {
     #[error("not found")]
     NotFound,
     /// 요청이 잘못됨. 코드: bad_template, bad_variants, prompt_too_long, prompt_not_allowed,
-    /// missing_image, too_many_images, consent_required, bad_request
+    /// missing_image, too_many_images, consent_required, bad_request, bad_reason, note_too_long, bad_status
     #[error("bad request: {0}")]
     BadRequest(&'static str),
     /// 사진 형식이 png·jpeg·webp 가 아님.

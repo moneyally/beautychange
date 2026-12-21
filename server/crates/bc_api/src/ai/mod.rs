@@ -10,6 +10,7 @@
 pub mod crypto;
 pub mod http;
 pub mod openai;
+pub mod reports;
 pub mod storage;
 pub mod templates;
 
@@ -307,6 +308,10 @@ impl AiService {
         }
         if v.status != "done" || n >= v.results {
             return Err(ApiError::NotFound);
+        }
+        // 신고한 결과는 그 사용자에게 다시 내주지 않는다 (ADR 0022).
+        if self.reported(user, id, n).await? {
+            return Err(ApiError::Gone);
         }
         self.storage
             .get(&key_out(id, n))

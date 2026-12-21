@@ -72,6 +72,10 @@ async fn main() -> anyhow::Result<()> {
         version: env!("CARGO_PKG_VERSION"),
         ai,
         free_credits: cfg.free_credits,
+        admin_token_hash: cfg
+            .admin_token
+            .as_deref()
+            .map(bc_api::ai::reports::admin_hash),
     };
     let listener = tokio::net::TcpListener::bind(cfg.listen).await?;
     tracing::info!(listen = %cfg.listen, "bc_api 시작");

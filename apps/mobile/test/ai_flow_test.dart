@@ -7,6 +7,8 @@ import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -199,6 +201,61 @@ void main() {
       await tester.pumpAndSettle();
       expect(sharer.shared.last.target, isNull);
       expect(app.analytics.named('share_tap'), hasLength(2));
+    });
+
+    testWidgets('신고하면 이유와 장 번호를 보내고 그 장만 숨긴다 (앱을 나가지 않고)', (tester) async {
+      final api = FakeAiApi();
+      final app = TestApp(aiApi: api, extraPrefs: _history([_entry('job-1')]));
+      await app.pump(tester, location: Routes.aiResultWith('job-1'));
+      await tester.drag(find.byType(PageView), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(en.aiReportTooltip));
+      await tester.pumpAndSettle();
+      final send = find.byKey(const ValueKey('ai.report.send'));
+      expect(tester.widget<FilledButton>(send).onPressed, isNull, reason: '이유를 골라야 보낼 수 있다');
+      await tester.tap(find.byKey(const ValueKey('ai.report.violent')));
+      await tester.enterText(find.byKey(const ValueKey('ai.report.note')), '  무서워요 ');
+      await tester.pump();
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(api.reports.single, ('job-1', 1, 'violent', '무서워요'));
+      expect(find.text(en.aiReportDoneToast), findsOneWidget);
+      final left = app.container.read(aiHistoryProvider).single;
+      expect(left.paths, ['/fake/job-1-0.png']);
+    });
+
+    testWidgets('신고를 못 보내면 결과를 숨기지 않고 다시 하라고 말한다', (tester) async {
+      final api = FakeAiApi()..reportError = const AiApiException('network');
+      final app = TestApp(aiApi: api, extraPrefs: _history([_entry('job-1')]));
+      await app.pump(tester, location: Routes.aiResultWith('job-1'));
+      await tester.tap(find.byTooltip(en.aiReportTooltip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ai.report.other')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('ai.report.send')));
+      await tester.pumpAndSettle();
+      expect(find.text(en.aiReportFailedToast), findsOneWidget);
+      expect(app.container.read(aiHistoryProvider).single.paths, hasLength(2));
+    });
+
+    testWidgets('마지막 남은 장을 신고하면 기록째 지우고 결과 화면을 닫는다', (tester) async {
+      final api = FakeAiApi();
+      final app = TestApp(
+        aiApi: api,
+        extraPrefs: _history([
+          _entry('job-1', paths: ['/fake/job-1-0.png']),
+        ]),
+      );
+      await app.pump(tester, location: Routes.aiResultWith('job-1'));
+      await tester.tap(find.byTooltip(en.aiReportTooltip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ai.report.sexual')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('ai.report.send')));
+      await tester.pumpAndSettle();
+      expect(api.reports.single.$3, 'sexual');
+      expect(app.container.read(aiHistoryProvider), isEmpty);
+      expect(find.byType(AiResultPage), findsNothing);
     });
 
     test('바로가기마다 분석 대상이 따로 있다', () {

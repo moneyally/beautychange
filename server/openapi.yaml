@@ -117,9 +117,78 @@ paths:
             image/png: { schema: { type: string, format: binary } }
         "404": { $ref: "#/components/responses/Error" }
         "410": { $ref: "#/components/responses/Error" }
+  /ai/jobs/{id}/results/{n}/report:
+    post:
+      operationId: reportAiResult
+      summary: 결과 한 장 신고 (ADR 0022). 같은 장은 한 줄로 고친다. 신고한 장은 이 사용자에게 다시 안 내준다(410)
+      security: [{ device: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: n, in: path, required: true, schema: { type: integer, minimum: 0 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, enum: [sexual, violent, hateful, minor, likeness, other] }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "201":
+          description: 받음
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/ai/reports:
+    get:
+      operationId: listAiReports
+      summary: 운영자 신고 목록 (오래된 것부터 200줄) + 템플릿별 열린 신고 수. BC_ADMIN_TOKEN 이 없는 서버는 404
+      security: [{ admin: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, reviewed, actioned, dismissed], default: open } }
+      responses:
+        "200":
+          description: 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, by_template]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AiReport" } }
+                  by_template:
+                    type: array
+                    items: { type: object, properties: { template: { type: string }, open: { type: integer } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/ai/reports/{id}:
+    post:
+      operationId: setAiReportStatus
+      summary: 운영자 처리
+      security: [{ admin: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties: { status: { type: string, enum: [reviewed, actioned, dismissed] } }
+      responses:
+        "204": { description: 고침 }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     device: { type: http, scheme: bearer, description: POST /devices 가 준 토큰 }
+    admin: { type: http, scheme: bearer, description: 서버 환경 변수 BC_ADMIN_TOKEN (32자 이상) }
   responses:
     Error:
       description: 오류 (code 로 앱 문구를 고른다)
@@ -127,6 +196,18 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    AiReport:
+      type: object
+      required: [id, job_id, result_n, reason, template, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid }
+        result_n: { type: integer }
+        reason: { type: string }
+        note: { type: [string, "null"] }
+        template: { type: string }
+        status: { type: string, enum: [open, reviewed, actioned, dismissed] }
+        created_at: { type: string, format: date-time }
     AiJob:
       type: object
       required: [id, template, status, variants, credits, results, expired]

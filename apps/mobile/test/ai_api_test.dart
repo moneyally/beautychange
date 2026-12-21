@@ -120,6 +120,27 @@ void main() {
     expect(second, greaterThan(first), reason: '사진 칸 순서를 지킨다');
   });
 
+  test('신고는 서버 약속(openapi reportAiResult) 모양으로 보낸다 — 메모가 없으면 빼고', () async {
+    tokens.token = 'tok-1';
+    server
+      ..status = 201
+      ..reply = {'id': 'r1'};
+    await api.report('j1', 1, reason: 'hateful', note: '싫어요');
+    await api.report('j1', 0, reason: 'other');
+    final a = server.seen[0];
+    expect((a.method, a.path), ('POST', '/v1/ai/jobs/j1/results/1/report'));
+    expect(a.headers['authorization'], 'Bearer tok-1');
+    expect(a.headers['content-type'], startsWith('application/json'));
+    expect(jsonDecode(utf8.decode(a.body)), {'reason': 'hateful', 'note': '싫어요'});
+    expect(jsonDecode(utf8.decode(server.seen[1].body)), {'reason': 'other'});
+  });
+
+  test('앱의 신고 이유는 서버가 받는 이유와 같다', () {
+    final yaml = File('../../server/openapi.yaml').readAsStringSync();
+    final m = RegExp(r'reason: \{ type: string, enum: \[([a-z, ]+)\] \}').firstMatch(yaml)!;
+    expect(m.group(1)!.split(', '), aiReportReasons);
+  });
+
   test('서버 오류 코드를 그대로 돌려준다', () async {
     tokens.token = 't';
     server

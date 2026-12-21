@@ -17,6 +17,8 @@ pub struct Config {
     /// 저장 사진 암호화 키 (base64 32바이트). AI 를 켜면 꼭 있어야 한다.
     pub storage_key: Option<String>,
     pub retention_hours: i32,
+    /// 운영자 경로(/v1/admin/…) 토큰. 없으면 그 경로를 닫는다.
+    pub admin_token: Option<String>,
 }
 
 impl Config {
@@ -51,6 +53,7 @@ impl Config {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(24)
                 .clamp(1, 24 * 30),
+            admin_token: env("BC_ADMIN_TOKEN").filter(|t| t.trim().len() >= 32),
         })
     }
 }

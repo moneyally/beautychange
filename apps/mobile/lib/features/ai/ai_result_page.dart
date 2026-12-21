@@ -9,7 +9,9 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/ai/ai_report_sheet.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,6 +95,32 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
     }
   }
 
+  /// 지금 장 신고 (ADR 0022, 앱을 나가지 않고): 이유 고르기 → 서버에 보냄 → 이 장은 숨긴다.
+  Future<void> _report(String path) async {
+    final api = ref.read(aiApiProvider);
+    final n = aiResultIndexOf(path);
+    if (api == null || n == null) return;
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = await showAiReportSheet(context);
+    if (picked == null || !mounted) return;
+    try {
+      await api.report(widget.jobId, n, reason: picked.$1, note: picked.$2);
+    } on AiApiException {
+      messenger.showSnackBar(SnackBar(content: Text(l.aiReportFailedToast)));
+      return;
+    }
+    await ref.read(aiHistoryProvider.notifier).hideResult(widget.jobId, path);
+    messenger.showSnackBar(SnackBar(content: Text(l.aiReportDoneToast)));
+    if (!mounted) return;
+    final left = ref.read(aiHistoryProvider).where((e) => e.jobId == widget.jobId).firstOrNull;
+    if (left == null || left.paths.isEmpty) {
+      context.popOrHome();
+    } else {
+      setState(() => _index = _index.clamp(0, left.paths.length - 1));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -106,7 +134,19 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
     final current = paths.isEmpty ? null : paths[_index.clamp(0, paths.length - 1)];
 
     return Scaffold(
-      appBar: AppBar(title: Text(entry == null ? '' : aiTemplateLabel(l, entry.template))),
+      appBar: AppBar(
+        title: Text(entry == null ? '' : aiTemplateLabel(l, entry.template)),
+        actions: [
+          // 서버에 닿을 때만 (신고는 서버로 간다). 스토어 정책: AI 결과는 앱 안에서 신고할 수 있어야 한다.
+          if (current != null && ref.watch(aiApiProvider) != null)
+            IconButton(
+              key: const ValueKey('ai.report'),
+              tooltip: l.aiReportTooltip,
+              icon: const Icon(Icons.outlined_flag),
+              onPressed: () => unawaited(_report(current)),
+            ),
+        ],
+      ),
       body: Column(
         children: [
           if (paths.length > 1)

@@ -44,4 +44,16 @@ class FakeAiApi implements AiApi {
 
   @override
   Future<Uint8List> result(String id, int n) async => Uint8List(0);
+
+  /// 받은 신고 (작업, 장 번호, 이유, 메모).
+  final List<(String, int, String, String?)> reports = [];
+
+  /// 다음 신고를 이 오류로 실패시킨다.
+  AiApiException? reportError;
+
+  @override
+  Future<void> report(String id, int n, {required String reason, String? note}) async {
+    if (reportError case final e?) throw e;
+    reports.add((id, n, reason, note));
+  }
 }

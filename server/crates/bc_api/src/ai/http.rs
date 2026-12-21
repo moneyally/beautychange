@@ -2,14 +2,17 @@
 
 use crate::{
     AppState,
-    ai::{AiService, JobView, NewJob},
+    ai::{
+        AiService, JobView, NewJob,
+        reports::{self, AdminAuth, NewReport},
+    },
     auth::{self, AuthUser},
     credits,
     error::ApiError,
 };
 use axum::{
     Json,
-    extract::{Multipart, Path, State},
+    extract::{Multipart, Path, Query, State},
     http::{StatusCode, header},
     response::IntoResponse,
 };
@@ -152,4 +155,52 @@ pub async fn result(
         ],
         bytes,
     ))
+}
+
+/// 결과 한 장 신고 (JSON: reason, note?). 앱을 나가지 않고 신고 (ADR 0022).
+pub async fn report(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path((id, n)): Path<(Uuid, u32)>,
+    Json(body): Json<NewReport>,
+) -> Result<impl IntoResponse, ApiError> {
+    let report = ai(&state)?.report(user, id, n, body).await?;
+    Ok((StatusCode::CREATED, Json(json!({ "id": report }))))
+}
+
+#[derive(Deserialize)]
+pub struct ReportQuery {
+    pub status: Option<String>,
+}
+
+/// 운영자: 신고 목록 + 템플릿별 열린 신고 수.
+pub async fn admin_reports(
+    State(state): State<AppState>,
+    _: AdminAuth,
+    Query(q): Query<ReportQuery>,
+) -> Result<impl IntoResponse, ApiError> {
+    let status = q.status.as_deref().unwrap_or("open");
+    let items = reports::list(&state.db, status).await?;
+    let by_template: Vec<_> = reports::open_by_template(&state.db)
+        .await?
+        .into_iter()
+        .map(|(template, open)| json!({ "template": template, "open": open }))
+        .collect();
+    Ok(Json(json!({ "items": items, "by_template": by_template })))
+}
+
+#[derive(Deserialize)]
+pub struct ReportStatus {
+    pub status: String,
+}
+
+/// 운영자: 신고 처리 (reviewed | actioned | dismissed).
+pub async fn admin_report_status(
+    State(state): State<AppState>,
+    _: AdminAuth,
+    Path(id): Path<Uuid>,
+    Json(body): Json<ReportStatus>,
+) -> Result<impl IntoResponse, ApiError> {
+    reports::set_status(&state.db, id, &body.status).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

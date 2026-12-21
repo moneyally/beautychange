@@ -92,7 +92,13 @@ abstract interface class AiApi {
   Future<AiJob> create(AiJobRequest req);
   Future<AiJob> job(String id);
   Future<Uint8List> result(String id, int n);
+
+  /// 결과 한 장 신고 (ADR 0022). [reason] 은 [aiReportReasons] 중 하나.
+  Future<void> report(String id, int n, {required String reason, String? note});
 }
+
+/// 신고 이유 (서버 reports.rs REASONS 와 같은 순서).
+const aiReportReasons = ['sexual', 'violent', 'hateful', 'minor', 'likeness', 'other'];
 
 /// 같은 요청을 다시 보낼 때 쓰는 열쇠. 화면 하나가 '만들기'를 누를 때마다 하나.
 String newClientKey() {
@@ -175,6 +181,14 @@ class HttpAiApi implements AiApi {
 
   @override
   Future<Uint8List> result(String id, int n) => _send('GET', '/v1/ai/jobs/$id/results/$n');
+
+  @override
+  Future<void> report(String id, int n, {required String reason, String? note}) => _send(
+    'POST',
+    '/v1/ai/jobs/$id/results/$n/report',
+    body: utf8.encode(jsonEncode({'reason': reason, 'note': ?note})),
+    contentType: 'application/json',
+  );
 
   Future<Uint8List> _send(
     String method,

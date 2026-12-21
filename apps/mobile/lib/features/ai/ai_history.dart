@@ -128,6 +128,24 @@ class AiHistory extends Notifier<List<AiHistoryEntry>> {
     return updated;
   }
 
+  /// 결과 한 장을 숨긴다 (신고한 장, ADR 0022): 파일을 지우고 목록에서 뺀다. 다른 장은 그대로.
+  /// 장이 하나도 안 남으면 기록째 지운다.
+  Future<void> hideResult(String jobId, String path) async {
+    final e = state.where((e) => e.jobId == jobId).firstOrNull;
+    if (e == null) return;
+    final f = File(path);
+    if (f.existsSync()) await f.delete();
+    final rest = [
+      for (final p in e.paths)
+        if (p != path) p,
+    ];
+    if (rest.isEmpty) {
+      await remove(jobId);
+    } else {
+      await _update(jobId, (x) => x.copyWith(paths: rest));
+    }
+  }
+
   Future<void> remove(String jobId) async {
     final e = state.where((e) => e.jobId == jobId).firstOrNull;
     if (e == null) return;
@@ -143,3 +161,9 @@ class AiHistory extends Notifier<List<AiHistoryEntry>> {
 }
 
 final aiHistoryProvider = NotifierProvider<AiHistory, List<AiHistoryEntry>>(AiHistory.new);
+
+/// 결과 파일 이름(`{jobId}_{n}.png`)에서 서버 결과 번호 n. 숨긴 장이 있어도 번호가 어긋나지 않게 이름에서 읽는다.
+int? aiResultIndexOf(String path) {
+  final m = RegExp(r'[_-](\d+)\.png$').firstMatch(path);
+  return m == null ? null : int.parse(m.group(1)!);
+}

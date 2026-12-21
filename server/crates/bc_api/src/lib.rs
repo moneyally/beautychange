@@ -2,7 +2,7 @@
 //!
 //! 한 프로그램 안에 모듈로 나눈다. 모듈끼리는 이 크레이트가 내보내는 함수·트레잇으로만 부르고,
 //! 남의 표를 직접 조회하지 않는다 (나중에 모듈을 서버로 떼어 낼 수 있게).
-//! 지금: 상태 확인, 작업 줄, 기기 토큰, 크레딧 원장, AI 템플릿(ADR 0014). 계정·결제 연동은 S6.
+//! 지금: 상태 확인, 작업 줄, 기기 토큰, 크레딧 원장, AI 템플릿(ADR 0014), AI 결과 신고(ADR 0022). 계정·결제 연동은 S6.
 
 pub mod ai;
 pub mod auth;
@@ -30,6 +30,8 @@ pub struct AppState {
     pub ai: Option<Arc<ai::AiService>>,
     /// 새 기기에 주는 크레딧 (BC_FREE_CREDITS, 기본 0).
     pub free_credits: i64,
+    /// 운영자 토큰의 sha256 (BC_ADMIN_TOKEN). 없으면 /v1/admin 경로는 404.
+    pub admin_token_hash: Option<Vec<u8>>,
 }
 
 /// 모든 경로. 버전은 경로에 (`/v1/…`, ADR 0010).
@@ -46,5 +48,14 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/v1/ai/jobs/{id}", get(ai::http::job))
         .route("/v1/ai/jobs/{id}/results/{n}", get(ai::http::result))
+        .route(
+            "/v1/ai/jobs/{id}/results/{n}/report",
+            post(ai::http::report),
+        )
+        .route("/v1/admin/ai/reports", get(ai::http::admin_reports))
+        .route(
+            "/v1/admin/ai/reports/{id}",
+            post(ai::http::admin_report_status),
+        )
         .with_state(state)
 }

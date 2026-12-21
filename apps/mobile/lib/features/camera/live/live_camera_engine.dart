@@ -299,16 +299,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
       final aspect = config.aspectRatio;
       final shot = frame;
       raw = '${dir.path}/frame_$stamp.bmp';
-      final bytes = await Isolate.run(() {
-        final px = uprightRgba(shot, aspect: aspect);
-        final image = img.Image.fromBytes(
-          width: px.w,
-          height: px.h,
-          bytes: px.rgba.buffer,
-          numChannels: 4,
-        );
-        return img.encodeBmp(image);
-      });
+      final bytes = await _frameToBmp(shot, aspect);
       await File(raw).writeAsBytes(bytes, flush: true);
       silent = true;
     } else {
@@ -350,6 +341,19 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   @override
   Future<void> close() => _stop();
 }
+
+/// 프레임 → 바로 세워 자른 BMP (Isolate 에서). 보낼 수 있는 값만 받는 동기 함수라
+/// 익명 함수가 둘러싼 범위(엔진·자산 묶음 등)를 데려가지 않는다 (live_photo.dart _decodeInIsolate 참고).
+Future<Uint8List> _frameToBmp(CameraFrame shot, double aspect) => Isolate.run(() {
+  final px = uprightRgba(shot, aspect: aspect);
+  final image = img.Image.fromBytes(
+    width: px.w,
+    height: px.h,
+    bytes: px.rgba.buffer,
+    numChannels: 4,
+  );
+  return img.encodeBmp(image);
+});
 
 /// 찍은 사진에 입힐 계획: 지금 필터 한 장 (강도 그대로). 저장기가 필터 기본 효과(반짝이 등)도 같이 그린다.
 RenderPlan capturePlan(FilterLayer layer) {

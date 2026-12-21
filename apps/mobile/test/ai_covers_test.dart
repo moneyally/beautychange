@@ -30,13 +30,12 @@ void main() {
     }
   });
 
-  testWidgets('전체에서는 묶음마다 줄이 있고 첫 줄 카드에 표지 사진이 보인다', (tester) async {
+  testWidgets('전체에서는 엇갈린 격자 맨 위에 AI 표지 카드가 보인다', (tester) async {
     await openTemplates(tester);
     final first = builtInAiTemplates.first;
     expect(first.cover, isNotNull);
     expect(find.byKey(ValueKey('aiCover.${first.id}')), findsOneWidget);
     expect(find.byType(AiCoverCard), findsWidgets);
-    expect(find.byType(GridView), findsNothing);
   });
 
   testWidgets('표지가 없는 템플릿은 빈 칸이 아니라 묶음 색 카드로 보인다', (tester) async {
@@ -47,14 +46,22 @@ void main() {
     expect(key, findsOneWidget);
   });
 
-  testWidgets('모두 보기를 누르면 그 묶음만 2열로 보인다', (tester) async {
+  testWidgets('분류 시트에서 묶음을 고르면 그 묶음 카드만 보인다', (tester) async {
     await openTemplates(tester);
-    final profile = builtInAiTemplates.where((t) => t.category == 'profile').toList();
+    final profile = builtInAiTemplates.where((t) => t.category == 'profile' && t.listed).toList();
     expect(profile.length, greaterThan(1));
-    await tester.tap(find.text(en.aiTplSeeAllButton).first);
+    await tester.tap(find.byKey(const ValueKey('templates.categories')));
     await tester.pumpAndSettle();
-    expect(find.byType(GridView), findsOneWidget);
-    expect(find.byType(AiCoverCard), findsNWidgets(profile.length));
+    await tester.tap(find.byKey(const ValueKey('templates.sheet.ai:profile')));
+    await tester.pumpAndSettle();
+    // 격자는 보이는 카드만 만든다 → 보이는 것은 모두 그 묶음, 끝까지 내리면 마지막 카드도 있다.
+    final shown = tester.widgetList<AiCoverCard>(find.byType(AiCoverCard));
+    expect(shown, isNotEmpty);
+    expect(shown.every((c) => c.template.category == 'profile'), isTrue);
+    expect(find.byKey(const ValueKey('templates.card.f:${'portrait_neutral'}')), findsNothing);
+    final last = find.byKey(ValueKey('templates.card.ai:${profile.last.id}'));
+    await tester.scrollUntilVisible(last, 200, scrollable: find.byType(Scrollable).first);
+    expect(last, findsOneWidget);
     expect(find.text(en.aiTplCafeSnap), findsNothing);
   });
 

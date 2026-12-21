@@ -107,10 +107,19 @@ class DartExporter {
     final rgba = data.buffer.asUint8List();
     final quality = request.quality;
     final png = request.format == ImageFormat.png;
-    final bytes = await Isolate.run(() => _encode(rgba, w, h, quality: quality, png: png));
+    final bytes = await _encodeInIsolate(rgba, w, h, quality: quality, png: png);
     await File(request.outPath).writeAsBytes(bytes, flush: true);
     return ExportResult(path: request.outPath, width: w, height: h, renderHash: request.plan.hash);
   }
+
+  /// 보낼 수 있는 값만 받는 동기 함수에서 Isolate 를 연다 (live_photo.dart _decodeInIsolate 참고).
+  static Future<Uint8List> _encodeInIsolate(
+    Uint8List rgba,
+    int w,
+    int h, {
+    required int quality,
+    required bool png,
+  }) => Isolate.run(() => _encode(rgba, w, h, quality: quality, png: png));
 
   static Uint8List _encode(
     Uint8List rgba,

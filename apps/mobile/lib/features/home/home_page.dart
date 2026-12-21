@@ -16,6 +16,7 @@ import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
+import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -215,7 +216,7 @@ class HomePage extends ConsumerWidget {
                             if (t.category == c) t,
                         ],
                         onSeeAll: () {
-                          ref.read(aiTemplatesCategoryProvider.notifier).set(c);
+                          ref.read(aiTemplatesCategoryProvider.notifier).set(aiKey(c));
                           context.go(Routes.templates);
                         },
                       ),

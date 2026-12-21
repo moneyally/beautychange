@@ -1,5 +1,6 @@
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/test_app.dart';
 
@@ -23,7 +24,7 @@ void main() {
     await app.pump(tester);
     await tester.tap(find.text(en.tabTemplates));
     await tester.pumpAndSettle();
-    expect(find.text(en.templatesBody), findsOneWidget);
+    expect(find.byKey(const ValueKey('templates.search')), findsOneWidget);
     await tester.tap(find.text(en.tabMy));
     await tester.pumpAndSettle();
     expect(find.text(en.subscriptionFree), findsOneWidget);

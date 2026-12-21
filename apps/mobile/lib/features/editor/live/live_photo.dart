@@ -18,7 +18,11 @@ class LutCache {
   final _tables = <String, Future<LutTable>>{};
 
   /// [lens] 가 전면이면 전면 전용 LUT 가 있는 필터는 그것 (카메라 찍기 — 미리보기와 같은 색).
-  Future<LutTable> table(String filterId, {AssetBundle? bundle, CameraLens lens = CameraLens.rear}) {
+  Future<LutTable> table(
+    String filterId, {
+    AssetBundle? bundle,
+    CameraLens lens = CameraLens.rear,
+  }) {
     final f = builtInFilters.where((d) => d.id == filterId).firstOrNull;
     if (f == null) return Future.error(ArgumentError('모르는 필터: $filterId'));
     final asset = f.lutAsset(lens);
@@ -26,10 +30,19 @@ class LutCache {
     return _tables.putIfAbsent(asset, () async {
       final data = await (bundle ?? rootBundle).load(asset);
       // 피부 보호까지 표에 구워 둔다 (filters.yaml skin_protect, 흑백·톤 필터는 0).
-      return await Isolate.run(() => decodeLutPng(data.buffer.asUint8List()).withSkinProtect(skin));
+      return await _decodeInIsolate(data.buffer.asUint8List(), skin);
     });
   }
 }
+
+/// Isolate 로 보내는 일은 보낼 수 있는 값(바이트·숫자)만 받는 동기 함수 안에서 만든다.
+/// 익명 함수는 둘러싼 범위를 통째로 데려가서, 그 범위에 자산 묶음(캐시에 SynchronousFuture 가 든)이 있으면
+/// 'object is unsendable' 로 실패한다 (시험이 잡은 실제 버그 — 앱이 다른 자산을 읽은 뒤에만 났다).
+Future<LutTable> _decodeInIsolate(Uint8List bytes, double skin) =>
+    Isolate.run(() => decodeLutPng(bytes).withSkinProtect(skin));
+
+Future<Uint8List> _applyInIsolate(Uint8List rgba, LutTable lut, double amount) =>
+    Isolate.run(() => applyLutRgba(rgba, lut, amount));
 
 /// 앱 LUT PNG(16비트 띠) → 표. 띠 모양이 아니면 FormatException.
 LutTable decodeLutPng(Uint8List bytes) {
@@ -71,7 +84,7 @@ Future<ui.Image> bakeLut(ui.Image source, LutTable lut, {double amount = 1}) asy
   if (data == null) throw StateError('픽셀을 읽지 못했어요');
   final rgba = data.buffer.asUint8List();
   // Isolate.run 결과는 Isolate.exit 로 복사 없이 돌아온다 (Flutter 동시성 문서).
-  final out = await Isolate.run(() => applyLutRgba(rgba, lut, amount));
+  final out = await _applyInIsolate(rgba, lut, amount);
   final buffer = await ui.ImmutableBuffer.fromUint8List(out);
   final desc = ui.ImageDescriptor.raw(
     buffer,

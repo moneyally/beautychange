@@ -7,6 +7,7 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/projects/project.dart';
+import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +89,15 @@ void main() {
           ? Size(custom[0]!, custom[1]!)
           : Size(390, tall ? 2000 : 844);
       await tester.binding.setSurfaceSize(size);
+      if (name == '02_templates') {
+        // 필터 카드 미리보기를 미리 구워 둔다 (카드는 열릴 때 구운 것을 바로 쓴다).
+        final thumbs = app.container.read(filterThumbsProvider);
+        await tester.runAsync(() async {
+          for (final f in builtInFilters.take(24)) {
+            await thumbs.of(f);
+          }
+        });
+      }
       if (!onboarding) app.router.go(location);
       for (var i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 100));

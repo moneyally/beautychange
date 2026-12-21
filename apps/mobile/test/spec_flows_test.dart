@@ -57,8 +57,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(seeAll);
     await tester.pumpAndSettle();
-    expect(app.container.read(aiTemplatesCategoryProvider), 'profile');
-    expect(find.byType(GridView), findsOneWidget);
+    expect(app.container.read(aiTemplatesCategoryProvider), 'ai:profile');
+    expect(find.byKey(const ValueKey('templates.category.chip')), findsOneWidget);
   });
 
   testWidgets('AI 보관함이 비었으면 템플릿 보러 가기 버튼이 있다', (tester) async {

@@ -3237,5 +3237,77 @@
   "aiTabSubtitleTemplates": "템플릿을 고르고 사진을 넣어 주세요",
   "@aiTabSubtitleTemplates": {
     "description": "AI 탭 제목 밑 설명 (만 14세 미만)"
+  },
+  "templatesSearchHint": "템플릿 찾기",
+  "@templatesSearchHint": {
+    "description": "템플릿 탭 검색칸 안내"
+  },
+  "templatesSearchClear": "검색어 지우기",
+  "@templatesSearchClear": {
+    "description": "템플릿 검색칸 지우기 단추 (도움말)"
+  },
+  "templatesScopeAll": "전체",
+  "@templatesScopeAll": {
+    "description": "템플릿 탭 칩: 전체"
+  },
+  "templatesScopeFavorites": "즐겨찾기",
+  "@templatesScopeFavorites": {
+    "description": "템플릿 탭 칩: 별을 누른 것"
+  },
+  "templatesScopeRecent": "최근",
+  "@templatesScopeRecent": {
+    "description": "템플릿 탭 칩: 최근 쓴 것"
+  },
+  "templatesScopeMine": "내 작품",
+  "@templatesScopeMine": {
+    "description": "템플릿 탭 칩: AI 로 만들어 본 템플릿"
+  },
+  "templatesCategoryButton": "분류 고르기",
+  "@templatesCategoryButton": {
+    "description": "템플릿 탭 분류 시트 단추 (도움말)"
+  },
+  "templatesCategorySheetTitle": "분류",
+  "@templatesCategorySheetTitle": {
+    "description": "분류 시트 제목"
+  },
+  "templatesCategoryAll": "모든 분류",
+  "@templatesCategoryAll": {
+    "description": "분류 시트: 분류 풀기"
+  },
+  "templatesCategoryFilters": "필터",
+  "@templatesCategoryFilters": {
+    "description": "분류 시트: 필터 분류 묶음 제목"
+  },
+  "templatesFavoriteAdd": "즐겨찾기에 넣기",
+  "@templatesFavoriteAdd": {
+    "description": "카드 별 단추 (도움말)"
+  },
+  "templatesFavoriteRemove": "즐겨찾기에서 빼기",
+  "@templatesFavoriteRemove": {
+    "description": "카드 별 단추 (도움말)"
+  },
+  "templatesUseButton": "사용",
+  "@templatesUseButton": {
+    "description": "카드 아래 사용 단추"
+  },
+  "templatesCompareHold": "누르는 동안 원본 보기",
+  "@templatesCompareHold": {
+    "description": "필터 카드 전후 단추 (도움말)"
+  },
+  "templatesEmptySearch": "찾는 템플릿이 없어요. 다른 말로 찾아 보세요.",
+  "@templatesEmptySearch": {
+    "description": "검색 결과 없음"
+  },
+  "templatesEmptyFavorites": "별을 누른 템플릿이 여기 모여요.",
+  "@templatesEmptyFavorites": {
+    "description": "즐겨찾기 비었음"
+  },
+  "templatesEmptyRecent": "써 본 템플릿이 여기 모여요.",
+  "@templatesEmptyRecent": {
+    "description": "최근 비었음"
+  },
+  "templatesEmptyMine": "AI 로 만들어 본 템플릿이 여기 모여요.",
+  "@templatesEmptyMine": {
+    "description": "내 작품 비었음"
   }
 }

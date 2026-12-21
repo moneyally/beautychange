@@ -12,6 +12,7 @@ import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,8 +37,13 @@ void main() {
     testWidgets('서버 주소가 없는 빌드에서는 템플릿 탭에 AI 묶음이 보이지 않는다', (tester) async {
       final app = TestApp();
       await app.pump(tester, location: Routes.templates);
-      expect(find.text(en.aiTemplatesSectionTitle), findsNothing);
+      expect(find.byType(AiCoverCard), findsNothing);
       expect(find.byTooltip(en.aiHistoryTitle), findsNothing);
+      expect(
+        find.byKey(const ValueKey('templates.scope.mine')),
+        findsNothing,
+        reason: '내 작품은 AI 가 있을 때만',
+      );
     });
 
     testWidgets('서버가 있으면 AI 묶음이 보이고 카드를 누르면 사진 넣는 화면이 열린다', (tester) async {
@@ -45,7 +51,7 @@ void main() {
       await app.pump(tester);
       app.router.go(Routes.templates);
       await tester.pumpAndSettle();
-      expect(find.text(en.aiTemplatesSectionTitle), findsOneWidget);
+      expect(find.byKey(const ValueKey('templates.card.ai:studio_profile')), findsOneWidget);
       await tester.tap(find.text(en.aiTplStudioProfile).first);
       await tester.pumpAndSettle();
       expect(find.text(en.aiGenerateButton), findsOneWidget);
@@ -56,11 +62,11 @@ void main() {
       await app.pump(tester);
       app.router.go(Routes.templates);
       await tester.pumpAndSettle();
-      final chip = find.widgetWithText(ChoiceChip, en.aiTplCatCouple);
-      await tester.ensureVisible(chip);
+      await tester.tap(find.byKey(const ValueKey('templates.categories')));
       await tester.pumpAndSettle();
-      await tester.tap(chip);
+      await tester.tap(find.byKey(const ValueKey('templates.sheet.ai:couple')));
       await tester.pumpAndSettle();
+      expect(find.widgetWithText(InputChip, en.aiTplCatCouple), findsOneWidget);
       final couple = builtInAiTemplates.where((t) => t.category == 'couple').length;
       final others = builtInAiTemplates.where((t) => t.category != 'couple');
       expect(couple, greaterThan(0));

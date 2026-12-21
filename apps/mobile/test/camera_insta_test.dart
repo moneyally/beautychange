@@ -34,7 +34,7 @@ void main() {
       await openCamera(tester);
       final close = tester.getCenter(find.byTooltip(en.commonClose));
       final tools = [
-        en.cameraBeautyOn,
+        en.cameraBeautyAdjust,
         en.faceEffectTray,
         en.cameraTimer,
         en.cameraRatio,

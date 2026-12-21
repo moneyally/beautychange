@@ -695,5 +695,6 @@
   "exportSeeProButton": "See PRO",
   "deckFineMode": "Fine",
   "deckStepDown": "Down 1",
-  "deckStepUp": "Up 1"
+  "deckStepUp": "Up 1",
+  "cameraBeautyAdjust": "Retouch"
 }

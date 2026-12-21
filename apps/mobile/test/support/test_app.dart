@@ -10,6 +10,7 @@ import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/billing/products.g.dart';
+import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
@@ -125,6 +126,7 @@ class TestApp {
     this.aiApi,
     this.extraPrefs = const {},
     this.faceLocator = const NoFaceLocator(),
+    FakeDeviceInfo? device,
     List<Project> projects = const [],
   }) : permissions =
            permissions ??
@@ -140,6 +142,7 @@ class TestApp {
        gallery = gallery ?? FakePhotoGallery(),
        billing = billing ?? FakeBilling(),
        sharer = sharer ?? FakeSharer(),
+       device = device ?? FakeDeviceInfo(),
        repo = InMemoryProjectRepository() {
     projects.forEach(_seed);
   }
@@ -162,6 +165,9 @@ class TestApp {
 
   /// 얼굴 찾기 (기본 = 얼굴 없음 → 얼굴형 도구 숨음). 얼굴형 시험은 가짜 얼굴을 넣는다.
   final FaceLocator faceLocator;
+
+  /// 기기 정보 (기본 = 성능 등급 34 안드로이드 → q3).
+  final FakeDeviceInfo device;
 
   /// 기기 설정에 미리 넣어 둘 값 (앱 설정 말고).
   final Map<String, Object> extraPrefs;
@@ -200,6 +206,7 @@ class TestApp {
         appDirsProvider.overrideWith((ref) async => FakeAppDirs()),
         analyticsSinkProvider.overrideWithValue(analytics),
         faceLocatorProvider.overrideWithValue(faceLocator),
+        deviceInfoSourceProvider.overrideWithValue(device),
       ],
     );
     addTearDown(container.dispose);

@@ -23,6 +23,7 @@ class AppSettings {
     this.intensities = const {},
     this.beautyOn = true,
     this.cameraGrid = false,
+    this.cameraBeauty = const {},
   });
 
   factory fromJson(Map<String, Object?> j) {
@@ -46,6 +47,10 @@ class AppSettings {
       },
       beautyOn: b('beautyOn', true),
       cameraGrid: b('cameraGrid', false),
+      cameraBeauty: {
+        for (final e in (j['cameraBeauty'] as Map<String, Object?>? ?? const {}).entries)
+          if (e.value is int) e.key: e.value! as int,
+      },
     );
   }
 
@@ -72,6 +77,9 @@ class AppSettings {
   /// 카메라 구도 선(3×3).
   final bool cameraGrid;
 
+  /// 카메라 보정 값 (도구 id → 주 값). 없는 도구는 도구 기본값.
+  final Map<String, int> cameraBeauty;
+
   /// 태어난 해만 알 때는 가장 어린 쪽(생일 전)으로 본다. 보호 기능이 꺼지는 쪽으로 틀리지 않게 한다.
   AgeBand ageBand(DateTime now) {
     final y = birthYear;
@@ -95,6 +103,7 @@ class AppSettings {
     Map<String, int>? intensities,
     bool? beautyOn,
     bool? cameraGrid,
+    Map<String, int>? cameraBeauty,
   }) => AppSettings(
     onboardingDone: onboardingDone ?? this.onboardingDone,
     birthYear: birthYear ?? this.birthYear,
@@ -108,6 +117,7 @@ class AppSettings {
     intensities: intensities ?? this.intensities,
     beautyOn: beautyOn ?? this.beautyOn,
     cameraGrid: cameraGrid ?? this.cameraGrid,
+    cameraBeauty: cameraBeauty ?? this.cameraBeauty,
   );
 
   Map<String, Object?> toJson() => {
@@ -124,6 +134,7 @@ class AppSettings {
     'intensities': intensities,
     'beautyOn': beautyOn,
     'cameraGrid': cameraGrid,
+    'cameraBeauty': cameraBeauty,
   };
 }
 

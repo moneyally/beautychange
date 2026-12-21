@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:edit_core/edit_core.dart';
@@ -134,6 +135,8 @@ class CameraController extends Notifier<CameraViewState> {
       // 세션을 새로 열면 렌즈가 1배로 돌아온다.
       state = state.copyWith(status: CameraStatus.ready, session: session, zoom: 1);
       await _pushFilter();
+      // 기기 등급을 알아야 얼굴형(q2↑)을 넣을지 정한다. 못 읽으면 q1 (cameraTierProvider).
+      await ref.read(cameraTierProvider.future);
       await _pushBeauty();
       await _engine.setFaceEffect(state.faceEffect);
     } on EngineException catch (e) {
@@ -299,8 +302,59 @@ class CameraController extends Notifier<CameraViewState> {
     await _pushBeauty();
   }
 
-  /// 카메라 실시간 보정: 실시간 등급(q1)인 무료 뷰티 도구를 기본값으로 건다.
-  /// 끄면 빈 계획을 보내 필터만 남긴다.
+  /// 카메라 보정 판에서 막대 하나로 고치는 값 (도구마다 하나). 피부톤은 밝기.
+  static const _mainParam = {'skin.tone': 'brightness'};
+
+  static ParamDef? mainParam(ToolDef t) {
+    final want = _mainParam[t.id];
+    for (final p in t.params) {
+      if (p.type != ParamType.int) continue;
+      if (want == null || p.name == want) return p;
+    }
+    return null;
+  }
+
+  /// 카메라 보정 판에 보일 도구: 이 기기 등급([tier])에서 실시간으로 그릴 수 있는 무료 피부·얼굴형 도구.
+  /// 만 14세 미만에게 숨기는 도구는 뺀다.
+  List<ToolDef> cameraBeautyTools(QualityTier tier) {
+    final policy = ref.read(policyContextProvider);
+    return [
+      for (final t in ref.read(toolRegistryProvider).all)
+        if ((t.category == ToolCategory.beauty || t.category == ToolCategory.reshape) &&
+            t.cameraTier != null &&
+            tier.allows(t.cameraTier!) &&
+            t.tier == ToolTier.free &&
+            !t.macro &&
+            !(policy.isUnder14 && t.minorHidden) &&
+            mainParam(t) != null)
+          t,
+    ];
+  }
+
+  /// 이 기기의 카메라 보정 등급 (모르면 q1).
+  QualityTier get cameraTier => ref.read(cameraTierProvider).value ?? QualityTier.q1;
+
+  /// 도구의 카메라 보정 값 (저장한 값, 없으면 도구 기본값).
+  int cameraBeautyValue(ToolDef t) {
+    final p = mainParam(t)!;
+    return ref.read(appSettingsProvider).cameraBeauty[t.id] ?? (p.defaultValue as int? ?? 0);
+  }
+
+  Future<void> setCameraBeauty(String toolId, int value) async {
+    ref
+        .read(appSettingsProvider.notifier)
+        .update((s) => s.copyWith(cameraBeauty: {...s.cameraBeauty, toolId: value}, beautyOn: true));
+    await _pushBeauty();
+  }
+
+  /// 카메라 보정 값을 도구 기본값으로.
+  Future<void> resetCameraBeauty() async {
+    ref.read(appSettingsProvider.notifier).update((s) => s.copyWith(cameraBeauty: const {}));
+    await _pushBeauty();
+  }
+
+  /// 카메라 실시간 보정: 이 기기 등급에서 그릴 수 있는 도구를 저장한 값으로 건다 (0 은 뺀다).
+  /// 끄면 빈 계획을 보내 필터만 남긴다. 얼굴형은 엔진이 얼굴을 찾아 그린다 (설계서 15.1).
   Future<void> _pushBeauty() async {
     if (state.status != CameraStatus.ready) return;
     final on = ref.read(appSettingsProvider).beautyOn;
@@ -308,11 +362,12 @@ class CameraController extends Notifier<CameraViewState> {
     var stack = EditStack.empty;
     if (on) {
       final now = DateTime.now();
-      for (final t in registry.all) {
-        if (t.category != ToolCategory.beauty || t.cameraTier != QualityTier.q1) continue;
-        if (t.tier != ToolTier.free || t.macro) continue;
+      for (final t in cameraBeautyTools(cameraTier)) {
+        final p = mainParam(t)!;
+        final v = cameraBeautyValue(t);
+        if (v == 0) continue;
         stack = stack.apply(
-          EditOp(id: 'cam.${t.id}', type: t.id, params: t.defaults, createdAt: now),
+          EditOp(id: 'cam.${t.id}', type: t.id, params: {...t.defaults, p.name: v}, createdAt: now),
         );
       }
     }

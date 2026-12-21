@@ -226,3 +226,18 @@ class FakeSharer implements Sharer {
     return true;
   }
 }
+
+class FakeDeviceInfo implements DeviceInfoSource {
+  new([this.value = const DeviceInfo(platform: 'android', mediaPerformanceClass: 34, totalMemoryMb: 8192)]);
+
+  DeviceInfo value;
+
+  /// true 면 엔진 없음(unsupported) 처럼 실패한다.
+  bool fail = false;
+
+  @override
+  Future<DeviceInfo> info() async {
+    if (fail) throw const EngineException(EngineErrorCode.unsupported);
+    return value;
+  }
+}

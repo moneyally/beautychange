@@ -975,6 +975,68 @@ struct ErrorEventMsg: EngineEventMsg, Hashable, CustomStringConvertible {
   }
 }
 
+/// 카메라 실시간 보정 등급(q1~q3)을 고르는 데 쓰는 기기 정보 (설계서 15.1). 등급 규칙은 앱 Dart 쪽 하나.
+/// platform: android | ios.
+/// mediaPerformanceClass: Android Build.VERSION.MEDIA_PERFORMANCE_CLASS (API 31+, 없으면 0). iOS 는 0.
+/// totalMemoryMb: Android ActivityManager.MemoryInfo.totalMem, iOS ProcessInfo.physicalMemory (MB).
+/// lowRamDevice: Android ActivityManager.isLowRamDevice. iOS 는 false.
+/// thermalLevel: 0 정상 ~ 3 위험 (Android PowerManager.currentThermalStatus, iOS ProcessInfo.thermalState 를 접음).
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct DeviceInfoMsg: Hashable, CustomStringConvertible {
+  var platform: String
+  var mediaPerformanceClass: Int64
+  var totalMemoryMb: Int64
+  var lowRamDevice: Bool
+  var thermalLevel: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> DeviceInfoMsg? {
+    let platform = pigeonVar_list[0] as! String
+    let mediaPerformanceClass = pigeonVar_list[1] as! Int64
+    let totalMemoryMb = pigeonVar_list[2] as! Int64
+    let lowRamDevice = pigeonVar_list[3] as! Bool
+    let thermalLevel = pigeonVar_list[4] as! Int64
+
+    return DeviceInfoMsg(
+      platform: platform,
+      mediaPerformanceClass: mediaPerformanceClass,
+      totalMemoryMb: totalMemoryMb,
+      lowRamDevice: lowRamDevice,
+      thermalLevel: thermalLevel
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      platform,
+      mediaPerformanceClass,
+      totalMemoryMb,
+      lowRamDevice,
+      thermalLevel,
+    ]
+  }
+  static func == (lhs: DeviceInfoMsg, rhs: DeviceInfoMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.platform, rhs.platform) && EngineApiPigeonInternal.deepEquals(lhs.mediaPerformanceClass, rhs.mediaPerformanceClass) && EngineApiPigeonInternal.deepEquals(lhs.totalMemoryMb, rhs.totalMemoryMb) && EngineApiPigeonInternal.deepEquals(lhs.lowRamDevice, rhs.lowRamDevice) && EngineApiPigeonInternal.deepEquals(lhs.thermalLevel, rhs.thermalLevel)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("DeviceInfoMsg")
+    EngineApiPigeonInternal.deepHash(value: platform, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: mediaPerformanceClass, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: totalMemoryMb, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: lowRamDevice, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: thermalLevel, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "DeviceInfoMsg(platform: \(String(describing: platform)), mediaPerformanceClass: \(String(describing: mediaPerformanceClass)), totalMemoryMb: \(String(describing: totalMemoryMb)), lowRamDevice: \(String(describing: lowRamDevice)), thermalLevel: \(String(describing: thermalLevel)))"
+  }
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
 struct PreviewMsg: Hashable, CustomStringConvertible {
   var textureId: Int64
@@ -1256,12 +1318,14 @@ private class EngineApiPigeonCodecReader: FlutterStandardReader {
     case 142:
       return ErrorEventMsg.fromList(self.readValue() as! [Any?])
     case 143:
-      return PreviewMsg.fromList(self.readValue() as! [Any?])
+      return DeviceInfoMsg.fromList(self.readValue() as! [Any?])
     case 144:
-      return ExportRequestMsg.fromList(self.readValue() as! [Any?])
+      return PreviewMsg.fromList(self.readValue() as! [Any?])
     case 145:
-      return ExportResultMsg.fromList(self.readValue() as! [Any?])
+      return ExportRequestMsg.fromList(self.readValue() as! [Any?])
     case 146:
+      return ExportResultMsg.fromList(self.readValue() as! [Any?])
+    case 147:
       return PhotoAssetMsg.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1313,17 +1377,20 @@ private class EngineApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? ErrorEventMsg {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PreviewMsg {
+    } else if let value = value as? DeviceInfoMsg {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? ExportRequestMsg {
+    } else if let value = value as? PreviewMsg {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? ExportResultMsg {
+    } else if let value = value as? ExportRequestMsg {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? PhotoAssetMsg {
+    } else if let value = value as? ExportResultMsg {
       super.writeByte(146)
+      super.writeValue(value.toList())
+    } else if let value = value as? PhotoAssetMsg {
+      super.writeByte(147)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -1592,6 +1659,32 @@ class CameraHostApiSetup {
         }
       }
     )
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol DeviceHostApi {
+  func info() throws -> DeviceInfoMsg
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class DeviceHostApiSetup {
+  static var codec: FlutterStandardMessageCodec { EngineApiPigeonCodec.shared }
+  /// Sets up an instance of `DeviceHostApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: DeviceHostApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let infoChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.DeviceHostApi.info\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      infoChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.info()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      infoChannel.setMessageHandler(nil)
+    }
   }
 }
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.

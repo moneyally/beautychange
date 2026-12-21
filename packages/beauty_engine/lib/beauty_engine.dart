@@ -4,6 +4,7 @@
 library;
 
 export 'src/camera.dart';
+export 'src/device.dart';
 export 'src/engine_error.dart';
 export 'src/gallery.dart';
 export 'src/media.dart';

@@ -229,6 +229,35 @@ abstract class CameraHostApi {
   Stream<EngineEventMsg> events();
 }
 
+// ───────────────────────── 기기 ─────────────────────────
+
+/// 카메라 실시간 보정 등급(q1~q3)을 고르는 데 쓰는 기기 정보 (설계서 15.1). 등급 규칙은 앱 Dart 쪽 하나.
+/// platform: android | ios.
+/// mediaPerformanceClass: Android Build.VERSION.MEDIA_PERFORMANCE_CLASS (API 31+, 없으면 0). iOS 는 0.
+/// totalMemoryMb: Android ActivityManager.MemoryInfo.totalMem, iOS ProcessInfo.physicalMemory (MB).
+/// lowRamDevice: Android ActivityManager.isLowRamDevice. iOS 는 false.
+/// thermalLevel: 0 정상 ~ 3 위험 (Android PowerManager.currentThermalStatus, iOS ProcessInfo.thermalState 를 접음).
+class DeviceInfoMsg {
+  DeviceInfoMsg({
+    required this.platform,
+    required this.mediaPerformanceClass,
+    required this.totalMemoryMb,
+    required this.lowRamDevice,
+    required this.thermalLevel,
+  });
+
+  String platform;
+  int mediaPerformanceClass;
+  int totalMemoryMb;
+  bool lowRamDevice;
+  int thermalLevel;
+}
+
+@HostApi()
+abstract class DeviceHostApi {
+  DeviceInfoMsg info();
+}
+
 // ───────────────────────── 렌더 ─────────────────────────
 
 enum ImageFormatMsg { jpeg, heic, png }

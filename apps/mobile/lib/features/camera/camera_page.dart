@@ -6,6 +6,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
@@ -13,6 +14,8 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
+import 'package:beautychange/features/editor/param_deck.dart';
+import 'package:beautychange/features/editor/tool_icons.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -46,6 +49,9 @@ class _CameraPageState extends ConsumerState<CameraPage>
   Timer? _toastTimer;
 
   int _timerSeconds = 0;
+
+  /// 보정 판(아이콘 줄 + 막대)이 열려 있는가.
+  bool _beautyOpen = false;
 
   /// 돌리기 버튼을 누른 횟수 (계속 늘어난다 — 270°→360° 도 앞으로 도는 움직임이 되게). 실제 방향 = % 4.
   int _spins = 0;
@@ -456,7 +462,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
                           beautyOn: settings.beautyOn,
                           grid: settings.cameraGrid,
                           onClose: () => context.popOrHome(),
-                          onBeauty: () => unawaited(_camera.setBeautyOn(on: !settings.beautyOn)),
+                          beautyOpen: _beautyOpen,
+                          onBeauty: () => setState(() => _beautyOpen = !_beautyOpen),
                           onFaceEffects: _openFaceEffects,
                           onTimer: () => setState(() {
                             _timerSeconds = switch (_timerSeconds) {
@@ -489,7 +496,9 @@ class _CameraPageState extends ConsumerState<CameraPage>
                   ),
                 ),
               ),
-              if (s.status == CameraStatus.ready) ...[
+              if (s.status == CameraStatus.ready && _beautyOpen)
+                const _BeautyPanel()
+              else if (s.status == CameraStatus.ready) ...[
                 _IntensityRow(state: s),
                 _CategoryChips(state: s, onJump: _jumpTo),
               ],
@@ -627,6 +636,7 @@ class _SideTools extends StatelessWidget {
     required this.state,
     required this.timerSeconds,
     required this.beautyOn,
+    required this.beautyOpen,
     required this.grid,
     required this.onClose,
     required this.onBeauty,
@@ -643,6 +653,9 @@ class _SideTools extends StatelessWidget {
   final VoidCallback onRotate;
   final int timerSeconds;
   final bool beautyOn;
+
+  /// 보정 판이 열려 있는가.
+  final bool beautyOpen;
   final bool grid;
   final VoidCallback onClose;
   final VoidCallback onBeauty;
@@ -681,10 +694,10 @@ class _SideTools extends StatelessWidget {
           if (ready) ...[
             const SizedBox(height: BcSpace.md),
             IconButton(
-              tooltip: beautyOn ? l.cameraBeautyOn : l.cameraBeautyOff,
+              tooltip: l.cameraBeautyAdjust,
               style: style,
               onPressed: onBeauty,
-              isSelected: beautyOn,
+              isSelected: beautyOpen || beautyOn,
               icon: const Icon(Icons.face_retouching_off),
               selectedIcon: const Icon(Icons.face_retouching_natural),
             ),
@@ -938,6 +951,76 @@ class _StatusBanners extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 카메라 보정 판: 보정 켬·끔 · 처음 값으로, 그 밑에 편집기와 같은 아이콘 줄 + 막대(−/+ 1 단위·세밀하게).
+/// 보이는 도구는 이 기기 등급(cameraTierProvider)에서 실시간으로 그릴 수 있는 것만 — 낮은 기기에선 얼굴형이 빠진다.
+class _BeautyPanel extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final settings = ref.watch(appSettingsProvider);
+    final tier = ref.watch(cameraTierProvider).value ?? QualityTier.q1;
+    final camera = ref.read(cameraControllerProvider.notifier);
+    final tools = camera.cameraBeautyTools(tier);
+    return Padding(
+      key: const ValueKey('camera.beautyPanel'),
+      padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              // 작은 폰·큰 글씨에서도 넘치지 않게 둘 다 줄어들 수 있게 둔다(줄임표).
+              Flexible(
+                child: FilterChip(
+                  key: const ValueKey('camera.beautyOnOff'),
+                  label: Text(
+                    settings.beautyOn ? l.cameraBeautyOn : l.cameraBeautyOff,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  selected: settings.beautyOn,
+                  showCheckmark: false,
+                  onSelected: (on) => unawaited(camera.setBeautyOn(on: on)),
+                ),
+              ),
+              const Spacer(),
+              Flexible(
+                child: TextButton(
+                  key: const ValueKey('camera.beautyReset'),
+                  onPressed: settings.cameraBeauty.isEmpty
+                      ? null
+                      : () => unawaited(camera.resetCameraBeauty()),
+                  style: TextButton.styleFrom(foregroundColor: p.onCamera),
+                  child: Text(l.commonReset, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ],
+          ),
+          if (tools.isNotEmpty)
+            SliderDeck(
+              onCamera: true,
+              items: [
+                for (final t in tools)
+                  DeckItem(
+                    id: t.id,
+                    label: toolLabel(l, t.id),
+                    icon: toolItemIcon(t.id),
+                    min: CameraController.mainParam(t)!.min ?? 0,
+                    max: CameraController.mainParam(t)!.max ?? 100,
+                    defaultValue: (CameraController.mainParam(t)!.defaultValue as int?) ?? 0,
+                    value: camera.cameraBeautyValue(t),
+                  ),
+              ],
+              onChanged: (id, v) => unawaited(camera.setCameraBeauty(id, v)),
+            ),
+        ],
       ),
     );
   }

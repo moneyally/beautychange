@@ -1,6 +1,7 @@
 package com.beautychange.engine
 
 import com.beautychange.engine.gen.CameraHostApi
+import com.beautychange.engine.gen.DeviceHostApi
 import com.beautychange.engine.gen.GalleryHostApi
 import com.beautychange.engine.gen.MediaHostApi
 import com.beautychange.engine.gen.PermissionHostApi
@@ -28,6 +29,7 @@ class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
         MediaHostApi.setUp(binding.binaryMessenger, MediaHost(binding.applicationContext))
         GalleryHostApi.setUp(binding.binaryMessenger, GalleryHost(binding.applicationContext))
         ShareHostApi.setUp(binding.binaryMessenger, ShareHost(binding.applicationContext))
+        DeviceHostApi.setUp(binding.binaryMessenger, DeviceHost(binding.applicationContext))
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -37,6 +39,7 @@ class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
         MediaHostApi.setUp(binding.binaryMessenger, null)
         GalleryHostApi.setUp(binding.binaryMessenger, null)
         ShareHostApi.setUp(binding.binaryMessenger, null)
+        DeviceHostApi.setUp(binding.binaryMessenger, null)
         permissions = null
     }
 

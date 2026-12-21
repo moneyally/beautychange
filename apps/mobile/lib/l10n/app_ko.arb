@@ -2909,5 +2909,9 @@
   "deckStepUp": "1 올리기",
   "@deckStepUp": {
     "description": "조절 막대 오른쪽 + 버튼 (꾹 누르면 계속)"
+  },
+  "cameraBeautyAdjust": "보정 조절",
+  "@cameraBeautyAdjust": {
+    "description": "카메라 왼쪽 도구 줄: 보정 판(아이콘 줄 + 막대)을 여닫는 버튼"
   }
 }

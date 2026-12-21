@@ -942,6 +942,68 @@ data class ErrorEventMsg (
   }
 }
 
+/**
+ * 카메라 실시간 보정 등급(q1~q3)을 고르는 데 쓰는 기기 정보 (설계서 15.1). 등급 규칙은 앱 Dart 쪽 하나.
+ * platform: android | ios.
+ * mediaPerformanceClass: Android Build.VERSION.MEDIA_PERFORMANCE_CLASS (API 31+, 없으면 0). iOS 는 0.
+ * totalMemoryMb: Android ActivityManager.MemoryInfo.totalMem, iOS ProcessInfo.physicalMemory (MB).
+ * lowRamDevice: Android ActivityManager.isLowRamDevice. iOS 는 false.
+ * thermalLevel: 0 정상 ~ 3 위험 (Android PowerManager.currentThermalStatus, iOS ProcessInfo.thermalState 를 접음).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class DeviceInfoMsg (
+  val platform: String,
+  val mediaPerformanceClass: Long,
+  val totalMemoryMb: Long,
+  val lowRamDevice: Boolean,
+  val thermalLevel: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): DeviceInfoMsg {
+      val platform = pigeonVar_list[0] as String
+      val mediaPerformanceClass = pigeonVar_list[1] as Long
+      val totalMemoryMb = pigeonVar_list[2] as Long
+      val lowRamDevice = pigeonVar_list[3] as Boolean
+      val thermalLevel = pigeonVar_list[4] as Long
+      return DeviceInfoMsg(platform, mediaPerformanceClass, totalMemoryMb, lowRamDevice, thermalLevel)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      platform,
+      mediaPerformanceClass,
+      totalMemoryMb,
+      lowRamDevice,
+      thermalLevel,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as DeviceInfoMsg
+    return EngineApiPigeonUtils.deepEquals(this.platform, other.platform) && EngineApiPigeonUtils.deepEquals(this.mediaPerformanceClass, other.mediaPerformanceClass) && EngineApiPigeonUtils.deepEquals(this.totalMemoryMb, other.totalMemoryMb) && EngineApiPigeonUtils.deepEquals(this.lowRamDevice, other.lowRamDevice) && EngineApiPigeonUtils.deepEquals(this.thermalLevel, other.thermalLevel)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.platform)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.mediaPerformanceClass)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.totalMemoryMb)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.lowRamDevice)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.thermalLevel)
+    return result
+  }
+  override fun toString(): String {
+    return "DeviceInfoMsg(platform=$platform, mediaPerformanceClass=$mediaPerformanceClass, totalMemoryMb=$totalMemoryMb, lowRamDevice=$lowRamDevice, thermalLevel=$thermalLevel)"
+  }
+}
+
 /** Generated class from Pigeon that represents data sent in messages. */
 data class PreviewMsg (
   val textureId: Long,
@@ -1239,20 +1301,25 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       143.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PreviewMsg.fromList(it)
+          DeviceInfoMsg.fromList(it)
         }
       }
       144.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ExportRequestMsg.fromList(it)
+          PreviewMsg.fromList(it)
         }
       }
       145.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ExportResultMsg.fromList(it)
+          ExportRequestMsg.fromList(it)
         }
       }
       146.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          ExportResultMsg.fromList(it)
+        }
+      }
+      147.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           PhotoAssetMsg.fromList(it)
         }
@@ -1318,20 +1385,24 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
         stream.write(142)
         writeValue(stream, value.toList())
       }
-      is PreviewMsg -> {
+      is DeviceInfoMsg -> {
         stream.write(143)
         writeValue(stream, value.toList())
       }
-      is ExportRequestMsg -> {
+      is PreviewMsg -> {
         stream.write(144)
         writeValue(stream, value.toList())
       }
-      is ExportResultMsg -> {
+      is ExportRequestMsg -> {
         stream.write(145)
         writeValue(stream, value.toList())
       }
-      is PhotoAssetMsg -> {
+      is ExportResultMsg -> {
         stream.write(146)
+        writeValue(stream, value.toList())
+      }
+      is PhotoAssetMsg -> {
+        stream.write(147)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -1614,6 +1685,37 @@ interface CameraHostApi {
           api.events()
         },
       )
+    }
+  }
+}
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
+interface DeviceHostApi {
+  fun info(): DeviceInfoMsg
+
+  companion object {
+    /** The codec used by DeviceHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      EngineApiPigeonCodec()
+    }
+    /** Sets up an instance of `DeviceHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: DeviceHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.DeviceHostApi.info$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.info())
+            } catch (exception: Throwable) {
+              EngineApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
     }
   }
 }

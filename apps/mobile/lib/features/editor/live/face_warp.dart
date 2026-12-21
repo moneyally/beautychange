@@ -7,7 +7,12 @@ import 'package:flutter/foundation.dart' show immutable;
 /// 사진 속 얼굴 하나의 윤곽 (바로 세운 사진 기준 0~1). ML Kit 얼굴 윤곽(face·leftEye·rightEye)에서 온다.
 @immutable
 class FaceGeometry {
-  const new({required this.oval, required this.leftEye, required this.rightEye, this.mouth = const []});
+  const new({
+    required this.oval,
+    required this.leftEye,
+    required this.rightEye,
+    this.mouth = const [],
+  });
 
   /// 얼굴 테두리 점들 (순서는 쓰지 않는다 — 각도로 고른다).
   final List<Offset> oval;
@@ -18,6 +23,9 @@ class FaceGeometry {
   final List<Offset> mouth;
 
   bool get usable => oval.length >= 8 && leftEye.length >= 3 && rightEye.length >= 3;
+
+  /// 점들의 가운데.
+  static Offset meanOf(List<Offset> ps) => _mean(ps);
 
   static Offset _mean(List<Offset> ps) {
     var x = 0.0;
@@ -42,8 +50,12 @@ class FaceGeometry {
       _listEq(other.mouth, mouth);
 
   @override
-  int get hashCode =>
-      Object.hash(Object.hashAll(oval), Object.hashAll(leftEye), Object.hashAll(rightEye), Object.hashAll(mouth));
+  int get hashCode => Object.hash(
+    Object.hashAll(oval),
+    Object.hashAll(leftEye),
+    Object.hashAll(rightEye),
+    Object.hashAll(mouth),
+  );
 
   static bool _listEq(List<Offset> a, List<Offset> b) {
     if (a.length != b.length) return false;
@@ -55,7 +67,14 @@ class FaceGeometry {
 }
 
 /// 얼굴형 값 (계획에서 읽음). slim·small·vline·eyes 0~1, chin·width -1~1.
-typedef Reshape = ({double slim, double small, double chin, double vline, double width, double eyes});
+typedef Reshape = ({
+  double slim,
+  double small,
+  double chin,
+  double vline,
+  double width,
+  double eyes,
+});
 
 const Reshape noReshape = (slim: 0, small: 0, chin: 0, vline: 0, width: 0, eyes: 0);
 
@@ -76,12 +95,54 @@ Reshape reshapeOf(RenderPlan plan) {
   for (final s in plan.steps) {
     final a = s.params['amount'];
     r = switch (s.tool.id) {
-      'face.shape.slim' => (slim: unit(a), small: r.small, chin: r.chin, vline: r.vline, width: r.width, eyes: r.eyes),
-      'face.shape.small' => (slim: r.slim, small: unit(a), chin: r.chin, vline: r.vline, width: r.width, eyes: r.eyes),
-      'face.chin.length' => (slim: r.slim, small: r.small, chin: half(a), vline: r.vline, width: r.width, eyes: r.eyes),
-      'face.jaw.vline' => (slim: r.slim, small: r.small, chin: r.chin, vline: unit(a), width: r.width, eyes: r.eyes),
-      'face.width' => (slim: r.slim, small: r.small, chin: r.chin, vline: r.vline, width: half(a), eyes: r.eyes),
-      'face.eyes.size' => (slim: r.slim, small: r.small, chin: r.chin, vline: r.vline, width: r.width, eyes: unit(a)),
+      'face.shape.slim' => (
+        slim: unit(a),
+        small: r.small,
+        chin: r.chin,
+        vline: r.vline,
+        width: r.width,
+        eyes: r.eyes,
+      ),
+      'face.shape.small' => (
+        slim: r.slim,
+        small: unit(a),
+        chin: r.chin,
+        vline: r.vline,
+        width: r.width,
+        eyes: r.eyes,
+      ),
+      'face.chin.length' => (
+        slim: r.slim,
+        small: r.small,
+        chin: half(a),
+        vline: r.vline,
+        width: r.width,
+        eyes: r.eyes,
+      ),
+      'face.jaw.vline' => (
+        slim: r.slim,
+        small: r.small,
+        chin: r.chin,
+        vline: unit(a),
+        width: r.width,
+        eyes: r.eyes,
+      ),
+      'face.width' => (
+        slim: r.slim,
+        small: r.small,
+        chin: r.chin,
+        vline: r.vline,
+        width: half(a),
+        eyes: r.eyes,
+      ),
+      'face.eyes.size' => (
+        slim: r.slim,
+        small: r.small,
+        chin: r.chin,
+        vline: r.vline,
+        width: r.width,
+        eyes: unit(a),
+      ),
       _ => r,
     };
   }
@@ -164,7 +225,16 @@ final class TranslateWarp extends LocalWarp {
 /// 턱 길이: 아랫입술 아래부터 턱 끝까지만 세로(얼굴 아래 방향)로 늘이거나 줄인다. 입술 위는 0 이라 입이 안 움직인다.
 /// 가로는 턱 가운데 [x0] 안 1 → [x1] 밖 0, 턱 아래는 [tail0]~[tail1] 에서 다시 0 (목이 통째로 밀리지 않게).
 final class ChinWarp extends LocalWarp {
-  const new(this.frame, {required this.lipY, required this.chinY, required this.d, required this.x0, required this.x1, required this.tail0, required this.tail1});
+  const new(
+    this.frame, {
+    required this.lipY,
+    required this.chinY,
+    required this.d,
+    required this.x0,
+    required this.x1,
+    required this.tail0,
+    required this.tail1,
+  });
 
   final FaceFrame frame;
   final double lipY;
@@ -181,7 +251,10 @@ final class ChinWarp extends LocalWarp {
   Offset source(Offset x) {
     final lx = frame.x(x).abs();
     final ly = frame.y(x);
-    final w = smoothStep(lipY, chinY, ly) * (1 - smoothStep(tail0, tail1, ly)) * (1 - smoothStep(x0, x1, lx));
+    final w =
+        smoothStep(lipY, chinY, ly) *
+        (1 - smoothStep(tail0, tail1, ly)) *
+        (1 - smoothStep(x0, x1, lx));
     if (w == 0) return x;
     return x - frame.down * (d * w);
   }
@@ -391,7 +464,9 @@ FaceWarps faceWarps(FaceGeometry face, Reshape v, Size size) {
   final scales = <ScaleWarp>[];
   // 얼굴 작게: 얼굴 가운데로 조금 (가운데 쪽 최대 12%, 바깥으로 갈수록 0).
   if (v.small > 0) {
-    scales.add(ScaleWarp(c, (-0.12 * v.small).clamp(-maxScaleAmount, maxScaleAmount), math.max(w, h) * 0.75));
+    scales.add(
+      ScaleWarp(c, (-0.12 * v.small).clamp(-maxScaleAmount, maxScaleAmount), math.max(w, h) * 0.75),
+    );
   }
   // 눈 크게: 눈마다 키운다. 반경 = 눈 폭 × 0.8 (두 눈 사이의 절반을 넘지 않게), 가운데 최대 1.33배.
   if (v.eyes > 0) {

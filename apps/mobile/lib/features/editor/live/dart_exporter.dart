@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
@@ -64,6 +65,30 @@ class DartExporter {
       paintTone(canvas, program, tone.$1, tone.$2, r.tone, w, h, skin: r.skin);
     } else {
       paintRecipe(canvas, Size(w.toDouble(), h.toDouble()), base, filtered, r);
+    }
+    if (hasEffects(r.effects)) {
+      // 미리보기와 같은 효과 단계. 반짝이 자리는 미리보기와 같은 크기(480)로 풀어 같은 자리를 고른다.
+      var sparkles = const <SparklePoint>[];
+      if (r.effects.sparkle > 0) {
+        final small = await decodePhoto(request.sourcePath, maxLongEdge: sparkleSearchLongEdge);
+        final px = await sparkleSearchPixels(small);
+        small.dispose();
+        if (px != null) {
+          final src = r.effects.sparkleSource;
+          final found = src == 'face' || src == 'glasses'
+              ? await faces.facesFor(request.sourcePath)
+              : const <FaceGeometry>[];
+          sparkles = findSparkles(px.$1, px.$2, px.$3, source: src, faces: found);
+        }
+      }
+      paintRecipeEffects(
+        canvas,
+        Size(w.toDouble(), h.toDouble()),
+        base,
+        r,
+        sparkles: sparkles,
+        grain: r.effects.grain > 0 ? await grainTile() : null,
+      );
     }
     if (request.watermark) _watermark(canvas, Size(w.toDouble(), h.toDouble()));
     final picture = recorder.endRecording();

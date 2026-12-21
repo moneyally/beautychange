@@ -1,0 +1,390 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:flutter/painting.dart';
+
+/// 필터 뒤 효과 단계 (실시간 렌더러, ADR 0016): 빛번짐 → 비네트 → 그레인 → 반짝이.
+///
+/// 필터마다 정해 둔 기본 효과(ssot/filters.yaml `effects`)와 효과 도구(effect.grain·vignette·sparkle·film)를
+/// 미리보기·저장이 같은 식으로 그린다. 반짝이 자리는 사진에서 한 번 찾아 두고(밝은 곳·얼굴 둘레·눈가),
+/// 막대는 몇 개를 그릴지·얼마나 진하게만 바꾼다 — 막대를 움직여도 반짝이가 튀어 다니지 않는다.
+///
+/// '티 안 나게'(조사 docs/research/natural_filter_apply_2026-12-21.md 4.10): 그레인은 중간 밝기에 가장 많이
+/// (overlay 섞기), 크기는 긴 변 비율, 비네트는 가장자리만 부드럽게, 빛번짐은 아주 밝은 곳 둘레에만 빨강~주황.
+typedef Effects = ({
+  double grain,
+  double grainSize,
+  double vignette,
+  double halation,
+  double sparkle,
+  double sparkleSize,
+  String sparkleStyle,
+  String sparkleSource,
+});
+
+const Effects noEffects = (
+  grain: 0,
+  grainSize: 0.3,
+  vignette: 0,
+  halation: 0,
+  sparkle: 0,
+  sparkleSize: 0.4,
+  sparkleStyle: 'star',
+  sparkleSource: 'highlights',
+);
+
+bool hasEffects(Effects e) => e.grain > 0 || e.vignette != 0 || e.halation > 0 || e.sparkle > 0;
+
+/// 반짝이 후보 자리 하나 (원본 그림 기준 0~1) 와 세기 0~1.
+typedef SparklePoint = ({double x, double y, double strength});
+
+/// 반짝이를 찾을 때 보는 그림의 긴 변 — 미리보기·저장이 같은 크기로 풀어서 같은 자리를 고른다.
+const sparkleSearchLongEdge = 480;
+
+/// 후보를 이만큼까지 찾아 둔다. 실제로 그리는 수는 세기 막대로 정한다.
+const maxSparkles = 60;
+
+/// 사진 [rgba]([w]×[h], 원본 방향)에서 반짝이 자리를 고른다. 같은 입력이면 늘 같은 결과.
+///
+/// - highlights: 주변보다 밝은 점(밝기 0.78 이상) — 하이라이트·빛망울에 붙는다.
+/// - face: 얼굴 테두리 안쪽 둘레와 볼 위. 얼굴이 없으면 highlights.
+/// - glasses: 눈가 둘레 (실제 안경 테 감지는 네이티브 엔진에서). 얼굴이 없으면 highlights.
+/// - all: highlights 반 + 사진 전체에 고르게 반.
+List<SparklePoint> findSparkles(
+  Uint8List rgba,
+  int w,
+  int h, {
+  String source = 'highlights',
+  List<FaceGeometry> faces = const [],
+}) {
+  final usable = [
+    for (final f in faces)
+      if (f.usable) f,
+  ];
+  return switch (source) {
+    'face' when usable.isNotEmpty => _facePoints(usable, ring: true),
+    'glasses' when usable.isNotEmpty => _facePoints(usable, ring: false),
+    'all' => _interleave(_highlightPoints(rgba, w, h), _spreadPoints()),
+    _ => _highlightPoints(rgba, w, h),
+  };
+}
+
+List<SparklePoint> _highlightPoints(Uint8List rgba, int w, int h) {
+  if (w < 3 || h < 3) return const [];
+  double lum(int x, int y) {
+    final i = (y * w + x) * 4;
+    return (0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]) / 255;
+  }
+
+  final step = math.max(2, math.max(w, h) ~/ 160);
+  final ring = step * 3;
+  // 반짝이 자리 = 주변보다 튀는 밝은 점 (빛망울·목걸이·눈빛·물방울). 밝기만 보면 밝은 피부 전체에 뿌려진다.
+  final cands = <(double, int, int)>[];
+  for (var y = ring; y < h - ring; y += step) {
+    for (var x = ring; x < w - ring; x += step) {
+      final l = lum(x, y);
+      if (l < 0.55) continue;
+      var peak = true;
+      for (var dy = -step; dy <= step && peak; dy += step) {
+        for (var dx = -step; dx <= step; dx += step) {
+          if ((dx != 0 || dy != 0) && lum(x + dx, y + dy) > l) {
+            peak = false;
+            break;
+          }
+        }
+      }
+      if (!peak) continue;
+      var around = 0.0;
+      for (var k = 0; k < 8; k++) {
+        final a = k * math.pi / 4;
+        around += lum(x + (math.cos(a) * ring).round(), y + (math.sin(a) * ring).round());
+      }
+      final contrast = l - around / 8;
+      if (contrast > 0.05) cands.add((contrast * l, x, y));
+    }
+  }
+  // 튀는 점이 없으면(밋밋한 사진) 가장 밝은 칸들로.
+  if (cands.isEmpty) {
+    for (var y = step; y < h - step; y += step * 2) {
+      for (var x = step; x < w - step; x += step * 2) {
+        cands.add((lum(x, y), x, y));
+      }
+    }
+  }
+  cands.sort((a, b) {
+    final c = b.$1.compareTo(a.$1);
+    if (c != 0) return c;
+    final d = a.$3.compareTo(b.$3);
+    return d != 0 ? d : a.$2.compareTo(b.$2);
+  });
+  // 서로 너무 붙지 않게 (긴 변의 6%).
+  final minGap = math.max(w, h) * 0.06;
+  final out = <SparklePoint>[];
+  for (final (l, x, y) in cands) {
+    if (out.length >= maxSparkles) break;
+    final px = x / w;
+    final py = y / h;
+    final crowded = out.any((p) {
+      final dx = (p.x - px) * w;
+      final dy = (p.y - py) * h;
+      return dx * dx + dy * dy < minGap * minGap;
+    });
+    if (crowded) continue;
+    out.add((x: px, y: py, strength: (0.4 + l * 2).clamp(0.4, 1.0)));
+  }
+  return out;
+}
+
+/// 얼굴 둘레 펄: 테두리를 얼굴 중심 쪽으로 조금 당긴 고리 + 볼 위 (ring) / 눈가 둘레 (ring == false).
+List<SparklePoint> _facePoints(List<FaceGeometry> faces, {required bool ring}) {
+  final rnd = math.Random(7);
+  final out = <SparklePoint>[];
+  final per = maxSparkles ~/ faces.length;
+  for (final f in faces) {
+    final c = f.center;
+    final pts = <SparklePoint>[];
+    if (ring) {
+      for (var i = 0; i < per; i++) {
+        final o = f.oval[(i * 7) % f.oval.length];
+        // 테두리 둘레 (0.9~1.12) — 머리카락·얼굴 가장자리에 걸친 고운 펄 (볼 한가운데는 피한다).
+        final k = 0.9 + rnd.nextDouble() * 0.22;
+        pts.add((
+          x: c.dx + (o.dx - c.dx) * k,
+          y: c.dy + (o.dy - c.dy) * k,
+          strength: 0.5 + rnd.nextDouble() * 0.5,
+        ));
+      }
+    } else {
+      for (final eye in [f.leftEye, f.rightEye]) {
+        final e = FaceGeometry.meanOf(eye);
+        final r = (eye.map((p) => (p - e).distance).fold<double>(0, math.max)) * 1.6;
+        for (var i = 0; i < per ~/ 2; i++) {
+          final a = i / (per ~/ 2) * math.pi * 2 + rnd.nextDouble() * 0.4;
+          final k = 0.9 + rnd.nextDouble() * 0.5;
+          pts.add((
+            x: e.dx + math.cos(a) * r * k,
+            y: e.dy + math.sin(a) * r * k * 0.7,
+            strength: 0.5 + rnd.nextDouble() * 0.5,
+          ));
+        }
+      }
+    }
+    out.addAll(pts);
+  }
+  return out.take(maxSparkles).toList();
+}
+
+List<SparklePoint> _spreadPoints() {
+  final rnd = math.Random(11);
+  return [
+    for (var i = 0; i < maxSparkles; i++)
+      (
+        x: 0.04 + rnd.nextDouble() * 0.92,
+        y: 0.04 + rnd.nextDouble() * 0.92,
+        strength: 0.4 + rnd.nextDouble() * 0.5,
+      ),
+  ];
+}
+
+List<SparklePoint> _interleave(List<SparklePoint> a, List<SparklePoint> b) {
+  final out = <SparklePoint>[];
+  for (var i = 0; out.length < maxSparkles && (i < a.length || i < b.length); i++) {
+    if (i < a.length) out.add(a[i]);
+    if (i < b.length && out.length < maxSparkles) out.add(b[i]);
+  }
+  return out;
+}
+
+/// 사진을 [sparkleSearchLongEdge] 로 풀어 RGBA 로 (미리보기·저장 공통 입력).
+Future<(Uint8List, int, int)?> sparkleSearchPixels(ui.Image small) async {
+  final data = await small.toByteData();
+  if (data == null) return null;
+  return (data.buffer.asUint8List(), small.width, small.height);
+}
+
+/// 그레인 무늬 (256×256 회색 잡음, 늘 같은 무늬). 한 번만 만든다.
+Future<ui.Image> grainTile() => _grain ??= _makeGrain();
+Future<ui.Image>? _grain;
+
+Future<ui.Image> _makeGrain() {
+  const n = 256;
+  final px = Uint8List(n * n * 4);
+  // 늘 같은 무늬 (선형 합동 난수, 균등 셋의 합 ≈ 가우스).
+  var s = 0x2545F491;
+  double next() {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    return s / 0x7fffffff;
+  }
+
+  for (var i = 0; i < n * n; i++) {
+    final g = ((next() + next() + next()) / 3 - 0.5) * 2; // -1~1, 가운데로 몰림
+    final v = (128 + g * 110).round().clamp(0, 255);
+    px[i * 4] = v;
+    px[i * 4 + 1] = v;
+    px[i * 4 + 2] = v;
+    px[i * 4 + 3] = 255;
+  }
+  final done = Completer<ui.Image>();
+  ui.decodeImageFromPixels(px, n, n, ui.PixelFormat.rgba8888, done.complete);
+  return done.future;
+}
+
+/// 효과를 [out] 칸에 그린다 (색·톤 단계를 그린 다음 위에). [toOut] 은 원본 그림 0~1 좌표를 결과 칸 좌표로 옮긴다.
+/// [withBase] 는 원본 그림을 레시피와 같은 자리에 그리는 함수 (빛번짐용, 층 칠하기 · 그림 칠하기).
+void paintEffects(
+  Canvas canvas,
+  Size out,
+  Effects e, {
+  required Offset? Function(double x, double y) toOut,
+  required void Function(Canvas canvas, Paint layer, Paint image) withBase,
+  List<SparklePoint> sparkles = const [],
+  ui.Image? grain,
+}) {
+  final long = math.max(out.width, out.height);
+  final area = Offset.zero & out;
+  canvas
+    ..save()
+    ..clipRect(area);
+  if (e.halation > 0) {
+    // 아주 밝은 곳(밝기 0.75↑)만 남겨 빨강~주황으로 물들이고 흐려서 화면 섞기.
+    final sigma = long / 150;
+    final extract = ColorFilter.matrix([
+      for (final k in [1.0, 0.35, 0.08]) ...[
+        4 * 0.2126 * k,
+        4 * 0.7152 * k,
+        4 * 0.0722 * k,
+        0,
+        -765 * k,
+      ],
+      0,
+      0,
+      0,
+      1,
+      0,
+    ]);
+    withBase(
+      canvas,
+      Paint()
+        ..blendMode = BlendMode.screen
+        ..color = Color.fromRGBO(0, 0, 0, (e.halation * 0.9).clamp(0, 1))
+        ..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter = extract,
+    );
+  }
+  if (e.vignette != 0) {
+    final dark = e.vignette > 0;
+    final a = e.vignette.abs().clamp(0.0, 1.0) * 0.6;
+    final edge = (255 * (1 - a)).round();
+    // 어둡게: 흰색(그대로)에서 가장자리만 회색으로 곱하기. 밝게: 투명에서 가장자리만 흰빛으로 화면 섞기.
+    final colors = dark
+        ? [const Color(0xFFFFFFFF), const Color(0xFFFFFFFF), Color.fromRGBO(edge, edge, edge, 1)]
+        : [const Color(0x00000000), const Color(0x00000000), Color.fromRGBO(255, 255, 255, a)];
+    canvas.drawRect(
+      area,
+      Paint()
+        ..blendMode = dark ? BlendMode.multiply : BlendMode.screen
+        ..shader = ui.Gradient.radial(area.center, long * 0.75, colors, const [0, 0.55, 1]),
+    );
+  }
+  if (e.grain > 0 && grain != null) {
+    // 무늬 한 칸 크기를 긴 변 비율로 — 미리보기(작은 칸)와 저장(큰 그림)이 같은 결로 보인다.
+    final scale = long / 1400 * (0.6 + e.grainSize * 1.4);
+    canvas.drawRect(
+      area,
+      Paint()
+        ..blendMode = BlendMode.overlay
+        ..color = Color.fromRGBO(0, 0, 0, (e.grain * 0.55).clamp(0, 1))
+        ..shader = ImageShader(
+          grain,
+          TileMode.repeated,
+          TileMode.repeated,
+          Float64List.fromList([scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+        ),
+    );
+  }
+  if (e.sparkle > 0 && sparkles.isNotEmpty) {
+    final count = (sparkles.length * e.sparkle).ceil().clamp(1, sparkles.length);
+    // 크기: 긴 변 비율. 기본(size 0.4)이면 긴 변의 1.4% — 고운 펄 느낌. 셋 중 하나는 빛 갈래 없는 작은 점.
+    final base = long * (0.006 + e.sparkleSize * 0.02);
+    for (var i = 0; i < count; i++) {
+      final p = sparkles[i];
+      final at = toOut(p.x, p.y);
+      if (at == null || !area.contains(at)) continue;
+      final r = base * (0.55 + 0.55 * p.strength) * const [1.0, 0.7, 0.45][i % 3];
+      final alpha = (0.45 + 0.55 * e.sparkle) * (0.6 + 0.4 * p.strength);
+      _drawSparkle(canvas, at, r, i % 3 == 2 ? 'dot' : e.sparkleStyle, i, alpha.clamp(0, 1));
+    }
+  }
+  canvas.restore();
+}
+
+/// 반짝이 모양 하나. 밝게 더하기(plus)로 그려 밝은 곳에선 빛처럼, 어두운 곳에선 점처럼 보인다.
+void _drawSparkle(Canvas canvas, Offset c, double r, String style, int i, double alpha) {
+  final color = switch (style) {
+    'gold' => const Color(0xFFFFD98A),
+    'rainbow' => HSVColor.fromAHSV(1, (i * 47) % 360, 0.45, 1).toColor(),
+    'heart' => const Color(0xFFFFC2D6),
+    'snow' => const Color(0xFFE8F4FF),
+    _ => const Color(0xFFFFFBF2),
+  };
+  final glow = Paint()
+    ..blendMode = BlendMode.plus
+    ..shader = ui.Gradient.radial(c, r * 0.9, [
+      color.withValues(alpha: alpha * 0.55),
+      color.withValues(alpha: 0),
+    ]);
+  canvas.drawCircle(c, r * 0.9, glow);
+  final ray = Paint()
+    ..blendMode = BlendMode.plus
+    ..color = color.withValues(alpha: alpha)
+    ..style = PaintingStyle.fill;
+  switch (style) {
+    case 'heart':
+      canvas.drawPath(_heart(c, r * 0.55), ray);
+    case 'snow':
+      final line = Paint()
+        ..blendMode = BlendMode.plus
+        ..color = color.withValues(alpha: alpha)
+        ..strokeWidth = math.max(1, r * 0.09)
+        ..strokeCap = StrokeCap.round;
+      for (var k = 0; k < 6; k++) {
+        final a = k * math.pi / 3;
+        canvas.drawLine(c, c + Offset(math.cos(a), math.sin(a)) * r * 0.75, line);
+      }
+    case 'dot':
+      canvas.drawCircle(c, math.max(0.8, r * 0.18), ray);
+    case 'cross':
+      canvas
+        ..drawPath(_star(c, r, r * 0.06, 4, 0), ray)
+        ..drawPath(_star(c, r * 0.5, r * 0.05, 4, math.pi / 4), ray);
+    default: // star · gold · rainbow: 네 갈래 빛
+      canvas.drawPath(_star(c, r, r * 0.12, 4, 0), ray);
+  }
+}
+
+/// 가운데 [c] 에서 [n] 갈래로 뻗는 가는 별 (갈래 끝 [r], 허리 [w]).
+Path _star(Offset c, double r, double w, int n, double rot) {
+  final path = Path();
+  for (var k = 0; k < n * 2; k++) {
+    final a = rot + k * math.pi / n;
+    final d = k.isEven ? r : w;
+    final p = c + Offset(math.cos(a), math.sin(a)) * d;
+    if (k == 0) {
+      path.moveTo(p.dx, p.dy);
+    } else {
+      path.lineTo(p.dx, p.dy);
+    }
+  }
+  return path..close();
+}
+
+Path _heart(Offset c, double s) => Path()
+  ..moveTo(c.dx, c.dy + s * 0.9)
+  ..cubicTo(c.dx - s * 1.4, c.dy - s * 0.1, c.dx - s * 0.7, c.dy - s * 1.2, c.dx, c.dy - s * 0.45)
+  ..cubicTo(c.dx + s * 0.7, c.dy - s * 1.2, c.dx + s * 1.4, c.dy - s * 0.1, c.dx, c.dy + s * 0.9)
+  ..close();

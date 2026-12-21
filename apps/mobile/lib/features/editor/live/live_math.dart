@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show Offset, Size;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
+import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:edit_core/edit_core.dart';
 
 /// 실시간 렌더러가 그리는 값 계산 (ADR 0016). 픽셀 바깥 계산만 — 화면·파일 일은 live_photo / dart_exporter.
@@ -251,6 +253,9 @@ const Set<String> liveTools = {
   'skin.smooth',
   'skin.tone',
   'skin.shine',
+  'effect.grain',
+  'effect.vignette',
+  'effect.sparkle',
 };
 
 bool liveSupportsTool(ToolDef t) => liveTools.contains(t.id);
@@ -359,6 +364,7 @@ class LiveRecipe {
     this.cropRect,
     this.cropAspect,
     this.reshape = noReshape,
+    this.effects = noEffects,
   });
 
   /// [crop] 이 false 면 자르기를 빼고 만든다 (자르기 틀을 고르는 동안 전체 그림을 보여 줄 때).
@@ -373,6 +379,11 @@ class LiveRecipe {
     var skin = noSkin;
     Object? cropRect;
     String? cropAspect;
+    // 효과 도구가 직접 정한 값 (있으면 필터 기본 효과보다 먼저).
+    Map<String, Object?>? grainOp;
+    Map<String, Object?>? vignetteOp;
+    Map<String, Object?>? sparkleOp;
+    Map<String, Object?>? filmOp;
     for (final s in plan.steps) {
       switch (s.tool.id) {
         case 'adjust.basic':
@@ -418,6 +429,14 @@ class LiveRecipe {
             brightness: skin.brightness,
             shine: _unit(s.params['amount']),
           );
+        case 'effect.grain':
+          grainOp = s.params;
+        case 'effect.vignette':
+          vignetteOp = s.params;
+        case 'effect.sparkle':
+          sparkleOp = s.params;
+        case 'effect.film':
+          filmOp = s.params;
         case 'edit.crop' when crop:
           cropRect = s.params['rect'];
           final a = s.params['aspect'];
@@ -436,6 +455,39 @@ class LiveRecipe {
       cropRect: cropRect,
       cropAspect: cropAspect,
       reshape: reshapeOf(plan),
+      effects: _effectsOf(filterId, amount, grainOp, vignetteOp, sparkleOp, filmOp),
+    );
+  }
+
+  /// 효과 단계 값: 필터가 정해 둔 기본 효과(filters.yaml effects)를 필터 강도에 맞춰 키우고 줄인다
+  /// (기본 강도에서 정해 둔 값 그대로). 효과 도구를 쓰면 그 도구 값이 이긴다.
+  static Effects _effectsOf(
+    String? filterId,
+    double amount,
+    Map<String, Object?>? grainOp,
+    Map<String, Object?>? vignetteOp,
+    Map<String, Object?>? sparkleOp,
+    Map<String, Object?>? filmOp,
+  ) {
+    FilterDef? def;
+    if (filterId != null) {
+      for (final f in builtInFilters) {
+        if (f.id == filterId) def = f;
+      }
+    }
+    final k = def == null || def.rearIntensity == 0 ? 0.0 : amount / (def.rearIntensity / 100);
+    double fx(String key) => ((def?.effects[key] ?? 0) / 100 * k).clamp(0.0, 1.0);
+    double p(Map<String, Object?> m, String key, num fallback) =>
+        ((m[key] as num?) ?? fallback).toDouble();
+    return (
+      grain: grainOp != null ? p(grainOp, 'amount', 0) / 100 : fx('grain'),
+      grainSize: grainOp != null ? p(grainOp, 'size', 30) / 100 : 0.3,
+      vignette: vignetteOp != null ? p(vignetteOp, 'amount', 0) / 50 : fx('vignette'),
+      halation: filmOp != null ? p(filmOp, 'halation', 0) / 100 : fx('halation'),
+      sparkle: sparkleOp != null ? p(sparkleOp, 'amount', 45) / 100 : fx('sparkle'),
+      sparkleSize: sparkleOp != null ? p(sparkleOp, 'size', 40) / 100 : 0.4,
+      sparkleStyle: (sparkleOp?['style'] as String?) ?? def?.sparkleStyle ?? 'star',
+      sparkleSource: (sparkleOp?['source'] as String?) ?? def?.sparkleSource ?? 'highlights',
     );
   }
 
@@ -468,6 +520,29 @@ class LiveRecipe {
 
   /// 얼굴형 값 (얼굴을 찾은 사진에서만 그린다 — face_warp.dart).
   final Reshape reshape;
+
+  /// 효과 단계 (빛번짐·비네트·그레인·반짝이, live_effects.dart).
+  final Effects effects;
+
+  /// 원본 그림 0~1 자리 → 결과 칸 [out] 의 자리 (돌리기·뒤집기·자르기 반영, live_photo.dart paintRecipe 와 같은 계산).
+  Offset baseToOut(int baseW, int baseH, Size out, double x, double y) {
+    final rot = rotatedSize(baseW, baseH);
+    final crop = cropFor(rot.w, rot.h);
+    final fullW = out.width / crop.w;
+    final fullH = out.height / crop.h;
+    final w = swapsSides ? fullH : fullW;
+    final h = swapsSides ? fullW : fullH;
+    final rad0 = (angle % 90) * math.pi / 180;
+    final cover = angle % 90 == 0 ? 1.0 : math.cos(rad0) + math.sin(rad0) * math.max(w / h, h / w);
+    var px = (x - 0.5) * w * cover;
+    var py = (y - 0.5) * h * cover;
+    if (flipH) px = -px;
+    if (flipV) py = -py;
+    final rad = angle * math.pi / 180;
+    final rx = px * math.cos(rad) - py * math.sin(rad);
+    final ry = px * math.sin(rad) + py * math.cos(rad);
+    return Offset(rx + fullW / 2 - crop.x * fullW, ry + fullH / 2 - crop.y * fullH);
+  }
 
   /// 90°·270° 면 가로세로가 바뀐다.
   bool get swapsSides => angle == 90 || angle == 270;

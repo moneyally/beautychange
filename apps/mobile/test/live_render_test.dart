@@ -240,10 +240,22 @@ void main() {
         expect(liveSupportsTool(ToolRegistry.builtIn[id]!), isTrue, reason: id);
       }
       for (final id in reshapeTools) {
-        expect(liveSupportsTool(ToolRegistry.builtIn[id]!), isTrue, reason: '$id — 얼굴을 찾은 사진에서 휜다 (ADR 0018)');
+        expect(
+          liveSupportsTool(ToolRegistry.builtIn[id]!),
+          isTrue,
+          reason: '$id — 얼굴을 찾은 사진에서 휜다 (ADR 0018)',
+        );
       }
-      expect(liveSupportsTool(ToolRegistry.builtIn['face.nose.size']!), isFalse, reason: '코는 아직 (윤곽 점 더 필요)');
-      expect(liveSupportsTool(ToolRegistry.builtIn['skin.darkcircle']!), isFalse, reason: '눈 위치가 필요');
+      expect(
+        liveSupportsTool(ToolRegistry.builtIn['face.nose.size']!),
+        isFalse,
+        reason: '코는 아직 (윤곽 점 더 필요)',
+      );
+      expect(
+        liveSupportsTool(ToolRegistry.builtIn['skin.darkcircle']!),
+        isFalse,
+        reason: '눈 위치가 필요',
+      );
     });
   });
 
@@ -534,8 +546,16 @@ void main() {
       final names = c.paramsOf(ToolRegistry.builtIn['adjust.basic']!).map((p) => p.name).toSet();
       expect(names, liveAdjustParams);
       expect(c.categories, contains(ToolCategory.beauty));
-      expect(c.categories, isNot(contains(ToolCategory.reshape)), reason: '얼굴을 못 찾은 사진엔 얼굴형 묶음이 없다');
-      expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), ['adjust.basic']);
+      expect(
+        c.categories,
+        isNot(contains(ToolCategory.reshape)),
+        reason: '얼굴을 못 찾은 사진엔 얼굴형 묶음이 없다',
+      );
+      expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), [
+        'adjust.basic',
+        'effect.grain',
+        'effect.vignette',
+      ]);
     });
   });
 }

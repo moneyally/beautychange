@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
@@ -89,49 +90,89 @@ Future<ui.Image> bakeLut(ui.Image source, LutTable lut, {double amount = 1}) asy
 ///
 /// [size] 는 결과(자른 뒤) 칸. 자르기는 셰이더보다 앞인 여기서 끝낸다 — 톤 셰이더는 이미 잘린 그림만 받는다.
 void paintRecipe(Canvas canvas, Size size, ui.Image base, ui.Image? filtered, LiveRecipe r) {
-  final rot = r.rotatedSize(base.width, base.height);
+  withRecipeSpace(canvas, size, base.width, base.height, r, (dst) {
+    final src = Rect.fromLTWH(0, 0, base.width.toDouble(), base.height.toDouble());
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    canvas
+      ..saveLayer(dst, Paint()..colorFilter = ColorFilter.matrix(r.matrix))
+      ..drawImageRect(base, src, dst, paint);
+    if (filtered != null && r.filterAmount > 0) {
+      canvas.drawImageRect(
+        filtered,
+        // 먼저 보여 주는 작은 필터 그림도 같은 자리에 맞춰 늘린다 (자기 크기 기준).
+        Rect.fromLTWH(0, 0, filtered.width.toDouble(), filtered.height.toDouble()),
+        dst,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = Color.fromRGBO(0, 0, 0, r.filterAmount),
+      );
+    }
+    canvas.restore();
+  });
+}
+
+/// 원본 그림([baseW]×[baseH])을 레시피대로 놓을 자리 dst 를 정하고 [draw] 를 부른다:
+/// 자르기 칸만큼 옮기고 → 가운데에서 돌리고·뒤집고 → 90° 단위가 아니면 빈 모서리가 안 보이게 키운다.
+/// 원본 0~1 자리를 결과 칸으로 옮기는 계산은 [LiveRecipe.baseToOut] (같은 식, 시험이 대조).
+void withRecipeSpace(
+  Canvas canvas,
+  Size size,
+  int baseW,
+  int baseH,
+  LiveRecipe r,
+  void Function(Rect dst) draw,
+) {
+  final rot = r.rotatedSize(baseW, baseH);
   final crop = r.cropFor(rot.w, rot.h);
   // 자르기 전 전체 그림이 차지할 칸. 잘린 칸이 [size] 를 꽉 채우게 늘리고, 자를 자리만큼 옮긴다.
   final full = Size(size.width / crop.w, size.height / crop.h);
   canvas
     ..save()
     ..clipRect(Offset.zero & size)
-    ..translate(-crop.x * full.width, -crop.y * full.height);
-  _paintRotated(canvas, full, base, filtered, r);
-  canvas.restore();
-}
-
-void _paintRotated(Canvas canvas, Size size, ui.Image base, ui.Image? filtered, LiveRecipe r) {
-  final src = Rect.fromLTWH(0, 0, base.width.toDouble(), base.height.toDouble());
-  canvas
+    ..translate(-crop.x * full.width, -crop.y * full.height)
     ..save()
-    ..translate(size.width / 2, size.height / 2)
+    ..translate(full.width / 2, full.height / 2)
     ..rotate(r.angle * math.pi / 180)
     ..scale(r.flipH ? -1 : 1, r.flipV ? -1 : 1);
-  // 돌린 뒤 가로세로가 바뀌면 원본 그리는 칸도 바꾼다. 90° 단위가 아니면 빈 모서리가 안 보이게 키운다.
-  final w = r.swapsSides ? size.height : size.width;
-  final h = r.swapsSides ? size.width : size.height;
+  // 돌린 뒤 가로세로가 바뀌면 원본 그리는 칸도 바꾼다.
+  final w = r.swapsSides ? full.height : full.width;
+  final h = r.swapsSides ? full.width : full.height;
   final rad = (r.angle % 90) * math.pi / 180;
   final cover = r.angle % 90 == 0 ? 1.0 : math.cos(rad) + math.sin(rad) * math.max(w / h, h / w);
-  final dst = Rect.fromCenter(center: Offset.zero, width: w * cover, height: h * cover);
-  final paint = Paint()..filterQuality = FilterQuality.medium;
-  canvas
-    ..saveLayer(dst, Paint()..colorFilter = ColorFilter.matrix(r.matrix))
-    ..drawImageRect(base, src, dst, paint);
-  if (filtered != null && r.filterAmount > 0) {
-    canvas.drawImageRect(
-      filtered,
-      // 먼저 보여 주는 작은 필터 그림도 같은 자리에 맞춰 늘린다 (자기 크기 기준).
-      Rect.fromLTWH(0, 0, filtered.width.toDouble(), filtered.height.toDouble()),
-      dst,
-      Paint()
-        ..filterQuality = FilterQuality.medium
-        ..color = Color.fromRGBO(0, 0, 0, r.filterAmount),
-    );
-  }
+  draw(Rect.fromCenter(center: Offset.zero, width: w * cover, height: h * cover));
   canvas
     ..restore()
     ..restore();
+}
+
+/// 효과 단계를 [size] 칸에 그린다 (미리보기·저장 공통). [base] 는 얼굴형까지 휜 원본 (빛번짐용).
+void paintRecipeEffects(
+  Canvas canvas,
+  Size size,
+  ui.Image base,
+  LiveRecipe r, {
+  List<SparklePoint> sparkles = const [],
+  ui.Image? grain,
+}) {
+  paintEffects(
+    canvas,
+    size,
+    r.effects,
+    toOut: (x, y) => r.baseToOut(base.width, base.height, size, x, y),
+    withBase: (c, layer, image) => withRecipeSpace(c, size, base.width, base.height, r, (dst) {
+      c
+        ..saveLayer(dst.inflate(dst.longestSide * 0.05), layer)
+        ..drawImageRect(
+          base,
+          Rect.fromLTWH(0, 0, base.width.toDouble(), base.height.toDouble()),
+          dst,
+          image,
+        )
+        ..restore();
+    }),
+    sparkles: sparkles,
+    grain: grain,
+  );
 }
 
 /// 톤 셰이더 (shaders/live_tone.frag). 한 번만 읽는다. 못 읽으면 null (톤은 그리지 않고 나머지는 그대로).
@@ -257,7 +298,8 @@ class LivePhoto extends StatefulWidget {
   static const previewLongEdge = 1400;
 
   /// 필터를 바꿀 때·톤·얼굴형 막대를 끄는 동안 쓰는 작은 그림의 긴 변.
-  static const quickLongEdge = 480;
+  /// 반짝이 자리도 이 그림에서 찾는다 (저장기와 같은 크기로 풀어야 같은 자리 — [sparkleSearchLongEdge]).
+  static const int quickLongEdge = sparkleSearchLongEdge;
 
   /// 톤·얼굴형 막대가 멈추고 이만큼 지나면 선명한 그림으로 다시 그린다.
   static const toneSettle = Duration(milliseconds: 200);
@@ -286,6 +328,11 @@ class _LivePhotoState extends State<LivePhoto> {
   ui.Image? _toneSource;
   (ui.Image, ui.Image)? _toneImages;
 
+  // 효과 단계: 반짝이 자리(찾은 출처·얼굴 기준) · 그레인 무늬.
+  List<SparklePoint> _sparkles = const [];
+  String? _sparklesFor;
+  ui.Image? _grain;
+
   // 톤·얼굴형 막대를 끄는 중이면 작은 그림으로 (손을 떼고 [LivePhoto.toneSettle] 뒤 선명하게).
   (Tone, Skin, Reshape)? _lastTone;
   bool _quickTone = false;
@@ -305,6 +352,24 @@ class _LivePhotoState extends State<LivePhoto> {
         if (mounted) setState(() => _warpProgram = p);
       }),
     );
+    unawaited(
+      grainTile().then((g) {
+        if (mounted) setState(() => _grain = g);
+      }),
+    );
+  }
+
+  /// 반짝이를 그려야 하면 작은 그림에서 자리를 한 번 찾는다 (출처·얼굴이 바뀔 때만 다시).
+  Future<void> _ensureSparkles(Effects e) async {
+    final small = _small;
+    if (e.sparkle <= 0 || small == null) return;
+    final key = '${e.sparkleSource}|${identityHashCode(widget.faces)}|${identityHashCode(small)}';
+    if (key == _sparklesFor) return;
+    _sparklesFor = key;
+    final px = await sparkleSearchPixels(small);
+    if (px == null || !mounted || _sparklesFor != key) return;
+    final found = findSparkles(px.$1, px.$2, px.$3, source: e.sparkleSource, faces: widget.faces);
+    setState(() => _sparkles = found);
   }
 
   @override
@@ -338,7 +403,12 @@ class _LivePhotoState extends State<LivePhoto> {
   }
 
   /// 얼굴형으로 휜 그림. 휠 게 없으면 [image] 그대로. 같은 그림·같은 값·같은 얼굴이면 만든 걸 다시 쓴다.
-  ui.Image _warped(ui.Image image, Reshape v, _Warped? Function() get, void Function(_Warped?) set) {
+  ui.Image _warped(
+    ui.Image image,
+    Reshape v,
+    _Warped? Function() get,
+    void Function(_Warped?) set,
+  ) {
     final program = _warpProgram;
     if (program == null || !hasWarp(widget.faces, v)) {
       get()?.dispose();
@@ -346,7 +416,10 @@ class _LivePhotoState extends State<LivePhoto> {
       return image;
     }
     final old = get();
-    if (old != null && identical(old.source, image) && old.reshape == v && identical(old.faces, widget.faces)) {
+    if (old != null &&
+        identical(old.source, image) &&
+        old.reshape == v &&
+        identical(old.faces, widget.faces)) {
       return old.image;
     }
     old?.dispose();
@@ -465,6 +538,8 @@ class _LivePhotoState extends State<LivePhoto> {
         : _warped(rawFiltered, r.reshape, () => _warpFiltered, (w) => _warpFiltered = w);
     final tone = _tone(source, filtered, r);
     final program = _program;
+    final effects = hasEffects(r.effects);
+    if (r.effects.sparkle > 0) unawaited(_ensureSparkles(r.effects));
     return Center(
       child: AspectRatio(
         aspectRatio: aspect,
@@ -476,6 +551,7 @@ class _LivePhotoState extends State<LivePhoto> {
               painter: tone != null && program != null
                   ? _TonePainter(program, tone.$1, tone.$2, r.tone, r.skin)
                   : _RecipePainter(source, filtered, r),
+              foregroundPainter: effects ? _EffectsPainter(source, r, _sparkles, _grain) : null,
             ),
             if (widget.overlay case final overlay?) Builder(builder: overlay),
           ],
@@ -536,6 +612,27 @@ class _RecipePainter extends CustomPainter {
     }
     return true;
   }
+}
+
+class _EffectsPainter extends CustomPainter {
+  new(this.base, this.recipe, this.sparkles, this.grain);
+
+  final ui.Image base;
+  final LiveRecipe recipe;
+  final List<SparklePoint> sparkles;
+  final ui.Image? grain;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      paintRecipeEffects(canvas, size, base, recipe, sparkles: sparkles, grain: grain);
+
+  @override
+  bool shouldRepaint(_EffectsPainter old) =>
+      old.base != base ||
+      old.recipe.effects != recipe.effects ||
+      !_RecipePainter.sameBase(old.recipe, recipe) ||
+      !identical(old.sparkles, sparkles) ||
+      old.grain != grain;
 }
 
 class _TonePainter extends CustomPainter {

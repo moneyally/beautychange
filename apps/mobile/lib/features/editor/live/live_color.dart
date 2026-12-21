@@ -78,13 +78,19 @@ Rgb okLchToSrgb(({double l, double c, double h}) v) {
 
 Rgb _clamp(Rgb c) => (r: c.r.clamp(0.0, 1.0), g: c.g.clamp(0.0, 1.0), b: c.b.clamp(0.0, 1.0));
 
-/// 결과 색의 색상·채도(OkLCh)를 원래 피부 쪽으로 당기고 밝기는 필터 결과를 둔다. [amount] 0~1.
-Rgb protectSkin(Rgb input, Rgb output, double amount) {
-  final hsv = rgbToHsv(input);
+/// 피부색 가중치 0~1 (색상·채도·밝기 범위). 얼굴 마스크가 없을 때의 피부 판단 — 피부 보호·피부 보정이 같이 쓴다.
+/// 셰이더 shaders/live_tone.frag `skinWeight` 와 같은 식.
+double skinColorWeight(Rgb c) {
+  final hsv = rgbToHsv(c);
   final hueW = 1 - smoothstep(18, 28, (hsv.h - 30).abs());
   final satW = smoothstep(0.015, 0.05, hsv.s) * (1 - smoothstep(0.7, 0.85, hsv.s));
   final valW = smoothstep(0.02, 0.06, hsv.v);
-  final w = hueW * satW * valW * amount;
+  return hueW * satW * valW;
+}
+
+/// 결과 색의 색상·채도(OkLCh)를 원래 피부 쪽으로 당기고 밝기는 필터 결과를 둔다. [amount] 0~1.
+Rgb protectSkin(Rgb input, Rgb output, double amount) {
+  final w = skinColorWeight(input) * amount;
   if (w <= 0) return output;
   final a = srgbToOkLch(input);
   final b = srgbToOkLch(output);

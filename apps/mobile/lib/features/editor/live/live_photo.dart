@@ -172,7 +172,7 @@ ui.Picture _record(void Function(Canvas c) draw) {
   final p1 = _record((c) => _drawMid(c, base, filtered, r, w, h));
   final mid = p1.toImageSync(w, h);
   p1.dispose();
-  if (r.tone.clarity == 0) return (mid, mid);
+  if (!r.needsBlur) return (mid, mid);
   final p2 = _record((c) => _drawBlur(c, mid));
   final blur = p2.toImageSync(w, h);
   p2.dispose();
@@ -190,7 +190,7 @@ Future<(ui.Image mid, ui.Image blur)> toneInputs(
   final p1 = _record((c) => _drawMid(c, base, filtered, r, w, h));
   final mid = await p1.toImage(w, h);
   p1.dispose();
-  if (r.tone.clarity == 0) return (mid, mid);
+  if (!r.needsBlur) return (mid, mid);
   final p2 = _record((c) => _drawBlur(c, mid));
   final blur = await p2.toImage(w, h);
   p2.dispose();
@@ -205,8 +205,9 @@ void paintTone(
   ui.Image blur,
   Tone t,
   int w,
-  int h,
-) {
+  int h, {
+  Skin skin = noSkin,
+}) {
   final shader = program.fragmentShader()
     ..setFloat(0, w.toDouble())
     ..setFloat(1, h.toDouble())
@@ -214,6 +215,11 @@ void paintTone(
     ..setFloat(3, t.shadows)
     ..setFloat(4, t.vibrance)
     ..setFloat(5, t.clarity)
+    ..setFloat(6, skin.smooth)
+    ..setFloat(7, skin.texture)
+    ..setFloat(8, skin.warmth)
+    ..setFloat(9, skin.brightness)
+    ..setFloat(10, skin.shine)
     ..setImageSampler(0, mid)
     ..setImageSampler(1, blur);
   canvas.drawRect(Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), Paint()..shader = shader);
@@ -270,7 +276,7 @@ class _LivePhotoState extends State<LivePhoto> {
   (ui.Image, ui.Image)? _toneImages;
 
   // 톤 막대를 끄는 중이면 작은 그림으로 (손을 떼고 [LivePhoto.toneSettle] 뒤 선명하게).
-  Tone? _lastTone;
+  (Tone, Skin)? _lastTone;
   bool _quickTone = false;
   Timer? _settle;
 
@@ -292,7 +298,7 @@ class _LivePhotoState extends State<LivePhoto> {
     super.dispose();
   }
 
-  void _noteTone(Tone tone) {
+  void _noteTone((Tone, Skin) tone) {
     if (_lastTone != null && tone != _lastTone) {
       _quickTone = true;
       _settle?.cancel();
@@ -410,7 +416,7 @@ class _LivePhotoState extends State<LivePhoto> {
     final out = r.outputSize(base.width, base.height);
     final aspect = out.w / out.h;
     final filtered = r.filterId == _filteredFor ? _filtered : null;
-    _noteTone(r.tone);
+    _noteTone((r.tone, r.skin));
     final tone = _tone(base, filtered, r);
     final program = _program;
     return Center(
@@ -422,7 +428,7 @@ class _LivePhotoState extends State<LivePhoto> {
             CustomPaint(
               key: const ValueKey('editor.live'),
               painter: tone != null && program != null
-                  ? _TonePainter(program, tone.$1, tone.$2, r.tone)
+                  ? _TonePainter(program, tone.$1, tone.$2, r.tone, r.skin)
                   : _RecipePainter(base, filtered, r),
             ),
             if (widget.overlay case final overlay?) Builder(builder: overlay),
@@ -447,7 +453,8 @@ class _RecipePainter extends CustomPainter {
   bool shouldRepaint(_RecipePainter old) =>
       old.base != base || old.filtered != filtered || !same(old.recipe, recipe);
 
-  static bool same(LiveRecipe a, LiveRecipe b) => a.tone == b.tone && sameBase(a, b);
+  static bool same(LiveRecipe a, LiveRecipe b) =>
+      a.tone == b.tone && a.skin == b.skin && sameBase(a, b);
 
   /// 톤 말고 같은가 = 톤 셰이더 입력(밑그림·흐린 그림)을 다시 만들 필요가 없는가.
   /// 톤 막대를 움직이는 동안은 셰이더 계산만 다시 한다 (막대마다 사진 전체를 다시 그리지 않게).
@@ -457,7 +464,7 @@ class _RecipePainter extends CustomPainter {
       a.angle == b.angle &&
       a.flipH == b.flipH &&
       a.flipV == b.flipV &&
-      (a.tone.clarity == 0) == (b.tone.clarity == 0) &&
+      a.needsBlur == b.needsBlur &&
       a.cropAspect == b.cropAspect &&
       CropRect.tryParse(a.cropRect) == CropRect.tryParse(b.cropRect) &&
       _listEq(a.matrix, b.matrix);
@@ -471,22 +478,24 @@ class _RecipePainter extends CustomPainter {
 }
 
 class _TonePainter extends CustomPainter {
-  new(this.program, this.mid, this.blur, this.tone);
+  new(this.program, this.mid, this.blur, this.tone, this.skin);
 
   final ui.FragmentProgram program;
   final ui.Image mid;
   final ui.Image blur;
   final Tone tone;
+  final Skin skin;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas
       ..save()
       ..scale(size.width / mid.width, size.height / mid.height);
-    paintTone(canvas, program, mid, blur, tone, mid.width, mid.height);
+    paintTone(canvas, program, mid, blur, tone, mid.width, mid.height, skin: skin);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_TonePainter old) => old.mid != mid || old.blur != blur || old.tone != tone;
+  bool shouldRepaint(_TonePainter old) =>
+      old.mid != mid || old.blur != blur || old.tone != tone || old.skin != skin;
 }

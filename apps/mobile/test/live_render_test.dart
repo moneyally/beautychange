@@ -226,7 +226,7 @@ void main() {
       expect(applyMatrix(r.matrix, 100, 100, 100).first, greaterThan(100));
     });
 
-    test('조정 값은 전부 그리고, 얼굴 도구는 엔진이 붙을 때', () {
+    test('조정 값은 전부 그리고, 피부 보정은 색으로 그리고, 얼굴형은 엔진(얼굴 점)이 붙을 때', () {
       final basic = ToolRegistry.builtIn['adjust.basic']!;
       expect(liveSupportsParam(basic, 'brightness'), isTrue);
       expect(liveSupportsParam(basic, 'highlights'), isTrue, reason: '톤 셰이더로 그린다');
@@ -235,7 +235,11 @@ void main() {
         isTrue,
         reason: '조정 값 전부 열림',
       );
-      expect(liveSupportsTool(ToolRegistry.builtIn['skin.smooth']!), isFalse);
+      for (final id in ['skin.smooth', 'skin.tone', 'skin.shine']) {
+        expect(liveSupportsTool(ToolRegistry.builtIn[id]!), isTrue, reason: id);
+      }
+      expect(liveSupportsTool(ToolRegistry.builtIn['face.shape.slim']!), isFalse);
+      expect(liveSupportsTool(ToolRegistry.builtIn['skin.darkcircle']!), isFalse, reason: '눈 위치가 필요');
     });
   });
 
@@ -488,7 +492,8 @@ void main() {
     test('홈 도구 칸은 실시간 렌더러가 그리는 묶음만 보인다', () {
       final live = HomePage.shownCategories(ToolRegistry.builtIn, full: false);
       expect(live, containsAll([ToolCategory.filter, ToolCategory.adjust, ToolCategory.edit]));
-      expect(live, isNot(contains(ToolCategory.beauty)));
+      expect(live, contains(ToolCategory.beauty), reason: '피부 보정은 실시간으로 그린다');
+      expect(live, isNot(contains(ToolCategory.reshape)), reason: '얼굴형은 얼굴 점이 붙을 때');
       expect(
         HomePage.shownCategories(ToolRegistry.builtIn, full: true),
         contains(ToolCategory.beauty),
@@ -519,12 +524,13 @@ void main() {
         findsNothing,
         reason: '실시간으로 그리니 엔진 없음 안내를 안 띄운다',
       );
-      expect(find.text(toolLabel(en, 'skin.smooth')), findsNothing);
+      expect(find.text(toolLabel(en, 'face.shape.slim')), findsNothing);
       const args = EditorArgs(projectId: 'p1', category: ToolCategory.adjust);
       final c = app.container.read(editorControllerProvider(args).notifier);
       final names = c.paramsOf(ToolRegistry.builtIn['adjust.basic']!).map((p) => p.name).toSet();
       expect(names, liveAdjustParams);
-      expect(c.categories, isNot(contains(ToolCategory.beauty)), reason: '얼굴 도구 묶음은 엔진이 붙을 때');
+      expect(c.categories, contains(ToolCategory.beauty));
+      expect(c.categories, isNot(contains(ToolCategory.reshape)), reason: '얼굴형 묶음은 얼굴 점이 붙을 때');
       expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), ['adjust.basic']);
     });
   });

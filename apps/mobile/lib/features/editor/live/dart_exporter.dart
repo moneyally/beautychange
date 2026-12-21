@@ -38,7 +38,7 @@ class DartExporter {
     if (program != null) {
       // 미리보기와 같은 톤 단계 (하이라이트·그림자·생동감·선명도).
       tone = await toneInputs(base, filtered, r, w, h);
-      paintTone(canvas, program, tone.$1, tone.$2, r.tone, w, h);
+      paintTone(canvas, program, tone.$1, tone.$2, r.tone, w, h, skin: r.skin);
     } else {
       paintRecipe(canvas, Size(w.toDouble(), h.toDouble()), base, filtered, r);
     }

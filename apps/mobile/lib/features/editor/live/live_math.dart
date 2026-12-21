@@ -162,6 +162,54 @@ typedef Tone = ({double highlights, double shadows, double vibrance, double clar
 
 const Tone noTone = (highlights: 0, shadows: 0, vibrance: 0, clarity: 0);
 
+/// 피부 보정 값 (skin.smooth·skin.tone·skin.shine). smooth·texture·shine 0~1, warmth·brightness -1~1.
+typedef Skin = ({double smooth, double texture, double warmth, double brightness, double shine});
+
+const Skin noSkin = (smooth: 0, texture: 0, warmth: 0, brightness: 0, shine: 0);
+
+/// 피부 보정 계산 (셰이더 live_tone.frag 와 같은 식, 0~1 sRGB). 톤보다 먼저.
+///
+/// 얼굴 마스크 대신 피부색 가중치([skinColorWeight])로 피부만 고른다. 매끈은 흐린 그림 쪽으로 섞되
+/// 밝기 차이가 큰 경계(코·눈썹 가장자리)는 덜 섞고, 결(texture)만큼 원래 잔결을 다시 넣는다 — 플라스틱 피부 방지.
+/// 근거: 피부 지도 + 경계 보존 흐림 + 고주파 되살리기 (US11645737B2, US10096089 공개 특허 방식과 같은 틀).
+({double r, double g, double b}) skinOf(
+  double r,
+  double g,
+  double b,
+  ({double r, double g, double b}) blur,
+  Skin s,
+) {
+  if (s == noSkin) return (r: r, g: g, b: b);
+  // 피부 판단은 흐린 그림(주변 평균 색)으로 — 픽셀마다 하면 피부색 경계에 걸친 분홍 피부가 얼룩덜룩해진다(실측).
+  final w = skinColorWeight(blur);
+  if (w <= 0) return (r: r, g: g, b: b);
+  double luma(double r, double g, double b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  final d = (luma(r, g, b) - luma(blur.r, blur.g, blur.b)) / skinEdge;
+  final k = s.smooth * w * math.exp(-d * d);
+  double smooth(double c, double bc) => c + (bc + (c - bc) * s.texture - c) * k;
+  var cr = smooth(r, blur.r);
+  var cg = smooth(g, blur.g);
+  var cb = smooth(b, blur.b);
+  cr += (s.warmth * skinWarmth + s.brightness * skinBrightness) * w;
+  cg += s.brightness * skinBrightness * w;
+  cb += (-s.warmth * skinWarmth + s.brightness * skinBrightness) * w;
+  final hi = smoothstep(0.72, 0.95, luma(cr, cg, cb));
+  // 번들거림: 피부의 아주 밝은 반사만 밝기를 직접 눌러 준다 (반사가 흐림 반경보다 넓어도 듣게).
+  final k2 = 1 - s.shine * w * hi * skinShine;
+  cr *= k2;
+  cg *= k2;
+  cb *= k2;
+  return (r: cr.clamp(0.0, 1.0), g: cg.clamp(0.0, 1.0), b: cb.clamp(0.0, 1.0));
+}
+
+/// 경계 판단 폭 (밝기 차이). 이보다 크게 다르면 매끈을 거의 안 건다.
+const skinEdge = 0.12;
+
+/// 피부톤 1 당 빨강·파랑 이동, 밝기 이동, 번들거림이 가장 밝은 곳을 눌러 주는 최대 비율.
+const skinWarmth = 0.05;
+const skinBrightness = 0.08;
+const skinShine = 0.18;
+
 /// 톤 계산 (셰이더 live_tone.frag 와 같은 식, 0~1 sRGB). 시험이 셰이더 그림과 이 값을 대조한다.
 ({double r, double g, double b}) toneOf(
   double r,
@@ -193,7 +241,15 @@ const Tone noTone = (highlights: 0, shadows: 0, vibrance: 0, clarity: 0);
 }
 
 /// 실시간 렌더러가 그릴 수 있는 도구와 값.
-const liveTools = {'adjust.basic', 'filter.lut', 'edit.rotate', 'edit.crop'};
+const liveTools = {
+  'adjust.basic',
+  'filter.lut',
+  'edit.rotate',
+  'edit.crop',
+  'skin.smooth',
+  'skin.tone',
+  'skin.shine',
+};
 
 bool liveSupportsTool(ToolDef t) => liveTools.contains(t.id);
 
@@ -297,6 +353,7 @@ class LiveRecipe {
     this.flipH = false,
     this.flipV = false,
     this.tone = noTone,
+    this.skin = noSkin,
     this.cropRect,
     this.cropAspect,
   });
@@ -310,6 +367,7 @@ class LiveRecipe {
     var flipH = false;
     var flipV = false;
     var tone = noTone;
+    var skin = noSkin;
     Object? cropRect;
     String? cropAspect;
     for (final s in plan.steps) {
@@ -333,6 +391,30 @@ class LiveRecipe {
           angle = (((s.params['angle'] as num?) ?? 0).round() % 360 + 360) % 360;
           flipH = s.params['flipH'] == true;
           flipV = s.params['flipV'] == true;
+        case 'skin.smooth':
+          skin = (
+            smooth: _unit(s.params['amount']),
+            texture: _unit(s.params['texture']),
+            warmth: skin.warmth,
+            brightness: skin.brightness,
+            shine: skin.shine,
+          );
+        case 'skin.tone':
+          skin = (
+            smooth: skin.smooth,
+            texture: skin.texture,
+            warmth: _half(s.params['warmth']),
+            brightness: _half(s.params['brightness']),
+            shine: skin.shine,
+          );
+        case 'skin.shine':
+          skin = (
+            smooth: skin.smooth,
+            texture: skin.texture,
+            warmth: skin.warmth,
+            brightness: skin.brightness,
+            shine: _unit(s.params['amount']),
+          );
         case 'edit.crop' when crop:
           cropRect = s.params['rect'];
           final a = s.params['aspect'];
@@ -347,6 +429,7 @@ class LiveRecipe {
       flipH: flipH,
       flipV: flipV,
       tone: tone,
+      skin: skin,
       cropRect: cropRect,
       cropAspect: cropAspect,
     );
@@ -364,7 +447,14 @@ class LiveRecipe {
   /// 톤 단계 (하이라이트·그림자·생동감·선명도).
   final Tone tone;
 
-  bool get hasTone => tone != noTone;
+  /// 피부 보정 단계.
+  final Skin skin;
+
+  /// 셰이더 단계(피부·톤)가 있는가.
+  bool get hasTone => tone != noTone || skin != noSkin;
+
+  /// 셰이더에 흐린 그림이 필요한가 (선명도, 피부 — 피부 판단을 흐린 그림으로 한다).
+  bool get needsBlur => tone.clarity != 0 || skin != noSkin;
 
   /// 자르기 저장 값 그대로 (`{x, y, w, h}` 또는 null). 실제 칸은 [cropFor].
   final Object? cropRect;
@@ -393,3 +483,7 @@ class LiveRecipe {
     return cropFor(r.w, r.h).pixelSize(r.w, r.h);
   }
 }
+
+double _unit(Object? v) => (((v as num?) ?? 0) / 100).clamp(0.0, 1.0);
+
+double _half(Object? v) => (((v as num?) ?? 0) / 50).clamp(-1.0, 1.0);

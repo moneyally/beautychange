@@ -199,6 +199,45 @@ void main() {
       }
     });
 
+    test('배경 잠금: 얼굴 윤곽 밖(머리카락·배경)은 거의 안 움직이고 볼선은 움직인다', () {
+      final ws = orderedWarps(faceWarps(roundFace(), reshapeOf(plan('face.shape.slim', 100)), size));
+      // 볼선(58°) 바로 안쪽은 움직이고, 윤곽에서 얼굴 폭 12% 밖은 그대로.
+      Offset onFace(double deg, double radius) =>
+          Offset(500 + radius * math.sin(deg * math.pi / 180), 500 + radius * math.cos(deg * math.pi / 180));
+      final cheek = onFace(58, 195);
+      expect((warpSource(cheek, ws) - cheek).distance, greaterThan(3));
+      for (final deg in [75.0, 58.0, 40.0, -58.0]) {
+        final out = onFace(deg, 200 + 0.12 * 400);
+        expect((warpSource(out, ws) - out).distance, lessThan(0.3), reason: '$deg°');
+      }
+    });
+
+    test('턱 길이는 아랫입술 아래만 움직인다 (입술·코는 그대로)', () {
+      final f = roundFace();
+      final withMouth = FaceGeometry(
+        oval: f.oval,
+        leftEye: f.leftEye,
+        rightEye: f.rightEye,
+        mouth: const [Offset(0.46, 0.6), Offset(0.5, 0.61), Offset(0.54, 0.6)],
+      );
+      final ws = orderedWarps(faceWarps(withMouth, reshapeOf(plan('face.chin.length', 50)), size));
+      for (final p in const [Offset(500, 600), Offset(480, 590), Offset(500, 560), Offset(500, 520)]) {
+        expect(warpSource(p, ws), p, reason: '입술·위쪽 $p');
+      }
+      const lowChin = Offset(500, 680);
+      expect(warpSource(lowChin, ws).dy, lessThan(lowChin.dy - 3), reason: '턱 끝 근처는 위에서 가져온다 = 턱이 내려온다');
+      const neckFar = Offset(500, 900);
+      expect(warpSource(neckFar, ws), neckFar, reason: '목 아래까지 통째로 밀리지 않는다');
+    });
+
+    test('세기는 얼굴 폭의 몇 % 안 (오픈소스 기준 2~5%) — 끝까지 올려도', () {
+      final w = faceWarps(roundFace(), (slim: 1, small: 0, chin: 1, vline: 1, width: 1, eyes: 0), size);
+      for (final m in w.moves) {
+        expect(m.d.distance, lessThanOrEqualTo(400 * 0.036), reason: '얼굴 폭 400 의 3.6% 안');
+      }
+      expect(w.chin!.d.abs(), lessThanOrEqualTo(400 * 0.05 + 1e-9));
+    });
+
     test('윤곽이 모자라는 얼굴은 건드리지 않는다', () {
       const bad = FaceGeometry(oval: [Offset(0.5, 0.5)], leftEye: [], rightEye: []);
       expect(faceWarps(bad, reshapeOf(plan('face.shape.slim', 100)), size).moves, isEmpty);

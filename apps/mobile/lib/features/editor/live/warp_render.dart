@@ -10,7 +10,7 @@ Future<ui.FragmentProgram?> liveWarpProgram() =>
 Future<ui.FragmentProgram?>? _warpProgram;
 
 /// 한 얼굴의 휘기를 셰이더 값으로 (셰이더 uniform 순서 그대로). 남는 칸은 0 = 없음.
-List<double> warpUniforms(Size size, ({List<TranslateWarp> moves, List<ScaleWarp> scales}) w) {
+List<double> warpUniforms(Size size, FaceWarps w) {
   final out = <double>[size.width, size.height];
   for (var i = 0; i < maxTranslateWarps; i++) {
     if (i < w.moves.length) {
@@ -20,7 +20,7 @@ List<double> warpUniforms(Size size, ({List<TranslateWarp> moves, List<ScaleWarp
       out.addAll([0, 0, 0, 0]);
     }
   }
-  // 반경 9개 + 빈 칸 3개 = vec4 세 개.
+  // 반경 12개 = vec4 세 개.
   for (var i = 0; i < 12; i++) {
     out.add(i < w.moves.length ? w.moves[i].r : 0);
   }
@@ -31,6 +31,27 @@ List<double> warpUniforms(Size size, ({List<TranslateWarp> moves, List<ScaleWarp
     } else {
       out.addAll([0, 0, 0, 0]);
     }
+  }
+  // 윤곽 감쇠 (옮기기가 같이 쓰는 하나).
+  final m = w.mask;
+  if (m == null) {
+    out.addAll(List.filled(12, 0));
+  } else {
+    final f = m.frame;
+    out.addAll([f.c.dx, f.c.dy, f.ax.dx, f.ax.dy, f.down.dx, f.down.dy, m.a, m.b, m.margin, 1, 0, 0]);
+  }
+  // 턱.
+  final c = w.chin;
+  if (c == null) {
+    out.addAll(List.filled(16, 0));
+  } else {
+    final f = c.frame;
+    out.addAll([
+      f.c.dx, f.c.dy, f.ax.dx, f.ax.dy, //
+      f.down.dx, f.down.dy, c.lipY, c.chinY,
+      c.d, c.x0, c.x1, c.tail0,
+      c.tail1, 1, 0, 0,
+    ]);
   }
   return out;
 }
@@ -81,11 +102,7 @@ ui.Picture _pass(ui.FragmentProgram program, ui.Image image, FaceGeometry face, 
   return _passWarps(program, image, faceWarps(face, v, size));
 }
 
-ui.Picture _passWarps(
-  ui.FragmentProgram program,
-  ui.Image image,
-  ({List<TranslateWarp> moves, List<ScaleWarp> scales}) w,
-) {
+ui.Picture _passWarps(ui.FragmentProgram program, ui.Image image, FaceWarps w) {
   final size = Size(image.width.toDouble(), image.height.toDouble());
   final rec = ui.PictureRecorder();
   _paintPass(Canvas(rec), program, image, warpUniforms(size, w));
@@ -93,11 +110,7 @@ ui.Picture _passWarps(
 }
 
 /// 휘기 목록 그대로 한 번 (셰이더 칸 시험용 — 얼굴 없이 칸마다 값을 넣어 본다).
-Future<ui.Image> warpPassForTest(
-  ui.FragmentProgram program,
-  ui.Image image,
-  ({List<TranslateWarp> moves, List<ScaleWarp> scales}) w,
-) async {
+Future<ui.Image> warpPassForTest(ui.FragmentProgram program, ui.Image image, FaceWarps w) async {
   final pic = _passWarps(program, image, w);
   final out = await pic.toImage(image.width, image.height);
   pic.dispose();

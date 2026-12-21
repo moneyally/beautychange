@@ -16,8 +16,12 @@ class _HandFace implements FaceLocator {
   @override
   Future<List<FaceGeometry>> locate(ui.Image upright) async {
     // home_hero.webp (1200×800, 가상 인물): 얼굴이 시계 반대로 약 15° 기울어 있다.
-    const cx = 900.0, cy = 278.0, a = 125.0, b = 160.0;
-    const ax = (0.963, -0.268), dn = (0.268, 0.963);
+    const cx = 900.0;
+    const cy = 278.0;
+    const a = 125.0;
+    const b = 160.0;
+    const ax = (0.963, -0.268);
+    const dn = (0.268, 0.963);
     ui.Offset p(double x, double y) => ui.Offset(x / 1200, y / 800);
     ui.Offset at(double t) => p(
       cx + ax.$1 * a * math.sin(t) + dn.$1 * b * math.cos(t),
@@ -31,6 +35,7 @@ class _HandFace implements FaceLocator {
         oval: [for (var i = 0; i < 36; i++) at(i * math.pi / 18)],
         leftEye: eye(812, 240),
         rightEye: eye(925, 208),
+        mouth: [for (var i = 0; i <= 8; i++) p(872 + i * 11.0, 370 - i * 3.0)],
       ),
     ];
   }

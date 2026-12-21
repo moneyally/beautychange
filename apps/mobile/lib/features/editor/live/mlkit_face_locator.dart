@@ -39,6 +39,7 @@ class MlKitFaceLocator implements FaceLocator {
             oval: norm(f.contours[FaceContourType.face]),
             leftEye: norm(f.contours[FaceContourType.leftEye]),
             rightEye: norm(f.contours[FaceContourType.rightEye]),
+            mouth: norm(f.contours[FaceContourType.lowerLipBottom]),
           ),
       ];
     } finally {

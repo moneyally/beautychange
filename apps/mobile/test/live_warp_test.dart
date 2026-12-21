@@ -70,18 +70,7 @@ void main() {
     expect(moved, greaterThan(50), reason: '실제로 휜 곳이 꽤 있다 (아무것도 안 하는 셰이더가 아님)');
   });
 
-  testWidgets('셰이더 칸 12개가 모두 쓰이고 순서도 Dart 와 같다 (크게 겹친 휘기)', (tester) async {
-    // 옮기기 9개를 한 줄로 겹치게, 키우기·줄이기 3개를 겹치게 — 칸이 빠지거나 순서가 바뀌면 자리가 크게 달라진다.
-    final moves = [
-      for (var i = 0; i < maxTranslateWarps; i++)
-        TranslateWarp(Offset(70.0 + i * 14, 128), Offset(i.isEven ? 9 : -6, i * 1.5 - 6), 34.0 + i * 4),
-    ];
-    const scales = [
-      ScaleWarp(Offset(110, 128), 0.8, 70),
-      ScaleWarp(Offset(140, 120), -0.7, 70),
-      ScaleWarp(Offset(125, 140), 0.6, 60),
-    ];
-    final w = (moves: moves, scales: scales);
+  Future<void> sameAsDart(WidgetTester tester, FaceWarps w) async {
     late Uint8List out;
     await tester.runAsync(() async {
       final program = (await liveWarpProgram())!;
@@ -89,7 +78,7 @@ void main() {
       out = (await img.toByteData())!.buffer.asUint8List();
     });
     final ws = orderedWarps(w);
-    for (var y = 60; y < 200; y += 5) {
+    for (var y = 40; y < 220; y += 5) {
       for (var x = 20; x < 236; x += 5) {
         final want = warpSource(Offset(x + 0.5, y + 0.5), ws);
         final i = (y * n + x) * 4;
@@ -97,6 +86,39 @@ void main() {
         expect((got - want).distance, lessThan(1.6), reason: '($x, $y)');
       }
     }
+  }
+
+  // 옮기기 12개를 한 줄로 겹치게, 키우기·줄이기 3개를 겹치게 — 칸이 빠지거나 순서가 바뀌면 자리가 크게 달라진다.
+  List<TranslateWarp> bigMoves({OvalMask? mask}) => [
+    for (var i = 0; i < maxTranslateWarps; i++)
+      TranslateWarp(Offset(60.0 + i * 12, 128), Offset(i.isEven ? 9 : -6, i * 1.5 - 6), 34.0 + i * 4, mask: mask),
+  ];
+  const bigScales = [
+    ScaleWarp(Offset(110, 128), 0.8, 70),
+    ScaleWarp(Offset(140, 120), -0.7, 70),
+    ScaleWarp(Offset(125, 140), 0.6, 60),
+  ];
+
+  testWidgets('셰이더 칸 15개가 모두 쓰이고 순서도 Dart 와 같다 (크게 겹친 휘기)', (tester) async {
+    await sameAsDart(tester, FaceWarps(moves: bigMoves(), scales: bigScales));
+  });
+
+  testWidgets('윤곽 감쇠·턱 띠도 셰이더 = Dart (기울어진 얼굴 축)', (tester) async {
+    const t = 0.3;
+    final ax = Offset(math.cos(t), math.sin(t));
+    final down = Offset(-math.sin(t), math.cos(t));
+    final mask = OvalMask(FaceFrame(const Offset(128, 120), ax, down), 55, 70, 0.4);
+    final chin = ChinWarp(
+      FaceFrame(const Offset(130, 125), ax, down),
+      lipY: 20,
+      chinY: 70,
+      d: 9,
+      x0: 18,
+      x1: 40,
+      tail0: 80,
+      tail1: 110,
+    );
+    await sameAsDart(tester, FaceWarps(moves: bigMoves(mask: mask), chin: chin, scales: bigScales));
   });
 
   testWidgets('값이 모두 0 이면 그림을 새로 만들지 않는다', (tester) async {
@@ -108,9 +130,9 @@ void main() {
     });
   });
 
-  test('셰이더 값 칸 수 = 셰이더 선언 (크기 2 + 옮기기 36 + 반경 12 + 키우기 12)', () {
-    final u = warpUniforms(const Size(10, 10), (moves: const [], scales: const []));
-    expect(u.length, 62);
+  test('셰이더 값 칸 수 = 셰이더 선언 (크기 2 + 옮기기 48 + 반경 12 + 키우기 12 + 윤곽 12 + 턱 16)', () {
+    final u = warpUniforms(const Size(10, 10), FaceWarps.none);
+    expect(u.length, 102);
   });
 
   test('큰 얼굴부터 최대 4개만 휜다', () {

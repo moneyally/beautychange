@@ -415,3 +415,273 @@ templates:
       light: mixed warm tungsten and green fluorescent light
       look: 1990s film photo, strong grain, slightly faded saturated color
       camera: 35mm lens, chest-up, slight tilt
+
+  # ───── 2026-12-21 2차 추가 (오너: 메이투처럼 더 많이). 얼굴형·체형 바꾸기 없음.
+  - id: flash_night_selfie
+    category: selfie
+    label: aiTplFlashNightSelfie
+    desc: aiTplFlashNightSelfieDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a close selfie of the person in image 1 at night, playful slight smile
+      place: a dark city street at night with distant blurred lights
+      light: direct on-camera phone flash, bright face against a dark background
+      look: crisp flash snapshot, slightly cool shadows, natural skin
+      camera: front phone camera at arm's length, chest-up
+
+  - id: mirror_selfie
+    category: selfie
+    label: aiTplMirrorSelfie
+    desc: aiTplMirrorSelfieDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a mirror selfie of the person in image 1 holding a phone in front of the chest so the face stays fully visible
+      place: a bright bedroom with a tall standing mirror and a clothing rack
+      light: soft daylight from a nearby window
+      look: casual daily outfit-check photo, clean natural color
+      camera: reflection in the mirror, knee-up framing, face fully visible above the phone
+
+  - id: car_selfie
+    category: selfie
+    label: aiTplCarSelfie
+    desc: aiTplCarSelfieDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a selfie of the person in image 1 sitting in the passenger seat of a car, relaxed smile
+      place: inside a car with a blurred green roadside through the window
+      light: warm sunlight through the side window with soft shadows
+      look: easy road-trip phone selfie, warm natural tones
+      camera: front phone camera at arm's length, chest-up
+
+  - id: office_profile
+    category: profile
+    label: aiTplOfficeProfile
+    desc: aiTplOfficeProfileDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a professional head-and-shoulders profile of the person in image 1, confident friendly expression
+      place: a softly blurred modern office with light wood and glass
+      light: soft window light with gentle fill
+      look: clean corporate profile photo, natural color
+      camera: 85mm lens, eye-level
+      wardrobe: a well-fitted navy blazer over a plain white top
+
+  - id: graduation_gown
+    category: profile
+    label: aiTplGraduationGown
+    desc: aiTplGraduationGownDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a graduation portrait of the person in image 1 smiling proudly
+      place: a university campus lawn with an old stone building softly blurred
+      light: bright soft daylight
+      look: clean commemorative photo, fresh color
+      camera: 85mm lens, waist-up
+      wardrobe: a black graduation gown and mortarboard cap
+
+  - id: rainy_window
+    category: mood
+    label: aiTplRainyWindow
+    desc: aiTplRainyWindowDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 sitting by a window, looking softly toward the camera
+      place: a quiet room with raindrops on the window glass and a gray city outside
+      light: soft cool overcast light from the window
+      look: calm melancholic mood, muted cool tones, gentle grain
+      camera: 50mm lens, chest-up, raindrops softly in the foreground
+
+  - id: flower_shop
+    category: mood
+    label: aiTplFlowerShop
+    desc: aiTplFlowerShopDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 holding a small bouquet, turning toward the camera with a smile
+      place: the entrance of a small flower shop with buckets of colorful flowers
+      light: soft open shade daylight
+      look: fresh bright lifestyle photo, gentle pastel color
+      camera: 50mm lens, waist-up
+
+  - id: library_afternoon
+    category: mood
+    label: aiTplLibraryAfternoon
+    desc: aiTplLibraryAfternoonDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 holding an open book, glancing up at the camera
+      place: a quiet library aisle with tall wooden bookshelves
+      light: warm afternoon sunbeams through a high window
+      look: calm academic mood, warm soft tones, light grain
+      camera: 50mm lens, chest-up
+
+  - id: couple_cafe_date
+    category: couple
+    label: aiTplCoupleCafeDate
+    desc: aiTplCoupleCafeDateDesc
+    inputs:
+      - {slot: me, label: aiTplSlotMe}
+      - {slot: partner, label: aiTplSlotPartner, other_person: true}
+    credits: 2
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 and the person in image 2 sitting across a small cafe table, laughing together toward the camera
+      place: a cozy cafe with plants and two drinks on the table
+      light: soft window daylight
+      look: warm casual date snapshot, natural color
+      camera: 35mm lens, both people waist-up, faces clearly visible
+
+  - id: couple_snow_flash
+    category: couple
+    label: aiTplCoupleSnowFlash
+    desc: aiTplCoupleSnowFlashDesc
+    inputs:
+      - {slot: me, label: aiTplSlotMe}
+      - {slot: partner, label: aiTplSlotPartner, other_person: true}
+    credits: 2
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 and the person in image 2 standing close together in falling snow at night, smiling at the camera
+      place: a dark snowy street with distant warm lights
+      light: direct camera flash lighting the falling snowflakes
+      look: winter flash snapshot, crisp snowflakes, cool night tones
+      camera: 35mm lens, chest-up, both faces fully visible
+
+  - id: friends_road_trip
+    category: friends
+    label: aiTplFriendsRoadTrip
+    desc: aiTplFriendsRoadTripDesc
+    inputs:
+      - {slot: me, label: aiTplSlotMe}
+      - {slot: friend, label: aiTplSlotFriend, other_person: true}
+    credits: 2
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 and the person in image 2 in the front seats of a car, laughing together toward the camera
+      place: inside a car with a coastal road and sea visible through the windows
+      light: bright natural daylight through the windows
+      look: fun road-trip snapshot, bright fresh color
+      camera: wide phone camera from the dashboard, both faces visible
+
+  - id: friends_snow_flash
+    category: friends
+    label: aiTplFriendsSnowFlash
+    desc: aiTplFriendsSnowFlashDesc
+    inputs:
+      - {slot: me, label: aiTplSlotMe}
+      - {slot: friend, label: aiTplSlotFriend, other_person: true}
+    credits: 2
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 and the person in image 2 cheek to cheek in falling snow at night, playful smiles
+      place: a dark snowy park with a lit tree far behind
+      light: direct camera flash lighting the snowflakes
+      look: winter flash snapshot, crisp and playful
+      camera: 35mm lens, chest-up, both faces fully visible
+
+  - id: hanbok_new_year
+    category: season
+    label: aiTplHanbokNewYear
+    desc: aiTplHanbokNewYearDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 in a graceful pose with a warm smile
+      place: a traditional Korean hanok courtyard with wooden doors
+      light: soft winter daylight
+      look: clean festive portrait, rich warm color
+      camera: 85mm lens, waist-up
+      wardrobe: a traditional Korean hanbok with a soft pink jeogori and deep red chima
+
+  - id: christmas_flash
+    category: season
+    label: aiTplChristmasFlash
+    desc: aiTplChristmasFlashDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 holding a sparkler, smiling at the camera
+      place: a living room party with a tinsel Christmas tree and string lights
+      light: direct camera flash with warm ambient lights behind
+      look: festive flash party snapshot, glittery highlights
+      camera: 35mm lens, chest-up
+
+  - id: angel_wings
+    category: concept
+    label: aiTplAngelWings
+    desc: aiTplAngelWingsDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 holding a small glow of golden light in cupped hands, gentle expression
+      place: a deep blue night sky with soft falling snow
+      light: warm golden glow from the hands lighting the face, soft rim light
+      look: dreamy fantasy portrait, soft sparkle
+      camera: 85mm lens, waist-up
+      wardrobe: a white ruffled blouse with large soft white feather wings and a subtle halo
+
+  - id: kpop_stage
+    category: concept
+    label: aiTplKpopStage
+    desc: aiTplKpopStageDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 on stage holding a microphone, confident smile toward the camera
+      place: a concert stage with a blurred crowd and light sticks
+      light: colorful stage spotlights with haze beams
+      look: vivid concert photo, crisp face
+      camera: 70mm lens from the front, waist-up
+      wardrobe: a sparkly stage outfit with a cropped jacket
+
+  - id: santa_red
+    category: concept
+    label: aiTplSantaRed
+    desc: aiTplSantaRedDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 touching a Santa hat with one hand, charming smile
+      place: a warm Christmas studio set with golden bokeh
+      light: soft warm key light with golden background glow
+      look: festive holiday studio portrait, rich red and gold
+      camera: 85mm lens, waist-up
+      wardrobe: a modest red velvet Santa-style dress with white faux-fur trim and long sleeves, a Santa hat

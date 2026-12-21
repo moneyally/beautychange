@@ -2737,5 +2737,141 @@
   "aiTplRetro90sDesc": "오래된 골목 불빛 아래 거친 필름 사진",
   "@aiTplRetro90sDesc": {
     "description": "AI 템플릿 설명"
+  },
+  "aiTplFlashNightSelfie": "플래시 셀카",
+  "@aiTplFlashNightSelfie": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplFlashNightSelfieDesc": "밤에 플래시를 터뜨린 선명한 셀카",
+  "@aiTplFlashNightSelfieDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplMirrorSelfie": "거울 셀카",
+  "@aiTplMirrorSelfie": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplMirrorSelfieDesc": "전신 거울 앞에서 찍은 데일리 셀카",
+  "@aiTplMirrorSelfieDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplCarSelfie": "차 안 셀카",
+  "@aiTplCarSelfie": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplCarSelfieDesc": "창으로 햇살 드는 차 안 셀카",
+  "@aiTplCarSelfieDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplOfficeProfile": "오피스 프로필",
+  "@aiTplOfficeProfile": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplOfficeProfileDesc": "재킷을 입은 깔끔한 회사 프로필",
+  "@aiTplOfficeProfileDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplGraduationGown": "졸업 사진",
+  "@aiTplGraduationGown": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplGraduationGownDesc": "학사모와 가운을 입은 졸업 사진",
+  "@aiTplGraduationGownDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplRainyWindow": "비 오는 창가",
+  "@aiTplRainyWindow": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplRainyWindowDesc": "빗방울 맺힌 창가에서 찍은 잔잔한 사진",
+  "@aiTplRainyWindowDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplFlowerShop": "꽃집 스냅",
+  "@aiTplFlowerShop": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplFlowerShopDesc": "꽃이 가득한 가게 앞에서 찍은 사진",
+  "@aiTplFlowerShopDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplLibraryAfternoon": "도서관 오후",
+  "@aiTplLibraryAfternoon": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplLibraryAfternoonDesc": "책장 사이 오후 햇살 속 사진",
+  "@aiTplLibraryAfternoonDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplCoupleCafeDate": "카페 데이트",
+  "@aiTplCoupleCafeDate": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplCoupleCafeDateDesc": "마주 앉아 웃는 카페 데이트 사진",
+  "@aiTplCoupleCafeDateDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplCoupleSnowFlash": "눈 오는 밤 커플",
+  "@aiTplCoupleSnowFlash": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplCoupleSnowFlashDesc": "눈 내리는 밤 플래시로 찍은 커플 사진",
+  "@aiTplCoupleSnowFlashDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplFriendsRoadTrip": "친구랑 드라이브",
+  "@aiTplFriendsRoadTrip": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplFriendsRoadTripDesc": "창밖 풍경을 배경으로 웃는 드라이브 사진",
+  "@aiTplFriendsRoadTripDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplFriendsSnowFlash": "친구랑 눈 오는 밤",
+  "@aiTplFriendsSnowFlash": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplFriendsSnowFlashDesc": "눈 오는 밤 플래시로 찍은 친구 사진",
+  "@aiTplFriendsSnowFlashDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplHanbokNewYear": "설날 한복",
+  "@aiTplHanbokNewYear": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplHanbokNewYearDesc": "고운 한복을 입은 새해 사진",
+  "@aiTplHanbokNewYearDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplChristmasFlash": "크리스마스 플래시",
+  "@aiTplChristmasFlash": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplChristmasFlashDesc": "트리 앞에서 플래시로 찍은 파티 사진",
+  "@aiTplChristmasFlashDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplAngelWings": "천사 컨셉",
+  "@aiTplAngelWings": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplAngelWingsDesc": "하얀 날개와 빛 속의 몽환적인 사진",
+  "@aiTplAngelWingsDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplKpopStage": "무대 위 아이돌",
+  "@aiTplKpopStage": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplKpopStageDesc": "조명 아래 무대에 선 아이돌 컨셉 사진",
+  "@aiTplKpopStageDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplSantaRed": "산타 컨셉",
+  "@aiTplSantaRed": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplSantaRedDesc": "빨간 벨벳 산타 의상의 축제 사진",
+  "@aiTplSantaRedDesc": {
+    "description": "AI 템플릿 설명"
   }
 }

@@ -265,6 +265,197 @@
       "custom_prompt": true,
       "minor_hidden": false,
       "prompt": "The person in image 1 looking into the camera with a relaxed expression.\nSetting: a narrow city alley at dusk with old shop lights, no readable text.\nLighting: mixed warm tungsten and green fluorescent light.\nLook: 1990s film photo, strong grain, slightly faded saturated color.\nCamera: 35mm lens, chest-up, slight tilt.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "flash_night_selfie": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "A close selfie of the person in image 1 at night, playful slight smile.\nSetting: a dark city street at night with distant blurred lights.\nLighting: direct on-camera phone flash, bright face against a dark background.\nLook: crisp flash snapshot, slightly cool shadows, natural skin.\nCamera: front phone camera at arm's length, chest-up.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "mirror_selfie": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "A mirror selfie of the person in image 1 holding a phone in front of the chest so the face stays fully visible.\nSetting: a bright bedroom with a tall standing mirror and a clothing rack.\nLighting: soft daylight from a nearby window.\nLook: casual daily outfit-check photo, clean natural color.\nCamera: reflection in the mirror, knee-up framing, face fully visible above the phone.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "car_selfie": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "A selfie of the person in image 1 sitting in the passenger seat of a car, relaxed smile.\nSetting: inside a car with a blurred green roadside through the window.\nLighting: warm sunlight through the side window with soft shadows.\nLook: easy road-trip phone selfie, warm natural tones.\nCamera: front phone camera at arm's length, chest-up.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "office_profile": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": true,
+      "prompt": "A professional head-and-shoulders profile of the person in image 1, confident friendly expression.\nSetting: a softly blurred modern office with light wood and glass.\nLighting: soft window light with gentle fill.\nLook: clean corporate profile photo, natural color.\nCamera: 85mm lens, eye-level.\nWardrobe: a well-fitted navy blazer over a plain white top.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "graduation_gown": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": true,
+      "prompt": "A graduation portrait of the person in image 1 smiling proudly.\nSetting: a university campus lawn with an old stone building softly blurred.\nLighting: bright soft daylight.\nLook: clean commemorative photo, fresh color.\nCamera: 85mm lens, waist-up.\nWardrobe: a black graduation gown and mortarboard cap.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "rainy_window": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 sitting by a window, looking softly toward the camera.\nSetting: a quiet room with raindrops on the window glass and a gray city outside.\nLighting: soft cool overcast light from the window.\nLook: calm melancholic mood, muted cool tones, gentle grain.\nCamera: 50mm lens, chest-up, raindrops softly in the foreground.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "flower_shop": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 holding a small bouquet, turning toward the camera with a smile.\nSetting: the entrance of a small flower shop with buckets of colorful flowers.\nLighting: soft open shade daylight.\nLook: fresh bright lifestyle photo, gentle pastel color.\nCamera: 50mm lens, waist-up.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "library_afternoon": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 holding an open book, glancing up at the camera.\nSetting: a quiet library aisle with tall wooden bookshelves.\nLighting: warm afternoon sunbeams through a high window.\nLook: calm academic mood, warm soft tones, light grain.\nCamera: 50mm lens, chest-up.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "couple_cafe_date": {
+      "inputs": 2,
+      "other_person": [
+        false,
+        true
+      ],
+      "credits": 2,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 and the person in image 2 sitting across a small cafe table, laughing together toward the camera.\nSetting: a cozy cafe with plants and two drinks on the table.\nLighting: soft window daylight.\nLook: warm casual date snapshot, natural color.\nCamera: 35mm lens, both people waist-up, faces clearly visible.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "couple_snow_flash": {
+      "inputs": 2,
+      "other_person": [
+        false,
+        true
+      ],
+      "credits": 2,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 and the person in image 2 standing close together in falling snow at night, smiling at the camera.\nSetting: a dark snowy street with distant warm lights.\nLighting: direct camera flash lighting the falling snowflakes.\nLook: winter flash snapshot, crisp snowflakes, cool night tones.\nCamera: 35mm lens, chest-up, both faces fully visible.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "friends_road_trip": {
+      "inputs": 2,
+      "other_person": [
+        false,
+        true
+      ],
+      "credits": 2,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 and the person in image 2 in the front seats of a car, laughing together toward the camera.\nSetting: inside a car with a coastal road and sea visible through the windows.\nLighting: bright natural daylight through the windows.\nLook: fun road-trip snapshot, bright fresh color.\nCamera: wide phone camera from the dashboard, both faces visible.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "friends_snow_flash": {
+      "inputs": 2,
+      "other_person": [
+        false,
+        true
+      ],
+      "credits": 2,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 and the person in image 2 cheek to cheek in falling snow at night, playful smiles.\nSetting: a dark snowy park with a lit tree far behind.\nLighting: direct camera flash lighting the snowflakes.\nLook: winter flash snapshot, crisp and playful.\nCamera: 35mm lens, chest-up, both faces fully visible.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "hanbok_new_year": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": true,
+      "prompt": "The person in image 1 in a graceful pose with a warm smile.\nSetting: a traditional Korean hanok courtyard with wooden doors.\nLighting: soft winter daylight.\nLook: clean festive portrait, rich warm color.\nCamera: 85mm lens, waist-up.\nWardrobe: a traditional Korean hanbok with a soft pink jeogori and deep red chima.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "christmas_flash": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 holding a sparkler, smiling at the camera.\nSetting: a living room party with a tinsel Christmas tree and string lights.\nLighting: direct camera flash with warm ambient lights behind.\nLook: festive flash party snapshot, glittery highlights.\nCamera: 35mm lens, chest-up.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "angel_wings": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": true,
+      "prompt": "The person in image 1 holding a small glow of golden light in cupped hands, gentle expression.\nSetting: a deep blue night sky with soft falling snow.\nLighting: warm golden glow from the hands lighting the face, soft rim light.\nLook: dreamy fantasy portrait, soft sparkle.\nCamera: 85mm lens, waist-up.\nWardrobe: a white ruffled blouse with large soft white feather wings and a subtle halo.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "kpop_stage": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": true,
+      "prompt": "The person in image 1 on stage holding a microphone, confident smile toward the camera.\nSetting: a concert stage with a blurred crowd and light sticks.\nLighting: colorful stage spotlights with haze beams.\nLook: vivid concert photo, crisp face.\nCamera: 70mm lens from the front, waist-up.\nWardrobe: a sparkly stage outfit with a cropped jacket.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "santa_red": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": true,
+      "prompt": "The person in image 1 touching a Santa hat with one hand, charming smile.\nSetting: a warm Christmas studio set with golden bokeh.\nLighting: soft warm key light with golden background glow.\nLook: festive holiday studio portrait, rich red and gold.\nCamera: 85mm lens, waist-up.\nWardrobe: a modest red velvet Santa-style dress with white faux-fur trim and long sleeves, a Santa hat.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
     }
   }
 }

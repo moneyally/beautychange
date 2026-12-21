@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
@@ -154,7 +155,8 @@ class AiTemplatesSection extends ConsumerStatefulWidget {
   const new({super.key});
 
   /// 줄 하나에 카드가 몇 장 보이는지 (다음 카드가 조금 보여 옆으로 넘길 수 있음을 알린다).
-  static const cardsPerRow = 2.3;
+  /// 폰 2.3장, 넓은 화면 3.3장.
+  static double cardsPerRow(double width) => isWideWidth(width) ? 3.3 : 2.3;
 
   @override
   ConsumerState<AiTemplatesSection> createState() => _AiTemplatesSectionState();
@@ -220,8 +222,9 @@ class _AiTemplatesSectionState extends ConsumerState<AiTemplatesSection> {
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
+                    // 폰 2칸, 넓으면 칸 수만 늘린다 (카드 한 장이 커지지 않게).
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: BcSize.gridCardMax,
                       mainAxisSpacing: BcSpace.md,
                       crossAxisSpacing: BcSpace.md,
                       childAspectRatio: AiCoverCard.aspect,
@@ -269,9 +272,8 @@ class AiCategoryRow extends StatelessWidget {
           const SizedBox(height: BcSpace.xs),
           LayoutBuilder(
             builder: (_, box) {
-              final width =
-                  (box.maxWidth - BcSpace.md * (AiTemplatesSection.cardsPerRow.floor())) /
-                  AiTemplatesSection.cardsPerRow;
+              final per = AiTemplatesSection.cardsPerRow(box.maxWidth);
+              final width = (box.maxWidth - BcSpace.md * per.floor()) / per;
               return SizedBox(
                 height: width / AiCoverCard.aspect,
                 child: ListView.separated(

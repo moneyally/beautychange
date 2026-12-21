@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
@@ -35,28 +36,34 @@ class ProjectsPage extends ConsumerWidget {
                   }
                 },
               )
-            : GridView.builder(
-                padding: const EdgeInsets.all(BcSpace.lg),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: _columns,
-                  mainAxisSpacing: BcSpace.sm,
-                  crossAxisSpacing: BcSpace.sm,
-                  // 사진은 정사각형, 그 밑 두 줄은 글자 크기를 따라 늘어난다 (큰 글씨에서 넘치지 않게).
-                  mainAxisExtent: _thumbSize(context) + _labelsHeight(context),
-                ),
-                itemCount: items.length,
-                itemBuilder: (context, i) => _ProjectTile(project: items[i]),
+            : LayoutBuilder(
+                builder: (context, box) {
+                  // 폰 3칸, 넓으면 칸이 [BcSize.gridThumbMax] 를 넘지 않게 칸 수를 늘린다.
+                  final inner = box.maxWidth - BcSpace.lg * 2;
+                  final columns = gridColumns(
+                    inner,
+                    maxCell: BcSize.gridThumbMax,
+                    min: 3,
+                    gap: BcSpace.sm,
+                  );
+                  final thumb = (inner - BcSpace.sm * (columns - 1)) / columns;
+                  return GridView.builder(
+                    padding: const EdgeInsets.all(BcSpace.lg),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      mainAxisSpacing: BcSpace.sm,
+                      crossAxisSpacing: BcSpace.sm,
+                      // 사진은 정사각형, 그 밑 두 줄은 글자 크기를 따라 늘어난다 (큰 글씨에서 넘치지 않게).
+                      mainAxisExtent: thumb + _labelsHeight(context),
+                    ),
+                    itemCount: items.length,
+                    itemBuilder: (context, i) => _ProjectTile(project: items[i]),
+                  );
+                },
               ),
       ),
     );
   }
-}
-
-const _columns = 3;
-
-double _thumbSize(BuildContext context) {
-  final width = MediaQuery.sizeOf(context).width - BcSpace.lg * 2 - BcSpace.sm * (_columns - 1);
-  return width / _columns;
 }
 
 /// 제목·저장 상태 두 줄 높이 (기기 글자 배율 반영).

@@ -123,6 +123,13 @@ abstract final class BcSize {
   static const double edgeGestureInset = 24;
   static const double homeToolIcon = 30;
   static const double homeMark = 36;
+  static const double homeToolCell = 94;
+  static const double contentMax = 720;
+  static const double breakMedium = 600;
+  static const double gridCardMax = 240;
+  static const double gridThumbMax = 160;
+  static const double gridPickMax = 110;
+  static const double gridIconMax = 96;
   static const double cropHandle = 22;
   static const double cropHandleStroke = 3;
   static const double cropLine = 1;

@@ -74,8 +74,8 @@ class _AiHistoryPageState extends ConsumerState<AiHistoryPage> {
             )
           : GridView.builder(
               padding: const EdgeInsets.all(BcSpace.lg),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: BcSize.gridCardMax,
                 mainAxisSpacing: BcSpace.md,
                 crossAxisSpacing: BcSpace.md,
                 childAspectRatio: 3 / 4,

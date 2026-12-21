@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
+import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
@@ -106,41 +107,46 @@ class HomePage extends ConsumerWidget {
             ),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm, vertical: BcSpace.sm),
-              sliver: SliverGrid.count(
-                crossAxisCount: 4,
-                childAspectRatio: 1 / _ToolCell.heightFactor(context),
-                children: [
-                  for (final c in shownCategories(
-                    ref.watch(toolRegistryProvider),
-                    full: ref.watch(fullEngineProvider),
-                  ))
-                    _ToolCell(
-                      key: ValueKey('home.tool.${c.name}'),
-                      icon: toolIcon(c),
-                      label: toolCategoryLabel(l, c),
-                      onTap: () => _edit(context, ref, category: c),
-                    ),
-                  // 도구 칸 뒤에 바로 가는 칸: 카메라 · AI 템플릿(서버 있을 때) · 프로젝트.
-                  _ToolCell(
-                    key: const ValueKey('home.go.camera'),
-                    icon: Icons.photo_camera_outlined,
-                    label: l.tabCamera,
-                    onTap: () => context.push(Routes.camera),
+              // 폰 4칸, 넓은 화면(600dp↑) 5칸. 칸 높이는 고정 — 화면이 넓어도 칸이 커지지 않게.
+              sliver: SliverLayoutBuilder(
+                builder: (context, box) => SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: isWideWidth(box.crossAxisExtent) ? 5 : 4,
+                    mainAxisExtent: _ToolCell.extentOf(context),
                   ),
-                  if (ai)
+                  delegate: SliverChildListDelegate([
+                    for (final c in shownCategories(
+                      ref.watch(toolRegistryProvider),
+                      full: ref.watch(fullEngineProvider),
+                    ))
+                      _ToolCell(
+                        key: ValueKey('home.tool.${c.name}'),
+                        icon: toolIcon(c),
+                        label: toolCategoryLabel(l, c),
+                        onTap: () => _edit(context, ref, category: c),
+                      ),
+                    // 도구 칸 뒤에 바로 가는 칸: 카메라 · AI 템플릿(서버 있을 때) · 프로젝트.
                     _ToolCell(
-                      key: const ValueKey('home.go.ai'),
-                      icon: Icons.auto_awesome_outlined,
-                      label: l.aiTemplatesSectionTitle,
-                      onTap: () => context.go(Routes.templates),
+                      key: const ValueKey('home.go.camera'),
+                      icon: Icons.photo_camera_outlined,
+                      label: l.tabCamera,
+                      onTap: () => context.push(Routes.camera),
                     ),
-                  _ToolCell(
-                    key: const ValueKey('home.go.projects'),
-                    icon: Icons.collections_outlined,
-                    label: l.tabProjects,
-                    onTap: () => context.go(Routes.projects),
-                  ),
-                ],
+                    if (ai)
+                      _ToolCell(
+                        key: const ValueKey('home.go.ai'),
+                        icon: Icons.auto_awesome_outlined,
+                        label: l.aiTemplatesSectionTitle,
+                        onTap: () => context.go(Routes.templates),
+                      ),
+                    _ToolCell(
+                      key: const ValueKey('home.go.projects'),
+                      icon: Icons.collections_outlined,
+                      label: l.tabProjects,
+                      onTap: () => context.go(Routes.projects),
+                    ),
+                  ]),
+                ),
               ),
             ),
             SliverPersistentHeader(
@@ -301,6 +307,9 @@ class _ToolCell extends StatelessWidget {
   final VoidCallback onTap;
 
   /// 칸 높이 / 너비. 글자가 커지면 칸도 키워 두 줄까지 넣는다.
+  /// 칸 높이 (글자 배율만큼 늘어난다).
+  static double extentOf(BuildContext context) => BcSize.homeToolCell * heightFactor(context);
+
   static double heightFactor(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(BcType.label.size) / BcType.label.size;
     return 0.9 + 0.35 * (scale - 1).clamp(0, 2);
@@ -445,7 +454,7 @@ class _Banner extends StatelessWidget {
   final VoidCallback onTap;
 
   /// 배너 비율 (가로 / 세로).
-  static const double aspect = 16 / 10;
+  static double aspectFor(double width) => HomeBannerRatio.of(width);
 
   @override
   Widget build(BuildContext context) {
@@ -464,7 +473,7 @@ class _Banner extends StatelessWidget {
               onTap: onTap,
               // 높이는 글자가 정한다 (최소는 배너 비율). 글자를 키워도 잘리지 않는다.
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxWidth / aspect),
+                constraints: BoxConstraints(minHeight: box.maxWidth / aspectFor(box.maxWidth)),
                 child: Stack(
                   children: [
                     Positioned.fill(
@@ -495,7 +504,7 @@ class _Banner extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
-                            minHeight: box.maxWidth / aspect - BcSpace.lg * 2,
+                            minHeight: box.maxWidth / aspectFor(box.maxWidth) - BcSpace.lg * 2,
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -557,4 +566,12 @@ class _SectionTitle extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, BcSpace.md),
     child: Text(text, style: Theme.of(context).textTheme.titleMedium),
   );
+}
+
+/// 홈 배너 비율 (가로/세로). 넓은 화면(600dp↑)에서는 더 납작하게 — 배너가 화면을 다 차지하지 않게.
+abstract final class HomeBannerRatio {
+  static const double phone = 16 / 10;
+  static const double wide = 21 / 9;
+
+  static double of(double width) => isWideWidth(width) ? wide : phone;
 }

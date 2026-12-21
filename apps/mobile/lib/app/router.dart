@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
@@ -106,9 +107,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       return atOnboarding ? Routes.home : null;
     },
     routes: [
-      GoRoute(path: Routes.onboarding, builder: (_, _) => const OnboardingPage()),
+      GoRoute(
+        path: Routes.onboarding,
+        builder: (_, _) => const PageWidth(dark: true, child: OnboardingPage()),
+      ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => _TabShell(shell: shell),
+        builder: (context, state, shell) => PageWidth(child: _TabShell(shell: shell)),
         branches: [
           StatefulShellBranch(
             routes: [GoRoute(path: Routes.home, builder: (_, _) => const HomePage())],
@@ -158,7 +162,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
           transitionDuration: BcMotion.sheet,
           reverseTransitionDuration: BcMotion.baseValue,
-          child: AiTemplatePage(templateId: state.uri.queryParameters['id'] ?? ''),
+          child: PageWidth(
+            child: AiTemplatePage(templateId: state.uri.queryParameters['id'] ?? ''),
+          ),
           transitionsBuilder: (context, a, _, child) {
             if (MediaQuery.disableAnimationsOf(context)) return child;
             final curved = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
@@ -174,21 +180,29 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.aiJob,
-        builder: (_, state) => AiJobPage(jobId: state.uri.queryParameters['id'] ?? ''),
+        builder: (_, state) =>
+            PageWidth(child: AiJobPage(jobId: state.uri.queryParameters['id'] ?? '')),
       ),
       GoRoute(
         path: Routes.aiResult,
-        builder: (_, state) => AiResultPage(jobId: state.uri.queryParameters['job'] ?? ''),
+        builder: (_, state) =>
+            PageWidth(child: AiResultPage(jobId: state.uri.queryParameters['job'] ?? '')),
       ),
-      GoRoute(path: Routes.aiHistory, builder: (_, _) => const AiHistoryPage()),
+      GoRoute(
+        path: Routes.aiHistory,
+        builder: (_, _) => const PageWidth(child: AiHistoryPage()),
+      ),
       GoRoute(
         path: Routes.paywall,
         pageBuilder: (_, state) => MaterialPage(
           fullscreenDialog: true,
-          child: PaywallPage(
-            trigger: EvTrigger.values.firstWhere(
-              (t) => t.wire == state.uri.queryParameters['trigger'],
-              orElse: () => EvTrigger.settings,
+          child: PageWidth(
+            dark: true,
+            child: PaywallPage(
+              trigger: EvTrigger.values.firstWhere(
+                (t) => t.wire == state.uri.queryParameters['trigger'],
+                orElse: () => EvTrigger.settings,
+              ),
             ),
           ),
         ),

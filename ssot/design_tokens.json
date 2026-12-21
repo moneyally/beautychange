@@ -214,6 +214,13 @@
     "edgeGestureInset": 24,
     "homeToolIcon": 30,
     "homeMark": 36,
+    "homeToolCell": 94,
+    "contentMax": 720,
+    "breakMedium": 600,
+    "gridCardMax": 240,
+    "gridThumbMax": 160,
+    "gridPickMax": 110,
+    "gridIconMax": 96,
     "cropHandle": 22,
     "cropHandleStroke": 3,
     "cropLine": 1

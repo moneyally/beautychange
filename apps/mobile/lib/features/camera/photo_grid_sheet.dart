@@ -220,8 +220,8 @@ class _PhotoGridState extends ConsumerState<_PhotoGrid> {
               )
             else
               SliverGrid.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: BcSize.gridPickMax,
                   mainAxisSpacing: 2,
                   crossAxisSpacing: 2,
                 ),

@@ -90,8 +90,8 @@ class _FaceEffectSheetState extends State<_FaceEffectSheet> {
           ),
           const SizedBox(height: BcSpace.sm),
           Expanded(
-            child: GridView.count(
-              crossAxisCount: 4,
+            child: GridView.extent(
+              maxCrossAxisExtent: BcSize.gridIconMax,
               padding: const EdgeInsets.all(BcSpace.lg),
               mainAxisSpacing: BcSpace.md,
               crossAxisSpacing: BcSpace.md,

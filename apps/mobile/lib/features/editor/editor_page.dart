@@ -113,6 +113,16 @@ class EditorPage extends ConsumerWidget {
                     child: child,
                   ),
                 ),
+                // 넓은 화면에서도 조절판은 폰 폭으로 가운데에 (슬라이더가 끝없이 길어지지 않게).
+                layoutBuilder: (current, previous) => Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: BcSize.contentMax),
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [...previous, ?current],
+                    ),
+                  ),
+                ),
                 child: s.draft != null
                     ? KeyedSubtree(
                         key: ValueKey('panel.${s.draft!.tool.id}'),

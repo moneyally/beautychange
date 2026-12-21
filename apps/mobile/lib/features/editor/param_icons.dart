@@ -1,0 +1,37 @@
+import 'package:material_ui/material_ui.dart';
+
+/// 조절 값(슬라이더) 이름 → 아이콘. 조절판 아이콘 줄에 쓴다 (오너 2026-12-21: 카메라 보정 앱처럼 아이콘 + 막대 하나).
+///
+/// 이름은 ssot/tools.yaml 의 int·angle 값 이름. 새 값을 넣으면 여기에도 한 줄 (시험이 빠진 이름을 알려 준다).
+const Map<String, IconData> paramIcons = {
+  'amount': Icons.tune,
+  'angle': Icons.rotate_right,
+  'brightness': Icons.brightness_6_outlined,
+  'clarity': Icons.deblur_outlined,
+  'contrast': Icons.contrast,
+  'direction': Icons.explore_outlined,
+  'dust': Icons.grain,
+  'exposure': Icons.exposure,
+  'fade': Icons.gradient,
+  'glitter': Icons.auto_awesome,
+  'halation': Icons.flare,
+  'highlight': Icons.highlight_outlined,
+  'highlights': Icons.wb_sunny_outlined,
+  'horizontal': Icons.swap_horiz,
+  'lens_tint': Icons.remove_red_eye_outlined,
+  'opacity': Icons.opacity,
+  'radius': Icons.adjust,
+  'saturation': Icons.water_drop_outlined,
+  'shade': Icons.invert_colors_outlined,
+  'shadows': Icons.dark_mode_outlined,
+  'size': Icons.open_in_full,
+  'strength': Icons.speed,
+  'temperature': Icons.thermostat,
+  'texture': Icons.texture,
+  'tint': Icons.colorize_outlined,
+  'vertical': Icons.swap_vert,
+  'vibrance': Icons.palette_outlined,
+  'warmth': Icons.local_fire_department_outlined,
+};
+
+IconData paramIcon(String name) => paramIcons[name] ?? Icons.tune;

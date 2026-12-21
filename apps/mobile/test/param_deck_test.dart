@@ -1,0 +1,142 @@
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/param_deck.dart';
+import 'package:beautychange/features/editor/param_icons.dart';
+import 'package:beautychange/features/projects/project.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
+
+/// 조절판: 아이콘 줄 + 큰 막대 하나 (오너 2026-12-21).
+void main() {
+  test('모든 도구의 조절 값(int·각도)에 아이콘이 있다 (새 값을 넣으면 여기서 알려 준다)', () {
+    for (final t in ToolRegistry.builtIn.all) {
+      for (final p in t.params) {
+        if (p.type != ParamType.int && p.type != ParamType.angle) continue;
+        expect(paramIcons.containsKey(p.name), isTrue, reason: '${t.id}.${p.name}');
+      }
+    }
+  });
+
+  Future<(TestApp, EditorArgs)> open(
+    WidgetTester tester, {
+    required bool full,
+    required ToolCategory category,
+    required String tool,
+  }) async {
+    final t = DateTime(2026, 12, 21);
+    final app = TestApp(
+      fullEngine: full,
+      projects: [
+        Project(
+          id: 'p1',
+          sourcePath: '/fake/p1.jpg',
+          stack: EditStack.empty,
+          createdAt: t,
+          updatedAt: t,
+        ),
+      ],
+    );
+    await app.pump(
+      tester,
+      location: Routes.editorWith(project: 'p1', category: category),
+    );
+    await tester.tap(find.byKey(ValueKey('editor.tool.$tool')));
+    await tester.pumpAndSettle();
+    return (app, EditorArgs(projectId: 'p1', category: category));
+  }
+
+  testWidgets('조정은 값마다 아이콘이 있고 막대는 하나다', (tester) async {
+    final (app, args) = await open(
+      tester,
+      full: false,
+      category: ToolCategory.adjust,
+      tool: 'adjust.basic',
+    );
+    final c = app.container.read(editorControllerProvider(args).notifier);
+    final names = c.paramsOf(ToolRegistry.builtIn['adjust.basic']!).map((p) => p.name).toList();
+    expect(names.length, greaterThan(1));
+    final row = find.descendant(of: find.byType(SliderDeck), matching: find.byType(Scrollable));
+    for (final n in names) {
+      await tester.scrollUntilVisible(find.byKey(ValueKey('deck.item.$n')), 60, scrollable: row);
+      expect(find.byKey(ValueKey('deck.item.$n')), findsOneWidget, reason: n);
+    }
+    expect(find.byType(Slider), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('deck.label'))).data,
+      paramLabel(en, names.first),
+      reason: '처음엔 첫 값',
+    );
+  });
+
+  testWidgets('아이콘을 누르면 그 값만 막대로 바뀌고, 손댄 값엔 점이 찍힌다', (tester) async {
+    final (app, args) = await open(
+      tester,
+      full: false,
+      category: ToolCategory.adjust,
+      tool: 'adjust.basic',
+    );
+    await tester.tap(find.byKey(const ValueKey('deck.item.contrast')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('deck.label'))).data,
+      paramLabel(en, 'contrast'),
+    );
+    expect(find.byKey(const ValueKey('deck.item.contrast.changed')), findsNothing);
+
+    // 막대를 오른쪽으로 끌면 값이 올라간다.
+    await tester.drag(find.byKey(const ValueKey('deck.slider')), const Offset(80, 0));
+    await tester.pumpAndSettle();
+    final d = app.container.read(editorControllerProvider(args)).draft!;
+    expect(d.params['contrast'], isA<int>());
+    expect(d.params['contrast']! as int, greaterThan(0));
+    expect(d.params['brightness'] ?? 0, 0, reason: '다른 값은 그대로');
+    expect(find.byKey(const ValueKey('deck.item.contrast.changed')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('deck.value'))).data,
+      '${d.params['contrast']}',
+    );
+  });
+
+  testWidgets('막대를 두 번 누르면 그 값만 원래대로', (tester) async {
+    final (app, args) = await open(
+      tester,
+      full: false,
+      category: ToolCategory.adjust,
+      tool: 'adjust.basic',
+    );
+    final c = app.container.read(editorControllerProvider(args).notifier)
+      ..setParam('brightness', 20)
+      ..setParam('contrast', 30);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck.item.contrast')));
+    await tester.pumpAndSettle();
+    final slider = find.byKey(const ValueKey('deck.slider'));
+    await tester.tap(slider);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(slider);
+    await tester.pumpAndSettle();
+    final d = app.container.read(editorControllerProvider(args)).draft!;
+    expect(d.params['contrast'], 0);
+    expect(d.params['brightness'], 20);
+    expect(c.cropping, isFalse);
+  });
+
+  testWidgets('값이 하나뿐인 도구(필터 강도)는 막대만 둔다', (tester) async {
+    await open(tester, full: false, category: ToolCategory.filter, tool: 'filter.lut');
+    expect(find.byType(ParamDeck), findsNothing);
+    expect(find.byType(Slider), findsOneWidget);
+  });
+
+  testWidgets('고르는 값(종류·켜고 끄기)은 아이콘 줄과 따로 그대로 보인다', (tester) async {
+    await open(tester, full: true, category: ToolCategory.filter, tool: 'effect.sparkle');
+    expect(find.byType(ParamDeck), findsOneWidget);
+    expect(find.byKey(const ValueKey('deck.item.amount')), findsOneWidget);
+    expect(find.byKey(const ValueKey('deck.item.size')), findsOneWidget);
+    expect(find.text(paramValueLabel(en, 'heart')), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsOneWidget);
+  });
+}

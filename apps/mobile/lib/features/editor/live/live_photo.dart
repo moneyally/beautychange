@@ -244,8 +244,11 @@ class LivePhoto extends StatefulWidget {
   /// 미리보기 긴 변 상한. 폰 화면 사진 칸(긴 변 ~1300 물리 픽셀)보다 조금 크게 — 필터를 바꿀 때 굽는 시간이 픽셀 수에 비례한다.
   static const previewLongEdge = 1400;
 
-  /// 필터를 바꿀 때 먼저 보여 주는 작은 그림의 긴 변.
+  /// 필터를 바꿀 때·톤 막대를 끄는 동안 쓰는 작은 그림의 긴 변.
   static const quickLongEdge = 480;
+
+  /// 톤 막대가 멈추고 이만큼 지나면 선명한 그림으로 다시 그린다.
+  static const toneSettle = Duration(milliseconds: 200);
 
   @override
   State<LivePhoto> createState() => _LivePhotoState();
@@ -263,7 +266,13 @@ class _LivePhotoState extends State<LivePhoto> {
   // 톤 단계 입력 (레시피가 같으면 다시 안 만든다).
   LiveRecipe? _toneFor;
   ui.Image? _toneFiltered;
+  ui.Image? _toneSource;
   (ui.Image, ui.Image)? _toneImages;
+
+  // 톤 막대를 끄는 중이면 작은 그림으로 (손을 떼고 [LivePhoto.toneSettle] 뒤 선명하게).
+  Tone? _lastTone;
+  bool _quickTone = false;
+  Timer? _settle;
 
   @override
   void initState() {
@@ -278,8 +287,20 @@ class _LivePhotoState extends State<LivePhoto> {
 
   @override
   void dispose() {
+    _settle?.cancel();
     _dropTone();
     super.dispose();
+  }
+
+  void _noteTone(Tone tone) {
+    if (_lastTone != null && tone != _lastTone) {
+      _quickTone = true;
+      _settle?.cancel();
+      _settle = Timer(LivePhoto.toneSettle, () {
+        if (mounted) setState(() => _quickTone = false);
+      });
+    }
+    _lastTone = tone;
   }
 
   void _dropTone() {
@@ -292,22 +313,25 @@ class _LivePhotoState extends State<LivePhoto> {
     _toneFor = null;
   }
 
-  /// 톤이 있으면 셰이더 입력 그림을 바로(sync) 만든다. 슬라이더마다 그래픽 칩에서 다시 그린다.
+  /// 톤이 있으면 셰이더 입력 그림을 바로(sync) 만든다. 톤 값만 바뀌면 만든 그림을 다시 쓰고 셰이더만 다시 돈다.
   (ui.Image, ui.Image)? _tone(ui.Image base, ui.Image? filtered, LiveRecipe r) {
     final program = _program;
     if (!r.hasTone || program == null) return null;
+    final source = _quickTone ? (_small ?? base) : base;
     if (_toneImages != null &&
         _toneFor != null &&
-        _RecipePainter.same(_toneFor!, r) &&
+        identical(_toneSource, source) &&
+        _RecipePainter.sameBase(_toneFor!, r) &&
         identical(_toneFiltered, filtered)) {
       return _toneImages;
     }
     _dropTone();
-    final out = r.outputSize(base.width, base.height);
-    final made = toneInputsSync(base, filtered, r, out.w, out.h);
+    final out = r.outputSize(source.width, source.height);
+    final made = toneInputsSync(source, filtered, r, out.w, out.h);
     _toneImages = made;
     _toneFor = r;
     _toneFiltered = filtered;
+    _toneSource = source;
     return made;
   }
 
@@ -386,6 +410,7 @@ class _LivePhotoState extends State<LivePhoto> {
     final out = r.outputSize(base.width, base.height);
     final aspect = out.w / out.h;
     final filtered = r.filterId == _filteredFor ? _filtered : null;
+    _noteTone(r.tone);
     final tone = _tone(base, filtered, r);
     final program = _program;
     return Center(
@@ -422,13 +447,17 @@ class _RecipePainter extends CustomPainter {
   bool shouldRepaint(_RecipePainter old) =>
       old.base != base || old.filtered != filtered || !same(old.recipe, recipe);
 
-  static bool same(LiveRecipe a, LiveRecipe b) =>
+  static bool same(LiveRecipe a, LiveRecipe b) => a.tone == b.tone && sameBase(a, b);
+
+  /// 톤 말고 같은가 = 톤 셰이더 입력(밑그림·흐린 그림)을 다시 만들 필요가 없는가.
+  /// 톤 막대를 움직이는 동안은 셰이더 계산만 다시 한다 (막대마다 사진 전체를 다시 그리지 않게).
+  static bool sameBase(LiveRecipe a, LiveRecipe b) =>
       a.filterId == b.filterId &&
       a.filterAmount == b.filterAmount &&
       a.angle == b.angle &&
       a.flipH == b.flipH &&
       a.flipV == b.flipV &&
-      a.tone == b.tone &&
+      (a.tone.clarity == 0) == (b.tone.clarity == 0) &&
       a.cropAspect == b.cropAspect &&
       CropRect.tryParse(a.cropRect) == CropRect.tryParse(b.cropRect) &&
       _listEq(a.matrix, b.matrix);

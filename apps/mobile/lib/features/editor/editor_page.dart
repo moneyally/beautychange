@@ -16,6 +16,7 @@ import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/editor/crop_frame.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -483,7 +484,8 @@ class _ToolPicker extends StatelessWidget {
 }
 
 class _ToolButton extends StatelessWidget {
-  const new({required this.tool, required this.applied, required this.onTap});
+  new({required this.tool, required this.applied, required this.onTap})
+    : super(key: ValueKey('editor.tool.${tool.id}'));
 
   final ToolDef tool;
   final bool applied;
@@ -558,6 +560,13 @@ class _ToolButton extends StatelessWidget {
 }
 
 /// 열어 둔 도구의 값 조절. 값 종류마다 알맞은 컨트롤을 쓴다.
+bool _isSlider(ParamDef p) => p.type == ParamType.int || p.type == ParamType.angle;
+
+List<ParamDef> _sliders(List<ParamDef> params) => [
+  for (final p in params)
+    if (_isSlider(p)) p,
+];
+
 class _ToolPanel extends StatelessWidget {
   const new({required this.draft, required this.controller});
 
@@ -581,8 +590,18 @@ class _ToolPanel extends StatelessWidget {
               child: SingleChildScrollView(
                 child: Column(
                   children: [
-                    for (final p in controller.paramsOf(draft.tool))
-                      _ParamControl(param: p, draft: draft, c: controller),
+                    // 값이 여럿이면 아이콘 줄 + 큰 막대 하나 (카메라 보정 앱처럼), 하나뿐이면 막대 그대로.
+                    if (_sliders(controller.paramsOf(draft.tool)).length >= 2) ...[
+                      for (final p in controller.paramsOf(draft.tool))
+                        if (!_isSlider(p)) _ParamControl(param: p, draft: draft, c: controller),
+                      ParamDeck(
+                        params: _sliders(controller.paramsOf(draft.tool)),
+                        values: draft.params,
+                        onChanged: controller.setParam,
+                      ),
+                    ] else
+                      for (final p in controller.paramsOf(draft.tool))
+                        _ParamControl(param: p, draft: draft, c: controller),
                   ],
                 ),
               ),

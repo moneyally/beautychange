@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/design/theme.dart';
+import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_history_page.dart';
 import 'package:beautychange/features/ai/ai_job_page.dart';
@@ -17,6 +20,7 @@ import 'package:beautychange/features/paywall/paywall_page.dart';
 import 'package:beautychange/features/projects/projects_page.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,8 +46,11 @@ abstract final class Routes {
       ? camera
       : Uri(path: camera, queryParameters: {'filter': filterId}).toString();
 
-  static String editorWith({String? source, String? project}) =>
-      Uri(path: editor, queryParameters: {'src': ?source, 'project': ?project}).toString();
+  /// [category] 를 주면 편집기가 그 도구 묶음을 펼친 채 열린다 (홈 도구 칸).
+  static String editorWith({String? source, String? project, ToolCategory? category}) => Uri(
+    path: editor,
+    queryParameters: {'src': ?source, 'project': ?project, 'tool': ?category?.name},
+  ).toString();
 
   static String aiTemplateWith(String id) =>
       Uri(path: aiTemplate, queryParameters: {'id': id}).toString();
@@ -129,6 +136,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => EditorPage(
           sourcePath: state.uri.queryParameters['src'],
           projectId: state.uri.queryParameters['project'],
+          category: ToolCategory.values.asNameMap()[state.uri.queryParameters['tool']],
         ),
       ),
       GoRoute(
@@ -163,6 +171,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 });
 
 /// 하단 탭 5개. 카메라는 탭 안이 아니라 전체 화면으로 연다 (설계서 2장).
+/// 모양은 메이투 배치 참고(오너 2026-12-21): 아이콘 없이 글자만, 고른 탭은 굵게 + 밑줄, 뒤가 비치는 판.
 class _TabShell extends StatelessWidget {
   const new({required this.shell});
 
@@ -173,44 +182,105 @@ class _TabShell extends StatelessWidget {
   int get _selected =>
       shell.currentIndex >= _cameraSlot ? shell.currentIndex + 1 : shell.currentIndex;
 
+  void _onTap(BuildContext context, int i) {
+    if (i == _cameraSlot) {
+      unawaited(context.push(Routes.camera));
+      return;
+    }
+    final branch = i > _cameraSlot ? i - 1 : i;
+    shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Scaffold(
       body: shell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selected,
-        onDestinationSelected: (i) {
-          if (i == _cameraSlot) {
-            unawaited(context.push(Routes.camera));
-            return;
-          }
-          final branch = i > _cameraSlot ? i - 1 : i;
-          shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
-        },
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
-            label: l.tabHome,
+      bottomNavigationBar: TextTabBar(
+        labels: [l.tabHome, l.tabTemplates, l.tabCamera, l.tabProjects, l.tabMy],
+        selected: _selected,
+        onTap: (i) => _onTap(context, i),
+      ),
+    );
+  }
+}
+
+/// 글자만 있는 아래 탭 줄. 위 모서리가 둥근 반투명 판, 고른 탭은 굵은 글자 + 밑줄.
+class TextTabBar extends StatelessWidget {
+  const new({super.key, required this.labels, required this.selected, required this.onTap});
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onTap;
+
+  /// 밑줄 두께·너비.
+  static const underlineHeight = 3.0;
+  static const underlineWidth = 18.0;
+
+  /// 판 뒤가 비치는 정도 (흐림 세기).
+  static const blurSigma = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    final theme = Theme.of(context);
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(BcRadius.xl)),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: p.surfaceRaised.withValues(alpha: 0.88),
+            border: Border(top: BorderSide(color: p.border)),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.auto_awesome_mosaic_outlined),
-            selectedIcon: const Icon(Icons.auto_awesome_mosaic),
-            label: l.tabTemplates,
+          child: SafeArea(
+            top: false,
+            child: Row(
+              children: [
+                for (var i = 0; i < labels.length; i++)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: i == selected,
+                      child: InkWell(
+                        onTap: () => onTap(i),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: BcSize.touchTarget + BcSpace.md,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                labels[i],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: i == selected ? p.textPrimary : p.textTertiary,
+                                  fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: BcSpace.xs),
+                              AnimatedContainer(
+                                duration: BcMotion.fast,
+                                height: underlineHeight,
+                                width: i == selected ? underlineWidth : 0,
+                                decoration: BoxDecoration(
+                                  color: p.textPrimary,
+                                  borderRadius: BorderRadius.circular(BcRadius.pill),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          NavigationDestination(icon: const Icon(Icons.photo_camera_outlined), label: l.tabCamera),
-          NavigationDestination(
-            icon: const Icon(Icons.collections_outlined),
-            selectedIcon: const Icon(Icons.collections),
-            label: l.tabProjects,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person),
-            label: l.tabMy,
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -13,7 +13,7 @@
 
 ## 다음 할 일 (순서대로)
 
-0. **오너 요청 이어서**: 디자인 손질 — 템플릿 표지 6장 붙음(마켓 모양). 남은 그림: 표지 `cherry_blossom`·`christmas_knit` 2장, 홈·처음·결제 위쪽 사진(`docs/assets/IMAGE_PROMPTS.md`). 받으면 `apps/mobile/assets/ai_covers/<id>.webp`(768×1152, 200KB 안)로 줄여 `ssot/ai_templates.yaml cover:` 한 줄. 그다음 크레딧 구매 → 서버 지급(RevenueCat 웹훅).
+0. **오너 요청 이어서**: 화면·버튼·움직임 설계서 `docs/design/SCREENS_SPEC.md` 10장 순서대로(누름 반응·Hero·편집기 조절판·막다른 곳·이름 맞추기·카메라 저장). 디자인 손질 — 템플릿 표지 6장 붙음(마켓 모양), 홈·결제 사진 붙음. 남은 그림: 표지 `cherry_blossom`·`christmas_knit` 2장, 홈·처음·결제 위쪽 사진(`docs/assets/IMAGE_PROMPTS.md`). 받으면 `apps/mobile/assets/ai_covers/<id>.webp`(768×1152, 200KB 안)로 줄여 `ssot/ai_templates.yaml cover:` 한 줄. 그다음 크레딧 구매 → 서버 지급(RevenueCat 웹훅).
 1. **S2 남은 것**: 6번(카메라, Dart) → 5번(안드로이드 권한, Kotlin — 여기선 빌드 못 함, 코드·Dart 시험까지) → 피부 검사 강화 → 11번은 S4 엔진에서.
 2. **S3 엔진 시험**: 실제 기기 필요 (오너 폰 또는 로컬 PC).
 3. 서버 다음 할 일(S6 에서): 계정·RevenueCat 웹훅·크레딧 원장 함수, openapi → Dart 클라이언트 생성을 `bc_tool` 에 연결.
@@ -60,6 +60,8 @@
 - `dl.google.com` 막힘 → 안드로이드 빌드 불가. 네이티브 빌드는 로컬 기기에서.
 
 ## 기록
+
+- 2026-12-21 메이투 배치 손질 2: 홈(글자 로고·PRO 알약·도구 4×2 선 아이콘·까만 '편집 시작'+'바로 찍기' 고정 막대·AI 배너·AI 묶음 줄), 아래 탭 글자만+밑줄+반투명, 결제 어두운 판+위 사진(짧은 화면은 빼고), 처음 화면 어두운 판+장미빛 번짐(사진 없이 토큰 색). 도구 칸 → 그 묶음 펼친 편집기(`editorWith(category:)`), 홈 사진 고르기 = 앱 격자. 분석 계기 `home` 추가. 설계서 `docs/design/SCREENS_SPEC.md`. 시험 mobile 160 통과(화면 전수 점검 포함), 뮤테이션 6개 잡힘. 실기기 미확인.
 
 - 2026-12-21 템플릿 탭 **마켓 모양**(오너 '클링처럼'): 오너가 만든 표지 6장 → `assets/ai_covers/*.webp`, SSOT `cover`(경로는 `<id>.webp` 하나만, check 가 파일·WebP·200KB·pubspec 검사, 표지 없으면 개발 경고·출시 오류). '전체' = 묶음마다 옆으로 넘기는 표지 줄 + 모두 보기, 묶음 고르면 2열. 템플릿 화면 맨 위 예시 사진 + '예시' 표시. 프롬프트를 표지 장면에 맞춤(야경 뒤돌아보기·카페 턱 괴기·커플 노을 공원 셀카·포토부스 한 장 — '네 컷'은 표지가 한 장이라 이름도 '분홍 포토부스'로). 시험 mobile 148·tool 26·edit_core 59·서버 31 통과(서버는 PG16 + uuidv7 대체 함수로 — PG18 아님), 뮤테이션 7개 잡힘. 실기기 미확인.
 

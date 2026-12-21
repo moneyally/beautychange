@@ -264,6 +264,26 @@
   "@homeEmptyProjects": {
     "description": "최근 프로젝트가 없을 때"
   },
+  "homeStartEditButton": "편집 시작",
+  "@homeStartEditButton": {
+    "description": "홈 큰 까만 버튼: 사진 골라 편집"
+  },
+  "homeBannerTitle": "사진 한 장으로 새 장면",
+  "@homeBannerTitle": {
+    "description": "홈 배너 제목 (AI 템플릿 소개)"
+  },
+  "homeBannerBody": "AI 템플릿에 내 사진을 넣어 보세요",
+  "@homeBannerBody": {
+    "description": "홈 배너 설명"
+  },
+  "homeBannerButton": "둘러보기",
+  "@homeBannerButton": {
+    "description": "홈 배너 버튼: 템플릿 탭으로"
+  },
+  "homeProTooltip": "PRO 알아보기",
+  "@homeProTooltip": {
+    "description": "홈 위 PRO 표시의 접근성 이름"
+  },
   "pickerTitle": "사진 선택",
   "@pickerTitle": {
     "description": "사진 선택 화면 제목"

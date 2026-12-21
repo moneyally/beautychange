@@ -79,7 +79,7 @@ void main() {
       );
       await app.pump(tester);
       // 템플릿 탭은 아래까지 길게 찍는다 (묶음 줄 전부 보이게).
-      final tall = name == '02_templates';
+      final tall = name == '02_templates' || name == '01_home';
       await tester.binding.setSurfaceSize(Size(390, tall ? 2000 : 844));
       if (!onboarding) app.router.go(location);
       for (var i = 0; i < 15; i++) {

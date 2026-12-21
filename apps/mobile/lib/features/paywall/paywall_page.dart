@@ -107,12 +107,28 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final rc = ref.watch(remoteConfigProvider);
     final offers = ref.watch(storeOffersProvider);
 
+    // 결제 화면은 늘 어두운 판 (메이투 배치 참고, 오너 2026-12-21): 위 사진이 아래로 까맣게 녹아든다.
+    return Theme(
+      data: buildTheme(Brightness.dark),
+      child: Builder(builder: (context) => _scaffold(context, l, rc, offers)),
+    );
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    AppLocalizations l,
+    RemoteConfigValues rc,
+    AsyncValue<List<StoreOffer>> offers,
+  ) {
+    final theme = Theme.of(context);
+    final p = BcTheme.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         leading: IconButton(
           tooltip: l.commonClose,
           icon: const Icon(Icons.close),
@@ -120,50 +136,87 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
         ),
       ),
       body: SafeArea(
+        top: false,
         child: LayoutBuilder(
           builder: (context, box) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
+                child: Stack(
                   children: [
-                    Text(l.paywallTitle, style: theme.textTheme.headlineMedium),
-                    const SizedBox(height: BcSpace.xl),
-                    for (final b in [
-                      l.paywallBenefitTools,
-                      l.paywallBenefitWatermark,
-                      // l.paywallBenefitCredits: 서버가 PRO 크레딧을 실제로 주기 시작하면(로드맵 S5) 다시 넣는다.
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: BcSpace.md),
-                        child: Row(
-                          children: [
-                            Icon(Icons.check, color: BcTheme.of(context).accentText),
-                            const SizedBox(width: BcSpace.md),
-                            Expanded(child: Text(b, style: theme.textTheme.bodyLarge)),
-                          ],
-                        ),
+                    // 위 사진은 목록 뒤에 깔고, 제목이 사진 아랫단(까맣게 녹는 곳)에 겹치게 한다 —
+                    // 자리를 아껴 상품이 첫 화면에 보이게.
+                    if (box.maxHeight >= _tallScreen)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: _heroHeight(box),
+                        child: _Hero(canvas: p.canvas),
                       ),
-                    const SizedBox(height: BcSpace.xl),
-                    ...switch (offers) {
-                      AsyncData(:final value) when _plans(value, rc).isNotEmpty => [
-                        for (final o in _plans(value, rc))
-                          _PlanTile(
-                            offer: o,
-                            selected: o == _selected(_plans(value, rc)),
-                            onTap: () => setState(() => _selectedId = o.product.id),
-                            trialDays: o.trial == null ? null : _trialDays(o.trial, rc.trialDays),
-                          ),
-                      ],
-                      AsyncLoading() => const [
+                    ListView(
+                      padding: EdgeInsets.only(
+                        top: box.maxHeight >= _tallScreen
+                            ? _heroHeight(box) * _titleOverlap
+                            : MediaQuery.paddingOf(context).top + BcSize.touchTarget,
+                      ),
+                      children: [
                         Padding(
-                          padding: EdgeInsets.all(BcSpace.xxl),
-                          child: Center(child: CircularProgressIndicator()),
+                          padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
+                          child: _title(context, l),
                         ),
+                        const SizedBox(height: BcSpace.lg),
+                        for (final b in [
+                          l.paywallBenefitTools,
+                          l.paywallBenefitWatermark,
+                          // l.paywallBenefitCredits: 서버가 PRO 크레딧을 실제로 주기 시작하면(로드맵 S5) 다시 넣는다.
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              BcSpace.xxl,
+                              0,
+                              BcSpace.xxl,
+                              BcSpace.md,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.check, color: BcTheme.of(context).accentText),
+                                const SizedBox(width: BcSpace.md),
+                                Expanded(child: Text(b, style: theme.textTheme.bodyLarge)),
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: BcSpace.xl),
+                        ...switch (offers) {
+                          AsyncData(:final value) when _plans(value, rc).isNotEmpty => [
+                            for (final o in _plans(value, rc))
+                              _PlanTile(
+                                key: ValueKey('plan.${o.product.id}'),
+                                offer: o,
+                                selected: o == _selected(_plans(value, rc)),
+                                onTap: () => setState(() => _selectedId = o.product.id),
+                                trialDays: o.trial == null
+                                    ? null
+                                    : _trialDays(o.trial, rc.trialDays),
+                              ),
+                          ],
+                          AsyncLoading() => const [
+                            Padding(
+                              padding: EdgeInsets.all(BcSpace.xxl),
+                              child: Center(child: CircularProgressIndicator()),
+                            ),
+                          ],
+                          _ => [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
+                              child: _Unavailable(
+                                onRetry: () => ref.invalidate(storeOffersProvider),
+                              ),
+                            ),
+                          ],
+                        },
                       ],
-                      _ => [_Unavailable(onRetry: () => ref.invalidate(storeOffersProvider))],
-                    },
+                    ),
                   ],
                 ),
               ),
@@ -220,12 +273,31 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
   /// 아래 결제 칸이 쓸 수 있는 화면 높이 비율.
   static const _checkoutMaxShare = 0.6;
 
+  /// 위 사진이 차지하는 화면 높이 비율 (가로보다 길어지지는 않는다).
+  static const _heroShare = 0.36;
+
+  /// 사진 높이 중 제목 위까지의 몫 (나머지는 제목·혜택과 겹친다).
+  static const _titleOverlap = 0.3;
+
+  static double _heroHeight(BoxConstraints box) =>
+      (box.maxHeight * _heroShare).clamp(0, box.maxWidth);
+
+  /// 이 높이보다 짧은 화면(작은 폰·가로 화면·큰 글씨)에서는 사진을 빼서 상품 목록이 첫 화면에 보이게 한다.
+  static const _tallScreen = 760.0;
+
+  static Widget _title(BuildContext context, AppLocalizations l) => Text(
+    l.paywallTitle,
+    textAlign: TextAlign.center,
+    style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+  );
+
   static Future<void> _open(String url) =>
       launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
 }
 
 class _PlanTile extends StatelessWidget {
   const new({
+    super.key,
     required this.offer,
     required this.selected,
     required this.onTap,
@@ -256,7 +328,7 @@ class _PlanTile extends StatelessWidget {
       _ => (l.paywallLifetime, l.paywallOnce(price)),
     };
     return Padding(
-      padding: const EdgeInsets.only(bottom: BcSpace.sm),
+      padding: const EdgeInsets.fromLTRB(BcSpace.xxl, 0, BcSpace.xxl, BcSpace.sm),
       child: Semantics(
         selected: selected,
         button: true,
@@ -267,6 +339,13 @@ class _PlanTile extends StatelessWidget {
             padding: const EdgeInsets.all(BcSpace.lg),
             decoration: BoxDecoration(
               color: p.surface,
+              gradient: selected
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [p.accentSoft, p.surface],
+                    )
+                  : null,
               borderRadius: BorderRadius.circular(BcRadius.lg),
               border: Border.all(color: selected ? p.accent : p.border, width: selected ? 2 : 1),
             ),
@@ -354,6 +433,10 @@ class _Checkout extends StatelessWidget {
           const SizedBox(height: BcSpace.md),
         ],
         FilledButton(
+          style: FilledButton.styleFrom(
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(BcSize.touchTarget + BcSpace.sm),
+          ),
           onPressed: o == null || busy ? null : () => onBuy(o),
           child: Text(
             trial
@@ -369,6 +452,46 @@ class _Checkout extends StatelessWidget {
           l.paywallWithdrawNote,
           style: Theme.of(context).textTheme.bodySmall,
           textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+}
+
+/// 위 사진: 아래쪽이 화면 바탕색으로 녹아들어 제목·혜택이 그 위에 바로 이어진다.
+class _Hero extends StatelessWidget {
+  const new({required this.canvas});
+
+  final Color canvas;
+
+  static const asset = 'assets/brand/paywall_hero.webp';
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        LayoutBuilder(
+          builder: (_, box) => Image.asset(
+            asset,
+            key: const ValueKey('paywall.hero'),
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            cacheWidth: (box.maxWidth * dpr).round(),
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0.35, 0.95],
+              colors: [canvas.withValues(alpha: 0), canvas],
+            ),
+          ),
         ),
       ],
     );

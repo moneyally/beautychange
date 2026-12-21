@@ -25,12 +25,14 @@ import 'package:material_ui/material_ui.dart';
 /// 위: 미리보기 (길게 누르면 원본). 아래: 카테고리 → 도구 → 값 조절 → 적용/취소.
 /// 적용할 때마다 프로젝트에 자동 저장하고, '저장하기'는 사진 파일을 내보낸다.
 class EditorPage extends ConsumerWidget {
-  const new({super.key, this.sourcePath, this.projectId});
+  const new({super.key, this.sourcePath, this.projectId, this.category});
 
   final String? sourcePath;
   final String? projectId;
+  final ToolCategory? category;
 
-  EditorArgs get _args => EditorArgs(sourcePath: sourcePath, projectId: projectId);
+  EditorArgs get _args =>
+      EditorArgs(sourcePath: sourcePath, projectId: projectId, category: category);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

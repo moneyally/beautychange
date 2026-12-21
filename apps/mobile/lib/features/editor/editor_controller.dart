@@ -17,17 +17,23 @@ import 'package:flutter_riverpod/misc.dart';
 /// 에디터를 여는 방법: 새 사진 경로 또는 기존 프로젝트 id.
 @immutable
 class EditorArgs {
-  const new({this.sourcePath, this.projectId});
+  const new({this.sourcePath, this.projectId, this.category});
 
   final String? sourcePath;
   final String? projectId;
 
-  @override
-  bool operator ==(Object other) =>
-      other is EditorArgs && other.sourcePath == sourcePath && other.projectId == projectId;
+  /// 처음에 펼쳐 둘 도구 묶음 (홈 도구 칸에서 들어올 때). 없으면 기본 묶음.
+  final ToolCategory? category;
 
   @override
-  int get hashCode => Object.hash(sourcePath, projectId);
+  bool operator ==(Object other) =>
+      other is EditorArgs &&
+      other.sourcePath == sourcePath &&
+      other.projectId == projectId &&
+      other.category == category;
+
+  @override
+  int get hashCode => Object.hash(sourcePath, projectId, category);
 }
 
 /// 지금 열어 둔 도구와 아직 적용하지 않은 값.
@@ -176,7 +182,7 @@ class EditorController extends Notifier<EditorState> {
       return EditorState(status: EditorStatus.empty);
     }
     unawaited(_load());
-    return EditorState();
+    return EditorState(category: args.category ?? ToolCategory.beauty);
   }
 
   String _newId() =>

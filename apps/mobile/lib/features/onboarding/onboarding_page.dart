@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/design/theme.dart';
@@ -60,41 +62,54 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: BcMotion.baseValue,
-          child: KeyedSubtree(
-            key: ValueKey(_step),
-            child: switch (_step) {
-              _Step.value => _ValueStep(onStart: () => _go(_Step.goal)),
-              _Step.goal => _GoalStep(
-                onPicked: (goal) {
-                  if (goal != null) {
-                    ref.read(appSettingsProvider.notifier).update((s) => s.copyWith(goal: goal));
-                  }
-                  _go(_Step.age);
-                },
+    // 처음 화면은 어두운 판 + 위쪽 장미빛 번짐 (메이투 배치 참고, 오너 2026-12-21). 사진 없이 토큰 색으로 그린다.
+    return Theme(
+      data: buildTheme(Brightness.dark),
+      child: Builder(
+        builder: (context) => Scaffold(
+          body: Stack(
+            children: [
+              const Positioned.fill(child: OnboardingGlow()),
+              SafeArea(
+                child: AnimatedSwitcher(
+                  duration: BcMotion.baseValue,
+                  child: KeyedSubtree(
+                    key: ValueKey(_step),
+                    child: switch (_step) {
+                      _Step.value => _ValueStep(onStart: () => _go(_Step.goal)),
+                      _Step.goal => _GoalStep(
+                        onPicked: (goal) {
+                          if (goal != null) {
+                            ref
+                                .read(appSettingsProvider.notifier)
+                                .update((s) => s.copyWith(goal: goal));
+                          }
+                          _go(_Step.age);
+                        },
+                      ),
+                      _Step.age => _AgeStep(
+                        year: _year,
+                        onChanged: (y) => _year = y,
+                        onConfirm: _confirmAge,
+                      ),
+                      _Step.guardian => _StepScaffold(
+                        title: l.guardianTitle,
+                        body: l.guardianBody,
+                        primary: l.commonContinue,
+                        onPrimary: () => _go(_Step.pick),
+                      ),
+                      _Step.pick => _StepScaffold(
+                        title: l.onboardingPickTitle,
+                        primary: l.onboardingPickButton,
+                        onPrimary: _pick,
+                        secondary: l.onboardingSkip,
+                        onSecondary: _finishWithoutPhoto,
+                      ),
+                    },
+                  ),
+                ),
               ),
-              _Step.age => _AgeStep(
-                year: _year,
-                onChanged: (y) => _year = y,
-                onConfirm: _confirmAge,
-              ),
-              _Step.guardian => _StepScaffold(
-                title: l.guardianTitle,
-                body: l.guardianBody,
-                primary: l.commonContinue,
-                onPrimary: () => _go(_Step.pick),
-              ),
-              _Step.pick => _StepScaffold(
-                title: l.onboardingPickTitle,
-                primary: l.onboardingPickButton,
-                onPrimary: _pick,
-                secondary: l.onboardingSkip,
-                onSecondary: _finishWithoutPhoto,
-              ),
-            },
+            ],
           ),
         ),
       ),
@@ -128,13 +143,21 @@ class _StepScaffold extends StatelessWidget {
     return CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(BcSpace.xxl, BcSpace.huge, BcSpace.xxl, BcSpace.lg),
+          padding: EdgeInsets.fromLTRB(
+            BcSpace.xxl,
+            OnboardingGlow.titleTop(context),
+            BcSpace.xxl,
+            BcSpace.lg,
+          ),
           sliver: SliverFillRemaining(
             hasScrollBody: false,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(title, style: theme.textTheme.headlineMedium),
+                Text(
+                  title,
+                  style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
                 if (body != null) ...[
                   const SizedBox(height: BcSpace.md),
                   Text(body!, style: theme.textTheme.bodyMedium),
@@ -268,6 +291,78 @@ class _AgeStep extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 처음 화면 위쪽 장미빛 번짐: 흐린 색 덩어리 셋을 겹쳐 그리고 아래로 바탕색에 녹인다.
+class OnboardingGlow extends StatelessWidget {
+  const new({super.key});
+
+  /// 번짐이 차지하는 화면 높이 몫.
+  static const share = 0.42;
+
+  /// 번짐 흐림 세기.
+  static const blur = 60.0;
+
+  /// 제목이 시작하는 높이: 번짐 아랫단에 걸치게. 짧은 화면에선 줄인다.
+  static double titleTop(BuildContext context) {
+    final h = MediaQuery.sizeOf(context).height;
+    return (h * share * 0.55).clamp(BcSpace.huge, BcSpace.huge * 4);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    return LayoutBuilder(
+      builder: (_, box) {
+        final w = box.maxWidth;
+        final h = box.maxHeight * share;
+        Widget blob(double left, double top, double bw, double bh, Color c) => Positioned(
+          left: left,
+          top: top,
+          width: bw,
+          height: bh,
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(bh)),
+          ),
+        );
+        return IgnorePointer(
+          child: Stack(
+            children: [
+              SizedBox(
+                width: w,
+                height: h,
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      blob(-w * 0.2, -h * 0.35, w * 1.4, h * 0.7, p.onAccentSoft),
+                      blob(-w * 0.1, h * 0.05, w * 1.2, h * 0.55, p.accent),
+                      blob(w * 0.35, h * 0.3, w * 0.9, h * 0.4, p.accentText),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: w,
+                height: h,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.35, 1],
+                      colors: [p.canvas.withValues(alpha: 0), p.canvas],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

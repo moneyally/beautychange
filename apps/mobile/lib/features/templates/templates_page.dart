@@ -182,7 +182,7 @@ class _AiTemplatesSectionState extends ConsumerState<AiTemplatesSection> {
         const SizedBox(height: BcSpace.lg),
         if (selected == null)
           for (final c in categories)
-            _CategoryRow(
+            AiCategoryRow(
               category: c,
               templates: [
                 for (final t in all)
@@ -210,8 +210,8 @@ class _AiTemplatesSectionState extends ConsumerState<AiTemplatesSection> {
 }
 
 /// 묶음 한 줄: 이름 + 모두 보기, 그 아래 옆으로 넘기는 표지 카드.
-class _CategoryRow extends StatelessWidget {
-  const new({required this.category, required this.templates, required this.onSeeAll});
+class AiCategoryRow extends StatelessWidget {
+  const new({super.key, required this.category, required this.templates, required this.onSeeAll});
 
   final String category;
   final List<AiTemplateDef> templates;

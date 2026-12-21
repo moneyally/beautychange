@@ -65,7 +65,8 @@ enum EvTrigger {
   watermark('watermark'),
   creditsEmpty('credits_empty'),
   revisit('revisit'),
-  settings('settings');
+  settings('settings'),
+  home('home');
 
   const EvTrigger(this.wire);
 

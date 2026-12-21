@@ -121,6 +121,7 @@ abstract final class BcSize {
   static const double filterThumbW = 96;
   static const double filterThumbH = 128;
   static const double edgeGestureInset = 24;
+  static const double homeToolIcon = 30;
 }
 
 abstract final class BcMotion {

@@ -32,6 +32,21 @@ void main() {
     expect(tools.any((t) => t.id == 'filter.lut'), isTrue);
   });
 
+  testWidgets('홈 도구 칸에서 묶음을 지정해 열면 그 묶음 도구가 펼쳐져 있다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(
+      tester,
+      location: Routes.editorWith(project: 'p1', category: ToolCategory.filter),
+    );
+    const args = EditorArgs(projectId: 'p1', category: ToolCategory.filter);
+    expect(app.container.read(editorControllerProvider(args)).category, ToolCategory.filter);
+    expect(
+      find.text(toolLabel(en, 'skin.smooth')),
+      findsNothing,
+      reason: '뷰티 묶음이 아니라 필터 묶음이 보여야 한다',
+    );
+  });
+
   testWidgets('도구를 적용하면 스택에 쌓이고 프로젝트에 자동 저장된다', (tester) async {
     final app = TestApp(projects: [_project()]);
     await app.pump(tester, location: Routes.editorWith(project: 'p1'));

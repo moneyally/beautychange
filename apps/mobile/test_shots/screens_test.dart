@@ -17,6 +17,9 @@ import '../test/support/test_app.dart';
 
 const _fontDir = String.fromEnvironment('SHOT_FONT');
 
+/// 다른 기기 크기로 찍기: --dart-define=SHOT_SIZE=1032x1376 (논리 점). 결과 이름 끝에 크기가 붙는다.
+const _shotSize = String.fromEnvironment('SHOT_SIZE');
+
 Future<void> _load(String family, List<String> files) async {
   final loader = FontLoader(family);
   for (final f in files) {
@@ -80,7 +83,11 @@ void main() {
       await app.pump(tester);
       // 템플릿 탭은 아래까지 길게 찍는다 (묶음 줄 전부 보이게).
       final tall = name == '02_templates' || name == '01_home';
-      await tester.binding.setSurfaceSize(Size(390, tall ? 2000 : 844));
+      final custom = _shotSize.split('x').map(double.tryParse).toList();
+      final size = custom.length == 2 && custom.every((v) => v != null)
+          ? Size(custom[0]!, custom[1]!)
+          : Size(390, tall ? 2000 : 844);
+      await tester.binding.setSurfaceSize(size);
       if (!onboarding) app.router.go(location);
       for (var i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -95,7 +102,7 @@ void main() {
         }
       });
       await tester.pump();
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile(_shotSize.isEmpty ? 'out/$name.png' : 'out/${name}_$_shotSize.png'));
     });
   }
 }

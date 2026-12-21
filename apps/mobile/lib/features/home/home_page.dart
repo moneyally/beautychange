@@ -82,14 +82,22 @@ class HomePage extends ConsumerWidget {
               sliver: SliverToBoxAdapter(
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        l.appName,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                    // 글자 대신 앱 아이콘 (오너 2026-12-21). 읽어 주기는 앱 이름.
+                    Semantics(
+                      header: true,
+                      label: l.appName,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(BcRadius.sm),
+                        child: Image.asset(
+                          'assets/brand/app_mark.png',
+                          key: const ValueKey('home.mark'),
+                          width: BcSize.homeMark,
+                          height: BcSize.homeMark,
+                          excludeFromSemantics: true,
                         ),
                       ),
                     ),
+                    const Spacer(),
                     if (!pro)
                       _ProPill(onTap: () => context.push(Routes.paywallFor(EvTrigger.home))),
                   ],
@@ -410,7 +418,7 @@ class _EntryBar extends SliverPersistentHeaderDelegate {
           children: [
             button(
               label: editLabel,
-              icon: Icons.add_box_outlined,
+              icon: Icons.photo_library_outlined,
               bg: p.textPrimary,
               fg: p.canvas,
               onTap: onEdit,

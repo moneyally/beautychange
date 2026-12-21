@@ -213,6 +213,7 @@
     "filterThumbH": 128,
     "edgeGestureInset": 24,
     "homeToolIcon": 30,
+    "homeMark": 36,
     "cropHandle": 22,
     "cropHandleStroke": 3,
     "cropLine": 1

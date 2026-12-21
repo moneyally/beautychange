@@ -122,6 +122,7 @@ abstract final class BcSize {
   static const double filterThumbH = 128;
   static const double edgeGestureInset = 24;
   static const double homeToolIcon = 30;
+  static const double homeMark = 36;
   static const double cropHandle = 22;
   static const double cropHandleStroke = 3;
   static const double cropLine = 1;

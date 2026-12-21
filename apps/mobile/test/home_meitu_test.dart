@@ -38,6 +38,19 @@ void main() {
     expect(tester.widget<EditorPage>(find.byType(EditorPage)).category, c);
   });
 
+  testWidgets('왼쪽 위는 앱 이름 글자 대신 아이콘이고, 읽어 주기는 앱 이름이다', (tester) async {
+    final app = TestApp();
+    await app.pump(tester);
+    expect(find.byKey(const ValueKey('home.mark')), findsOneWidget);
+    expect(find.text(en.appName), findsNothing);
+    expect(find.bySemanticsLabel(en.appName), findsOneWidget);
+    final mark = tester.getTopLeft(find.byKey(const ValueKey('home.mark')));
+    expect(mark.dx, lessThan(40), reason: '왼쪽 위');
+    // 편집 시작 버튼은 네모 + 대신 사진첩 그림 (오너: + 는 AI 티).
+    expect(find.byIcon(Icons.add_box_outlined), findsNothing);
+    expect(find.byIcon(Icons.photo_library_outlined), findsOneWidget);
+  });
+
   testWidgets('편집 시작은 묶음 없이 편집기를 연다', (tester) async {
     final app = TestApp(extraPrefs: {galleryPromptedKey: true})..systemPickResult = '/fake/a.jpg';
     await app.pump(tester);

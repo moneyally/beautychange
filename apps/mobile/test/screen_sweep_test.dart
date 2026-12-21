@@ -30,10 +30,19 @@ final double maxFontScale = () {
 
 typedef SweepDevice = ({String name, Size size, double text});
 
+// 크기(논리 점) 출처: iosref.com/res (2026-12-21 확인). 폰은 세로 고정, 600dp 이상(태블릿·폴드 안쪽)은
+// Android 16+(API 36)·iPadOS 26 이 방향 고정·창 크기 제한을 무시하므로 가로·세로 모두 본다
+// (developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability,
+//  Apple TN3192). 구간은 Material 창 크기 600·840dp.
 final List<SweepDevice> devices = [
   (name: '작은 폰·큰 글씨', size: const Size(360, 640), text: maxFontScale),
   (name: '작은 폰', size: const Size(360, 640), text: 1.0),
-  (name: '큰 폰', size: const Size(430, 932), text: 1.0),
+  (name: '아이폰 SE', size: const Size(375, 667), text: 1.0),
+  (name: '큰 폰', size: const Size(440, 956), text: 1.0),
+  (name: '아이패드 미니 세로', size: const Size(744, 1133), text: 1.0),
+  (name: '아이패드 미니 가로', size: const Size(1133, 744), text: 1.0),
+  (name: '아이패드 13 세로', size: const Size(1032, 1376), text: 1.0),
+  (name: '아이패드 13 가로·큰 글씨', size: const Size(1376, 1032), text: maxFontScale),
 ];
 
 Project _project() {

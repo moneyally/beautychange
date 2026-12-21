@@ -137,8 +137,11 @@ class SaveAlreadySaved extends SaveOutcome {
 }
 
 class SaveNeedsPro extends SaveOutcome {
-  const new(this.lockedTools);
+  const new(this.lockedTools, {this.canSaveWithout = true});
   final Set<String> lockedTools;
+
+  /// PRO 단계만 빼고 저장할 수 있는가 (AI 결과에 구워진 PRO 는 뺄 수 없다).
+  final bool canSaveWithout;
 }
 
 class SaveFailed extends SaveOutcome {
@@ -446,16 +449,20 @@ class EditorController extends Notifier<EditorState> {
   }
 
   /// [toLibrary] 는 화면이 보관함 저장 권한을 확인한 결과. [album] 은 Android 폴더 이름.
-  Future<SaveOutcome> save({required bool toLibrary, required String album}) async {
+  /// [withoutPro] 면 PRO 도구·필터 단계만 빼고 저장한다 (프로젝트 편집 기록은 그대로 — ADR 0019, 저장이 막히지 않게).
+  Future<SaveOutcome> save({required bool toLibrary, required String album, bool withoutPro = false}) async {
     if (state.project == null) return const SaveFailed(EngineErrorCode.decode);
     if (state.draft != null) await applyTool();
     // applyTool 이 프로젝트를 새 스택으로 바꿨다. 앞에서 잡아 둔 프로젝트로 저장하면
     // 마지막 편집이 날아간다.
     final p = state.project;
     if (p == null) return const SaveFailed(EngineErrorCode.decode);
-    final plan = committedPlan;
+    final plan = withoutPro ? _planWithoutPro(committedPlan) : committedPlan;
     final decision = ref.read(paywallGateProvider).export(plan, ref.read(entitlementsProvider));
-    if (!decision.allowed) return SaveNeedsPro(decision.lockedProTools);
+    if (!decision.allowed) {
+      final baked = committedPlan.baked.any((s) => _isPro(committedPlan, s));
+      return SaveNeedsPro(decision.lockedProTools, canSaveWithout: !withoutPro && !baked);
+    }
     // 워터마크·해상도가 다르면 다른 결과다 (PRO 가 된 뒤 깨끗한 사진으로 다시 저장할 수 있게).
     final key = Project.exportKey(
       plan.hash,
@@ -498,6 +505,23 @@ class EditorController extends Notifier<EditorState> {
       state = state.copyWith(save: SaveStatus.idle);
       return SaveFailed(e.code);
     }
+  }
+
+  /// PRO 도구이거나 PRO 필터를 고른 단계.
+  static bool _isPro(RenderPlan plan, RenderStep s) =>
+      s.tool.tier == ToolTier.pro ||
+      (s.params['filter'] is String && plan.proFilterIds.contains(s.params['filter']));
+
+  /// PRO 단계만 뺀 계획 (적용한 편집 순서 그대로).
+  RenderPlan _planWithoutPro(RenderPlan plan) {
+    final drop = {for (final s in plan.steps) if (_isPro(plan, s)) s.op.id};
+    final keep = [for (final op in state.stack.active) if (!drop.contains(op.id)) op];
+    return RenderPlan.build(
+      EditStack(ops: keep, cursor: keep.length),
+      registry: _registry,
+      policy: _policy,
+      sourceId: state.project?.id,
+    );
   }
 
   /// 결과를 보관함에 넣는다. '원본도 함께 저장'이 켜져 있으면 원본은 처음 한 번만 넣는다.

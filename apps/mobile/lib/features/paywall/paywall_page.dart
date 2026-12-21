@@ -169,7 +169,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                         const SizedBox(height: BcSpace.lg),
                         for (final b in [
                           l.paywallBenefitTools,
-                          l.paywallBenefitWatermark,
+                          l.paywallBenefitFullSize,
                           // l.paywallBenefitCredits: 서버가 PRO 크레딧을 실제로 주기 시작하면(로드맵 S5) 다시 넣는다.
                         ])
                           Padding(

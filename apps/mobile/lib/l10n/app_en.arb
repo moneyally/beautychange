@@ -333,7 +333,7 @@
   "aiOutOfCredits": "Not enough credits",
   "paywallTitle": "Go further with PRO",
   "paywallBenefitTools": "Save photos edited with PRO tools",
-  "paywallBenefitWatermark": "No watermark, full original quality",
+  "paywallBenefitFullSize": "Save at full original size",
   "paywallBenefitCredits": "AI credits every month",
   "paywallTrialLine": "{days} days free, then {price}/year",
   "paywallTrialDisclosure": "Your trial ends on {date}, and {price} is charged from that day. Cancel in the store before then and you won't be charged.",
@@ -687,5 +687,10 @@
   "aiTplKpopStageDesc": "Under the stage lights",
   "aiTplSantaRed": "Santa",
   "aiTplSantaRedDesc": "Festive red velvet Santa look",
-  "editorNoFaceToast": "Works on photos with a visible face"
+  "editorNoFaceToast": "Works on photos with a visible face",
+  "exportProTitle": "This uses PRO tools",
+  "exportProBody": "Save without the PRO tools, or keep them with PRO.",
+  "exportProBodyBaked": "The AI result includes PRO effects, so it saves with PRO.",
+  "exportWithoutProButton": "Save without PRO",
+  "exportSeeProButton": "See PRO"
 }

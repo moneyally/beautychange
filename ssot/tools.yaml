@@ -88,7 +88,7 @@ tools:
     stage: restore
     sub: 10
     engine: mask
-    tier: pro
+    tier: free
     scope: face
     presetable: true
     label: toolBlemishAuto
@@ -140,7 +140,7 @@ tools:
     stage: skin
     sub: 40
     engine: mask
-    tier: pro
+    tier: free
     scope: face
     presetable: true
     label: toolShine
@@ -198,7 +198,7 @@ tools:
   - {id: face.eyes.distance,    category: reshape, stage: warp, sub: 21, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeDistance,   params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.eyes.tilt,        category: reshape, stage: warp, sub: 22, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeTilt,       params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.eyes.height,      category: reshape, stage: warp, sub: 23, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeHeight,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.eyes.aegyo,       category: reshape, stage: makeup, sub: 5, engine: mask, tier: pro, scope: face, presetable: true,             label: toolAegyo,         params: {amount: {type: int, min: 0, max: 100, default: 30}}}
+  - {id: face.eyes.aegyo,       category: reshape, stage: makeup, sub: 5, engine: mask, tier: free, scope: face, presetable: true,             label: toolAegyo,         params: {amount: {type: int, min: 0, max: 100, default: 30}}}
   - {id: face.nose.size,        category: reshape, stage: warp, sub: 30, engine: warp, tier: free, scope: face, presetable: true,             label: toolNoseSize,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.nose.wing,        category: reshape, stage: warp, sub: 31, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolNoseWing,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.nose.bridge,      category: reshape, stage: warp, sub: 32, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolNoseBridge,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}

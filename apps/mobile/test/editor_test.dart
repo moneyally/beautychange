@@ -95,7 +95,7 @@ void main() {
     expect(app.render.exports, hasLength(1));
     final req = app.render.exports.single;
     expect(req.keepLocation, isFalse, reason: '위치 정보는 기본으로 지운다');
-    expect(req.watermark, isTrue, reason: '무료 저장은 워터마크');
+    expect(req.watermark, isFalse, reason: '무료 저장도 워터마크 없음 (ADR 0019)');
     expect(req.maxLongEdge, 2048);
     expect(app.media.saved, [req.outPath]);
     expect(find.text(en.exportDoneTitle), findsOneWidget);
@@ -152,7 +152,7 @@ void main() {
     expect(app.render.exports, hasLength(2));
   });
 
-  testWidgets('워터마크로 저장한 뒤 PRO 가 되면 깨끗한 사진으로 다시 저장할 수 있다', (tester) async {
+  testWidgets('무료(긴 변 2048)로 저장한 뒤 PRO 가 되면 원본 크기로 다시 저장할 수 있다', (tester) async {
     final app = TestApp(projects: [_project()]);
     await app.pump(tester, location: Routes.editorWith(project: 'p1'));
     final c = app.container.read(editorControllerProvider(_args).notifier)
@@ -194,22 +194,56 @@ void main() {
     expect(app.router.state.uri.path, Routes.home);
   });
 
-  testWidgets('PRO 도구가 들어 있으면 저장할 때 페이월을 연다', (tester) async {
+  Future<(TestApp, ToolDef)> withProTool(WidgetTester tester) async {
     final pro = ToolRegistry.builtIn.all.firstWhere(
       (t) => t.tier == ToolTier.pro && editorSupports(t),
     );
     final app = TestApp(projects: [_project()]);
     await app.pump(tester, location: Routes.editorWith(project: 'p1'));
-    final c = app.container.read(editorControllerProvider(_args).notifier)..openTool(pro);
+    final c = app.container.read(editorControllerProvider(_args).notifier)
+      ..openTool(ToolRegistry.builtIn['skin.smooth']!);
+    await c.applyTool();
+    c.openTool(pro);
     await c.applyTool();
     await tester.pumpAndSettle();
     expect(find.text(en.editorProPreview), findsOneWidget);
+    return (app, pro);
+  }
 
+  testWidgets('PRO 도구가 들어 있어도 저장 순간 결제창으로 바로 보내지 않고 고르게 한다 (ADR 0019)', (tester) async {
+    final (app, _) = await withProTool(tester);
     await tester.tap(find.text(en.commonSave));
     await tester.pumpAndSettle();
-    expect(find.text(en.paywallTitle), findsOneWidget);
+    expect(find.text(en.paywallTitle), findsNothing, reason: '저장 순간 결제창 금지');
+    expect(find.text(en.exportProTitle), findsOneWidget);
+    expect(app.analytics.named('paywall_view'), isEmpty);
+
+    await tester.tap(find.text(en.exportSeeProButton));
+    await tester.pumpAndSettle();
+    expect(find.text(en.paywallTitle), findsOneWidget, reason: '사용자가 고르면 그때 결제 화면');
     expect(app.analytics.named('paywall_view').single['trigger'], 'pro_tool_save');
     expect(app.render.exports, isEmpty);
+  });
+
+  testWidgets('[PRO 빼고 저장] 은 PRO 단계만 빼고 저장하고, 편집 기록은 그대로 둔다', (tester) async {
+    final (app, pro) = await withProTool(tester);
+    await tester.tap(find.text(en.commonSave));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.exportWithoutProButton));
+    await tester.pumpAndSettle();
+    expect(app.render.exports, hasLength(1));
+    final saved = app.render.exports.single.plan;
+    expect(saved.steps.map((s) => s.tool.id), contains('skin.smooth'));
+    expect(saved.steps.map((s) => s.tool.id), isNot(contains(pro.id)));
+    expect(app.render.exports.single.watermark, isFalse, reason: '무료 저장도 워터마크 없음');
+    final st = app.container.read(editorControllerProvider(_args));
+    expect(st.stack.active.map((o) => o.type), contains(pro.id), reason: '프로젝트엔 PRO 편집이 남는다');
+  });
+
+  test('잡티 자동·번들거림·애교살은 무료 (기본 기능은 유료로 막지 않는다)', () {
+    for (final id in ['skin.blemish.auto', 'skin.shine', 'face.eyes.aegyo']) {
+      expect(ToolRegistry.builtIn[id]!.tier, ToolTier.free, reason: id);
+    }
   });
 
   testWidgets('실행 취소하면 마지막 도구가 빠진다', (tester) async {

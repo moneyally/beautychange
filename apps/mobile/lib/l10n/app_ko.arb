@@ -1360,8 +1360,8 @@
   "@paywallBenefitTools": {
     "description": "PRO 혜택"
   },
-  "paywallBenefitWatermark": "워터마크 없이, 찍은 화질 그대로",
-  "@paywallBenefitWatermark": {
+  "paywallBenefitFullSize": "찍은 화질 그대로, 원본 크기로 저장",
+  "@paywallBenefitFullSize": {
     "description": "PRO 혜택"
   },
   "paywallBenefitCredits": "매달 AI 크레딧 포함",
@@ -2877,5 +2877,25 @@
   "editorNoFaceToast": "얼굴이 보이는 사진에서 쓸 수 있어요",
   "@editorNoFaceToast": {
     "description": "편집기: 얼굴형 묶음으로 열었는데 사진에서 얼굴을 못 찾았을 때 (얼굴형 도구는 숨김)"
+  },
+  "exportProTitle": "PRO 도구가 들어 있어요",
+  "@exportProTitle": {
+    "description": "저장: 무료 사용자가 PRO 도구·필터를 쓴 사진을 저장할 때 (결제창 대신 고르게, ADR 0019)"
+  },
+  "exportProBody": "PRO 도구만 빼고 저장하거나, PRO 로 그대로 저장할 수 있어요.",
+  "@exportProBody": {
+    "description": "저장: PRO 빼고 저장 / PRO 알아보기 고르기 설명"
+  },
+  "exportProBodyBaked": "AI 결과에 PRO 효과가 들어 있어서 PRO 로 저장할 수 있어요.",
+  "@exportProBodyBaked": {
+    "description": "저장: AI 결과에 구워진 PRO 효과라 뺄 수 없을 때"
+  },
+  "exportWithoutProButton": "PRO 빼고 저장",
+  "@exportWithoutProButton": {
+    "description": "저장 시트: PRO 단계만 빼고 저장하는 버튼"
+  },
+  "exportSeeProButton": "PRO 알아보기",
+  "@exportSeeProButton": {
+    "description": "저장 시트: 결제 화면 열기"
   }
 }

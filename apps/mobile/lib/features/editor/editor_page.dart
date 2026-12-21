@@ -147,17 +147,30 @@ class EditorPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _save(BuildContext context, WidgetRef ref) async {
+  Future<void> _save(BuildContext context, WidgetRef ref, {bool withoutPro = false}) async {
     final l = AppLocalizations.of(context);
     final c = ref.read(editorControllerProvider(_args).notifier);
     final messenger = ScaffoldMessenger.of(context);
     // iOS 는 보관함 추가 권한이 필요하고, Android 10+ 는 필요 없다(notRequired).
     final permission = await ensurePermission(context, ref, PermissionKind.photosAdd);
     if (!context.mounted) return;
-    final outcome = await c.save(toLibrary: permission.usable, album: l.appName);
+    final outcome = await c.save(toLibrary: permission.usable, album: l.appName, withoutPro: withoutPro);
     if (!context.mounted) return;
     switch (outcome) {
-      case SaveNeedsPro():
+      case SaveNeedsPro(:final canSaveWithout):
+        // 저장 순간 결제창으로 바로 보내지 않는다 — 고르게 한다 (ADR 0019, 리뷰 1위 불만).
+        final choice = await showBcSheet(
+          context,
+          title: l.exportProTitle,
+          body: canSaveWithout ? l.exportProBody : l.exportProBodyBaked,
+          primary: canSaveWithout ? l.exportWithoutProButton : l.exportSeeProButton,
+          secondary: canSaveWithout ? l.exportSeeProButton : null,
+        );
+        if (!context.mounted || choice == null) return;
+        if (canSaveWithout && choice) {
+          await _save(context, ref, withoutPro: true);
+          return;
+        }
         await context.push(Routes.paywallFor(EvTrigger.proToolSave));
         // 결제했으면 바로 다시 저장한다.
         if (context.mounted && ref.read(entitlementsProvider).isPro) {

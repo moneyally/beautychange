@@ -37,7 +37,7 @@ void main() {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
     expect(find.text(en.paywallBenefitCredits), findsNothing);
-    expect(find.text(en.paywallBenefitWatermark), findsOneWidget);
+    expect(find.text(en.paywallBenefitFullSize), findsOneWidget);
   });
 
   testWidgets('결제하면 PRO 가 켜지고 체험 시작을 기록한다', (tester) async {

@@ -8,7 +8,7 @@ const remoteConfigDefaults = <String, Object>{
   'trial_days': 3,
   'show_lifetime': false,
   'paywall_revisit_session': 3,
-  'watermark_enabled': true,
+  'watermark_enabled': false,
   'silent_capture_default': true,
   'filter_swipe_commit_progress': 0.35,
   'filter_swipe_commit_velocity': 600.0,
@@ -45,8 +45,8 @@ class RemoteConfigValues {
   /// 재방문 페이월을 1회 보여줄 세션 번호
   int get paywallRevisitSession => _typed<num>('paywall_revisit_session')?.toInt() ?? 3;
 
-  /// 무료 저장본 워터마크
-  bool get watermarkEnabled => _typed<bool>('watermark_enabled') ?? true;
+  /// 무료 저장본 워터마크 (ADR 0019 — 기본 끔)
+  bool get watermarkEnabled => _typed<bool>('watermark_enabled') ?? false;
 
   /// 기본 촬영을 무음(영상 프레임)으로
   bool get silentCaptureDefault => _typed<bool>('silent_capture_default') ?? true;

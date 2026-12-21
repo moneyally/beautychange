@@ -2873,5 +2873,9 @@
   "aiTplSantaRedDesc": "빨간 벨벳 산타 의상의 축제 사진",
   "@aiTplSantaRedDesc": {
     "description": "AI 템플릿 설명"
+  },
+  "editorNoFaceToast": "얼굴이 보이는 사진에서 쓸 수 있어요",
+  "@editorNoFaceToast": {
+    "description": "편집기: 얼굴형 묶음으로 열었는데 사진에서 얼굴을 못 찾았을 때 (얼굴형 도구는 숨김)"
   }
 }

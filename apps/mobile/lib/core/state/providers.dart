@@ -5,7 +5,9 @@ import 'package:beautychange/core/analytics/minor_gate.dart';
 import 'package:beautychange/core/config/remote_config.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/mlkit_face_locator.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,11 +24,17 @@ final cameraEngineProvider = Provider<CameraEngine>((ref) => PigeonCameraEngine(
 /// 필터 LUT 표 (실시간 렌더러가 미리보기·저장에서 같이 쓴다).
 final lutCacheProvider = Provider<LutCache>((ref) => LutCache());
 
+/// 얼굴 윤곽 찾기 (기기 안 ML Kit, ADR 0018). 시험은 가짜로 바꾼다.
+final faceLocatorProvider = Provider<FaceLocator>((ref) => const MlKitFaceLocator());
+
+/// 사진마다 찾은 얼굴 기억 (미리보기·저장·도구 보이기 공통).
+final faceStoreProvider = Provider<FaceStore>((ref) => FaceStore(ref.watch(faceLocatorProvider)));
+
 /// 네이티브 엔진 먼저, 저장이 안 되면 Flutter 저장기 (ADR 0016).
 final renderEngineProvider = Provider<RenderEngine>(
   (ref) => LiveFallbackRenderEngine(
     PigeonRenderEngine(),
-    DartExporter(luts: ref.watch(lutCacheProvider)),
+    DartExporter(luts: ref.watch(lutCacheProvider), faces: ref.watch(faceStoreProvider)),
   ),
 );
 

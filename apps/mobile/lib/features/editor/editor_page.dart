@@ -49,6 +49,12 @@ class EditorPage extends ConsumerWidget {
     final provider = editorControllerProvider(_args);
     final s = ref.watch(provider);
     final c = ref.read(provider.notifier);
+    // 얼굴형 묶음으로 열었는데 얼굴을 못 찾았으면 한 번 알린다 (도구는 숨고 다른 묶음이 보인다 — 말없이 바뀌지 않게).
+    ref.listen(provider.select((st) => st.faces), (before, after) {
+      if (before == null && after != null && category == ToolCategory.reshape && c.liveOnly && !c.hasFace) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.editorNoFaceToast)));
+      }
+    });
 
     if (s.status == EditorStatus.empty) return const _PickPhoto();
 
@@ -308,6 +314,7 @@ class _PreviewArea extends StatelessWidget {
             sourcePath: project.sourcePath,
             plan: controller.previewPlan,
             luts: controller.luts,
+            faces: state.faces ?? const [],
             applyCrop: false,
             overlay: (_) => CropFrame(
               rect: draft.params['rect'],
@@ -330,6 +337,7 @@ class _PreviewArea extends StatelessWidget {
         sourcePath: project.sourcePath,
         plan: state.comparing ? controller.originalPlan : controller.previewPlan,
         luts: controller.luts,
+        faces: state.faces ?? const [],
       );
     } else if (project != null) {
       image = Image.file(

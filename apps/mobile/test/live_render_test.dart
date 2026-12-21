@@ -8,6 +8,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
@@ -226,7 +227,7 @@ void main() {
       expect(applyMatrix(r.matrix, 100, 100, 100).first, greaterThan(100));
     });
 
-    test('조정 값은 전부 그리고, 피부 보정은 색으로 그리고, 얼굴형은 엔진(얼굴 점)이 붙을 때', () {
+    test('조정 값은 전부 그리고, 피부 보정은 색으로 그리고, 얼굴형은 얼굴 윤곽으로 휜다', () {
       final basic = ToolRegistry.builtIn['adjust.basic']!;
       expect(liveSupportsParam(basic, 'brightness'), isTrue);
       expect(liveSupportsParam(basic, 'highlights'), isTrue, reason: '톤 셰이더로 그린다');
@@ -238,7 +239,10 @@ void main() {
       for (final id in ['skin.smooth', 'skin.tone', 'skin.shine']) {
         expect(liveSupportsTool(ToolRegistry.builtIn[id]!), isTrue, reason: id);
       }
-      expect(liveSupportsTool(ToolRegistry.builtIn['face.shape.slim']!), isFalse);
+      for (final id in reshapeTools) {
+        expect(liveSupportsTool(ToolRegistry.builtIn[id]!), isTrue, reason: '$id — 얼굴을 찾은 사진에서 휜다 (ADR 0018)');
+      }
+      expect(liveSupportsTool(ToolRegistry.builtIn['face.nose.size']!), isFalse, reason: '코는 아직 (윤곽 점 더 필요)');
       expect(liveSupportsTool(ToolRegistry.builtIn['skin.darkcircle']!), isFalse, reason: '눈 위치가 필요');
     });
   });
@@ -493,7 +497,7 @@ void main() {
       final live = HomePage.shownCategories(ToolRegistry.builtIn, full: false);
       expect(live, containsAll([ToolCategory.filter, ToolCategory.adjust, ToolCategory.edit]));
       expect(live, contains(ToolCategory.beauty), reason: '피부 보정은 실시간으로 그린다');
-      expect(live, isNot(contains(ToolCategory.reshape)), reason: '얼굴형은 얼굴 점이 붙을 때');
+      expect(live, contains(ToolCategory.reshape), reason: '얼굴형은 사진을 고른 뒤 얼굴을 찾으면 그린다 (ADR 0018)');
       expect(
         HomePage.shownCategories(ToolRegistry.builtIn, full: true),
         contains(ToolCategory.beauty),
@@ -530,7 +534,7 @@ void main() {
       final names = c.paramsOf(ToolRegistry.builtIn['adjust.basic']!).map((p) => p.name).toSet();
       expect(names, liveAdjustParams);
       expect(c.categories, contains(ToolCategory.beauty));
-      expect(c.categories, isNot(contains(ToolCategory.reshape)), reason: '얼굴형 묶음은 얼굴 점이 붙을 때');
+      expect(c.categories, isNot(contains(ToolCategory.reshape)), reason: '얼굴을 못 찾은 사진엔 얼굴형 묶음이 없다');
       expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), ['adjust.basic']);
     });
   });

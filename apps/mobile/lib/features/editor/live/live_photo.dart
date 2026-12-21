@@ -4,7 +4,9 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
@@ -235,6 +237,7 @@ class LivePhoto extends StatefulWidget {
     required this.luts,
     this.applyCrop = true,
     this.overlay,
+    this.faces = const [],
   });
 
   final String sourcePath;
@@ -247,13 +250,16 @@ class LivePhoto extends StatefulWidget {
   /// 그림 칸 위에 꼭 맞게 얹는 것 (자르기 틀). 그림이 차지한 칸 크기 그대로 받는다.
   final WidgetBuilder? overlay;
 
+  /// 이 사진에서 찾은 얼굴 (0~1). 비어 있으면 얼굴형은 그리지 않는다.
+  final List<FaceGeometry> faces;
+
   /// 미리보기 긴 변 상한. 폰 화면 사진 칸(긴 변 ~1300 물리 픽셀)보다 조금 크게 — 필터를 바꿀 때 굽는 시간이 픽셀 수에 비례한다.
   static const previewLongEdge = 1400;
 
-  /// 필터를 바꿀 때·톤 막대를 끄는 동안 쓰는 작은 그림의 긴 변.
+  /// 필터를 바꿀 때·톤·얼굴형 막대를 끄는 동안 쓰는 작은 그림의 긴 변.
   static const quickLongEdge = 480;
 
-  /// 톤 막대가 멈추고 이만큼 지나면 선명한 그림으로 다시 그린다.
+  /// 톤·얼굴형 막대가 멈추고 이만큼 지나면 선명한 그림으로 다시 그린다.
   static const toneSettle = Duration(milliseconds: 200);
 
   @override
@@ -268,6 +274,11 @@ class _LivePhotoState extends State<LivePhoto> {
   bool _failed = false;
   int _gen = 0;
   ui.FragmentProgram? _program;
+  ui.FragmentProgram? _warpProgram;
+
+  // 얼굴형으로 휜 그림 (원본·필터 각각, 같은 입력이면 다시 안 만든다).
+  _Warped? _warpBase;
+  _Warped? _warpFiltered;
 
   // 톤 단계 입력 (레시피가 같으면 다시 안 만든다).
   LiveRecipe? _toneFor;
@@ -275,8 +286,8 @@ class _LivePhotoState extends State<LivePhoto> {
   ui.Image? _toneSource;
   (ui.Image, ui.Image)? _toneImages;
 
-  // 톤 막대를 끄는 중이면 작은 그림으로 (손을 떼고 [LivePhoto.toneSettle] 뒤 선명하게).
-  (Tone, Skin)? _lastTone;
+  // 톤·얼굴형 막대를 끄는 중이면 작은 그림으로 (손을 떼고 [LivePhoto.toneSettle] 뒤 선명하게).
+  (Tone, Skin, Reshape)? _lastTone;
   bool _quickTone = false;
   Timer? _settle;
 
@@ -289,16 +300,23 @@ class _LivePhotoState extends State<LivePhoto> {
         if (mounted) setState(() => _program = p);
       }),
     );
+    unawaited(
+      liveWarpProgram().then((p) {
+        if (mounted) setState(() => _warpProgram = p);
+      }),
+    );
   }
 
   @override
   void dispose() {
     _settle?.cancel();
     _dropTone();
+    _warpBase?.dispose();
+    _warpFiltered?.dispose();
     super.dispose();
   }
 
-  void _noteTone((Tone, Skin) tone) {
+  void _noteTone((Tone, Skin, Reshape) tone) {
     if (_lastTone != null && tone != _lastTone) {
       _quickTone = true;
       _settle?.cancel();
@@ -319,11 +337,29 @@ class _LivePhotoState extends State<LivePhoto> {
     _toneFor = null;
   }
 
+  /// 얼굴형으로 휜 그림. 휠 게 없으면 [image] 그대로. 같은 그림·같은 값·같은 얼굴이면 만든 걸 다시 쓴다.
+  ui.Image _warped(ui.Image image, Reshape v, _Warped? Function() get, void Function(_Warped?) set) {
+    final program = _warpProgram;
+    if (program == null || !hasWarp(widget.faces, v)) {
+      get()?.dispose();
+      set(null);
+      return image;
+    }
+    final old = get();
+    if (old != null && identical(old.source, image) && old.reshape == v && identical(old.faces, widget.faces)) {
+      return old.image;
+    }
+    old?.dispose();
+    final made = _Warped(image, v, widget.faces, warpImageSync(program, image, widget.faces, v));
+    set(made);
+    return made.image;
+  }
+
   /// 톤이 있으면 셰이더 입력 그림을 바로(sync) 만든다. 톤 값만 바뀌면 만든 그림을 다시 쓰고 셰이더만 다시 돈다.
-  (ui.Image, ui.Image)? _tone(ui.Image base, ui.Image? filtered, LiveRecipe r) {
+  /// [source] 는 이미 얼굴형까지 휜 그림 (막대를 끄는 동안엔 작은 그림).
+  (ui.Image, ui.Image)? _tone(ui.Image source, ui.Image? filtered, LiveRecipe r) {
     final program = _program;
     if (!r.hasTone || program == null) return null;
-    final source = _quickTone ? (_small ?? base) : base;
     if (_toneImages != null &&
         _toneFor != null &&
         identical(_toneSource, source) &&
@@ -415,9 +451,19 @@ class _LivePhotoState extends State<LivePhoto> {
     final r = LiveRecipe.from(widget.plan, crop: widget.applyCrop);
     final out = r.outputSize(base.width, base.height);
     final aspect = out.w / out.h;
-    final filtered = r.filterId == _filteredFor ? _filtered : null;
-    _noteTone((r.tone, r.skin));
-    final tone = _tone(base, filtered, r);
+    final rawFiltered = r.filterId == _filteredFor ? _filtered : null;
+    _noteTone((r.tone, r.skin, r.reshape));
+    // 막대를 끄는 동안은 작은 그림으로 (휘기·톤 둘 다) — 손 떼면 선명한 그림.
+    final source = _warped(
+      _quickTone ? (_small ?? base) : base,
+      r.reshape,
+      () => _warpBase,
+      (w) => _warpBase = w,
+    );
+    final filtered = rawFiltered == null
+        ? null
+        : _warped(rawFiltered, r.reshape, () => _warpFiltered, (w) => _warpFiltered = w);
+    final tone = _tone(source, filtered, r);
     final program = _program;
     return Center(
       child: AspectRatio(
@@ -429,13 +475,27 @@ class _LivePhotoState extends State<LivePhoto> {
               key: const ValueKey('editor.live'),
               painter: tone != null && program != null
                   ? _TonePainter(program, tone.$1, tone.$2, r.tone, r.skin)
-                  : _RecipePainter(base, filtered, r),
+                  : _RecipePainter(source, filtered, r),
             ),
             if (widget.overlay case final overlay?) Builder(builder: overlay),
           ],
         ),
       ),
     );
+  }
+}
+
+/// 얼굴형으로 휜 그림 하나와 무엇으로 만들었는지.
+class _Warped {
+  new(this.source, this.reshape, this.faces, this.image);
+
+  final ui.Image source;
+  final Reshape reshape;
+  final List<FaceGeometry> faces;
+  final ui.Image image;
+
+  void dispose() {
+    if (!identical(image, source)) image.dispose();
   }
 }
 
@@ -465,6 +525,7 @@ class _RecipePainter extends CustomPainter {
       a.flipH == b.flipH &&
       a.flipV == b.flipV &&
       a.needsBlur == b.needsBlur &&
+      a.reshape == b.reshape &&
       a.cropAspect == b.cropAspect &&
       CropRect.tryParse(a.cropRect) == CropRect.tryParse(b.cropRect) &&
       _listEq(a.matrix, b.matrix);

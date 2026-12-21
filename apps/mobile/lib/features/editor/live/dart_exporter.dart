@@ -5,17 +5,25 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/features/editor/live/face_locator.dart';
+import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 /// 저장을 Flutter 안에서 (ADR 0016): 미리보기와 같은 레시피를 원본 크기로 그려 JPEG 로.
 class DartExporter {
-  new({LutCache? luts}) : luts = luts ?? LutCache();
+  new({LutCache? luts, FaceStore? faces})
+    : luts = luts ?? LutCache(),
+      faces = faces ?? FaceStore(const NoFaceLocator());
 
   final LutCache luts;
+
+  /// 얼굴형 휘기에 쓸 얼굴 (미리보기와 같은 기억 — 같은 얼굴로 휜다).
+  final FaceStore faces;
 
   /// 긴 변 상한 (메모리·GPU 텍스처 한계). 요청이 더 작으면 그것.
   static const maxLongEdge = 4096;
@@ -24,11 +32,26 @@ class DartExporter {
     final limit = request.maxLongEdge > 0
         ? math.min(request.maxLongEdge, maxLongEdge)
         : maxLongEdge;
-    final base = await decodePhoto(request.sourcePath, maxLongEdge: limit);
+    var base = await decodePhoto(request.sourcePath, maxLongEdge: limit);
     final r = LiveRecipe.from(request.plan);
     ui.Image? filtered;
     if (r.filterId case final id?) {
       filtered = await bakeLut(base, await luts.table(id));
+    }
+    // 얼굴형: 미리보기와 같은 순서 — 원본·필터 그림을 같은 휘기로 (필터는 픽셀마다라 순서가 달라도 같은 색).
+    if (r.reshape != noReshape) {
+      final found = await faces.facesFor(request.sourcePath);
+      final program = hasWarp(found, r.reshape) ? await liveWarpProgram() : null;
+      if (program != null) {
+        final warped = await warpImage(program, base, found, r.reshape);
+        if (!identical(warped, base)) base.dispose();
+        base = warped;
+        if (filtered != null) {
+          final wf = await warpImage(program, filtered, found, r.reshape);
+          if (!identical(wf, filtered)) filtered.dispose();
+          filtered = wf;
+        }
+      }
     }
     final (:w, :h) = r.outputSize(base.width, base.height);
     final recorder = ui.PictureRecorder();

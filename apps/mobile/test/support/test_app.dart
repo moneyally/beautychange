@@ -15,6 +15,7 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -123,6 +124,7 @@ class TestApp {
     FakeSharer? sharer,
     this.aiApi,
     this.extraPrefs = const {},
+    this.faceLocator = const NoFaceLocator(),
     List<Project> projects = const [],
   }) : permissions =
            permissions ??
@@ -157,6 +159,9 @@ class TestApp {
 
   /// 넣으면 AI 기능이 보인다 (서버 주소가 있는 빌드처럼).
   final AiApi? aiApi;
+
+  /// 얼굴 찾기 (기본 = 얼굴 없음 → 얼굴형 도구 숨음). 얼굴형 시험은 가짜 얼굴을 넣는다.
+  final FaceLocator faceLocator;
 
   /// 기기 설정에 미리 넣어 둘 값 (앱 설정 말고).
   final Map<String, Object> extraPrefs;
@@ -194,6 +199,7 @@ class TestApp {
         projectRepositoryProvider.overrideWithValue(repo),
         appDirsProvider.overrideWith((ref) async => FakeAppDirs()),
         analyticsSinkProvider.overrideWithValue(analytics),
+        faceLocatorProvider.overrideWithValue(faceLocator),
       ],
     );
     addTearDown(container.dispose);

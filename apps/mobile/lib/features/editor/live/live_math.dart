@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:edit_core/edit_core.dart';
 
@@ -241,7 +242,8 @@ const skinShine = 0.18;
 }
 
 /// 실시간 렌더러가 그릴 수 있는 도구와 값.
-const liveTools = {
+const Set<String> liveTools = {
+  ...reshapeTools,
   'adjust.basic',
   'filter.lut',
   'edit.rotate',
@@ -356,6 +358,7 @@ class LiveRecipe {
     this.skin = noSkin,
     this.cropRect,
     this.cropAspect,
+    this.reshape = noReshape,
   });
 
   /// [crop] 이 false 면 자르기를 빼고 만든다 (자르기 틀을 고르는 동안 전체 그림을 보여 줄 때).
@@ -432,6 +435,7 @@ class LiveRecipe {
       skin: skin,
       cropRect: cropRect,
       cropAspect: cropAspect,
+      reshape: reshapeOf(plan),
     );
   }
 
@@ -461,6 +465,9 @@ class LiveRecipe {
 
   /// 자르기 비율 선택지 (`free`, `r4_5` …).
   final String? cropAspect;
+
+  /// 얼굴형 값 (얼굴을 찾은 사진에서만 그린다 — face_warp.dart).
+  final Reshape reshape;
 
   /// 90°·270° 면 가로세로가 바뀐다.
   bool get swapsSides => angle == 90 || angle == 270;

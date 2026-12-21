@@ -686,5 +686,6 @@
   "aiTplKpopStage": "Stage idol",
   "aiTplKpopStageDesc": "Under the stage lights",
   "aiTplSantaRed": "Santa",
-  "aiTplSantaRedDesc": "Festive red velvet Santa look"
+  "aiTplSantaRedDesc": "Festive red velvet Santa look",
+  "editorNoFaceToast": "Works on photos with a visible face"
 }

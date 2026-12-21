@@ -7,6 +7,7 @@ import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/projects/project.dart';
@@ -72,6 +73,7 @@ class EditorState {
     this.engineAvailable = true,
     this.save = SaveStatus.idle,
     this.error,
+    this.faces,
   }) : stack = stack ?? EditStack.empty;
 
   final EditorStatus status;
@@ -87,6 +89,9 @@ class EditorState {
   final SaveStatus save;
   final EngineErrorCode? error;
 
+  /// 사진에서 찾은 얼굴 (0~1). null = 아직 찾는 중. 비어 있으면 얼굴형 도구를 숨긴다 (실시간 렌더러).
+  final List<FaceGeometry>? faces;
+
   EditorState copyWith({
     EditorStatus? status,
     Project? project,
@@ -98,6 +103,7 @@ class EditorState {
     bool? engineAvailable,
     SaveStatus? save,
     EngineErrorCode? Function()? error,
+    List<FaceGeometry>? faces,
   }) => EditorState(
     status: status ?? this.status,
     project: project ?? this.project,
@@ -109,6 +115,7 @@ class EditorState {
     engineAvailable: engineAvailable ?? this.engineAvailable,
     save: save ?? this.save,
     error: error != null ? error() : this.error,
+    faces: faces ?? this.faces,
   );
 }
 
@@ -221,6 +228,7 @@ class EditorController extends Notifier<EditorState> {
         );
       }
       state = state.copyWith(status: EditorStatus.ready, project: project, stack: project.stack);
+      unawaited(_findFaces(project.sourcePath));
       await _openPreview(project.sourcePath);
     } on Object {
       state = state.copyWith(status: EditorStatus.failed, error: () => EngineErrorCode.decode);
@@ -256,6 +264,16 @@ class EditorController extends Notifier<EditorState> {
       );
     }
   }
+
+  /// 얼굴형 도구를 쓸 수 있는지 정하려고 얼굴을 찾는다 (기기 안 ML Kit, ADR 0018). 실패하면 빈 목록.
+  Future<void> _findFaces(String path) async {
+    final faces = await ref.read(faceStoreProvider).facesFor(path);
+    if (!ref.mounted) return;
+    state = state.copyWith(faces: faces);
+  }
+
+  /// 얼굴형을 그릴 얼굴이 있는가.
+  bool get hasFace => state.faces?.any((f) => f.usable) ?? false;
 
   PolicyContext get _policy => ref.read(policyContextProvider);
 
@@ -306,6 +324,8 @@ class EditorController extends Notifier<EditorState> {
       for (final t in _registry.byCategory(category))
         if (editorSupports(t) &&
             (!live || liveSupportsTool(t)) &&
+            // 실시간 렌더러의 얼굴형은 얼굴 윤곽이 있어야 그린다 — 얼굴을 못 찾은 사진엔 도구를 숨긴다.
+            (!live || !reshapeTools.contains(t.id) || hasFace) &&
             gate.toolAccess(t, e, policy: _policy) is! ToolHidden)
           t,
     ];

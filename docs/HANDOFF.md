@@ -5,7 +5,7 @@
 
 ## 지금 (2026-12-21)
 
-- **진행 중: 얼굴형 휘기(얼굴 갸름·작게·턱·V라인·폭·눈 크게)** — 계산 부분 `apps/mobile/lib/features/editor/live/face_warp.dart` 끝(Gustafsson 1993 국소 휘기 식). 남은 순서는 `docs/plans/REFERENCE_GAP_2026-12-21.md` 0장.
+- **얼굴형(갸름·작게·턱·V라인·폭·눈 크게) 붙음 (ADR 0018)**: 기기 안 ML Kit 윤곽 → 휘기 셰이더 `shaders/live_warp.frag`, 미리보기·저장 같음, 얼굴 못 찾으면 도구 숨김. **실제 기기 미확인** — iOS 는 Xcode 에서 `OTHER_LDFLAGS` 에 `-ObjC -all_load`, `GoogleMVFaceDetectorResources.bundle` 을 앱 타깃에 넣어야 함(플러그인 README). 세기는 실제 사람 사진으로 다듬어야 함. 다음 순서는 `docs/plans/REFERENCE_GAP_2026-12-21.md` 0장 2번(피부 화면 아이콘 줄).
 - 참고 앱 화면 6장 비교 계획: `docs/plans/REFERENCE_GAP_2026-12-21.md` (나 탭·AI 탭·템플릿 탭, AI 결과 신고는 스토어 필수).
 
 - 단계: **S2 바닥 고치기 — 진행 중** (앱 버그 8개 고침, 남은 것: 5·6·11번 + 피부 검사). 정책 문서·가격은 초안 완료.
@@ -63,6 +63,8 @@
 - `dl.google.com` 막힘 → 안드로이드 빌드 불가. 네이티브 빌드는 로컬 기기에서.
 
 ## 기록
+
+- 2026-12-21 얼굴형 붙임(ADR 0018): ML Kit 얼굴 윤곽(`MlKitFaceLocator`, 바로 세운 1280 그림을 PNG 로 — Flutter 가 EXIF 회전을 반영함을 엔진 소스로 확인) → `FaceStore` 사진마다 한 번 → 휘기 셰이더(옮기기 9·키우기 3 칸, Metal·GLES·Vulkan 변환 통과) → 미리보기·저장 같은 휘기, 막대 끄는 동안 작은 그림. 실제 사진(가상 인물)으로 보니 Gustafsson 옮기기 식이 접혀 턱선이 깨짐 → 부드러운 종 모양 (1−ρ²/r²)² 로 바꾸고 옮기는 양 ≤ 반경×0.5 (접힘 없음 증명·시험). 얼굴 못 찾으면 도구 숨김 + 안내 한 번. 시험: face_warp 17·live_warp 5·live_reshape 8, 뮤테이션 셰이더 6·연결 6·접힘 2 잡힘.
 
 - 2026-12-21 얼굴형 휘기: 고개가 기울어도 제자리 — 얼굴 축을 두 눈 선으로 잡고(아래 = 눈에서 턱 쪽, ML Kit 눈 순서에 안 기댐) 점 고르기·옮기는 방향·눈 폭을 그 축으로. 시험: 30° 돌린 얼굴 결과 = 똑바른 결과를 돌린 것(도구 5개 × 점 5개), 눈 순서 바꿔도 같음. 뮤테이션 3개 잡힘. face_warp 15개.
 

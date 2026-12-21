@@ -168,6 +168,37 @@ void main() {
       );
     });
 
+    test('모든 값을 끝까지 올려도 그림이 어디에서도 접히지 않는다 (경계 자국·겹침 없음)', () {
+      // 실제 사진에서 옛 옮기기 식(Gustafsson 4.4.1)이 접혀 턱선이 깨졌다 — 접힘 = 야코비안 행렬식 ≤ 0.
+      final face = roundFace();
+      for (final v in <Reshape>[
+        (slim: 1, small: 0, chin: 0, vline: 0, width: 0, eyes: 0),
+        (slim: 0, small: 0, chin: 1, vline: 0, width: 0, eyes: 0),
+        (slim: 0, small: 0, chin: -1, vline: 0, width: 0, eyes: 0),
+        (slim: 0, small: 0, chin: 0, vline: 1, width: -1, eyes: 0),
+        (slim: 1, small: 1, chin: 1, vline: 1, width: 1, eyes: 1),
+      ]) {
+        final ws = orderedWarps(faceWarps(face, v, size));
+        var minDet = double.infinity;
+        for (var y = 200.0; y < 800; y += 3) {
+          for (var x = 200.0; x < 800; x += 3) {
+            final u = warpSource(Offset(x, y), ws);
+            final ux = warpSource(Offset(x + 0.5, y), ws) - u;
+            final uy = warpSource(Offset(x, y + 0.5), ws) - u;
+            minDet = math.min(minDet, (ux.dx * uy.dy - ux.dy * uy.dx) / 0.25);
+          }
+        }
+        expect(minDet, greaterThan(0.2), reason: '$v');
+      }
+    });
+
+    test('옮기는 양은 반경의 절반을 넘지 않는다 (넘으면 접힐 수 있다)', () {
+      final w = faceWarps(roundFace(), (slim: 1, small: 0, chin: 1, vline: 1, width: 1, eyes: 0), size);
+      for (final m in w.moves) {
+        expect(m.d.distance, lessThanOrEqualTo(m.r * maxMoveRatio + 1e-9));
+      }
+    });
+
     test('윤곽이 모자라는 얼굴은 건드리지 않는다', () {
       const bad = FaceGeometry(oval: [Offset(0.5, 0.5)], leftEye: [], rightEye: []);
       expect(faceWarps(bad, reshapeOf(plan('face.shape.slim', 100)), size).moves, isEmpty);

@@ -13,6 +13,21 @@ String aiTemplateLabel(AppLocalizations l, String id) => switch (id) {
   'photo_booth' => l.aiTplPhotoBooth,
   'cherry_blossom' => l.aiTplCherryBlossom,
   'christmas_knit' => l.aiTplChristmasKnit,
+  'window_selfie' => l.aiTplWindowSelfie,
+  'glow_closeup' => l.aiTplGlowCloseup,
+  'sunset_selfie' => l.aiTplSunsetSelfie,
+  'natural_profile' => l.aiTplNaturalProfile,
+  'black_chic' => l.aiTplBlackChic,
+  'morning_home' => l.aiTplMorningHome,
+  'couple_four_cut' => l.aiTplCoupleFourCut,
+  'couple_night_walk' => l.aiTplCoupleNightWalk,
+  'friends_four_cut' => l.aiTplFriendsFourCut,
+  'friends_picnic' => l.aiTplFriendsPicnic,
+  'summer_beach' => l.aiTplSummerBeach,
+  'autumn_leaves' => l.aiTplAutumnLeaves,
+  'snow_day' => l.aiTplSnowDay,
+  'princess_garden' => l.aiTplPrincessGarden,
+  'retro_90s' => l.aiTplRetro90s,
   _ => id,
 };
 
@@ -25,6 +40,21 @@ String aiTemplateDesc(AppLocalizations l, String id) => switch (id) {
   'photo_booth' => l.aiTplPhotoBoothDesc,
   'cherry_blossom' => l.aiTplCherryBlossomDesc,
   'christmas_knit' => l.aiTplChristmasKnitDesc,
+  'window_selfie' => l.aiTplWindowSelfieDesc,
+  'glow_closeup' => l.aiTplGlowCloseupDesc,
+  'sunset_selfie' => l.aiTplSunsetSelfieDesc,
+  'natural_profile' => l.aiTplNaturalProfileDesc,
+  'black_chic' => l.aiTplBlackChicDesc,
+  'morning_home' => l.aiTplMorningHomeDesc,
+  'couple_four_cut' => l.aiTplCoupleFourCutDesc,
+  'couple_night_walk' => l.aiTplCoupleNightWalkDesc,
+  'friends_four_cut' => l.aiTplFriendsFourCutDesc,
+  'friends_picnic' => l.aiTplFriendsPicnicDesc,
+  'summer_beach' => l.aiTplSummerBeachDesc,
+  'autumn_leaves' => l.aiTplAutumnLeavesDesc,
+  'snow_day' => l.aiTplSnowDayDesc,
+  'princess_garden' => l.aiTplPrincessGardenDesc,
+  'retro_90s' => l.aiTplRetro90sDesc,
   _ => '',
 };
 
@@ -36,10 +66,12 @@ String aiSlotLabel(AppLocalizations l, String labelKey) => switch (labelKey) {
 };
 
 String aiCategoryLabel(AppLocalizations l, String id) => switch (id) {
+  'selfie' => l.aiTplCatSelfie,
   'profile' => l.aiTplCatProfile,
   'couple' => l.aiTplCatCouple,
   'friends' => l.aiTplCatFriends,
   'mood' => l.aiTplCatMood,
   'season' => l.aiTplCatSeason,
+  'concept' => l.aiTplCatConcept,
   _ => id,
 };

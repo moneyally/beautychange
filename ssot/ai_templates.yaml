@@ -45,11 +45,13 @@ sizes:
   landscape: 1536x1024
 
 categories:
+  - {id: selfie,  label: aiTplCatSelfie}
   - {id: profile, label: aiTplCatProfile}
   - {id: couple,  label: aiTplCatCouple}
   - {id: friends, label: aiTplCatFriends}
   - {id: mood,    label: aiTplCatMood}
   - {id: season,  label: aiTplCatSeason}
+  - {id: concept, label: aiTplCatConcept}
 
 templates:
   - id: studio_profile
@@ -179,3 +181,237 @@ templates:
       look: cozy winter holiday mood, rich warm color
       camera: 50mm lens, chest-up
       wardrobe: a cream cable-knit sweater
+
+  # ───── 2026-12-21 추가 (오너: 묶음마다 하나뿐이라 휑함). 얼굴형·체형을 바꾸는 템플릿은 만들지 않는다 (defaults.rules).
+  - id: window_selfie
+    category: selfie
+    label: aiTplWindowSelfie
+    desc: aiTplWindowSelfieDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a chest-up selfie of the person in image 1 looking into the camera with a soft smile
+      place: a bright bedroom corner by a window with sheer white curtains
+      light: soft diffused window daylight from one side, gentle natural shadows
+      look: clean everyday phone selfie, natural skin texture, airy bright tones
+      camera: front phone camera at eye level, arm's-length framing
+
+  - id: glow_closeup
+    category: selfie
+    label: aiTplGlowCloseup
+    desc: aiTplGlowCloseupDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a close-up beauty portrait of the person in image 1 with one hand lightly touching the cheek, head slightly tilted
+      place: a plain warm beige backdrop
+      light: warm diffused beauty light from the front with a soft glow on the skin highlights
+      look: luminous beauty editorial, true skin texture kept, soft warm color
+      camera: 100mm macro-style portrait lens, face filling the upper frame
+
+  - id: sunset_selfie
+    category: selfie
+    label: aiTplSunsetSelfie
+    desc: aiTplSunsetSelfieDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a selfie of the person in image 1 with hair gently moving in the breeze, relaxed smile
+      place: a riverside walkway at golden hour with the sun low behind
+      light: warm golden-hour backlight with a soft glow around the hair, gentle fill on the face
+      look: dreamy warm golden tones, soft lens flare, natural skin
+      camera: front phone camera slightly above eye level, chest-up
+
+  - id: natural_profile
+    category: profile
+    label: aiTplNaturalProfile
+    desc: aiTplNaturalProfileDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a front-facing head-and-shoulders portrait of the person in image 1, relaxed shoulders, slight closed-mouth smile
+      place: a clean white studio background
+      light: soft balanced studio lighting with large diffusers, no harsh shadows
+      look: honest natural profile photo, realistic skin details, neutral color
+      camera: 85mm lens, eye-level, centered crop
+
+  - id: black_chic
+    category: mood
+    label: aiTplBlackChic
+    desc: aiTplBlackChicDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 in a calm confident pose, face turned slightly toward the light
+      place: a deep black studio backdrop
+      light: a single hard side light carving soft shadows, faint rim light separating the hair from the background
+      look: chic high-contrast fashion portrait, rich blacks, natural skin tones
+      camera: 85mm lens, chest-up
+
+  - id: morning_home
+    category: mood
+    label: aiTplMorningHome
+    desc: aiTplMorningHomeDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a candid moment of the person in image 1 sitting on a bed holding a cup, looking toward the camera
+      place: a tidy bedroom with white bedding and a few plants
+      light: early morning sunlight through blinds casting soft stripes
+      look: slow-morning lifestyle photo, soft warm tones, gentle grain
+      camera: 35mm lens, half-body, slightly above eye level
+
+  - id: couple_four_cut
+    category: couple
+    label: aiTplCoupleFourCut
+    desc: aiTplCoupleFourCutDesc
+    inputs:
+      - {slot: me, label: aiTplSlotMe}
+      - {slot: partner, label: aiTplSlotPartner, other_person: true}
+    credits: 2
+    size: portrait
+    scene:
+      subject: the person in image 1 and the person in image 2 together, smiling side by side, making small finger hearts, one leaning on the other's shoulder laughing, and making playful peace signs
+      place: a self photo booth with a plain light gray backdrop
+      light: bright direct booth flash
+      look: authentic photo booth print texture
+      camera: frontal, chest-up, both faces fully visible in every frame
+      layout: four frames stacked vertically like a photo booth strip, the same two people in every frame, one pose per frame
+
+  - id: couple_night_walk
+    category: couple
+    label: aiTplCoupleNightWalk
+    desc: aiTplCoupleNightWalkDesc
+    inputs:
+      - {slot: me, label: aiTplSlotMe}
+      - {slot: partner, label: aiTplSlotPartner, other_person: true}
+    credits: 2
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 and the person in image 2 walking hand in hand, turning toward the camera with a smile
+      place: a city riverside at night with bridge lights and soft city bokeh, no readable text
+      light: warm street lamps and cool city light, gentle rim light on both
+      look: romantic night snapshot, soft film grain
+      camera: 50mm lens, waist-up, both faces clearly visible
+
+  - id: friends_four_cut
+    category: friends
+    label: aiTplFriendsFourCut
+    desc: aiTplFriendsFourCutDesc
+    inputs:
+      - {slot: me, label: aiTplSlotMe}
+      - {slot: friend, label: aiTplSlotFriend, other_person: true}
+    credits: 2
+    size: portrait
+    scene:
+      subject: the person in image 1 and the person in image 2 smiling with peace signs, one winking, resting cheeks together, and making heart shapes above their heads
+      place: a self photo booth with a soft pink backdrop
+      light: bright direct booth flash
+      look: playful photo booth print, crisp and slightly high contrast
+      camera: frontal, chest-up, both faces fully visible in every frame
+      layout: four frames stacked vertically like a photo booth strip, the same two people in every frame, one pose per frame
+
+  - id: friends_picnic
+    category: friends
+    label: aiTplFriendsPicnic
+    desc: aiTplFriendsPicnicDesc
+    inputs:
+      - {slot: me, label: aiTplSlotMe}
+      - {slot: friend, label: aiTplSlotFriend, other_person: true}
+    credits: 2
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 and the person in image 2 sitting together on a picnic mat, laughing toward the camera
+      place: a riverside park lawn with a picnic mat, snacks and a city skyline far behind
+      light: soft late-afternoon daylight
+      look: bright casual friend snapshot, fresh natural color
+      camera: 35mm lens, both people waist-up, faces clearly visible
+
+  - id: summer_beach
+    category: season
+    label: aiTplSummerBeach
+    desc: aiTplSummerBeachDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 on a beach, smiling with hair moving in the sea breeze
+      place: a clear turquoise sea and white sand under a bright blue sky
+      light: bright summer sunlight with soft reflected fill from the sand
+      look: fresh vivid summer vacation photo, clean color
+      camera: 50mm lens, chest-up
+
+  - id: autumn_leaves
+    category: season
+    label: aiTplAutumnLeaves
+    desc: aiTplAutumnLeavesDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 walking under trees, glancing toward the camera
+      place: a park lane covered in red and yellow autumn leaves
+      light: warm low afternoon sun filtering through the leaves
+      look: warm autumn film tones, gentle grain
+      camera: 85mm lens, waist-up, leaves blurred in the foreground
+
+  - id: snow_day
+    category: season
+    label: aiTplSnowDay
+    desc: aiTplSnowDayDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 outdoors in falling snow, catching snowflakes with a bright smile
+      place: a quiet snowy street with soft white snow on rooftops
+      light: soft overcast winter daylight, gentle glow from the snow
+      look: clean cool winter tones with warm skin
+      camera: 50mm lens, chest-up, snowflakes in soft focus
+
+  - id: princess_garden
+    category: concept
+    label: aiTplPrincessGarden
+    desc: aiTplPrincessGardenDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    scene:
+      subject: the person in image 1 standing gracefully with a gentle smile
+      place: a romantic rose garden with a stone arch and soft greenery
+      light: soft dreamy daylight with a light haze
+      look: fairytale storybook mood, soft pastel color
+      camera: 85mm lens, waist-up
+      wardrobe: an elegant pastel pink ball gown with modest long sleeves
+
+  - id: retro_90s
+    category: concept
+    label: aiTplRetro90s
+    desc: aiTplRetro90sDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: the person in image 1 looking into the camera with a relaxed expression
+      place: a narrow city alley at dusk with old shop lights, no readable text
+      light: mixed warm tungsten and green fluorescent light
+      look: 1990s film photo, strong grain, slightly faded saturated color
+      camera: 35mm lens, chest-up, slight tilt

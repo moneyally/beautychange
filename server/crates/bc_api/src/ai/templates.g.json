@@ -96,6 +96,175 @@
       "custom_prompt": false,
       "minor_hidden": true,
       "prompt": "The person in image 1 holding a warm mug, cozy smile.\nSetting: a living room with a decorated Christmas tree and warm string lights.\nLighting: warm tungsten ambient light with glowing bokeh from the tree lights.\nLook: cozy winter holiday mood, rich warm color.\nCamera: 50mm lens, chest-up.\nWardrobe: a cream cable-knit sweater.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "window_selfie": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "A chest-up selfie of the person in image 1 looking into the camera with a soft smile.\nSetting: a bright bedroom corner by a window with sheer white curtains.\nLighting: soft diffused window daylight from one side, gentle natural shadows.\nLook: clean everyday phone selfie, natural skin texture, airy bright tones.\nCamera: front phone camera at eye level, arm's-length framing.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "glow_closeup": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "A close-up beauty portrait of the person in image 1 with one hand lightly touching the cheek, head slightly tilted.\nSetting: a plain warm beige backdrop.\nLighting: warm diffused beauty light from the front with a soft glow on the skin highlights.\nLook: luminous beauty editorial, true skin texture kept, soft warm color.\nCamera: 100mm macro-style portrait lens, face filling the upper frame.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "sunset_selfie": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "A selfie of the person in image 1 with hair gently moving in the breeze, relaxed smile.\nSetting: a riverside walkway at golden hour with the sun low behind.\nLighting: warm golden-hour backlight with a soft glow around the hair, gentle fill on the face.\nLook: dreamy warm golden tones, soft lens flare, natural skin.\nCamera: front phone camera slightly above eye level, chest-up.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "natural_profile": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "A front-facing head-and-shoulders portrait of the person in image 1, relaxed shoulders, slight closed-mouth smile.\nSetting: a clean white studio background.\nLighting: soft balanced studio lighting with large diffusers, no harsh shadows.\nLook: honest natural profile photo, realistic skin details, neutral color.\nCamera: 85mm lens, eye-level, centered crop.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "black_chic": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 in a calm confident pose, face turned slightly toward the light.\nSetting: a deep black studio backdrop.\nLighting: a single hard side light carving soft shadows, faint rim light separating the hair from the background.\nLook: chic high-contrast fashion portrait, rich blacks, natural skin tones.\nCamera: 85mm lens, chest-up.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "morning_home": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "A candid moment of the person in image 1 sitting on a bed holding a cup, looking toward the camera.\nSetting: a tidy bedroom with white bedding and a few plants.\nLighting: early morning sunlight through blinds casting soft stripes.\nLook: slow-morning lifestyle photo, soft warm tones, gentle grain.\nCamera: 35mm lens, half-body, slightly above eye level.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "couple_four_cut": {
+      "inputs": 2,
+      "other_person": [
+        false,
+        true
+      ],
+      "credits": 2,
+      "size": "1024x1536",
+      "custom_prompt": false,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 and the person in image 2 together, smiling side by side, making small finger hearts, one leaning on the other's shoulder laughing, and making playful peace signs.\nSetting: a self photo booth with a plain light gray backdrop.\nLighting: bright direct booth flash.\nLook: authentic photo booth print texture.\nCamera: frontal, chest-up, both faces fully visible in every frame.\nLayout: four frames stacked vertically like a photo booth strip, the same two people in every frame, one pose per frame.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "couple_night_walk": {
+      "inputs": 2,
+      "other_person": [
+        false,
+        true
+      ],
+      "credits": 2,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 and the person in image 2 walking hand in hand, turning toward the camera with a smile.\nSetting: a city riverside at night with bridge lights and soft city bokeh, no readable text.\nLighting: warm street lamps and cool city light, gentle rim light on both.\nLook: romantic night snapshot, soft film grain.\nCamera: 50mm lens, waist-up, both faces clearly visible.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "friends_four_cut": {
+      "inputs": 2,
+      "other_person": [
+        false,
+        true
+      ],
+      "credits": 2,
+      "size": "1024x1536",
+      "custom_prompt": false,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 and the person in image 2 smiling with peace signs, one winking, resting cheeks together, and making heart shapes above their heads.\nSetting: a self photo booth with a soft pink backdrop.\nLighting: bright direct booth flash.\nLook: playful photo booth print, crisp and slightly high contrast.\nCamera: frontal, chest-up, both faces fully visible in every frame.\nLayout: four frames stacked vertically like a photo booth strip, the same two people in every frame, one pose per frame.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "friends_picnic": {
+      "inputs": 2,
+      "other_person": [
+        false,
+        true
+      ],
+      "credits": 2,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 and the person in image 2 sitting together on a picnic mat, laughing toward the camera.\nSetting: a riverside park lawn with a picnic mat, snacks and a city skyline far behind.\nLighting: soft late-afternoon daylight.\nLook: bright casual friend snapshot, fresh natural color.\nCamera: 35mm lens, both people waist-up, faces clearly visible.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "summer_beach": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 on a beach, smiling with hair moving in the sea breeze.\nSetting: a clear turquoise sea and white sand under a bright blue sky.\nLighting: bright summer sunlight with soft reflected fill from the sand.\nLook: fresh vivid summer vacation photo, clean color.\nCamera: 50mm lens, chest-up.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "autumn_leaves": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 walking under trees, glancing toward the camera.\nSetting: a park lane covered in red and yellow autumn leaves.\nLighting: warm low afternoon sun filtering through the leaves.\nLook: warm autumn film tones, gentle grain.\nCamera: 85mm lens, waist-up, leaves blurred in the foreground.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "snow_day": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 outdoors in falling snow, catching snowflakes with a bright smile.\nSetting: a quiet snowy street with soft white snow on rooftops.\nLighting: soft overcast winter daylight, gentle glow from the snow.\nLook: clean cool winter tones with warm skin.\nCamera: 50mm lens, chest-up, snowflakes in soft focus.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "princess_garden": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": false,
+      "minor_hidden": true,
+      "prompt": "The person in image 1 standing gracefully with a gentle smile.\nSetting: a romantic rose garden with a stone arch and soft greenery.\nLighting: soft dreamy daylight with a light haze.\nLook: fairytale storybook mood, soft pastel color.\nCamera: 85mm lens, waist-up.\nWardrobe: an elegant pastel pink ball gown with modest long sleeves.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "retro_90s": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "minor_hidden": false,
+      "prompt": "The person in image 1 looking into the camera with a relaxed expression.\nSetting: a narrow city alley at dusk with old shop lights, no readable text.\nLighting: mixed warm tungsten and green fluorescent light.\nLook: 1990s film photo, strong grain, slightly faded saturated color.\nCamera: 35mm lens, chest-up, slight tilt.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
     }
   }
 }

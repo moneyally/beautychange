@@ -2609,5 +2609,133 @@
         "type": "int"
       }
     }
+  },
+  "aiTplCatSelfie": "뷰티 셀카",
+  "@aiTplCatSelfie": {
+    "description": "AI 템플릿 묶음"
+  },
+  "aiTplCatConcept": "특별 컨셉",
+  "@aiTplCatConcept": {
+    "description": "AI 템플릿 묶음"
+  },
+  "aiTplWindowSelfie": "창가 셀카",
+  "@aiTplWindowSelfie": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplWindowSelfieDesc": "햇살 드는 창가에서 찍은 맑은 셀카",
+  "@aiTplWindowSelfieDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplGlowCloseup": "글로우 클로즈업",
+  "@aiTplGlowCloseup": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplGlowCloseupDesc": "따뜻한 빛이 감도는 얼굴 가까이 사진",
+  "@aiTplGlowCloseupDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplSunsetSelfie": "노을 셀카",
+  "@aiTplSunsetSelfie": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplSunsetSelfieDesc": "강가 노을빛 아래 머리칼이 날리는 셀카",
+  "@aiTplSunsetSelfieDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplNaturalProfile": "내추럴 프로필",
+  "@aiTplNaturalProfile": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplNaturalProfileDesc": "흰 배경 앞 꾸밈없는 정면 프로필",
+  "@aiTplNaturalProfileDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplBlackChic": "블랙 시크",
+  "@aiTplBlackChic": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplBlackChicDesc": "검은 배경에 한쪽 빛으로 찍은 시크한 사진",
+  "@aiTplBlackChicDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplMorningHome": "아침 홈 스냅",
+  "@aiTplMorningHome": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplMorningHomeDesc": "블라인드 사이로 아침 햇살이 드는 방 안 사진",
+  "@aiTplMorningHomeDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplCoupleFourCut": "커플 네 컷",
+  "@aiTplCoupleFourCut": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplCoupleFourCutDesc": "둘이 함께 찍은 포토부스 네 컷",
+  "@aiTplCoupleFourCutDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplCoupleNightWalk": "야경 산책",
+  "@aiTplCoupleNightWalk": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplCoupleNightWalkDesc": "강가 불빛 아래 손잡고 걷는 사진",
+  "@aiTplCoupleNightWalkDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplFriendsFourCut": "친구 네 컷",
+  "@aiTplFriendsFourCut": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplFriendsFourCutDesc": "분홍 배경 포토부스 네 컷",
+  "@aiTplFriendsFourCutDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplFriendsPicnic": "한강 피크닉",
+  "@aiTplFriendsPicnic": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplFriendsPicnicDesc": "돗자리 위에서 같이 웃는 피크닉 사진",
+  "@aiTplFriendsPicnicDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplSummerBeach": "여름 바다",
+  "@aiTplSummerBeach": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplSummerBeachDesc": "파란 바다와 하얀 모래 위 여름 사진",
+  "@aiTplSummerBeachDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplAutumnLeaves": "가을 낙엽",
+  "@aiTplAutumnLeaves": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplAutumnLeavesDesc": "단풍길을 걷다 돌아보는 사진",
+  "@aiTplAutumnLeavesDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplSnowDay": "눈 오는 날",
+  "@aiTplSnowDay": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplSnowDayDesc": "내리는 눈을 손으로 받는 겨울 사진",
+  "@aiTplSnowDayDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplPrincessGarden": "정원 프린세스",
+  "@aiTplPrincessGarden": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplPrincessGardenDesc": "장미 정원에서 드레스를 입은 동화 같은 사진",
+  "@aiTplPrincessGardenDesc": {
+    "description": "AI 템플릿 설명"
+  },
+  "aiTplRetro90s": "90년대 필름",
+  "@aiTplRetro90s": {
+    "description": "AI 템플릿 이름"
+  },
+  "aiTplRetro90sDesc": "오래된 골목 불빛 아래 거친 필름 사진",
+  "@aiTplRetro90sDesc": {
+    "description": "AI 템플릿 설명"
   }
 }

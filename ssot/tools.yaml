@@ -67,7 +67,7 @@ tools:
     presetable: false
     label: toolBeautyAuto
     params:
-      amount: {type: int, min: 0, max: 100, default: 50}
+      amount: {type: int, min: 0, max: 100, default: 30}
 
   - id: skin.smooth
     category: beauty
@@ -80,7 +80,7 @@ tools:
     camera: q1
     label: toolSkinSmooth
     params:
-      amount: {type: int, min: 0, max: 100, default: 40}
+      amount: {type: int, min: 0, max: 100, default: 30}
       texture: {type: int, min: 0, max: 100, default: 35}   # 결 재합성 비율. 0 = 플라스틱 피부
 
   - id: skin.blemish.auto
@@ -187,18 +187,18 @@ tools:
   - {id: hair.hairline, category: beauty, stage: restore, sub: 50, engine: mask, tier: pro, scope: face,  presetable: false, release: should, label: toolHairline, params: {amount: {type: int, min: 0, max: 100, default: 40}}}
 
   # ───────────── 얼굴형 (WARP) ─────────────
-  - {id: face.shape.slim,       category: reshape, stage: warp, sub: 10, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolFaceSlim,      params: {amount: {type: int, min: 0, max: 100, default: 30}}}
-  - {id: face.shape.small,      category: reshape, stage: warp, sub: 11, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolFaceSmall,     params: {amount: {type: int, min: 0, max: 100, default: 20}}}
+  - {id: face.shape.slim,       category: reshape, stage: warp, sub: 10, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolFaceSlim,      params: {amount: {type: int, min: 0, max: 100, default: 0}}}
+  - {id: face.shape.small,      category: reshape, stage: warp, sub: 11, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolFaceSmall,     params: {amount: {type: int, min: 0, max: 100, default: 0}}}
   - {id: face.chin.length,      category: reshape, stage: warp, sub: 12, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolChinLength,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.jaw.vline,        category: reshape, stage: warp, sub: 13, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolJawVline,      params: {amount: {type: int, min: 0, max: 100, default: 25}}}
+  - {id: face.jaw.vline,        category: reshape, stage: warp, sub: 13, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolJawVline,      params: {amount: {type: int, min: 0, max: 100, default: 0}}}
   - {id: face.cheekbone,        category: reshape, stage: warp, sub: 14, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolCheekbone,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.forehead.height,  category: reshape, stage: warp, sub: 15, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolForehead,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.width,            category: reshape, stage: warp, sub: 16, engine: warp, tier: free, scope: face, presetable: true,             label: toolFaceWidth,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.eyes.size,        category: reshape, stage: warp, sub: 20, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolEyeSize,       params: {amount: {type: int, min: 0, max: 100, default: 20}}}
+  - {id: face.eyes.size,        category: reshape, stage: warp, sub: 20, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolEyeSize,       params: {amount: {type: int, min: 0, max: 100, default: 0}}}
   - {id: face.eyes.distance,    category: reshape, stage: warp, sub: 21, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeDistance,   params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.eyes.tilt,        category: reshape, stage: warp, sub: 22, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeTilt,       params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.eyes.height,      category: reshape, stage: warp, sub: 23, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeHeight,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.eyes.aegyo,       category: reshape, stage: makeup, sub: 5, engine: mask, tier: free, scope: face, presetable: true,             label: toolAegyo,         params: {amount: {type: int, min: 0, max: 100, default: 30}}}
+  - {id: face.eyes.aegyo,       category: reshape, stage: makeup, sub: 5, engine: mask, tier: free, scope: face, presetable: true,             label: toolAegyo,         params: {amount: {type: int, min: 0, max: 100, default: 0}}}
   - {id: face.nose.size,        category: reshape, stage: warp, sub: 30, engine: warp, tier: free, scope: face, presetable: true,             label: toolNoseSize,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.nose.wing,        category: reshape, stage: warp, sub: 31, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolNoseWing,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.nose.bridge,      category: reshape, stage: warp, sub: 32, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolNoseBridge,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}

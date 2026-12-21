@@ -692,5 +692,8 @@
   "exportProBody": "Save without the PRO tools, or keep them with PRO.",
   "exportProBodyBaked": "The AI result includes PRO effects, so it saves with PRO.",
   "exportWithoutProButton": "Save without PRO",
-  "exportSeeProButton": "See PRO"
+  "exportSeeProButton": "See PRO",
+  "deckFineMode": "Fine",
+  "deckStepDown": "Down 1",
+  "deckStepUp": "Up 1"
 }

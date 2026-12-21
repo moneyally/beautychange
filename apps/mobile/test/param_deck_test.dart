@@ -1,9 +1,11 @@
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/param_icons.dart';
 import 'package:beautychange/features/projects/project.dart';
+import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -125,10 +127,66 @@ void main() {
     expect(c.cropping, isFalse);
   });
 
-  testWidgets('값이 하나뿐인 도구(필터 강도)는 막대만 둔다', (tester) async {
+  testWidgets('값이 하나뿐인 도구(필터 강도)는 아이콘 줄 없이 막대만 (− / + 와 세밀하게는 있음)', (tester) async {
     await open(tester, full: false, category: ToolCategory.filter, tool: 'filter.lut');
-    expect(find.byType(ParamDeck), findsNothing);
     expect(find.byType(Slider), findsOneWidget);
+    expect(find.byKey(const ValueKey('deck.item.amount')), findsNothing, reason: '아이콘 줄 없음');
+    expect(find.byKey(const ValueKey('deck.plus')), findsOneWidget);
+    expect(find.byKey(const ValueKey('deck.fine')), findsOneWidget);
+  });
+
+  testWidgets('− / + 는 1 씩 바꾸고, 끝에서는 눌리지 않는다', (tester) async {
+    var v = 99;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, set) => SliderDeck(
+              items: [DeckItem(id: 'a', label: 'A', icon: Icons.tune, min: 0, max: 100, defaultValue: 0, value: v)],
+              onChanged: (_, x) => set(() => v = x),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('deck.plus')));
+    await tester.pump();
+    expect(v, 100);
+    expect(tester.widget<IconButton>(find.byKey(const ValueKey('deck.plus'))).onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('deck.minus')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('deck.minus')));
+    await tester.pump();
+    expect(v, 98);
+  });
+
+  testWidgets('세밀하게: 막대가 지금 값 ±10 만 보여 줘서 끝까지 끌어도 10 만 바뀐다', (tester) async {
+    var v = 50;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, set) => SliderDeck(
+              items: [DeckItem(id: 'a', label: 'A', icon: Icons.tune, min: 0, max: 100, defaultValue: 0, value: v)],
+              onChanged: (_, x) => set(() => v = x),
+            ),
+          ),
+        ),
+      ),
+    );
+    Slider slider() => tester.widget<Slider>(find.byKey(const ValueKey('deck.slider')));
+    expect((slider().min, slider().max), (0.0, 100.0));
+    await tester.tap(find.byKey(const ValueKey('deck.fine')));
+    await tester.pump();
+    expect((slider().min, slider().max), (40.0, 60.0));
+    expect(slider().divisions, 20, reason: '1 단위로 멈춘다');
+    await tester.drag(find.byKey(const ValueKey('deck.slider')), const Offset(2000, 0));
+    await tester.pumpAndSettle();
+    expect(v, 60);
   });
 
   testWidgets('고르는 값(종류·켜고 끄기)은 아이콘 줄과 따로 그대로 보인다', (tester) async {

@@ -17,6 +17,7 @@ import 'package:beautychange/features/editor/crop_frame.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
+import 'package:beautychange/features/editor/tool_icons.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -51,7 +52,11 @@ class EditorPage extends ConsumerWidget {
     final c = ref.read(provider.notifier);
     // 얼굴형 묶음으로 열었는데 얼굴을 못 찾았으면 한 번 알린다 (도구는 숨고 다른 묶음이 보인다 — 말없이 바뀌지 않게).
     ref.listen(provider.select((st) => st.faces), (before, after) {
-      if (before == null && after != null && category == ToolCategory.reshape && c.liveOnly && !c.hasFace) {
+      if (before == null &&
+          after != null &&
+          category == ToolCategory.reshape &&
+          c.liveOnly &&
+          !c.hasFace) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.editorNoFaceToast)));
       }
     });
@@ -130,7 +135,13 @@ class EditorPage extends ConsumerWidget {
                     ),
                   ),
                 ),
-                child: s.draft != null
+                child: s.draft != null && c.inDeck
+                    // 묶음 화면은 도구를 바꿔도 같은 판 (판 전체가 다시 들어오지 않게).
+                    ? KeyedSubtree(
+                        key: ValueKey('deck.${s.draft!.tool.category.name}'),
+                        child: _DeckPanel(state: s, draft: s.draft!, controller: c),
+                      )
+                    : s.draft != null
                     ? KeyedSubtree(
                         key: ValueKey('panel.${s.draft!.tool.id}'),
                         child: _ToolPanel(draft: s.draft!, controller: c),
@@ -154,7 +165,11 @@ class EditorPage extends ConsumerWidget {
     // iOS 는 보관함 추가 권한이 필요하고, Android 10+ 는 필요 없다(notRequired).
     final permission = await ensurePermission(context, ref, PermissionKind.photosAdd);
     if (!context.mounted) return;
-    final outcome = await c.save(toLibrary: permission.usable, album: l.appName, withoutPro: withoutPro);
+    final outcome = await c.save(
+      toLibrary: permission.usable,
+      album: l.appName,
+      withoutPro: withoutPro,
+    );
     if (!context.mounted) return;
     switch (outcome) {
       case SaveNeedsPro(:final canSaveWithout):
@@ -505,12 +520,20 @@ class _ToolPicker extends StatelessWidget {
 }
 
 class _ToolButton extends StatelessWidget {
-  new({required this.tool, required this.applied, required this.onTap})
-    : super(key: ValueKey('editor.tool.${tool.id}'));
+  new({
+    required this.tool,
+    required this.applied,
+    required this.onTap,
+    this.selected = false,
+    String keyPrefix = 'editor.tool',
+  }) : super(key: ValueKey('$keyPrefix.${tool.id}'));
 
   final ToolDef tool;
   final bool applied;
   final VoidCallback onTap;
+
+  /// 묶음 화면에서 지금 고르고 있는 도구.
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -537,11 +560,15 @@ class _ToolButton extends StatelessWidget {
                     width: BcSize.touchTarget,
                     height: BcSize.touchTarget,
                     decoration: BoxDecoration(
-                      color: p.surface,
+                      color: selected ? p.accent : p.surface,
                       shape: BoxShape.circle,
-                      border: Border.all(color: applied ? p.accent : p.border),
+                      border: Border.all(color: applied || selected ? p.accent : p.border),
                     ),
-                    child: Icon(_icon(tool.category), size: BcSize.toolIcon),
+                    child: Icon(
+                      toolItemIcon(tool.id, fallback: _icon(tool.category)),
+                      size: BcSize.toolIcon,
+                      color: selected ? p.onAccent : null,
+                    ),
                   ),
                   if (pro)
                     Positioned(
@@ -580,6 +607,117 @@ class _ToolButton extends StatelessWidget {
   };
 }
 
+/// 묶음 화면 (피부·얼굴형, 참고 앱 피부 화면 모양): 위 = 고른 도구의 막대, 가운데 = 도구 아이콘 줄,
+/// 아래 = ✕ · 묶음 이름 · ✓. 아이콘을 바꿔도 앞 도구 값은 남고, ✕ 는 묶음에 들어올 때로 되돌린다.
+class _DeckPanel extends StatelessWidget {
+  const new({required this.state, required this.draft, required this.controller});
+
+  final EditorState state;
+  final ToolDraft draft;
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final tools = controller.toolsIn(draft.tool.category);
+    final applied = {
+      for (final op in state.stack.active)
+        if (op.enabled) op.type,
+    };
+    return SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+            child: _ParamArea(draft: draft, controller: controller),
+          ),
+          SizedBox(
+            height: 96,
+            child: ListView.separated(
+              key: const ValueKey('deck.tools'),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+              itemCount: tools.length,
+              separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+              itemBuilder: (context, i) => _ToolButton(
+                keyPrefix: 'deck.tool',
+                tool: tools[i],
+                selected: tools[i].id == draft.tool.id,
+                applied:
+                    applied.contains(tools[i].id) ||
+                    (tools[i].id == draft.tool.id && draft.changed),
+                onTap: () => unawaited(controller.switchTool(tools[i])),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm),
+            child: Row(
+              children: [
+                IconButton(
+                  key: const ValueKey('editor.tool.cancel'),
+                  tooltip: l.commonCancel,
+                  onPressed: controller.cancelTool,
+                  icon: const Icon(Icons.close),
+                ),
+                Expanded(
+                  child: Text(
+                    toolCategoryLabel(l, draft.tool.category),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('editor.tool.done'),
+                  tooltip: l.commonDone,
+                  onPressed: () => unawaited(controller.applyTool()),
+                  icon: const Icon(Icons.check),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 열어 둔 도구의 값 조절 칸 (도구 판·묶음 판 공통).
+class _ParamArea extends StatelessWidget {
+  const new({required this.draft, required this.controller});
+
+  final ToolDraft draft;
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxHeight: 260),
+    child: SingleChildScrollView(
+      child: Column(
+        children: [
+          // 값이 여럿이면 아이콘 줄 + 큰 막대 하나 (카메라 보정 앱처럼), 하나뿐이면 막대 그대로.
+          // 막대 값은 전부 같은 막대 (− / + 1 단위, 세밀하게). 하나뿐이면 아이콘 줄 없이 막대만.
+          if (_sliders(controller.paramsOf(draft.tool)).isNotEmpty) ...[
+            for (final p in controller.paramsOf(draft.tool))
+              if (!_isSlider(p)) _ParamControl(param: p, draft: draft, c: controller),
+            ParamDeck(
+              params: _sliders(controller.paramsOf(draft.tool)),
+              values: draft.params,
+              onChanged: controller.setParam,
+            ),
+          ] else
+            for (final p in controller.paramsOf(draft.tool))
+              _ParamControl(param: p, draft: draft, c: controller),
+        ],
+      ),
+    ),
+  );
+}
+
 /// 열어 둔 도구의 값 조절. 값 종류마다 알맞은 컨트롤을 쓴다.
 bool _isSlider(ParamDef p) => p.type == ParamType.int || p.type == ParamType.angle;
 
@@ -606,27 +744,7 @@ class _ToolPanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 260),
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    // 값이 여럿이면 아이콘 줄 + 큰 막대 하나 (카메라 보정 앱처럼), 하나뿐이면 막대 그대로.
-                    if (_sliders(controller.paramsOf(draft.tool)).length >= 2) ...[
-                      for (final p in controller.paramsOf(draft.tool))
-                        if (!_isSlider(p)) _ParamControl(param: p, draft: draft, c: controller),
-                      ParamDeck(
-                        params: _sliders(controller.paramsOf(draft.tool)),
-                        values: draft.params,
-                        onChanged: controller.setParam,
-                      ),
-                    ] else
-                      for (final p in controller.paramsOf(draft.tool))
-                        _ParamControl(param: p, draft: draft, c: controller),
-                  ],
-                ),
-              ),
-            ),
+            _ParamArea(draft: draft, controller: controller),
             if (controller.cropping)
               Align(
                 child: TextButton.icon(

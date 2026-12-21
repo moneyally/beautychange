@@ -56,8 +56,9 @@ void main() {
     final cancel = find.byKey(const ValueKey('editor.tool.cancel'));
     final done = find.byKey(const ValueKey('editor.tool.done'));
     expect(tester.getCenter(cancel).dx, lessThan(tester.getCenter(done).dx));
-    expect(find.descendant(of: cancel, matching: find.text(en.commonCancel)), findsOneWidget);
-    expect(find.descendant(of: done, matching: find.text(en.commonDone)), findsOneWidget);
+    // 피부 묶음은 ✕ · 묶음 이름 · ✓ (아이콘, 읽어 주는 이름은 취소·완료).
+    expect(tester.widget<IconButton>(cancel).tooltip, en.commonCancel);
+    expect(tester.widget<IconButton>(done).tooltip, en.commonDone);
     await tester.tap(cancel);
     await tester.pumpAndSettle();
     expect(app.container.read(editorControllerProvider(_args)).stack.active, isEmpty);

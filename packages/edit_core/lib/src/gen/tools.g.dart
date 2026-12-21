@@ -52,7 +52,7 @@ const builtInTools = <ToolDef>[
     macro: true,
     release: ReleaseScope.must,
     label: 'toolBeautyAuto',
-    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 50)],
+    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 30)],
   ),
   ToolDef(
     id: 'skin.smooth',
@@ -70,7 +70,7 @@ const builtInTools = <ToolDef>[
     label: 'toolSkinSmooth',
     cameraTier: QualityTier.q1,
     params: [
-      ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 40),
+      ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 30),
       ParamDef(name: 'texture', type: ParamType.int, min: 0, max: 100, defaultValue: 35),
     ],
   ),
@@ -256,7 +256,7 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolFaceSlim',
     cameraTier: QualityTier.q2,
-    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 30)],
+    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 0)],
   ),
   ToolDef(
     id: 'face.shape.small',
@@ -273,7 +273,7 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolFaceSmall',
     cameraTier: QualityTier.q2,
-    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 20)],
+    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 0)],
   ),
   ToolDef(
     id: 'face.chin.length',
@@ -307,7 +307,7 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolJawVline',
     cameraTier: QualityTier.q2,
-    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 25)],
+    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 0)],
   ),
   ToolDef(
     id: 'face.cheekbone',
@@ -372,7 +372,7 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolEyeSize',
     cameraTier: QualityTier.q2,
-    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 20)],
+    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 0)],
   ),
   ToolDef(
     id: 'face.eyes.distance',
@@ -436,7 +436,7 @@ const builtInTools = <ToolDef>[
     macro: false,
     release: ReleaseScope.must,
     label: 'toolAegyo',
-    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 30)],
+    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 0)],
   ),
   ToolDef(
     id: 'face.nose.size',

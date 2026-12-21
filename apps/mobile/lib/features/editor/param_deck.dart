@@ -63,8 +63,58 @@ double _labelLine(BuildContext context) {
   return MediaQuery.textScalerOf(context).scale(size) * (style?.height ?? 1.4);
 }
 
+/// '세밀하게' 를 켰을 때 막대에 보이는 범위 (지금 값 ± 이만큼) — 막대 끝에서 끝이 20 이라 1 단위로 맞추기 쉽다.
+const fineSpan = 10;
+
+/// − / + 를 꾹 누르고 있으면 이 간격으로 1씩.
+const stepRepeat = Duration(milliseconds: 90);
+
 class _SliderDeckState extends State<SliderDeck> {
   String? _selected;
+
+  /// 세밀하게: 막대가 지금 값 ±[fineSpan] 만 보여 준다. 손을 떼면 그 자리를 가운데로 다시 잡는다.
+  bool _fine = false;
+  int? _fineCenter;
+  Timer? _repeat;
+
+  @override
+  void dispose() {
+    _repeat?.cancel();
+    super.dispose();
+  }
+
+  void _step(int delta) {
+    final c = _current;
+    _set((c.value + delta).clamp(c.min, c.max));
+  }
+
+  void _startRepeat(int delta) {
+    _repeat?.cancel();
+    _repeat = Timer.periodic(stepRepeat, (_) => _step(delta));
+  }
+
+  void _stopRepeat() {
+    _repeat?.cancel();
+    _repeat = null;
+    widget.onChangeEnd?.call(_current.id);
+  }
+
+  /// 막대가 보여 줄 범위.
+  (int, int) _range(DeckItem c) {
+    if (!_fine) return (c.min, c.max);
+    final center = (_fineCenter ?? c.value).clamp(c.min, c.max);
+    var lo = center - fineSpan;
+    var hi = center + fineSpan;
+    if (lo < c.min) {
+      hi += c.min - lo;
+      lo = c.min;
+    }
+    if (hi > c.max) {
+      lo -= hi - c.max;
+      hi = c.max;
+    }
+    return (lo.clamp(c.min, c.max), hi.clamp(c.min, c.max));
+  }
 
   DeckItem get _current =>
       widget.items.firstWhere((i) => i.id == _selected, orElse: () => widget.items.first);
@@ -85,7 +135,20 @@ class _SliderDeckState extends State<SliderDeck> {
     final p = BcTheme.of(context);
     final fg = widget.onCamera ? p.onCamera : p.textPrimary;
     final muted = widget.onCamera ? p.onCameraMuted : p.textSecondary;
+    final l = AppLocalizations.of(context);
     final c = _current;
+    final (lo, hi) = _range(c);
+    Widget stepper(int delta, IconData icon, String tip, String key) => GestureDetector(
+      onLongPressStart: (_) => _startRepeat(delta),
+      onLongPressEnd: (_) => _stopRepeat(),
+      child: IconButton(
+        key: ValueKey(key),
+        tooltip: tip,
+        color: fg,
+        onPressed: (delta < 0 ? c.value > c.min : c.value < c.max) ? () => _step(delta) : null,
+        icon: Icon(icon),
+      ),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -98,6 +161,19 @@ class _SliderDeckState extends State<SliderDeck> {
                 style: theme.textTheme.labelLarge?.copyWith(color: fg),
               ),
             ),
+            // 세밀하게: 막대가 지금 값 ±10 만 보여 줘서 1 단위로 맞춘다 (오너 2026-12-21 '10단위 말고 1단위처럼').
+            FilterChip(
+              key: const ValueKey('deck.fine'),
+              label: Text(l.deckFineMode),
+              selected: _fine,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              onSelected: (on) => setState(() {
+                _fine = on;
+                _fineCenter = c.value;
+              }),
+            ),
+            const SizedBox(width: BcSpace.sm),
             Text(
               '${c.value}',
               key: const ValueKey('deck.value'),
@@ -105,88 +181,108 @@ class _SliderDeckState extends State<SliderDeck> {
             ),
           ],
         ),
-        GestureDetector(
-          onDoubleTap: () => _set(c.defaultValue),
-          child: Slider(
-            key: const ValueKey('deck.slider'),
-            value: c.value.clamp(c.min, c.max).toDouble(),
-            min: c.min.toDouble(),
-            max: c.max.toDouble(),
-            semanticFormatterCallback: (x) => '${c.label} ${x.round()}',
-            onChanged: (x) => _set(x.round()),
-            onChangeEnd: (_) => widget.onChangeEnd?.call(c.id),
-          ),
+        Row(
+          children: [
+            stepper(-1, Icons.remove, l.deckStepDown, 'deck.minus'),
+            Expanded(
+              child: GestureDetector(
+                onDoubleTap: () => _set(c.defaultValue),
+                child: Slider(
+                  key: const ValueKey('deck.slider'),
+                  value: c.value.clamp(lo, hi).toDouble(),
+                  min: lo.toDouble(),
+                  max: hi.toDouble(),
+                  // 1 단위로 멈춘다 (범위가 100 이면 칸 100개).
+                  divisions: hi > lo ? hi - lo : null,
+                  semanticFormatterCallback: (x) => '${c.label} ${x.round()}',
+                  onChanged: (x) => _set(x.round()),
+                  onChangeEnd: (_) {
+                    if (_fine) setState(() => _fineCenter = _current.value);
+                    widget.onChangeEnd?.call(c.id);
+                  },
+                ),
+              ),
+            ),
+            stepper(1, Icons.add, l.deckStepUp, 'deck.plus'),
+          ],
         ),
-        SizedBox(
-          // 동그라미 + 이름 한 줄 (기기 글자 크기만큼 늘어난다 — 큰 글씨에서 넘치지 않게).
-          height: BcSize.touchTarget + BcSpace.xxs + _labelLine(context) + BcSpace.xs,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: widget.items.length,
-            separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
-            itemBuilder: (context, i) {
-              final item = widget.items[i];
-              final selected = item.id == c.id;
-              return Semantics(
-                button: true,
-                selected: selected,
-                label: item.label,
-                excludeSemantics: true,
-                child: InkResponse(
-                  key: ValueKey('deck.item.${item.id}'),
-                  onTap: () => setState(() => _selected = item.id),
-                  radius: BcSize.touchTarget / 2,
-                  child: SizedBox(
-                    width: BcSize.touchTarget + BcSpace.md,
-                    child: Column(
-                      children: [
-                        AnimatedContainer(
-                          duration: BcMotion.fast,
-                          width: BcSize.touchTarget,
-                          height: BcSize.touchTarget,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: selected ? p.accentSoft : Colors.transparent,
-                            border: Border.all(color: selected ? p.accent : muted),
+        if (widget.items.length > 1)
+          SizedBox(
+            // 동그라미 + 이름 한 줄 (기기 글자 크기만큼 늘어난다 — 큰 글씨에서 넘치지 않게).
+            height: BcSize.touchTarget + BcSpace.xxs + _labelLine(context) + BcSpace.xs,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: widget.items.length,
+              separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+              itemBuilder: (context, i) {
+                final item = widget.items[i];
+                final selected = item.id == c.id;
+                return Semantics(
+                  button: true,
+                  selected: selected,
+                  label: item.label,
+                  excludeSemantics: true,
+                  child: InkResponse(
+                    key: ValueKey('deck.item.${item.id}'),
+                    onTap: () => setState(() {
+                      _selected = item.id;
+                      _fineCenter = item.value;
+                    }),
+                    radius: BcSize.touchTarget / 2,
+                    child: SizedBox(
+                      width: BcSize.touchTarget + BcSpace.md,
+                      child: Column(
+                        children: [
+                          AnimatedContainer(
+                            duration: BcMotion.fast,
+                            width: BcSize.touchTarget,
+                            height: BcSize.touchTarget,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: selected ? p.accentSoft : Colors.transparent,
+                              border: Border.all(color: selected ? p.accent : muted),
+                            ),
+                            child: Icon(
+                              item.icon,
+                              size: BcSize.toolIcon,
+                              color: selected ? p.onAccentSoft : fg,
+                            ),
                           ),
-                          child: Icon(
-                            item.icon,
-                            size: BcSize.toolIcon,
-                            color: selected ? p.onAccentSoft : fg,
-                          ),
-                        ),
-                        const SizedBox(height: BcSpace.xxs),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (item.changed)
-                              Container(
-                                key: ValueKey('deck.item.${item.id}.changed'),
-                                width: BcSpace.xs,
-                                height: BcSpace.xs,
-                                margin: const EdgeInsets.only(right: BcSpace.xxs),
-                                decoration: BoxDecoration(shape: BoxShape.circle, color: p.accent),
-                              ),
-                            Flexible(
-                              child: Text(
-                                item.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: selected ? fg : muted,
+                          const SizedBox(height: BcSpace.xxs),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (item.changed)
+                                Container(
+                                  key: ValueKey('deck.item.${item.id}.changed'),
+                                  width: BcSpace.xs,
+                                  height: BcSpace.xs,
+                                  margin: const EdgeInsets.only(right: BcSpace.xxs),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: p.accent,
+                                  ),
+                                ),
+                              Flexible(
+                                child: Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: selected ? fg : muted,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
       ],
     );
   }

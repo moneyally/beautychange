@@ -46,14 +46,34 @@ class EditorArgs {
 /// 지금 열어 둔 도구와 아직 적용하지 않은 값.
 @immutable
 class ToolDraft {
-  const new({required this.tool, required this.params, required this.openedAt});
+  const new({
+    required this.tool,
+    required this.params,
+    required this.openedAt,
+    Map<String, Object?>? start,
+    this.applied = false,
+  }) : start = start ?? params;
 
   final ToolDef tool;
   final Map<String, Object?> params;
   final DateTime openedAt;
 
-  ToolDraft withParam(String name, Object? value) =>
-      ToolDraft(tool: tool, params: {...params, name: value}, openedAt: openedAt);
+  /// 열 때의 값 (바꿨는지 보려고).
+  final Map<String, Object?> start;
+
+  /// 이미 적용된 값에서 시작했는가.
+  final bool applied;
+
+  /// 열고 나서 값을 바꿨는가.
+  bool get changed => !mapEquals(params, start);
+
+  ToolDraft withParam(String name, Object? value) => ToolDraft(
+    tool: tool,
+    params: {...params, name: value},
+    openedAt: openedAt,
+    start: start,
+    applied: applied,
+  );
 }
 
 enum EditorStatus { empty, loading, ready, failed }
@@ -74,6 +94,7 @@ class EditorState {
     this.save = SaveStatus.idle,
     this.error,
     this.faces,
+    this.deckBase,
   }) : stack = stack ?? EditStack.empty;
 
   final EditorStatus status;
@@ -92,6 +113,9 @@ class EditorState {
   /// 사진에서 찾은 얼굴 (0~1). null = 아직 찾는 중. 비어 있으면 얼굴형 도구를 숨긴다 (실시간 렌더러).
   final List<FaceGeometry>? faces;
 
+  /// 묶음 화면(피부·얼굴형)에 들어올 때의 편집 기록. ✕ 를 누르면 여기로 돌아간다. null = 묶음 화면 밖.
+  final EditStack? deckBase;
+
   EditorState copyWith({
     EditorStatus? status,
     Project? project,
@@ -104,6 +128,7 @@ class EditorState {
     SaveStatus? save,
     EngineErrorCode? Function()? error,
     List<FaceGeometry>? faces,
+    EditStack? Function()? deckBase,
   }) => EditorState(
     status: status ?? this.status,
     project: project ?? this.project,
@@ -116,6 +141,7 @@ class EditorState {
     save: save ?? this.save,
     error: error != null ? error() : this.error,
     faces: faces ?? this.faces,
+    deckBase: deckBase != null ? deckBase() : this.deckBase,
   );
 }
 
@@ -350,18 +376,25 @@ class EditorController extends Notifier<EditorState> {
 
   void selectCategory(ToolCategory c) => state = state.copyWith(category: c);
 
+  /// 아이콘 줄 + 막대 하나로 여러 도구를 오가는 묶음 (참고 앱 피부 화면, 오너 2026-12-21).
+  static const Set<ToolCategory> deckCategories = {ToolCategory.beauty, ToolCategory.reshape};
+
+  /// 지금 묶음 화면인가.
+  bool get inDeck => state.draft != null && deckCategories.contains(state.draft!.tool.category);
+
   /// 이미 적용한 값이 있으면 그 값에서 시작한다.
   void openTool(ToolDef tool) {
-    final existing = state.stack.active.lastWhere(
-      (op) => op.type == tool.id && op.enabled,
-      orElse: () => EditOp(id: '', type: tool.id, params: tool.defaults, createdAt: DateTime.now()),
-    );
+    final existing = state.stack.active.where((op) => op.type == tool.id && op.enabled).lastOrNull;
+    final params = {...tool.defaults, ...?existing?.params};
+    final deck = deckCategories.contains(tool.category);
     state = state.copyWith(
       draft: () => ToolDraft(
         tool: tool,
-        params: {...tool.defaults, ...existing.params},
+        params: params,
         openedAt: DateTime.now(),
+        applied: existing != null,
       ),
+      deckBase: () => deck ? (state.deckBase ?? state.stack) : null,
     );
     _analytics.toolOpen(tool: tool.id);
     unawaited(_pushPreview());
@@ -382,7 +415,13 @@ class EditorController extends Notifier<EditorState> {
     final d = state.draft;
     if (d == null) return;
     state = state.copyWith(
-      draft: () => ToolDraft(tool: d.tool, params: d.tool.defaults, openedAt: d.openedAt),
+      draft: () => ToolDraft(
+        tool: d.tool,
+        params: d.tool.defaults,
+        openedAt: d.openedAt,
+        start: d.start,
+        applied: d.applied,
+      ),
     );
     unawaited(_pushPreview());
   }
@@ -390,17 +429,28 @@ class EditorController extends Notifier<EditorState> {
   /// 자르기 틀을 고르는 중 (미리보기는 자르기 전 전체 그림 + 틀).
   bool get cropping => state.draft?.tool.stage == RenderStage.crop;
 
+  /// 묶음 화면에서 다른 도구로. 지금 도구를 바꿨으면 그 값은 확정해 두고 넘어간다 (✕ 면 묶음 전체가 되돌아간다).
+  Future<void> switchTool(ToolDef next) async {
+    final d = state.draft;
+    if (d != null && d.tool.id == next.id) return;
+    if (d != null && d.changed) _applyDraft(d);
+    openTool(next);
+    await _persist();
+  }
+
+  /// ✕: 묶음 화면이면 들어올 때로 되돌린다. 아니면 열어 둔 값만 버린다.
   void cancelTool() {
     final d = state.draft;
     if (d == null) return;
     _analytics.toolCancel(tool: d.tool.id);
-    state = state.copyWith(draft: () => null);
+    final base = state.deckBase;
+    final restore = base != null && !identical(base, state.stack);
+    state = state.copyWith(draft: () => null, deckBase: () => null, stack: restore ? base : null);
     unawaited(_pushPreview());
+    if (restore) unawaited(_persist());
   }
 
-  Future<void> applyTool() async {
-    final d = state.draft;
-    if (d == null) return;
+  void _applyDraft(ToolDraft d) {
     final op = EditOp(id: _newId(), type: d.tool.id, params: d.params, createdAt: DateTime.now());
     final amount = d.params['amount'];
     _analytics.toolApply(
@@ -408,21 +458,29 @@ class EditorController extends Notifier<EditorState> {
       amount: amount is int ? amount : 0,
       durationMs: DateTime.now().difference(d.openedAt).inMilliseconds,
     );
-    state = state.copyWith(stack: state.stack.apply(op), draft: () => null);
+    state = state.copyWith(stack: state.stack.apply(op));
+  }
+
+  /// ✓: 열어 둔 값을 확정한다 (묶음 화면이면 묶음 끝). 이미 적용된 값을 안 바꿨으면 기록을 늘리지 않는다.
+  Future<void> applyTool() async {
+    final d = state.draft;
+    if (d == null) return;
+    if (!d.applied || d.changed) _applyDraft(d);
+    state = state.copyWith(draft: () => null, deckBase: () => null);
     await _pushPreview();
     await _persist();
   }
 
   Future<void> undo() async {
     if (!state.stack.canUndo) return;
-    state = state.copyWith(stack: state.stack.undo(), draft: () => null);
+    state = state.copyWith(stack: state.stack.undo(), draft: () => null, deckBase: () => null);
     await _pushPreview();
     await _persist();
   }
 
   Future<void> redo() async {
     if (!state.stack.canRedo) return;
-    state = state.copyWith(stack: state.stack.redo(), draft: () => null);
+    state = state.copyWith(stack: state.stack.redo(), draft: () => null, deckBase: () => null);
     await _pushPreview();
     await _persist();
   }
@@ -450,7 +508,11 @@ class EditorController extends Notifier<EditorState> {
 
   /// [toLibrary] 는 화면이 보관함 저장 권한을 확인한 결과. [album] 은 Android 폴더 이름.
   /// [withoutPro] 면 PRO 도구·필터 단계만 빼고 저장한다 (프로젝트 편집 기록은 그대로 — ADR 0019, 저장이 막히지 않게).
-  Future<SaveOutcome> save({required bool toLibrary, required String album, bool withoutPro = false}) async {
+  Future<SaveOutcome> save({
+    required bool toLibrary,
+    required String album,
+    bool withoutPro = false,
+  }) async {
     if (state.project == null) return const SaveFailed(EngineErrorCode.decode);
     if (state.draft != null) await applyTool();
     // applyTool 이 프로젝트를 새 스택으로 바꿨다. 앞에서 잡아 둔 프로젝트로 저장하면
@@ -514,8 +576,14 @@ class EditorController extends Notifier<EditorState> {
 
   /// PRO 단계만 뺀 계획 (적용한 편집 순서 그대로).
   RenderPlan _planWithoutPro(RenderPlan plan) {
-    final drop = {for (final s in plan.steps) if (_isPro(plan, s)) s.op.id};
-    final keep = [for (final op in state.stack.active) if (!drop.contains(op.id)) op];
+    final drop = {
+      for (final s in plan.steps)
+        if (_isPro(plan, s)) s.op.id,
+    };
+    final keep = [
+      for (final op in state.stack.active)
+        if (!drop.contains(op.id)) op,
+    ];
     return RenderPlan.build(
       EditStack(ops: keep, cursor: keep.length),
       registry: _registry,

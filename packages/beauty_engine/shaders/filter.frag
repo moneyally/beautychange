@@ -79,11 +79,15 @@ vec3 toSrgb(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
 }
 
+// pow 는 밑이 음수면 정의되지 않으니 부호를 따로 (HANDOFF 알려진 버그 11번).
+float cbrtSigned(float x) { return sign(x) * pow(abs(x), 1.0 / 3.0); }
+float cube(float x) { return x * x * x; }
+
 vec3 srgbToOkLch(vec3 c) {
   vec3 lin = toLinear(c);
-  float l = pow(dot(vec3(0.4122214708, 0.5363325363, 0.0514459929), lin), 1.0 / 3.0);
-  float m = pow(dot(vec3(0.2119034982, 0.6806995451, 0.1073969566), lin), 1.0 / 3.0);
-  float s = pow(dot(vec3(0.0883024619, 0.2817188376, 0.6299787005), lin), 1.0 / 3.0);
+  float l = cbrtSigned(dot(vec3(0.4122214708, 0.5363325363, 0.0514459929), lin));
+  float m = cbrtSigned(dot(vec3(0.2119034982, 0.6806995451, 0.1073969566), lin));
+  float s = cbrtSigned(dot(vec3(0.0883024619, 0.2817188376, 0.6299787005), lin));
   float okL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
   float okA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
   float okB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
@@ -95,9 +99,10 @@ vec3 okLchToSrgb(vec3 v) {
   float hr = radians(v.z);
   float a = v.y * cos(hr);
   float b = v.y * sin(hr);
-  float l = pow(v.x + 0.3963377774 * a + 0.2158037573 * b, 3.0);
-  float m = pow(v.x - 0.1055613458 * a - 0.0638541728 * b, 3.0);
-  float s = pow(v.x - 0.0894841775 * a - 1.2914855480 * b, 3.0);
+  // pow(x, 3.0) 은 x < 0 이면 GLSL 에서 정의되지 않는다 → 곱하기로.
+  float l = cube(v.x + 0.3963377774 * a + 0.2158037573 * b);
+  float m = cube(v.x - 0.1055613458 * a - 0.0638541728 * b);
+  float s = cube(v.x - 0.0894841775 * a - 1.2914855480 * b);
   return toSrgb(vec3(
       4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
       -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
@@ -126,7 +131,12 @@ float hueDelta(float from, float to) {
   return mod(to - from + 540.0, 360.0) - 180.0;
 }
 
-// recipe.dart protectSkin: 결과의 밝기는 두고 채도·색상만 원래 피부 쪽으로 당긴다.
+// recipe.dart protectSkin (ADR 0021): 피부 색상·채도 변화에 부드러운 상한, 밝기는 필터 결과 그대로.
+const float SKIN_HUE_CAP = 4.0;
+const float SKIN_CHROMA_CAP = 0.1;
+
+float softCap(float x, float m) { return x / sqrt(1.0 + (x / m) * (x / m)); }
+
 vec3 protectSkin(vec3 inputColor, vec3 outputColor, float amount) {
   vec3 hsv = rgbToHsv(inputColor);
   float hueW = 1.0 - smoothstep(18.0, 28.0, abs(hsv.x - 30.0));
@@ -136,8 +146,12 @@ vec3 protectSkin(vec3 inputColor, vec3 outputColor, float amount) {
   if (w <= 0.0) return outputColor;
   vec3 a = srgbToOkLch(inputColor);
   vec3 b = srgbToOkLch(outputColor);
-  float dh = hueDelta(b.z, a.z);
-  return clamp(okLchToSrgb(vec3(b.x, b.y + (a.y - b.y) * w, b.z + dh * w)), 0.0, 1.0);
+  float dh = hueDelta(a.z, b.z);
+  float dc = b.y - a.y;
+  float h2 = dh + (softCap(dh, SKIN_HUE_CAP) - dh) * w;
+  float cm = SKIN_CHROMA_CAP * max(a.y, 0.02);
+  float c2 = dc + (softCap(dc, cm) - dc) * w;
+  return clamp(okLchToSrgb(vec3(b.x, max(0.0, a.y + c2), a.z + h2)), 0.0, 1.0);
 }
 
 vec3 applyFilter(sampler2D lut, float size, float intensity, float skin, vec3 src, float mask) {

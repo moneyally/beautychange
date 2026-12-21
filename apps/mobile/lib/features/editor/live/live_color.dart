@@ -88,12 +88,23 @@ double skinColorWeight(Rgb c) {
   return hueW * satW * valW;
 }
 
-/// 결과 색의 색상·채도(OkLCh)를 원래 피부 쪽으로 당기고 밝기는 필터 결과를 둔다. [amount] 0~1.
+/// 피부 보호 (ADR 0021): 필터가 피부 색상·채도를 바꾸는 양에 부드러운 상한 (밝기는 필터 결과).
+/// 작은 변화는 그대로(얼굴도 장면 빛을 조금 따라간다), 큰 변화만 색상 4°·채도 10% 근처에서 멈춘다.
+/// tool/lib/src/lut/recipe.dart `protectSkin`·엔진 filter.frag 와 같은 식 (시험이 값으로 대조).
+const skinHueCapDeg = 4.0;
+const skinChromaCapRatio = 0.1;
+
+double _softCap(double x, double m) => x / math.sqrt(1 + (x / m) * (x / m));
+
 Rgb protectSkin(Rgb input, Rgb output, double amount) {
   final w = skinColorWeight(input) * amount;
   if (w <= 0) return output;
   final a = srgbToOkLch(input);
   final b = srgbToOkLch(output);
-  final dh = hueDelta(b.h, a.h);
-  return _clamp(okLchToSrgb((l: b.l, c: b.c + (a.c - b.c) * w, h: b.h + dh * w)));
+  final dh = hueDelta(a.h, b.h);
+  final dc = b.c - a.c;
+  final h2 = dh + (_softCap(dh, skinHueCapDeg) - dh) * w;
+  final cm = skinChromaCapRatio * math.max(a.c, 0.02);
+  final c2 = dc + (_softCap(dc, cm) - dc) * w;
+  return _clamp(okLchToSrgb((l: b.l, c: math.max(0, a.c + c2), h: a.h + h2)));
 }

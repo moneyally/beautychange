@@ -135,12 +135,24 @@ Uint8List applyLutRgba(Uint8List rgba, LutTable lut, double amount) {
     final g = rgba[i + 1] * k;
     final b = rgba[i + 2] * k;
     lut.sampleInto(r, g, b, s);
-    out[i] = ((r + (s[0] - r) * a) * 255).round().clamp(0, 255);
-    out[i + 1] = ((g + (s[1] - g) * a) * 255).round().clamp(0, 255);
-    out[i + 2] = ((b + (s[2] - b) * a) * 255).round().clamp(0, 255);
+    // 8비트로 내릴 때 반올림 대신 '흩뿌려 내림'(디더): 하늘 같은 완만한 그라데이션의 계단을 없앤다.
+    // 픽셀마다 같은 값을 세 채널에 써서 회색이 색 잡음을 얻지 않고, 정수 값(강도 0)은 그대로 남는다.
+    final d = ditherAt(i >> 2);
+    out[i] = ((r + (s[0] - r) * a) * 255 + d).floor().clamp(0, 255);
+    out[i + 1] = ((g + (s[1] - g) * a) * 255 + d).floor().clamp(0, 255);
+    out[i + 2] = ((b + (s[2] - b) * a) * 255 + d).floor().clamp(0, 255);
     out[i + 3] = rgba[i + 3];
   }
   return out;
+}
+
+/// 픽셀 번호마다 늘 같은 0~1 값 (정수 해시) — 같은 사진이면 미리보기·저장이 같은 결과.
+double ditherAt(int i) {
+  var x = (i * 0x9E3779B1) & 0xffffffff;
+  x ^= x >> 15;
+  x = (x * 0x85EBCA6B) & 0xffffffff;
+  x ^= x >> 13;
+  return (x & 0xffff) / 65536;
 }
 
 /// adjust.basic 값 중 실시간 렌더러가 그리는 것. 나머지(하이라이트·그림자·선명도·생동감)는 픽셀별 곡선이라

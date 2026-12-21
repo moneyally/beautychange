@@ -184,11 +184,30 @@ void main() {
       );
     });
 
-    test('피부 보호는 어두운 피부도 원래 색상으로 되돌린다', () {
+    test('피부 보호는 어두운 피부도 색상이 크게 돌지 않게 막는다', () {
       const dark = (r: 41 / 255, g: 36 / 255, b: 32 / 255);
       const teal = (r: 36 / 255, g: 40 / 255, b: 42 / 255);
       final out = protectSkin(dark, teal, 1);
-      expect(hueDelta(rgbToHsv(dark).h, rgbToHsv(out).h).abs(), lessThan(5));
+      expect(
+        hueDelta(srgbToOkLch(dark).h, srgbToOkLch(out).h).abs(),
+        lessThan(skinHueCapDeg + 0.01),
+      );
+    });
+
+    test('피부 보호는 작은 변화는 거의 그대로 두고(얼굴도 따라감) 큰 변화만 상한에서 멈춘다', () {
+      const skin = (r: 0.86, g: 0.68, b: 0.58);
+      final a = srgbToOkLch(skin);
+      // 색상을 1° 만 돌린 결과 → 거의 그대로 따라간다.
+      final small = protectSkin(skin, okLchToSrgb((l: a.l, c: a.c, h: a.h + 1)), 1);
+      expect(hueDelta(a.h, srgbToOkLch(small).h), closeTo(1, 0.15));
+      // 30° 돌린 결과 → 상한(4°) 근처에서 멈춘다. 예전 식이면 0° (원래 색으로 되돌림).
+      final big = protectSkin(skin, okLchToSrgb((l: a.l, c: a.c, h: a.h + 30)), 1);
+      final dh = hueDelta(a.h, srgbToOkLch(big).h);
+      expect(dh, greaterThan(3));
+      expect(dh, lessThan(skinHueCapDeg + 0.01));
+      // 밝기는 필터 결과 그대로.
+      final brighter = okLchToSrgb((l: a.l + 0.05, c: a.c, h: a.h));
+      expect(srgbToOkLch(protectSkin(skin, brighter, 1)).l, closeTo(a.l + 0.05, 0.005));
     });
   });
 

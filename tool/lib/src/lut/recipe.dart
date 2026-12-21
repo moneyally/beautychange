@@ -241,9 +241,18 @@ class RecipeOp {
   final Rgb Function(Rgb) apply;
 }
 
-/// 피부 보호: 결과의 색상·채도(OkLCh)를 원래 피부 쪽으로 당기고 밝기는 필터 결과를 둔다.
-/// 엔진 셰이더(skin_protect.glsl)와 같은 식이다. 엔진은 피부 마스크 값 × [amount] 로 부른다.
+/// 피부 보호 (ADR 0021): 필터가 피부의 색상·채도를 바꾸는 양에 '부드러운 상한'을 둔다. 밝기는 필터 결과 그대로.
+/// 작은 변화는 거의 그대로 두고(얼굴도 장면 빛을 조금 따라간다), 큰 변화만 색상 [skinHueCapDeg]°·채도
+/// [skinChromaCapRatio] 비율 근처에서 멈춘다. 예전 '원래 색으로 되돌리기'는 장면만 바뀌고 얼굴만 원래 색이라
+/// 오려 붙인 것처럼 보였다 (조사 docs/research/natural_filter_apply_2026-12-21.md 2.2·4.1).
+/// 엔진 셰이더(filter.frag)·앱(live_color.dart)과 같은 식이다. 엔진은 피부 마스크 값 × amount 로 부른다.
 /// 마스크가 없을 때(몸, 손)를 위해 색 범위 가중치도 함께 곱한다.
+const skinHueCapDeg = 4.0;
+const skinChromaCapRatio = 0.1;
+
+/// x 가 작으면 거의 x, 크면 m 에 가까워지는 부드러운 상한.
+double softCap(double x, double m) => x / math.sqrt(1 + (x / m) * (x / m));
+
 Rgb protectSkin(Rgb input, Rgb output, double amount) {
   final hsv = rgbToHsv(input);
   final hueW = 1 - smoothstep(18, 28, (hsv.h - 30).abs());
@@ -253,8 +262,12 @@ Rgb protectSkin(Rgb input, Rgb output, double amount) {
   if (w <= 0) return output;
   final a = srgbToOkLch(input);
   final b = srgbToOkLch(output);
-  final dh = hueDelta(b.h, a.h);
-  return clampRgb(okLchToSrgb((l: b.l, c: b.c + (a.c - b.c) * w, h: b.h + dh * w)));
+  final dh = hueDelta(a.h, b.h);
+  final dc = b.c - a.c;
+  final h2 = dh + (softCap(dh, skinHueCapDeg) - dh) * w;
+  final cm = skinChromaCapRatio * math.max(a.c, 0.02);
+  final c2 = dc + (softCap(dc, cm) - dc) * w;
+  return clampRgb(okLchToSrgb((l: b.l, c: math.max(0, a.c + c2), h: a.h + h2)));
 }
 
 /// 하이라이트·검정 보호 (조사 docs/research/natural_filter_apply_2026-12-21.md 4.4).

@@ -6,6 +6,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/ai_history_page.dart';
 import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
@@ -48,6 +49,7 @@ abstract final class Routes {
   static const aiJob = '/ai/job';
   static const aiResult = '/ai/result';
   static const aiHistory = '/ai/history';
+  static const aiErase = '/ai/erase';
 
   static String cameraWith({String? filterId}) => filterId == null
       ? camera
@@ -72,6 +74,10 @@ abstract final class Routes {
 
   static String aiTemplateWith(String id) =>
       Uri(path: aiTemplate, queryParameters: {'id': id}).toString();
+
+  /// 지우기 붓 화면. [photo] = 기기 안 사진 경로.
+  static String aiEraseWith(String photo) =>
+      Uri(path: aiErase, queryParameters: {'photo': photo}).toString();
 
   static String aiJobWith(String jobId) =>
       Uri(path: aiJob, queryParameters: {'id': jobId}).toString();
@@ -200,6 +206,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.aiResult,
         builder: (_, state) =>
             PageWidth(child: AiResultPage(jobId: state.uri.queryParameters['job'] ?? '')),
+      ),
+      GoRoute(
+        path: Routes.aiErase,
+        builder: (_, state) =>
+            PageWidth(child: AiErasePage(photoPath: state.uri.queryParameters['photo'] ?? '')),
       ),
       GoRoute(
         path: Routes.aiHistory,

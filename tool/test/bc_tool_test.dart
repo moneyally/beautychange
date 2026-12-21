@@ -400,6 +400,53 @@ $base  - id: edit
       expect(st['minor_hidden'], isTrue);
     });
 
+    test('지우기(mask): 앱·서버 목록에 mask 가 실리고, 사진 칸 둘·더 적기와 같이 쓰면 막는다', () {
+      final sp = parse('''
+$base  - id: erase
+    category: profile
+    label: aiTplErase
+    desc: aiTplEraseDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: match
+    listed: false
+    mask: true
+    scene: {subject: the same photo as image 1 with the masked area removed}
+''');
+      expect(sp.templates.single.mask, isTrue);
+      final server = jsonDecode(serverJson(sp)) as Map<String, Object?>;
+      expect(((server['templates']! as Map)['erase'] as Map)['mask'], isTrue);
+      expect(
+        () => parse('''
+$base  - id: erase
+    category: profile
+    label: aiTplErase
+    desc: aiTplEraseDesc
+    inputs: [{slot: me, label: aiTplSlotMe}, {slot: friend, label: aiTplSlotFriend, other_person: true}]
+    credits: 1
+    size: match
+    mask: true
+    scene: {subject: image 1 and image 2}
+'''),
+        throwsA(isA<StateError>().having((e) => e.message, 'm', contains('사진 칸이 하나'))),
+      );
+      expect(
+        () => parse('''
+$base  - id: erase
+    category: profile
+    label: aiTplErase
+    desc: aiTplEraseDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: match
+    custom_prompt: true
+    mask: true
+    scene: {subject: the same photo as image 1}
+'''),
+        throwsA(isA<StateError>().having((e) => e.message, 'm', contains('더 적는 말'))),
+      );
+    });
+
     test('말 필수인데 더 적기 칸이 없으면 막는다', () {
       expect(
         () => parse('''

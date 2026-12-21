@@ -14,9 +14,11 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_ai_api.dart';
@@ -95,6 +97,7 @@ final List<SweepScreen> screens = [
   (name: 'AI 실패', location: Routes.aiJobWith('j-fail'), onboarding: false, live: false),
   (name: 'AI 결과', location: Routes.aiResultWith('j-done'), onboarding: false, live: false),
   (name: 'AI 보관함', location: Routes.aiHistory, onboarding: false, live: false),
+  (name: 'AI 지우기', location: Routes.aiEraseWith('/fake/p.jpg'), onboarding: false, live: false),
   (name: '홈 (엔진 없음)', location: Routes.home, onboarding: false, live: true),
   (name: '편집 (엔진 없음)', location: Routes.editorWith(project: 'p1'), onboarding: false, live: true),
   (
@@ -155,6 +158,12 @@ class _Run {
         themeMode: ko ? AppThemeMode.dark : AppThemeMode.system,
       ),
       tempFiles: FakeTempFiles(12 * 1024 * 1024),
+      // 지우기 화면이 띄울 사진 (세로 사진 — 붓 칸이 화면 높이에 맞춰지는지).
+      extraOverrides: [
+        aiErasePhotoLoaderProvider.overrideWithValue(
+          (_) async => img.encodePng(img.Image(width: 30, height: 40)),
+        ),
+      ],
       projects: [_project()],
       aiApi: ai,
       gallery: FakePhotoGallery(count: 12),

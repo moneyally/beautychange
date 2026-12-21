@@ -70,6 +70,7 @@ class AiJobRequest {
     this.variants = 1,
     this.prompt,
     this.consentOther = false,
+    this.mask,
   });
 
   final String template;
@@ -79,6 +80,9 @@ class AiJobRequest {
   final int variants;
   final String? prompt;
   final bool consentOther;
+
+  /// 붓으로 칠한 곳 (지우기 템플릿만). PNG, 첫 사진과 같은 크기, 알파 0 = 고칠 곳.
+  final Uint8List? mask;
 
   /// 버튼을 두 번 눌러도 한 번만 만들고 한 번만 결제되게 (서버 client_key).
   final String clientKey;
@@ -190,6 +194,17 @@ class HttpAiApi implements AiApi {
           ),
         )
         ..add(req.images[i])
+        ..add(utf8.encode('\r\n'));
+    }
+    if (req.mask case final m?) {
+      b
+        ..add(
+          utf8.encode(
+            '--$boundary\r\nContent-Disposition: form-data; name="mask"; filename="mask.png"\r\n'
+            'Content-Type: image/png\r\n\r\n',
+          ),
+        )
+        ..add(m)
         ..add(utf8.encode('\r\n'));
     }
     b.add(utf8.encode('--$boundary--\r\n'));

@@ -76,7 +76,7 @@ pub async fn me(
     Ok(Json(json!({ "user_id": user, "credits": balance })))
 }
 
-/// multipart: template, variants, prompt?, consent_other?, client_key?, image (1~2개, 순서대로)
+/// multipart: template, variants, prompt?, consent_other?, client_key?, image (1~2개, 순서대로), mask? (지우기)
 pub async fn create_job(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,
@@ -90,6 +90,7 @@ pub async fn create_job(
         consent_other: false,
         client_key: None,
         images: Vec::new(),
+        mask: None,
     };
     while let Some(field) = form
         .next_field()
@@ -104,6 +105,13 @@ pub async fn create_job(
                 }
                 let bytes = field.bytes().await.map_err(|_| ApiError::TooLarge)?;
                 req.images.push(bytes.to_vec());
+            }
+            "mask" => {
+                if req.mask.is_some() {
+                    return Err(ApiError::BadRequest("bad_mask"));
+                }
+                let bytes = field.bytes().await.map_err(|_| ApiError::TooLarge)?;
+                req.mask = Some(bytes.to_vec());
             }
             "template" | "variants" | "prompt" | "consent_other" | "client_key" => {
                 let text = field

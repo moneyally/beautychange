@@ -822,5 +822,14 @@
   "reportsStatusOpen": "Being reviewed",
   "reportsStatusReviewed": "Reviewed",
   "reportsStatusActioned": "Action taken",
-  "reportsDate": "{date}"
+  "reportsDate": "{date}",
+  "aiTplErase": "Erase",
+  "aiTplEraseDesc": "Cleanly removes what you paint over",
+  "aiEraseTitle": "Paint what to erase",
+  "aiEraseHint": "Paint over what you want to remove. The area around it may change a little too.",
+  "aiEraseBrush": "Brush size",
+  "aiEraseUndo": "Undo",
+  "aiEraseClearAll": "Clear all painting",
+  "aiEraseSendButton": "Erase",
+  "aiErrorMask": "Couldn't read the painted area. Please paint it again."
 }

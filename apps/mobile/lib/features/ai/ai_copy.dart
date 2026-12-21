@@ -11,5 +11,6 @@ String aiProblemText(AppLocalizations l, AiProblem p) => switch (p) {
   AiProblem.photo => l.aiErrorPhoto,
   AiProblem.consent => l.aiConsentOther,
   AiProblem.prompt => l.aiErrorPrompt,
+  AiProblem.mask => l.aiErrorMask,
   AiProblem.other => l.aiErrorUnavailable,
 };

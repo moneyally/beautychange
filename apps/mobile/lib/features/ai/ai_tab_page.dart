@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
@@ -56,6 +57,13 @@ class _AiTabPageState extends ConsumerState<AiTabPage> {
       _photo = paths.first;
       _clientKey = newClientKey();
     });
+  }
+
+  /// 지우기: 사진 하나 고르고 붓 화면으로.
+  Future<void> _erase() async {
+    final paths = await pickPhotos(context, ref);
+    if (!mounted || paths.isEmpty) return;
+    unawaited(context.push(Routes.aiEraseWith(paths.first)));
   }
 
   void _useExample(String text) {
@@ -113,6 +121,7 @@ class _AiTabPageState extends ConsumerState<AiTabPage> {
     final theme = Theme.of(context);
     final freeEdit = ref.watch(aiFreeEditProvider);
     final templates = ref.watch(aiTemplatesProvider);
+    final erase = ref.watch(aiEraseProvider);
     final examples = [
       l.aiTabExampleSky,
       l.aiTabExampleBackground,
@@ -155,6 +164,22 @@ class _AiTabPageState extends ConsumerState<AiTabPage> {
                             onPressed: () => _useExample(e),
                           ),
                       ],
+                    ),
+                  ],
+                  if (erase != null) ...[
+                    const SizedBox(height: BcSpace.lg),
+                    Material(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(BcRadius.md),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        key: const ValueKey('ai.tab.erase'),
+                        leading: Icon(Icons.brush_outlined, color: p.accent),
+                        title: Text(aiTemplateLabel(l, erase.id)),
+                        subtitle: Text(aiTemplateDesc(l, erase.id)),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => unawaited(_erase()),
+                      ),
                     ),
                   ],
                   if (templates.isNotEmpty) ...[

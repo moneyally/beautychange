@@ -23,6 +23,7 @@ import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -127,6 +128,7 @@ class TestApp {
     FakeSharer? sharer,
     this.aiApi,
     this.tempFiles,
+    this.extraOverrides = const [],
     this.extraPrefs = const {},
     this.faceLocator = const NoFaceLocator(),
     FakeDeviceInfo? device,
@@ -172,6 +174,9 @@ class TestApp {
   /// 넣으면 나 탭 '임시 파일 지우기'가 이것을 쓴다 (기본 = 폴더 없음 → 지울 것 없음).
   final TempFiles? tempFiles;
 
+  /// 화면 하나만 쓰는 대체 주입 (지우기 사진 읽기 등).
+  final List<Override> extraOverrides;
+
   /// 얼굴 찾기 (기본 = 얼굴 없음 → 얼굴형 도구 숨음). 얼굴형 시험은 가짜 얼굴을 넣는다.
   final FaceLocator faceLocator;
 
@@ -215,6 +220,7 @@ class TestApp {
         appDirsProvider.overrideWith((ref) async => FakeAppDirs()),
         analyticsSinkProvider.overrideWithValue(analytics),
         tempFilesProvider.overrideWithValue(tempFiles ?? TempFiles(() async => const [])),
+        ...extraOverrides,
         faceLocatorProvider.overrideWithValue(faceLocator),
         deviceInfoSourceProvider.overrideWithValue(device),
       ],

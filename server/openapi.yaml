@@ -78,6 +78,7 @@ paths:
                 consent_other: { type: string, enum: ["true"], description: 다른 사람 사진 칸이 있으면 필수 }
                 client_key: { type: string, maxLength: 64, description: 같은 값이면 같은 작업 (두 번 결제 안 됨) }
                 image: { type: array, items: { type: string, format: binary }, description: 사진 칸 순서대로 png·jpeg·webp }
+                mask: { type: string, format: binary, description: "붓으로 칠한 곳 (mask 템플릿 = 지우기만, 꼭 있어야 함). PNG·첫 사진과 같은 가로세로·투명도 있음·4MB 미만, 완전 투명(알파 0)이 고칠 곳. 없으면 400 mask_required, 다른 템플릿이면 mask_not_allowed, 규칙에 안 맞으면 bad_mask" }
       responses:
         "202":
           description: 받음

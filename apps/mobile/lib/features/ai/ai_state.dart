@@ -49,6 +49,11 @@ final aiFreeEditProvider = Provider<AiTemplateDef?>(
       ref.watch(aiUsableTemplatesProvider).where((t) => !t.listed && t.promptRequired).firstOrNull,
 );
 
+/// 지우기 (붓으로 칠한 곳만). 만 14세 미만·서버 없음이면 null → AI 탭에 단추가 없다.
+final aiEraseProvider = Provider<AiTemplateDef?>(
+  (ref) => ref.watch(aiUsableTemplatesProvider).where((t) => t.mask).firstOrNull,
+);
+
 /// 남은 크레딧. 기기 토큰이 없으면 먼저 만든다.
 final FutureProvider<int> aiCreditsProvider = FutureProvider.autoDispose<int>((ref) async {
   final api = ref.watch(aiApiProvider);
@@ -66,12 +71,16 @@ Future<AiJob> startAiJob(
   required String? prompt,
   required bool consentOther,
   required String clientKey,
+
+  /// 이미 줄여 둔 PNG (붓 화면처럼 사진 크기를 미리 알아야 할 때). 있으면 사진 경로는 안 읽는다.
+  List<Uint8List>? prepared,
+  Uint8List? mask,
 }) async {
   final api = ref.read(aiApiProvider);
   if (api == null) throw const AiApiException('ai_unavailable');
   await api.ensureDevice(birthYear: ref.read(appSettingsProvider).birthYear);
-  final images = <Uint8List>[];
-  for (final p in photoPaths) {
+  final images = <Uint8List>[...?prepared];
+  for (final p in prepared == null ? photoPaths : const <String>[]) {
     try {
       images.add(await prepareForUpload(await File(p).readAsBytes()));
     } on Object {
@@ -86,6 +95,7 @@ Future<AiJob> startAiJob(
       prompt: template.customPrompt ? prompt : null,
       consentOther: consentOther,
       clientKey: clientKey,
+      mask: mask,
     ),
   );
   await ref.read(aiHistoryProvider.notifier).started(job.id, template.id);
@@ -105,7 +115,18 @@ Future<AiHistoryEntry?> collectAiJob(AiApi api, AiHistory history, AiJob job) as
 }
 
 /// 서버 오류 코드 → 화면 문구 고르기용 종류.
-enum AiProblem { network, credits, guardian, minor, unavailable, photo, consent, prompt, other }
+enum AiProblem {
+  network,
+  credits,
+  guardian,
+  minor,
+  unavailable,
+  photo,
+  consent,
+  prompt,
+  mask,
+  other,
+}
 
 AiProblem aiProblemOf(Object e) => switch (e) {
   AiApiException(code: 'network') => AiProblem.network,
@@ -119,5 +140,6 @@ AiProblem aiProblemOf(Object e) => switch (e) {
     AiProblem.photo,
   AiApiException(code: 'consent_required') => AiProblem.consent,
   AiApiException(code: 'prompt_required') => AiProblem.prompt,
+  AiApiException(code: 'mask_required' || 'bad_mask' || 'mask_not_allowed') => AiProblem.mask,
   _ => AiProblem.other,
 };

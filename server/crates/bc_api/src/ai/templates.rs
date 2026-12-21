@@ -24,6 +24,9 @@ pub struct Template {
     #[serde(default)]
     pub prompt_required: bool,
     pub minor_hidden: bool,
+    /// 붓으로 칠한 마스크가 꼭 있어야 한다 (지우기). 사진 칸은 하나.
+    #[serde(default)]
+    pub mask: bool,
     pub prompt: String,
 }
 
@@ -94,4 +97,43 @@ pub fn png_size(b: &[u8]) -> Option<(u32, u32)> {
     let w = u32::from_be_bytes(b[16..20].try_into().ok()?);
     let h = u32::from_be_bytes(b[20..24].try_into().ok()?);
     Some((w, h))
+}
+
+/// 마스크 한 장의 가장 큰 크기. openai-python images.edit 의 mask 설명: "less than 4MB".
+pub const MASK_MAX_BYTES: usize = 4 * 1024 * 1024;
+
+/// 마스크 검사: PNG · 첫 사진과 같은 가로·세로 · 투명도(알파 또는 tRNS)가 있음 · 4MB 미만.
+/// 완전 투명(알파 0)인 곳이 고칠 곳이다 (openai-python images.edit mask 설명).
+pub fn mask_ok(mask: &[u8], first: Option<(u32, u32)>) -> bool {
+    let (Some(size), Some(want)) = (png_size(mask), first) else {
+        return false;
+    };
+    mask.len() < MASK_MAX_BYTES && size == want && png_has_alpha(mask)
+}
+
+/// IHDR 색 종류가 알파를 가진 것(4 회색+알파, 6 RGBA)이거나 IDAT 앞에 tRNS 조각이 있으면 true.
+pub fn png_has_alpha(b: &[u8]) -> bool {
+    if png_size(b).is_none() || b.len() < 26 {
+        return false;
+    }
+    if matches!(b[25], 4 | 6) {
+        return true;
+    }
+    // 조각: 길이(4) 종류(4) 내용(길이) CRC(4). IHDR 뒤부터 IDAT 전까지 tRNS 를 찾는다.
+    let mut i = 8;
+    while i + 8 <= b.len() {
+        let len = u32::from_be_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) as usize;
+        let kind = &b[i + 4..i + 8];
+        if kind == b"tRNS" {
+            return true;
+        }
+        if kind == b"IDAT" || kind == b"IEND" {
+            return false;
+        }
+        i = match i.checked_add(12 + len) {
+            Some(n) => n,
+            None => return false,
+        };
+    }
+    false
 }

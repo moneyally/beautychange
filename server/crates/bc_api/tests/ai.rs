@@ -828,6 +828,7 @@ async fn openai_클라이언트는_사진을_image_배열로_보내고_결과를
             quality: "medium".into(),
             n: 2,
             images: vec![(PNG.to_vec(), "image/png"), (JPG.to_vec(), "image/jpeg")],
+            mask: Some(b"mask-bytes".to_vec()),
         })
         .await
         .unwrap();
@@ -841,10 +842,124 @@ async fn openai_클라이언트는_사진을_image_배열로_보내고_결과를
             .any(|(n, v)| n == "model" && v == b"gpt-image-2.5-sunburst")
     );
     assert!(seen.iter().any(|(n, v)| n == "n" && v == b"2"));
+    assert!(
+        seen.iter().any(|(n, v)| n == "mask" && v == b"mask-bytes"),
+        "칠한 곳은 mask 칸으로 간다"
+    );
 }
 
 #[test]
 fn 더_적은_말의_보이지_않는_제어_문자는_공백으로_바꾼다() {
     assert_eq!(templates::clean("a\u{0}b\u{7}c\u{1b}[31m"), "a b c [31m");
     assert_eq!(templates::clean("  줄\n\n바꿈\t끝  "), "줄 바꿈 끝");
+}
+
+/// 칸 이름이 mask 인 파일 하나를 더 붙인 만들기 요청.
+async fn create_masked(
+    env: &Env,
+    token: &str,
+    template: &str,
+    image: &[u8],
+    mask: &[u8],
+) -> (u16, Value) {
+    let (ct, mut body) = multipart(&[("template", template)], &[image]);
+    let boundary = ct.rsplit('=').next().unwrap().to_string();
+    let end = format!("--{boundary}--\r\n");
+    body.truncate(body.len() - end.len());
+    body.extend(
+        format!("--{boundary}\r\nContent-Disposition: form-data; name=\"mask\"; filename=\"mask.png\"\r\nContent-Type: image/png\r\n\r\n")
+            .as_bytes(),
+    );
+    body.extend(mask);
+    body.extend(format!("\r\n{end}").as_bytes());
+    let (s, b) = call(
+        &env.app,
+        Request::post("/v1/ai/jobs")
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", ct)
+            .body(Body::from(body))
+            .unwrap(),
+    )
+    .await;
+    (s, serde_json::from_slice(&b).unwrap_or(Value::Null))
+}
+
+/// 색 종류를 고른 PNG 머리 (2 = RGB 알파 없음, 6 = RGBA).
+fn png_kind(w: u32, h: u32, color: u8) -> Vec<u8> {
+    let mut b = png_of(w, h);
+    b[25] = color;
+    b
+}
+
+#[tokio::test]
+async fn 지우기는_칠한_곳을_첫_사진과_같이_보내고_사진_비율대로_만든다() {
+    let env = env(0).await;
+    let t = device(&env, Some(1998)).await;
+    grant(&env, &t, 2).await;
+    let photo = png_of(1200, 900);
+    let mask = png_of(1200, 900);
+    let (s, v) = create_masked(&env, &t, "erase", &photo, &mask).await;
+    assert_eq!(s, 202, "{v}");
+    assert!(env.svc.work_once().await.unwrap());
+    let req = env.editor.calls.lock().unwrap()[0].clone();
+    assert_eq!(req.mask.as_deref(), Some(mask.as_slice()));
+    assert_eq!(req.images.len(), 1);
+    assert_eq!(req.size, "1456x1088");
+    assert!(req.prompt.contains("masked area"));
+}
+
+#[tokio::test]
+async fn 지우기_마스크가_없거나_맞지_않으면_거절하고_크레딧을_쓰지_않는다() {
+    let env = env(0).await;
+    let t = device(&env, Some(1998)).await;
+    grant(&env, &t, 5).await;
+    let photo = png_of(1200, 900);
+    let (s, v) = create(&env, &t, &[("template", "erase")], &[&photo]).await;
+    assert_eq!(
+        (s, v["error"]["code"].as_str()),
+        (400, Some("mask_required"))
+    );
+    let (s, v) = create_masked(&env, &t, "studio_profile", &photo, &png_of(1200, 900)).await;
+    assert_eq!(
+        (s, v["error"]["code"].as_str()),
+        (400, Some("mask_not_allowed"))
+    );
+    for bad in [
+        png_of(1199, 900),
+        png_kind(1200, 900, 2),
+        b"not a png".to_vec(),
+        {
+            let mut big = png_of(1200, 900);
+            big.resize(templates::MASK_MAX_BYTES, 0);
+            big
+        },
+    ] {
+        let (s, v) = create_masked(&env, &t, "erase", &photo, &bad).await;
+        assert_eq!(
+            (s, v["error"]["code"].as_str()),
+            (400, Some("bad_mask")),
+            "{} 바이트",
+            bad.len()
+        );
+    }
+    assert_eq!(credits(&env, &t).await, 5, "거절은 크레딧을 쓰지 않는다");
+}
+
+#[test]
+fn png_투명도는_색_종류나_trns_조각으로_안다() {
+    assert!(templates::png_has_alpha(&png_kind(4, 4, 6)));
+    assert!(templates::png_has_alpha(&png_kind(4, 4, 4)));
+    let rgb = png_kind(4, 4, 2);
+    assert!(!templates::png_has_alpha(&rgb));
+    // IHDR(13) CRC 뒤에 tRNS 조각을 붙인다.
+    let mut with_trns = rgb.clone();
+    with_trns.extend_from_slice(&[0, 0, 0, 0]); // IHDR CRC
+    with_trns.extend_from_slice(&[0, 0, 0, 6]);
+    with_trns.extend_from_slice(b"tRNS");
+    with_trns.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert!(templates::png_has_alpha(&with_trns));
+    let mut idat_first = rgb;
+    idat_first.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0]);
+    idat_first.extend_from_slice(b"IDAT");
+    assert!(!templates::png_has_alpha(&idat_first));
 }

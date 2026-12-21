@@ -44,6 +44,7 @@ class AiTemplateDef {
     required this.minorHidden,
     this.promptRequired = false,
     this.listed = true,
+    this.mask = false,
     this.cover,
   });
 
@@ -68,6 +69,9 @@ class AiTemplateDef {
 
   /// 옷을 바꾸는 템플릿 → 만 14세 미만에게 숨김.
   final bool minorHidden;
+
+  /// 붓으로 칠한 곳만 고친다 (지우기). 마스크가 꼭 있어야 하고 사진 칸은 하나.
+  final bool mask;
 
   /// 표지(예시) 사진의 앱 에셋 경로. 없으면 null.
   final String? cover;

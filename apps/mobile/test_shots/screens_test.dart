@@ -6,11 +6,13 @@ import 'dart:io';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/fake_ai_api.dart';
@@ -43,11 +45,13 @@ final _shots = <(String, String, bool)>[
   ('09_ai_job', Routes.aiJobWith('j-run'), false),
   ('10_ai_history', Routes.aiHistory, false),
   ('11_onboarding', Routes.onboarding, true),
+  ('12_ai_erase', Routes.aiEraseWith('/fake/sample.jpg'), false),
 ];
 
 void main() {
   setUpAll(() async {
-    final cache = '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter'}/bin/cache/artifacts/material_fonts';
+    final cache =
+        '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter'}/bin/cache/artifacts/material_fonts';
     await _load('MaterialIcons', ['$cache/MaterialIcons-Regular.otf']);
     // 앱에 넣은 글꼴 그대로 (assets/fonts, design_tokens.json font).
     await _load('Pretendard', [
@@ -80,6 +84,14 @@ void main() {
         aiApi: FakeAiApi(),
         gallery: FakePhotoGallery(count: 12),
         extraPrefs: {'ai.consent.v1': true},
+        // 지우기 화면엔 견본 사진(가상 인물)을 띄운다.
+        extraOverrides: [
+          aiErasePhotoLoaderProvider.overrideWithValue(
+            (_) async => img.encodePng(
+              img.decodeWebP(File('assets/brand/filter_sample.webp').readAsBytesSync())!,
+            ),
+          ),
+        ],
       );
       await app.pump(tester);
       // 템플릿 탭은 아래까지 길게 찍는다 (묶음 줄 전부 보이게).
@@ -111,8 +123,23 @@ void main() {
           await precacheImage(image, e).timeout(const Duration(seconds: 10));
         }
       });
+      if (name == '12_ai_erase') {
+        // 한 번 칠한 모습까지.
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+        await tester.pump();
+        await tester.dragFrom(
+          tester.getCenter(find.byKey(const ValueKey('ai.erase.canvas'))) - const Offset(60, 0),
+          const Offset(120, 30),
+        );
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
       await tester.pump();
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile(_shotSize.isEmpty ? 'out/$name.png' : 'out/${name}_$_shotSize.png'));
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(_shotSize.isEmpty ? 'out/$name.png' : 'out/${name}_$_shotSize.png'),
+      );
     });
   }
 }

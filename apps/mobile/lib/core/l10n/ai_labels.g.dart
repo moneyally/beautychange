@@ -46,6 +46,7 @@ String aiTemplateLabel(AppLocalizations l, String id) => switch (id) {
   'kpop_stage' => l.aiTplKpopStage,
   'santa_red' => l.aiTplSantaRed,
   'free_edit' => l.aiTplFreeEdit,
+  'erase' => l.aiTplErase,
   _ => id,
 };
 
@@ -91,6 +92,7 @@ String aiTemplateDesc(AppLocalizations l, String id) => switch (id) {
   'kpop_stage' => l.aiTplKpopStageDesc,
   'santa_red' => l.aiTplSantaRedDesc,
   'free_edit' => l.aiTplFreeEditDesc,
+  'erase' => l.aiTplEraseDesc,
   _ => '',
 };
 

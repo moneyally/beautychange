@@ -120,6 +120,39 @@ void main() {
     expect(second, greaterThan(first), reason: '사진 칸 순서를 지킨다');
   });
 
+  test('지우기는 사진 뒤에 mask 칸(PNG)을 붙이고, 없으면 mask 칸이 없다', () async {
+    tokens.token = 'tok-1';
+    server
+      ..status = 202
+      ..reply = _job();
+    await api.create(
+      AiJobRequest(
+        template: 'erase',
+        images: [
+          Uint8List.fromList([1, 2, 3]),
+        ],
+        mask: Uint8List.fromList([5, 6, 7]),
+        clientKey: 'k-2',
+      ),
+    );
+    await api.create(
+      AiJobRequest(
+        template: 'studio_profile',
+        images: [
+          Uint8List.fromList([1]),
+        ],
+        clientKey: 'k-3',
+      ),
+    );
+    final withMask = latin1.decode(server.seen[0].body);
+    expect(
+      withMask,
+      contains('name="mask"; filename="mask.png"\r\nContent-Type: image/png\r\n\r\n\x05\x06\x07'),
+    );
+    expect(withMask.indexOf('\x05\x06\x07'), greaterThan(withMask.indexOf('\x01\x02\x03')));
+    expect(latin1.decode(server.seen[1].body), isNot(contains('name="mask"')));
+  });
+
   test('신고는 서버 약속(openapi reportAiResult) 모양으로 보낸다 — 메모가 없으면 빼고', () async {
     tokens.token = 'tok-1';
     server

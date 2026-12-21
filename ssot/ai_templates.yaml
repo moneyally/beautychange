@@ -703,3 +703,22 @@ templates:
     scene:
       subject: the same photograph as image 1, edited only as the additional request asks
       look: keep the original framing, background, lighting, colors and grain; change nothing the request does not mention
+
+  # 지우기: 붓으로 칠한 곳(마스크의 완전 투명한 곳)에 있는 것을 지우고 둘레와 이어지게 채운다.
+  # 마스크는 PNG·첫 사진과 같은 크기·알파 0 = 고칠 곳 (openai-python images.edit 의 mask 설명).
+  # GPT 이미지는 마스크를 '참고'로만 쓰므로 칠한 곳 밖도 조금 바뀔 수 있다 (ADR 0024).
+  # 옷을 칠해 지우는 쓰임을 막으려고 만 14세 미만에게는 숨긴다.
+  - id: erase
+    category: concept
+    label: aiTplErase
+    desc: aiTplEraseDesc
+    inputs: [{slot: me, label: aiTplSlotPhoto}]
+    credits: 1
+    size: match
+    custom_prompt: false
+    listed: false
+    minor_hidden: true
+    mask: true
+    scene:
+      subject: the same photograph as image 1, with whatever lies inside the masked area removed
+      look: fill the removed area so it continues the surrounding background, textures and lighting seamlessly; keep everything outside the masked area exactly as in image 1

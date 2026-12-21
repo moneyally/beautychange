@@ -19,6 +19,8 @@ pub struct EditRequest {
     pub n: u32,
     /// (바이트, mime)
     pub images: Vec<(Vec<u8>, &'static str)>,
+    /// PNG, 알파 0 = 고칠 곳. 첫 사진에 걸린다 (openai-python images.edit mask 설명).
+    pub mask: Option<Vec<u8>>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -76,6 +78,13 @@ impl OpenAiImages {
                 .mime_str(mime)
                 .map_err(|e| EditError::Fatal(e.to_string()))?;
             form = form.part("image[]", part);
+        }
+        if let Some(mask) = req.mask {
+            let part = reqwest::multipart::Part::bytes(mask)
+                .file_name("mask.png")
+                .mime_str("image/png")
+                .map_err(|e| EditError::Fatal(e.to_string()))?;
+            form = form.part("mask", part);
         }
         let resp = self
             .http

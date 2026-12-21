@@ -41,6 +41,8 @@ pub struct NewJob {
     pub consent_other: bool,
     pub client_key: Option<String>,
     pub images: Vec<Vec<u8>>,
+    /// 붓으로 칠한 곳 (지우기 템플릿만). PNG, 알파 0 = 고칠 곳.
+    pub mask: Option<Vec<u8>>,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -77,6 +79,10 @@ type ViewRow = (
 
 fn key_in(job: Uuid, i: usize, kind: ImageKind) -> String {
     format!("ai/{}/in_{i}.{}", job.simple(), kind.ext())
+}
+
+fn key_mask(job: Uuid) -> String {
+    format!("ai/{}/mask.png", job.simple())
 }
 
 fn key_out(job: Uuid, i: u32) -> String {
@@ -128,6 +134,17 @@ impl AiService {
         if t.needs_other_consent() && !req.consent_other {
             return Err(ApiError::BadRequest("consent_required"));
         }
+        match (&req.mask, t.mask) {
+            (None, true) => return Err(ApiError::BadRequest("mask_required")),
+            (Some(_), false) => return Err(ApiError::BadRequest("mask_not_allowed")),
+            (Some(m), true) => {
+                let first = req.images.first().and_then(|b| templates::png_size(b));
+                if !templates::mask_ok(m, first) {
+                    return Err(ApiError::BadRequest("bad_mask"));
+                }
+            }
+            (None, false) => {}
+        }
         let mut kinds = Vec::with_capacity(req.images.len());
         for img in &req.images {
             if img.len() > cat.max_input_bytes {
@@ -165,6 +182,9 @@ impl AiService {
         let id = Uuid::now_v7();
         for (i, (img, kind)) in req.images.iter().zip(&kinds).enumerate() {
             self.storage.put(&key_in(id, i, *kind), img).await?;
+        }
+        if let Some(m) = &req.mask {
+            self.storage.put(&key_mask(id), m).await?;
         }
         match self
             .insert_and_charge(
@@ -228,6 +248,7 @@ impl AiService {
             "variants": req.variants,
             "prompt": extra,
             "inputs": kinds.iter().map(|k| k.ext()).collect::<Vec<_>>(),
+            "mask": req.mask.is_some(),
         });
         let inserted: Option<Uuid> = sqlx::query_scalar(
             "INSERT INTO ai_jobs (id, kind, payload, user_id, credits, client_key, input_key, expires_at)
@@ -403,6 +424,20 @@ impl AiService {
             return Err(EditError::Fatal("사진 수가 템플릿과 달라요".into()));
         }
         let first = images.first().and_then(|(b, _)| templates::png_size(b));
+        let mask = if p["mask"].as_bool().unwrap_or(false) {
+            Some(
+                self.storage
+                    .get(&key_mask(job.id))
+                    .await
+                    .map_err(|e| EditError::Transient(e.to_string()))?
+                    .ok_or_else(|| EditError::Fatal("칠한 곳이 지워졌어요".into()))?,
+            )
+        } else {
+            None
+        };
+        if t.mask && mask.is_none() {
+            return Err(EditError::Fatal("지우기 작업에 칠한 곳이 없어요".into()));
+        }
         self.editor
             .edit(EditRequest {
                 model: cat.model.clone(),
@@ -411,6 +446,7 @@ impl AiService {
                 quality: cat.quality.clone(),
                 n: p["variants"].as_u64().unwrap_or(1) as u32,
                 images,
+                mask,
             })
             .await
     }

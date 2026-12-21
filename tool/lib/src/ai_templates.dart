@@ -32,6 +32,7 @@ class AiTemplateSpec {
     this.listed = true,
     this.promptRequired = false,
     this.minorOnly = false,
+    this.mask = false,
   });
 
   final String id;
@@ -55,6 +56,9 @@ class AiTemplateSpec {
 
   /// yaml 의 minor_hidden: 옷 부품이 없어도 만 14세 미만에게 숨긴다 (자유롭게 적는 고치기 등).
   final bool minorOnly;
+
+  /// true 면 붓으로 칠한 마스크(PNG, 알파 0 = 고칠 곳)가 꼭 있어야 한다 (지우기). 사진 칸은 하나만.
+  final bool mask;
 
   /// 옷을 바꾸는 템플릿은 만 14세 미만에게 숨긴다 (AI 기능 이용 정책 제2조).
   bool get minorHidden => minorOnly || scene.containsKey('wardrobe');
@@ -132,6 +136,7 @@ class AiTemplatesSpec {
           'listed',
           'prompt_required',
           'minor_hidden',
+          'mask',
         })
         ..str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$'));
       if (!seen.add(id)) errors.add('$w: id 가 겹쳐요');
@@ -181,6 +186,13 @@ class AiTemplatesSpec {
       if (promptRequired && !customPrompt) {
         errors.add('$w.prompt_required: custom_prompt 가 true 여야 해요');
       }
+      final mask = f.flag('mask', fallback: false);
+      if (mask && inputs.length != 1) {
+        errors.add('$w.mask: 마스크 템플릿은 사진 칸이 하나여야 해요 (마스크는 첫 사진에만 걸린다)');
+      }
+      if (mask && customPrompt) {
+        errors.add('$w.mask: 마스크 템플릿은 더 적는 말을 받지 않아요 (칠한 곳이 할 일이다)');
+      }
       templates.add(
         AiTemplateSpec(
           id: id,
@@ -196,6 +208,7 @@ class AiTemplatesSpec {
           listed: f.flag('listed', fallback: true),
           promptRequired: promptRequired,
           minorOnly: f.flag('minor_hidden', fallback: false),
+          mask: mask,
         ),
       );
     }
@@ -316,6 +329,7 @@ String _dart(AiTemplatesSpec s) {
       ..writeln('    promptRequired: ${t.promptRequired},')
       ..writeln('    listed: ${t.listed},')
       ..writeln('    minorHidden: ${t.minorHidden},')
+      ..writeln('    mask: ${t.mask},')
       ..writeln('    cover: ${t.cover == null ? 'null' : dartStr(t.cover!)},')
       ..writeln('  ),');
   }
@@ -381,6 +395,7 @@ String serverJson(AiTemplatesSpec s) {
           'custom_prompt': t.customPrompt,
           'prompt_required': t.promptRequired,
           'minor_hidden': t.minorHidden,
+          'mask': t.mask,
           'prompt': s.promptOf(t),
         },
     },

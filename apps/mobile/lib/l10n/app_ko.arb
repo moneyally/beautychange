@@ -3428,5 +3428,41 @@
         "format": "yMMMd"
       }
     }
+  },
+  "aiTplErase": "지우기",
+  "@aiTplErase": {
+    "description": "AI 템플릿 이름: 칠한 곳 지우기"
+  },
+  "aiTplEraseDesc": "칠한 곳만 깔끔하게 지워요",
+  "@aiTplEraseDesc": {
+    "description": "지우기 설명"
+  },
+  "aiEraseTitle": "지울 곳 칠하기",
+  "@aiEraseTitle": {
+    "description": "붓 화면 제목"
+  },
+  "aiEraseHint": "지우고 싶은 곳을 손가락으로 칠해 주세요. 둘레가 조금 같이 바뀔 수 있어요.",
+  "@aiEraseHint": {
+    "description": "붓 화면 안내"
+  },
+  "aiEraseBrush": "붓 크기",
+  "@aiEraseBrush": {
+    "description": "붓 크기 막대 이름"
+  },
+  "aiEraseUndo": "되돌리기",
+  "@aiEraseUndo": {
+    "description": "마지막 칠 지우기 (아이콘 버튼 설명)"
+  },
+  "aiEraseClearAll": "칠한 것 모두 지우기",
+  "@aiEraseClearAll": {
+    "description": "칠 전부 지우기 (아이콘 버튼 설명)"
+  },
+  "aiEraseSendButton": "지우기",
+  "@aiEraseSendButton": {
+    "description": "칠한 곳 지우기 시작"
+  },
+  "aiErrorMask": "칠한 곳을 읽지 못했어요. 다시 칠해 주세요.",
+  "@aiErrorMask": {
+    "description": "서버가 마스크를 거절함"
   }
 }

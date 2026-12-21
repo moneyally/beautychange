@@ -36,6 +36,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: 'assets/ai_covers/studio_profile.webp',
   ),
   AiTemplateDef(
@@ -50,6 +51,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: 'assets/ai_covers/yearbook_y2k.webp',
   ),
   AiTemplateDef(
@@ -64,6 +66,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: 'assets/ai_covers/cinematic_night.webp',
   ),
   AiTemplateDef(
@@ -78,6 +81,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: 'assets/ai_covers/cafe_snap.webp',
   ),
   AiTemplateDef(
@@ -95,6 +99,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: 'assets/ai_covers/film_couple.webp',
   ),
   AiTemplateDef(
@@ -112,6 +117,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: 'assets/ai_covers/photo_booth.webp',
   ),
   AiTemplateDef(
@@ -126,6 +132,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -140,6 +147,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: true,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -154,6 +162,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -168,6 +177,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -182,6 +192,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -196,6 +207,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -210,6 +222,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -224,6 +237,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -241,6 +255,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -258,6 +273,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -275,6 +291,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -292,6 +309,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -306,6 +324,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -320,6 +339,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -334,6 +354,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -348,6 +369,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: true,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -362,6 +384,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -376,6 +399,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -390,6 +414,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -404,6 +429,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -418,6 +444,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: true,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -432,6 +459,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: true,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -446,6 +474,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -460,6 +489,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -474,6 +504,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -491,6 +522,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -508,6 +540,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -525,6 +558,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -542,6 +576,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -556,6 +591,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: true,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -570,6 +606,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: false,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -584,6 +621,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: true,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -598,6 +636,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: true,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -612,6 +651,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     minorHidden: true,
+    mask: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -626,6 +666,22 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: true,
     listed: false,
     minorHidden: true,
+    mask: false,
+    cover: null,
+  ),
+  AiTemplateDef(
+    id: 'erase',
+    category: 'concept',
+    label: 'aiTplErase',
+    desc: 'aiTplEraseDesc',
+    inputs: [AiSlotDef(slot: 'me', label: 'aiTplSlotPhoto', otherPerson: false)],
+    credits: 1,
+    size: AiTemplateSize.match,
+    customPrompt: false,
+    promptRequired: false,
+    listed: false,
+    minorHidden: true,
+    mask: true,
     cover: null,
   ),
 ];

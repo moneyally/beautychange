@@ -14,6 +14,7 @@ import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/core/storage/temp_files.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
@@ -125,6 +126,7 @@ class TestApp {
     FakeBilling? billing,
     FakeSharer? sharer,
     this.aiApi,
+    this.tempFiles,
     this.extraPrefs = const {},
     this.faceLocator = const NoFaceLocator(),
     FakeDeviceInfo? device,
@@ -166,6 +168,9 @@ class TestApp {
 
   /// 넣으면 AI 기능이 보인다 (서버 주소가 있는 빌드처럼).
   final AiApi? aiApi;
+
+  /// 넣으면 나 탭 '임시 파일 지우기'가 이것을 쓴다 (기본 = 폴더 없음 → 지울 것 없음).
+  final TempFiles? tempFiles;
 
   /// 얼굴 찾기 (기본 = 얼굴 없음 → 얼굴형 도구 숨음). 얼굴형 시험은 가짜 얼굴을 넣는다.
   final FaceLocator faceLocator;
@@ -209,6 +214,7 @@ class TestApp {
         projectRepositoryProvider.overrideWithValue(repo),
         appDirsProvider.overrideWith((ref) async => FakeAppDirs()),
         analyticsSinkProvider.overrideWithValue(analytics),
+        tempFilesProvider.overrideWithValue(tempFiles ?? TempFiles(() async => const [])),
         faceLocatorProvider.overrideWithValue(faceLocator),
         deviceInfoSourceProvider.overrideWithValue(device),
       ],

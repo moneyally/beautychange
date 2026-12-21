@@ -101,6 +101,29 @@ impl AiService {
     }
 }
 
+/// 사용자가 볼 자기 신고 한 줄. 운영자 메모·다른 사람 신고는 없다.
+#[derive(Serialize, sqlx::FromRow)]
+pub struct MyReportRow {
+    pub id: Uuid,
+    pub job_id: Uuid,
+    pub result_n: i32,
+    pub reason: String,
+    pub template: String,
+    pub status: String,
+    pub created_at: DateTime<Utc>,
+}
+
+/// 내 신고 목록 (새것부터, 최대 100줄). 나 탭 '신고 내역'이 처리 상태를 보여 준다.
+pub async fn mine(db: &sqlx::PgPool, user: Uuid) -> Result<Vec<MyReportRow>, ApiError> {
+    Ok(sqlx::query_as(
+        "SELECT id, job_id, result_n, reason, template, status, created_at
+         FROM ai_reports WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100",
+    )
+    .bind(user)
+    .fetch_all(db)
+    .await?)
+}
+
 /// 운영자 목록 (오래된 것부터, 최대 200줄).
 pub async fn list(db: &sqlx::PgPool, status: &str) -> Result<Vec<ReportRow>, ApiError> {
     if !STATUSES.contains(&status) {

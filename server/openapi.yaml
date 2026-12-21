@@ -144,6 +144,35 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /ai/reports:
+    get:
+      operationId: listMyAiReports
+      summary: 내 신고 내역 (새것부터 100줄, 처리 상태 포함). 운영자 메모·다른 사람 신고는 없다
+      security: [{ device: [] }]
+      responses:
+        "200":
+          description: 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, job_id, result_n, reason, template, status, created_at]
+                      properties:
+                        id: { type: string, format: uuid }
+                        job_id: { type: string, format: uuid }
+                        result_n: { type: integer }
+                        reason: { type: string, enum: [sexual, violent, hateful, minor, likeness, other] }
+                        template: { type: string }
+                        status: { type: string, enum: [open, reviewed, actioned, dismissed] }
+                        created_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /admin/ai/reports:
     get:
       operationId: listAiReports

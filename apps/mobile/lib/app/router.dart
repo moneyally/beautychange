@@ -16,6 +16,7 @@ import 'package:beautychange/features/editor/editor_page.dart';
 import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/my/account_delete_page.dart';
 import 'package:beautychange/features/my/my_page.dart';
+import 'package:beautychange/features/my/reports_page.dart';
 import 'package:beautychange/features/my/settings_page.dart';
 import 'package:beautychange/features/my/works_page.dart';
 import 'package:beautychange/features/onboarding/onboarding_page.dart';
@@ -39,6 +40,7 @@ abstract final class Routes {
   /// 나 → 작업 (프로젝트 · AI 보관함). 예전 '프로젝트' 탭.
   static const projects = '/my/works';
   static const settings = '/my/settings';
+  static const aiReports = '/my/reports';
   static const deleteAccount = '/my/settings/delete-account';
   static const editor = '/editor';
   static const paywall = '/paywall';
@@ -139,6 +141,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, _) => const MyPage(),
                 routes: [
                   GoRoute(path: 'works', builder: (_, _) => const WorksPage()),
+                  GoRoute(path: 'reports', builder: (_, _) => const AiReportsPage()),
                   GoRoute(
                     path: 'settings',
                     builder: (_, _) => const SettingsPage(),

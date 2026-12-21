@@ -331,3 +331,71 @@ async fn 운영자_토큰이_없는_서버는_운영자_경로가_없는_것처�
         404
     );
 }
+
+async fn mine(env: &Env, token: &str) -> (u16, Value) {
+    call(
+        &env.app,
+        Request::get("/v1/ai/reports")
+            .header("authorization", format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn 내_신고_내역은_내_것만_새것부터_처리_상태와_함께_보인다() {
+    let env = env(true).await;
+    let t = device(&env).await;
+    let other = device(&env).await;
+    let id = done_job(&env, &t).await;
+    let other_id = done_job(&env, &other).await;
+    report(
+        &env,
+        &t,
+        &id,
+        0,
+        json!({ "reason": "hateful", "note": "메모" }),
+    )
+    .await;
+    report(&env, &t, &id, 1, json!({ "reason": "other" })).await;
+    report(&env, &other, &other_id, 0, json!({ "reason": "sexual" })).await;
+
+    let (_, v) = admin(&env, "GET", "/v1/admin/ai/reports", Some(ADMIN), None).await;
+    let first = v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["reason"] == "hateful")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    admin(
+        &env,
+        "POST",
+        &format!("/v1/admin/ai/reports/{first}"),
+        Some(ADMIN),
+        Some(json!({ "status": "actioned" })),
+    )
+    .await;
+
+    let (s, v) = mine(&env, &t).await;
+    assert_eq!(s, 200, "{v}");
+    let items = v["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2, "다른 사람 신고는 없다");
+    assert_eq!(items[0]["reason"], "other", "새것부터");
+    assert_eq!(items[0]["status"], "open");
+    assert_eq!(items[1]["status"], "actioned");
+    assert_eq!(items[1]["template"], "studio_profile");
+    assert!(items[1].get("note").is_none(), "메모는 돌려주지 않는다");
+
+    let (s, v) = mine(&env, &other).await;
+    assert_eq!((s, v["items"].as_array().unwrap().len()), (200, 1));
+    let (s, _) = call(
+        &env.app,
+        Request::get("/v1/ai/reports").body(Body::empty()).unwrap(),
+    )
+    .await;
+    assert_eq!(s, 401);
+}

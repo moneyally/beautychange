@@ -56,4 +56,14 @@ class FakeAiApi implements AiApi {
     if (reportError case final e?) throw e;
     reports.add((id, n, reason, note));
   }
+
+  /// 내 신고 내역 (서버가 돌려줄 목록). [myReportsError] 가 있으면 그 오류로 실패.
+  List<AiReportEntry> mine = [];
+  AiApiException? myReportsError;
+
+  @override
+  Future<List<AiReportEntry>> myReports() async {
+    if (myReportsError case final e?) throw e;
+    return mine;
+  }
 }

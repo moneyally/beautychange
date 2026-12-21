@@ -168,6 +168,16 @@ pub async fn report(
     Ok((StatusCode::CREATED, Json(json!({ "id": report }))))
 }
 
+/// 내 신고 내역 (새것부터 100줄).
+pub async fn my_reports(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+) -> Result<impl IntoResponse, ApiError> {
+    ai(&state)?;
+    let items = reports::mine(&state.db, user).await?;
+    Ok(Json(json!({ "items": items })))
+}
+
 #[derive(Deserialize)]
 pub struct ReportQuery {
     pub status: Option<String>,

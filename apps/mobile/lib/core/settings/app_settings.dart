@@ -7,6 +7,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// 화면 밝기: 기기 설정을 따르거나 밝게·어둡게 고정.
+enum AppThemeMode { system, light, dark }
+
 /// 기기에 남기는 사용자 설정 (설계서 4.3·8장·16.2). 계정과 무관하게 기기마다 따로 둔다.
 @immutable
 class AppSettings {
@@ -24,6 +27,8 @@ class AppSettings {
     this.beautyOn = true,
     this.cameraGrid = false,
     this.cameraBeauty = const {},
+    this.themeMode = AppThemeMode.system,
+    this.language = '',
   });
 
   factory fromJson(Map<String, Object?> j) {
@@ -51,6 +56,8 @@ class AppSettings {
         for (final e in (j['cameraBeauty'] as Map<String, Object?>? ?? const {}).entries)
           if (e.value is int) e.key: e.value! as int,
       },
+      themeMode: AppThemeMode.values.asNameMap()[j['themeMode']] ?? AppThemeMode.system,
+      language: j['language'] is String ? j['language']! as String : '',
     );
   }
 
@@ -80,6 +87,12 @@ class AppSettings {
   /// 카메라 보정 값 (도구 id → 주 값). 없는 도구는 도구 기본값.
   final Map<String, int> cameraBeauty;
 
+  /// 화면 밝기 모드. 카메라는 이 값과 무관하게 늘 검정이다.
+  final AppThemeMode themeMode;
+
+  /// 앱 언어 코드 ('ko'·'en'). 빈 문자열이면 기기 언어를 따른다.
+  final String language;
+
   /// 태어난 해만 알 때는 가장 어린 쪽(생일 전)으로 본다. 보호 기능이 꺼지는 쪽으로 틀리지 않게 한다.
   AgeBand ageBand(DateTime now) {
     final y = birthYear;
@@ -104,6 +117,8 @@ class AppSettings {
     bool? beautyOn,
     bool? cameraGrid,
     Map<String, int>? cameraBeauty,
+    AppThemeMode? themeMode,
+    String? language,
   }) => AppSettings(
     onboardingDone: onboardingDone ?? this.onboardingDone,
     birthYear: birthYear ?? this.birthYear,
@@ -118,6 +133,8 @@ class AppSettings {
     beautyOn: beautyOn ?? this.beautyOn,
     cameraGrid: cameraGrid ?? this.cameraGrid,
     cameraBeauty: cameraBeauty ?? this.cameraBeauty,
+    themeMode: themeMode ?? this.themeMode,
+    language: language ?? this.language,
   );
 
   Map<String, Object?> toJson() => {
@@ -135,6 +152,8 @@ class AppSettings {
     'beautyOn': beautyOn,
     'cameraGrid': cameraGrid,
     'cameraBeauty': cameraBeauty,
+    'themeMode': themeMode.name,
+    'language': language,
   };
 }
 

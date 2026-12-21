@@ -95,6 +95,34 @@ abstract interface class AiApi {
 
   /// 결과 한 장 신고 (ADR 0022). [reason] 은 [aiReportReasons] 중 하나.
   Future<void> report(String id, int n, {required String reason, String? note});
+
+  /// 내 신고 내역 (새것부터, GET /v1/ai/reports).
+  Future<List<AiReportEntry>> myReports();
+}
+
+/// 내 신고 한 줄. [status] 는 open·reviewed·actioned·dismissed.
+class AiReportEntry {
+  const new({
+    required this.id,
+    required this.template,
+    required this.reason,
+    required this.status,
+    required this.createdAt,
+  });
+
+  factory fromJson(Map<String, Object?> j) => AiReportEntry(
+    id: j['id']! as String,
+    template: j['template']! as String,
+    reason: j['reason']! as String,
+    status: j['status']! as String,
+    createdAt: DateTime.parse(j['created_at']! as String),
+  );
+
+  final String id;
+  final String template;
+  final String reason;
+  final String status;
+  final DateTime createdAt;
 }
 
 /// 신고 이유 (서버 reports.rs REASONS 와 같은 순서).
@@ -189,6 +217,15 @@ class HttpAiApi implements AiApi {
     body: utf8.encode(jsonEncode({'reason': reason, 'note': ?note})),
     contentType: 'application/json',
   );
+
+  @override
+  Future<List<AiReportEntry>> myReports() async {
+    final j = jsonDecode(utf8.decode(await _send('GET', '/v1/ai/reports'))) as Map<String, Object?>;
+    return [
+      for (final e in j['items']! as List<Object?>)
+        AiReportEntry.fromJson(e! as Map<String, Object?>),
+    ];
+  }
 
   Future<Uint8List> _send(
     String method,

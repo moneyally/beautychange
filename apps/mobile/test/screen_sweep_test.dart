@@ -13,12 +13,14 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_ai_api.dart';
+import 'support/fake_temp_files.dart';
 import 'support/test_app.dart';
 
 /// SSOT 의 최대 글자 크기 배율.
@@ -74,7 +76,10 @@ final List<SweepScreen> screens = [
   (name: 'AI 탭', location: Routes.ai, onboarding: false, live: false),
   (name: 'AI 말로 고치기', location: Routes.aiTemplateWith('free_edit'), onboarding: false, live: false),
   (name: '내 정보', location: Routes.my, onboarding: false, live: false),
+  // 한국어·어두운 화면: 문구 길이가 다른 언어와 어두운 색에서도 넘치지 않는지.
+  (name: '내 정보 (한국어·어둡게)', location: Routes.my, onboarding: false, live: false),
   (name: '설정', location: Routes.settings, onboarding: false, live: false),
+  (name: '신고 내역', location: Routes.aiReports, onboarding: false, live: false),
   (name: '카메라', location: Routes.camera, onboarding: false, live: false),
   (name: '편집', location: Routes.editorWith(project: 'p1'), onboarding: false, live: false),
   (name: '결제', location: Routes.paywall, onboarding: false, live: false),
@@ -129,10 +134,27 @@ class _Run {
   late TestApp app;
 
   Future<void> open() async {
-    final ai = FakeAiApi(status: screen.location.contains('j-fail') ? 'failed' : 'running');
+    final ai = FakeAiApi(status: screen.location.contains('j-fail') ? 'failed' : 'running')
+      ..mine = [
+        for (final (i, s) in const ['open', 'reviewed', 'actioned', 'dismissed'].indexed)
+          AiReportEntry(
+            id: 'r$i',
+            template: i.isEven ? 'studio_profile' : 'film_couple',
+            reason: aiReportReasons[i],
+            status: s,
+            createdAt: DateTime.utc(2026, 12, 20 - i),
+          ),
+      ];
+    final ko = screen.name.contains('한국어');
     app = TestApp(
       fullEngine: !screen.live,
-      settings: AppSettings(onboardingDone: !screen.onboarding, birthYear: 1998),
+      settings: AppSettings(
+        onboardingDone: !screen.onboarding,
+        birthYear: 1998,
+        language: ko ? 'ko' : '',
+        themeMode: ko ? AppThemeMode.dark : AppThemeMode.system,
+      ),
+      tempFiles: FakeTempFiles(12 * 1024 * 1024),
       projects: [_project()],
       aiApi: ai,
       gallery: FakePhotoGallery(count: 12),

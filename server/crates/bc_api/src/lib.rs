@@ -52,6 +52,7 @@ pub fn router(state: AppState) -> Router {
             "/v1/ai/jobs/{id}/results/{n}/report",
             post(ai::http::report),
         )
+        .route("/v1/ai/reports", get(ai::http::my_reports))
         .route("/v1/admin/ai/reports", get(ai::http::admin_reports))
         .route(
             "/v1/admin/ai/reports/{id}",

@@ -105,8 +105,12 @@ void main() {
       lifetime: true,
     );
     await tester.pumpAndSettle();
-    final tile = tester.widget<ListTile>(find.widgetWithText(ListTile, en.subscriptionManage));
-    expect(tile.onTap, isNull);
+    // 관리할 구독이 없다 → 카드에 버튼도 없고 카드를 눌러도 아무 데도 가지 않는다 (빈 탭 금지).
+    expect(find.byKey(const ValueKey('my.pass.button')), findsNothing);
+    final card = tester.widget<InkWell>(
+      find.descendant(of: find.byKey(const ValueKey('my.pass')), matching: find.byType(InkWell)),
+    );
+    expect(card.onTap, isNull);
   });
 
   testWidgets('처음 화면에서 시스템 뒤로를 누르면 앞 단계로 간다', (tester) async {

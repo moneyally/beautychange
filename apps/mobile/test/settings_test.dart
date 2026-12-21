@@ -11,7 +11,9 @@ void main() {
     final app = TestApp();
     await app.pump(tester, location: Routes.settings);
     expect(find.text(en.cameraHighQualityHint), findsOneWidget);
-    await tester.tap(find.widgetWithText(SwitchListTile, en.settingsKeepLocation));
+    final keep = find.widgetWithText(SwitchListTile, en.settingsKeepLocation);
+    await tester.scrollUntilVisible(keep, 200);
+    await tester.tap(keep);
     await tester.pumpAndSettle();
     expect(app.container.read(appSettingsProvider).keepLocation, isTrue);
   });

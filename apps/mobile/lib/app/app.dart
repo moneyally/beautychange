@@ -1,5 +1,6 @@
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,13 +9,32 @@ class BeautychangeApp extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-    onGenerateTitle: (context) => AppLocalizations.of(context).appName,
-    debugShowCheckedModeBanner: false,
-    theme: buildTheme(Brightness.light),
-    darkTheme: buildTheme(Brightness.dark),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    routerConfig: ref.watch(routerProvider),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(appSettingsProvider.select((s) => s.themeMode));
+    final language = ref.watch(appSettingsProvider.select((s) => s.language));
+    return MaterialApp.router(
+      onGenerateTitle: (context) => AppLocalizations.of(context).appName,
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: switch (mode) {
+        AppThemeMode.system => ThemeMode.system,
+        AppThemeMode.light => ThemeMode.light,
+        AppThemeMode.dark => ThemeMode.dark,
+      },
+      // 고른 언어가 없거나 지원하지 않는 언어면 기기 언어를 따른다.
+      locale: appLocaleOf(language),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      routerConfig: ref.watch(routerProvider),
+    );
+  }
+}
+
+/// 설정의 언어 코드 → 앱 언어. 빈 값·모르는 값은 null (기기 언어).
+Locale? appLocaleOf(String code) {
+  for (final l in AppLocalizations.supportedLocales) {
+    if (l.languageCode == code) return l;
+  }
+  return null;
 }

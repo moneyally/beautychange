@@ -27,6 +27,6 @@ void main() {
     expect(find.byKey(const ValueKey('templates.search')), findsOneWidget);
     await tester.tap(find.text(en.tabMy));
     await tester.pumpAndSettle();
-    expect(find.text(en.subscriptionFree), findsOneWidget);
+    expect(find.text(en.myPassFreeBody), findsOneWidget);
   });
 }

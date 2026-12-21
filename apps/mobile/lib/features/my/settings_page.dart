@@ -7,6 +7,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/permissions/permission_copy.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/choice_sheet.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -30,6 +31,14 @@ class SettingsPage extends ConsumerWidget {
       appBar: AppBar(title: Text(l.mySettings)),
       body: ListView(
         children: [
+          _Section(l.settingsSectionDisplay),
+          ListTile(
+            key: const ValueKey('settings.theme'),
+            title: Text(l.settingsTheme),
+            subtitle: Text(themeModeLabel(l, s.themeMode)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => unawaited(_pickTheme(context, ref, s.themeMode)),
+          ),
           _Section(l.settingsSectionCamera),
           SwitchListTile(
             title: Text(l.settingsHighQualityCapture),
@@ -93,6 +102,19 @@ class SettingsPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _pickTheme(BuildContext context, WidgetRef ref, AppThemeMode current) async {
+    final l = AppLocalizations.of(context);
+    final picked = await showChoiceSheet<AppThemeMode>(
+      context,
+      title: l.settingsTheme,
+      current: current,
+      keyPrefix: 'theme',
+      options: [for (final m in AppThemeMode.values) (m, themeModeLabel(l, m))],
+    );
+    if (picked == null || picked == current) return;
+    ref.read(appSettingsProvider.notifier).update((s) => s.copyWith(themeMode: picked));
   }
 
   /// 앱이 쓰는 권한과 지금 상태. 누르면 시스템 설정을 연다 (여기서 다시 묻지 않는다).
@@ -171,3 +193,10 @@ class _VersionTile extends StatelessWidget {
     );
   }
 }
+
+/// 화면 밝기 이름.
+String themeModeLabel(AppLocalizations l, AppThemeMode m) => switch (m) {
+  AppThemeMode.system => l.commonFollowDevice,
+  AppThemeMode.light => l.themeLight,
+  AppThemeMode.dark => l.themeDark,
+};

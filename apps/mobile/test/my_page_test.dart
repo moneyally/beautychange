@@ -3,6 +3,7 @@ import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/test_app.dart';
 
@@ -27,7 +28,7 @@ void main() {
 
   testWidgets('구독 관리는 스토어의 이 앱 구독 화면으로 바로 보낸다', (tester) async {
     final app = await _open(tester, pro: true);
-    await tester.tap(find.text(en.subscriptionManage));
+    await tester.tap(find.byKey(const ValueKey('my.pass.button')));
     await tester.pumpAndSettle();
     expect(app.billing.manages, 1);
   });

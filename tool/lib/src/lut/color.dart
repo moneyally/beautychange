@@ -162,6 +162,102 @@ Rgb okLchToSrgb(OkLch v) {
   ));
 }
 
+// ───── 색역 자르기 (채널별 자르기 대신) ─────
+// 채널마다 0~1 로 자르면 진한 색(하늘·꽃·옷)이 평평해지고 색상이 틀어진다(측정: film_slide 격자 칸 45% 에서
+// 한 채널이 0 으로 눌림). 대신 OkLab 밝기·색상은 그대로 두고 채도만 줄여 sRGB 안으로 넣는다.
+// 방식: Ottosson 'sRGB gamut clipping'(MIT) 의 '밝기 유지, 채도만 줄이기'를 이분 탐색으로.
+// 조사 docs/research/natural_filter_apply_2026-12-21.md 4.3.
+
+double _cbrt(double x) => x < 0 ? -math.pow(-x, 1 / 3).toDouble() : math.pow(x, 1 / 3).toDouble();
+
+/// 부호를 지키는 sRGB→선형광 (색역 밖 값도 그대로 옮긴다).
+double srgbToLinearSigned(double c) => c < 0 ? -srgbToLinear(-c) : srgbToLinear(c);
+
+/// 부호를 지키는 선형광→sRGB (자르지 않는다).
+double linearToSrgbSigned(double c) {
+  final a = c.abs();
+  final v = a <= 0.0031308 ? a * 12.92 : 1.055 * math.pow(a, 1 / 2.4) - 0.055;
+  return c < 0 ? -v : v;
+}
+
+/// 자르지 않는 선형광→sRGB. 결과는 [gamutClip] 으로 넣는다.
+Rgb toSrgbUnclamped(Rgb c) =>
+    (r: linearToSrgbSigned(c.r), g: linearToSrgbSigned(c.g), b: linearToSrgbSigned(c.b));
+
+bool _inRange(Rgb c, [double eps = 1e-6]) =>
+    c.r >= -eps && c.r <= 1 + eps && c.g >= -eps && c.g <= 1 + eps && c.b >= -eps && c.b <= 1 + eps;
+
+/// 색역 밖 sRGB 값을 밝기·색상을 지키며 채도만 줄여 안으로 넣는다. 안에 있는 값은 그대로 돌려준다.
+Rgb gamutClip(Rgb c) {
+  if (_inRange(c, 0)) return c;
+  final lin = (r: srgbToLinearSigned(c.r), g: srgbToLinearSigned(c.g), b: srgbToLinearSigned(c.b));
+  final l = _cbrt(0.4122214708 * lin.r + 0.5363325363 * lin.g + 0.0514459929 * lin.b);
+  final m = _cbrt(0.2119034982 * lin.r + 0.6806995451 * lin.g + 0.1073969566 * lin.b);
+  final s = _cbrt(0.0883024619 * lin.r + 0.2817188376 * lin.g + 0.6299787005 * lin.b);
+  final okL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+  final okA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  final okB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  if (okL >= 1) return (r: 1, g: 1, b: 1);
+  if (okL <= 0) return (r: 0, g: 0, b: 0);
+  Rgb at(double k) {
+    final a = okA * k;
+    final b = okB * k;
+    final l3 = math.pow(okL + 0.3963377774 * a + 0.2158037573 * b, 3).toDouble();
+    final m3 = math.pow(okL - 0.1055613458 * a - 0.0638541728 * b, 3).toDouble();
+    final s3 = math.pow(okL - 0.0894841775 * a - 1.2914855480 * b, 3).toDouble();
+    return (
+      r: 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3,
+      g: -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3,
+      b: -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3,
+    );
+  }
+
+  var lo = 0.0;
+  var hi = 1.0;
+  for (var i = 0; i < 24; i++) {
+    final mid = (lo + hi) / 2;
+    if (_inRange(at(mid))) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return clampRgb(toSrgb(at(lo)));
+}
+
+/// OkLab (L, a, b). recipe.dart 의 toneGuard 가 쓴다.
+typedef OkLab = ({double l, double a, double b});
+
+OkLab srgbToOkLab(Rgb c) {
+  final o = srgbToOkLch(c);
+  final hr = o.h * math.pi / 180;
+  return (l: o.l, a: o.c * math.cos(hr), b: o.c * math.sin(hr));
+}
+
+Rgb okLabToSrgb(OkLab v) {
+  final c = math.sqrt(v.a * v.a + v.b * v.b);
+  var h = math.atan2(v.b, v.a) * 180 / math.pi;
+  if (h < 0) h += 360;
+  return okLchToSrgbGamut((l: v.l, c: c, h: h));
+}
+
+/// [okLchToSrgb] 와 같되 색역 밖이면 [gamutClip] 으로 넣는다.
+Rgb okLchToSrgbGamut(OkLch v) {
+  final hr = v.h * math.pi / 180;
+  final a = v.c * math.cos(hr);
+  final b = v.c * math.sin(hr);
+  final l = math.pow(v.l + 0.3963377774 * a + 0.2158037573 * b, 3).toDouble();
+  final m = math.pow(v.l - 0.1055613458 * a - 0.0638541728 * b, 3).toDouble();
+  final s = math.pow(v.l - 0.0894841775 * a - 1.2914855480 * b, 3).toDouble();
+  return gamutClip(
+    toSrgbUnclamped((
+      r: 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      g: -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      b: -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+    )),
+  );
+}
+
 double smoothstep(double e0, double e1, double x) {
   final t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
   return t * t * (3 - 2 * t);

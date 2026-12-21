@@ -111,6 +111,79 @@ void main() {
       expect(r.failures.any((f) => f.contains('검정')), isTrue);
     });
 
+    test('색역 밖 색은 밝기·색상을 지키고 채도만 줄여 넣는다', () {
+      const wild = (l: 0.6, c: 0.4, h: 250.0); // sRGB 로는 못 내는 진한 파랑
+      final out = okLchToSrgbGamut(wild);
+      for (final v in [out.r, out.g, out.b]) {
+        expect(v, inInclusiveRange(0, 1));
+      }
+      final back = srgbToOkLch(out);
+      expect((back.l - wild.l).abs(), lessThan(0.01));
+      expect(hueDelta(wild.h, back.h).abs(), lessThan(1));
+      expect(back.c, lessThan(wild.c));
+    });
+
+    test('색역 안 색은 그대로 둔다', () {
+      const c = (r: 0.2, g: 0.5, b: 0.8);
+      expect(gamutClip(c), c);
+    });
+
+    test('채도를 크게 올려도 진한 색의 색상이 틀어지지 않는다', () {
+      final r = Recipe.parse('x', {
+        'ops': [
+          {'saturation': 0.8},
+        ],
+      });
+      const sky = (r: 0.15, g: 0.45, b: 0.95);
+      final out = r.apply(sky);
+      expect(hueDelta(srgbToOkLch(sky).h, srgbToOkLch(out).h).abs(), lessThan(3));
+      expect(srgbToOkLch(out).c, greaterThan(srgbToOkLch(sky).c));
+    });
+
+    test('하이라이트 보호: 이미 밝은 곳은 더 밝아지지 않는다', () {
+      const white = (r: 0.96, g: 0.96, b: 0.96);
+      final out = toneGuard(white, (r: 1.0, g: 1.0, b: 1.0), const ToneGuard());
+      expect(srgbToOkLch(out).l, closeTo(srgbToOkLch(white).l, 0.005));
+      // 중간 밝기는 필터가 올린 만큼 그대로 올라간다.
+      const mid = (r: 0.5, g: 0.5, b: 0.5);
+      const up = (r: 0.56, g: 0.56, b: 0.56);
+      expect(toneGuard(mid, up, const ToneGuard()), up);
+    });
+
+    test('검정 보호: 검정이 회색으로 뜨는 양에 상한이 있다', () {
+      const black = (r: 0.0, g: 0.0, b: 0.0);
+      final out = toneGuard(black, (r: 0.3, g: 0.3, b: 0.3), const ToneGuard());
+      expect(out.r * 255, lessThan(18));
+    });
+
+    test('자연 필터 검사는 흰 옷이 하얗게 날아간 LUT 와 검정이 뜬 LUT 를 실패로 본다', () {
+      final gates = FilterGates(
+        skinHueRange: (15, 45),
+        skinHueShiftMax: 5,
+        skinSatChangePctMax: 15,
+        skinHighlightLMax: 97,
+        grayRampDeltaEMax: 2,
+        blackLiftMax: 40,
+      );
+      // 밝은 곳을 1.0 으로 날려 버리는 LUT
+      final blown = Lut3D.generate(
+        33,
+        (c) =>
+            (r: (c.r * 1.15).clamp(0, 1), g: (c.g * 1.15).clamp(0, 1), b: (c.b * 1.15).clamp(0, 1)),
+      );
+      final r = verifyLut(blown, gates, intensity: 1, natural: true);
+      expect(r.failures.any((f) => f.contains('흰 옷')), isTrue);
+      final lifted = Lut3D.generate(
+        33,
+        (c) => (r: 0.1 + c.r * 0.9, g: 0.1 + c.g * 0.9, b: 0.1 + c.b * 0.9),
+      );
+      expect(verifyLut(lifted, gates, intensity: 1).ok, isTrue);
+      expect(
+        verifyLut(lifted, gates, intensity: 1, natural: true).failures.any((f) => f.contains('검정')),
+        isTrue,
+      );
+    });
+
     test('피부 보호는 어두운 피부도 원래 색상으로 되돌린다', () {
       const dark = (r: 41 / 255, g: 36 / 255, b: 32 / 255);
       const teal = (r: 36 / 255, g: 40 / 255, b: 42 / 255);
@@ -340,7 +413,10 @@ $base  - id: x
       final dev = Issues();
       runChecks(s, dev, release: false, generated: allGenerated(s));
       expect(dev.errors.where((e) => e.contains('.cover') || e.contains('ai_covers')), isEmpty);
-      final missing = [for (final t in spec.templates) if (t.cover == null) t.id];
+      final missing = [
+        for (final t in spec.templates)
+          if (t.cover == null) t.id,
+      ];
       expect(spec.templates.where((t) => t.cover != null), isNotEmpty);
       final release = Issues();
       runChecks(s, release, release: true, generated: allGenerated(s));

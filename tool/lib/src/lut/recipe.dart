@@ -8,13 +8,14 @@ import 'package:bc_tool/src/lut/lut3d.dart';
 /// 원본은 design/filters/{id}.yaml. 디자이너가 Lightroom·Resolve 에서 만든 .cube 를 쓸 때는
 /// `bc_tool lut import` 를 쓰고 레시피는 두지 않는다.
 ///
-/// 연산 (모두 감마 sRGB 0~1 기준, 값 범위는 [RecipeError] 로 검사):
+/// 연산 (모두 감마 sRGB 0~1 기준, 값 범위는 [RecipeError] 로 검사). 연산 뒤 색역 밖이면 채널별로 자르지 않고
+/// gamutClip(색상·밝기 유지, 채도만 줄임)으로 넣는다:
 ///   exposure: 스톱 (-1~1, 선형광에서)
 ///   white_balance: {temperature: -1~1, tint: -1~1}
 ///   contrast: -0.6~0.6 (양 끝은 고정된 S 커브)
 ///   highlights / shadows: -1~1
 ///   fade: 0~0.15 (검정 띄우기)
-///   saturation / vibrance: -1~1
+///   saturation / vibrance: -1~1 (OkLCh 채도 곱 — 밝기·색상 유지)
 ///   split_tone: {shadow_hue, shadow_sat, highlight_hue, highlight_sat}  hue 0~360, sat 0~0.3
 ///   hsl: [{hue, width, hue_shift, sat, light}]  HSV 색상 각도 기준 선택 보정
 ///   mono: {r, g, b}  흑백 혼합 가중치 (합 1)
@@ -41,15 +42,17 @@ class Recipe {
   final String id;
   final List<RecipeOp> ops;
 
-  Rgb apply(Rgb input) {
+  /// 연산마다 채널별로 자르지 않고 [gamutClip] 으로 색역 안에 넣는다 (밝기·색상 유지, 채도만 줄임).
+  /// [guard] 가 있으면 마지막에 하이라이트·검정 보호를 굽는다 ([toneGuard]).
+  Rgb apply(Rgb input, {ToneGuard? guard}) {
     var c = input;
     for (final op in ops) {
-      c = clampRgb(op.apply(c));
+      c = gamutClip(op.apply(c));
     }
-    return c;
+    return guard == null ? c : toneGuard(input, c, guard);
   }
 
-  Lut3D bake(int size) => Lut3D.generate(size, apply);
+  Lut3D bake(int size, {ToneGuard? guard}) => Lut3D.generate(size, (c) => apply(c, guard: guard));
 }
 
 class RecipeError implements Exception {
@@ -88,6 +91,21 @@ Rgb _hueRgb(double hue) {
   return (r: r, g: g, b: b);
 }
 
+/// OkLCh → sRGB, 자르지 않는다 (Recipe.apply 가 gamutClip 으로 넣는다).
+Rgb _okLchUnclamped(OkLch v) {
+  final hr = v.h * math.pi / 180;
+  final a = v.c * math.cos(hr);
+  final b = v.c * math.sin(hr);
+  final l = math.pow(v.l + 0.3963377774 * a + 0.2158037573 * b, 3).toDouble();
+  final m = math.pow(v.l - 0.1055613458 * a - 0.0638541728 * b, 3).toDouble();
+  final s = math.pow(v.l - 0.0894841775 * a - 1.2914855480 * b, 3).toDouble();
+  return toSrgbUnclamped((
+    r: 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    g: -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    b: -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+  ));
+}
+
 double _srgbLuma(Rgb c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 Rgb _hsvToRgb(double h, double s, double v) {
@@ -106,7 +124,7 @@ class RecipeOp {
         final k = math.pow(2, stops).toDouble();
         return RecipeOp(name, (c) {
           final l = toLinear(c);
-          return toSrgb((r: l.r * k, g: l.g * k, b: l.b * k));
+          return toSrgbUnclamped((r: l.r * k, g: l.g * k, b: l.b * k));
         });
       case 'white_balance':
         final m = _map(id, name, v);
@@ -121,7 +139,7 @@ class RecipeOp {
           final before = luma(l);
           final after = luma(o);
           final k = after <= 0 ? 1.0 : before / after; // 밝기는 유지
-          return toSrgb((r: o.r * k, g: o.g * k, b: o.b * k));
+          return toSrgbUnclamped((r: o.r * k, g: o.g * k, b: o.b * k));
         });
       case 'contrast':
         final k = _num(id, name, v, -0.6, 0.6);
@@ -142,24 +160,20 @@ class RecipeOp {
           (c) => (r: a + c.r * (1 - a), g: a + c.g * (1 - a), b: a + c.b * (1 - a)),
         );
       case 'saturation':
+        // OkLCh 채도를 곱한다 — 밝기·색상은 그대로 (선형광 RGB 에서 늘리면 진한 파랑이 10° 넘게 돈다).
+        // 색역 밖으로 나가면 Recipe.apply 의 gamutClip 이 채도만 줄여 넣는다.
         final s = _num(id, name, v, -1, 1);
         return RecipeOp(name, (c) {
-          final l = toLinear(c);
-          final y = luma(l);
-          return toSrgb((
-            r: y + (l.r - y) * (1 + s),
-            g: y + (l.g - y) * (1 + s),
-            b: y + (l.b - y) * (1 + s),
-          ));
+          final o = srgbToOkLch(c);
+          return _okLchUnclamped((l: o.l, c: o.c * (1 + s), h: o.h));
         });
       case 'vibrance':
+        // 채도가 낮은 색일수록 더 (이미 진한 색은 덜) — 같은 OkLCh 채도 곱.
         final s = _num(id, name, v, -1, 1);
         return RecipeOp(name, (c) {
-          final sat = rgbToHsv(c).s;
-          final k = 1 + s * (1 - sat);
-          final l = toLinear(c);
-          final y = luma(l);
-          return toSrgb((r: y + (l.r - y) * k, g: y + (l.g - y) * k, b: y + (l.b - y) * k));
+          final k = 1 + s * (1 - rgbToHsv(c).s);
+          final o = srgbToOkLch(c);
+          return _okLchUnclamped((l: o.l, c: o.c * k, h: o.h));
         });
       case 'split_tone':
         final m = _map(id, name, v);
@@ -241,4 +255,35 @@ Rgb protectSkin(Rgb input, Rgb output, double amount) {
   final b = srgbToOkLch(output);
   final dh = hueDelta(b.h, a.h);
   return clampRgb(okLchToSrgb((l: b.l, c: b.c + (a.c - b.c) * w, h: b.h + dh * w)));
+}
+
+/// 하이라이트·검정 보호 (조사 docs/research/natural_filter_apply_2026-12-21.md 4.4).
+/// 이미 밝은 곳은 더 밝히지 않고 색도 덜 바꾸고(흰 옷·하늘 날림 방지), 검정이 회색으로 뜨는 양에 상한을 둔다.
+/// 원본과 필터 결과만의 식이라 LUT 에 구우면 런타임(앱·엔진) 식은 그대로다.
+class ToneGuard {
+  const new({this.hi = 1, this.hiColor = 0.5, this.blackMax = 0.17});
+
+  /// 0~1. 밝은 곳(OkLab L 0.82 위)에서 더 밝아지는 양을 얼마나 막을지.
+  final double hi;
+
+  /// 0~1. 밝은 곳에서 색이 바뀌는 양을 얼마나 막을지.
+  final double hiColor;
+
+  /// 어두운 곳(L 0.2 아래)이 뜨는 양의 상한 (OkLab L). 0.17 ≈ sRGB 16/255 회색.
+  final double blackMax;
+}
+
+Rgb toneGuard(Rgb src, Rgb out, ToneGuard g) {
+  final s = srgbToOkLab(src);
+  final o = srgbToOkLab(out);
+  final room = 1 - smoothstep(0.82, 1, s.l);
+  var l = o.l;
+  if (l > s.l) l = s.l + (l - s.l) * (1 + (room - 1) * g.hi);
+  final kc = 1 + (room - 1) * g.hiColor;
+  final a = s.a + (o.a - s.a) * kc;
+  final b = s.b + (o.b - s.b) * kc;
+  final lift = math.max(l - s.l, 0) * (1 - smoothstep(0.05, 0.20, s.l));
+  l -= math.max(lift - g.blackMax, 0);
+  if ((l - o.l).abs() < 1e-9 && (a - o.a).abs() < 1e-9 && (b - o.b).abs() < 1e-9) return out;
+  return okLabToSrgb((l: l, a: a, b: b));
 }

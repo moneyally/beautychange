@@ -373,9 +373,7 @@ void _checkFont(Ssot s, Issues issues) {
     if (!s.repo.exists('apps/mobile/$asset')) {
       issues.error(where, '글꼴 파일이 없어요: apps/mobile/$asset');
     }
-    final entry = RegExp(
-      'asset:\\s*${RegExp.escape(asset)}\\s*\\n\\s*weight:\\s*${e.key}\\b',
-    );
+    final entry = RegExp('asset:\\s*${RegExp.escape(asset)}\\s*\\n\\s*weight:\\s*${e.key}\\b');
     if (!entry.hasMatch(pubspec)) {
       issues.error('apps/mobile/pubspec.yaml', 'fonts 에 $asset (weight: ${e.key}) 가 없어요');
     }
@@ -406,7 +404,8 @@ void _checkAiCovers(Ssot s, Issues issues, {required bool release}) {
       continue;
     }
     final bytes = s.repo.readBytes(path);
-    final webp = bytes.length > 12 &&
+    final webp =
+        bytes.length > 12 &&
         ascii.decode(bytes.sublist(0, 4), allowInvalid: true) == 'RIFF' &&
         ascii.decode(bytes.sublist(8, 12), allowInvalid: true) == 'WEBP';
     if (!webp) issues.error(where, 'WebP 파일이어야 해요');
@@ -467,6 +466,7 @@ void _checkFilters(Ssot s, Issues issues, {required bool release}) {
       tonal: f.tonal,
       grayExempt: f.exempt.contains('gray_ramp'),
       skinProtect: f.skinProtect / 100,
+      natural: f.toneGuard,
     );
     for (final failure in report.failures) {
       issues.error(where, '승인 기준: $failure');

@@ -25,6 +25,10 @@ filters:                # 필터 승인 기준 (설계서 19.4). bc_tool lut ver
   skin_highlight_lstar_max: 97      # 입력 L* 95 이하 샘플의 출력 L*
   gray_ramp_delta_e2000_max: 2      # 회색 11단계의 색 틀어짐 (같은 밝기 중립 회색과의 ΔE2000). tonal·exempt 예외
   black_lift_rgb_max: 40
+  # 자연 필터(filters.yaml tone_guard, 인물·데일리·기본 기본값): 하이라이트·검정 보호를 구웠으니 더 엄하게 본다.
+  # 조사 docs/research/natural_filter_apply_2026-12-21.md 4.8.
+  natural_white_detail_lstar_min: 2   # 회색 L* 92 와 99 입력의 출력 L* 차 (흰 옷·하늘 결이 남는지)
+  natural_black_lift_rgb_max: 16
   eval_set: [mst1, mst2, mst3, mst4, mst5, mst6, mst7, mst8, mst9, mst10, backlight, indoor, night, sky, food]
 
 accessibility:

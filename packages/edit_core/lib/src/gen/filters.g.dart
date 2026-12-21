@@ -36,7 +36,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 90,
-    sha256: '910a7a60793df58985b293e16fbba92f80bf36fb059b70674731d6ebf3a75675',
+    sha256: '7213251bc1f1a4d23ffa9f1a65dace8c942ae6c5ccb1665e4da5adc89a02cd60',
   ),
   FilterDef(
     id: 'portrait_cream',
@@ -47,7 +47,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 75,
     skinProtect: 90,
     frontLut: 'portrait_cream_front',
-    sha256: '367461d44efaade91b16a12de8557631f3af9295533826b933d37cbb7299dda3',
+    sha256: 'e34a0a2a4bc65959ab7b358288e96f712fd30190bb69f7080871b813cd33494d',
   ),
   FilterDef(
     id: 'portrait_apricot',
@@ -57,7 +57,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: 'bc07020203e83d18128e87c110bd0dbb6c1181e868cb1d0f6a05ca4d7d383928',
+    sha256: 'd2c89ebd5e5117b6a04a5e1e73e864fe6dc4d86596677d538f05a30e70b3bbf5',
   ),
   FilterDef(
     id: 'portrait_peach',
@@ -67,7 +67,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: 'ed10564122b007880b01ce802bee7f531b6437416af0c34a852b8b4be343762b',
+    sha256: '8b701ae15004c1f34b045354918cefc996d7829eb592ad726bbe1c568027ba76',
   ),
   FilterDef(
     id: 'portrait_milk',
@@ -77,7 +77,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 70,
     skinProtect: 90,
-    sha256: 'e3ad16eec756b4bdd3c11d4d4b52753942963f97a2da02974318c32c75ef4519',
+    sha256: '8728116099862fdd782065e688896bf8953a39f704d22f1162d74fbb0d1a5f6a',
   ),
   FilterDef(
     id: 'portrait_rosy',
@@ -87,7 +87,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: 'b5113600c80744c617acfb5f594f39e02c240b834f12f4f2c0615f9c45dcd6bf',
+    sha256: '4132b54fc31b6c53d7ceb1c16b0b66fc20060496b1b078d83439d80489f6881a',
   ),
   FilterDef(
     id: 'portrait_honey',
@@ -97,7 +97,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: '38e2b7cdf75835c0f1d99d9ce808c6c091e297583c4ff9789b2e07819abc0aa6',
+    sha256: '834b5f4ae21413e47be7f0f33f19a24bec73dfa1a8321f104ebe0febec822383',
   ),
   FilterDef(
     id: 'portrait_clear',
@@ -107,7 +107,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 90,
-    sha256: '8be220a091ee769445ca01c6130549386c22413cf8420c9d302439e951b23859',
+    sha256: 'c80bfcdf49b9d22886d6fae76f300929e54b50acb9e209aeeeb0703fba8394f1',
   ),
   FilterDef(
     id: 'portrait_glow',
@@ -118,7 +118,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 70,
     skinProtect: 90,
     effects: {'halation': 18},
-    sha256: '0cbbfaf99e33b22e6cc265f7b368aeaf512fd7d7b8ae54e64057547ea1b24b64',
+    sha256: '735c1637c196d5c5157bfe7ce9a20a88e81a0b61cb7f73d86f4bd5aa07b62e98',
   ),
   FilterDef(
     id: 'portrait_mocha',
@@ -128,7 +128,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: 'a01723614963561df77353d6b6d9415704d6b18f220aa395ebc3d5170a93dd67',
+    sha256: '4f758fcf7b665fe90c09fd413b5d6b7a75a136fe55ee9b79ba935b3714715a69',
   ),
   FilterDef(
     id: 'portrait_butter',
@@ -138,7 +138,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: '4ea2dcf7b65134f0a477af803abc025d576ba65a6a15a26f5e94735e888e4fd5',
+    sha256: 'c1232528a36e210138bbf08a57581d14f95e48c17a867ce1be8effbc0f5d5b1f',
   ),
   FilterDef(
     id: 'portrait_satin',
@@ -148,7 +148,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 90,
-    sha256: '7fbc5da947f34f9e099fb82c479274cf35949ee4a687248a9eaafced597a5b10',
+    sha256: 'c750ad6c2f9ad014e9f49175dae6a7fee5bb1581f26b73c59130eae8e5ffce2c',
   ),
   FilterDef(
     id: 'portrait_sunkissed',
@@ -161,7 +161,7 @@ const builtInFilters = <FilterDef>[
     effects: {'sparkle': 18},
     sparkleStyle: 'gold',
     sparkleSource: 'face',
-    sha256: 'b7a2d217bcb96ab85cbd9debfe8f15a2121356c2a08d91028663a7b0ff7c50a1',
+    sha256: '55f156959830a9802cd163fc5d6daa3d3da1c0ad8ff15b209f1e878c1e1a30db',
   ),
   FilterDef(
     id: 'portrait_cloud',
@@ -174,7 +174,7 @@ const builtInFilters = <FilterDef>[
     effects: {'sparkle': 18, 'halation': 8},
     sparkleStyle: 'star',
     sparkleSource: 'face',
-    sha256: 'a10e8809bd2fc19dd6dd6acf672b452a38d5faf6bbe02a8d5cf84aed08648427',
+    sha256: '7c11a6201b3984955864b763851b1cb86e61175fa68822b3574b0210a5a33513',
   ),
   FilterDef(
     id: 'daily_clear',
@@ -184,7 +184,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 70,
     skinProtect: 85,
-    sha256: '6ae6d42f1ce2f233cc1c3c358432ae9699b90eec8c9c0b106519774f699bd7c6',
+    sha256: '7fe39e78d0a285df4abd7e9d8c29bcb4a12989929e56fd38b3391cd9faadfe46',
   ),
   FilterDef(
     id: 'daily_cool',
@@ -194,7 +194,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 70,
     skinProtect: 85,
-    sha256: 'f58a04186b3bf395fd4b3765109fd11c3bc3ef2c21694a09d93960623d42ebbc',
+    sha256: 'f005bd5b5f1a6eb6f18471f15c38fc32ab46341b85a94ba333eb41492bf03f6e',
   ),
   FilterDef(
     id: 'daily_cozy',
@@ -204,7 +204,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 55,
     skinProtect: 85,
-    sha256: 'dc54f402281b86b88209cc9f14f4209dfc494d1f164a34a264e5281d59f14213',
+    sha256: 'a21853440cea2cff1a7b89d6668948767d0c55004b9d6dd9dadc0b4a70bd48f6',
   ),
   FilterDef(
     id: 'daily_rose',
@@ -214,7 +214,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 60,
     skinProtect: 85,
-    sha256: '85e69fd685d5acb62c4b495df0fe128e7738658497ebb321ce160e37c29c7905',
+    sha256: '36553c7fd931aedce4203427c10e7127c8d9a298a558e5476345dff5f0de955b',
   ),
   FilterDef(
     id: 'daily_oat',
@@ -224,7 +224,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 65,
     skinProtect: 85,
-    sha256: 'd2532cecbc0f8174ecfa52b7bfdf2a1c27266a16fcb77bd1bf0960a1bd29ec50',
+    sha256: 'e10582ef5b96bb07a617387969e1b83af9d1a1eb5dc3407a783e411395ffd341',
   ),
   FilterDef(
     id: 'daily_muted',
@@ -234,7 +234,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 65,
     skinProtect: 85,
-    sha256: 'bce607c7a1ba386c54878c320b9fdacc9603e7a6e9356c757d7b6f68a5f0d96b',
+    sha256: 'a177587583e91ed432d63d5463b4dfb0c5bc659cd55c50d5d95c72b93e2c5756',
   ),
   FilterDef(
     id: 'daily_picnic',
@@ -244,7 +244,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 70,
     skinProtect: 85,
-    sha256: '090c655c8ec7632e044789864495ac789f56ced784d7dd910a2d668f7d7ba4cf',
+    sha256: 'f992d5c4f3d51e3982ea8866fb3733df0db2ad44dcef8c19fddd4473252026b4',
   ),
   FilterDef(
     id: 'tone_vivid',
@@ -254,7 +254,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: '1e8c6607ab0bf4f4838934a5a9932d1d059081dc6b1a24d686c90caaf16d30f1',
+    sha256: '518dc317fe22c2afb4f362e75dba5b42f9f1f9a97afe6e4ae10f8b6dc9fe978a',
   ),
   FilterDef(
     id: 'tone_vivid_warm',
@@ -264,7 +264,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: '77b5040688f0e56af587ff263804ddfb967f38487ef1d3a7796fab5cd074dcca',
+    sha256: 'f6539f88ffe2bd719cfae42e9464e910b8cb3bf7870d549392d07319773f219a',
   ),
   FilterDef(
     id: 'tone_vivid_cool',
@@ -274,7 +274,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: '11084093a41645c70ae7c735a199ce5c572c4b8faf6c92a4c0eec981be5a7436',
+    sha256: '21c0b9d56640b2b9c0134c5681842ffbe7afa862f68110ac185c9e0bc002a7e5',
   ),
   FilterDef(
     id: 'tone_deep',
@@ -284,7 +284,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: '60948a0c3d950d6f0489c9764d9906b4b7485df08e1f0cb723d0b3837bd7ab1c',
+    sha256: '5aaeb09d7d65226cf1b5615ac96cd38e5551a152763fddbdd280ca03b6ac1294',
   ),
   FilterDef(
     id: 'tone_deep_warm',
@@ -294,7 +294,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: '08c0117d877258bcd66818b1e867204d625d0ba1b8436a90276dc269a3011418',
+    sha256: '20c521ef7ee27c4f21fb3fa886de9614e62555d940758cfdf1870bcf7c905a0a',
   ),
   FilterDef(
     id: 'tone_deep_cool',
@@ -304,7 +304,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: 'fecfb17ef9011fbdc3fbdda06e4bf96deebf1d8e9ffcd6f3be295c8f6fa6049f',
+    sha256: 'c88447d2d56681b21b62219d384c2ecb26e03b7a5d23c9d3c8399350b4aad195',
   ),
   FilterDef(
     id: 'tone_natural',
@@ -314,7 +314,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 85,
     skinProtect: 85,
-    sha256: '5780bde1411ec88d332849652e8360cac5a27e199ff30d90f8d0ff49561a2435',
+    sha256: '2f3294508929fab827098e4f3a4bb0a4fda5aaeca7e09a20ed9db28d384cb52f',
   ),
   FilterDef(
     id: 'tone_soft',
@@ -324,7 +324,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 85,
     skinProtect: 85,
-    sha256: '70e1f5715ec2033d923758db108c8f14b5e6a7be8f7a7a1f070eb1a5d99f5d62',
+    sha256: '0e6a9780f4f95b109f62b2a5996a8ed7b862eca89a3b995dc57589fedfba502e',
   ),
   FilterDef(
     id: 'tone_matte',
@@ -334,7 +334,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 75,
     skinProtect: 85,
-    sha256: 'fc058b259682f2f7b90f4c114b87818100032c6ff7aa1f2b2108e60827f00c47',
+    sha256: '0e1e56d9d0cc5e0271c883160db9639fcd26c59e350aaf0223aa2714349d44cb',
   ),
   FilterDef(
     id: 'film_warm',
@@ -345,7 +345,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 80,
     skinProtect: 100,
     effects: {'grain': 18},
-    sha256: 'fe6af8cc517bd3698208042219e3b38bbe00f70a8acf284741d365e14aed1a3e',
+    sha256: 'fe0f75453641efdde93c349d1636e593741563827b415460a999852a8242c93a',
   ),
   FilterDef(
     id: 'film_cool',
@@ -356,7 +356,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 80,
     skinProtect: 100,
     effects: {'grain': 18},
-    sha256: '4bd957bc98e04805fee2f21b0390a88541945cd8ce4ced2ea5cde822fffa051e',
+    sha256: '846aeae22d1d910466b316c6ca60ef844b19554193f636f5a4ac7bbcce7e8be9',
   ),
   FilterDef(
     id: 'film_disposable',
@@ -367,7 +367,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 85,
     skinProtect: 85,
     effects: {'grain': 30, 'vignette': 12},
-    sha256: 'd2d086165798589c0b0d5e566b96bdaca0fda1cbc34fcb3c511751d4b219ecf9',
+    sha256: '1a41b23a1ae3c0e7315684befa1849a240af0d7b44961910895cb4bee58b77b6',
   ),
   FilterDef(
     id: 'film_portrait',
@@ -378,7 +378,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 80,
     skinProtect: 100,
     effects: {'grain': 14},
-    sha256: '4be8ae27f961151dbbbad5c28424d6b9d6478f5f5083bbb171a986e6fe56ad8e',
+    sha256: '93ae8746d5f2f5603e2beb6fee2417bf250ec0a211fc44061e11d61003a7e820',
   ),
   FilterDef(
     id: 'film_expired',
@@ -389,7 +389,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 80,
     skinProtect: 100,
     effects: {'grain': 26, 'dust': 10},
-    sha256: '336c607ce03aec4e56a2fc7785d7ffbd21e54962d30220a2b81b4aa9b2d89143',
+    sha256: 'b447fca17880143ff627665e418faa36d381cf0ec36800ee8ff8adfe89c366ef',
   ),
   FilterDef(
     id: 'film_slide',
@@ -400,7 +400,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 80,
     skinProtect: 85,
     effects: {'grain': 12},
-    sha256: 'f7f95b0a4c39360a9a71a09af77cfd710e003d295dc031f81798740e047dc2b1',
+    sha256: 'b57cb3f87578414da55df5f27af02b2e1fc252276488ef00056443b7f9a033f4',
   ),
   FilterDef(
     id: 'film_cine',
@@ -411,7 +411,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 80,
     skinProtect: 100,
     effects: {'grain': 10, 'vignette': 10},
-    sha256: 'ff624a9670045b9c9b49aac6e4550595b52aed465d6c7f95102b2a8ff51a51f6',
+    sha256: '3b42321fbc9f868e902029918376d482ff4cd45eb075fe03b4f2cabd78d53d5a',
   ),
   FilterDef(
     id: 'film_studio',
@@ -422,7 +422,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 80,
     skinProtect: 85,
     effects: {'grain': 8},
-    sha256: '4d911994d394a9c1b083add9d5996685c3a26fe5846187c8122bebcc7b83fb20',
+    sha256: 'dac8259c4ff6567b6b097d3a5ae604b27c4aefd77965e358eddf0a2d0be96a32',
   ),
   FilterDef(
     id: 'film_gold',
@@ -433,7 +433,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 75,
     skinProtect: 100,
     effects: {'grain': 16},
-    sha256: '184c46fa1b59f3c42722e10f0bfebe3dac75bedfa5811ccdfbf1fe3ea9d955bc',
+    sha256: '1f6d0c425a1763cd2cf581e41fd2d5f107df48fc71fecd4773b1adf6616aee3e',
   ),
   FilterDef(
     id: 'film_bleach',
@@ -444,7 +444,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 70,
     skinProtect: 100,
     effects: {'grain': 12},
-    sha256: '51b28b9202e409b65f4649f1b7a2ec5c51775915cca75ebd429c2cd0f02e916c',
+    sha256: 'f68eac6ece89a62f37e217eb1d5a1bf720eed6513efdf98acb94df2435338eea',
   ),
   FilterDef(
     id: 'film_coast',
@@ -455,7 +455,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 75,
     skinProtect: 100,
     effects: {'grain': 14},
-    sha256: '480ecf6b82fdd7cbdd2ca32b7cc81e3fdd41da41ab748358e6636f6eccbbef4d',
+    sha256: 'dd9ba811475a87a1792a2ceb76de0c1685b1758ea744ddce8d2e6f0d008f48bc',
   ),
   FilterDef(
     id: 'film_half',
@@ -466,7 +466,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 80,
     skinProtect: 100,
     effects: {'grain': 22, 'halation': 14},
-    sha256: '8a67e60510c8d82f76a0056b0f16c09b95c5a2669dd3efc7fb7fb0cec3c6599e',
+    sha256: '46c4a97f90a504df6301e1d3e1c321857dea74b5f90c369826b16a6862800658',
   ),
   FilterDef(
     id: 'film_neutral',
@@ -477,7 +477,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 80,
     skinProtect: 90,
     effects: {'grain': 10},
-    sha256: '4630ffb96987159eb4f463dd2fae3fb5eb1f81d843ecae3c8b57a50bd082cc5d',
+    sha256: 'dbdd2bc6824e247d2ce390d5977783db51e519bfaa5988f3e7277c79ff3be47a',
   ),
   FilterDef(
     id: 'digicam_ccd',
@@ -487,7 +487,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 85,
     skinProtect: 85,
-    sha256: 'bf9b8905adfc8c940f712f9c1573384ee1b52d4f627dc3d528311dcd2fb924f3',
+    sha256: '081e08cd71abb7ae3315bbdef051d9e76200d04253ca5efb41edf5ecb63f301e',
   ),
   FilterDef(
     id: 'digicam_flash',
@@ -498,7 +498,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 85,
     skinProtect: 100,
     effects: {'vignette': 18},
-    sha256: '3dc63ed04851bd20a9f92a9605df87157d0dc1da8af2fc8a75d1f44fc8d0c786',
+    sha256: '19eb5170f637a6616ca13d56b169bc95700a9131259d2e767d3489e9690381ab',
   ),
   FilterDef(
     id: 'digicam_oldphone',
@@ -510,7 +510,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 85,
     effects: {'grain': 20},
     lowresPass: true,
-    sha256: 'eb7b9138640f494c8b49bf1fb0b4affe692f3d89ff16fd4388e73e5975b43fb7',
+    sha256: 'b8fb038c9a6308fefe9381c95c0728a31411db153947b6af91b2c0083a5506ca',
   ),
   FilterDef(
     id: 'digicam_camcorder',
@@ -521,7 +521,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 85,
     skinProtect: 85,
     effects: {'grain': 14, 'vignette': 8},
-    sha256: '50809a663778a79c31ab5e8d98028ed910266e496038a4145d16cd07533f8cee',
+    sha256: '2a405fd637bc728db0f73fb8336a6ed1a62ca435d1a283521d372403f0dec2b7',
   ),
   FilterDef(
     id: 'digicam_cyber',
@@ -531,7 +531,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 100,
-    sha256: '3ddfc0f1f5c7e338c334434970d9aa8fe34018e185d0ff188f5bb54a9df7f4f3',
+    sha256: '2b34b96d08b3235e44c75c9b98c4d629c52f7852c2194bb938128942ba267a76',
   ),
   FilterDef(
     id: 'digicam_bluish',
@@ -541,7 +541,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 85,
     skinProtect: 85,
-    sha256: '9eade80f0ce774c7f0fe78ee2e90dd1659a187d2af8a50c875d289f060d43d2d',
+    sha256: '72cd19c270e5b163be9d097d58981fec7633e254c4e2212a24c3de53551adafc',
   ),
   FilterDef(
     id: 'digicam_throwback',
@@ -552,7 +552,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 75,
     skinProtect: 100,
     effects: {'vignette': 14},
-    sha256: '83ecc258c7f7dedcabf4c66de8f14f0fc68335048086771f6d4f27fb2e2fc1e4',
+    sha256: '172e6ca6b5b073b6d28ade73ea1b609bdd15d812ffe54a7cacda100a0ebce27f',
   ),
   FilterDef(
     id: 'digicam_toy',
@@ -563,7 +563,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 75,
     skinProtect: 100,
     effects: {'vignette': 30, 'grain': 10},
-    sha256: '7b99affb4dec7d789e78a986cfbada29c89100ad7fdc18220b27ff9abcc23cd6',
+    sha256: '9fdb6177e29e248c463bc8c178f77a6993e9068dc9f2a373b5f63ed84dcf7d33',
   ),
   FilterDef(
     id: 'digicam_lofi',
@@ -574,7 +574,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 75,
     skinProtect: 100,
     effects: {'grain': 24},
-    sha256: '31523ad82b4d87ff97abe6acc97698dd439c32a44f9f6335420cac7b4b7f0268',
+    sha256: '55bb8ccd8b96235b8957fd8767b9bb892bda7f675fdff8007434110875a7890e',
   ),
   FilterDef(
     id: 'mood_y2k_bloom',
@@ -585,7 +585,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 70,
     skinProtect: 100,
     effects: {'halation': 25},
-    sha256: 'e53ef7e624fb079c078771c592aeced7f9cad5d856292b9b68f040ce86d24e41',
+    sha256: 'f23d51c38822319fe7d939e89f60d714a169f621864c4d9605d1cf6caac18eca',
   ),
   FilterDef(
     id: 'mood_fresh',
@@ -595,7 +595,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 75,
     skinProtect: 85,
-    sha256: 'b5fab87ac02bf204db4cc075aad69eec7e8f2c71e850e0777a8ed0fd62ee88d8',
+    sha256: '763cd80619fd2e1b08023ecea3250c599ec88e74b0b8d95514eb1ea51fb5fbdf',
   ),
   FilterDef(
     id: 'mood_sunset',
@@ -605,7 +605,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: '9b7770b742d821b18ec1f318a4df62cfbaa45b29cfffbc995bcf266824f4bab7',
+    sha256: '1857718fc488d164dfcea6e192af3e854fd0892156cd071dc756295bc24014b1',
   ),
   FilterDef(
     id: 'mood_dreamy',
@@ -616,7 +616,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 70,
     skinProtect: 100,
     effects: {'halation': 15},
-    sha256: '9b4105f541f7562c424a60db9e41f609ebdf4296db5fe02fee7d3dc6c57f0c39',
+    sha256: '9547900eb0bd8bffb6ef30d0b5cf872e9dd5efc0f6ebe6a0257049f859e1bdc8',
   ),
   FilterDef(
     id: 'mood_lavender',
@@ -626,7 +626,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: '6a29b5d30656e945a1123d7341d024b327f8c042465bf42d0796571f4ff259c8',
+    sha256: '3b58461394fc1a4893cd7fa88e9caeaa9de376fc6195d6306c5d1dcab9050240',
   ),
   FilterDef(
     id: 'mood_mint',
@@ -636,7 +636,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: '6a81030f02f668ca7a06cf0f1fe04f0123d924878384c74e570dfa4e00bfc206',
+    sha256: 'f2fee3e235e226dd49fd5eba57777258bdb5a03184a97b338892a172b708f6d4',
   ),
   FilterDef(
     id: 'mood_cocoa',
@@ -646,7 +646,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: '9c8348bc71d87125ce4a46af5b9c1dcf7be94fd4a959f7c2a85910400404b694',
+    sha256: 'b163a1c3a13a1dfebef13f7ee3a3d7eda42122e1422bc5b0da3e17f9845d80d9',
   ),
   FilterDef(
     id: 'mood_rainy',
@@ -656,7 +656,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: 'ebe8d4d86830171183a42813d3fcf73399b2a1cce087818393fb69978814adae',
+    sha256: '8cd8c040d43623da688805076fc1281e5bc20525f7fd72b56781f6c320802ce8',
   ),
   FilterDef(
     id: 'mood_cafe',
@@ -666,7 +666,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: '1afeb8e4af0c2d15e49f7f9d368c1883aceb5d90be558b9c2aa0d6006fe09d68',
+    sha256: '95443b74349fc1c585304aeab08313468104094e09ca379c6f407434fd8837f4',
   ),
   FilterDef(
     id: 'mood_cherry',
@@ -678,7 +678,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 20},
     sparkleStyle: 'heart',
-    sha256: 'f5087635d31a77dd06acdcfaf90c50c1eb64e68420a3cfe3cd7f858478f5af86',
+    sha256: 'c5bf04df3bc4105075e238305dbd9641d0495a3a20afadf59c646df5f521e388',
   ),
   FilterDef(
     id: 'mood_ash',
@@ -688,7 +688,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 70,
     skinProtect: 100,
-    sha256: '8f658f54abe7283b85bdcec6de228c97fec9e7f6ff1425fd64bcaecc74be378b',
+    sha256: 'd789f1708145cda3eadc67b606b384b5fd793d9f2d99b67d2406218c9cc1405b',
   ),
   FilterDef(
     id: 'mood_matcha',
@@ -698,7 +698,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 70,
     skinProtect: 100,
-    sha256: '3139b11a3f85f0b5ac43b1d1bc78b21122bbe0942af9c7ddfc17fd9c1958ca82',
+    sha256: '6b1193578e7cf988583c0c7150a7af4a99f7d01696133235592e5b3acee93208',
   ),
   FilterDef(
     id: 'mood_persimmon',
@@ -708,7 +708,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 70,
     skinProtect: 100,
-    sha256: '2fef5606c088876002c0968bd281c33593e2ffd6d9bd9754e404b9855504c728',
+    sha256: '97fa8113460fb4dc2e6836f4131f25f67bc584cfa1a4c3b5ed23fea1c48d4db7',
   ),
   FilterDef(
     id: 'mood_haze',
@@ -720,7 +720,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'halation': 16, 'grain': 14, 'sparkle': 18},
     sparkleStyle: 'star',
-    sha256: '1d6316c917aaa8e86b60b59383b47f071c63a0d3e6b807ddf40f170dfab64008',
+    sha256: '19313656606be6fbbae0405aec283a064f33f4e7f603b6b4bfc6629874798f4e',
   ),
   FilterDef(
     id: 'mood_candy',
@@ -733,7 +733,7 @@ const builtInFilters = <FilterDef>[
     effects: {'sparkle': 22},
     sparkleStyle: 'heart',
     sparkleSource: 'face',
-    sha256: '304d80a193714118b217584852990c07f4073a6a9e9e8f15825bc3666b1ff863',
+    sha256: 'bc0bd22982e7ef03b99336e8525184474c213cd91a8bc4bacefc856e38a0cdc9',
   ),
   FilterDef(
     id: 'mood_river',
@@ -743,7 +743,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 70,
     skinProtect: 100,
-    sha256: '8f037557172a3ef2d72068373cc2a92f7fbba52e92ed10aa925e792b0e075b64',
+    sha256: 'aea568bc1ff074f31492cf8af2ed150a703e9c612dc33812c7d62c932806169e',
   ),
   FilterDef(
     id: 'mood_aura',
@@ -755,7 +755,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 22, 'halation': 10},
     sparkleStyle: 'rainbow',
-    sha256: '3f61505aad8a98eacb565571cb16cef2e23c3f5a60ef42e78dc69c8c7796be25',
+    sha256: '8b84bb6f41e97e57e5a00658a2ab3b0ae88b8429844a66b92adcd80ed33d81e0',
   ),
   FilterDef(
     id: 'sparkle_star',
@@ -767,7 +767,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 85,
     effects: {'sparkle': 45},
     sparkleStyle: 'star',
-    sha256: '54e96fdd7fc751c86101136bd5c36d8f7f6f5106f1d946d318e6ea0f6993b261',
+    sha256: 'fafeded295dc1be5070b96a3c7afee7502152210cb70d98073200f427376e20e',
   ),
   FilterDef(
     id: 'sparkle_gold',
@@ -779,7 +779,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 50, 'halation': 10},
     sparkleStyle: 'gold',
-    sha256: '44bf742d7204319cabc086053536e34e8cb3b20a67ac6a60951c90294b78eb2c',
+    sha256: 'd8ac912e7f5e03ee2991be4c19cc0da938b50e8250fdea38ca225c0a4d7b75a2',
   ),
   FilterDef(
     id: 'sparkle_rainbow',
@@ -791,7 +791,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 85,
     effects: {'sparkle': 45},
     sparkleStyle: 'rainbow',
-    sha256: '46b096a8bd7d01785dca9be2c0647e40ebca4981de8964ceea9ee8af43f72fb1',
+    sha256: 'aaad2f0113a7eb48ce6116a56d87ec98350ed871dddf6b50f4bdfafea2ac80f6',
   ),
   FilterDef(
     id: 'sparkle_heart',
@@ -803,7 +803,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 40},
     sparkleStyle: 'heart',
-    sha256: 'fabb78105f9a32ce6fa0f1ae9222e17ddb8c60c60e149f674d7f959135e9fdbe',
+    sha256: '05695905cf1708b7ad246c8c0c176815ac0d878fc5b97224120d856be48de538',
   ),
   FilterDef(
     id: 'sparkle_snow',
@@ -815,7 +815,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 85,
     effects: {'sparkle': 40},
     sparkleStyle: 'snow',
-    sha256: '15a14a70af0d41ce6ed3347e4c3c10f7ea597ab7a41334c058bf4785747bedf5',
+    sha256: '815decf651c1d5aaa2a8ab7833b8ef629d045de169ab6443f7ac46215c3d41a9',
   ),
   FilterDef(
     id: 'sparkle_glasses',
@@ -840,7 +840,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 35, 'halation': 20},
     sparkleStyle: 'star',
-    sha256: 'e971ee909f80fbb741f6575b3a3a93a5ced17c2f847a64a895a0d57bf4f3ce54',
+    sha256: '13782866d9f51a84da795847e9ab2c9e79015b4ed913e2c3b24e780d19b8c090',
   ),
   FilterDef(
     id: 'sparkle_chrome',
@@ -852,7 +852,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 30},
     sparkleStyle: 'cross',
-    sha256: 'b0076bf5cfce748223a35c9b8b7dde7e5a85d8d37907cf96d201001fbce63897',
+    sha256: '732c4c8042b2a3db91ca5a9d61428176e6e77f3c65a715dfb953a631df46efc5',
   ),
   FilterDef(
     id: 'sparkle_firefly',
@@ -864,7 +864,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 28, 'halation': 12},
     sparkleStyle: 'star',
-    sha256: 'c94964acd4b8be2b1c1b85d6bf5b8edf6bab5eeac23916fc5916943081b3df8d',
+    sha256: '9a6073b94889b15cafd9ea82a5e065dab946b3d9d7d2ef37ea99ece578c2a480',
   ),
   FilterDef(
     id: 'food_fresh',
@@ -874,7 +874,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: 'de03252f464aa8f3b418507a6d456dbb97e7162848b3dfed1c3a4662ee3f2ea0',
+    sha256: '2f330475900838399e0d932c4572e3b880eb33ab8f0ed1e72ca60918bcb898dd',
   ),
   FilterDef(
     id: 'food_warm',
@@ -884,7 +884,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: '9e05f4348d552ed68cf95cc773e884db5bd58201629092eced5747306a2df512',
+    sha256: '74a37f92f16f4fdb4374f093404f05e1a4e2db23cfedd7c16227adf770348a3a',
   ),
   FilterDef(
     id: 'food_dessert',
@@ -894,7 +894,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 85,
-    sha256: '483921b2b10e9a021b9675711930f192bf41707db46f7c0a3314840186d3547e',
+    sha256: '1fb57c43e57d048ae41ce4625eca07959e289f9bd7dfe408792e14b942448248',
   ),
   FilterDef(
     id: 'food_bright',
@@ -904,7 +904,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: 'a1e0bcea22e44eb4177060b35aa3d6a5d7d6d66bf7941375278c42e166be8b72',
+    sha256: '81da1133dc6ed550de6c9c822b3ee6550fc694b2d86b7687c46bbf6bdfbeaaa5',
   ),
   FilterDef(
     id: 'food_night',
@@ -914,7 +914,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: '343f159e627aee0b967e5e9f3e1dc968e13c16e221cbb3cac3e4ace580929426',
+    sha256: '2ab5de3885f8f0888da970cd878ddc5763f9416bd406315ffd1719a9690c5124',
   ),
   FilterDef(
     id: 'food_brunch',
@@ -924,7 +924,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: 'a3544e32c441a7f7ca1c1708abc52a811526a45954bea71972dfbff484abad60',
+    sha256: '582516d66d97f89a371607827df645cdd2e7e5f6a66eb09422f93e7227367f09',
   ),
   FilterDef(
     id: 'food_grill',
@@ -934,7 +934,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: 'b4b0176190185c1f2a3687a737355e1073a84d203f1ecafc4bc0474f5be4b9d1',
+    sha256: 'f2a1b0ed3acfe76f9b4ba6d26a9ca9ffc8f69689ec357af89f4323d89a71ea5f',
   ),
   FilterDef(
     id: 'food_espresso',
@@ -944,7 +944,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 70,
     skinProtect: 100,
-    sha256: '4672fbc4cd0f203bf3b6253b0a4b0984b1bc655d472590dd2b55aa5257fd77e6',
+    sha256: '1f3bd8b142fd8316b7f7cb5d7cbc613630e5bee7380758a4bed0d3d59ade9aed',
   ),
   FilterDef(
     id: 'food_iced',
@@ -956,7 +956,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 20},
     sparkleStyle: 'cross',
-    sha256: 'b27530f0077068f8897765c502bf85218a0a6a427ded9cccdf27aa7070730cc4',
+    sha256: '5ad3daf7cf536ca985f8befe409fb76037c61d7153c6c85da4d95f59047bd1f8',
   ),
   FilterDef(
     id: 'scenery_sky',
@@ -976,7 +976,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 100,
-    sha256: 'bfbc31fcc96c1362b873c68f9a8601ae944d452718e11fc0dd67a9faf3e0505b',
+    sha256: 'ac2cc0e343e98477e8b6f3675210b11c4e2c06d3d5ad374310bff0757f3d8d52',
   ),
   FilterDef(
     id: 'scenery_sea',
@@ -986,7 +986,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: '3323b53aab8190660fd193a90abcab0ebc6f1112f34b9988bc96e1374d9c3877',
+    sha256: 'f8875630a6df669c23a9e67046b10d6ceedaa4e06888fdf6a7d4ec114f6f9631',
   ),
   FilterDef(
     id: 'scenery_forest',
@@ -996,7 +996,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: '982f3187e95194b753c42b706f76b4fb60f362647d30673ed3fc2274ab453451',
+    sha256: 'b376f4ccd89fedce895f3697bca708807183f17838eed413450d5147045c15bc',
   ),
   FilterDef(
     id: 'scenery_city',
@@ -1006,7 +1006,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 100,
-    sha256: 'b637fe2a3d9ca9d92d4fb57250eba73662a3b5ea48251a501e967047f1062af3',
+    sha256: '62ad8d1b08310dd30940545137d6c63b5d98fc971577d99ca8fe3e25158dba98',
   ),
   FilterDef(
     id: 'scenery_bluehour',
@@ -1018,7 +1018,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 24},
     sparkleStyle: 'star',
-    sha256: 'c17dc4baba560fdf74fd540e54c38bdbd01b50e957b5462b818a48a50e82c1ac',
+    sha256: '9899233ce7ca254ee0f1aa6de5c1d5f35862f0845cd5bcc8d3e6a4ce5b9f5460',
   ),
   FilterDef(
     id: 'scenery_flower',
@@ -1028,7 +1028,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 75,
     skinProtect: 85,
-    sha256: '40b7a876b12c8108af109eff50b2ead42d7059f778a2e4460c790a9be860de8b',
+    sha256: '2663f7a04cb8308821f5e308f0cf29f8e1d4a3f9d0aa69994617580ad7070f2e',
   ),
   FilterDef(
     id: 'scenery_mist',
@@ -1038,7 +1038,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 70,
     skinProtect: 100,
-    sha256: 'bc38229d15e511960018d93c8bb4bd1a9c1922ad39e8dc95214f3f13b2cad57d',
+    sha256: 'e4e009cb5b17656fc21e4228462d9d10dc8fab5ad2c2f7969a93f14f71567ab4',
   ),
   FilterDef(
     id: 'scenery_clear',
@@ -1048,7 +1048,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 75,
     skinProtect: 85,
-    sha256: '059e6e09a886e15a7336358b36a6c9ed2330e638085bea3f6ed3ed551a5e6394',
+    sha256: 'cc45864155221928322d2ca6e97d585b3b19dcf9da3656606f6b99e88cb98804',
   ),
   FilterDef(
     id: 'night_city',
@@ -1058,7 +1058,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 100,
-    sha256: '92d65c61b8d899605451df6de7345254b3f79c0278d19abcf50140079fda3033',
+    sha256: '76ba63dae2665149b3ca2d06f0f27bac2cb8c772e74c5b9fa421b0914cc247fa',
   ),
   FilterDef(
     id: 'night_neon',
@@ -1068,7 +1068,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 100,
-    sha256: 'aa919eeaff98d5e295a7d0b5de36551c0c428d21d93a708dfc70d100af181014',
+    sha256: '612410a369e9691653332e79d2deb2f7b8dbe08a109744ce74e37c6e790b2b58',
   ),
   FilterDef(
     id: 'night_moon',
@@ -1078,7 +1078,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 100,
-    sha256: 'c5a45c4f165e069a0e2f9f2069620789f7f1ee05b6c5108d826dca25abe3e5af',
+    sha256: 'ff8fbfbf62dd501e6fbf1843fbbb24e87e835f7b9b5ea7a1f7f39c673c1cf10e',
   ),
   FilterDef(
     id: 'night_lamp',
@@ -1088,7 +1088,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 100,
-    sha256: '92523f8d0ed5d94d8fb90f78020a9ff42aabfea32a195d02edc5ee2d985be445',
+    sha256: '09a6204c8c76b96b2357623004d10b03b76d7e37de4c6d93fd6985b3ebca8316',
   ),
   FilterDef(
     id: 'night_tungsten',
@@ -1099,7 +1099,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 75,
     skinProtect: 100,
     effects: {'halation': 30, 'grain': 16},
-    sha256: 'f30771af4ec1dd917dff2f7cff812666aa7ede2415f40a228f366ea4e9a9ffad',
+    sha256: 'f094c41dd9ef77b495a0268c5f826bf007ff5912db90c8d2d5267fa20b78d487',
   ),
   FilterDef(
     id: 'night_deepsea',
@@ -1111,7 +1111,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 20},
     sparkleStyle: 'cross',
-    sha256: 'c74ecc80db346de4eef77844a3a939a83a5eb36f7b5c0015a97fa7f4650abc0c',
+    sha256: '72e764048015dde17d478dcbee4fccbe7554a68548ef0ae957393a7617184268',
   ),
   FilterDef(
     id: 'night_plum',
@@ -1121,7 +1121,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 70,
     skinProtect: 100,
-    sha256: '065a5df3c764407c93f3ef2e76cf7f8c6c271d41538b4a67062f06a97a166556',
+    sha256: 'd9a2fe293a8e115d711368eeedb8afd33b79cb922ac335a177fc1be4f82638ba',
   ),
   FilterDef(
     id: 'bw_classic',
@@ -1188,7 +1188,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 100,
     skinProtect: 0,
     tonal: true,
-    sha256: '0d91e8f90eb8f0d93b54c6b9bc8f8e2a161f5b1f996456db0abb7d8b2c6907d2',
+    sha256: 'e4e77f395ad77cd2351b3cead1b23eff77d121b8f0c133486f3452bf25109078',
   ),
   FilterDef(
     id: 'bw_grit',
@@ -1211,7 +1211,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 100,
     skinProtect: 0,
     tonal: true,
-    sha256: '70e1ba4eb6aa27ff2c99a14a66d2beb30e17504a87a78f98bf67e94dad951079',
+    sha256: 'ff7b4c762a84f7944bcc1c18d88eead459fa86846a8a4e7552a25c7e1f3a0fa2',
   ),
   FilterDef(
     id: 'season_spring',
@@ -1221,7 +1221,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: '985c0457b2e0a3763f9caa618fe560c2f497a164e8de842ddc02e59217017b12',
+    sha256: 'e9e6d59ef63e63188d9a742524e7a51f2466676297ea92b068151a1522458354',
   ),
   FilterDef(
     id: 'season_summer',
@@ -1231,7 +1231,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: '5becc424d64fe6f888cb97178f758efd16e0c94993002a274c6addcc24ddc7da',
+    sha256: '8c45a1bb6b933b8374bd786db23b4480ec25540ddf52976ee4cb037f2329d221',
   ),
   FilterDef(
     id: 'season_autumn',
@@ -1241,7 +1241,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 80,
     skinProtect: 100,
-    sha256: '1cc32105ad575a58847938bb4f7598ef2e374ef79f97601f21a906e50c61971c',
+    sha256: 'e4ab39d63e6ace65957ec2a70c47b04dc4d4d548ab8981099be441aaaad276ae',
   ),
   FilterDef(
     id: 'season_winter',
@@ -1251,7 +1251,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 80,
     skinProtect: 85,
-    sha256: 'bdd2efc76c3537be5274e534b07054f30280215cf6a2707874714e1291fe236e',
+    sha256: '9c65c63f4a25cefa0a30f3d8707f30cb22c88242bb0a1b9dee121ff5ee48e7be',
   ),
   FilterDef(
     id: 'season_holiday',
@@ -1263,7 +1263,7 @@ const builtInFilters = <FilterDef>[
     skinProtect: 100,
     effects: {'sparkle': 30},
     sparkleStyle: 'gold',
-    sha256: '02893ca34729d9ec99177ed43b35451c5a41317cc236941a2fac4d7bd09dbae6',
+    sha256: '37f84bba7f8db6f9bb9d33b6d10ed51e79a65416fcccd52a27e32d3dd45dc113',
   ),
   FilterDef(
     id: 'season_barley',
@@ -1273,6 +1273,6 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 70,
     skinProtect: 100,
-    sha256: 'baf6c57bb6c0c6edd501e99e554155a5ee51576ed3e777a4767c9a2519c1a44f',
+    sha256: '27ac4e4e72b4abedae1c91a9db1e0b8e768aaf94c10bc45e87c1223924405809',
   ),
 ];

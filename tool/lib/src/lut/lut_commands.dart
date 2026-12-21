@@ -22,7 +22,7 @@ List<String> bakeRecipes(Ssot s, {String? only}) {
         lut = Recipe.parse(
           id,
           loadYamlMap(s.repo.read(rel), sourceUrl: rel),
-        ).bake(s.filters.lutSize);
+        ).bake(s.filters.lutSize, guard: f.toneGuard ? const ToneGuard() : null);
       } else if (s.repo.exists(cube)) {
         lut = parseCube(s.repo.read(cube)).resample(s.filters.lutSize);
       } else {
@@ -70,6 +70,7 @@ List<(String, LutReport)> verifyAll(Ssot s, {String? only}) {
             tonal: f.tonal,
             grayExempt: f.exempt.contains('gray_ramp'),
             skinProtect: f.skinProtect / 100,
+            natural: f.toneGuard,
           ),
         ),
   ];

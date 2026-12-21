@@ -314,6 +314,7 @@ class FilterSpec {
     required this.skinProtect,
     this.sparkleStyle,
     this.sparkleSource,
+    this.toneGuard = false,
   });
 
   final String id;
@@ -335,10 +336,18 @@ class FilterSpec {
   /// 0~100. 피부 마스크 위 보호 강도.
   final int skinProtect;
 
+  /// LUT 를 구울 때 하이라이트·검정 보호를 넣는지 (recipe.dart toneGuard).
+  /// 생략하면 [toneGuardCategories] 카테고리만 켠다.
+  final bool toneGuard;
+
   String get lutFile => 'apps/mobile/assets/luts/${id}_v$version.png';
   String? get frontLutFile =>
       frontLut == null ? null : 'apps/mobile/assets/luts/${frontLut}_v$version.png';
 }
+
+/// 하이라이트·검정 보호를 기본으로 켜는 카테고리 — 자연스러움이 목표인 묶음.
+/// 필름·디카·무드처럼 날린 흰색·뜬 검정이 의도인 묶음은 끈다 (필터마다 tone_guard 로 바꿀 수 있다).
+const toneGuardCategories = {'portrait', 'daily', 'tone'};
 
 class FiltersSpec {
   new(this.lutSize, this.frontScale, this.categories, this.filters);
@@ -382,6 +391,7 @@ class FiltersSpec {
           'sparkle_style',
           'sparkle_source',
           'skin_protect',
+          'tone_guard',
         })
         ..str('id', pattern: RegExp(r'^[a-z]+_[a-z0-9_]+$'));
       if (!seen.add(id)) errors.add('filters.yaml[$id]: id 가 겹쳐요');
@@ -441,6 +451,7 @@ class FiltersSpec {
           sparkleSource: m['sparkle_source'] == null
               ? null
               : f.oneOf('sparkle_source', sparkleSources),
+          toneGuard: f.flag('tone_guard', fallback: toneGuardCategories.contains(category)),
         ),
       );
     }

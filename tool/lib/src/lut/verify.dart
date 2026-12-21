@@ -28,6 +28,8 @@ class FilterGates {
     required this.skinHighlightLMax,
     required this.grayRampDeltaEMax,
     required this.blackLiftMax,
+    this.naturalWhiteDetailMin = 2,
+    this.naturalBlackLiftMax = 16,
   });
 
   factory fromYaml(Map<String, Object?> gates) {
@@ -40,6 +42,8 @@ class FilterGates {
       skinHighlightLMax: (f['skin_highlight_lstar_max']! as num).toDouble(),
       grayRampDeltaEMax: (f['gray_ramp_delta_e2000_max']! as num).toDouble(),
       blackLiftMax: (f['black_lift_rgb_max']! as num).toDouble(),
+      naturalWhiteDetailMin: (f['natural_white_detail_lstar_min']! as num).toDouble(),
+      naturalBlackLiftMax: (f['natural_black_lift_rgb_max']! as num).toDouble(),
     );
   }
 
@@ -49,6 +53,12 @@ class FilterGates {
   final double skinHighlightLMax;
   final double grayRampDeltaEMax;
   final double blackLiftMax;
+
+  /// 자연 필터(하이라이트·검정 보호를 구운 것): 흰 옷 결(입력 L* 92 와 99 의 출력 차)이 이만큼은 남아야 한다.
+  final double naturalWhiteDetailMin;
+
+  /// 자연 필터: 검정이 뜨는 상한 (0~255). 다른 필터는 [blackLiftMax].
+  final double naturalBlackLiftMax;
 }
 
 /// 필터 하나의 승인 검사 결과.
@@ -60,12 +70,15 @@ class LutReport {
   double worstGrayDeltaE = 0;
   double blackLift = 0;
 
+  /// 흰 옷 결: 회색 L* 92 와 99 입력의 출력 L* 차. 날아가면 0 에 가깝다.
+  double whiteDetail = 0;
+
   bool get ok => failures.isEmpty;
 
   String summary() =>
       '피부 색상 ${worstHueShift.toStringAsFixed(1)}°, 채도 ${worstSatChangePct.toStringAsFixed(1)}%, '
       'L* ${maxSkinL.toStringAsFixed(1)}, 회색 ΔE ${worstGrayDeltaE.toStringAsFixed(2)}, '
-      '검정 ${blackLift.toStringAsFixed(0)}';
+      '검정 ${blackLift.toStringAsFixed(0)}, 흰 결 ${whiteDetail.toStringAsFixed(1)}';
 }
 
 /// [intensity] (0~1) 로 원본과 섞은 결과를 검사한다. 앱의 기본 강도로 부른다.
@@ -76,6 +89,7 @@ LutReport verifyLut(
   bool tonal = false,
   bool grayExempt = false,
   double skinProtect = 0,
+  bool natural = false,
 }) {
   final report = LutReport();
   Rgb apply(Rgb c) {
@@ -144,8 +158,25 @@ LutReport verifyLut(
   }
   final black = apply((r: 0, g: 0, b: 0));
   report.blackLift = [black.r, black.g, black.b].reduce((a, b) => a > b ? a : b) * 255;
-  if (report.blackLift > g.blackLiftMax) {
-    report.failures.add('검정 띄우기 ${report.blackLift.toStringAsFixed(0)} > ${g.blackLiftMax}');
+  final liftMax = natural ? g.naturalBlackLiftMax : g.blackLiftMax;
+  if (report.blackLift > liftMax) {
+    report.failures.add('검정 띄우기 ${report.blackLift.toStringAsFixed(0)} > $liftMax');
+  }
+  // 흰 옷·하늘 결: L* 92 와 99 회색이 출력에서도 구분돼야 한다 (하얗게 날아가면 0).
+  double grayOfLstar(double lstar) {
+    final y = lstar > 8 ? math.pow((lstar + 16) / 116, 3).toDouble() : lstar / 903.3;
+    final v = linearToSrgb(y);
+    return v;
+  }
+
+  final w1 = grayOfLstar(92);
+  final w2 = grayOfLstar(99);
+  report.whiteDetail =
+      srgbToLab(apply((r: w2, g: w2, b: w2))).l - srgbToLab(apply((r: w1, g: w1, b: w1))).l;
+  if (natural && report.whiteDetail < g.naturalWhiteDetailMin) {
+    report.failures.add(
+      '흰 옷 결 L* 차 ${report.whiteDetail.toStringAsFixed(1)} < ${g.naturalWhiteDetailMin} (하얗게 날아감)',
+    );
   }
   if (lut.bitsPerChannel < 16) {
     report.failures.add('${lut.bitsPerChannel}비트 PNG 는 밴딩이 생겨요 (16비트로 다시 만드세요)');

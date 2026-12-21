@@ -12,17 +12,25 @@
   Android  mipmap-*/ic_launcher.png(옛 방식), ic_launcher_foreground.png·ic_launcher_monochrome.png(적응형),
            mipmap-anydpi-v26/ic_launcher.xml, values/ic_launcher_background.xml
 """
+import argparse
 import json
+import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps" / "mobile"
 
-# 색 (ssot/design_tokens.json light.accent 와 같은 블러시 로즈)
-BG = (0xD6, 0x3A, 0x62)
-FG = (255, 255, 255)
+# 색 (ssot/design_tokens.json light.accent 블러시 로즈, light.canvas 따뜻한 흰색)
+ROSE = (0xD6, 0x3A, 0x62)
+WHITE = (255, 255, 255)
+CANVAS = (0xFF, 0xF8, 0xF5)
+
+# 지금 앱에 들어가는 안. "a" = 손거울+렌즈(로즈 바탕), "b" = 셔터+물결(흰 바탕).
+DESIGN = "a"
+COLORS = {"a": (ROSE, WHITE), "b": (CANVAS, ROSE)}  # (배경, 도형)
+BG, FG = COLORS[DESIGN]
 
 # 도형 — 아이콘 한 변 1024 기준 좌표.
 RING_C = (512, 462)      # 거울(렌즈) 고리 가운데
@@ -54,12 +62,63 @@ def _symbol(draw: ImageDraw.ImageDraw, k: float, ox: float, oy: float, color) ->
     draw.rounded_rectangle([bx0, by0, bx1, by1], radius=(by1 - by0) / 2, fill=color)
 
 
+# ── B 안: 셔터 + 물결 꼬리 (1024 기준) ──
+B_C, B_R = (470, 506), 268   # 셔터 원 가운데·반지름
+B_HOLE = 100                  # 가운데 육각 구멍 안지름의 반
+B_GAP = 22                    # 날개 사이 틈
+B_ROUND = 5                   # 모서리 둥글기
+
+
+def _bez(p0, p1, p2, p3, n=40):
+    out = []
+    for i in range(n + 1):
+        t = i / n
+        a, b, c, e = (1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3
+        out.append((a * p0[0] + b * p1[0] + c * p2[0] + e * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + e * p3[1]))
+    return out
+
+
+def _mask_b(big: int, k: float, ox: float, oy: float) -> Image.Image:
+    """셔터 모양 (흰 = 도형). 원 + 꼬리를 칠하고 육각 구멍·여섯 틈을 판 뒤 모서리를 둥글게."""
+    m = Image.new("L", (big, big), 0)
+    d = ImageDraw.Draw(m)
+    cx, cy, R, rk, g = ox + B_C[0] * k, oy + B_C[1] * k, B_R * k, B_HOLE * k, B_GAP * k
+
+    def on(deg):
+        t = math.radians(deg)
+        return cx + R * math.cos(t), cy + R * math.sin(t)
+
+    def rel(x, y):
+        return cx + R * x, cy + R * y
+
+    d.ellipse([cx - R, cy - R, cx + R, cy + R], fill=255)
+    tip = rel(1.38, 0.26)
+    tail = _bez(on(8), rel(1.04, 0.42), rel(1.22, 0.44), tip) + _bez(tip, rel(1.26, 0.62), rel(1.02, 0.80), on(42))
+    d.polygon(tail + [(cx, cy)], fill=255)
+    c30 = math.cos(math.radians(30))
+    d.polygon([
+        (cx + rk / c30 * math.cos(math.radians(i * 60 + 60)), cy + rk / c30 * math.sin(math.radians(i * 60 + 60)))
+        for i in range(6)
+    ], fill=0)
+    for i in range(6):
+        phi = math.radians(i * 60 + 30)
+        # 틈의 안쪽 가장자리가 구멍 변의 연장선이 되게 반 폭만큼 안으로 (날개 끝 턱 없음).
+        tx, ty = cx + (rk - g / 2) * math.cos(phi), cy + (rk - g / 2) * math.sin(phi)
+        dx, dy = -math.sin(phi), math.cos(phi)
+        t0 = rk * math.tan(math.radians(30)) - g * 0.6
+        d.line([(tx + dx * t0, ty + dy * t0), (tx + dx * R * 2.2, ty + dy * R * 2.2)], fill=0, width=round(g))
+    return m.filter(ImageFilter.GaussianBlur(B_ROUND * k)).point(lambda v: 255 if v > 127 else 0)
+
+
 def full_icon(size: int) -> Image.Image:
     """정사각 아이콘 (배경 꽉 참, 투명 없음 — 스토어가 모서리를 둥글게 깎는다)."""
     big = size * SS
     im = Image.new("RGB", (big, big), BG)
     d = ImageDraw.Draw(im)
     k = big / 1024
+    if DESIGN == "b":
+        im.paste(FG, (0, 0), _mask_b(big, k, 0, 0))
+        return im.resize((size, size), Image.LANCZOS)
     _symbol(d, k, 0, 0, FG)
     # 고리 안쪽을 배경색으로 비우고 빛 반사 두 개.
     cx, cy = RING_C[0] * k, RING_C[1] * k
@@ -78,6 +137,9 @@ def foreground(size: int, color=FG) -> Image.Image:
     view = big * 72 / 108
     k = view / 1024
     off = (big - view) / 2
+    if DESIGN == "b":
+        im.paste(color + (255,), (0, 0), _mask_b(big, k, off, off))
+        return im.resize((size, size), Image.LANCZOS)
     _symbol(d, k, off, off, color + (255,))
     cx, cy = off + RING_C[0] * k, off + RING_C[1] * k
     d.ellipse([cx - RING_IN * k, cy - RING_IN * k, cx + RING_IN * k, cy + RING_IN * k], fill=(0, 0, 0, 0))
@@ -87,7 +149,21 @@ def foreground(size: int, color=FG) -> Image.Image:
 
 
 def main() -> None:
+    global DESIGN, BG, FG
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--preview", action="store_true", help="두 안 미리보기만 (앱 파일은 안 바꿈)")
+    args = ap.parse_args()
     brand = ROOT / "design" / "brand"
+    if args.preview:
+        chosen = DESIGN
+        for name in COLORS:
+            DESIGN = name
+            BG, FG = COLORS[name]
+            full_icon(1024).save(brand / f"icon_{name}_preview_1024.png")
+        DESIGN = chosen
+        BG, FG = COLORS[chosen]
+        print("미리보기 만듦")
+        return
     full_icon(1024).save(brand / "icon_master_1024.png")
     full_icon(512).save(brand / "icon_store_512.png")
 

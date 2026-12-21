@@ -1,6 +1,9 @@
 # 브랜드 — 앱 아이콘
 
-- 생김새: 손거울 + 렌즈 (오너가 GPT 로 고른 그림 `icon_original_reference.png`, 2026-12-21).
+- 두 안 (오너가 GPT 로 만든 그림, 2026-12-21):
+  - **A 손거울 + 렌즈** (로즈 바탕·흰 도형) `icon_original_reference.png` → 지금 앱에 들어감
+  - **B 셔터 + 물결** (흰 바탕·로즈 도형) `icon_b_original_reference.png`
+  - 바꾸려면 `make_icons.py` 의 `DESIGN = "b"` 후 실행. 두 안 미리보기: `--preview` → `icon_a/b_preview_1024.png`.
 - 원본은 `make_icons.py` 안의 도형 값(1024 기준 좌표)과 색(`ssot/design_tokens.json` light.accent `#D63A62`).
   받은 그림의 울퉁불퉁한 가장자리·받침대 가운데 네모 홈·배경 얼룩은 AI 그림 흔적이라 빼고 같은 비율로 다시 그렸다.
 - 고치면: `python3 design/brand/make_icons.py` → iOS AppIcon 세트, 안드로이드 옛 아이콘·적응형(앞·배경·테마 단색),

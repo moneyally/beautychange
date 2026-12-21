@@ -32,6 +32,7 @@ skin_protect_default: 85
 
 categories:
   - {id: portrait, label: filterCatPortrait}
+  - {id: daily, label: filterCatDaily}
   - {id: tone, label: filterCatTone}
   - {id: film, label: filterCatFilm}
   - {id: digicam, label: filterCatDigicam}
@@ -55,6 +56,11 @@ filters:
   - {id: portrait_clear, version: "1.0", category: portrait, label: filterPortraitClear, tier: free, intensity: {rear: 80}, skin_protect: 90, sha256: 8be220a091ee769445ca01c6130549386c22413cf8420c9d302439e951b23859}
   - {id: portrait_glow, version: "1.0", category: portrait, label: filterPortraitGlow, tier: pro, intensity: {rear: 70}, effects: {halation: 18}, skin_protect: 90, sha256: 0cbbfaf99e33b22e6cc265f7b368aeaf512fd7d7b8ae54e64057547ea1b24b64}
   - {id: portrait_mocha, version: "1.0", category: portrait, label: filterPortraitMocha, tier: pro, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: a01723614963561df77353d6b6d9415704d6b18f220aa395ebc3d5170a93dd67}
+  # ── 데일리 폰카 (쨍한 폰 기본 사진을 덜 꾸민 맑은 톤으로. 조사 docs/research/daily_phone_look_2026-12-21.md)
+  - {id: daily_clear, version: "1.0", category: daily, label: filterDailyClear, tier: free, intensity: {rear: 70}, sha256: 6ae6d42f1ce2f233cc1c3c358432ae9699b90eec8c9c0b106519774f699bd7c6}
+  - {id: daily_cool, version: "1.0", category: daily, label: filterDailyCool, tier: free, intensity: {rear: 70}, sha256: f58a04186b3bf395fd4b3765109fd11c3bc3ef2c21694a09d93960623d42ebbc}
+  - {id: daily_cozy, version: "1.0", category: daily, label: filterDailyCozy, tier: free, intensity: {rear: 55}, exempt: [gray_ramp], sha256: dc54f402281b86b88209cc9f14f4209dfc494d1f164a34a264e5281d59f14213}
+  - {id: daily_rose, version: "1.0", category: daily, label: filterDailyRose, tier: free, intensity: {rear: 60}, sha256: 85e69fd685d5acb62c4b495df0fe128e7738658497ebb321ce160e37c29c7905}
   # ── 기본
   - {id: tone_vivid, version: "1.0", category: tone, label: filterToneVivid, tier: free, intensity: {rear: 80}, sha256: 1e8c6607ab0bf4f4838934a5a9932d1d059081dc6b1a24d686c90caaf16d30f1}
   - {id: tone_vivid_warm, version: "1.0", category: tone, label: filterToneVividWarm, tier: free, intensity: {rear: 80}, sha256: 77b5040688f0e56af587ff263804ddfb967f38487ef1d3a7796fab5cd074dcca}

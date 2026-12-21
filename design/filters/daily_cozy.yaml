@@ -1,0 +1,12 @@
+# 필터 레시피 — daily_cozy (포근)
+# `dart run tool/bin/bc_tool.dart lut bake --id daily_cozy` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 데일리 폰카 묶음: 노란 기운이 도는 따뜻한 일상 톤. 너무 노랗다는 평이 많은 방향이라 기본 강도를 낮게 둔다(filters.yaml).
+desc: "노란 기운이 살짝 도는 포근한 톤"
+ops:
+  - {white_balance: {temperature: 0.11, tint: -0.03}}
+  - {contrast: -0.08}
+  - {highlights: -0.2}
+  - {shadows: 0.12}
+  - {fade: 0.015}
+  - {saturation: -0.05}
+  - {split_tone: {shadow_hue: 210, shadow_sat: 0.02, highlight_hue: 40, highlight_sat: 0.03}}

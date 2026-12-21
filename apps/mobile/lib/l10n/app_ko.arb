@@ -863,6 +863,10 @@
   "@filterCatPortrait": {
     "description": "필터 카테고리 이름 (ssot/filters.yaml). 다른 서비스의 필터 이름 금지"
   },
+  "filterCatDaily": "데일리",
+  "@filterCatDaily": {
+    "description": "필터 카테고리: 쨍한 폰 기본 사진을 덜 꾸민 맑은 톤으로 (ssot/filters.yaml)"
+  },
   "filterCatTone": "기본",
   "@filterCatTone": {
     "description": "필터 카테고리 이름 (ssot/filters.yaml). 다른 서비스의 필터 이름 금지"
@@ -941,6 +945,22 @@
   },
   "filterPortraitMocha": "모카",
   "@filterPortraitMocha": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterDailyClear": "말간",
+  "@filterDailyClear": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterDailyCool": "말간 쿨",
+  "@filterDailyCool": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterDailyCozy": "포근",
+  "@filterDailyCozy": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterDailyRose": "로즈골드",
+  "@filterDailyRose": {
     "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
   },
   "filterToneVivid": "선명",

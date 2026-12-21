@@ -13,6 +13,7 @@ const filterFrontScale = 0.8;
 
 const builtInFilterCategories = <FilterCategory>[
   FilterCategory(id: 'portrait', label: 'filterCatPortrait'),
+  FilterCategory(id: 'daily', label: 'filterCatDaily'),
   FilterCategory(id: 'tone', label: 'filterCatTone'),
   FilterCategory(id: 'film', label: 'filterCatFilm'),
   FilterCategory(id: 'digicam', label: 'filterCatDigicam'),
@@ -25,7 +26,7 @@ const builtInFilterCategories = <FilterCategory>[
   FilterCategory(id: 'season', label: 'filterCatSeason'),
 ];
 
-/// ssot/filters.yaml 의 모든 필터 (73개).
+/// ssot/filters.yaml 의 모든 필터 (77개).
 const builtInFilters = <FilterDef>[
   FilterDef(
     id: 'portrait_neutral',
@@ -128,6 +129,46 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 75,
     skinProtect: 100,
     sha256: 'a01723614963561df77353d6b6d9415704d6b18f220aa395ebc3d5170a93dd67',
+  ),
+  FilterDef(
+    id: 'daily_clear',
+    version: '1.0',
+    category: 'daily',
+    label: 'filterDailyClear',
+    tier: ToolTier.free,
+    rearIntensity: 70,
+    skinProtect: 85,
+    sha256: '6ae6d42f1ce2f233cc1c3c358432ae9699b90eec8c9c0b106519774f699bd7c6',
+  ),
+  FilterDef(
+    id: 'daily_cool',
+    version: '1.0',
+    category: 'daily',
+    label: 'filterDailyCool',
+    tier: ToolTier.free,
+    rearIntensity: 70,
+    skinProtect: 85,
+    sha256: 'f58a04186b3bf395fd4b3765109fd11c3bc3ef2c21694a09d93960623d42ebbc',
+  ),
+  FilterDef(
+    id: 'daily_cozy',
+    version: '1.0',
+    category: 'daily',
+    label: 'filterDailyCozy',
+    tier: ToolTier.free,
+    rearIntensity: 55,
+    skinProtect: 85,
+    sha256: 'dc54f402281b86b88209cc9f14f4209dfc494d1f164a34a264e5281d59f14213',
+  ),
+  FilterDef(
+    id: 'daily_rose',
+    version: '1.0',
+    category: 'daily',
+    label: 'filterDailyRose',
+    tier: ToolTier.free,
+    rearIntensity: 60,
+    skinProtect: 85,
+    sha256: '85e69fd685d5acb62c4b495df0fe128e7738658497ebb321ce160e37c29c7905',
   ),
   FilterDef(
     id: 'tone_vivid',

@@ -1,0 +1,13 @@
+# 필터 레시피 — daily_cool (말간 쿨)
+# `dart run tool/bin/bc_tool.dart lut bake --id daily_cool` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 데일리 폰카 묶음: 말간(daily_clear)과 같고 색온도만 차갑게.
+desc: "쨍함을 빼고 맑고 시원하게"
+ops:
+  - {white_balance: {temperature: -0.04, tint: 0}}
+  - {exposure: 0.05}
+  - {contrast: -0.08}
+  - {highlights: -0.18}
+  - {shadows: 0.12}
+  - {fade: 0.015}
+  - {saturation: -0.08}
+  - {vibrance: 0.05}

@@ -56,6 +56,7 @@ async fn env(admin: bool) -> Env {
         admin_token_hash: admin.then(|| admin_hash(ADMIN)),
         revenuecat: None,
         accounts: None,
+        mailer: None,
     });
     Env { app, svc, db }
 }

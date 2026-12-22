@@ -32,6 +32,11 @@ pub struct Config {
     pub apple_team_id: Option<String>,
     pub apple_key_id: Option<String>,
     pub apple_private_key: Option<String>,
+    /// 카카오 앱 키 (ID 토큰 aud 로 받아 줄 것, 쉼표로 여러 개).
+    pub kakao_app_keys: Vec<String>,
+    /// 비밀번호 찾기 메일 (Resend). 둘 다 있어야 켠다.
+    pub resend_api_key: Option<String>,
+    pub mail_from: Option<String>,
 }
 
 impl Config {
@@ -83,6 +88,16 @@ impl Config {
             apple_team_id: env("BC_APPLE_TEAM_ID"),
             apple_key_id: env("BC_APPLE_KEY_ID"),
             apple_private_key: env("BC_APPLE_PRIVATE_KEY"),
+            kakao_app_keys: env("BC_KAKAO_APP_KEYS")
+                .map(|v| {
+                    v.split(',')
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            resend_api_key: env("BC_RESEND_API_KEY"),
+            mail_from: env("BC_MAIL_FROM"),
         })
     }
 }

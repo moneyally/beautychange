@@ -83,6 +83,7 @@ async fn env(free_credits: i64) -> Env {
         admin_token_hash: None,
         revenuecat: None,
         accounts: None,
+        mailer: None,
     });
     Env {
         app,
@@ -765,6 +766,7 @@ async fn ai_키가_없는_서버는_ai_경로를_끈다() {
         admin_token_hash: None,
         revenuecat: None,
         accounts: None,
+        mailer: None,
     });
     let (ct, body) = multipart(&[("template", "studio_profile")], &[PNG]);
     let (s, _) = call(

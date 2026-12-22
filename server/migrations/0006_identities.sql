@@ -3,8 +3,8 @@
 -- 회원가입 = 처음 로그인 (식별값이 없으면 이 기기의 익명 사용자가 그대로 계정이 된다).
 
 CREATE TABLE identities (
-    provider      text NOT NULL CHECK (provider IN ('apple', 'google')),
-    -- 회사가 준 사용자 번호(sub). 이메일·이름이 아니다.
+    provider      text NOT NULL CHECK (provider IN ('apple', 'google', 'kakao', 'password')),
+    -- 회사가 준 사용자 번호(sub). password 만 로그인 이름 = 이메일(소문자).
     subject       text NOT NULL CHECK (length(subject) BETWEEN 1 AND 255),
     user_id       uuid NOT NULL REFERENCES users(id),
     created_at    timestamptz NOT NULL DEFAULT now(),

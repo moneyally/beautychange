@@ -20,7 +20,8 @@ use base64::{
 };
 use bc_api::{
     AppState,
-    account::{self, Accounts, Apple, AppleSettings, Google, Jwks},
+    account::{self, Accounts, Apple, AppleSettings, Google, Jwks, Kakao},
+    password::Mailer,
     router,
 };
 use http_body_util::BodyExt;
@@ -40,6 +41,7 @@ const APPLE_CLIENT: &str = "com.example.beautychange";
 const TEAM: &str = "TEAM123456";
 const KEY_ID: &str = "KEYID12345";
 const GOOGLE_AUDS: [&str; 2] = ["web-client.apps.googleusercontent.com", "ios-client"];
+const KAKAO_KEY: &str = "kakao-native-app-key";
 
 fn pem(label: &str, der: &[u8]) -> String {
     let b64 = STANDARD.encode(der);
@@ -103,6 +105,13 @@ struct Mock {
     apple_ec_x: Mutex<String>,
     apple_ec_y: Mutex<String>,
     signer: Mutex<Option<Arc<Signer>>>,
+    /// 보낸 메일 (Resend 흉내).
+    mails: Mutex<Vec<Value>>,
+}
+
+async fn send_mail(State(m): State<Arc<Mock>>, Json(body): Json<Value>) -> Json<Value> {
+    m.mails.lock().unwrap().push(body);
+    Json(json!({ "id": "mail-1" }))
 }
 
 async fn jwks(State(m): State<Arc<Mock>>) -> Json<Value> {
@@ -205,6 +214,7 @@ async fn env_with(google: bool, apple: bool) -> Env {
         .route("/auth/keys", get(jwks))
         .route("/auth/token", post(apple_token))
         .route("/auth/revoke", post(apple_revoke))
+        .route("/emails", post(send_mail))
         .with_state(mock.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -232,6 +242,10 @@ async fn env_with(google: bool, apple: bool) -> Env {
             )
             .unwrap()
         }),
+        kakao: google.then(|| Kakao {
+            app_keys: vec![KAKAO_KEY.to_string()],
+            jwks: Jwks::new(format!("{base}/certs"), http.clone()),
+        }),
     });
     let app = router(AppState {
         db: db.clone(),
@@ -241,6 +255,15 @@ async fn env_with(google: bool, apple: bool) -> Env {
         admin_token_hash: None,
         revenuecat: None,
         accounts: (google || apple).then(|| accounts.clone()),
+        mailer: google.then(|| {
+            Arc::new(Mailer {
+                api_key: "re_test".into(),
+                from: "뷰티체인지 <no-reply@example.com>".into(),
+                base: base.clone(),
+                http: http.clone(),
+                code_key: vec![7; 32],
+            })
+        }),
     });
     Env {
         app,
@@ -826,5 +849,441 @@ async fn 애플_연결_끊기를_계속_실패하면_포기하고_토큰을_지�
     assert!(
         sent && payload == json!({}) && err.starts_with("gave_up"),
         "{err}"
+    );
+}
+
+// ── 카카오 ────────────────────────────────────────────────────
+
+fn kakao_token(env: &Env, sub: &str, aud: &str) -> String {
+    id_token(
+        &env.signer,
+        "k1",
+        "https://kauth.kakao.com",
+        aud,
+        sub,
+        now() + 600,
+    )
+}
+
+#[tokio::test]
+async fn 카카오_아이디_토큰으로_로그인하면_계정이_되고_다른_앱_토큰이나_다른_발급자는_거절한다() {
+    let env = env().await;
+    let t = device(&env).await;
+    let (s, b) = call(
+        &env,
+        "POST",
+        "/v1/auth/kakao",
+        Some(&t),
+        json!({ "id_token": kakao_token(&env, "12345", "other-app-key") }),
+    )
+    .await;
+    assert_eq!(
+        (s, b["error"]["code"].as_str()),
+        (401, Some("bad_login")),
+        "다른 앱 키"
+    );
+    // 앱 키는 맞는데 발급자가 카카오가 아님.
+    let google_issued = id_token(
+        &env.signer,
+        "k1",
+        "https://accounts.google.com",
+        KAKAO_KEY,
+        "12345",
+        now() + 600,
+    );
+    let (s, _) = call(
+        &env,
+        "POST",
+        "/v1/auth/kakao",
+        Some(&t),
+        json!({ "id_token": google_issued }),
+    )
+    .await;
+    assert_eq!(s, 401, "카카오가 아닌 발급자");
+
+    let (s, b) = call(
+        &env,
+        "POST",
+        "/v1/auth/kakao",
+        Some(&t),
+        json!({ "id_token": kakao_token(&env, "12345", KAKAO_KEY) }),
+    )
+    .await;
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(b["account"]["provider"], "kakao");
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM identities WHERE provider = 'kakao' AND subject = '12345'",
+    )
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(n, 1);
+}
+
+// ── 이메일+비밀번호 ────────────────────────────────────────────
+
+async fn adult_device(env: &Env) -> String {
+    let (s, b) = call(
+        env,
+        "POST",
+        "/v1/devices",
+        None,
+        json!({ "birth_year": 2000 }),
+    )
+    .await;
+    assert_eq!(s, 201, "{b}");
+    b["token"].as_str().unwrap().to_string()
+}
+
+async fn signup(env: &Env, t: &str, email: &str, pw: &str) -> (u16, Value) {
+    call(
+        env,
+        "POST",
+        "/v1/auth/password/signup",
+        Some(t),
+        json!({ "email": email, "password": pw }),
+    )
+    .await
+}
+
+async fn pw_login(env: &Env, t: &str, email: &str, pw: &str) -> (u16, Value) {
+    call(
+        env,
+        "POST",
+        "/v1/auth/password/login",
+        Some(t),
+        json!({ "email": email, "password": pw }),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn 이메일로_가입하면_비밀번호는_argon2id_해시로만_남고_익명_크레딧이_그대로다() {
+    let env = env().await;
+    let t = adult_device(&env).await;
+    give(&env, &t, 4).await;
+    let before = user_of(&env, &t).await;
+    let (s, b) = signup(&env, &t, " Yuna@Naver.com ", "blue-sky-2026").await;
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(b["account"]["provider"], "password");
+    assert_eq!(b["credits"], 4);
+    assert_eq!(user_of(&env, &t).await, before, "익명 사용자가 그대로 계정");
+    let (subject, hash): (String, String) = sqlx::query_as(
+        "SELECT i.subject, p.hash FROM identities i JOIN passwords p USING (user_id)
+         WHERE i.provider = 'password'",
+    )
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(subject, "yuna@naver.com", "소문자로 정리");
+    assert!(
+        hash.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"),
+        "{hash}"
+    );
+    // 비밀번호는 원래 모양으로도, base64 로도 DB 어디에도 없다.
+    let dump: String =
+        sqlx::query_scalar("SELECT string_agg(row_to_json(p)::text, ' ') FROM passwords p")
+            .fetch_one(&env.db)
+            .await
+            .unwrap();
+    assert!(!dump.contains("blue-sky-2026"));
+    assert!(!dump.contains(&STANDARD.encode("blue-sky-2026")));
+}
+
+#[tokio::test]
+async fn 같은_이메일로_또_가입하면_email_taken_이고_남의_계정에_붙지_않는다() {
+    let env = env().await;
+    let a = adult_device(&env).await;
+    assert_eq!(signup(&env, &a, "a@b.com", "blue-sky-2026").await.0, 200);
+    let b = adult_device(&env).await;
+    let (s, body) = signup(&env, &b, "A@B.com", "other-pass-99").await;
+    assert_eq!(
+        (s, body["error"]["code"].as_str()),
+        (409, Some("email_taken"))
+    );
+    assert_ne!(user_of(&env, &a).await, user_of(&env, &b).await);
+}
+
+#[tokio::test]
+async fn 약한_비밀번호_이상한_이메일_만14세_미만은_가입을_받지_않는다() {
+    let env = env().await;
+    let t = adult_device(&env).await;
+    for (email, pw, code) in [
+        ("a@b.com", "short1", "password_too_short"),
+        ("a@b.com", "password1", "password_too_common"),
+        ("not-an-email", "blue-sky-2026", "bad_email"),
+    ] {
+        let (s, b) = signup(&env, &t, email, pw).await;
+        assert_eq!(
+            (s, b["error"]["code"].as_str()),
+            (400, Some(code)),
+            "{email} {pw}"
+        );
+    }
+    let year = chrono::Datelike::year(&chrono::Utc::now());
+    let (_, kid) = call(
+        &env,
+        "POST",
+        "/v1/devices",
+        None,
+        json!({ "birth_year": year - 12 }),
+    )
+    .await;
+    let kid = kid["token"].as_str().unwrap().to_string();
+    let (s, b) = signup(&env, &kid, "kid@b.com", "blue-sky-2026").await;
+    assert_eq!(
+        (s, b["error"]["code"].as_str()),
+        (403, Some("minor_restricted"))
+    );
+    let unknown = device(&env).await;
+    let (s, _) = signup(&env, &unknown, "who@b.com", "blue-sky-2026").await;
+    assert_eq!(s, 403, "출생연도를 모르면 받지 않는다");
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM passwords")
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[tokio::test]
+async fn 다른_기기에서_비밀번호로_로그인하면_그_계정에_붙고_틀리면_bad_login() {
+    let env = env().await;
+    let a = adult_device(&env).await;
+    give(&env, &a, 3).await;
+    signup(&env, &a, "a@b.com", "blue-sky-2026").await;
+    let b = adult_device(&env).await;
+    give(&env, &b, 2).await;
+    let (s, body) = pw_login(&env, &b, "a@b.com", "wrong-pass-1").await;
+    assert_eq!(
+        (s, body["error"]["code"].as_str()),
+        (401, Some("bad_login"))
+    );
+    let (s, body) = pw_login(&env, &b, "nobody@b.com", "blue-sky-2026").await;
+    assert_eq!(
+        (s, body["error"]["code"].as_str()),
+        (401, Some("bad_login")),
+        "없는 이메일도 같은 답"
+    );
+    let (s, body) = pw_login(&env, &b, "A@b.COM", "blue-sky-2026").await;
+    assert_eq!(s, 200, "{body}");
+    assert_eq!(user_of(&env, &b).await, user_of(&env, &a).await);
+    assert_eq!(body["credits"], 5, "익명 크레딧 2 가 계정으로");
+}
+
+#[tokio::test]
+async fn 같은_이메일로_5번_틀리면_맞는_비밀번호도_잠깐_막힌다() {
+    let env = env().await;
+    let a = adult_device(&env).await;
+    signup(&env, &a, "a@b.com", "blue-sky-2026").await;
+    let b = adult_device(&env).await;
+    for _ in 0..5 {
+        assert_eq!(pw_login(&env, &b, "a@b.com", "guess-pass-1").await.0, 401);
+    }
+    let (s, body) = pw_login(&env, &b, "a@b.com", "blue-sky-2026").await;
+    assert_eq!(
+        (s, body["error"]["code"].as_str()),
+        (429, Some("too_many_attempts"))
+    );
+    // 15분이 지나면 풀린다.
+    sqlx::query("UPDATE login_failures SET at = at - interval '16 minutes'")
+        .execute(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(pw_login(&env, &b, "a@b.com", "blue-sky-2026").await.0, 200);
+}
+
+fn last_code(env: &Env) -> String {
+    let mails = env.mock.mails.lock().unwrap();
+    let text = mails.last().expect("메일")["text"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    text.chars()
+        .filter(|c| c.is_ascii_digit())
+        .take(6)
+        .collect()
+}
+
+#[tokio::test]
+async fn 비밀번호_찾기_번호가_맞으면_바뀌고_다른_기기는_로그아웃된다() {
+    let env = env().await;
+    let (s, b) = call(&env, "GET", "/v1/auth/options", None, Value::Null).await;
+    assert_eq!((s, b["password_reset"].as_bool()), (200, Some(true)));
+    let a = adult_device(&env).await;
+    signup(&env, &a, "a@b.com", "blue-sky-2026").await;
+    let phone = adult_device(&env).await;
+    let (s, _) = call(
+        &env,
+        "POST",
+        "/v1/auth/password/reset/start",
+        Some(&phone),
+        json!({ "email": "A@b.com" }),
+    )
+    .await;
+    assert_eq!(s, 204);
+    assert_eq!(env.mock.mails.lock().unwrap().len(), 1);
+    let code = last_code(&env);
+    let mac: Vec<u8> = sqlx::query_scalar("SELECT code_mac FROM password_resets")
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert!(
+        !String::from_utf8_lossy(&mac).contains(&code),
+        "번호는 HMAC 만"
+    );
+
+    let finish = |code: String, pw: &'static str| json!({ "email": "a@b.com", "code": code, "new_password": pw });
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    let (s, b) = call(
+        &env,
+        "POST",
+        "/v1/auth/password/reset/finish",
+        Some(&phone),
+        finish(wrong.into(), "new-sky-2027"),
+    )
+    .await;
+    assert_eq!((s, b["error"]["code"].as_str()), (400, Some("bad_code")));
+    let (s, b) = call(
+        &env,
+        "POST",
+        "/v1/auth/password/reset/finish",
+        Some(&phone),
+        finish(code.clone(), "new-sky-2027"),
+    )
+    .await;
+    assert_eq!(s, 200, "{b}");
+    let (s, _) = call(&env, "GET", "/v1/me", Some(&a), Value::Null).await;
+    assert_eq!(s, 401, "원래 기기는 로그아웃");
+    let (s, _) = call(
+        &env,
+        "POST",
+        "/v1/auth/password/reset/finish",
+        Some(&phone),
+        finish(code, "again-sky-2028"),
+    )
+    .await;
+    assert_eq!(s, 400, "번호는 한 번만");
+    let other = adult_device(&env).await;
+    assert_eq!(
+        pw_login(&env, &other, "a@b.com", "blue-sky-2026").await.0,
+        401
+    );
+    assert_eq!(
+        pw_login(&env, &other, "a@b.com", "new-sky-2027").await.0,
+        200
+    );
+}
+
+#[tokio::test]
+async fn 비밀번호_찾기는_없는_이메일에도_같은_답이고_메일은_안_보내며_번호는_5번_틀리면_버린다() {
+    let env = env().await;
+    let t = adult_device(&env).await;
+    let (s, _) = call(
+        &env,
+        "POST",
+        "/v1/auth/password/reset/start",
+        Some(&t),
+        json!({ "email": "ghost@b.com" }),
+    )
+    .await;
+    assert_eq!(s, 204);
+    assert!(env.mock.mails.lock().unwrap().is_empty());
+
+    signup(&env, &t, "a@b.com", "blue-sky-2026").await;
+    let p = adult_device(&env).await;
+    call(
+        &env,
+        "POST",
+        "/v1/auth/password/reset/start",
+        Some(&p),
+        json!({ "email": "a@b.com" }),
+    )
+    .await;
+    call(
+        &env,
+        "POST",
+        "/v1/auth/password/reset/start",
+        Some(&p),
+        json!({ "email": "a@b.com" }),
+    )
+    .await;
+    assert_eq!(
+        env.mock.mails.lock().unwrap().len(),
+        1,
+        "1분 안엔 다시 안 보낸다"
+    );
+    let code = last_code(&env);
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    for _ in 0..5 {
+        call(
+            &env,
+            "POST",
+            "/v1/auth/password/reset/finish",
+            Some(&p),
+            json!({ "email": "a@b.com", "code": wrong, "new_password": "new-sky-2027" }),
+        )
+        .await;
+    }
+    let right = json!({ "email": "a@b.com", "code": code, "new_password": "new-sky-2027" });
+    let (s, b) = call(
+        &env,
+        "POST",
+        "/v1/auth/password/reset/finish",
+        Some(&p),
+        right.clone(),
+    )
+    .await;
+    assert_eq!(
+        (s, b["error"]["code"].as_str()),
+        (429, Some("too_many_attempts")),
+        "{b}"
+    );
+    sqlx::query("UPDATE login_failures SET at = at - interval '16 minutes'")
+        .execute(&env.db)
+        .await
+        .unwrap();
+    let (s, b) = call(
+        &env,
+        "POST",
+        "/v1/auth/password/reset/finish",
+        Some(&p),
+        right,
+    )
+    .await;
+    assert_eq!(
+        (s, b["error"]["code"].as_str()),
+        (400, Some("code_expired")),
+        "5번 틀린 번호는 버린다 {b}"
+    );
+}
+
+#[tokio::test]
+async fn 이메일_계정을_지우면_비밀번호와_찾기_번호도_지운다() {
+    let env = env().await;
+    let t = adult_device(&env).await;
+    signup(&env, &t, "a@b.com", "blue-sky-2026").await;
+    call(
+        &env,
+        "POST",
+        "/v1/auth/password/reset/start",
+        Some(&t),
+        json!({ "email": "a@b.com" }),
+    )
+    .await;
+    let (s, _) = call(&env, "DELETE", "/v1/me", Some(&t), Value::Null).await;
+    assert_eq!(s, 204);
+    for table in ["passwords", "password_resets", "identities"] {
+        let n: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+                .fetch_one(&env.db)
+                .await
+                .unwrap();
+        assert_eq!(n, 0, "{table}");
+    }
+    let again = adult_device(&env).await;
+    assert_eq!(
+        signup(&env, &again, "a@b.com", "blue-sky-2026").await.0,
+        200,
+        "지운 이메일로 다시 가입"
     );
 }

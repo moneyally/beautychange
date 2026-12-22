@@ -106,6 +106,131 @@ paths:
               schema: { $ref: "#/components/schemas/Me" }
         "401": { $ref: "#/components/responses/Error", description: "unauthorized 또는 bad_login" }
         "503": { $ref: "#/components/responses/Error", description: login_unavailable }
+  /auth/kakao:
+    post:
+      operationId: loginKakao
+      summary: 이 기기를 카카오 계정에 묶는다 (ADR 0027). 카카오 OpenID Connect ID 토큰을 카카오 공개 키로 검사 (aud = 앱 키)
+      security: [{ device: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_token]
+              properties:
+                id_token: { type: string }
+      responses:
+        "200":
+          description: 로그인됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Error", description: "unauthorized 또는 bad_login" }
+        "503": { $ref: "#/components/responses/Error", description: login_unavailable }
+  /auth/options:
+    get:
+      operationId: authOptions
+      summary: 이 서버가 켠 것. 메일 설정이 없으면 비밀번호 찾기를 숨긴다
+      responses:
+        "200":
+          description: 켠 것
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [password_reset]
+                properties:
+                  password_reset: { type: boolean }
+  /auth/password/signup:
+    post:
+      operationId: passwordSignup
+      summary: 이메일+비밀번호 가입 (ADR 0027). 비밀번호는 Argon2id 로만 저장. 익명 기기면 그 사용자가 계정이 된다
+      security: [{ device: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+                birth_year: { type: [integer, "null"], description: 기기를 만들 때 안 보냈으면 }
+      responses:
+        "200":
+          description: 가입하고 로그인됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "400": { $ref: "#/components/responses/Error", description: "bad_email, password_too_short, password_too_long, password_too_common" }
+        "403": { $ref: "#/components/responses/Error", description: "minor_restricted (만 14세 미만 또는 출생연도 모름)" }
+        "409": { $ref: "#/components/responses/Error", description: email_taken }
+  /auth/password/login:
+    post:
+      operationId: passwordLogin
+      summary: 이메일+비밀번호 로그인. 없는 이메일도 같은 오류(bad_login). 이메일마다 15분에 5번 틀리면 잠깐 막힘
+      security: [{ device: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        "200":
+          description: 로그인됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Error", description: "unauthorized 또는 bad_login" }
+        "429": { $ref: "#/components/responses/Error", description: too_many_attempts }
+  /auth/password/reset/start:
+    post:
+      operationId: passwordResetStart
+      summary: 비밀번호 찾기 번호(6자리, 10분)를 메일로. 가입한 이메일이든 아니든 204 (1분에 한 번)
+      security: [{ device: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string }
+      responses:
+        "204": { description: 받았음 }
+        "503": { $ref: "#/components/responses/Error", description: "login_unavailable (메일 설정 없음·메일 서버 오류)" }
+  /auth/password/reset/finish:
+    post:
+      operationId: passwordResetFinish
+      summary: 번호가 맞으면 비밀번호를 바꾸고 그 계정의 다른 기기는 모두 로그아웃, 이 기기만 로그인
+      security: [{ device: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code, new_password]
+              properties:
+                email: { type: string }
+                code: { type: string, pattern: "^[0-9]{6}$" }
+                new_password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "200":
+          description: 바뀜, 로그인됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "400": { $ref: "#/components/responses/Error", description: "bad_code, code_expired, password_too_short, password_too_common" }
+        "429": { $ref: "#/components/responses/Error", description: too_many_attempts }
   /auth/logout:
     post:
       operationId: logout
@@ -321,13 +446,13 @@ components:
         user_id: { type: string, format: uuid }
         credits: { type: integer, format: int64 }
         account:
-          description: 로그인 안 했으면 null. 이메일·이름은 받지 않는다
+          description: 로그인 안 했으면 null. 이메일은 이메일 가입일 때만(로그인 이름), 이름은 받지 않는다
           oneOf:
             - type: "null"
             - type: object
               required: [provider]
               properties:
-                provider: { type: string, enum: [apple, google] }
+                provider: { type: string, enum: [apple, google, kakao, password] }
     AiReport:
       type: object
       required: [id, job_id, result_n, reason, template, status, created_at]

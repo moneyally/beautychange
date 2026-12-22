@@ -14,6 +14,7 @@ pub mod db;
 pub mod error;
 pub mod health;
 pub mod jobs;
+pub mod password;
 pub mod revenuecat;
 
 use axum::{
@@ -39,6 +40,8 @@ pub struct AppState {
     pub revenuecat: Option<Arc<revenuecat::Settings>>,
     /// 로그인 방식 (BC_GOOGLE_CLIENT_IDS, BC_APPLE_*). 없으면 로그인 경로는 503 login_unavailable.
     pub accounts: Option<Arc<account::Accounts>>,
+    /// 비밀번호 찾기 메일. 없으면 찾기를 끈다.
+    pub mailer: Option<Arc<password::Mailer>>,
 }
 
 /// 모든 경로. 버전은 경로에 (`/v1/…`, ADR 0010).
@@ -51,6 +54,15 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me", get(account::me).delete(account::delete_me))
         .route("/v1/auth/google", post(account::login_google))
         .route("/v1/auth/apple", post(account::login_apple))
+        .route("/v1/auth/kakao", post(account::login_kakao))
+        .route("/v1/auth/options", get(password::options))
+        .route("/v1/auth/password/signup", post(password::signup))
+        .route("/v1/auth/password/login", post(password::login))
+        .route("/v1/auth/password/reset/start", post(password::reset_start))
+        .route(
+            "/v1/auth/password/reset/finish",
+            post(password::reset_finish),
+        )
         .route("/v1/auth/logout", post(account::logout))
         .route(
             "/v1/ai/jobs",

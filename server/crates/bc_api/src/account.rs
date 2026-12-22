@@ -1,4 +1,5 @@
-//! 계정 (ADR 0026): Google·Apple 로그인, 로그아웃, 계정 삭제, Apple 연결 끊기.
+//! 계정 (ADR 0026·0027): Google·Apple·카카오 로그인, 로그아웃, 계정 삭제, Apple 연결 끊기.
+//! 이메일+비밀번호는 password.rs.
 //!
 //! - 계정 = `users` 줄 하나. 로그인 방법은 `identities`(회사, 사용자 번호) 줄로 따로 붙는다 (ADR 0027).
 //!   회원가입 = 처음 로그인. 이메일·이름·사진은 받지 않는다(개인정보 처리방침).
@@ -37,6 +38,9 @@ pub const GOOGLE_JWKS: &str = "https://www.googleapis.com/oauth2/v3/certs";
 pub const GOOGLE_ISSUERS: [&str; 2] = ["accounts.google.com", "https://accounts.google.com"];
 pub const APPLE_BASE: &str = "https://appleid.apple.com";
 pub const APPLE_ISSUER: &str = "https://appleid.apple.com";
+/// 카카오 OpenID Connect (https://kauth.kakao.com/.well-known/openid-configuration).
+pub const KAKAO_JWKS: &str = "https://kauth.kakao.com/.well-known/jwks.json";
+pub const KAKAO_ISSUER: &str = "https://kauth.kakao.com";
 /// 공개 키를 다시 받는 간격. 모르는 kid 가 오면 1분에 한 번까지 일찍 다시 받는다 (키 교체 대비, 남용 방지).
 const JWKS_TTL: Duration = Duration::from_secs(3600);
 const JWKS_RETRY: Duration = Duration::from_secs(60);
@@ -48,6 +52,9 @@ const OUTBOX_APPLE_REVOKE: &str = "apple_revoke";
 pub enum Provider {
     Google,
     Apple,
+    Kakao,
+    /// 이메일+비밀번호 (password.rs). subject = 소문자 이메일.
+    Password,
 }
 
 impl Provider {
@@ -56,6 +63,8 @@ impl Provider {
         match self {
             Provider::Google => "google",
             Provider::Apple => "apple",
+            Provider::Kakao => "kakao",
+            Provider::Password => "password",
         }
     }
 }
@@ -144,6 +153,12 @@ async fn verify_id_token(
 pub struct Google {
     /// 받아 줄 aud (앱이 쓰는 클라이언트 ID 전부: 웹·Android·iOS).
     pub client_ids: Vec<String>,
+    pub jwks: Jwks,
+}
+
+/// 카카오: 앱이 받은 ID 토큰(OpenID Connect)을 카카오 공개 키로 검사한다. aud = 우리 앱 키.
+pub struct Kakao {
+    pub app_keys: Vec<String>,
     pub jwks: Jwks,
 }
 
@@ -323,6 +338,7 @@ impl Apple {
 pub struct Accounts {
     pub google: Option<Google>,
     pub apple: Option<Apple>,
+    pub kakao: Option<Kakao>,
 }
 
 /// TLS 는 OpenAI 통신과 같은 설정 (양자내성 하이브리드 키 교환 우선).
@@ -342,7 +358,7 @@ fn is_unique_violation(e: &sqlx::Error) -> bool {
 }
 
 /// 같은 sub 로 두 기기가 동시에 처음 로그인하면 한쪽은 고유 제약에 걸린다 → 한 번 더 하면 '이미 있는 계정'으로 붙는다.
-async fn link(
+pub(crate) async fn link(
     db: &PgPool,
     current: Uuid,
     token_hash: &[u8],
@@ -417,7 +433,7 @@ async fn link_tx(
 }
 
 /// 같은 (회사, 번호)가 동시에 들어오면 기본 키에 걸린다 → `link` 가 한 번 더 해서 있는 계정에 붙는다.
-async fn insert_identity(
+pub(crate) async fn insert_identity(
     tx: &mut PgConnection,
     provider: Provider,
     sub: &str,
@@ -433,7 +449,11 @@ async fn insert_identity(
 }
 
 /// 익명 사용자가 계정에 붙을 때: 크레딧(원장으로 옮김)·이용 권한을 넘기고 익명 줄은 지운 표시.
-async fn merge_anonymous(tx: &mut PgConnection, from: Uuid, to: Uuid) -> Result<(), sqlx::Error> {
+pub(crate) async fn merge_anonymous(
+    tx: &mut PgConnection,
+    from: Uuid,
+    to: Uuid,
+) -> Result<(), sqlx::Error> {
     let left: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(delta), 0)::bigint FROM credit_ledger WHERE user_id = $1",
     )
@@ -538,6 +558,35 @@ pub async fn login_google(
     Ok(Json(me_json(&state.db, user).await?))
 }
 
+pub async fn login_kakao(
+    State(state): State<AppState>,
+    device: AuthDevice,
+    Json(body): Json<GoogleLogin>,
+) -> Result<impl IntoResponse, ApiError> {
+    let kakao = state
+        .accounts
+        .as_ref()
+        .and_then(|a| a.kakao.as_ref())
+        .ok_or(ApiError::LoginUnavailable)?;
+    let sub = verify_id_token(
+        &kakao.jwks,
+        &body.id_token,
+        &[KAKAO_ISSUER],
+        &kakao.app_keys,
+    )
+    .await?;
+    let user = link(
+        &state.db,
+        device.user,
+        &device.token_hash,
+        Provider::Kakao,
+        &sub,
+    )
+    .await?;
+    tracing::info!(%user, "카카오 로그인");
+    Ok(Json(me_json(&state.db, user).await?))
+}
+
 #[derive(Deserialize)]
 pub struct AppleLogin {
     pub authorization_code: String,
@@ -632,6 +681,25 @@ pub async fn delete_me(
             .execute(&mut *tx)
             .await?;
     }
+    // 이메일 로그인이면 비밀번호·찾기 번호·틀린 기록도 지운다.
+    sqlx::query(
+        "DELETE FROM password_resets WHERE email IN
+           (SELECT subject FROM identities WHERE user_id = $1 AND provider = 'password')",
+    )
+    .bind(user)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "DELETE FROM login_failures WHERE key IN
+           (SELECT 'email:' || subject FROM identities WHERE user_id = $1 AND provider = 'password')",
+    )
+    .bind(user)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("DELETE FROM passwords WHERE user_id = $1")
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM identities WHERE user_id = $1")
         .bind(user)
         .execute(&mut *tx)

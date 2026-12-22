@@ -44,9 +44,15 @@ pub enum ApiError {
     /// 로그인 토큰·코드가 틀리거나 만료됨 (다시 로그인하면 됨).
     #[error("bad login")]
     BadLogin,
-    /// 이 서버에 그 로그인 방식이 설정되지 않았거나, 로그인 제공자(Apple·Google)에 닿지 못함.
+    /// 이 서버에 그 로그인 방식이 설정되지 않았거나, 로그인 제공자(Apple·Google·카카오·메일)에 닿지 못함.
     #[error("login unavailable")]
     LoginUnavailable,
+    /// 이미 있음. 코드: email_taken
+    #[error("conflict: {0}")]
+    Conflict(&'static str),
+    /// 너무 많이 틀림 — 잠깐 뒤에 다시.
+    #[error("too many attempts")]
+    TooManyAttempts,
 }
 
 impl From<sqlx::Error> for ApiError {
@@ -71,6 +77,8 @@ impl ApiError {
             ApiError::AiUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "ai_unavailable"),
             ApiError::BadLogin => (StatusCode::UNAUTHORIZED, "bad_login"),
             ApiError::LoginUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "login_unavailable"),
+            ApiError::Conflict(code) => (StatusCode::CONFLICT, code),
+            ApiError::TooManyAttempts => (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts"),
         }
     }
 }

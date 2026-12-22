@@ -34,6 +34,7 @@ async fn env_with(settings: Option<Settings>) -> Env {
         admin_token_hash: None,
         revenuecat: settings.map(Arc::new),
         accounts: None,
+        mailer: None,
     });
     Env { app, db, user }
 }

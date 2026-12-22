@@ -43,6 +43,9 @@ compose: `.env` 에 `BC_DB_PASSWORD=…` 를 넣고 `docker compose up --build`.
 | `BC_APPLE_TEAM_ID` | Apple 개발자 팀 ID (10자) |
 | `BC_APPLE_KEY_ID` | Sign in with Apple 키 ID (10자) |
 | `BC_APPLE_PRIVATE_KEY` | 그 키의 .p8 내용 (PKCS#8 PEM, 한 줄로 넣을 땐 줄바꿈을 `\n` 으로) |
+| `BC_KAKAO_APP_KEYS` | 카카오 로그인 ID 토큰의 aud 로 받아 줄 앱 키, 쉼표로 (카카오디벨로퍼스 → 앱 키 → 네이티브 앱 키). 없으면 카카오 로그인 503 |
+| `BC_RESEND_API_KEY` | 비밀번호 찾기 메일을 보낼 Resend API 키 (비밀값). `BC_MAIL_FROM` 과 둘 다 있어야 켜짐, 없으면 앱이 '비밀번호 찾기'를 숨김 |
+| `BC_MAIL_FROM` | 보내는 주소, 예: `뷰티체인지 <no-reply@우리도메인>` (Resend 에 인증한 도메인이어야 아무에게나 보낼 수 있음) |
 
 Apple 넷은 다 있거나 다 없어야 한다 (일부만 있으면 서버가 시작을 멈춤). Apple 을 켜면 `BC_STORAGE_KEY` 도 필요하다
 (계정 삭제 때 연결을 끊을 refresh token 을 봉인). 연결 끊기가 실패하면 outbox 가 지수 간격으로 다시 보낸다(최대 30번).

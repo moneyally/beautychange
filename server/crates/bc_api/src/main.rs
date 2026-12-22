@@ -100,6 +100,7 @@ async fn main() -> anyhow::Result<()> {
             ))
         }),
         accounts,
+        mailer: build_mailer(&cfg)?,
     };
     let listener = tokio::net::TcpListener::bind(cfg.listen).await?;
     tracing::info!(listen = %cfg.listen, "bc_api 시작");
@@ -113,7 +114,9 @@ async fn main() -> anyhow::Result<()> {
 
 /// 로그인 방식 만들기. Apple 은 넷이 다 있고 봉인 키(BC_STORAGE_KEY)도 있어야 켠다 — 일부만 있으면 시작을 멈춘다(설정 실수를 숨기지 않게).
 fn build_accounts(cfg: &Config) -> anyhow::Result<Option<Arc<bc_api::account::Accounts>>> {
-    use bc_api::account::{Accounts, Apple, AppleSettings, GOOGLE_JWKS, Google, Jwks, http_client};
+    use bc_api::account::{
+        Accounts, Apple, AppleSettings, GOOGLE_JWKS, Google, Jwks, KAKAO_JWKS, Kakao, http_client,
+    };
     let mut out = Accounts::default();
     if !cfg.google_client_ids.is_empty() {
         out.google = Some(Google {
@@ -122,6 +125,14 @@ fn build_accounts(cfg: &Config) -> anyhow::Result<Option<Arc<bc_api::account::Ac
         });
     } else {
         tracing::warn!("BC_GOOGLE_CLIENT_IDS 가 없어 Google 로그인을 끕니다");
+    }
+    if !cfg.kakao_app_keys.is_empty() {
+        out.kakao = Some(Kakao {
+            app_keys: cfg.kakao_app_keys.clone(),
+            jwks: Jwks::new(KAKAO_JWKS, http_client()?),
+        });
+    } else {
+        tracing::warn!("BC_KAKAO_APP_KEYS 가 없어 카카오 로그인을 끕니다");
     }
     let apple = [
         &cfg.apple_client_id,
@@ -151,5 +162,41 @@ fn build_accounts(cfg: &Config) -> anyhow::Result<Option<Arc<bc_api::account::Ac
             "Apple 로그인 설정이 일부만 있어요: BC_APPLE_CLIENT_ID·TEAM_ID·KEY_ID·PRIVATE_KEY 넷 다 넣어 주세요"
         ),
     }
-    Ok((out.google.is_some() || out.apple.is_some()).then(|| Arc::new(out)))
+    Ok((out.google.is_some() || out.apple.is_some() || out.kakao.is_some()).then(|| Arc::new(out)))
+}
+
+/// 비밀번호 찾기 메일. 키·보내는 주소·봉인 키가 다 있어야 켠다 (일부만 있으면 시작을 멈춘다).
+fn build_mailer(cfg: &Config) -> anyhow::Result<Option<Arc<bc_api::password::Mailer>>> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use sha2::{Digest, Sha256};
+    match (&cfg.resend_api_key, &cfg.mail_from) {
+        (None, None) => {
+            tracing::warn!("BC_RESEND_API_KEY·BC_MAIL_FROM 이 없어 비밀번호 찾기를 끕니다");
+            Ok(None)
+        }
+        (Some(key), Some(from)) => {
+            let seal = cfg.storage_key.as_deref().ok_or_else(|| {
+                anyhow::anyhow!("비밀번호 찾기를 켜려면 BC_STORAGE_KEY 가 필요해요 (번호 HMAC 키)")
+            })?;
+            let raw = STANDARD
+                .decode(seal.trim())
+                .map_err(|_| anyhow::anyhow!("BC_STORAGE_KEY 가 base64 가 아니에요"))?;
+            // 봉인 키를 그대로 쓰지 않고 용도별로 갈라 쓴다.
+            let code_key = Sha256::new()
+                .chain_update(b"bc password reset code v1\0")
+                .chain_update(&raw)
+                .finalize()
+                .to_vec();
+            Ok(Some(Arc::new(bc_api::password::Mailer {
+                api_key: key.clone(),
+                from: from.clone(),
+                base: bc_api::password::RESEND_BASE.into(),
+                http: bc_api::account::http_client()?,
+                code_key,
+            })))
+        }
+        _ => anyhow::bail!(
+            "메일 설정이 일부만 있어요: BC_RESEND_API_KEY·BC_MAIL_FROM 둘 다 넣어 주세요"
+        ),
+    }
 }

@@ -33,6 +33,7 @@ async fn env_with(settings: Option<Settings>) -> Env {
         free_credits: 0,
         admin_token_hash: None,
         revenuecat: settings.map(Arc::new),
+        accounts: None,
     });
     Env { app, db, user }
 }

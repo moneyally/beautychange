@@ -34,4 +34,17 @@ compose: `.env` 에 `BC_DB_PASSWORD=…` 를 넣고 `docker compose up --build`.
 | `BC_REVENUECAT_HMAC` | RevenueCat HMAC 서명 비밀 (선택, 있으면 서명 필수) |
 | `BC_REVENUECAT_SANDBOX` | `1` 이면 시험 구매(샌드박스)도 크레딧·PRO 로 반영 — 시험 서버만 |
 
+## 로그인 설정 (ADR 0026)
+
+| 변수 | 뜻 |
+|---|---|
+| `BC_GOOGLE_CLIENT_IDS` | Google 로그인에서 받아 줄 OAuth 클라이언트 ID, 쉼표로 (웹 클라이언트 ID 는 꼭, iOS 클라이언트 ID 도). 없으면 Google 로그인 503 `login_unavailable` |
+| `BC_APPLE_CLIENT_ID` | 앱 번들 ID (iOS 네이티브 로그인의 client_id) |
+| `BC_APPLE_TEAM_ID` | Apple 개발자 팀 ID (10자) |
+| `BC_APPLE_KEY_ID` | Sign in with Apple 키 ID (10자) |
+| `BC_APPLE_PRIVATE_KEY` | 그 키의 .p8 내용 (PKCS#8 PEM, 한 줄로 넣을 땐 줄바꿈을 `\n` 으로) |
+
+Apple 넷은 다 있거나 다 없어야 한다 (일부만 있으면 서버가 시작을 멈춤). Apple 을 켜면 `BC_STORAGE_KEY` 도 필요하다
+(계정 삭제 때 연결을 끊을 refresh token 을 봉인). 연결 끊기가 실패하면 outbox 가 지수 간격으로 다시 보낸다(최대 30번).
+
 시험은 가짜 GPT 로만 돈다 (진짜 키로 부르지 않음).

@@ -25,6 +25,13 @@ pub struct Config {
     pub revenuecat_hmac: Option<String>,
     /// 샌드박스(시험 구매)도 반영 (시험 서버만 1).
     pub revenuecat_sandbox: bool,
+    /// Google 로그인에서 받아 줄 클라이언트 ID (쉼표로 여러 개: 웹·Android·iOS). 없으면 Google 로그인을 닫는다.
+    pub google_client_ids: Vec<String>,
+    /// Apple 로그인: 번들 ID·팀 ID·키 ID·.p8 (PEM). 넷이 다 있어야 켠다 (계정 삭제 때 연결 끊기가 되도록).
+    pub apple_client_id: Option<String>,
+    pub apple_team_id: Option<String>,
+    pub apple_key_id: Option<String>,
+    pub apple_private_key: Option<String>,
 }
 
 impl Config {
@@ -64,6 +71,18 @@ impl Config {
             revenuecat_hmac: env("BC_REVENUECAT_HMAC"),
             revenuecat_sandbox: env("BC_REVENUECAT_SANDBOX")
                 .is_some_and(|v| v == "1" || v == "true"),
+            google_client_ids: env("BC_GOOGLE_CLIENT_IDS")
+                .map(|v| {
+                    v.split(',')
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            apple_client_id: env("BC_APPLE_CLIENT_ID"),
+            apple_team_id: env("BC_APPLE_TEAM_ID"),
+            apple_key_id: env("BC_APPLE_KEY_ID"),
+            apple_private_key: env("BC_APPLE_PRIVATE_KEY"),
         })
     }
 }

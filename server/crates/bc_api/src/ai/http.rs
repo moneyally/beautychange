@@ -1,4 +1,4 @@
-//! AI 템플릿 HTTP (openapi.yaml 의 /v1/devices, /v1/me, /v1/ai/…).
+//! AI 템플릿 HTTP (openapi.yaml 의 /v1/devices, /v1/ai/…). /v1/me 는 account.rs.
 
 use crate::{
     AppState,
@@ -66,14 +66,6 @@ pub async fn create_device(
         StatusCode::CREATED,
         Json(json!({ "token": token, "user_id": user, "credits": balance })),
     ))
-}
-
-pub async fn me(
-    State(state): State<AppState>,
-    AuthUser(user): AuthUser,
-) -> Result<impl IntoResponse, ApiError> {
-    let balance = credits::balance(&state.db, user).await?;
-    Ok(Json(json!({ "user_id": user, "credits": balance })))
 }
 
 /// multipart: template, variants, prompt?, consent_other?, client_key?, image (1~2개, 순서대로), mask? (지우기)

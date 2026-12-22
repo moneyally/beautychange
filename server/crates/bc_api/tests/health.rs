@@ -18,6 +18,7 @@ async fn health_는_db_가_살아_있으면_ok_와_스키마_번호를_준다() 
         free_credits: 0,
         admin_token_hash: None,
         revenuecat: None,
+        accounts: None,
     });
     let res = app
         .oneshot(Request::get("/v1/health").body(Body::empty()).unwrap())
@@ -45,6 +46,7 @@ async fn health_는_db_가_죽으면_503_과_내부_내용_없는_오류를_준�
         free_credits: 0,
         admin_token_hash: None,
         revenuecat: None,
+        accounts: None,
     });
     let res = app
         .oneshot(Request::get("/v1/health").body(Body::empty()).unwrap())

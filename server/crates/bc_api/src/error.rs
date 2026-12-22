@@ -41,6 +41,12 @@ pub enum ApiError {
     /// AI 키가 설정되지 않은 서버.
     #[error("ai unavailable")]
     AiUnavailable,
+    /// 로그인 토큰·코드가 틀리거나 만료됨 (다시 로그인하면 됨).
+    #[error("bad login")]
+    BadLogin,
+    /// 이 서버에 그 로그인 방식이 설정되지 않았거나, 로그인 제공자(Apple·Google)에 닿지 못함.
+    #[error("login unavailable")]
+    LoginUnavailable,
 }
 
 impl From<sqlx::Error> for ApiError {
@@ -63,6 +69,8 @@ impl ApiError {
             ApiError::Forbidden(code) => (StatusCode::FORBIDDEN, code),
             ApiError::Gone => (StatusCode::GONE, "gone"),
             ApiError::AiUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "ai_unavailable"),
+            ApiError::BadLogin => (StatusCode::UNAUTHORIZED, "bad_login"),
+            ApiError::LoginUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "login_unavailable"),
         }
     }
 }

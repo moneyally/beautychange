@@ -1,0 +1,785 @@
+//! 계정 (ADR 0026): Google·Apple 로그인, 익명 크레딧 옮기기, 로그아웃, 계정 삭제, Apple 연결 끊기.
+//! 가짜 Google·Apple 서버를 시험 안에 띄우고, 시험마다 새로 만든 RSA·EC 열쇠로 진짜 서명한 토큰을 쓴다.
+mod common;
+
+use aws_lc_rs::{
+    encoding::AsDer,
+    rsa::{KeyPair as RsaKeyPair, KeySize},
+    signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair},
+};
+use axum::{
+    Form, Json, Router,
+    body::Body,
+    extract::State,
+    http::{Request, StatusCode},
+    routing::{get, post},
+};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
+use bc_api::{
+    AppState,
+    account::{self, Accounts, Apple, AppleSettings, Google, Jwks},
+    router,
+};
+use http_body_util::BodyExt;
+use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation};
+use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU16, Ordering},
+    },
+};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+const APPLE_CLIENT: &str = "com.example.beautychange";
+const TEAM: &str = "TEAM123456";
+const KEY_ID: &str = "KEYID12345";
+const GOOGLE_AUDS: [&str; 2] = ["web-client.apps.googleusercontent.com", "ios-client"];
+
+fn pem(label: &str, der: &[u8]) -> String {
+    let b64 = STANDARD.encode(der);
+    let body: Vec<&str> = b64
+        .as_bytes()
+        .chunks(64)
+        .map(|c| std::str::from_utf8(c).unwrap())
+        .collect();
+    format!(
+        "-----BEGIN {label}-----\n{}\n-----END {label}-----\n",
+        body.join("\n")
+    )
+}
+
+/// 시험용 RSA 서명 열쇠 (제공자 흉내) + 그 공개 키 JWK.
+struct Signer {
+    key: EncodingKey,
+    jwk: Value,
+}
+
+fn rsa_signer(kid: &str) -> Signer {
+    let kp = RsaKeyPair::generate(KeySize::Rsa2048).unwrap();
+    let der = AsDer::<aws_lc_rs::encoding::Pkcs8V1Der>::as_der(&kp).unwrap();
+    let key = EncodingKey::from_rsa_pem(pem("PRIVATE KEY", der.as_ref()).as_bytes()).unwrap();
+    let public = kp.public_key();
+    let jwk = json!({
+        "kty": "RSA",
+        "kid": kid,
+        "alg": "RS256",
+        "use": "sig",
+        "n": URL_SAFE_NO_PAD.encode(public.modulus().big_endian_without_leading_zero()),
+        "e": URL_SAFE_NO_PAD.encode(public.exponent().big_endian_without_leading_zero()),
+    });
+    Signer { key, jwk }
+}
+
+fn now() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+fn id_token(s: &Signer, kid: &str, iss: &str, aud: &str, sub: &str, exp: i64) -> String {
+    let mut h = Header::new(Algorithm::RS256);
+    h.kid = Some(kid.into());
+    jsonwebtoken::encode(
+        &h,
+        &json!({ "iss": iss, "aud": aud, "sub": sub, "iat": now(), "exp": exp }),
+        &s.key,
+    )
+    .unwrap()
+}
+
+/// 가짜 제공자: JWKS, Apple /auth/token·/auth/revoke.
+#[derive(Default)]
+struct Mock {
+    jwks: Mutex<Value>,
+    /// 코드 → (sub, aud). 한 번 쓰면 사라진다 (Apple 처럼 1회용).
+    codes: Mutex<HashMap<String, (String, String)>>,
+    revoked: Mutex<Vec<String>>,
+    revoke_status: AtomicU16,
+    secrets_ok: Mutex<Vec<bool>>,
+    apple_ec_x: Mutex<String>,
+    apple_ec_y: Mutex<String>,
+    signer: Mutex<Option<Arc<Signer>>>,
+}
+
+async fn jwks(State(m): State<Arc<Mock>>) -> Json<Value> {
+    Json(m.jwks.lock().unwrap().clone())
+}
+
+/// 우리가 만든 client_secret 이 Apple 규칙대로인지(ES256, kid, iss=팀, sub=client_id, aud=apple) 검사해 둔다.
+fn check_secret(m: &Mock, secret: &str) -> bool {
+    let key = DecodingKey::from_ec_components(
+        &m.apple_ec_x.lock().unwrap(),
+        &m.apple_ec_y.lock().unwrap(),
+    )
+    .unwrap();
+    let mut v = Validation::new(Algorithm::ES256);
+    v.set_audience(&["https://appleid.apple.com"]);
+    v.set_issuer(&[TEAM]);
+    let Ok(header) = jsonwebtoken::decode_header(secret) else {
+        return false;
+    };
+    let Ok(data) = jsonwebtoken::decode::<Value>(secret, &key, &v) else {
+        return false;
+    };
+    header.kid.as_deref() == Some(KEY_ID)
+        && data.claims["sub"] == APPLE_CLIENT
+        && data.claims["exp"].as_i64().unwrap() - now() <= 15_777_000
+}
+
+async fn apple_token(
+    State(m): State<Arc<Mock>>,
+    Form(f): Form<HashMap<String, String>>,
+) -> (StatusCode, Json<Value>) {
+    let ok = f.get("client_id").map(String::as_str) == Some(APPLE_CLIENT)
+        && f.get("grant_type").map(String::as_str) == Some("authorization_code")
+        && check_secret(&m, f.get("client_secret").map_or("", String::as_str));
+    m.secrets_ok.lock().unwrap().push(ok);
+    let code = f.get("code").cloned().unwrap_or_default();
+    let Some((sub, aud)) = m.codes.lock().unwrap().remove(&code) else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "invalid_grant" })),
+        );
+    };
+    let signer = m.signer.lock().unwrap().clone().unwrap();
+    let tok = id_token(
+        &signer,
+        "k1",
+        "https://appleid.apple.com",
+        &aud,
+        &sub,
+        now() + 600,
+    );
+    (
+        StatusCode::OK,
+        Json(json!({
+            "access_token": "at", "token_type": "Bearer", "expires_in": 3600,
+            "refresh_token": format!("rt-{sub}"), "id_token": tok
+        })),
+    )
+}
+
+async fn apple_revoke(
+    State(m): State<Arc<Mock>>,
+    Form(f): Form<HashMap<String, String>>,
+) -> StatusCode {
+    let status = StatusCode::from_u16(m.revoke_status.load(Ordering::SeqCst)).unwrap();
+    if status.is_success()
+        && f.get("token_type_hint").map(String::as_str) == Some("refresh_token")
+        && check_secret(&m, f.get("client_secret").map_or("", String::as_str))
+    {
+        m.revoked
+            .lock()
+            .unwrap()
+            .push(f.get("token").cloned().unwrap_or_default());
+    }
+    status
+}
+
+struct Env {
+    app: Router,
+    db: sqlx::PgPool,
+    mock: Arc<Mock>,
+    signer: Arc<Signer>,
+    accounts: Arc<Accounts>,
+}
+
+async fn env_with(google: bool, apple: bool) -> Env {
+    let db = common::fresh_db().await;
+    let signer = Arc::new(rsa_signer("k1"));
+    let ec = EcdsaKeyPair::generate(&ECDSA_P256_SHA256_FIXED_SIGNING).unwrap();
+    let ec_pem = pem("PRIVATE KEY", ec.to_pkcs8v1().unwrap().as_ref());
+    let point = ec.public_key().as_ref();
+    let mock = Arc::new(Mock::default());
+    *mock.jwks.lock().unwrap() = json!({ "keys": [signer.jwk.clone()] });
+    *mock.apple_ec_x.lock().unwrap() = URL_SAFE_NO_PAD.encode(&point[1..33]);
+    *mock.apple_ec_y.lock().unwrap() = URL_SAFE_NO_PAD.encode(&point[33..65]);
+    *mock.signer.lock().unwrap() = Some(signer.clone());
+    mock.revoke_status.store(200, Ordering::SeqCst);
+    let provider = Router::new()
+        .route("/certs", get(jwks))
+        .route("/auth/keys", get(jwks))
+        .route("/auth/token", post(apple_token))
+        .route("/auth/revoke", post(apple_revoke))
+        .with_state(mock.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, provider).await.unwrap() });
+    let http = account::http_client().unwrap();
+    let mut seal = [0u8; 32];
+    getrandom::fill(&mut seal).unwrap();
+    let accounts = Arc::new(Accounts {
+        google: google.then(|| Google {
+            client_ids: GOOGLE_AUDS.iter().map(|s| s.to_string()).collect(),
+            jwks: Jwks::new(format!("{base}/certs"), http.clone()),
+        }),
+        apple: apple.then(|| {
+            Apple::new(
+                AppleSettings {
+                    client_id: APPLE_CLIENT,
+                    team_id: TEAM,
+                    key_id: KEY_ID,
+                    // .env 에 한 줄로 넣을 때처럼 \n 을 글자로 (서버가 풀어야 함)
+                    private_key_pem: &ec_pem.replace('\n', "\\n"),
+                    seal_key_b64: &STANDARD.encode(seal),
+                    base: &base,
+                },
+                http.clone(),
+            )
+            .unwrap()
+        }),
+    });
+    let app = router(AppState {
+        db: db.clone(),
+        version: "test",
+        ai: None,
+        free_credits: 0,
+        admin_token_hash: None,
+        revenuecat: None,
+        accounts: (google || apple).then(|| accounts.clone()),
+    });
+    Env {
+        app,
+        db,
+        mock,
+        signer,
+        accounts,
+    }
+}
+
+async fn env() -> Env {
+    env_with(true, true).await
+}
+
+async fn call(
+    env: &Env,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Value,
+) -> (u16, Value) {
+    let mut req = Request::builder()
+        .method(method)
+        .uri(path)
+        .header("content-type", "application/json");
+    if let Some(t) = token {
+        req = req.header("authorization", format!("Bearer {t}"));
+    }
+    let res = env
+        .app
+        .clone()
+        .oneshot(req.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let status = res.status().as_u16();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+async fn device(env: &Env) -> String {
+    let (s, b) = call(env, "POST", "/v1/devices", None, json!({})).await;
+    assert_eq!(s, 201, "{b}");
+    b["token"].as_str().unwrap().to_string()
+}
+
+async fn user_of(env: &Env, token: &str) -> Uuid {
+    sqlx::query_scalar("SELECT user_id FROM devices WHERE token_hash = $1")
+        .bind(bc_api::auth::hash(token))
+        .fetch_one(&env.db)
+        .await
+        .unwrap()
+}
+
+async fn give(env: &Env, token: &str, n: i64) {
+    let user = user_of(env, token).await;
+    bc_api::credits::grant(
+        &env.db,
+        user,
+        n,
+        "test",
+        None,
+        &format!("t:{}", Uuid::now_v7()),
+    )
+    .await
+    .unwrap();
+}
+
+fn google_token(env: &Env, sub: &str) -> String {
+    id_token(
+        &env.signer,
+        "k1",
+        "https://accounts.google.com",
+        GOOGLE_AUDS[0],
+        sub,
+        now() + 600,
+    )
+}
+
+async fn google_login(env: &Env, token: &str, sub: &str) -> (u16, Value) {
+    let id = google_token(env, sub);
+    call(
+        env,
+        "POST",
+        "/v1/auth/google",
+        Some(token),
+        json!({ "id_token": id }),
+    )
+    .await
+}
+
+fn apple_code(env: &Env, sub: &str) -> String {
+    let code = format!("code-{}", Uuid::now_v7());
+    env.mock
+        .codes
+        .lock()
+        .unwrap()
+        .insert(code.clone(), (sub.into(), APPLE_CLIENT.into()));
+    code
+}
+
+async fn apple_login(env: &Env, token: &str, code: &str) -> (u16, Value) {
+    call(
+        env,
+        "POST",
+        "/v1/auth/apple",
+        Some(token),
+        json!({ "authorization_code": code }),
+    )
+    .await
+}
+
+// ── Google ────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn 익명_기기가_구글로_로그인하면_같은_사용자가_계정이_되고_크레딧이_그대로다() {
+    let env = env().await;
+    let t = device(&env).await;
+    give(&env, &t, 7).await;
+    let before = user_of(&env, &t).await;
+    let (s, me) = call(&env, "GET", "/v1/me", Some(&t), Value::Null).await;
+    assert_eq!(
+        (s, me["account"].clone()),
+        (200, Value::Null),
+        "로그인 전엔 계정 없음"
+    );
+
+    let (s, b) = google_login(&env, &t, "g-1").await;
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(b["account"]["provider"], "google");
+    assert_eq!(
+        b["user_id"],
+        before.to_string(),
+        "익명 줄이 그대로 계정이 됨"
+    );
+    assert_eq!(b["credits"], 7);
+    let (_, me) = call(&env, "GET", "/v1/me", Some(&t), Value::Null).await;
+    assert_eq!(me["account"]["provider"], "google");
+}
+
+#[tokio::test]
+async fn 다른_기기에서_같은_구글_계정으로_로그인하면_그_계정에_붙고_익명_크레딧이_한_번만_옮겨진다()
+{
+    let env = env().await;
+    let a = device(&env).await;
+    give(&env, &a, 5).await;
+    google_login(&env, &a, "g-same").await;
+    let account = user_of(&env, &a).await;
+
+    let b = device(&env).await;
+    give(&env, &b, 3).await;
+    let anon = user_of(&env, &b).await;
+    let (s, body) = google_login(&env, &b, "g-same").await;
+    assert_eq!(s, 200, "{body}");
+    assert_eq!(body["user_id"], account.to_string());
+    assert_eq!(body["credits"], 8, "5 + 익명 3");
+    assert_eq!(user_of(&env, &b).await, account, "기기 b 가 계정을 가리킴");
+    let deleted: bool =
+        sqlx::query_scalar("SELECT deleted_at IS NOT NULL FROM users WHERE id = $1")
+            .bind(anon)
+            .fetch_one(&env.db)
+            .await
+            .unwrap();
+    assert!(deleted, "옮긴 익명 줄은 지운 표시");
+    // 다시 로그인해도 두 번 옮기지 않는다
+    let (_, again) = google_login(&env, &b, "g-same").await;
+    assert_eq!(again["credits"], 8);
+    let anon_left: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(delta),0)::bigint FROM credit_ledger WHERE user_id = $1",
+    )
+    .bind(anon)
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(anon_left, 0, "원장으로 빠져나감 (지워진 게 아님)");
+}
+
+#[tokio::test]
+async fn 같은_구글_계정으로_두_기기가_동시에_처음_로그인해도_계정은_하나다() {
+    let env = env().await;
+    let a = device(&env).await;
+    let b = device(&env).await;
+    let (ra, rb) = tokio::join!(
+        google_login(&env, &a, "g-race"),
+        google_login(&env, &b, "g-race")
+    );
+    assert_eq!((ra.0, rb.0), (200, 200), "{ra:?} {rb:?}");
+    assert_eq!(ra.1["user_id"], rb.1["user_id"]);
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE google_sub = 'g-race'")
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[tokio::test]
+async fn 다른_기기가_같은_계정을_막_만든_순간에_로그인해도_그_계정에_붙는다() {
+    let env = env().await;
+    let t = device(&env).await;
+    // 다른 기기의 첫 로그인이 아직 커밋 전: 우리 쪽 확인(SELECT)엔 안 보이고, 쓰기는 고유 제약에서 기다린다.
+    let mut other = env.db.begin().await.unwrap();
+    let theirs: Uuid =
+        sqlx::query_scalar("INSERT INTO users (google_sub) VALUES ('g-tight') RETURNING id")
+            .fetch_one(&mut *other)
+            .await
+            .unwrap();
+    let login = {
+        let id = google_token(&env, "g-tight");
+        let app = env.app.clone();
+        let t = t.clone();
+        tokio::spawn(async move {
+            let req = Request::post("/v1/auth/google")
+                .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {t}"))
+                .body(Body::from(json!({ "id_token": id }).to_string()))
+                .unwrap();
+            let res = app.oneshot(req).await.unwrap();
+            let s = res.status().as_u16();
+            let b = res.into_body().collect().await.unwrap().to_bytes();
+            (
+                s,
+                serde_json::from_slice::<Value>(&b).unwrap_or(Value::Null),
+            )
+        })
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    other.commit().await.unwrap();
+    let (s, b) = login.await.unwrap();
+    assert_eq!(s, 200, "고유 제약에 걸려도 한 번 더 해서 붙어야 함: {b}");
+    assert_eq!(b["user_id"], theirs.to_string());
+}
+
+#[tokio::test]
+async fn 구글_토큰이_틀리면_로그인되지_않는다() {
+    let env = env().await;
+    let t = device(&env).await;
+    let other = rsa_signer("k1");
+    let cases = [
+        ("다른 aud", id_token(&env.signer, "k1", "https://accounts.google.com", "someone-else", "g", now() + 600)),
+        ("다른 발급자", id_token(&env.signer, "k1", "https://evil.example", GOOGLE_AUDS[0], "g", now() + 600)),
+        ("만료", id_token(&env.signer, "k1", "accounts.google.com", GOOGLE_AUDS[0], "g", now() - 3600)),
+        ("다른 열쇠로 서명", id_token(&other, "k1", "accounts.google.com", GOOGLE_AUDS[0], "g", now() + 600)),
+        ("모르는 kid", id_token(&env.signer, "k9", "accounts.google.com", GOOGLE_AUDS[0], "g", now() + 600)),
+        (
+            "HS256 바꿔치기",
+            jsonwebtoken::encode(
+                &{
+                    let mut h = Header::new(Algorithm::HS256);
+                    h.kid = Some("k1".into());
+                    h
+                },
+                &json!({"iss": "accounts.google.com", "aud": GOOGLE_AUDS[0], "sub": "g", "exp": now() + 600}),
+                &EncodingKey::from_secret(b"guess").unwrap(),
+            )
+            .unwrap(),
+        ),
+        ("빈 값", String::new()),
+    ];
+    for (why, tok) in cases {
+        let (s, b) = call(
+            &env,
+            "POST",
+            "/v1/auth/google",
+            Some(&t),
+            json!({ "id_token": tok }),
+        )
+        .await;
+        assert_eq!(
+            (s, b["error"]["code"].as_str()),
+            (401, Some("bad_login")),
+            "{why}: {b}"
+        );
+    }
+    // 두 번째 aud(iOS 클라이언트)는 받아 준다
+    let ios = id_token(
+        &env.signer,
+        "k1",
+        "accounts.google.com",
+        GOOGLE_AUDS[1],
+        "g-ios",
+        now() + 600,
+    );
+    let (s, _) = call(
+        &env,
+        "POST",
+        "/v1/auth/google",
+        Some(&t),
+        json!({ "id_token": ios }),
+    )
+    .await;
+    assert_eq!(s, 200);
+    let (_, me) = call(&env, "GET", "/v1/me", Some(&t), Value::Null).await;
+    assert_eq!(
+        me["account"]["provider"], "google",
+        "실패한 시도는 아무것도 안 바꿈"
+    );
+}
+
+#[tokio::test]
+async fn 로그인을_설정하지_않은_서버는_login_unavailable() {
+    let env = env_with(false, false).await;
+    let t = device(&env).await;
+    let (s, b) = google_login(&env, &t, "g").await;
+    assert_eq!(
+        (s, b["error"]["code"].as_str()),
+        (503, Some("login_unavailable"))
+    );
+    let (s, _) = apple_login(&env, &t, "x").await;
+    assert_eq!(s, 503);
+    let (s, _) = call(
+        &env,
+        "POST",
+        "/v1/auth/google",
+        None,
+        json!({"id_token": "x"}),
+    )
+    .await;
+    assert_eq!(s, 401, "기기 토큰 없이는 안 됨");
+}
+
+// ── Apple ─────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn 애플은_코드를_서버가_바꾸고_연결_토큰을_봉인해_둔다() {
+    let env = env().await;
+    let t = device(&env).await;
+    let code = apple_code(&env, "a-1");
+    let (s, b) = apple_login(&env, &t, &code).await;
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(b["account"]["provider"], "apple");
+    assert_eq!(
+        *env.mock.secrets_ok.lock().unwrap(),
+        vec![true],
+        "client_secret 이 Apple 규칙대로"
+    );
+    let user = user_of(&env, &t).await;
+    let sealed: Vec<u8> = sqlx::query_scalar("SELECT sealed FROM apple_tokens WHERE user_id = $1")
+        .bind(user)
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert!(
+        !sealed.windows(4).any(|w| w == b"rt-a"),
+        "refresh token 원문이 DB 에 없음"
+    );
+    // 같은 코드는 두 번 못 쓴다 (가로챈 코드 재사용 막힘)
+    let t2 = device(&env).await;
+    let (s, b) = apple_login(&env, &t2, &code).await;
+    assert_eq!((s, b["error"]["code"].as_str()), (401, Some("bad_login")));
+}
+
+#[tokio::test]
+async fn 애플이_다른_앱용_토큰을_주면_받지_않는다() {
+    let env = env().await;
+    let t = device(&env).await;
+    env.mock
+        .codes
+        .lock()
+        .unwrap()
+        .insert("c-other".into(), ("a-x".into(), "com.other.app".into()));
+    let (s, b) = apple_login(&env, &t, "c-other").await;
+    assert_eq!((s, b["error"]["code"].as_str()), (401, Some("bad_login")));
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE apple_sub IS NOT NULL")
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+// ── 로그아웃·삭제 ──────────────────────────────────────────────
+
+#[tokio::test]
+async fn 로그아웃하면_그_기기만_끊기고_다시_로그인하면_같은_계정이다() {
+    let env = env().await;
+    let a = device(&env).await;
+    let b = device(&env).await;
+    google_login(&env, &a, "g-out").await;
+    google_login(&env, &b, "g-out").await;
+    let account = user_of(&env, &a).await;
+    let (s, _) = call(&env, "POST", "/v1/auth/logout", Some(&a), Value::Null).await;
+    assert_eq!(s, 204);
+    let (s, _) = call(&env, "GET", "/v1/me", Some(&a), Value::Null).await;
+    assert_eq!(s, 401, "로그아웃한 기기 토큰은 끝");
+    let (s, _) = call(&env, "GET", "/v1/me", Some(&b), Value::Null).await;
+    assert_eq!(s, 200, "다른 기기는 그대로");
+    let c = device(&env).await;
+    let (_, body) = google_login(&env, &c, "g-out").await;
+    assert_eq!(body["user_id"], account.to_string());
+}
+
+#[tokio::test]
+async fn 계정을_지우면_모든_기기가_끊기고_크레딧이_0_이되고_애플_연결을_끊는다() {
+    let env = env().await;
+    let a = device(&env).await;
+    let b = device(&env).await;
+    let code = apple_code(&env, "a-del");
+    apple_login(&env, &a, &code).await;
+    let code = apple_code(&env, "a-del");
+    apple_login(&env, &b, &code).await;
+    give(&env, &a, 9).await;
+    let user = user_of(&env, &a).await;
+
+    let (s, _) = call(&env, "DELETE", "/v1/me", Some(&a), Value::Null).await;
+    assert_eq!(s, 204);
+    for t in [&a, &b] {
+        let (s, _) = call(&env, "GET", "/v1/me", Some(t), Value::Null).await;
+        assert_eq!(s, 401, "모든 기기 로그아웃");
+    }
+    let (apple, google, deleted, birth): (Option<String>, Option<String>, bool, Option<i32>) =
+        sqlx::query_as(
+            "SELECT apple_sub, google_sub, deleted_at IS NOT NULL, birth_year FROM users WHERE id = $1",
+        )
+        .bind(user)
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(
+        (apple, google, deleted, birth),
+        (None, None, true, None),
+        "식별값 지움"
+    );
+    let left: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(delta),0)::bigint FROM credit_ledger WHERE user_id = $1",
+    )
+    .bind(user)
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(left, 0, "남은 크레딧 0 (원장 기록은 남음)");
+    let tokens: i64 = sqlx::query_scalar("SELECT count(*) FROM apple_tokens")
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(tokens, 0);
+
+    let sent = account::work_outbox(&env.db, Some(&env.accounts))
+        .await
+        .unwrap();
+    assert_eq!(sent, 1);
+    assert_eq!(
+        *env.mock.revoked.lock().unwrap(),
+        vec!["rt-a-del".to_string()]
+    );
+    let (payload, sent_at): (Value, bool) = sqlx::query_as(
+        "SELECT payload, sent_at IS NOT NULL FROM outbox WHERE topic = 'apple_revoke'",
+    )
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(
+        (payload, sent_at),
+        (json!({}), true),
+        "보낸 뒤 봉인 토큰도 지움"
+    );
+
+    // 같은 Apple 계정으로 다시 오면 새 계정 (지운 계정이 되살아나지 않음)
+    let c = device(&env).await;
+    let code = apple_code(&env, "a-del");
+    let (s, body) = apple_login(&env, &c, &code).await;
+    assert_eq!(s, 200);
+    assert_ne!(body["user_id"], user.to_string());
+    assert_eq!(body["credits"], 0);
+}
+
+#[tokio::test]
+async fn 애플_연결_끊기가_실패하면_나중에_다시_보낸다() {
+    let env = env().await;
+    let t = device(&env).await;
+    let code = apple_code(&env, "a-retry");
+    apple_login(&env, &t, &code).await;
+    call(&env, "DELETE", "/v1/me", Some(&t), Value::Null).await;
+    env.mock.revoke_status.store(500, Ordering::SeqCst);
+    assert_eq!(
+        account::work_outbox(&env.db, Some(&env.accounts))
+            .await
+            .unwrap(),
+        0
+    );
+    let (attempts, later, kept): (i32, bool, bool) = sqlx::query_as(
+        "SELECT attempts, next_at > now(), payload ? 'sealed' FROM outbox WHERE topic = 'apple_revoke'",
+    )
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(
+        (attempts, later, kept),
+        (1, true, true),
+        "다음에 다시, 토큰은 아직 둠"
+    );
+    // 기다리는 동안은 안 보냄
+    assert_eq!(
+        account::work_outbox(&env.db, Some(&env.accounts))
+            .await
+            .unwrap(),
+        0
+    );
+    sqlx::query("UPDATE outbox SET next_at = now()")
+        .execute(&env.db)
+        .await
+        .unwrap();
+    env.mock.revoke_status.store(200, Ordering::SeqCst);
+    assert_eq!(
+        account::work_outbox(&env.db, Some(&env.accounts))
+            .await
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        *env.mock.revoked.lock().unwrap(),
+        vec!["rt-a-retry".to_string()]
+    );
+}
+
+#[tokio::test]
+async fn 애플_연결_끊기를_계속_실패하면_포기하고_토큰을_지운다() {
+    let env = env().await;
+    let t = device(&env).await;
+    let code = apple_code(&env, "a-give-up");
+    apple_login(&env, &t, &code).await;
+    call(&env, "DELETE", "/v1/me", Some(&t), Value::Null).await;
+    env.mock.revoke_status.store(500, Ordering::SeqCst);
+    sqlx::query("UPDATE outbox SET attempts = $1")
+        .bind(account::REVOKE_MAX_ATTEMPTS - 1)
+        .execute(&env.db)
+        .await
+        .unwrap();
+    account::work_outbox(&env.db, Some(&env.accounts))
+        .await
+        .unwrap();
+    let (sent, payload, err): (bool, Value, String) = sqlx::query_as(
+        "SELECT sent_at IS NOT NULL, payload, last_error FROM outbox WHERE topic = 'apple_revoke'",
+    )
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert!(
+        sent && payload == json!({}) && err.starts_with("gave_up"),
+        "{err}"
+    );
+}

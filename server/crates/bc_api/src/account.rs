@@ -1,0 +1,742 @@
+//! 계정 (ADR 0026): Google·Apple 로그인, 로그아웃, 계정 삭제, Apple 연결 끊기.
+//!
+//! - 계정 = `users` 줄 하나 + 로그인 식별값(`google_sub` 또는 `apple_sub`). 이메일·이름·사진은 받지 않는다(개인정보 처리방침).
+//! - 기기(`devices`)는 사용자 하나를 가리킨다. 로그인하면 이 기기가 그 계정을 가리키게 바꾼다.
+//!   로그인 전 익명 사용자의 크레딧은 원장으로 계정에 옮긴다 (한 번만, idem).
+//! - Google: 앱이 받은 ID 토큰을 Google 공개 키(JWKS)로 검사한다. aud 는 우리 클라이언트 ID 목록 안.
+//! - Apple: 앱이 받은 1회용 인가 코드(5분)를 서버가 Apple 에 직접 바꾼다 → 받은 ID 토큰을 Apple 공개 키로 검사.
+//!   코드는 한 번만 쓸 수 있어서 남이 가로챈 토큰을 다시 써도 로그인이 안 된다.
+//!   함께 받은 refresh token 은 봉인해 두었다가 계정 삭제 때 `/auth/revoke` 로 연결을 끊는다(Apple 권고).
+//! - 계정 삭제: 식별값·출생연도·기기 지움, 남은 크레딧 0, 처리 중 AI 사진은 바로 지움 표시,
+//!   결제·원장·신고 기록은 법정 보관(docs/legal/account_deletion_ko.md). Apple 연결 끊기는 outbox 로 재시도.
+
+use crate::{
+    AppState,
+    auth::{AuthDevice, AuthUser},
+    credits,
+    error::ApiError,
+};
+use aes_gcm::{
+    Aes256Gcm, KeyInit, Nonce,
+    aead::{Aead, Payload},
+};
+use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use jsonwebtoken::{
+    Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, decode_header, encode,
+    jwk::JwkSet,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sqlx::{PgConnection, PgPool};
+use std::time::{Duration, Instant};
+use uuid::Uuid;
+
+pub const GOOGLE_JWKS: &str = "https://www.googleapis.com/oauth2/v3/certs";
+pub const GOOGLE_ISSUERS: [&str; 2] = ["accounts.google.com", "https://accounts.google.com"];
+pub const APPLE_BASE: &str = "https://appleid.apple.com";
+pub const APPLE_ISSUER: &str = "https://appleid.apple.com";
+/// 공개 키를 다시 받는 간격. 모르는 kid 가 오면 1분에 한 번까지 일찍 다시 받는다 (키 교체 대비, 남용 방지).
+const JWKS_TTL: Duration = Duration::from_secs(3600);
+const JWKS_RETRY: Duration = Duration::from_secs(60);
+/// Apple 연결 끊기를 포기하기 전까지 시도 횟수 (뒤로 갈수록 간격이 길어져 며칠에 걸침).
+pub const REVOKE_MAX_ATTEMPTS: i32 = 30;
+const OUTBOX_APPLE_REVOKE: &str = "apple_revoke";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Provider {
+    Google,
+    Apple,
+}
+
+impl Provider {
+    fn column(self) -> &'static str {
+        match self {
+            Provider::Google => "google_sub",
+            Provider::Apple => "apple_sub",
+        }
+    }
+}
+
+/// 공개 키 묶음(JWKS) 캐시.
+pub struct Jwks {
+    url: String,
+    http: reqwest::Client,
+    cache: tokio::sync::Mutex<(Option<JwkSet>, Option<Instant>)>,
+}
+
+impl Jwks {
+    pub fn new(url: impl Into<String>, http: reqwest::Client) -> Self {
+        Self {
+            url: url.into(),
+            http,
+            cache: tokio::sync::Mutex::new((None, None)),
+        }
+    }
+
+    async fn key(&self, kid: &str) -> Result<DecodingKey, ApiError> {
+        let mut c = self.cache.lock().await;
+        let fresh = c.1.is_some_and(|t| t.elapsed() < JWKS_TTL);
+        if fresh && let Some(k) = c.0.as_ref().and_then(|s| s.find(kid)) {
+            return DecodingKey::from_jwk(k).map_err(|_| ApiError::BadLogin);
+        }
+        // 오래됐거나, 새 kid 인데 마지막으로 받은 지 1분이 지났으면 다시 받는다.
+        if !fresh || c.1.is_none_or(|t| t.elapsed() >= JWKS_RETRY) {
+            let set: JwkSet = self
+                .http
+                .get(&self.url)
+                .send()
+                .await
+                .and_then(|r| r.error_for_status())
+                .map_err(|e| {
+                    tracing::warn!(error = %e, "로그인 공개 키를 못 받음");
+                    ApiError::LoginUnavailable
+                })?
+                .json()
+                .await
+                .map_err(|_| ApiError::LoginUnavailable)?;
+            *c = (Some(set), Some(Instant::now()));
+        }
+        let k =
+            c.0.as_ref()
+                .and_then(|s| s.find(kid))
+                .ok_or(ApiError::BadLogin)?;
+        DecodingKey::from_jwk(k).map_err(|_| ApiError::BadLogin)
+    }
+}
+
+#[derive(Deserialize)]
+struct IdClaims {
+    sub: String,
+}
+
+/// RS256 ID 토큰 검사 → `sub`. 서명·만료·발급자·대상(aud)을 모두 본다.
+async fn verify_id_token(
+    jwks: &Jwks,
+    token: &str,
+    issuers: &[&str],
+    audiences: &[String],
+) -> Result<String, ApiError> {
+    if token.is_empty() || token.len() > 8192 {
+        return Err(ApiError::BadLogin);
+    }
+    let header = decode_header(token).map_err(|_| ApiError::BadLogin)?;
+    // 두 제공자 모두 RS256 만 쓴다 (OIDC 설정 문서). 다른 알고리즘은 받지 않는다 (alg 바꿔치기 방지).
+    if header.alg != Algorithm::RS256 {
+        return Err(ApiError::BadLogin);
+    }
+    let kid = header.kid.ok_or(ApiError::BadLogin)?;
+    let key = jwks.key(&kid).await?;
+    let mut v = Validation::new(Algorithm::RS256);
+    v.set_issuer(issuers);
+    v.set_audience(audiences);
+    v.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
+    let data = decode::<IdClaims>(token, &key, &v).map_err(|_| ApiError::BadLogin)?;
+    let sub = data.claims.sub;
+    if sub.is_empty() || sub.len() > 255 {
+        return Err(ApiError::BadLogin);
+    }
+    Ok(sub)
+}
+
+pub struct Google {
+    /// 받아 줄 aud (앱이 쓰는 클라이언트 ID 전부: 웹·Android·iOS).
+    pub client_ids: Vec<String>,
+    pub jwks: Jwks,
+}
+
+pub struct Apple {
+    pub client_id: String,
+    team_id: String,
+    key_id: String,
+    key: EncodingKey,
+    base: String,
+    http: reqwest::Client,
+    jwks: Jwks,
+    cipher: Aes256Gcm,
+}
+
+pub struct AppleSettings<'a> {
+    /// 앱 번들 ID (네이티브 iOS 로그인의 client_id).
+    pub client_id: &'a str,
+    pub team_id: &'a str,
+    pub key_id: &'a str,
+    /// .p8 비밀 키 (PKCS#8 PEM).
+    pub private_key_pem: &'a str,
+    /// refresh token 봉인 키 (base64 32바이트, BC_STORAGE_KEY).
+    pub seal_key_b64: &'a str,
+    /// 시험에서만 바꾼다. 기본 https://appleid.apple.com
+    pub base: &'a str,
+}
+
+#[derive(Serialize)]
+struct ClientSecret<'a> {
+    iss: &'a str,
+    iat: i64,
+    exp: i64,
+    aud: &'a str,
+    sub: &'a str,
+}
+
+#[derive(Deserialize)]
+struct AppleTokenResponse {
+    id_token: String,
+    refresh_token: Option<String>,
+}
+
+impl Apple {
+    pub fn new(s: AppleSettings<'_>, http: reqwest::Client) -> anyhow::Result<Self> {
+        let pem = s.private_key_pem.replace("\\n", "\n");
+        let key = EncodingKey::from_ec_pem(pem.as_bytes())
+            .map_err(|_| anyhow::anyhow!("BC_APPLE_PRIVATE_KEY 가 PKCS#8 EC PEM 이 아니에요"))?;
+        let seal = STANDARD
+            .decode(s.seal_key_b64.trim())
+            .map_err(|_| anyhow::anyhow!("봉인 키가 base64 가 아니에요"))?;
+        anyhow::ensure!(seal.len() == 32, "봉인 키는 32바이트여야 해요");
+        let base = s.base.trim_end_matches('/').to_string();
+        Ok(Self {
+            client_id: s.client_id.to_string(),
+            team_id: s.team_id.to_string(),
+            key_id: s.key_id.to_string(),
+            key,
+            jwks: Jwks::new(format!("{base}/auth/keys"), http.clone()),
+            base,
+            http,
+            cipher: Aes256Gcm::new_from_slice(&seal).map_err(|_| anyhow::anyhow!("키 길이"))?,
+        })
+    }
+
+    /// Apple REST 호출용 client_secret (ES256, 5분짜리 — 6개월 상한보다 훨씬 짧게).
+    fn client_secret(&self) -> Result<String, ApiError> {
+        let now = chrono::Utc::now().timestamp();
+        let mut header = Header::new(Algorithm::ES256);
+        header.kid = Some(self.key_id.clone());
+        encode(
+            &header,
+            &ClientSecret {
+                iss: &self.team_id,
+                iat: now,
+                exp: now + 300,
+                aud: APPLE_ISSUER,
+                sub: &self.client_id,
+            },
+            &self.key,
+        )
+        .map_err(|e| ApiError::Internal(anyhow::anyhow!("client_secret: {e}")))
+    }
+
+    /// 인가 코드 → (sub, refresh token). 틀린·쓴·만료된 코드는 BadLogin, Apple 에 못 닿으면 LoginUnavailable.
+    async fn exchange(&self, code: &str) -> Result<(String, Option<String>), ApiError> {
+        let res = self
+            .http
+            .post(format!("{}/auth/token", self.base))
+            .form(&[
+                ("client_id", self.client_id.as_str()),
+                ("client_secret", self.client_secret()?.as_str()),
+                ("code", code),
+                ("grant_type", "authorization_code"),
+            ])
+            .send()
+            .await
+            .map_err(|e| {
+                tracing::warn!(error = %e, "Apple 에 못 닿음");
+                ApiError::LoginUnavailable
+            })?;
+        if res.status() == reqwest::StatusCode::BAD_REQUEST {
+            return Err(ApiError::BadLogin);
+        }
+        if !res.status().is_success() {
+            tracing::warn!(status = %res.status(), "Apple 코드 교환 실패");
+            return Err(ApiError::LoginUnavailable);
+        }
+        let body: AppleTokenResponse = res.json().await.map_err(|_| ApiError::LoginUnavailable)?;
+        let sub = verify_id_token(
+            &self.jwks,
+            &body.id_token,
+            &[APPLE_ISSUER],
+            std::slice::from_ref(&self.client_id),
+        )
+        .await?;
+        Ok((sub, body.refresh_token.filter(|t| !t.is_empty())))
+    }
+
+    /// refresh token 연결 끊기. Apple 은 이미 무효인 토큰에도 200 을 준다.
+    pub async fn revoke(&self, refresh_token: &str) -> anyhow::Result<()> {
+        let secret = self
+            .client_secret()
+            .map_err(|e| anyhow::anyhow!("client_secret: {e}"))?;
+        let res = self
+            .http
+            .post(format!("{}/auth/revoke", self.base))
+            .form(&[
+                ("client_id", self.client_id.as_str()),
+                ("client_secret", secret.as_str()),
+                ("token", refresh_token),
+                ("token_type_hint", "refresh_token"),
+            ])
+            .send()
+            .await?;
+        anyhow::ensure!(res.status().is_success(), "revoke HTTP {}", res.status());
+        Ok(())
+    }
+
+    /// 봉인 = 12바이트 nonce + AES-256-GCM (사용자 id 를 AAD 로 — 다른 사람 줄로 옮기면 안 풀림).
+    fn seal(&self, user: Uuid, plain: &str) -> anyhow::Result<Vec<u8>> {
+        let mut nonce = [0u8; 12];
+        getrandom::fill(&mut nonce).map_err(|e| anyhow::anyhow!("난수: {e}"))?;
+        let aad = format!("apple-refresh:{user}");
+        let ct = self
+            .cipher
+            .encrypt(
+                &Nonce::from(nonce),
+                Payload {
+                    msg: plain.as_bytes(),
+                    aad: aad.as_bytes(),
+                },
+            )
+            .map_err(|_| anyhow::anyhow!("봉인 실패"))?;
+        Ok([nonce.as_slice(), &ct].concat())
+    }
+
+    fn open(&self, user: Uuid, sealed: &[u8]) -> anyhow::Result<String> {
+        anyhow::ensure!(sealed.len() > 12, "봉인 값이 짧아요");
+        let nonce: [u8; 12] = sealed[..12].try_into()?;
+        let aad = format!("apple-refresh:{user}");
+        let plain = self
+            .cipher
+            .decrypt(
+                &Nonce::from(nonce),
+                Payload {
+                    msg: &sealed[12..],
+                    aad: aad.as_bytes(),
+                },
+            )
+            .map_err(|_| anyhow::anyhow!("봉인 풀기 실패"))?;
+        Ok(String::from_utf8(plain)?)
+    }
+}
+
+/// 이 서버의 로그인 방식들. 둘 다 없으면 AppState.accounts = None.
+#[derive(Default)]
+pub struct Accounts {
+    pub google: Option<Google>,
+    pub apple: Option<Apple>,
+}
+
+/// TLS 는 OpenAI 통신과 같은 설정 (양자내성 하이브리드 키 교환 우선).
+pub fn http_client() -> anyhow::Result<reqwest::Client> {
+    Ok(reqwest::Client::builder()
+        .use_preconfigured_tls(crate::ai::crypto::tls_client_config()?)
+        .timeout(Duration::from_secs(15))
+        .build()?)
+}
+
+// ── 연결: 이 기기를 sub 계정에 묶는다 ─────────────────────────────
+
+fn is_unique_violation(e: &sqlx::Error) -> bool {
+    e.as_database_error()
+        .and_then(|d| d.code())
+        .is_some_and(|c| c == "23505")
+}
+
+/// 같은 sub 로 두 기기가 동시에 처음 로그인하면 한쪽은 고유 제약에 걸린다 → 한 번 더 하면 '이미 있는 계정'으로 붙는다.
+async fn link(
+    db: &PgPool,
+    current: Uuid,
+    token_hash: &[u8],
+    provider: Provider,
+    sub: &str,
+) -> Result<Uuid, ApiError> {
+    for attempt in 0..2 {
+        let mut tx = db.begin().await?;
+        match link_tx(&mut tx, current, token_hash, provider, sub).await {
+            Ok(user) => {
+                tx.commit().await?;
+                return Ok(user);
+            }
+            Err(e) if attempt == 0 && is_unique_violation(&e) => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Err(ApiError::LoginUnavailable)
+}
+
+async fn link_tx(
+    tx: &mut PgConnection,
+    current: Uuid,
+    token_hash: &[u8],
+    provider: Provider,
+    sub: &str,
+) -> Result<Uuid, sqlx::Error> {
+    let col = provider.column();
+    // 지금 기기의 사용자가 익명인지 (어느 로그인에도 묶이지 않음). 잠가서 동시 로그인·삭제와 겹치지 않게.
+    let anonymous: bool = sqlx::query_scalar(
+        "SELECT apple_sub IS NULL AND google_sub IS NULL FROM users WHERE id = $1 FOR UPDATE",
+    )
+    .bind(current)
+    .fetch_one(&mut *tx)
+    .await?;
+    let existing: Option<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT id FROM users WHERE {col} = $1 AND deleted_at IS NULL FOR UPDATE"
+    )))
+    .bind(sub)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let target = match existing {
+        Some(id) if id == current => return Ok(current),
+        Some(id) => id,
+        None if anonymous => {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE users SET {col} = $1, updated_at = now() WHERE id = $2"
+            )))
+            .bind(sub)
+            .bind(current)
+            .execute(&mut *tx)
+            .await?;
+            return Ok(current);
+        }
+        // 이미 다른 계정으로 로그인한 기기가 새 계정으로 → 새 계정을 만든다 (기존 계정은 그대로).
+        None => {
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "INSERT INTO users ({col}) VALUES ($1) RETURNING id"
+            )))
+            .bind(sub)
+            .fetch_one(&mut *tx)
+            .await?
+        }
+    };
+    sqlx::query("UPDATE devices SET user_id = $1 WHERE token_hash = $2")
+        .bind(target)
+        .bind(token_hash)
+        .execute(&mut *tx)
+        .await?;
+    if anonymous {
+        merge_anonymous(tx, current, target).await?;
+    }
+    Ok(target)
+}
+
+/// 익명 사용자가 계정에 붙을 때: 크레딧(원장으로 옮김)·이용 권한을 넘기고 익명 줄은 지운 표시.
+async fn merge_anonymous(tx: &mut PgConnection, from: Uuid, to: Uuid) -> Result<(), sqlx::Error> {
+    let left: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(delta), 0)::bigint FROM credit_ledger WHERE user_id = $1",
+    )
+    .bind(from)
+    .fetch_one(&mut *tx)
+    .await?;
+    if left > 0 {
+        let key = format!("merge:{from}");
+        for (user, delta, idem) in [
+            (from, -left, format!("{key}:out")),
+            (to, left, format!("{key}:in")),
+        ] {
+            sqlx::query(
+                "INSERT INTO credit_ledger (user_id, delta, reason, idem_key)
+                 VALUES ($1, $2, 'account_merge', $3) ON CONFLICT (idem_key) DO NOTHING",
+            )
+            .bind(user)
+            .bind(delta)
+            .bind(idem)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+    // 같은 상품을 계정이 이미 갖고 있지 않을 때만 옮긴다 (계정 쪽이 더 정확한 원본).
+    sqlx::query(
+        "UPDATE entitlements e SET user_id = $2
+         WHERE e.user_id = $1
+           AND NOT EXISTS (SELECT 1 FROM entitlements t WHERE t.user_id = $2 AND t.product = e.product)",
+    )
+    .bind(from)
+    .bind(to)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("DELETE FROM entitlements WHERE user_id = $1")
+        .bind(from)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE users SET deleted_at = now(), updated_at = now() WHERE id = $1")
+        .bind(from)
+        .execute(&mut *tx)
+        .await?;
+    Ok(())
+}
+
+// ── HTTP ─────────────────────────────────────────────────────
+
+/// `/v1/me` 와 로그인 응답의 모양.
+pub async fn me_json(db: &PgPool, user: Uuid) -> Result<Value, ApiError> {
+    let (apple, google): (bool, bool) = sqlx::query_as(
+        "SELECT apple_sub IS NOT NULL, google_sub IS NOT NULL FROM users WHERE id = $1",
+    )
+    .bind(user)
+    .fetch_one(db)
+    .await?;
+    let provider = if apple {
+        Some("apple")
+    } else if google {
+        Some("google")
+    } else {
+        None
+    };
+    let balance = credits::balance(db, user).await?;
+    Ok(json!({
+        "user_id": user,
+        "credits": balance,
+        "account": provider.map(|p| json!({ "provider": p })),
+    }))
+}
+
+pub async fn me(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+) -> Result<impl IntoResponse, ApiError> {
+    Ok(Json(me_json(&state.db, user).await?))
+}
+
+#[derive(Deserialize)]
+pub struct GoogleLogin {
+    pub id_token: String,
+}
+
+pub async fn login_google(
+    State(state): State<AppState>,
+    device: AuthDevice,
+    Json(body): Json<GoogleLogin>,
+) -> Result<impl IntoResponse, ApiError> {
+    let google = state
+        .accounts
+        .as_ref()
+        .and_then(|a| a.google.as_ref())
+        .ok_or(ApiError::LoginUnavailable)?;
+    let sub = verify_id_token(
+        &google.jwks,
+        &body.id_token,
+        &GOOGLE_ISSUERS,
+        &google.client_ids,
+    )
+    .await?;
+    let user = link(
+        &state.db,
+        device.user,
+        &device.token_hash,
+        Provider::Google,
+        &sub,
+    )
+    .await?;
+    tracing::info!(%user, "Google 로그인");
+    Ok(Json(me_json(&state.db, user).await?))
+}
+
+#[derive(Deserialize)]
+pub struct AppleLogin {
+    pub authorization_code: String,
+}
+
+pub async fn login_apple(
+    State(state): State<AppState>,
+    device: AuthDevice,
+    Json(body): Json<AppleLogin>,
+) -> Result<impl IntoResponse, ApiError> {
+    let apple = state
+        .accounts
+        .as_ref()
+        .and_then(|a| a.apple.as_ref())
+        .ok_or(ApiError::LoginUnavailable)?;
+    let code = body.authorization_code.trim();
+    if code.is_empty() || code.len() > 1024 {
+        return Err(ApiError::BadLogin);
+    }
+    let (sub, refresh) = apple.exchange(code).await?;
+    let user = link(
+        &state.db,
+        device.user,
+        &device.token_hash,
+        Provider::Apple,
+        &sub,
+    )
+    .await?;
+    if let Some(refresh) = refresh {
+        let sealed = apple.seal(user, &refresh)?;
+        sqlx::query(
+            "INSERT INTO apple_tokens (user_id, sealed) VALUES ($1, $2)
+             ON CONFLICT (user_id) DO UPDATE SET sealed = excluded.sealed, updated_at = now()",
+        )
+        .bind(user)
+        .bind(sealed)
+        .execute(&state.db)
+        .await?;
+    }
+    tracing::info!(%user, "Apple 로그인");
+    Ok(Json(me_json(&state.db, user).await?))
+}
+
+/// 이 기기만 로그아웃 (기기 토큰을 지운다). 앱은 새 기기로 다시 시작한다.
+pub async fn logout(
+    State(state): State<AppState>,
+    device: AuthDevice,
+) -> Result<impl IntoResponse, ApiError> {
+    sqlx::query("DELETE FROM devices WHERE token_hash = $1")
+        .bind(&device.token_hash)
+        .execute(&state.db)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// 계정 삭제 (App Store 5.1.1(v), Google Play 계정 삭제 요건). 모든 기기가 바로 로그아웃된다.
+pub async fn delete_me(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+) -> Result<impl IntoResponse, ApiError> {
+    let mut tx = state.db.begin().await?;
+    sqlx::query("SELECT id FROM users WHERE id = $1 FOR UPDATE")
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+    let left: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(delta), 0)::bigint FROM credit_ledger WHERE user_id = $1",
+    )
+    .bind(user)
+    .fetch_one(&mut *tx)
+    .await?;
+    if left > 0 {
+        sqlx::query(
+            "INSERT INTO credit_ledger (user_id, delta, reason, idem_key)
+             VALUES ($1, $2, 'account_deleted', $3) ON CONFLICT (idem_key) DO NOTHING",
+        )
+        .bind(user)
+        .bind(-left)
+        .bind(format!("delete:{user}"))
+        .execute(&mut *tx)
+        .await?;
+    }
+    let sealed: Option<Vec<u8>> =
+        sqlx::query_scalar("DELETE FROM apple_tokens WHERE user_id = $1 RETURNING sealed")
+            .bind(user)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if let Some(sealed) = sealed {
+        sqlx::query("INSERT INTO outbox (topic, payload) VALUES ($1, $2)")
+            .bind(OUTBOX_APPLE_REVOKE)
+            .bind(json!({ "user_id": user, "sealed": STANDARD.encode(sealed) }))
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query(
+        "UPDATE users SET apple_sub = NULL, google_sub = NULL, birth_year = NULL,
+                guardian_consent_at = NULL, deleted_at = now(), updated_at = now()
+         WHERE id = $1",
+    )
+    .bind(user)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("DELETE FROM devices WHERE user_id = $1")
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM entitlements WHERE user_id = $1")
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+    // 아직 안 돈 AI 작업은 취소 (크레딧은 위에서 0 으로 맞췄으니 돌려주지 않는다), 사진은 다음 정리 때 바로 지운다.
+    sqlx::query(
+        "UPDATE ai_jobs SET status = 'failed', error = 'account_deleted', credits = 0, updated_at = now()
+         WHERE user_id = $1 AND status = 'queued'",
+    )
+    .bind(user)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "UPDATE ai_jobs SET expires_at = now(), updated_at = now() WHERE user_id = $1 AND purged_at IS NULL",
+    )
+    .bind(user)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    tracing::info!(%user, "계정 삭제");
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ── outbox: Apple 연결 끊기 ─────────────────────────────────
+
+/// 보낼 차례가 된 Apple 연결 끊기를 처리한다. 처리한 수를 돌려준다.
+/// 실패하면 지수 간격(최대 하루)으로 다시, [REVOKE_MAX_ATTEMPTS] 번이면 포기하고 기록만 남긴다.
+/// 끝난 줄(성공·포기)은 봉인한 토큰을 지운다.
+pub async fn work_outbox(db: &PgPool, accounts: Option<&Accounts>) -> anyhow::Result<u64> {
+    let mut done = 0;
+    for _ in 0..20 {
+        let mut tx = db.begin().await?;
+        let row: Option<(Uuid, Value, i32)> = sqlx::query_as(
+            "SELECT id, payload, attempts FROM outbox
+             WHERE topic = $1 AND sent_at IS NULL AND next_at <= now()
+             ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED",
+        )
+        .bind(OUTBOX_APPLE_REVOKE)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some((id, payload, attempts)) = row else {
+            break;
+        };
+        let result = match accounts.and_then(|a| a.apple.as_ref()) {
+            None => Err(anyhow::anyhow!("apple_not_configured")),
+            Some(apple) => {
+                let user = payload["user_id"]
+                    .as_str()
+                    .and_then(|s| Uuid::parse_str(s).ok());
+                let sealed = payload["sealed"]
+                    .as_str()
+                    .and_then(|s| STANDARD.decode(s).ok());
+                match (user, sealed) {
+                    (Some(user), Some(sealed)) => match apple.open(user, &sealed) {
+                        Ok(token) => apple.revoke(&token).await,
+                        Err(e) => Err(e),
+                    },
+                    _ => Err(anyhow::anyhow!("bad_payload")),
+                }
+            }
+        };
+        match result {
+            Ok(()) => {
+                sqlx::query(
+                    "UPDATE outbox SET sent_at = now(), payload = '{}'::jsonb, last_error = NULL,
+                            attempts = attempts + 1 WHERE id = $1",
+                )
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+                done += 1;
+            }
+            Err(e) => {
+                let attempts = attempts + 1;
+                let msg: String = e.to_string().chars().take(200).collect();
+                tracing::warn!(outbox = %id, attempts, error = %msg, "Apple 연결 끊기 실패");
+                if attempts >= REVOKE_MAX_ATTEMPTS {
+                    sqlx::query(
+                        "UPDATE outbox SET sent_at = now(), payload = '{}'::jsonb, attempts = $2,
+                                last_error = 'gave_up: ' || $3 WHERE id = $1",
+                    )
+                    .bind(id)
+                    .bind(attempts)
+                    .bind(&msg)
+                    .execute(&mut *tx)
+                    .await?;
+                } else {
+                    // 1분, 2분, 4분 … 최대 하루.
+                    let wait = (60_i64 << attempts.min(11)).min(86_400);
+                    sqlx::query(
+                        "UPDATE outbox SET attempts = $2, last_error = $3,
+                                next_at = now() + make_interval(secs => $4) WHERE id = $1",
+                    )
+                    .bind(id)
+                    .bind(attempts)
+                    .bind(&msg)
+                    .bind(wait as f64)
+                    .execute(&mut *tx)
+                    .await?;
+                }
+            }
+        }
+        tx.commit().await?;
+    }
+    Ok(done)
+}

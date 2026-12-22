@@ -454,8 +454,8 @@ impl AiService {
     /// 실패로 끝났으면 크레딧을 돌려준다. 몇 번 불러도 한 번만.
     pub async fn refund_if_failed(&self, id: Uuid) -> Result<(), sqlx::Error> {
         let row: Option<(Uuid, i64)> = sqlx::query_as(
-            "SELECT user_id, credits FROM ai_jobs WHERE id = $1 AND status = 'failed' AND credits > 0
-               AND user_id IS NOT NULL",
+            "SELECT j.user_id, j.credits FROM ai_jobs j JOIN users u ON u.id = j.user_id
+             WHERE j.id = $1 AND j.status = 'failed' AND j.credits > 0 AND u.deleted_at IS NULL",
         )
         .bind(id)
         .fetch_optional(&self.db)
@@ -486,6 +486,8 @@ impl AiService {
         let failed: Vec<Uuid> = sqlx::query_scalar(
             "SELECT j.id FROM ai_jobs j
              WHERE j.kind = $1 AND j.status = 'failed' AND j.credits > 0 AND j.user_id IS NOT NULL
+               -- 지운 계정에는 돌려주지 않는다 (남은 크레딧은 삭제 때 0, ADR 0026)
+               AND EXISTS (SELECT 1 FROM users u WHERE u.id = j.user_id AND u.deleted_at IS NULL)
                AND NOT EXISTS (SELECT 1 FROM credit_ledger c WHERE c.idem_key = 'job:' || j.id || ':refund')",
         )
         .bind(JOB_KIND)

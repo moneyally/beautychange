@@ -67,6 +67,22 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
+    let accounts = build_accounts(&cfg)?;
+    {
+        let db = pool.clone();
+        let accounts = accounts.clone();
+        tokio::spawn(async move {
+            loop {
+                match bc_api::account::work_outbox(&db, accounts.as_deref()).await {
+                    Ok(n) if n > 0 => tracing::info!(sent = n, "Apple 연결 끊기 보냄"),
+                    Ok(_) => {}
+                    Err(e) => tracing::error!(error = ?e, "outbox 오류"),
+                }
+                tokio::time::sleep(Duration::from_secs(60)).await;
+            }
+        });
+    }
+
     let state = AppState {
         db: pool,
         version: env!("CARGO_PKG_VERSION"),
@@ -83,6 +99,7 @@ async fn main() -> anyhow::Result<()> {
                 cfg.revenuecat_sandbox,
             ))
         }),
+        accounts,
     };
     let listener = tokio::net::TcpListener::bind(cfg.listen).await?;
     tracing::info!(listen = %cfg.listen, "bc_api 시작");
@@ -92,4 +109,47 @@ async fn main() -> anyhow::Result<()> {
         })
         .await?;
     Ok(())
+}
+
+/// 로그인 방식 만들기. Apple 은 넷이 다 있고 봉인 키(BC_STORAGE_KEY)도 있어야 켠다 — 일부만 있으면 시작을 멈춘다(설정 실수를 숨기지 않게).
+fn build_accounts(cfg: &Config) -> anyhow::Result<Option<Arc<bc_api::account::Accounts>>> {
+    use bc_api::account::{Accounts, Apple, AppleSettings, GOOGLE_JWKS, Google, Jwks, http_client};
+    let mut out = Accounts::default();
+    if !cfg.google_client_ids.is_empty() {
+        out.google = Some(Google {
+            client_ids: cfg.google_client_ids.clone(),
+            jwks: Jwks::new(GOOGLE_JWKS, http_client()?),
+        });
+    } else {
+        tracing::warn!("BC_GOOGLE_CLIENT_IDS 가 없어 Google 로그인을 끕니다");
+    }
+    let apple = [
+        &cfg.apple_client_id,
+        &cfg.apple_team_id,
+        &cfg.apple_key_id,
+        &cfg.apple_private_key,
+    ];
+    match apple.iter().filter(|v| v.is_some()).count() {
+        0 => tracing::warn!("BC_APPLE_* 가 없어 Apple 로그인을 끕니다"),
+        4 => {
+            let seal = cfg.storage_key.as_deref().ok_or_else(|| {
+                anyhow::anyhow!("Apple 로그인을 켜려면 BC_STORAGE_KEY(토큰 봉인 키)가 필요해요")
+            })?;
+            out.apple = Some(Apple::new(
+                AppleSettings {
+                    client_id: cfg.apple_client_id.as_deref().unwrap_or_default(),
+                    team_id: cfg.apple_team_id.as_deref().unwrap_or_default(),
+                    key_id: cfg.apple_key_id.as_deref().unwrap_or_default(),
+                    private_key_pem: cfg.apple_private_key.as_deref().unwrap_or_default(),
+                    seal_key_b64: seal,
+                    base: bc_api::account::APPLE_BASE,
+                },
+                http_client()?,
+            )?);
+        }
+        _ => anyhow::bail!(
+            "Apple 로그인 설정이 일부만 있어요: BC_APPLE_CLIENT_ID·TEAM_ID·KEY_ID·PRIVATE_KEY 넷 다 넣어 주세요"
+        ),
+    }
+    Ok((out.google.is_some() || out.apple.is_some()).then(|| Arc::new(out)))
 }

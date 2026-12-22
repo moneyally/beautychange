@@ -3,8 +3,9 @@
 //! 한 프로그램 안에 모듈로 나눈다. 모듈끼리는 이 크레이트가 내보내는 함수·트레잇으로만 부르고,
 //! 남의 표를 직접 조회하지 않는다 (나중에 모듈을 서버로 떼어 낼 수 있게).
 //! 지금: 상태 확인, 작업 줄, 기기 토큰, 크레딧 원장, AI 템플릿(ADR 0014), AI 결과 신고(ADR 0022),
-//! RevenueCat 웹훅(크레딧 구매·환불·PRO 상태, ADR 0025). 계정(Apple·Google 로그인)은 S6.
+//! RevenueCat 웹훅(크레딧 구매·환불·PRO 상태, ADR 0025), 계정(Apple·Google 로그인·계정 삭제, ADR 0026).
 
+pub mod account;
 pub mod ai;
 pub mod auth;
 pub mod config;
@@ -36,6 +37,8 @@ pub struct AppState {
     pub admin_token_hash: Option<Vec<u8>>,
     /// RevenueCat 웹훅 (BC_REVENUECAT_AUTH). 없으면 /v1/webhooks/revenuecat 은 404.
     pub revenuecat: Option<Arc<revenuecat::Settings>>,
+    /// 로그인 방식 (BC_GOOGLE_CLIENT_IDS, BC_APPLE_*). 없으면 로그인 경로는 503 login_unavailable.
+    pub accounts: Option<Arc<account::Accounts>>,
 }
 
 /// 모든 경로. 버전은 경로에 (`/v1/…`, ADR 0010).
@@ -45,7 +48,10 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/v1/health", get(health::health))
         .route("/v1/devices", post(ai::http::create_device))
-        .route("/v1/me", get(ai::http::me))
+        .route("/v1/me", get(account::me).delete(account::delete_me))
+        .route("/v1/auth/google", post(account::login_google))
+        .route("/v1/auth/apple", post(account::login_apple))
+        .route("/v1/auth/logout", post(account::logout))
         .route(
             "/v1/ai/jobs",
             post(ai::http::create_job).layer(DefaultBodyLimit::max(upload_limit)),

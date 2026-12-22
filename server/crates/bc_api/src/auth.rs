@@ -1,4 +1,5 @@
-//! 기기 토큰. 계정(Apple·Google 로그인)은 S6 — 그 전까지는 앱 설치 하나가 익명 사용자 하나다.
+//! 기기 토큰. 앱 설치 하나 = 기기 하나. 로그인 전에는 기기마다 익명 사용자, 로그인하면 기기가 그 계정을 가리킨다
+//! (`account.rs`, ADR 0026). 로그아웃은 기기 줄을 지우고, 앱은 새 기기로 다시 시작한다.
 //!
 //! - 토큰 원문은 만들 때 한 번만 돌려주고, DB 에는 sha256 만 둔다 (DB 가 새도 토큰을 못 쓰게).
 //! - 토큰만으로는 크레딧을 못 만든다. 새 기기는 `BC_FREE_CREDITS`(기본 0) 만큼만 받는다.
@@ -24,25 +25,46 @@ pub fn new_token() -> anyhow::Result<String> {
     Ok(URL_SAFE_NO_PAD.encode(b))
 }
 
+/// 요청한 기기 (토큰 해시)와 그 기기가 가리키는 사용자. 로그인·로그아웃처럼 기기 자체를 바꾸는 경로가 쓴다.
+#[derive(Debug, Clone)]
+pub struct AuthDevice {
+    pub user: Uuid,
+    pub token_hash: Vec<u8>,
+}
+
+async fn resolve(parts: &Parts, state: &AppState) -> Result<AuthDevice, ApiError> {
+    let token = parts
+        .headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|t| !t.is_empty() && t.len() <= 128)
+        .ok_or(ApiError::Unauthorized)?;
+    let token_hash = hash(token);
+    let user: Option<Uuid> = sqlx::query_scalar(
+        "UPDATE devices SET last_seen_at = now() WHERE token_hash = $1
+         RETURNING user_id",
+    )
+    .bind(&token_hash)
+    .fetch_optional(&state.db)
+    .await?;
+    let user = user.ok_or(ApiError::Unauthorized)?;
+    Ok(AuthDevice { user, token_hash })
+}
+
 impl FromRequestParts<AppState> for AuthUser {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
-        let token = parts
-            .headers
-            .get(axum::http::header::AUTHORIZATION)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.strip_prefix("Bearer "))
-            .map(str::trim)
-            .filter(|t| !t.is_empty() && t.len() <= 128)
-            .ok_or(ApiError::Unauthorized)?;
-        let user: Option<Uuid> = sqlx::query_scalar(
-            "UPDATE devices SET last_seen_at = now() WHERE token_hash = $1
-             RETURNING user_id",
-        )
-        .bind(hash(token))
-        .fetch_optional(&state.db)
-        .await?;
-        user.map(AuthUser).ok_or(ApiError::Unauthorized)
+        Ok(AuthUser(resolve(parts, state).await?.user))
+    }
+}
+
+impl FromRequestParts<AppState> for AuthDevice {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        resolve(parts, state).await
     }
 }

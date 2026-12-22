@@ -82,6 +82,7 @@ async fn env(free_credits: i64) -> Env {
         free_credits,
         admin_token_hash: None,
         revenuecat: None,
+        accounts: None,
     });
     Env {
         app,
@@ -380,6 +381,61 @@ async fn 동시에_보내도_잔액보다_많이_쓰지_못한다() {
     }
     assert_eq!(ok, 3);
     assert_eq!(credits(&env, &t).await, 0);
+}
+
+#[tokio::test]
+async fn 계정을_지우면_기다리던_작업은_취소되고_지운_계정에는_환불하지_않는다() {
+    let env = env(0).await;
+    let t = device(&env, None).await;
+    grant(&env, &t, 2).await;
+    let user: Uuid = sqlx::query_scalar("SELECT user_id FROM devices WHERE token_hash = $1")
+        .bind(bc_api::auth::hash(&t))
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    let (_, v) = create(
+        &env,
+        &t,
+        &[("template", "studio_profile"), ("variants", "2")],
+        &[PNG],
+    )
+    .await;
+    let (s, _) = call(
+        &env.app,
+        Request::delete("/v1/me")
+            .header("authorization", format!("Bearer {t}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(s, 204);
+    let (status, err): (String, Option<String>) =
+        sqlx::query_as("SELECT status, error FROM ai_jobs WHERE id = $1::uuid")
+            .bind(v["id"].as_str().unwrap())
+            .fetch_one(&env.db)
+            .await
+            .unwrap();
+    assert_eq!(
+        (status.as_str(), err.as_deref()),
+        ("failed", Some("account_deleted"))
+    );
+    assert!(!env.svc.work_once().await.unwrap(), "취소한 작업은 안 돈다");
+    env.svc.sweep().await.unwrap();
+    // 돌던 작업이 나중에 실패해도 지운 계정엔 돌려주지 않는다
+    sqlx::query("UPDATE ai_jobs SET credits = 2 WHERE user_id = $1")
+        .bind(user)
+        .execute(&env.db)
+        .await
+        .unwrap();
+    env.svc.sweep().await.unwrap();
+    let left: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(delta),0)::bigint FROM credit_ledger WHERE user_id = $1",
+    )
+    .bind(user)
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(left, 0);
 }
 
 #[tokio::test]
@@ -708,6 +764,7 @@ async fn ai_키가_없는_서버는_ai_경로를_끈다() {
         free_credits: 0,
         admin_token_hash: None,
         revenuecat: None,
+        accounts: None,
     });
     let (ct, body) = multipart(&[("template", "studio_profile")], &[PNG]);
     let (s, _) = call(

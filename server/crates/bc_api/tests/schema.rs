@@ -16,6 +16,7 @@ async fn 마이그레이션은_빈_db_에_처음부터_적용되고_두번_돌�
     .unwrap();
     for t in [
         "ai_jobs",
+        "apple_tokens",
         "content_packs",
         "credit_ledger",
         "entitlements",

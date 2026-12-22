@@ -33,8 +33,14 @@ class FakeAiApi implements AiApi {
   /// 서버가 정한 사용자 id. 결제 사용자 묶기 시험용.
   String user = 'u-1';
 
+  /// true 면 사용자 id 를 못 받는다 (오프라인 흉내).
+  bool userIdFails = false;
+
   @override
-  Future<String> userId() async => user;
+  Future<String> userId() async {
+    if (userIdFails) throw const AiApiException('network');
+    return user;
+  }
 
   /// 로그인 상태 ('apple'·'google'·'kakao'·'password'·null). 로그인하면 [user] 가 [accountUser] 로 바뀐다 (계정에 붙음).
   String? provider;
@@ -72,6 +78,12 @@ class FakeAiApi implements AiApi {
 
   @override
   Future<AuthOptions> authOptions() async => AuthOptions(passwordReset: passwordReset);
+
+  /// 템플릿별 인기 수 (서버 흉내).
+  Map<String, int> popular = {};
+
+  @override
+  Future<Map<String, int>> popularTemplates() async => popular;
 
   /// 서버 원격 설정 (운영자가 바꾼 값). null 이면 받기 실패.
   Map<String, Object?>? config = {};

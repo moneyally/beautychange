@@ -37,9 +37,8 @@ class AiTemplatesCategory extends Notifier<String?> {
   void set(String? category) => state = category;
 }
 
-/// 템플릿 탭 칩: 전체 · 즐겨찾기 · 최근 · 내 작품(AI 서버가 있을 때).
-/// 인기 순위는 서버가 사용 수를 모을 때 붙인다 (오너 결정 대기 — 지금은 칩을 내지 않는다).
-enum TemplateScope { all, favorites, recent, mine }
+/// 템플릿 탭 칩: 전체 · 인기(서버가 사용 수를 모았을 때, ADR 0029) · 즐겨찾기 · 최근 · 내 작품(AI 서버가 있을 때).
+enum TemplateScope { all, popular, favorites, recent, mine }
 
 /// 템플릿 탭의 한 칸: AI 템플릿 또는 필터 하나.
 sealed class TemplateItem {
@@ -100,6 +99,7 @@ List<TemplateItem> pickTemplateItems({
   required List<String> recent,
   required Set<String> made,
   required String Function(TemplateItem item) words,
+  Map<String, int> popular = const {},
 }) {
   final q = query.trim().toLowerCase();
   bool keep(TemplateItem i) =>
@@ -111,6 +111,11 @@ List<TemplateItem> pickTemplateItems({
       for (final i in all)
         if (keep(i)) i,
     ],
+    // 인기는 많이 만든 순서대로. 같은 수면 목록 순서.
+    TemplateScope.popular => [
+      for (final i in all)
+        if (i is AiItem && (popular[i.t.id] ?? 0) > 0 && keep(i)) i,
+    ]..sort((a, b) => popular[(b as AiItem).t.id]!.compareTo(popular[(a as AiItem).t.id]!)),
     TemplateScope.favorites => [
       for (final i in all)
         if (isFavorite(i.key) && keep(i)) i,
@@ -202,7 +207,9 @@ class _TemplatesPageState extends ConsumerState<TemplatesPage> {
           }
         : const <String>{};
     final notifier = ref.read(templateShelfProvider.notifier);
+    final popular = ai ? (ref.watch(aiPopularProvider).value ?? const {}) : const <String, int>{};
     final items = pickTemplateItems(
+      popular: popular,
       all: all,
       scope: _scope,
       category: category,
@@ -214,12 +221,14 @@ class _TemplatesPageState extends ConsumerState<TemplatesPage> {
     );
     final scopes = [
       TemplateScope.all,
+      if (popular.isNotEmpty) TemplateScope.popular,
       TemplateScope.favorites,
       TemplateScope.recent,
       if (ai) TemplateScope.mine,
     ];
     String scopeLabel(TemplateScope s) => switch (s) {
       TemplateScope.all => l.templatesScopeAll,
+      TemplateScope.popular => l.templatesScopePopular,
       TemplateScope.favorites => l.templatesScopeFavorites,
       TemplateScope.recent => l.templatesScopeRecent,
       TemplateScope.mine => l.templatesScopeMine,
@@ -229,7 +238,7 @@ class _TemplatesPageState extends ConsumerState<TemplatesPage> {
       TemplateScope.favorites => l.templatesEmptyFavorites,
       TemplateScope.recent => l.templatesEmptyRecent,
       TemplateScope.mine => l.templatesEmptyMine,
-      TemplateScope.all => l.templatesEmptySearch,
+      TemplateScope.all || TemplateScope.popular => l.templatesEmptySearch,
     };
     return Scaffold(
       appBar: AppBar(

@@ -3556,6 +3556,10 @@
   "@templatesScopeMine": {
     "description": "템플릿 탭 칩: AI 로 만들어 본 템플릿"
   },
+  "templatesScopePopular": "인기",
+  "@templatesScopePopular": {
+    "description": "템플릿 탭 칩: 최근 2주 동안 많이 만든 AI 템플릿 순서 (서버가 사용 수를 모았을 때만 보임)"
+  },
   "templatesCategoryButton": "분류 고르기",
   "@templatesCategoryButton": {
     "description": "템플릿 탭 분류 시트 단추 (도움말)"

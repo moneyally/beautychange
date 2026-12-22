@@ -15,6 +15,6 @@ keys:
   - {key: filter_swipe_commit_velocity,   type: double, default: 600,   desc: "스와이프 확정 속도 (dp/s)"}
   - {key: filter_swipe_spring_ms,         type: int,    default: 280,   desc: 되돌림 스프링 시간}
   - {key: filter_name_toast_ms,           type: int,    default: 800,   desc: 필터 이름 표시 시간}
-  - {key: credits_weekly,                 type: int,    default: 5,     desc: 주간 구독 포함 크레딧 (주)}
-  - {key: credits_monthly,                type: int,    default: 15,    desc: 월간 구독 포함 크레딧 (월)}
-  - {key: credits_yearly_per_month,       type: int,    default: 20,    desc: 연간 구독 포함 크레딧 (월)}
+  - {key: credits_weekly,                 type: int,    default: 3,     desc: "주간 구독 포함 크레딧 (주, ADR 0029)"}
+  - {key: credits_monthly,                type: int,    default: 10,    desc: "월간 구독 포함 크레딧 (월, ADR 0029)"}
+  - {key: credits_yearly_per_month,       type: int,    default: 10,    desc: "연간 구독 포함 크레딧 (월, ADR 0029)"}

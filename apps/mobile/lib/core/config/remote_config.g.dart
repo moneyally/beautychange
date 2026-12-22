@@ -14,9 +14,9 @@ const remoteConfigDefaults = <String, Object>{
   'filter_swipe_commit_velocity': 600.0,
   'filter_swipe_spring_ms': 280,
   'filter_name_toast_ms': 800,
-  'credits_weekly': 5,
-  'credits_monthly': 15,
-  'credits_yearly_per_month': 20,
+  'credits_weekly': 3,
+  'credits_monthly': 10,
+  'credits_yearly_per_month': 10,
 };
 
 /// 원격 값 읽기. [_read] 가 null 이나 다른 타입을 주면 기본값을 쓴다.
@@ -65,12 +65,12 @@ class RemoteConfigValues {
   /// 필터 이름 표시 시간
   int get filterNameToastMs => _typed<num>('filter_name_toast_ms')?.toInt() ?? 800;
 
-  /// 주간 구독 포함 크레딧 (주)
-  int get creditsWeekly => _typed<num>('credits_weekly')?.toInt() ?? 5;
+  /// 주간 구독 포함 크레딧 (주, ADR 0029)
+  int get creditsWeekly => _typed<num>('credits_weekly')?.toInt() ?? 3;
 
-  /// 월간 구독 포함 크레딧 (월)
-  int get creditsMonthly => _typed<num>('credits_monthly')?.toInt() ?? 15;
+  /// 월간 구독 포함 크레딧 (월, ADR 0029)
+  int get creditsMonthly => _typed<num>('credits_monthly')?.toInt() ?? 10;
 
-  /// 연간 구독 포함 크레딧 (월)
-  int get creditsYearlyPerMonth => _typed<num>('credits_yearly_per_month')?.toInt() ?? 20;
+  /// 연간 구독 포함 크레딧 (월, ADR 0029)
+  int get creditsYearlyPerMonth => _typed<num>('credits_yearly_per_month')?.toInt() ?? 10;
 }

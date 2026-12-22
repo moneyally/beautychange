@@ -148,6 +148,9 @@ abstract interface class AiApi {
   /// 원격 설정 (운영자가 바꾼 값만, 출입증 없이). 키 → 값.
   Future<Map<String, Object?>> remoteConfig();
 
+  /// 템플릿별 인기 수 (최근 14일 끝까지 만든 수, 출입증 없이). 적게 쓰였으면 빈 값 (ADR 0029).
+  Future<Map<String, int>> popularTemplates();
+
   /// 이메일+비밀번호 가입. 이미 있는 이메일이면 AiApiException('email_taken').
   Future<AiMe> passwordSignup({required String email, required String password, int? birthYear});
 
@@ -280,6 +283,20 @@ class HttpAiApi implements AiApi {
     jsonDecode(utf8.decode(await _send('GET', '/v1/auth/options', auth: false)))
         as Map<String, Object?>,
   );
+
+  @override
+  Future<Map<String, int>> popularTemplates() async {
+    final body = jsonDecode(
+      utf8.decode(await _send('GET', '/v1/ai/templates/popular', auth: false)),
+    );
+    if (body case {'counts': final Map<String, Object?> counts}) {
+      return {
+        for (final e in counts.entries)
+          if (e.value case final int n when n > 0) e.key: n,
+      };
+    }
+    throw const FormatException('popular: counts 가 없어요');
+  }
 
   @override
   Future<Map<String, Object?>> remoteConfig() async {
@@ -528,6 +545,17 @@ class SecureTokenStore implements TokenStore {
 final tokenStoreProvider = Provider<TokenStore>(
   (ref) => throw StateError('bootstrap 에서 TokenStore 를 override 해야 해요'),
 );
+
+/// 템플릿 탭 '인기' 칩. 서버가 없거나 못 받으면 빈 값 → 칩을 숨긴다.
+final aiPopularProvider = FutureProvider<Map<String, int>>((ref) async {
+  final api = ref.watch(aiApiProvider);
+  if (api == null) return const {};
+  try {
+    return await api.popularTemplates();
+  } on Exception {
+    return const {};
+  }
+});
 
 /// null 이면 AI 템플릿을 보여주지 않는다 (서버 주소가 없는 빌드).
 final aiApiProvider = Provider<AiApi?>((ref) {

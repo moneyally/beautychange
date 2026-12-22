@@ -11,6 +11,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -67,7 +68,18 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
     final messenger = ScaffoldMessenger.of(context);
     final analytics = ref.read(analyticsProvider);
     setState(() => _busy = true);
-    final outcome = await ref.read(billingServiceProvider).purchase(offer);
+    final billing = ref.read(billingServiceProvider);
+    // 서버가 있는 빌드면 결제 사용자를 서버 사용자 id 로 먼저 묶는다 → 웹훅이 PRO 상태를 우리 사용자에 바로 적는다
+    // (ADR 0025·0029). 못 묶어도 PRO 는 스토어가 주는 것이라 결제는 그대로 진행.
+    final api = ref.read(aiApiProvider);
+    if (api != null) {
+      try {
+        await billing.identify(await api.userId());
+      } on AiApiException {
+        // 오프라인 등: 다음 로그인·크레딧 구매 때 다시 묶는다 (RevenueCat 이 익명 구매를 옮겨 준다).
+      }
+    }
+    final outcome = await billing.purchase(offer);
     if (!mounted) return;
     setState(() => _busy = false);
     switch (outcome) {

@@ -36,8 +36,10 @@ void main() {
       Set<String> favs = const {},
       List<String> recent = const [],
       Set<String> made = const {},
+      Map<String, int> popular = const {},
     }) => pickTemplateItems(
       all: all,
+      popular: popular,
       scope: scope,
       category: category,
       query: query,
@@ -64,6 +66,32 @@ void main() {
       expect(pick(scope: TemplateScope.recent, recent: [f2.key, 'f:지운필터', a.key]), [f2, a]);
       expect(pick(scope: TemplateScope.mine, made: {b.key}), [b]);
       expect(pick(scope: TemplateScope.recent, recent: [f2.key, a.key], query: 'ai'), [a]);
+    });
+
+    test('인기는 많이 만든 AI 템플릿 순서, 0 이나 필터는 빼고 검색어도 지킨다 (ADR 0029)', () {
+      final popular = {'studio_profile': 3, 'film_couple': 12, 'not_listed': 99};
+      expect(pick(scope: TemplateScope.popular, popular: popular), [b, a]);
+      expect(pick(scope: TemplateScope.popular, popular: {'studio_profile': 0}), isEmpty);
+      expect(pick(scope: TemplateScope.popular, popular: popular, query: 'studio'), [a]);
+    });
+  });
+
+  group('인기 칩', () {
+    testWidgets('서버가 사용 수를 주면 칩이 보이고, 누르면 많이 만든 순서', (tester) async {
+      final app = TestApp(aiApi: FakeAiApi()..popular = {'film_couple': 40});
+      await app.pump(tester, location: Routes.templates);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('templates.scope.popular')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('templates.card.ai:film_couple')), findsOneWidget);
+      expect(find.byKey(const ValueKey('templates.card.ai:studio_profile')), findsNothing);
+    });
+
+    testWidgets('사용 수가 없으면 칩을 숨긴다', (tester) async {
+      final app = TestApp(aiApi: FakeAiApi());
+      await app.pump(tester, location: Routes.templates);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('templates.scope.popular')), findsNothing);
     });
   });
 

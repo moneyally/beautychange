@@ -3,6 +3,7 @@ import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_ai_api.dart';
 import 'support/test_app.dart';
 
 void main() {
@@ -78,5 +79,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.billing.restores, 1);
     expect(find.text(en.paywallRestoreNone), findsOneWidget);
+  });
+
+  group('결제 사용자 묶기 (ADR 0029)', () {
+    testWidgets('서버가 있으면 결제 전에 서버 사용자 id 로 묶는다 (웹훅이 PRO 를 우리 사용자에 적게)', (tester) async {
+      final app = TestApp(aiApi: FakeAiApi()..user = 'u-9');
+      await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+      await tester.tap(find.text(en.paywallStartTrial(3)));
+      await tester.pumpAndSettle();
+      expect(app.billing.identified, ['u-9']);
+      expect(app.billing.purchased, ['pro_yearly']);
+    });
+
+    testWidgets('묶지 못해도 PRO 결제는 그대로 된다', (tester) async {
+      final app = TestApp(aiApi: FakeAiApi()..userIdFails = true);
+      await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+      await tester.tap(find.text(en.paywallStartTrial(3)));
+      await tester.pumpAndSettle();
+      expect(app.billing.identified, isEmpty);
+      expect(app.billing.purchased, ['pro_yearly']);
+    });
+
+    testWidgets('서버가 없는 빌드는 묶지 않는다', (tester) async {
+      final app = TestApp();
+      await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+      await tester.tap(find.text(en.paywallStartTrial(3)));
+      await tester.pumpAndSettle();
+      expect(app.billing.identified, isEmpty);
+    });
   });
 }

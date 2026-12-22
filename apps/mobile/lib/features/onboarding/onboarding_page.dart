@@ -7,7 +7,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
-import 'package:beautychange/core/widgets/photo_source.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,7 +53,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   }
 
   Future<void> _pick() async {
-    final path = await pickPhotoFromSystem();
+    // 앱 사진 격자(권한 안내 포함)로 — 홈·카메라·AI 와 같은 길. 권한이 없으면 시스템 선택기.
+    final path = (await pickPhotos(context, ref)).firstOrNull;
     if (path == null || !mounted) return;
     ref.read(analyticsProvider)
       ..onboardingComplete()

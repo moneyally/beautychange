@@ -12,7 +12,7 @@ import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
-import 'package:beautychange/core/widgets/photo_source.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/editor/crop_frame.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
@@ -248,7 +248,7 @@ class EditorPage extends ConsumerWidget {
         );
         c.resetSaveStatus();
         if (next == false && context.mounted) {
-          final path = await pickPhotoFromSystem();
+          final path = (await pickPhotos(context, ref)).firstOrNull;
           if (path != null && context.mounted) {
             context.pushReplacement(Routes.editorWith(source: path));
           }
@@ -260,11 +260,11 @@ class EditorPage extends ConsumerWidget {
 /// 편집 화면 닫기. 밑에 화면이 있으면 돌아가고, 없으면(온보딩에서 바로 온 경우) 홈으로.
 void _leave(BuildContext context) => context.popOrHome();
 
-class _PickPhoto extends StatelessWidget {
+class _PickPhoto extends ConsumerWidget {
   const new();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -287,8 +287,9 @@ class _PickPhoto extends StatelessWidget {
               ),
               const SizedBox(height: BcSpace.xxl),
               FilledButton(
+                key: const ValueKey('editor.pick'),
                 onPressed: () async {
-                  final path = await pickPhotoFromSystem();
+                  final path = (await pickPhotos(context, ref)).firstOrNull;
                   if (path != null && context.mounted) {
                     context.pushReplacement(Routes.editorWith(source: path));
                   }

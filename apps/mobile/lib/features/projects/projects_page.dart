@@ -7,7 +7,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
-import 'package:beautychange/core/widgets/photo_source.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -31,7 +31,7 @@ class ProjectsView extends ConsumerWidget {
       data: (items) => items.isEmpty
           ? _Empty(
               onPick: () async {
-                final path = await pickPhotoFromSystem();
+                final path = (await pickPhotos(context, ref)).firstOrNull;
                 if (path != null && context.mounted) {
                   await context.push(Routes.editorWith(source: path));
                 }

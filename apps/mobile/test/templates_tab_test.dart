@@ -211,6 +211,21 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('내 사진에 입히기에서 사진 고르기를 취소하면 최근에 남지 않는다', (tester) async {
+      final app = TestApp(extraPrefs: {galleryPromptedKey: true}); // 시스템 선택기가 아무것도 안 돌려줌
+      await app.pump(tester, location: Routes.templates);
+      final f = builtInFilters[2];
+      final use = find.byKey(ValueKey('templates.use.${filterKey(f.id)}'));
+      await tester.scrollUntilVisible(use, 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('templates.how._FilterUse.photo')));
+      await tester.pumpAndSettle();
+      expect(app.systemPicks, 1);
+      expect(app.router.state.matchedLocation, Routes.templates);
+      expect(app.container.read(templateShelfProvider).recent, isEmpty);
+    });
+
     testWidgets('사진 고르기를 그만두면 아무 데도 안 가고 최근에도 안 남는다', (tester) async {
       final app = TestApp();
       await app.pump(tester, location: Routes.templates);

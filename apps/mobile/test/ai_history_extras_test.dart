@@ -84,6 +84,27 @@ void main() {
       expect(app.router.state.uri.queryParameters['id'], 'studio_profile');
     });
 
+    testWidgets('보관함 실패 칸: 목록 템플릿은 그 템플릿 화면, 지우기·말로 고치기는 AI 탭 (마스크·말 없이 보내지 않게)', (tester) async {
+      Map<String, Object?> failed(String job, String template) => {
+        ..._entry(job, 'failed'),
+        'template': template,
+      };
+      final app = TestApp(
+        aiApi: FakeAiApi(),
+        extraPrefs: _history([failed('e1', 'erase'), failed('s1', 'studio_profile')]),
+      );
+      await app.pump(tester, location: Routes.aiHistory);
+      await tester.tap(find.textContaining(en.aiTplErase));
+      await tester.pumpAndSettle();
+      expect(app.router.state.matchedLocation, Routes.ai);
+
+      app.router.go(Routes.aiHistory);
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining(en.aiTplStudioProfile));
+      await tester.pumpAndSettle();
+      expect(app.router.state.uri.toString(), Routes.aiTemplateWith('studio_profile'));
+    });
+
     testWidgets('템플릿 화면에서 온 실패 작업은 뒤로 (넣은 사진이 그대로 있는 곳)', (tester) async {
       final app = TestApp(
         aiApi: FakeAiApi(status: 'failed', error: 'failed'),

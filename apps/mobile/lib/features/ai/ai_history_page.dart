@@ -11,7 +11,6 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
-import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -125,11 +124,12 @@ class _AiHistoryViewState extends ConsumerState<AiHistoryView> {
                   onTap: switch (e.status) {
                     'done' => () => context.push(Routes.aiResultWith(e.jobId)),
                     'pending' => () => context.push(Routes.aiJobWith(e.jobId, fromHistory: true)),
-                    // 실패한 건 같은 템플릿을 다시 열어 새로 만들게 한다 (빈 탭 금지).
-                    _ when builtInAiTemplates.any((t) => t.id == e.template) => () => context.push(
-                      Routes.aiTemplateWith(e.template),
-                    ),
-                    _ => null,
+                    // 실패한 건 새로 만들 곳으로 (빈 탭 금지): 템플릿 화면, 말로 고치기·지우기는 AI 탭.
+                    _ => switch (aiRetryLocation(e.template)) {
+                      final String to when to == Routes.ai => () => context.go(to),
+                      final String to => () => context.push(to),
+                      null => null,
+                    },
                   },
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(BcRadius.lg),

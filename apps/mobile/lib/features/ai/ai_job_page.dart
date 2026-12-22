@@ -11,7 +11,6 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
-import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -100,12 +99,12 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
   /// 템플릿 화면에서 왔으면 뒤로(넣은 사진·말이 그대로 있다). 보관함에서 왔으면 그 템플릿을 새로 연다.
   /// 목록 밖 템플릿(말로 고치기·지우기)은 AI 탭에서 다시 한다.
   void _retry() {
-    final t = builtInAiTemplates.where((t) => t.id == _templateId).firstOrNull;
-    if (!widget.fromHistory || t == null) return context.popOrHome();
-    if (t.listed) {
-      context.pushReplacement(Routes.aiTemplateWith(t.id));
+    final to = _templateId == null ? null : aiRetryLocation(_templateId!);
+    if (!widget.fromHistory || to == null) return context.popOrHome();
+    if (to == Routes.ai) {
+      context.go(to);
     } else {
-      context.go(Routes.ai);
+      context.pushReplacement(to);
     }
   }
 

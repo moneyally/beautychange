@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
@@ -143,3 +144,11 @@ AiProblem aiProblemOf(Object e) => switch (e) {
   AiApiException(code: 'mask_required' || 'bad_mask' || 'mask_not_allowed') => AiProblem.mask,
   _ => AiProblem.other,
 };
+
+/// 실패한 AI 작업을 다시 만들 곳. 목록에 있는 템플릿은 그 템플릿 화면, 목록 밖(말로 고치기·지우기)은
+/// 그 화면들이 있는 AI 탭 — 템플릿 화면은 지우기 마스크·필수 말을 받지 못해 서버가 막는다. 모르는 id 면 null.
+String? aiRetryLocation(String templateId) {
+  final t = builtInAiTemplates.where((t) => t.id == templateId).firstOrNull;
+  if (t == null) return null;
+  return t.listed ? Routes.aiTemplateWith(t.id) : Routes.ai;
+}

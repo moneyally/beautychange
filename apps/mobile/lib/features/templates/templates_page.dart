@@ -438,13 +438,16 @@ class _TemplateCard extends ConsumerWidget {
       options: [(_FilterUse.camera, l.templatesUseCamera), (_FilterUse.photo, l.templatesUsePhoto)],
     );
     if (how == null || how == _FilterUse.none || !context.mounted) return;
-    ref.read(templateShelfProvider.notifier).used(item.key);
+    // '최근'은 실제로 쓴 것만: 찍기는 고른 순간, 내 사진은 사진까지 고른 뒤 (고르다 그만두면 안 남김).
+    final shelf = ref.read(templateShelfProvider.notifier);
     switch (how) {
       case _FilterUse.camera:
+        shelf.used(item.key);
         unawaited(context.push(Routes.cameraWith(filterId: f.id)));
       case _FilterUse.photo:
         final paths = await pickPhotos(context, ref);
         if (paths.isEmpty || !context.mounted) return;
+        shelf.used(item.key);
         unawaited(
           context.push(
             Routes.editorWith(source: paths.first, category: ToolCategory.filter, filterId: f.id),

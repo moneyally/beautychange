@@ -92,7 +92,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 <div class="tab now"><b>AI</b><span>말로 고치기·지우기·글자 바꾸기 — 새 탭</span></div>
 <div class="tab"><b>나</b><span>이용권 카드·작업·설정 목록</span></div>
 </div>
-<p class="cap">지금 앱: 홈 · 템플릿 · 카메라 · 프로젝트 · 나 (5칸). 바뀌는 것은 카메라·프로젝트 두 칸이 빠지고 AI 가 들어가는 것뿐이다.</p>
+<p class="cap">예전 앱: 홈 · 템플릿 · 카메라 · 프로젝트 · 나 (5칸) → 지금(2026-12-21~): 홈 · 템플릿 · AI · 나 (4칸, AI 서버 없는 빌드는 3칸). 카메라·프로젝트 두 칸이 빠지고 AI 가 들어갔다.</p>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -119,7 +119,7 @@ flowchart LR
   P --> E
   E -- 저장 --> S
   E -- PRO 도구 --> W[결제]
-  T -- 필터 카드 사용 --> C
+  T -- 필터 카드 사용: 카메라로 찍기 --> C
   T -- AI 카드 사용 --> AT[AI 템플릿]
   A -- 사진+말 보내기 --> AJ[만드는 중]
   A -- 추천 카드 --> AT
@@ -223,7 +223,7 @@ flowchart LR
  </div>
  <div style="background:var(--soft);color:var(--onSoft);border-radius:0 0 12px 12px;margin-top:-10px;padding:12px 10px 6px;font-size:10px">원본 크기 저장 · PRO 필터·도구 ›</div>
  <div class="list">
-  <div>계정</div><div>작업 (프로젝트 · AI 보관함)</div><div>개인 맞춤 (어두운 화면·화질)</div>
+  <div>계정</div><div>작업 (프로젝트 · AI 보관함)</div><div>설정 (어두운 화면·카메라·저장)</div>
  </div>
  <div class="sec"></div>
  <div class="list"><div>도움말 · 의견 보내기</div><div>임시 파일 지우기</div><div>언어</div><div>친구에게 알리기</div><div>AI 결과 신고 내역</div></div>
@@ -242,24 +242,24 @@ flowchart LR
 <tr><th>버튼</th><th>가는 곳</th><th>움직임</th><th>상태</th></tr>
 <tr><td>바로 찍기</td><td>카메라 (전체 화면, 실시간 필터·반짝이)</td><td>누름 97% · fast</td><td class="st todo">● 위치만 그대로, 탭에서 뺌</td></tr>
 <tr><td>편집 시작 · 도구 칸</td><td>사진 고르기 → 그 묶음 펼친 편집기</td><td>누름 97%</td><td class="st ok">● 있음</td></tr>
-<tr><td>도구 칸 'AI'</td><td>AI 탭</td><td>탭 밑줄 이동 fast</td><td class="st todo">● 만들 것</td></tr>
+<tr><td>도구 칸 'AI'</td><td>AI 탭</td><td>탭 밑줄 이동 fast</td><td class="st ok">● 있음</td></tr>
 <tr><td>PRO 알약</td><td>결제 (아래에서 올라옴)</td><td>sheet</td><td class="st ok">● 있음</td></tr>
 </table></div>
 <h3>템플릿</h3>
 <div class="tw"><table>
 <tr><th>버튼</th><th>가는 곳</th><th>움직임</th><th>상태</th></tr>
 <tr><td>검색칸</td><td>같은 화면에서 이름·분위기 낱말로 거르기 (기기 안)</td><td>글자 칠 때마다 바로</td><td class="st ok">● 있음</td></tr>
-<tr><td>전체 · 즐겨찾기 · 최근 · 내 템플릿</td><td>목록 바꾸기 (인기는 서버 있을 때 더함)</td><td>칩 색 바뀜 fast</td><td class="st ok">● 있음 (인기는 S6)</td></tr>
+<tr><td>전체 · 즐겨찾기 · 최근 · 내 작품</td><td>목록 바꾸기 (인기는 서버 있을 때 더함)</td><td>칩 색 바뀜 fast</td><td class="st ok">● 있음 (인기는 S6)</td></tr>
 <tr><td>☰</td><td>분류 고르기 시트 (고른 분류는 칩, ✕로 풂)</td><td>sheet</td><td class="st ok">● 있음</td></tr>
 <tr><td>카드 ◐ (전후)</td><td>누르는 동안 '전', 떼면 '후' (필터 카드)</td><td>바로</td><td class="st ok">● 있음</td></tr>
 <tr><td>☆</td><td>즐겨찾기 넣기·빼기 (기기 저장, 필터는 카메라 즐겨찾기와 같음)</td><td>별 채워짐 fast</td><td class="st ok">● 있음</td></tr>
-<tr><td>사용</td><td>필터 → 카메라, AI → AI 템플릿 화면 (최근에 남음)</td><td>커지며 열림 94→100% sheet</td><td class="st ok">● 있음</td></tr>
+<tr><td>사용</td><td>AI → AI 템플릿 화면 · 필터 → 시트 [카메라로 찍기] / [내 사진에 입히기](사진 고르기 → 그 필터 한 줄 든 편집기, 필터 묶음 펼침). 최근엔 실제로 쓴 것만(사진 고르다 그만두면 안 남음)</td><td>커지며 열림 94→100% sheet</td><td class="st ok">● 있음</td></tr>
 </table></div>
 <h3>AI</h3>
 <div class="tw"><table>
 <tr><th>버튼</th><th>가는 곳</th><th>움직임</th><th>상태</th></tr>
 <tr><td>⟲ (오른쪽 위)</td><td>AI 보관함</td><td>플랫폼 기본</td><td class="st ok">● 보관함 있음, 자리만 옮김</td></tr>
-<tr><td>추천 카드 '말로 고치기'</td><td>입력줄에 예시 말 넣고 사진 고르기</td><td>입력줄 살짝 떠오름 base</td><td class="st todo">● 만들 것 (서버 그대로 씀)</td></tr>
+<tr><td>예시 말 칩 4개 ('말로 고치기')</td><td>누르면 입력줄에 그 말 → 사진 고르기 → 보내기 (카드 대신 칩으로 함)</td><td>입력줄 살짝 떠오름 base</td><td class="st ok">● 있음</td></tr>
 <tr><td>추천 카드 '지우기'</td><td>사진 고르기 → 붓 화면 → 칠한 곳만 투명한 마스크로 서버에 (ADR 0024)</td><td>sheet</td><td class="st ok">● 있음 (확대·지우개는 다음)</td></tr>
 <tr><td>입력줄 [사진]</td><td>앱 사진 격자</td><td>sheet</td><td class="st ok">● 격자 있음</td></tr>
 <tr><td>입력줄 [보내기]</td><td>동의(처음 한 번) → 만드는 중 → 결과</td><td>격자 물결</td><td class="st todo">● 연결만</td></tr>
@@ -270,7 +270,7 @@ flowchart LR
 <tr><td>얼굴 칸 · 로그인</td><td>로그인 (계정 생기면, 그 전엔 숨김)</td><td>—</td><td class="st todo">● 서버 계정 뒤 (S6)</td></tr>
 <tr><td>이용권 카드 · 둘러보기</td><td>결제. PRO 면 이용 중 + 구독 관리 (다음 결제일은 스토어가 알려 줄 때)</td><td>sheet</td><td class="st ok">● 있음</td></tr>
 <tr><td>작업</td><td>프로젝트 + AI 보관함 두 칸 화면</td><td>플랫폼 기본</td><td class="st ok">● 있음</td></tr>
-<tr><td>설정 (개인 맞춤)</td><td>어두운 화면(기기·밝게·어둡게)·카메라·저장</td><td>—</td><td class="st ok">● 있음</td></tr>
+<tr><td>설정</td><td>어두운 화면(기기·밝게·어둡게)·카메라·저장</td><td>—</td><td class="st ok">● 있음</td></tr>
 <tr><td>임시 파일 지우기</td><td>크기 보여 주고 확인 시트 → 지움 (원본·작업은 안 지움)</td><td>sheet</td><td class="st ok">● 있음</td></tr>
 <tr><td>언어 · 도움말 · 약관</td><td>언어 시트(기기·한국어·English) / 주소가 정해지면 앱 안 브라우저</td><td>sheet</td><td class="st ok">● 있음 (주소 비면 숨김)</td></tr>
 <tr><td>친구에게 알리기</td><td>스토어 주소 + 글 공유</td><td>—</td><td class="st todo">● 스토어 주소·글 공유 뒤</td></tr>
@@ -308,7 +308,7 @@ flowchart LR
 <li><b>아래 탭 4칸으로</b> — 카메라·프로젝트 칸을 빼고 AI 탭 자리 만들기. 프로젝트는 나 → 작업으로. 화면 전수 시험(작은 폰·큰 글씨)에 새 탭 넣기.</li>
 <li><b>카메라 실시간 필터·반짝이</b> — 지금 진행 중. 홈 [바로 찍기]로 열린다.</li>
 <li><b>템플릿 탭</b> — 엇갈린 2열 → ☆·사용 → 최근·즐겨찾기 → 검색 → 분류 시트 → 전후 비교.</li>
-<li><b>나 탭</b> — 이용권 카드 → 작업 → 개인 맞춤 → 임시 파일 지우기 → 언어·공유·도움말·약관 → 신고 내역.</li>
+<li><b>나 탭</b> — 이용권 카드 → (산 게 있으면) 결제·환불 → 작업 → 설정 → 임시 파일 지우기 → 언어·공유·도움말·약관 → 신고 내역.</li>
 <li><b>AI 탭</b> — 아래 입력줄 + 추천 카드 → 지우기(붓 + 서버 가림판) → 글자 바꾸기(조사 뒤).</li>
 <li><b>서버</b> — 템플릿 목록·인기 수, 계정(로그인), 크레딧 결제 지급.</li>
 </ol>

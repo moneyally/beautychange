@@ -101,6 +101,31 @@ String plistRegion(PermissionsSpec p, AppSpec app) {
       ..writeln('<key>${e.key}</key>')
       ..writeln(e.value ? '<true/>' : '<false/>');
   }
+  // Google 로그인 (iOS): 클라이언트 ID 와 돌아올 주소. ID 가 없으면 넣지 않는다 (빈 스킴은 잘못된 설정).
+  final iosClient = app.login['google_ios_client_id'] ?? '';
+  if (iosClient.isNotEmpty) {
+    b
+      ..writeln('<key>GIDClientID</key>')
+      ..writeln('<string>$iosClient</string>');
+    final server = app.login['google_server_client_id'] ?? '';
+    if (server.isNotEmpty) {
+      b
+        ..writeln('<key>GIDServerClientID</key>')
+        ..writeln('<string>$server</string>');
+    }
+    b
+      ..writeln('<key>CFBundleURLTypes</key>')
+      ..writeln('<array>')
+      ..writeln('\t<dict>')
+      ..writeln('\t\t<key>CFBundleTypeRole</key>')
+      ..writeln('\t\t<string>Editor</string>')
+      ..writeln('\t\t<key>CFBundleURLSchemes</key>')
+      ..writeln('\t\t<array>')
+      ..writeln('\t\t\t<string>${app.googleIosUrlScheme}</string>')
+      ..writeln('\t\t</array>')
+      ..writeln('\t</dict>')
+      ..writeln('</array>');
+  }
   if (p.querySchemes.isNotEmpty) {
     b
       ..writeln('<key>LSApplicationQueriesSchemes</key>')

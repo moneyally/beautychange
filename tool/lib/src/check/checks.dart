@@ -90,6 +90,11 @@ void _checkLinks(Ssot s, Issues issues, {required bool release}) {
     if ((s.app.links[k] ?? '').isNotEmpty) continue;
     (release ? issues.error : issues.warn)('app.yaml.links.$k', '주소가 비어 있어요');
   }
+  // 로그인은 출시 기능 (이용약관 '회원' 정의·계정 삭제 안내). 비어 있으면 앱이 Google 로그인을 숨긴다.
+  for (final k in AppSpec.loginKeys) {
+    if ((s.app.login[k] ?? '').isNotEmpty) continue;
+    (release ? issues.error : issues.warn)('app.yaml.login.$k', 'Google 로그인 클라이언트 ID 가 비어 있어요');
+  }
 }
 
 /// 정책 문서에 아직 채우지 않은 칸({{운영자}} 같은 것)이 남았는지. 개발 중엔 경고, 출시 검사에선 오류.

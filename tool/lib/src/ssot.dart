@@ -639,11 +639,21 @@ class PermissionsSpec {
 // ───────────────────────── app.yaml ─────────────────────────
 
 class AppSpec {
-  new(this.displayName, this.defaultLocale, this.fallbackLocale, this.locales, this.links);
+  new(
+    this.displayName,
+    this.defaultLocale,
+    this.fallbackLocale,
+    this.locales,
+    this.links, [
+    this.login = const {},
+  ]);
 
   factory parse(Map<String, Object?> y, List<String> errors) {
-    final f = Fields('app.yaml', y, errors)
-      ..onlyKeys({'display_name', 'default_locale', 'fallback_locale', 'locales', 'links'});
+    final f = Fields(
+      'app.yaml',
+      y,
+      errors,
+    )..onlyKeys({'display_name', 'default_locale', 'fallback_locale', 'locales', 'links', 'login'});
     final links = <String, String>{};
     final rawLinks = f.obj('links');
     for (final k in linkKeys) {
@@ -660,6 +670,26 @@ class AppSpec {
     for (final k in rawLinks.keys) {
       if (!linkKeys.contains(k)) errors.add('app.yaml.links.$k: 모르는 키예요');
     }
+    final login = <String, String>{};
+    final rawLogin = y['login'];
+    if (rawLogin != null && rawLogin is! Map) errors.add('app.yaml.login: 묶음이 필요해요');
+    final loginMap = rawLogin is Map ? rawLogin : const <Object?, Object?>{};
+    for (final k in loginKeys) {
+      final v = loginMap[k] ?? '';
+      if (v is! String) {
+        errors.add('app.yaml.login.$k: 문자열이 필요해요 (아직 없으면 "")');
+        continue;
+      }
+      if (v.isNotEmpty && !googleClientId.hasMatch(v)) {
+        errors.add(
+          'app.yaml.login.$k: Google OAuth 클라이언트 ID 모양이 아니에요 (…apps.googleusercontent.com)',
+        );
+      }
+      login[k] = v;
+    }
+    for (final k in loginMap.keys) {
+      if (!loginKeys.contains(k)) errors.add('app.yaml.login.$k: 모르는 키예요');
+    }
     final locales = f.strings('locales');
     final names = <String, String>{};
     for (final e in f.obj('display_name').entries) {
@@ -674,10 +704,25 @@ class AppSpec {
       f.oneOf('fallback_locale', locales.isEmpty ? ['?'] : locales),
       locales,
       links,
+      login,
     );
   }
 
   static const linkKeys = ['terms', 'privacy', 'support'];
+
+  /// Google 로그인 클라이언트 ID (공개값 — 비밀 아님). 서버용(웹) ID 는 Android·iOS 가 ID 토큰의 aud 로 쓴다.
+  static const loginKeys = ['google_server_client_id', 'google_ios_client_id'];
+  static final googleClientId = RegExp(r'^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$');
+
+  /// 키 → Google 클라이언트 ID. 빈 문자열이면 아직 없음 → 앱이 Google 로그인을 숨긴다.
+  final Map<String, String> login;
+
+  /// iOS 가 Google 로그인 뒤 돌아올 주소 = 클라이언트 ID 를 뒤집은 것 (Google Sign-In iOS 안내).
+  String? get googleIosUrlScheme {
+    final id = login['google_ios_client_id'] ?? '';
+    if (id.isEmpty) return null;
+    return 'com.googleusercontent.apps.${id.replaceAll('.apps.googleusercontent.com', '')}';
+  }
 
   /// 키 → https 주소. 빈 문자열은 아직 정하지 않은 것.
   final Map<String, String> links;

@@ -8,3 +8,9 @@ abstract final class AppLinks {
   static const privacy = '';
   static const support = '';
 }
+
+/// Google 로그인 클라이언트 ID (공개값). 빈 문자열이면 Google 로그인을 숨긴다 (ADR 0026).
+abstract final class LoginConfig {
+  static const googleServerClientId = '';
+  static const googleIosClientId = '';
+}

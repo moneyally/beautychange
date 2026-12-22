@@ -504,6 +504,14 @@ String appLinksDart(AppSpec app) {
   for (final k in AppSpec.linkKeys) {
     b.writeln('  static const ${camel(k)} = ${dartStr(app.links[k] ?? '')};');
   }
+  b
+    ..writeln('}')
+    ..writeln()
+    ..writeln('/// Google 로그인 클라이언트 ID (공개값). 빈 문자열이면 Google 로그인을 숨긴다 (ADR 0026).')
+    ..writeln('abstract final class LoginConfig {');
+  for (final k in AppSpec.loginKeys) {
+    b.writeln('  static const ${camel(k)} = ${dartStr(app.login[k] ?? '')};');
+  }
   b.writeln('}');
   return b.toString();
 }

@@ -26,6 +26,9 @@ class BcPalette {
     required this.camera,
     required this.onCamera,
     required this.onCameraMuted,
+    required this.googleButton,
+    required this.googleButtonBorder,
+    required this.onGoogleButton,
   });
 
   final Color canvas;
@@ -47,6 +50,9 @@ class BcPalette {
   final Color camera;
   final Color onCamera;
   final Color onCameraMuted;
+  final Color googleButton;
+  final Color googleButtonBorder;
+  final Color onGoogleButton;
 }
 
 abstract final class BcColors {
@@ -70,6 +76,9 @@ abstract final class BcColors {
     camera: Color(0xFF0E0D10),
     onCamera: Color(0xFFFFFFFF),
     onCameraMuted: Color(0xFFB8B8BF),
+    googleButton: Color(0xFF131314),
+    googleButtonBorder: Color(0xFF8E918F),
+    onGoogleButton: Color(0xFFE3E3E3),
   );
   static const light = BcPalette(
     canvas: Color(0xFFFFF8F5),
@@ -91,6 +100,9 @@ abstract final class BcColors {
     camera: Color(0xFF0E0D10),
     onCamera: Color(0xFFFFFFFF),
     onCameraMuted: Color(0xFFB8B8BF),
+    googleButton: Color(0xFFFFFFFF),
+    googleButtonBorder: Color(0xFF747775),
+    onGoogleButton: Color(0xFF1F1F1F),
   );
 }
 

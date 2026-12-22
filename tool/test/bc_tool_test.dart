@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:bc_tool/bc_tool.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
+import 'package:bc_tool/src/gen/platform_gen.dart';
 import 'package:bc_tool/src/lut/color.dart';
 import 'package:bc_tool/src/yaml_util.dart';
 import 'package:test/test.dart';
@@ -282,6 +283,43 @@ void main() {
         'links': {'terms': 'https://example.com/terms', 'privacy': '', 'support': ''},
       }, <String>[]);
       expect(appLinksDart(app), contains("static const terms = 'https://example.com/terms';"));
+    });
+
+    test('Google 로그인 ID 는 모양을 검사하고, iOS 돌아올 주소는 ID 를 뒤집어 Info.plist 에 넣는다 (ADR 0026)', () {
+      Map<String, Object?> base(Map<String, Object?> login) => {
+        'display_name': {'ko': '가', 'en': 'A'},
+        'default_locale': 'ko',
+        'fallback_locale': 'en',
+        'locales': ['ko', 'en'],
+        'links': {'terms': '', 'privacy': '', 'support': ''},
+        'login': login,
+      };
+      final errors = <String>[];
+      AppSpec.parse(base({'google_server_client_id': 'not-an-id', 'oops': ''}), errors);
+      expect(errors.join('\n'), allOf(contains('클라이언트 ID'), contains('oops')));
+
+      final app = AppSpec.parse(
+        base({
+          'google_server_client_id': '111-web.apps.googleusercontent.com',
+          'google_ios_client_id': '111-ios9.apps.googleusercontent.com',
+        }),
+        <String>[],
+      );
+      expect(app.googleIosUrlScheme, 'com.googleusercontent.apps.111-ios9');
+      final region = plistRegion(Ssot.load(Repo.find()).permissions, app);
+      expect(region, contains('<string>com.googleusercontent.apps.111-ios9</string>'));
+      expect(region, contains('<key>GIDServerClientID</key>'));
+      expect(
+        appLinksDart(app),
+        contains("static const googleServerClientId = '111-web.apps.googleusercontent.com';"),
+      );
+
+      final none = AppSpec.parse(base({}), <String>[]);
+      expect(
+        plistRegion(Ssot.load(Repo.find()).permissions, none),
+        isNot(contains('CFBundleURLTypes')),
+      );
+      expect(none.login['google_ios_client_id'], '');
     });
   });
 

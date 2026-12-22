@@ -1,8 +1,12 @@
 import 'package:beautychange/app/app.dart';
 import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
+import 'package:beautychange/core/db/app_database.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +18,13 @@ Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicense();
   final prefs = await SharedPreferences.getInstance();
+  final db = AppDatabase.open();
+  // 첫 화면 전에 DB 에서 목록을 읽어 둔다 (빈 보관함이 잠깐 보였다 바뀌지 않게). 둘 다 작은 표다.
+  final (history, shelf, tokens) = await (
+    AiHistoryStore(db).load(),
+    TemplateMarkStore(db).load(),
+    SecureTokenStore.load(const PlatformSecretBox(), prefs),
+  ).wait;
   final billing = await RevenueCatBillingService.create().catchError(
     (Object _) => const UnavailableBillingService() as BillingService,
   );
@@ -21,6 +32,10 @@ Future<void> bootstrap() async {
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        appDatabaseProvider.overrideWithValue(db),
+        aiHistorySeedProvider.overrideWithValue(history),
+        templateShelfSeedProvider.overrideWithValue(shelf),
+        tokenStoreProvider.overrideWithValue(tokens),
         billingServiceProvider.overrideWithValue(billing),
       ],
       child: const BeautychangeApp(),

@@ -1,11 +1,10 @@
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/db/app_database.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// 만든 결과 하나 (앱 안 보관함). 서버는 보관 시간이 지나면 지우므로 결과는 받는 즉시 여기 둔다.
 @immutable
@@ -17,14 +16,6 @@ class AiHistoryEntry {
     this.paths = const [],
     this.status = 'pending',
   });
-
-  factory fromJson(Map<String, Object?> j) => AiHistoryEntry(
-    jobId: j['job']! as String,
-    template: j['template']! as String,
-    createdAt: DateTime.fromMillisecondsSinceEpoch(j['at']! as int, isUtc: true),
-    paths: [for (final p in (j['paths'] as List?) ?? const []) p as String],
-    status: j['status'] as String? ?? 'pending',
-  );
 
   final String jobId;
   final String template;
@@ -45,55 +36,105 @@ class AiHistoryEntry {
     paths: paths ?? this.paths,
     status: status ?? this.status,
   );
-
-  Map<String, Object?> toJson() => {
-    'job': jobId,
-    'template': template,
-    'at': createdAt.toUtc().millisecondsSinceEpoch,
-    'paths': paths,
-    'status': status,
-  };
 }
 
-/// 결과 보관함 (최근 [max]개). 목록은 기기 설정에, 사진은 앱 폴더 ai_results/ 에.
+/// 보관함 DB 읽고 쓰기 (ADR 0028). 사진 파일은 앱 폴더 ai_results/, 목록은 앱 안 DB.
+class AiHistoryStore {
+  const new(this._db);
+
+  final AppDatabase _db;
+
+  /// 최근 것 먼저.
+  Future<List<AiHistoryEntry>> load() async {
+    final jobs = await (_db.select(
+      _db.aiJobs,
+    )..orderBy([(t) => OrderingTerm.desc(t.createdAt), (t) => OrderingTerm.desc(t.jobId)])).get();
+    final images = await (_db.select(
+      _db.aiJobImages,
+    )..orderBy([(t) => OrderingTerm.asc(t.position)])).get();
+    final byJob = <String, List<String>>{};
+    for (final i in images) {
+      (byJob[i.jobId] ??= []).add(i.path);
+    }
+    return [
+      for (final j in jobs)
+        AiHistoryEntry(
+          jobId: j.jobId,
+          template: j.template,
+          createdAt: DateTime.fromMillisecondsSinceEpoch(j.createdAt, isUtc: true),
+          paths: byJob[j.jobId] ?? const [],
+          status: j.status,
+        ),
+    ];
+  }
+
+  Future<void> put(AiHistoryEntry e) => _db.transaction(() async {
+    await _db
+        .into(_db.aiJobs)
+        .insertOnConflictUpdate(
+          AiJobsCompanion.insert(
+            jobId: e.jobId,
+            template: e.template,
+            createdAt: e.createdAt.toUtc().millisecondsSinceEpoch,
+            status: e.status,
+          ),
+        );
+    await (_db.delete(_db.aiJobImages)..where((t) => t.jobId.equals(e.jobId))).go();
+    for (var i = 0; i < e.paths.length; i++) {
+      await _db
+          .into(_db.aiJobImages)
+          .insert(AiJobImagesCompanion.insert(jobId: e.jobId, position: i, path: e.paths[i]));
+    }
+  });
+
+  /// 작업을 지운다 (사진 줄은 외래 키로 같이 지워진다).
+  Future<void> remove(Iterable<String> jobIds) async {
+    final ids = jobIds.toList();
+    if (ids.isEmpty) return;
+    await (_db.delete(_db.aiJobs)..where((t) => t.jobId.isIn(ids))).go();
+  }
+}
+
+final aiHistoryStoreProvider = Provider<AiHistoryStore>(
+  (ref) => AiHistoryStore(ref.watch(appDatabaseProvider)),
+);
+
+/// 앱을 켤 때 DB 에서 읽어 둔 보관함 (bootstrap 이 첫 화면 전에 넣는다 — 빈 목록이 잠깐 보이지 않게).
+final aiHistorySeedProvider = Provider<List<AiHistoryEntry>>((ref) => const []);
+
+/// 결과 보관함 (최근 [max]개). 화면은 이 목록을 바로 보고, 바뀔 때마다 DB 에 그대로 쓴다.
 class AiHistory extends Notifier<List<AiHistoryEntry>> {
-  static const _key = 'ai.history.v1';
   static const max = 100;
 
-  SharedPreferences get _prefs => ref.read(sharedPreferencesProvider);
+  AiHistoryStore get _store => ref.read(aiHistoryStoreProvider);
 
   @override
-  List<AiHistoryEntry> build() {
-    final raw = ref.watch(sharedPreferencesProvider).getString(_key);
-    if (raw == null) return const [];
-    try {
-      return [
-        for (final e in jsonDecode(raw) as List) AiHistoryEntry.fromJson(e as Map<String, Object?>),
-      ];
-    } on Object {
-      return const [];
+  List<AiHistoryEntry> build() => ref.watch(aiHistorySeedProvider);
+
+  static Future<void> _deleteFiles(Iterable<String> paths) async {
+    for (final p in paths) {
+      final f = File(p);
+      if (f.existsSync()) await f.delete();
     }
   }
 
-  Future<void> _save(List<AiHistoryEntry> next) async {
-    final kept = next.take(max).toList();
-    for (final gone in next.skip(max)) {
-      for (final p in gone.paths) {
-        final f = File(p);
-        if (f.existsSync()) await f.delete();
-      }
+  /// 상한을 넘은 오래된 기록은 파일과 함께 지운다.
+  Future<void> _trim(List<AiHistoryEntry> next) async {
+    final gone = next.skip(max).toList();
+    state = next.take(max).toList();
+    if (gone.isEmpty) return;
+    await _store.remove(gone.map((e) => e.jobId));
+    for (final e in gone) {
+      await _deleteFiles(e.paths);
     }
-    state = kept;
-    await _prefs.setString(_key, jsonEncode([for (final e in kept) e.toJson()]));
   }
 
   /// 만들기를 보냈을 때. 같은 작업이면 다시 넣지 않는다 (같은 요청 두 번).
   Future<void> started(String jobId, String template) async {
     if (state.any((e) => e.jobId == jobId)) return;
-    await _save([
-      AiHistoryEntry(jobId: jobId, template: template, createdAt: DateTime.now().toUtc()),
-      ...state,
-    ]);
+    final e = AiHistoryEntry(jobId: jobId, template: template, createdAt: DateTime.now().toUtc());
+    await _store.put(e);
+    await _trim([e, ...state]);
   }
 
   /// 결과를 받아 앱 폴더에 저장한다.
@@ -118,13 +159,14 @@ class AiHistory extends Notifier<List<AiHistoryEntry>> {
         ? AiHistoryEntry(jobId: jobId, template: '', createdAt: DateTime.now().toUtc())
         : state[i];
     final updated = f(base);
+    await _store.put(updated);
     final next = [...state];
     if (i < 0) {
       next.insert(0, updated);
     } else {
       next[i] = updated;
     }
-    await _save(next);
+    await _trim(next);
     return updated;
   }
 
@@ -133,8 +175,7 @@ class AiHistory extends Notifier<List<AiHistoryEntry>> {
   Future<void> hideResult(String jobId, String path) async {
     final e = state.where((e) => e.jobId == jobId).firstOrNull;
     if (e == null) return;
-    final f = File(path);
-    if (f.existsSync()) await f.delete();
+    await _deleteFiles([path]);
     final rest = [
       for (final p in e.paths)
         if (p != path) p,
@@ -149,14 +190,12 @@ class AiHistory extends Notifier<List<AiHistoryEntry>> {
   Future<void> remove(String jobId) async {
     final e = state.where((e) => e.jobId == jobId).firstOrNull;
     if (e == null) return;
-    for (final p in e.paths) {
-      final f = File(p);
-      if (f.existsSync()) await f.delete();
-    }
-    await _save([
+    await _store.remove([jobId]);
+    state = [
       for (final x in state)
         if (x.jobId != jobId) x,
-    ]);
+    ];
+    await _deleteFiles(e.paths);
   }
 }
 

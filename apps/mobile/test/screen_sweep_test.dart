@@ -16,6 +16,7 @@ import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
+import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +51,15 @@ final List<SweepDevice> devices = [
   (name: '아이패드 13 가로·큰 글씨', size: const Size(1376, 1032), text: maxFontScale),
 ];
 
+Project _trashedProject() => Project(
+  id: 'p-trash',
+  name: '지운 작업 이름이 아주 길어서 줄을 넘칠 수도 있는 것',
+  sourcePath: '/fake/p-trash.jpg',
+  stack: EditStack.empty,
+  createdAt: DateTime.utc(2026, 12),
+  updatedAt: DateTime.utc(2026, 12),
+);
+
 Project _project() {
   final t = DateTime(2026, 12, 20);
   return Project(
@@ -61,12 +71,23 @@ Project _project() {
   );
 }
 
-final Map<String, Object> _aiPrefs = {
-  'ai.consent.v1': true,
-  'ai.history.v1':
-      '[{"job":"j-done","template":"studio_profile","at":0,"paths":["/fake/a.png","/fake/b.png"],"status":"done"},'
-      '{"job":"j-fail","template":"film_couple","at":0,"paths":[],"status":"failed"}]',
-};
+final Map<String, Object> _aiPrefs = {'ai.consent.v1': true};
+
+final List<AiHistoryEntry> _aiHistory = [
+  AiHistoryEntry(
+    jobId: 'j-done',
+    template: 'studio_profile',
+    createdAt: DateTime.utc(2026),
+    paths: const ['/fake/a.png', '/fake/b.png'],
+    status: 'done',
+  ),
+  AiHistoryEntry(
+    jobId: 'j-fail',
+    template: 'film_couple',
+    createdAt: DateTime.utc(2026),
+    status: 'failed',
+  ),
+];
 
 /// live = 네이티브 엔진 없는 빌드(실시간 렌더러만, ADR 0016) 로 연다.
 typedef SweepScreen = ({String name, String location, bool onboarding, bool live});
@@ -76,6 +97,7 @@ final List<SweepScreen> screens = [
   (name: '홈', location: Routes.home, onboarding: false, live: false),
   (name: '템플릿', location: Routes.templates, onboarding: false, live: false),
   (name: '작업', location: Routes.projects, onboarding: false, live: false),
+  (name: '휴지통', location: Routes.projectTrash, onboarding: false, live: false),
   (name: 'AI 탭', location: Routes.ai, onboarding: false, live: false),
   (name: 'AI 말로 고치기', location: Routes.aiTemplateWith('free_edit'), onboarding: false, live: false),
   (name: '내 정보', location: Routes.my, onboarding: false, live: false),
@@ -172,6 +194,7 @@ class _Run {
         ),
       ],
       projects: [_project()],
+      trashed: [_trashedProject()],
       aiApi: ai,
       gallery: FakePhotoGallery(count: 12),
       sharer: FakeSharer(targets: const [ShareTarget.kakaotalk, ShareTarget.telegram]),
@@ -183,6 +206,7 @@ class _Run {
         },
       ),
       extraPrefs: {..._aiPrefs, if (signedIn) AccountNotifier.cacheKey: 'apple'},
+      history: _aiHistory,
     )..systemPickResult = '/fake/picked.jpg';
     await app.pump(tester);
     await tester.binding.setSurfaceSize(device.size);

@@ -1762,6 +1762,35 @@
   "@projectsDeleteBody": {
     "description": "프로젝트 삭제 확인"
   },
+  "projectsTrashTitle": "휴지통",
+  "@projectsTrashTitle": {
+    "description": "지운 프로젝트 화면 제목·작업 화면 위 아이콘 설명 (휴지통에 있을 때만 보임)"
+  },
+  "projectsTrashBody": "지운 프로젝트는 30일 동안 여기 있다가 완전히 지워져요.",
+  "@projectsTrashBody": {
+    "description": "휴지통 화면 맨 위 안내"
+  },
+  "projectsTrashPurgeIn": "{days}일 뒤 완전히 지워져요",
+  "@projectsTrashPurgeIn": {
+    "description": "휴지통 항목 아래 줄",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "projectsTrashEmpty": "휴지통이 비었어요",
+  "@projectsTrashEmpty": {
+    "description": "휴지통에 남은 게 없을 때"
+  },
+  "projectsRestoreButton": "되살리기",
+  "@projectsRestoreButton": {
+    "description": "휴지통 항목 버튼 — 프로젝트 목록으로 돌려놓기"
+  },
+  "projectsRestoredToast": "되살렸어요",
+  "@projectsRestoredToast": {
+    "description": "되살린 뒤 알림"
+  },
   "projectsCleanup": "오래된 프로젝트 정리",
   "@projectsCleanup": {
     "description": "90일 미사용 정리 제안"

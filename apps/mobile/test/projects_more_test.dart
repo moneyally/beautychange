@@ -43,4 +43,33 @@ void main() {
     expect(find.byKey(const ValueKey('projects.more.p1')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('지우면 휴지통 아이콘이 생기고, 휴지통에서 되살리면 목록으로 돌아온다', (tester) async {
+    final app = TestApp(projects: [project]);
+    await app.pump(tester, location: Routes.projects);
+    final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+    expect(find.byKey(const ValueKey('works.trash')), findsNothing, reason: '빈 휴지통으로 가는 버튼 금지');
+
+    await tester.tap(find.byKey(const ValueKey('projects.more.p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.projectsDelete));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, l.projectsDelete));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('projects.more.p1')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('works.trash')));
+    await tester.pumpAndSettle();
+    expect(find.text(l.projectsTrashPurgeIn(30)), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('trash.restore.p1')));
+    await tester.pumpAndSettle();
+    expect(find.text(l.projectsRestoredToast), findsOneWidget);
+    expect(find.text(l.projectsTrashEmpty), findsOneWidget);
+    expect((await app.repo.list()).map((p) => p.id), ['p1']);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('projects.more.p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('works.trash')), findsNothing);
+  });
 }

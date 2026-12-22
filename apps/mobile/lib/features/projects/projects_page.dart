@@ -17,18 +17,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 프로젝트 목록 화면 (제목 줄 포함). 나 → 작업 안에서는 [ProjectsView] 만 쓴다.
-class ProjectsPage extends StatelessWidget {
-  const new({super.key});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(AppLocalizations.of(context).projectsTitle)),
-    body: const ProjectsView(),
-  );
-}
-
-/// 프로젝트 격자 (제목 줄 없이).
+/// 프로젝트 격자 (나 → 작업 안).
 class ProjectsView extends ConsumerWidget {
   const new({super.key});
 

@@ -1,9 +1,8 @@
-import 'dart:convert';
-
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
+import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:edit_core/edit_core.dart';
@@ -15,10 +14,6 @@ import 'support/test_app.dart';
 
 /// 설계서 docs/design/SCREENS_SPEC.md — 막다른 곳·빈 탭·이름 맞추기·누름 반응.
 void main() {
-  Map<String, Object> history(List<Map<String, Object?>> entries) => {
-    'ai.history.v1': jsonEncode(entries),
-  };
-
   testWidgets('누르는 동안 카드가 살짝 작아지고 떼면 돌아온다', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -72,15 +67,14 @@ void main() {
   testWidgets('AI 보관함의 실패한 칸을 누르면 같은 템플릿 화면이 열린다', (tester) async {
     final app = TestApp(
       aiApi: FakeAiApi(),
-      extraPrefs: history([
-        {
-          'job': 'job-x',
-          'template': 'studio_profile',
-          'at': 0,
-          'paths': <String>[],
-          'status': 'failed',
-        },
-      ]),
+      history: [
+        AiHistoryEntry(
+          jobId: 'job-x',
+          template: 'studio_profile',
+          createdAt: DateTime.utc(2026),
+          status: 'failed',
+        ),
+      ],
     );
     await app.pump(tester, location: Routes.aiHistory);
     await tester.tap(find.bySemanticsLabel(RegExp(en.aiHistoryFailed)));

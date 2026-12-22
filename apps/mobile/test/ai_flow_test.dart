@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
@@ -20,17 +18,13 @@ import 'package:material_ui/material_ui.dart';
 import 'support/fake_ai_api.dart';
 import 'support/test_app.dart';
 
-Map<String, Object> _history(List<Map<String, Object?>> entries) => {
-  'ai.history.v1': jsonEncode(entries),
-};
-
-Map<String, Object?> _entry(String job, {String status = 'done', List<String>? paths}) => {
-  'job': job,
-  'template': 'studio_profile',
-  'at': 0,
-  'paths': paths ?? (status == 'done' ? ['/fake/$job-0.png', '/fake/$job-1.png'] : <String>[]),
-  'status': status,
-};
+AiHistoryEntry _entry(String job, {String status = 'done', List<String>? paths}) => AiHistoryEntry(
+  jobId: job,
+  template: 'studio_profile',
+  createdAt: DateTime.utc(2026),
+  paths: paths ?? (status == 'done' ? ['/fake/$job-0.png', '/fake/$job-1.png'] : const []),
+  status: status,
+);
 
 void main() {
   group('보이기', () {
@@ -103,7 +97,7 @@ void main() {
       final api = FakeAiApi(status: 'failed', error: 'failed');
       final app = TestApp(
         aiApi: api,
-        extraPrefs: _history([_entry('job-1', status: 'pending')]),
+        history: [_entry('job-1', status: 'pending')],
       );
       await app.pump(tester, location: Routes.aiJobWith('job-1'));
       await tester.pump(AiJobPage.poll * 3);
@@ -119,7 +113,7 @@ void main() {
       final api = FakeAiApi(status: 'failed', error: 'blocked');
       final app = TestApp(
         aiApi: api,
-        extraPrefs: _history([_entry('job-1', status: 'pending')]),
+        history: [_entry('job-1', status: 'pending')],
       );
       await app.pump(tester, location: Routes.aiJobWith('job-1'));
       await tester.pump(AiJobPage.poll);
@@ -171,7 +165,7 @@ void main() {
 
   group('결과', () {
     testWidgets('저장을 누르면 고른 장을 사진첩에 넣고 저장했다고 말한다', (tester) async {
-      final app = TestApp(aiApi: FakeAiApi(), extraPrefs: _history([_entry('job-1')]));
+      final app = TestApp(aiApi: FakeAiApi(), history: [_entry('job-1')]);
       await app.pump(tester, location: Routes.aiResultWith('job-1'));
       await tester.drag(find.byType(PageView), const Offset(-400, 0));
       await tester.pumpAndSettle();
@@ -185,7 +179,7 @@ void main() {
       final app = TestApp(
         aiApi: FakeAiApi(),
         media: FakeMediaLibrary(failWith: EngineErrorCode.unknown),
-        extraPrefs: _history([_entry('job-1')]),
+        history: [_entry('job-1')],
       );
       await app.pump(tester, location: Routes.aiResultWith('job-1'));
       await tester.tap(find.text(en.aiSaveButton));
@@ -196,11 +190,7 @@ void main() {
 
     testWidgets('깔린 앱 바로가기를 누르면 그 앱으로 고른 장을 보낸다', (tester) async {
       final sharer = FakeSharer(targets: const [ShareTarget.kakaotalk, ShareTarget.telegram]);
-      final app = TestApp(
-        aiApi: FakeAiApi(),
-        sharer: sharer,
-        extraPrefs: _history([_entry('job-1')]),
-      );
+      final app = TestApp(aiApi: FakeAiApi(), sharer: sharer, history: [_entry('job-1')]);
       await app.pump(tester, location: Routes.aiResultWith('job-1'));
       expect(find.text(en.shareKakaoTalk), findsOneWidget);
       await tester.tap(find.text(en.shareTelegram));
@@ -215,7 +205,7 @@ void main() {
 
     testWidgets('신고하면 이유와 장 번호를 보내고 그 장만 숨긴다 (앱을 나가지 않고)', (tester) async {
       final api = FakeAiApi();
-      final app = TestApp(aiApi: api, extraPrefs: _history([_entry('job-1')]));
+      final app = TestApp(aiApi: api, history: [_entry('job-1')]);
       await app.pump(tester, location: Routes.aiResultWith('job-1'));
       await tester.drag(find.byType(PageView), const Offset(-400, 0));
       await tester.pumpAndSettle();
@@ -236,7 +226,7 @@ void main() {
 
     testWidgets('신고를 못 보내면 결과를 숨기지 않고 다시 하라고 말한다', (tester) async {
       final api = FakeAiApi()..reportError = const AiApiException('network');
-      final app = TestApp(aiApi: api, extraPrefs: _history([_entry('job-1')]));
+      final app = TestApp(aiApi: api, history: [_entry('job-1')]);
       await app.pump(tester, location: Routes.aiResultWith('job-1'));
       await tester.tap(find.byTooltip(en.aiReportTooltip));
       await tester.pumpAndSettle();
@@ -252,9 +242,9 @@ void main() {
       final api = FakeAiApi();
       final app = TestApp(
         aiApi: api,
-        extraPrefs: _history([
+        history: [
           _entry('job-1', paths: ['/fake/job-1-0.png']),
-        ]),
+        ],
       );
       await app.pump(tester, location: Routes.aiResultWith('job-1'));
       await tester.tap(find.byTooltip(en.aiReportTooltip));
@@ -281,7 +271,10 @@ void main() {
       final api = FakeAiApi(status: 'failed', error: 'failed');
       final app = TestApp(
         aiApi: api,
-        extraPrefs: _history([_entry('job-1', status: 'pending'), _entry('job-2')]),
+        history: [
+          _entry('job-1', status: 'pending'),
+          _entry('job-2'),
+        ],
       );
       await app.pump(tester, location: Routes.aiHistory);
       expect(api.jobCalls, 1);
@@ -289,7 +282,7 @@ void main() {
     });
 
     testWidgets('다 된 결과를 누르면 결과 화면이 열린다', (tester) async {
-      final app = TestApp(aiApi: FakeAiApi(), extraPrefs: _history([_entry('job-2')]));
+      final app = TestApp(aiApi: FakeAiApi(), history: [_entry('job-2')]);
       await app.pump(tester, location: Routes.aiHistory);
       await tester.tap(find.textContaining(en.aiTplStudioProfile));
       await tester.pumpAndSettle();

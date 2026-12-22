@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
@@ -11,18 +10,16 @@ import 'package:material_ui/material_ui.dart';
 import 'support/fake_ai_api.dart';
 import 'support/test_app.dart';
 
-Map<String, Object> _history(List<Map<String, Object?>> entries) => {
-  'ai.history.v1': jsonEncode(entries),
-  'ai.consent.v1': true,
-};
+const Map<String, Object> _consent = {'ai.consent.v1': true};
 
-Map<String, Object?> _entry(String job, String status) => {
-  'job': job,
-  'template': 'studio_profile',
-  'at': 0,
-  'paths': status == 'done' ? ['/fake/$job-0.png'] : <String>[],
-  'status': status,
-};
+AiHistoryEntry _entry(String job, String status, {String template = 'studio_profile'}) =>
+    AiHistoryEntry(
+      jobId: job,
+      template: template,
+      createdAt: DateTime.utc(2026),
+      paths: status == 'done' ? ['/fake/$job-0.png'] : const [],
+      status: status,
+    );
 
 /// 공유 창을 열지 못하는 기기.
 class _BrokenSharer extends FakeSharer {
@@ -43,7 +40,8 @@ void main() {
     testWidgets('확인하면 기록이 사라지고 알린다, 취소하면 그대로', (tester) async {
       final app = TestApp(
         aiApi: FakeAiApi(),
-        extraPrefs: _history([_entry('j1', 'done'), _entry('j2', 'failed')]),
+        extraPrefs: _consent,
+        history: [_entry('j1', 'done'), _entry('j2', 'failed')],
       );
       await app.pump(tester, location: Routes.aiHistory);
       await tester.tap(find.byKey(const ValueKey('ai.history.delete.j1')));
@@ -62,7 +60,11 @@ void main() {
     });
 
     testWidgets('만드는 중인 기록에는 지우기 버튼이 없다', (tester) async {
-      final app = TestApp(aiApi: FakeAiApi(), extraPrefs: _history([_entry('j3', 'pending')]));
+      final app = TestApp(
+        aiApi: FakeAiApi(),
+        extraPrefs: _consent,
+        history: [_entry('j3', 'pending')],
+      );
       await app.pump(tester, location: Routes.aiHistory);
       expect(find.byKey(const ValueKey('ai.history.delete.j3')), findsNothing);
     });
@@ -85,13 +87,12 @@ void main() {
     });
 
     testWidgets('보관함 실패 칸: 목록 템플릿은 그 템플릿 화면, 지우기·말로 고치기는 AI 탭 (마스크·말 없이 보내지 않게)', (tester) async {
-      Map<String, Object?> failed(String job, String template) => {
-        ..._entry(job, 'failed'),
-        'template': template,
-      };
+      AiHistoryEntry failed(String job, String template) =>
+          _entry(job, 'failed', template: template);
       final app = TestApp(
         aiApi: FakeAiApi(),
-        extraPrefs: _history([failed('e1', 'erase'), failed('s1', 'studio_profile')]),
+        extraPrefs: _consent,
+        history: [failed('e1', 'erase'), failed('s1', 'studio_profile')],
       );
       await app.pump(tester, location: Routes.aiHistory);
       await tester.tap(find.textContaining(en.aiTplErase));
@@ -128,7 +129,8 @@ void main() {
     final app = TestApp(
       aiApi: FakeAiApi(),
       sharer: _BrokenSharer(),
-      extraPrefs: _history([_entry('j1', 'done')]),
+      extraPrefs: _consent,
+      history: [_entry('j1', 'done')],
     );
     await app.pump(tester, location: Routes.aiResultWith('j1'));
     await tester.tap(find.text(en.aiShareButton));

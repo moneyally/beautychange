@@ -11,6 +11,7 @@ import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/billing/products.g.dart';
+import 'package:beautychange/core/db/app_database.dart';
 import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
@@ -18,10 +19,14 @@ import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/core/storage/temp_files.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
+import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -159,6 +164,9 @@ class FakeAppDirs extends AppDirs {
   Future<Directory> get exports async => Directory('/fake/exports');
 
   @override
+  Future<Directory> get sources async => Directory('/fake/sources');
+
+  @override
   Future<String> adoptSource(String path, {required String id}) async => path;
 }
 
@@ -182,7 +190,9 @@ class TestApp {
     this.faceLocator = const NoFaceLocator(),
     FakeLogin? login,
     FakeDeviceInfo? device,
-    List<Project> projects = const [],
+    this._projects = const [],
+    this._trashed = const [],
+    this.history = const [],
   }) : permissions =
            permissions ??
            FakePermissionGateway(
@@ -199,11 +209,29 @@ class TestApp {
        login = login ?? FakeLogin(),
        sharer = sharer ?? FakeSharer(),
        device = device ?? FakeDeviceInfo(),
-       repo = InMemoryProjectRepository() {
-    projects.forEach(_seed);
+       db = _memoryDb() {
+    repo = ProjectRepository(db, () async => Directory('/fake/sources'));
   }
 
-  void _seed(Project p) => unawaited(repo.save(p));
+  /// 시험마다 따로 쓰는 메모리 DB. 한 시험 안에서 앱을 여러 벌 열 수 있어(화면 전수 점검)
+  /// drift 의 '같은 DB 클래스를 여러 번 만듦' 경고를 끈다 — 실행기가 서로 달라 겹치지 않는다.
+  static AppDatabase _memoryDb() {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    return AppDatabase(
+      DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
+    );
+  }
+
+  final List<Project> _projects;
+
+  /// 휴지통에 든 프로젝트.
+  final List<Project> _trashed;
+
+  /// 처음부터 보관함에 있을 AI 결과.
+  final List<AiHistoryEntry> history;
+
+  /// 앱 안 DB (메모리). 시험마다 새로.
+  final AppDatabase db;
 
   final AppSettings _settings;
   final FakePermissionGateway permissions;
@@ -244,7 +272,7 @@ class TestApp {
 
   /// 이 기기의 로그인 방식 (기본 = 없음 → 나 탭 계정 줄이 숨음).
   final FakeLogin login;
-  final InMemoryProjectRepository repo;
+  late final ProjectRepository repo;
   final RecordingSink analytics = RecordingSink();
   late final ProviderContainer container;
 
@@ -253,9 +281,26 @@ class TestApp {
   Future<void> pump(WidgetTester tester, {String? location}) async {
     SharedPreferences.setMockInitialValues({'app_settings.v1': _encode(_settings), ...extraPrefs});
     final prefs = await SharedPreferences.getInstance();
+    addTearDown(db.close);
+    for (final p in _projects) {
+      await repo.save(p);
+    }
+    for (final p in _trashed) {
+      await repo.save(p);
+      await repo.delete(p.id);
+    }
+    // 보관함은 주어진 순서 그대로 화면에 (DB 에도 같이 넣는다 — 앱을 켤 때처럼).
+    final historyStore = AiHistoryStore(db);
+    for (final e in history) {
+      await historyStore.put(e);
+    }
+    final shelf = await TemplateMarkStore(db).load();
     container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        appDatabaseProvider.overrideWithValue(db),
+        aiHistorySeedProvider.overrideWithValue(history),
+        templateShelfSeedProvider.overrideWithValue(shelf),
         permissionGatewayProvider.overrideWithValue(permissions),
         cameraEngineProvider.overrideWithValue(cameraEngine ?? camera),
         renderEngineProvider.overrideWithValue(render),

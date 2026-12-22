@@ -23,6 +23,7 @@ import 'package:beautychange/features/my/settings_page.dart';
 import 'package:beautychange/features/my/works_page.dart';
 import 'package:beautychange/features/onboarding/onboarding_page.dart';
 import 'package:beautychange/features/paywall/paywall_page.dart';
+import 'package:beautychange/features/projects/project_trash_page.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -41,6 +42,7 @@ abstract final class Routes {
 
   /// 나 → 작업 (프로젝트 · AI 보관함). 예전 '프로젝트' 탭.
   static const projects = '/my/works';
+  static const projectTrash = '/my/works/trash';
   static const settings = '/my/settings';
   static const aiReports = '/my/reports';
   static const account = '/my/account';
@@ -157,7 +159,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: Routes.my,
                 builder: (_, _) => const MyPage(),
                 routes: [
-                  GoRoute(path: 'works', builder: (_, _) => const WorksPage()),
+                  GoRoute(
+                    path: 'works',
+                    builder: (_, _) => const WorksPage(),
+                    routes: [GoRoute(path: 'trash', builder: (_, _) => const ProjectTrashPage())],
+                  ),
                   GoRoute(path: 'reports', builder: (_, _) => const AiReportsPage()),
                   GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
                   GoRoute(

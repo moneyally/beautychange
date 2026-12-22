@@ -3,9 +3,9 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:beautychange/core/state/providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 서버 주소. 빌드 때 `--dart-define=BC_API_URL=https://…` 로만 넣는다. 비어 있으면 AI 템플릿을 숨긴다.
@@ -370,24 +370,75 @@ abstract interface class TokenStore {
   Future<void> clear();
 }
 
-class PrefsTokenStore implements TokenStore {
-  new(this._prefs);
-
-  final SharedPreferences _prefs;
-  static const _key = 'ai.device_token.v1';
-
-  @override
-  String? get token => _prefs.getString(_key);
-
-  @override
-  Future<void> save(String token) async => await _prefs.setString(_key, token);
-
-  @override
-  Future<void> clear() async => await _prefs.remove(_key);
+/// 비밀 값 몇 개를 두는 곳 (iOS 키체인, Android 키스토어로 암호화한 저장소). 시험은 메모리 가짜.
+abstract interface class SecretBox {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
 }
+
+class PlatformSecretBox implements SecretBox {
+  const new();
+
+  /// 이 기기에서만, 처음 잠금 해제한 뒤부터 읽힌다 (다른 기기·백업으로 옮겨지지 않음).
+  static const _storage = FlutterSecureStorage(
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+  );
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) => _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
+/// 서버 출입증(기기 토큰)을 보안 저장소에 둔다 (ADR 0028). 화면은 메모리 사본을 바로 읽는다.
+///
+/// iOS 키체인은 앱을 지워도 남는다. 다시 깔았을 때 지운 사람의 출입증이 살아나지 않게,
+/// 앱과 함께 지워지는 기기 설정에 '설치 표시'가 없으면 출입증부터 지운다.
+class SecureTokenStore implements TokenStore {
+  new _(this._box, this._token);
+
+  static const key = 'device_token.v1';
+  static const installedKey = 'device.installed.v1';
+
+  final SecretBox _box;
+  String? _token;
+
+  static Future<SecureTokenStore> load(SecretBox box, SharedPreferences prefs) async {
+    if (prefs.getBool(installedKey) != true) {
+      await box.delete(key);
+      await prefs.setBool(installedKey, true);
+    }
+    return SecureTokenStore._(box, await box.read(key));
+  }
+
+  @override
+  String? get token => _token;
+
+  @override
+  Future<void> save(String token) async {
+    await _box.write(key, token);
+    _token = token;
+  }
+
+  @override
+  Future<void> clear() async {
+    _token = null;
+    await _box.delete(key);
+  }
+}
+
+/// bootstrap 이 보안 저장소를 읽어서 넣는다.
+final tokenStoreProvider = Provider<TokenStore>(
+  (ref) => throw StateError('bootstrap 에서 TokenStore 를 override 해야 해요'),
+);
 
 /// null 이면 AI 템플릿을 보여주지 않는다 (서버 주소가 없는 빌드).
 final aiApiProvider = Provider<AiApi?>((ref) {
   if (bcApiUrl.isEmpty) return null;
-  return HttpAiApi(Uri.parse(bcApiUrl), PrefsTokenStore(ref.watch(sharedPreferencesProvider)));
+  return HttpAiApi(Uri.parse(bcApiUrl), ref.watch(tokenStoreProvider));
 });

@@ -1,8 +1,8 @@
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
-import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
@@ -134,9 +134,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('templates.fav.ai:studio_profile')));
       await tester.pumpAndSettle();
       expect(app.container.read(templateShelfProvider).favorites, ['ai:studio_profile']);
-      expect(app.container.read(sharedPreferencesProvider).getStringList(TemplateShelf.favKey), [
-        'ai:studio_profile',
-      ]);
+      expect((await TemplateMarkStore(app.db).load()).favorites, ['ai:studio_profile']);
     });
 
     testWidgets('필터 사용 → 그 필터로 카메라, 최근 칩 맨 앞에', (tester) async {
@@ -289,10 +287,14 @@ void main() {
     testWidgets('AI 가 없는 빌드엔 내 작품 칩이 없고, 있으면 만든 템플릿만 보인다', (tester) async {
       final app = TestApp(
         aiApi: FakeAiApi(),
-        extraPrefs: {
-          'ai.history.v1':
-              '[{"job":"j1","template":"film_couple","at":0,"paths":[],"status":"done"}]',
-        },
+        history: [
+          AiHistoryEntry(
+            jobId: 'j1',
+            template: 'film_couple',
+            createdAt: DateTime.utc(2026),
+            status: 'done',
+          ),
+        ],
       );
       await app.pump(tester, location: Routes.templates);
       final mine = find.byKey(const ValueKey('templates.scope.mine'));

@@ -14,17 +14,20 @@
 - **서버**: AI 템플릿(ADR 0014, OpenAI·크레딧·작업 줄·암호화 보관), 신고, 지우기 마스크, **RevenueCat 웹훅 → 크레딧 원장·PRO 상태(ADR 0025)**,
   **계정(ADR 0026)**: Google(ID 토큰 검사)·Apple(서버가 1회용 코드 교환, refresh token 봉인) 로그인 · 로그아웃 · 계정 삭제(크레딧 0·기기 전부 끊기·AI 사진 바로 지움·Apple 연결 끊기 outbox 재시도).
   앱: 나 탭 맨 위 계정 줄 → 로그인 시트(iOS Apple+Google, Android Google) → 계정 화면(로그아웃·계정 삭제). 실제 로그인 창·iOS 서명은 기기에서 미확인.
+  **로그인 정보는 `identities` 표로 분리(ADR 0027, 0006)** — 회원가입 = 처음 로그인. 카카오·이메일+비밀번호는 서버 진행 중(아래 다음 1).
+- **앱 안 DB (ADR 0028)**: drift(SQLite) — 프로젝트(+휴지통 30일·되살리기 화면)·AI 보관함·템플릿 별/최근. 서버 출입증은 키체인·키스토어(평문 기기 설정에서 옮김).
+  작은 설정은 SharedPreferences 그대로, 사진은 앱 폴더 파일. 실제 폰에서 DB·보안 저장소는 미확인.
   앱은 `--dart-define=BC_API_URL=…` 이 있을 때만 AI 가 보인다. 실제 OpenAI 호출·실제 스토어 구매·실제 기기 공유는 미확인.
 - 브랜치: `claude/determined-gauss-1hiyed`. 설계서(Claude Doc)·SCREENS_SPEC·TABS_SPEC 를 2026-12-22 코드와 한 번 대조함(아래 기록).
 
 ## 다음 할 일 (순서대로)
 
 0. **크레딧 실제 확인**: 오너가 RevenueCat 대시보드 웹훅 + 서버 `.env` 를 넣은 뒤 샌드박스 구매 한 번(웹훅 모양·지연). PRO 구독 사용자도 서버와 묶을지(앱 시작 때 logIn) 정하기.
-1. **같은 동작 같은 모양**: 시스템 선택기를 바로 부르는 3곳(온보딩·편집기 [새 사진]·빈 편집기)을 `pickPhotos` 로.
-2. **S2 남은 것**: 6번(카메라, Dart) → 5번(안드로이드 권한, Kotlin — 여기선 빌드 못 함, 코드·Dart 시험까지) → 피부 검사 강화 → 11번 나머지는 S4 엔진에서.
-3. 그림: AI 템플릿 표지 — 목록 템플릿 40개 중 6개만 있음(34장 없음). 홈·처음·결제 위쪽 사진(`docs/assets/IMAGE_PROMPTS.md`).
+1. **카카오 로그인·이메일+비밀번호 (ADR 0027)**: 서버 마무리·시험 → 앱 로그인 시트(카카오 버튼·이메일 가입/로그인/비밀번호 찾기 화면).
+2. **같은 동작 같은 모양**: 시스템 선택기를 바로 부르는 3곳(온보딩·편집기 [새 사진]·빈 편집기)을 `pickPhotos` 로.
+3. **S2 남은 것**: 6번(카메라, Dart) → 5번(안드로이드 권한, Kotlin — 여기선 빌드 못 함, 코드·Dart 시험까지) → 피부 검사 강화 → 11번 나머지는 S4 엔진에서.
+4. 그림: AI 템플릿 표지 — 목록 템플릿 40개 중 6개만 있음(34장 없음). 홈·처음·결제 위쪽 사진(`docs/assets/IMAGE_PROMPTS.md`).
    받으면 `apps/mobile/assets/ai_covers/<id>.webp`(768×1152, 200KB 안) + `ssot/ai_templates.yaml cover:` 한 줄.
-4. **기기 DB(Drift)로 옮기기**: 프로젝트(JSON 파일)·AI 보관함·즐겨찾기·최근·설정(SharedPreferences) — 설계서 14.1. 같이: 기기 토큰을 Keychain/Keystore 로.
 5. 서버 템플릿 목록·인기 수(`content_packs`)·원격 설정(`remote_config`) 연결 — 지금 표만 있고 아무도 안 읽음. `events` 표도 미사용.
 6. AI 탭 '글자 바꾸기'(조사 먼저) · 틀(콜라주).
 7. **S3 엔진 시험**: 실제 기기 필요 (오너 폰 또는 로컬 PC).
@@ -80,6 +83,10 @@
 
 ## 기록
 
+- 2026-12-22 앱 안 DB (ADR 0028): drift 2.36·drift_flutter 0.3.1(build_runner 2.17.2 — 2.17.1 은 analyzer 14.8 과 안 맞아 생성이 멈춤). 표 4개 projects·ai_jobs·ai_job_images(외래 키로 같이 지움)·template_marks, 시각은 UTC 밀리초.
+  옛 JSON 파일·기기 설정 저장 코드는 지움(출시 전이라 옮겨 담지 않음). 보관함·별은 켤 때 한 번 읽어 두고 바뀌면 바로 씀(첫 화면 번쩍임 없음). 출입증 → `flutter_secure_storage` 11.2(iOS `first_unlock_this_device`), 앱 다시 깔면 키체인에 남은 옛 출입증을 버림.
+  **약속만 있고 없던 화면**: 삭제 문구 '30일 안에 되살릴 수 있어요' → 휴지통 화면(나 → 작업 → 휴지통 아이콘, 비면 아이콘 숨김) 추가. 다시 저장해도 휴지통 것은 안 살아남(되살리기는 버튼으로만).
+  시험: 진짜 SQLite(메모리)로 저장소 15개 + 휴지통 흐름 1 + 화면 전수 점검에 휴지통, 앱 전체 629 통과. 뮤테이션 9개 다 잡힘. Linux 시험은 시스템 libsqlite3(`hooks.user_defines`).
 - 2026-12-22 계정 (ADR 0026): 서버 `POST /v1/auth/google`(ID 토큰 RS256·iss·aud 목록·exp)·`/v1/auth/apple`(인가 코드를 서버가 Apple 에 교환, client_secret ES256, 받은 ID 토큰 재검사, refresh token AES-GCM 봉인)·`/v1/auth/logout`·`DELETE /v1/me`.
   익명 기기 → 계정: 처음이면 그 줄이 계정(크레딧 유지), 있던 계정이면 기기 옮기고 익명 크레딧·이용 권한 원장으로 넘김(한 번만), 동시 첫 로그인은 고유 제약 재시도로 한 계정.
   삭제: 크레딧 0(원장)·식별값/출생연도 지움·기기 전부 끊기·대기 AI 작업 취소·사진 바로 정리·지운 계정엔 환불 안 함·Apple revoke 를 outbox 로(지수 간격, 30번 뒤 포기, 끝나면 봉인 토큰도 지움). `/v1/me` 에 account.provider.

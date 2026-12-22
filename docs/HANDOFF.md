@@ -18,16 +18,20 @@
 - **앱 안 DB (ADR 0028)**: drift(SQLite) — 프로젝트(+휴지통 30일·되살리기 화면)·AI 보관함·템플릿 별/최근. 서버 출입증은 키체인·키스토어(평문 기기 설정에서 옮김).
   작은 설정은 SharedPreferences 그대로, 사진은 앱 폴더 파일. 실제 폰에서 DB·보안 저장소는 미확인.
   앱은 `--dart-define=BC_API_URL=…` 이 있을 때만 AI 가 보인다. 실제 OpenAI 호출·실제 스토어 구매·실제 기기 공유는 미확인.
+- **안드로이드 디버그 APK 빌드 됨 (2026-12-22)** — 엔진 플러그인 빌드 파일 AGP 9 오류 고침. 실제 폰 설치·실행은 미확인(에뮬레이터 불가).
 - 브랜치: `claude/determined-gauss-1hiyed`. 설계서(Claude Doc)·SCREENS_SPEC·TABS_SPEC 를 2026-12-22 코드와 한 번 대조함(아래 기록).
 
 ## 다음 할 일 (순서대로)
 
-0. **크레딧 실제 확인**: 오너가 RevenueCat 대시보드 웹훅 + 서버 `.env` 를 넣은 뒤 샌드박스 구매 한 번(웹훅 모양·지연). PRO 구독 사용자도 서버와 묶을지(앱 시작 때 logIn) 정하기.
-1. **S2 남은 것**: 11번 나머지는 S4 엔진에서. 5번은 실제 안드로이드 폰에서 한 번 확인(창 닫기·거부 두 번·새 폰 복원). 피치·로지 필터 바뀐 색은 실제 사진으로 눈 확인.
-2. 그림: AI 템플릿 표지 — 목록 템플릿 40개 중 6개만 있음(34장 없음). 홈·처음·결제 위쪽 사진(`docs/assets/IMAGE_PROMPTS.md`).
+0. **실제 기기에서만 되는 확인** (여기선 불가 — KVM 없어 에뮬레이터 못 띄움, iOS 는 맥 필요): 안드로이드 권한(창 닫기·거부 두 번·설정 '매번 묻기'·새 폰 복원),
+   카메라 셰이더·방향, 카카오 로그인 창, 메일 도착, 스토어 샌드박스 구매(웹훅 모양·지연), 피치·로지 실제 사진 색.
+1. **작업 카드 = 편집한 모습 썸네일** (저장할 때 작게 렌더해 앱 폴더에) → 그다음 길게 누르기를 원본 보기로 (ADR 0029 6).
+2. **PRO 매달 크레딧 지급** (ADR 0029 7): 서버가 PRO 상태를 보고 한 달마다 10개 (연간은 RevenueCat 이 매달 안 알려 줌). 되면 결제 화면 혜택 줄을 켠다.
+3. AI 탭 '글자 바꾸기' — 조사 끝(`docs/research/text_replace_2026-12-22.md`): 기기 OCR 로 글자 상자 → 새 글자 → 서버 마스크 편집 2장 → OCR 로 다시 읽어 확인.
+4. 틀(콜라주).
+5. 그림: AI 템플릿 표지 — 목록 템플릿 40개 중 6개만 있음(34장 없음). 홈·처음·결제 위쪽 사진(`docs/assets/IMAGE_PROMPTS.md`).
    받으면 `apps/mobile/assets/ai_covers/<id>.webp`(768×1152, 200KB 안) + `ssot/ai_templates.yaml cover:` 한 줄.
-5. 서버 템플릿 목록·인기 수(`content_packs`) 연결 — 지금 표만 있고 아무도 안 읽음. `events` 표도 미사용. (원격 설정은 2026-12-22 연결됨)
-6. AI 탭 '글자 바꾸기'(조사 먼저) · 틀(콜라주).
+6. `content_packs`(필터 팩 내려받기, S6)·`events` 표는 아직 아무도 안 씀.
 7. **S3 엔진 시험**: 실제 기기 필요 (오너 폰 또는 로컬 PC).
 
 ## S1 끝 조건 확인 (2026-12-20)
@@ -39,11 +43,12 @@
 - [x] 시험 10개 통과 (`cargo test`, PostgreSQL 18.7), 뮤테이션 4개 잡힘(잠금·늦은 보고·uuidv7·중복 결제)
 - [x] 실행 파일을 실제 DB 에 붙여 `/v1/health` 응답 확인
 - [x] `cargo fmt`·`cargo clippy --all-targets` 경고 0
-- [ ] **미확인**: Docker 이미지 빌드·compose 기동 — 이 환경에서 Docker Hub 가 `rust:1.97-bookworm` 받기를 429(요청 너무 많음)로 거절. 다음 세션이나 서버에서 `docker compose up --build` 로 확인할 것
+- [x] Docker 이미지 빌드·compose 기동 (2026-12-22): 이미지 151MB, compose 로 DB+API 띄워 `/v1/health`·기기 만들기·원격 설정·운영자 토큰 확인. 이때 compose 가 로그인·결제·운영자 설정을 서버에 안 넘기던 것 발견 → `env_file: .env` 로 고침, `server/.env.example` 추가
 
 ## 오너가 정할 것
 
 - **받아 와야 할 키·계정 전체 목록 = `docs/OWNER_KEYS.md`** (어디서 받나·공개/비밀·어디에 넣나). 아래 항목은 그 중 결정이 필요한 것.
+- **2026-12-22 내가 추천안으로 정한 것 = ADR 0029** (무료 크레딧은 소셜 첫 가입 2개·인기 칩·링크 공유 안 함·신고 1년 보관·작업 카드 길게 누르기·PRO 매달 10개). 바꾸고 싶으면 말만.
 - **카카오 켜기 (ADR 0027)**: 카카오디벨로퍼스 → 앱 만들기 → 플랫폼에 Android 패키지 `com.beautychange.app` + 키 해시(디버그·출시 둘 다), iOS 번들 ID →
   카카오 로그인 켜기 + **OpenID Connect 켜기** + 동의항목 비워 두기 → '네이티브 앱 키'(공개값)를 `ssot/app.yaml login.kakao_native_app_key` 와 서버 `BC_KAKAO_APP_KEYS` 에. 무료.
 - **비밀번호 찾기 메일 켜기 (ADR 0027)**: 우리 도메인 하나 → Resend(무료 월 3,000통) 가입·도메인 인증(SPF·DKIM·DMARC) → 서버 `BC_RESEND_API_KEY`(비밀, 채팅에 붙이지 말 것)·`BC_MAIL_FROM`.
@@ -52,16 +57,11 @@
   웹·iOS ID 를 `ssot/app.yaml login` 에(공개값), 서버 `BC_GOOGLE_CLIENT_IDS` 에 웹·iOS ID. ② Apple 개발자 계정: App ID 에 Sign in with Apple 켜기,
   키(.p8) 만들기 → 서버 `BC_APPLE_CLIENT_ID`(번들 ID)·`BC_APPLE_TEAM_ID`·`BC_APPLE_KEY_ID`·`BC_APPLE_PRIVATE_KEY`. 비어 있으면 그 로그인은 숨거나 503.
 
-- **작업 카드 길게 누르기**: 지금은 메뉴(복제·이름·삭제)인데 CLAUDE.md 는 '길게 누름 = 원본 비교'로 정했다. 제안: … 버튼을 메뉴로 두고 길게 누르기는 원본(고치기 전) 미리보기로 바꾸기. 정해 주면 바꾼다.
 - **RevenueCat 웹훅 켜기**: 대시보드에 `https://<서버>/v1/webhooks/revenuecat` + Authorization 값(16자 이상 무작위), 같은 값을 서버 `BC_REVENUECAT_AUTH` 에. 원하면 HMAC 서명도 (`BC_REVENUECAT_HMAC`).
-- **개인정보 처리방침에 'AI 결과 신고 내용(이유·메모)을 운영 검토에 씀' 한 줄** 넣어도 되는지 (ADR 0022).
 
 - **정책 문서 빈칸** (`docs/legal/README.md` '공개 전 채울 것'): 상호·대표자·주소·사업자등록번호·통신판매업 신고번호·이메일·전화·보호책임자·시행일.
 - **정책 페이지 올릴 곳**: `site/legal/` 을 GitHub Pages 나 우리 서버에 올리고 주소를 `ssot/app.yaml links` 에. (Apple·Google 제출에 필수)
 - **AI 처리 업체**: OpenAI 로 정함(소담 서버 키를 서버 `.env` 에만). OpenAI 는 남용 감시로 최대 30일 보관 → 방침·동의 문구에 그대로 적었음. 보관 0 승인(ZDR)을 받으면 문구를 줄인다.
-- **링크로 공유**: 결과를 링크로 보내면 서버 보관(기본 24시간, `BC_AI_RETENTION_HOURS`)보다 오래 살아야 해서 약속과 부딪힌다. 지금은 사진 파일을 앱으로 바로 보내기만 한다. 링크가 필요하면 보관 시간·방침을 같이 정해야 함.
-- **새 기기 무료 크레딧** `BC_FREE_CREDITS` (지금 0) · **결과 보관 시간** (지금 24시간).
-- PRO 매달 크레딧: 제안 10개 (`docs/pricing.md`). 가격은 확정함.
 
 ## 알려진 버그 (2026-12-20 검토) — ✅ 는 고침, 시험·뮤테이션 있음
 
@@ -69,7 +69,8 @@
 2. ✅ PRO 결제 뒤 워터마크 없이 다시 저장 불가 — 계획 해시에 워터마크·해상도가 없음
 3. ✅ 보관함에 못 넣었는데 '이미 저장됨' — `exportedHash` 를 보관함 실패에도 기록
 4. ✅ AI 도구를 거치면 PRO 효과가 결제 검사에서 빠짐 — `render_plan.dart` bakedIntoAiResult
-5. ✅(코드·JVM 시험, **기기 미확인**) 안드로이드 '영구 거부' 오판 → 권한 창이 안 뜸 — 판정을 `PermissionVerdict.kt`(순수 규칙, Baseflow permission_handler 와 같은 규칙)로 떼고 '실제로 거부한 적 있음'만 백업 안 되는 폴더에 기록. JVM 시험 6개·뮤테이션 6개 (여기서 kotlinc 로 돌림, `PermissionHost.kt` 는 안드로이드 빌드가 막혀 미확인)
+5. ✅(코드·안드로이드 빌드 안 시험, **실제 폰 창은 미확인**) 안드로이드 '영구 거부' 오판 → 권한 창이 안 뜸 — 판정을 `PermissionVerdict.kt`(순수 규칙)로 떼고 '실제로 거부한 적 있음'만 백업 안 되는 폴더에 기록.
+   2차(2026-12-22, AOSP 소스 확인): 새 폰 복원·설정 '매번 묻기'에도 맞게 — 요청 결과 '영구 거부'는 시스템이 창 없이 거절했을 때만(0.5초), 앱은 영구 거부로 보여도 한 번 요청해 봄. Kotlin 시험 8개(`./gradlew :beauty_engine:testDebugUnitTest`)·앱 시험 4개·뮤테이션 8개
 6. ✅ 카메라가 편집 화면 뒤에서 켜진 채, 권한 창 뒤 두 번 열림 — `camera_page.dart`(켜기 한 번만·편집 위에선 안 켬·설정에서 돌아오면 켬)·`camera_controller.dart`(여는 중 뒤로 가면 다 열리자마자 놓음). `camera_lifecycle_test` 6개·뮤테이션 7개
 7. ✅ 온보딩 뒤 편집 화면 X 오류·뒤로가기로 앱 종료 — `context.go` 뒤 `pop`
 8. ✅ 프로젝트 지워도 사진 파일이 남음 — `project_repository.dart`
@@ -82,7 +83,13 @@
 ## 환경 메모
 
 - 이 원격 환경엔 Flutter 가 기본으로 없음 → `git clone --depth 1 -b stable https://github.com/flutter/flutter /opt/flutter` 로 깔면 됨 (3.50.3 확인, 디스크 2GB↑ 필요). 깔면 앱·엔진 분석·시험 다 돌아감.
-- `dl.google.com` 막힘 → 안드로이드 빌드 불가. 네이티브 빌드는 로컬 기기에서.
+- **안드로이드 빌드 됨 (2026-12-22)**: `dl.google.com` 이 열림. SDK = `cmdline-tools` 받아 `/opt/android-sdk` 에, 새 `android` 도구로
+  `android --sdk=/opt/android-sdk sdk install platform-tools build-tools/37.0.0 platforms/android-37.0 ndk/28.2.13676358`, `flutter config --android-sdk /opt/android-sdk`.
+  `repo.maven.apache.org` 이 429 로 막혀 → `~/.gradle/init.d/central-mirror.gradle`(구글 Maven Central 거울, 플러그인 포털은 org.gradle 만) — 이 환경 전용, 저장소엔 안 넣음.
+  `flutter build apk --debug` 통과, `./gradlew :beauty_engine:testDebugUnitTest` 통과. 에뮬레이터는 KVM 이 없어 못 띄움.
+- **Docker 됨**: `dockerd` 를 직접 켜야 함. 이 환경의 우회 길 때문에 빌드 컨테이너가 crates.io·apt 에 못 나감 → 시험용으로만 프록시·인증서를 넘긴 Dockerfile 사본으로 빌드(저장소 Dockerfile 은 그대로).
+- 무거운 것(앱 전체 시험·Gradle·cargo·Docker)을 같이 돌리면 메모리가 모자라 시험이 죽는다 → 하나씩.
+- 시험 DB(PG18, 55432)가 가끔 꺼짐 → `su postgres -c "/usr/lib/postgresql/18/bin/pg_ctl -D /var/lib/postgresql/bc18 -l /var/lib/postgresql/bc18.log -o '-p 55432 -k /tmp' start"`.
 
 ## 기록
 
@@ -199,3 +206,11 @@
 - 2026-12-22 피부 검사 강화: 보호 상한(4°)이 기준(5°)보다 작아 얼굴 가운데 샘플은 늘 통과하던 것 → 얼굴 가장자리(보호 반쯤)·강도 100% 를 인물·데일리·톤에서 실패로, 나머지 분류는 검사표에 '가장자리' 숫자. creative 필터 다수는 가장자리 20~79°(얼굴 경계가 따로 놂) — 기록만, 고칠지는 S4 마스크(가이드 필터) 때. 회색 예외: 필요 없는 4개(portrait_satin·daily_cozy·daily_oat·mood_candy) 뺌, 예외 상한 15. 피치·로지 그림자 분홍 줄임(가장자리 10.4/14.3° → 7.4°). 필터 117개 통과.
 - 2026-12-22 S2 마무리: 계획 해시 v3 = 필터 버전 + LUT 지문(sha256) — 레시피를 다시 구워 색이 바뀌었는데 버전을 안 올리면 '이미 저장됨'으로 착각하던 것(이번 피치·로지가 그 경우). 검사표에 '보호 없이'(목·팔 같은 몸 피부) 색상 이동 숫자 추가(기준 없음, 개성 필터는 100° 넘는 것도 있음 — S5 몸 피부 마스크 때 판단). 시험·뮤테이션 각 1.
 - 2026-12-22 원격 설정 연결: 서버 `GET /v1/config`(SSOT 키·형식이 맞는 값만, 5분 캐시) + 운영자 `PUT/DELETE /v1/admin/config/{key}`(BC_ADMIN_TOKEN). 키·형식은 bc_tool 이 `remote_config.g.json` 으로 서버에 생성. 앱은 켤 때 서버에서 받아 기기에 저장, **적용은 다음 실행부터**(쓰는 도중 결제 화면·스와이프가 안 바뀌게), 받기 실패면 저장값 유지. 서버 시험 7개·뮤테이션 5개, 앱 시험 6개·뮤테이션 3개. 운영자 토큰을 `docs/OWNER_KEYS.md` 14번에.
+- 2026-12-22 미확인 전부 다시 확인 (오너 '어케든 검색, 정할 것도 너가'): **안드로이드 빌드 처음 성공** — 엔진 플러그인 빌드 파일이 AGP 9 와 안 맞던 것(kotlin-android 따로 붙임·`sourceSets[...]`) 발견해 Flutter 3.50 플러그인 틀대로 고침,
+  권한 판정 Kotlin 시험 8개를 안드로이드 빌드 안에서 통과. **권한 2차** (AOSP PermissionController 소스 줄까지 확인): 새 폰 복원 때 시스템은 '다시 묻지 않음'을 복원하는데 우리 기록은 안 따라와
+  [허용]을 눌러도 아무 창 없음 → 요청 결과의 '영구 거부'는 '시스템이 창 없이 거절'일 때만(창이 0.5초 넘게 떠 있었는지로 앎), 앱은 영구 거부로 보여도 한 번 요청해 보고(설정 '매번 묻기'면 창이 뜸) 정말 막혔을 때만 설정 안내.
+  앱 시험 4·뮤테이션 3, Kotlin 시험 8·뮤테이션 5. **Docker**: 이미지·compose 기동 확인 + compose 설정 누락 고침. **피치·로지 색 그림** `docs/assets/skin_edge_peach_rosy.png` (예전 로지는 어두운 피부 가장자리가 보라로 뜸 → 고른 색).
+  카카오 ID 토큰 aud = 네이티브 앱 키(공식 문서), RevenueCat 사용자 묶기 방식 확인.
+- 2026-12-22 정할 것 진행 (ADR 0029): 소셜 첫 가입 혜택 `BC_SIGNUP_CREDITS`(원장 '한 번만' 키 = 로그인 식별값 해시, 지웠다 다시 가입해도 1번) 시험 3·뮤테이션 3,
+  템플릿 인기 수 `GET /v1/ai/templates/popular` + 앱 '인기' 칩(30개 미만이면 숨김) 서버 시험 3·앱 시험 3·뮤테이션 6, 신고 1년 뒤 삭제 + 방침 제4조, 결제 전에 서버 사용자로 묶기(PRO) 시험 3,
+  원격 설정 PRO 크레딧 기본값 10/10/주3. 글자 바꾸기 조사 문서.

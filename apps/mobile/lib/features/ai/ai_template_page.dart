@@ -12,6 +12,7 @@ import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/ai/credit_shop.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -256,6 +257,13 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
               ),
+              if ((credits.value ?? cost) < cost &&
+                  (ref.watch(creditOffersProvider).value?.isNotEmpty ?? false))
+                TextButton(
+                  key: const ValueKey('ai.template.buyCredits'),
+                  onPressed: () => unawaited(showCreditShop(context, ref)),
+                  child: Text(l.creditBuyButton),
+                ),
               const SizedBox(height: BcSpace.sm),
               FilledButton(
                 onPressed: _ready && !_busy && (credits.value ?? 0) >= cost

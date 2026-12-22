@@ -45,7 +45,7 @@ class RecordingSink implements AnalyticsSink {
 }
 
 class FakeBilling implements BillingService {
-  new({this.purchaseResult, this.trialEligible = true});
+  new({this.purchaseResult, this.trialEligible = true, this.sellCredits = false});
 
   final PurchaseOutcome? purchaseResult;
 
@@ -53,6 +53,19 @@ class FakeBilling implements BillingService {
   final bool trialEligible;
   final List<String> purchased = [];
   int restores = 0;
+
+  /// true 면 크레딧 묶음도 판다 (ADR 0025).
+  final bool sellCredits;
+
+  /// [identify] 로 묶은 사용자 id 들. [identifyOk] 가 false 면 못 묶음.
+  final List<String> identified = [];
+  bool identifyOk = true;
+
+  @override
+  Future<bool> identify(String userId) async {
+    identified.add(userId);
+    return identifyOk;
+  }
 
   @override
   Future<Entitlements> current() async => Entitlements.free;
@@ -71,6 +84,11 @@ class FakeBilling implements BillingService {
           perMonthString: p.period == 'P1Y' ? r'$2.49' : null,
           trial: trialEligible ? p.trial : null,
         ),
+    // 스토어는 순서를 약속하지 않는다 — 큰 묶음부터 줘서 앱이 정렬하는지 본다.
+    if (sellCredits)
+      for (final p in builtInProducts.reversed)
+        if (p.credits > 0)
+          StoreOffer(product: p, priceString: p.credits == 10 ? r'$2.99' : r'$9.99'),
   ];
 
   @override

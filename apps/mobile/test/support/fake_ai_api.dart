@@ -30,6 +30,12 @@ class FakeAiApi implements AiApi {
   @override
   Future<int> credits() async => balance;
 
+  /// 서버가 정한 사용자 id. 결제 사용자 묶기 시험용.
+  String user = 'u-1';
+
+  @override
+  Future<String> userId() async => user;
+
   @override
   Future<AiJob> create(AiJobRequest req) async {
     created.add(req);

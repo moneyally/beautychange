@@ -846,5 +846,12 @@
   "captureProTitle": "Shot with a PRO filter",
   "captureProBody": "Save the original without the filter, or keep it with PRO.",
   "captureProBodyBaked": "The filter can't be removed from this photo, so it saves with PRO.",
-  "captureWithoutProButton": "Save without it"
+  "captureWithoutProButton": "Save without it",
+  "creditShopTitle": "Buy credits",
+  "creditShopBody": "AI templates use credits.",
+  "creditPackLabel": "{count} credits",
+  "creditBuyButton": "Buy credits",
+  "creditBuyPendingToast": "Paid. Credits arrive shortly",
+  "creditBuyDoneToast": "Credits added",
+  "creditBuyFailedToast": "Couldn't pay. Try again"
 }

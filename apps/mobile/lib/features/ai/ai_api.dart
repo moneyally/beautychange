@@ -93,6 +93,9 @@ abstract interface class AiApi {
   /// 기기 토큰이 없으면 만든다.
   Future<void> ensureDevice({int? birthYear});
   Future<int> credits();
+
+  /// 서버가 정한 내 사용자 id (GET /v1/me). 결제 사용자와 묶을 때 쓴다 (ADR 0025).
+  Future<String> userId();
   Future<AiJob> create(AiJobRequest req);
   Future<AiJob> job(String id);
   Future<Uint8List> result(String id, int n);
@@ -167,6 +170,14 @@ class HttpAiApi implements AiApi {
   Future<int> credits() async {
     final j = jsonDecode(utf8.decode(await _send('GET', '/v1/me'))) as Map<String, Object?>;
     return (j['credits']! as num).toInt();
+  }
+
+  @override
+  Future<String> userId() async {
+    final j = jsonDecode(utf8.decode(await _send('GET', '/v1/me'))) as Map<String, Object?>;
+    final id = j['user_id'];
+    if (id is! String || id.isEmpty) throw const AiApiException('internal');
+    return id;
   }
 
   @override

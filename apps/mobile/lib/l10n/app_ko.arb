@@ -3524,5 +3524,38 @@
   "captureWithoutProButton": "필터 빼고 저장",
   "@captureWithoutProButton": {
     "description": "카메라 저장 시트: PRO 필터를 뺀 원본으로 저장"
+  },
+  "creditShopTitle": "크레딧 사기",
+  "@creditShopTitle": {
+    "description": "크레딧 사는 시트 제목 (ADR 0025)"
+  },
+  "creditShopBody": "AI 템플릿을 만들 때 크레딧을 써요.",
+  "@creditShopBody": {
+    "description": "크레딧 사는 시트 설명"
+  },
+  "creditPackLabel": "크레딧 {count}개",
+  "@creditPackLabel": {
+    "description": "크레딧 묶음 이름 (가격은 스토어 문자열을 옆에)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBuyButton": "크레딧 사기",
+  "@creditBuyButton": {
+    "description": "크레딧이 모자랄 때 / AI 탭 크레딧 알약: 크레딧 사는 시트 열기"
+  },
+  "creditBuyPendingToast": "결제했어요. 곧 크레딧이 들어와요",
+  "@creditBuyPendingToast": {
+    "description": "크레딧 결제 끝 — 서버가 넣을 때까지 몇 초 걸림"
+  },
+  "creditBuyDoneToast": "크레딧이 들어왔어요",
+  "@creditBuyDoneToast": {
+    "description": "크레딧이 잔액에 들어옴"
+  },
+  "creditBuyFailedToast": "결제하지 못했어요. 다시 해 주세요",
+  "@creditBuyFailedToast": {
+    "description": "크레딧 결제 실패 (스토어 오류·서버 연결 안 됨)"
   }
 }

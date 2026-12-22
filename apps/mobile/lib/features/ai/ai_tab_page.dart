@@ -12,6 +12,7 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
+import 'package:beautychange/features/ai/credit_shop.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -248,18 +249,21 @@ class _TopBar extends ConsumerWidget {
           ),
           if (credits case AsyncData(:final value))
             Flexible(
-              child: Container(
-                key: const ValueKey('ai.tab.credits'),
-                padding: const EdgeInsets.symmetric(horizontal: BcSpace.md, vertical: BcSpace.xs),
-                decoration: BoxDecoration(
-                  color: p.accentSoft,
-                  borderRadius: BorderRadius.circular(BcRadius.pill),
-                ),
-                child: Text(
-                  l.aiCreditBadge(value),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(color: p.onAccentSoft),
+              child: _CreditChip(
+                value: value,
+                child: Container(
+                  key: const ValueKey('ai.tab.credits'),
+                  padding: const EdgeInsets.symmetric(horizontal: BcSpace.md, vertical: BcSpace.xs),
+                  decoration: BoxDecoration(
+                    color: p.accentSoft,
+                    borderRadius: BorderRadius.circular(BcRadius.pill),
+                  ),
+                  child: Text(
+                    l.aiCreditBadge(value),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(color: p.onAccentSoft),
+                  ),
                 ),
               ),
             ),
@@ -411,6 +415,33 @@ class _PromptBar extends StatelessWidget {
                   : Icon(Icons.arrow_upward, color: canSend ? p.accentText : null),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 크레딧 알약. 살 수 있는 크레딧이 있으면 누르면 크레딧 사는 시트 (없으면 보여 주기만 — 빈 버튼 금지).
+class _CreditChip extends ConsumerWidget {
+  const new({required this.value, required this.child});
+
+  final int value;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final canBuy = ref.watch(creditOffersProvider).value?.isNotEmpty ?? false;
+    if (!canBuy) return child;
+    return Semantics(
+      button: true,
+      label: AppLocalizations.of(context).creditBuyButton,
+      child: InkWell(
+        key: const ValueKey('ai.tab.buyCredits'),
+        borderRadius: BorderRadius.circular(BcRadius.pill),
+        onTap: () => unawaited(showCreditShop(context, ref)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BcSize.touchTarget),
+          child: Center(widthFactor: 1, child: child),
         ),
       ),
     );

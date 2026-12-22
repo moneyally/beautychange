@@ -174,6 +174,14 @@ void main() {
     expect(m.group(1)!.split(', '), aiReportReasons);
   });
 
+  test('내 사용자 id 는 /v1/me 의 user_id (결제 사용자 묶기, ADR 0025), 비었으면 오류', () async {
+    tokens.token = 't';
+    server.reply = {'user_id': '019b0000-0000-7000-8000-000000000001', 'credits': 3};
+    expect(await api.userId(), '019b0000-0000-7000-8000-000000000001');
+    server.reply = {'user_id': '', 'credits': 3};
+    await expectLater(api.userId(), throwsA(isA<AiApiException>()));
+  });
+
   test('서버 오류 코드를 그대로 돌려준다', () async {
     tokens.token = 't';
     server

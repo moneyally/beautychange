@@ -215,6 +215,40 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /webhooks/revenuecat:
+    post:
+      operationId: revenueCatWebhook
+      summary: RevenueCat 웹훅 (ADR 0025) — 크레딧 구매·환불, PRO 상태
+      description: |
+        Authorization 헤더 = BC_REVENUECAT_AUTH. BC_REVENUECAT_HMAC 가 있으면 X-RevenueCat-Webhook-Signature
+        (t=<초>,v1=<hex HMAC-SHA256("<t>.<본문>")>) 도 맞아야 한다. 같은 event.id 는 한 번만 처리한다.
+        설정이 없으면 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event]
+              properties:
+                api_version: { type: string }
+                event: { type: object, required: [id, type], additionalProperties: true }
+      responses:
+        "200":
+          description: 받음
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, outcome]
+                properties:
+                  ok: { type: boolean }
+                  outcome:
+                    type: string
+                    enum: [granted, revoked, entitlement, duplicate, ignored, no_user, unknown_product, test, sandbox]
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     device: { type: http, scheme: bearer, description: POST /devices 가 준 토큰 }

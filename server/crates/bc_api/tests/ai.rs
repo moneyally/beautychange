@@ -81,6 +81,7 @@ async fn env(free_credits: i64) -> Env {
         ai: Some(svc.clone()),
         free_credits,
         admin_token_hash: None,
+        revenuecat: None,
     });
     Env {
         app,
@@ -706,6 +707,7 @@ async fn ai_키가_없는_서버는_ai_경로를_끈다() {
         ai: None,
         free_credits: 0,
         admin_token_hash: None,
+        revenuecat: None,
     });
     let (ct, body) = multipart(&[("template", "studio_profile")], &[PNG]);
     let (s, _) = call(

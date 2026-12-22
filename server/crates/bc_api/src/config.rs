@@ -19,6 +19,12 @@ pub struct Config {
     pub retention_hours: i32,
     /// 운영자 경로(/v1/admin/…) 토큰. 없으면 그 경로를 닫는다.
     pub admin_token: Option<String>,
+    /// RevenueCat 웹훅 Authorization 헤더 값 (대시보드에 적은 것과 같게, 16자 이상). 없으면 웹훅을 닫는다.
+    pub revenuecat_auth: Option<String>,
+    /// RevenueCat HMAC 서명 비밀 (선택). 있으면 서명도 확인한다.
+    pub revenuecat_hmac: Option<String>,
+    /// 샌드박스(시험 구매)도 반영 (시험 서버만 1).
+    pub revenuecat_sandbox: bool,
 }
 
 impl Config {
@@ -54,6 +60,10 @@ impl Config {
                 .unwrap_or(24)
                 .clamp(1, 24 * 30),
             admin_token: env("BC_ADMIN_TOKEN").filter(|t| t.trim().len() >= 32),
+            revenuecat_auth: env("BC_REVENUECAT_AUTH").filter(|t| t.trim().len() >= 16),
+            revenuecat_hmac: env("BC_REVENUECAT_HMAC"),
+            revenuecat_sandbox: env("BC_REVENUECAT_SANDBOX")
+                .is_some_and(|v| v == "1" || v == "true"),
         })
     }
 }

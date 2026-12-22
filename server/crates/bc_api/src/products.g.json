@@ -1,0 +1,83 @@
+{
+  "generated_from": "ssot/entitlements.yaml",
+  "note": "직접 수정 금지. 원본을 고친 뒤 `dart run tool/bin/bc_tool.dart gen`",
+  "products": [
+    {
+      "id": "pro_weekly",
+      "type": "subscription",
+      "credits": 0,
+      "entitlement": "pro",
+      "grants": null,
+      "store_ids": [
+        "com.beautychange.app.pro.weekly",
+        "pro:weekly"
+      ]
+    },
+    {
+      "id": "pro_monthly",
+      "type": "subscription",
+      "credits": 0,
+      "entitlement": "pro",
+      "grants": null,
+      "store_ids": [
+        "com.beautychange.app.pro.monthly",
+        "pro:monthly"
+      ]
+    },
+    {
+      "id": "pro_yearly",
+      "type": "subscription",
+      "credits": 0,
+      "entitlement": "pro",
+      "grants": null,
+      "store_ids": [
+        "com.beautychange.app.pro.yearly",
+        "pro:yearly"
+      ]
+    },
+    {
+      "id": "pro_lifetime",
+      "type": "non_consumable",
+      "credits": 0,
+      "entitlement": "pro",
+      "grants": null,
+      "store_ids": [
+        "com.beautychange.app.pro.lifetime",
+        "pro_lifetime"
+      ]
+    },
+    {
+      "id": "credits_10",
+      "type": "consumable",
+      "credits": 10,
+      "entitlement": null,
+      "grants": null,
+      "store_ids": [
+        "com.beautychange.app.credits.10",
+        "credits_10"
+      ]
+    },
+    {
+      "id": "credits_50",
+      "type": "consumable",
+      "credits": 50,
+      "entitlement": null,
+      "grants": null,
+      "store_ids": [
+        "com.beautychange.app.credits.50",
+        "credits_50"
+      ]
+    },
+    {
+      "id": "ai_profile_pack",
+      "type": "consumable",
+      "credits": 0,
+      "entitlement": null,
+      "grants": "ai_profile_pack",
+      "store_ids": [
+        "com.beautychange.app.aiprofile.pack",
+        "ai_profile_pack"
+      ]
+    }
+  ]
+}

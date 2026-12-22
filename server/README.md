@@ -30,5 +30,8 @@ compose: `.env` 에 `BC_DB_PASSWORD=…` 를 넣고 `docker compose up --build`.
 | `BC_AI_RETENTION_HOURS` | 서버 보관 시간, 기본 24. **바꾸면 개인정보 처리방침 제4조도 같이 고친다** |
 | `BC_FREE_CREDITS` | 새 기기 무료 크레딧, 기본 0 |
 | `BC_AI_WORKERS` | 동시에 처리할 작업 수, 기본 2 |
+| `BC_REVENUECAT_AUTH` | RevenueCat 웹훅 Authorization 값 (대시보드와 같게, 16자 이상). 없으면 웹훅 경로를 닫음 (ADR 0025) |
+| `BC_REVENUECAT_HMAC` | RevenueCat HMAC 서명 비밀 (선택, 있으면 서명 필수) |
+| `BC_REVENUECAT_SANDBOX` | `1` 이면 시험 구매(샌드박스)도 크레딧·PRO 로 반영 — 시험 서버만 |
 
 시험은 가짜 GPT 로만 돈다 (진짜 키로 부르지 않음).

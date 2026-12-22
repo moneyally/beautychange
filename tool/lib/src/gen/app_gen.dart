@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:bc_tool/src/gen/output.dart';
 import 'package:bc_tool/src/ssot.dart';
 import 'package:bc_tool/src/yaml_util.dart';
@@ -29,6 +31,12 @@ List<GenFile> appFiles(Ssot s) => [
   GenFile(
     '$appLib/core/billing/products.g.dart',
     productsDart(s.entitlements),
+    sources: ['ssot/entitlements.yaml'],
+  ),
+  // 서버도 같은 상품표를 본다 — RevenueCat 웹훅의 product_id → 크레딧·이용 권한 (ADR 0025).
+  GenFile(
+    'server/crates/bc_api/src/products.g.json',
+    serverProductsJson(s.entitlements),
     sources: ['ssot/entitlements.yaml'],
   ),
   GenFile('$appLib/core/config/app_links.g.dart', appLinksDart(s.app), sources: ['ssot/app.yaml']),
@@ -498,4 +506,32 @@ String appLinksDart(AppSpec app) {
   }
   b.writeln('}');
   return b.toString();
+}
+
+/// 서버용 상품표. 스토어 상품 id 는 RevenueCat 이 웹훅 product_id 로 보내는 모양 그대로:
+/// App Store = 상품 id, Play 소모품·평생 = 상품 id, Play 구독 = '상품:기본 요금제' (RevenueCat 문서).
+String serverProductsJson(EntitlementsSpec e) {
+  final out = {
+    'generated_from': 'ssot/entitlements.yaml',
+    'note': generatedNote,
+    'products': [
+      for (final p in e.products)
+        {
+          'id': p.id,
+          'type': p.type,
+          'credits': (p.m['credits'] as int?) ?? 0,
+          'entitlement': p.m['entitlement'],
+          'grants': p.m['grants'],
+          'store_ids': [
+            p.m['app_store'],
+            // Play 구독은 상품 하나에 요금제가 여럿이라 '상품:요금제'만 (상품 id 만으론 어느 것인지 모름).
+            if ((p.m['play']! as Map)['base_plan'] case final String plan)
+              '${(p.m['play']! as Map)['product']}:$plan'
+            else
+              (p.m['play']! as Map)['product'],
+          ],
+        },
+    ],
+  };
+  return '${const JsonEncoder.withIndent('  ').convert(out)}\n';
 }

@@ -2,7 +2,8 @@
 //!
 //! 한 프로그램 안에 모듈로 나눈다. 모듈끼리는 이 크레이트가 내보내는 함수·트레잇으로만 부르고,
 //! 남의 표를 직접 조회하지 않는다 (나중에 모듈을 서버로 떼어 낼 수 있게).
-//! 지금: 상태 확인, 작업 줄, 기기 토큰, 크레딧 원장, AI 템플릿(ADR 0014), AI 결과 신고(ADR 0022). 계정·결제 연동은 S6.
+//! 지금: 상태 확인, 작업 줄, 기기 토큰, 크레딧 원장, AI 템플릿(ADR 0014), AI 결과 신고(ADR 0022),
+//! RevenueCat 웹훅(크레딧 구매·환불·PRO 상태, ADR 0025). 계정(Apple·Google 로그인)은 S6.
 
 pub mod ai;
 pub mod auth;
@@ -12,6 +13,7 @@ pub mod db;
 pub mod error;
 pub mod health;
 pub mod jobs;
+pub mod revenuecat;
 
 use axum::{
     Router,
@@ -32,6 +34,8 @@ pub struct AppState {
     pub free_credits: i64,
     /// 운영자 토큰의 sha256 (BC_ADMIN_TOKEN). 없으면 /v1/admin 경로는 404.
     pub admin_token_hash: Option<Vec<u8>>,
+    /// RevenueCat 웹훅 (BC_REVENUECAT_AUTH). 없으면 /v1/webhooks/revenuecat 은 404.
+    pub revenuecat: Option<Arc<revenuecat::Settings>>,
 }
 
 /// 모든 경로. 버전은 경로에 (`/v1/…`, ADR 0010).
@@ -58,5 +62,6 @@ pub fn router(state: AppState) -> Router {
             "/v1/admin/ai/reports/{id}",
             post(ai::http::admin_report_status),
         )
+        .route("/v1/webhooks/revenuecat", post(revenuecat::webhook))
         .with_state(state)
 }

@@ -285,6 +285,27 @@ void main() {
     });
   });
 
+  group('서버 상품표 (ADR 0025)', () {
+    test('스토어 상품 id 마다 한 상품, Play 구독은 상품:요금제만, 크레딧 수는 SSOT 그대로', () {
+      final s = Ssot.load(Repo.find());
+      final json = jsonDecode(serverProductsJson(s.entitlements)) as Map<String, Object?>;
+      final products = (json['products']! as List).cast<Map<String, Object?>>();
+      final byStoreId = <String, String>{};
+      for (final p in products) {
+        for (final id in (p['store_ids']! as List).cast<String>()) {
+          expect(byStoreId.containsKey(id), isFalse, reason: '$id 가 두 상품에 겹침');
+          byStoreId[id] = p['id']! as String;
+        }
+      }
+      expect(byStoreId['credits_10'], 'credits_10');
+      expect(byStoreId['com.beautychange.app.credits.50'], 'credits_50');
+      expect(byStoreId['pro:yearly'], 'pro_yearly');
+      expect(byStoreId.containsKey('pro'), isFalse);
+      final c50 = products.firstWhere((p) => p['id'] == 'credits_50');
+      expect(c50['credits'], 50);
+    });
+  });
+
   group('정책 페이지', () {
     final s = Ssot.load(Repo.find());
     final files = {for (final f in legalFiles(s)) f.path: f.content};

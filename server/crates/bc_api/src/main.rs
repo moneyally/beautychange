@@ -76,6 +76,13 @@ async fn main() -> anyhow::Result<()> {
             .admin_token
             .as_deref()
             .map(bc_api::ai::reports::admin_hash),
+        revenuecat: cfg.revenuecat_auth.as_deref().map(|auth| {
+            Arc::new(bc_api::revenuecat::Settings::new(
+                auth,
+                cfg.revenuecat_hmac.as_deref(),
+                cfg.revenuecat_sandbox,
+            ))
+        }),
     };
     let listener = tokio::net::TcpListener::bind(cfg.listen).await?;
     tracing::info!(listen = %cfg.listen, "bc_api 시작");

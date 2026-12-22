@@ -54,6 +54,7 @@ async fn env(admin: bool) -> Env {
         ai: Some(svc.clone()),
         free_credits: 10,
         admin_token_hash: admin.then(|| admin_hash(ADMIN)),
+        revenuecat: None,
     });
     Env { app, svc, db }
 }

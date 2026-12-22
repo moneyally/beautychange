@@ -24,6 +24,9 @@ enum PermissionState {
 
 abstract interface class PermissionGateway {
   Future<PermissionState> status(PermissionKind kind);
+
+  /// 시스템 창을 띄운다. [PermissionState.permanentlyDenied] 는 시스템이 창 없이 거절했을 때만이고,
+  /// 사용자가 창에서 방금 거부했으면 [PermissionState.denied] 다 (engine_api.dart 약속). 영구 거부로 보여도 불러도 된다.
   Future<PermissionState> request(PermissionKind kind);
   Future<bool> openAppSettings();
 }

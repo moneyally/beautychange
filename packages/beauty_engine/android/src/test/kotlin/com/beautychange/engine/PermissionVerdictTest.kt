@@ -5,10 +5,15 @@ import com.beautychange.engine.PermissionVerdict.Result.PERMANENTLY_DENIED
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 알려진 버그 5: 안드로이드 '영구 거부' 오판. 시나리오 이름은 사용자가 실제로 한 일. */
+/** 알려진 버그 5: 안드로이드 '영구 거부' 오판. 시나리오 이름은 사용자가 실제로 한 일 (AOSP 동작 근거는 PermissionVerdict 주석). */
 class PermissionVerdictTest {
-    private fun after(before: Boolean, after: Boolean, denied: Boolean) =
-        PermissionVerdict.afterRequest(rationaleBefore = before, rationaleAfter = after, deniedBefore = denied)
+    private fun after(before: Boolean, after: Boolean, denied: Boolean, prompted: Boolean = true) =
+        PermissionVerdict.afterRequest(
+            rationaleBefore = before,
+            rationaleAfter = after,
+            deniedBefore = denied,
+            prompted = prompted,
+        )
 
     @Test fun 처음_뜬_창을_그냥_닫으면_거부로_치지_않고_다음에_또_묻는다() {
         val r = after(before = false, after = false, denied = false)
@@ -24,18 +29,31 @@ class PermissionVerdictTest {
         assertEquals(DENIED, PermissionVerdict.status(rationale = true, deniedBefore = true))
     }
 
-    @Test fun 두_번째_거부는_영구_거부다() {
+    @Test fun 두_번째_거부는_방금_거부로_돌려주고_다음_상태부터_영구_거부() {
         val r = after(before = true, after = false, denied = true)
-        assertEquals(PERMANENTLY_DENIED, r.result)
+        assertEquals(DENIED, r.result)
+        assertEquals(true, r.deniedBefore)
         assertEquals(PERMANENTLY_DENIED, PermissionVerdict.status(rationale = false, deniedBefore = r.deniedBefore))
     }
 
-    @Test fun 거부_기록이_있는데_창_없이_바로_거절되면_영구_거부다() {
-        assertEquals(PERMANENTLY_DENIED, after(before = false, after = false, denied = true).result)
+    @Test fun 창_없이_바로_거절되면_영구_거부() {
+        assertEquals(PERMANENTLY_DENIED, after(before = false, after = false, denied = true, prompted = false).result)
+    }
+
+    @Test fun 새_폰에_복원된_다시_묻지_않음은_기록이_없어도_영구_거부() {
+        // 시스템은 USER_FIXED 를 복원하고 우리 기록(백업 안 되는 폴더)은 없다 → 창이 안 뜬 것으로만 안다.
+        val r = after(before = false, after = false, denied = false, prompted = false)
+        assertEquals(PERMANENTLY_DENIED, r.result)
+        assertEquals(true, r.deniedBefore)
+    }
+
+    @Test fun 설정에서_매번_묻기로_바꾼_뒤_뜬_창을_닫으면_기록은_그대로() {
+        val r = after(before = false, after = false, denied = true, prompted = true)
+        assertEquals(DENIED, r.result)
+        assertEquals(true, r.deniedBefore)
     }
 
     @Test fun 거부한_적_없는_새_설치는_설명이_없어도_묻는다() {
-        // 백업에서 되살아난 예전 '물어봤음' 기록이 없으므로 새 폰에서 시스템 창이 뜬다.
         assertEquals(DENIED, PermissionVerdict.status(rationale = false, deniedBefore = false))
     }
 

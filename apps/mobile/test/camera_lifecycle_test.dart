@@ -126,12 +126,13 @@ void main() {
     expect(_status(app), CameraStatus.needsPermission);
     expect(app.camera.opens, 0);
 
+    final asked = app.permissions.requested.length; // 영구 거부 확인용 (창 없음) 한 번
     app.permissions.states[PermissionKind.camera] = PermissionState.granted;
     await _bounce(tester);
     await tester.pumpAndSettle();
     expect(app.camera.opens, 1);
     expect(_status(app), CameraStatus.ready);
-    expect(app.permissions.requested, isEmpty, reason: '시스템 창을 다시 띄우지 않는다');
+    expect(app.permissions.requested, hasLength(asked), reason: '돌아와서는 묻지 않고 상태만 본다');
   });
 
   testWidgets('권한이 여전히 없으면 돌아와도 안내를 다시 띄우지 않는다', (tester) async {

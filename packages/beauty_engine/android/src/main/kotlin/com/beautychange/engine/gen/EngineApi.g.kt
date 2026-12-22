@@ -1415,6 +1415,11 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
 interface PermissionHostApi {
   /** iOS 알림 설정은 비동기로만 읽을 수 있어 status 도 async 다. */
   suspend fun status(kind: PermissionKindMsg): PermissionStateMsg
+  /**
+   * 시스템 창을 띄운다. 결과 약속: permanentlyDenied 는 **시스템이 창 없이 거절했을 때만** (앱이 설정 안내를 띄운다).
+   * 사용자가 창에서 방금 거부했으면 denied — 다음 [status] 가 영구 거부로 볼 수 있다.
+   * 이미 영구 거부로 보여도 불러도 된다 (막혔으면 창 없이 바로 돌아온다).
+   */
   suspend fun request(kind: PermissionKindMsg): PermissionStateMsg
   /** 앱 설정 화면을 연다. 열었으면 true. */
   fun openAppSettings(): Boolean

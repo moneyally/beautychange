@@ -36,7 +36,10 @@ final class PermissionHost: PermissionHostApi {
       // 앱이 활성 상태일 때만 창이 뜬다 (Apple 문서). 호출 쪽이 전면 화면에서 부른다.
       _ = await ATTrackingManager.requestTrackingAuthorization()
     }
-    return try await status(kind: kind)
+    // 약속(engine_api.dart request): 영구 거부는 '창 없이 거절'일 때만. 방금 창에서 거부했으면 denied
+    // (방금 거부한 사람에게 설정 안내를 또 띄우지 않게). 다음 status 는 permanentlyDenied 로 본다.
+    let after = try await status(kind: kind)
+    return after == .permanentlyDenied ? .denied : after
   }
 
   func openAppSettings() throws -> Bool {

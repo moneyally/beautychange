@@ -12,8 +12,12 @@ class FakePermissionGateway implements PermissionGateway {
 
   final Map<PermissionKind, PermissionState> states;
 
-  /// request 때 denied 를 granted 로 바꿀지.
+  /// request 때 denied 를 granted 로 바꿀지. false 면 사용자가 창에서 거부한 것 → 이번 결과는 denied,
+  /// 다음 status 부터 permanentlyDenied (OS 가 기억).
   bool grantOnRequest;
+
+  /// 영구 거부 상태에서 request 하면 창이 뜨는지 (설정에서 '매번 묻기'로 바꾼 경우). 기본 false = 창 없이 바로 거절.
+  bool promptsWhenBlocked = false;
   final List<PermissionKind> requested = [];
   int settingsOpened = 0;
 
@@ -29,10 +33,12 @@ class FakePermissionGateway implements PermissionGateway {
     requested.add(kind);
     await requestGate?.future;
     final s = await status(kind);
-    if (s != PermissionState.denied) return s;
-    return states[kind] = grantOnRequest
-        ? PermissionState.granted
-        : PermissionState.permanentlyDenied;
+    final blocked = s == PermissionState.permanentlyDenied && !promptsWhenBlocked;
+    if (blocked) return s; // 창 없이 바로 거절
+    if (s != PermissionState.denied && s != PermissionState.permanentlyDenied) return s;
+    if (grantOnRequest) return states[kind] = PermissionState.granted;
+    states[kind] = PermissionState.permanentlyDenied;
+    return PermissionState.denied; // 방금 창에서 거부
   }
 
   @override

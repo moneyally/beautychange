@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
@@ -52,22 +53,27 @@ internal class PermissionHost(private val context: Context) :
 
     override suspend fun request(kind: PermissionKindMsg): PermissionStateMsg {
         val state = currentState(kind)
-        if (state != PermissionStateMsg.DENIED) return state
+        // 영구 거부로 보여도 한 번은 요청해 본다: 설정에서 '매번 묻기'로 바꿨거나 기록이 낡았으면 창이 뜬다.
+        // 정말 막혔으면 창 없이 바로 돌아와 PERMANENTLY_DENIED (PermissionVerdict.afterRequest).
+        if (state != PermissionStateMsg.DENIED && state != PermissionStateMsg.PERMANENTLY_DENIED) return state
         val activity = binding?.activity
             ?: throw FlutterError("no_activity", "권한 요청에는 화면이 필요합니다", null)
         val names = PermissionTable.forSdk(key(kind), Build.VERSION.SDK_INT)
         if (pending != null) throw FlutterError("busy", "이미 권한을 요청하는 중입니다", null)
         val rationaleBefore = rationale(activity, names)
+        val started = SystemClock.elapsedRealtime()
         suspendCancellableCoroutine { cont ->
             pending = cont
             cont.invokeOnCancellation { pending = null }
             ActivityCompat.requestPermissions(activity, names.toTypedArray(), REQUEST_CODE)
         }
+        val prompted = SystemClock.elapsedRealtime() - started >= PermissionVerdict.PROMPT_MIN_MS
         grantedState(kind, names)?.let { return it }
         val verdict = PermissionVerdict.afterRequest(
             rationaleBefore = rationaleBefore,
             rationaleAfter = rationale(binding?.activity ?: activity, names),
             deniedBefore = denied.has(key(kind)),
+            prompted = prompted,
         )
         denied.set(key(kind), verdict.deniedBefore)
         return verdict.result.toMsg()

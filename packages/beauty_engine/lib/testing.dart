@@ -17,6 +17,9 @@ class FakePermissionGateway implements PermissionGateway {
   final List<PermissionKind> requested = [];
   int settingsOpened = 0;
 
+  /// 넣으면 request 가 이것이 끝날 때까지 기다린다 (시스템 권한 창이 떠 있는 동안 흉내).
+  Completer<void>? requestGate;
+
   @override
   Future<PermissionState> status(PermissionKind kind) async =>
       states[kind] ?? PermissionState.denied;
@@ -24,6 +27,7 @@ class FakePermissionGateway implements PermissionGateway {
   @override
   Future<PermissionState> request(PermissionKind kind) async {
     requested.add(kind);
+    await requestGate?.future;
     final s = await status(kind);
     if (s != PermissionState.denied) return s;
     return states[kind] = grantOnRequest
@@ -53,6 +57,12 @@ class FakeCameraEngine implements CameraEngine {
   int captures = 0;
   bool closed = false;
 
+  /// open 이 불린 횟수.
+  int opens = 0;
+
+  /// 넣으면 open 이 이것이 끝날 때까지 기다린다 (카메라 여는 데 시간이 걸리는 기기 흉내).
+  Completer<void>? openGate;
+
   /// 가짜 렌즈의 최대 배율.
   double maxZoom = 5;
   double zoom = 1;
@@ -63,6 +73,8 @@ class FakeCameraEngine implements CameraEngine {
 
   @override
   Future<CameraSession> open(CameraConfig config) async {
+    opens++;
+    await openGate?.future;
     if (failWith != null) throw EngineException(failWith!);
     this.config = config;
     lens = config.lens;

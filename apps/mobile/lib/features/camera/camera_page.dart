@@ -120,14 +120,38 @@ class _CameraPageState extends ConsumerState<CameraPage>
         _cancelCountdown();
         unawaited(_camera.pause());
       case AppLifecycleState.resumed:
-        if (ref.read(cameraControllerProvider).status == CameraStatus.idle) unawaited(_start());
+        unawaited(_resume());
         unawaited(_refreshRecent());
       case AppLifecycleState.detached:
         break;
     }
   }
 
-  Future<void> _start() async {
+  /// 켜는 중이면 그 작업. 시스템 권한 창이 뜨면 앱이 잠깐 '뒤로' 갔다 돌아오는데, 그때 또 켜지 않게
+  /// (권한 안내가 두 번 뜨거나 카메라를 두 번 여는 일, 알려진 버그 6).
+  Future<void>? _starting;
+
+  /// 편집 화면을 위에 띄워 둔 동안 true — 그 사이 앱을 껐다 켜도 뒤에 숨은 카메라를 켜지 않는다.
+  bool _away = false;
+
+  Future<void> _start() => _starting ??= _startOnce().whenComplete(() => _starting = null);
+
+  /// 앱으로 돌아왔을 때. 켜던 중이면 끝나길 기다렸다가, 그 사이 닫혔으면 다시 켠다.
+  /// 권한이 없던 화면이면 묻지 않고 상태만 다시 본다 (설정에서 켜고 돌아온 경우).
+  Future<void> _resume() async {
+    await _starting;
+    if (!mounted || _away) return;
+    final status = ref.read(cameraControllerProvider).status;
+    if (status == CameraStatus.needsPermission) {
+      final now = await ref.read(permissionGatewayProvider).status(PermissionKind.camera);
+      if (!mounted || _away || !now.usable) return;
+    } else if (status != CameraStatus.idle) {
+      return;
+    }
+    await _start();
+  }
+
+  Future<void> _startOnce() async {
     if (!mounted) return;
     final state = await ensurePermission(context, ref, PermissionKind.camera);
     if (!mounted) return;
@@ -170,18 +194,24 @@ class _CameraPageState extends ConsumerState<CameraPage>
   }) async {
     ref.read(analyticsProvider).firstEditStart(source: source);
     _cancelCountdown();
-    await _camera.pause();
-    if (!mounted) return;
-    // 찍은 사진은 돌려 둔 방향 그대로 편집기에 넘긴다 (편집 기록의 회전 한 줄, 되돌리기 가능).
-    // 필터 입히기 전 사진이 있으면 그걸 열고 필터는 한 줄로 → 편집기에서 바꾸거나 뺄 수 있다.
-    await context.push(
-      Routes.editorWith(
-        source: path,
-        rotateTurns: turns,
-        filterId: filterId,
-        filterAmount: filterAmount,
-      ),
-    );
+    _away = true;
+    try {
+      await _starting;
+      await _camera.pause();
+      if (!mounted) return;
+      // 찍은 사진은 돌려 둔 방향 그대로 편집기에 넘긴다 (편집 기록의 회전 한 줄, 되돌리기 가능).
+      // 필터 입히기 전 사진이 있으면 그걸 열고 필터는 한 줄로 → 편집기에서 바꾸거나 뺄 수 있다.
+      await context.push(
+        Routes.editorWith(
+          source: path,
+          rotateTurns: turns,
+          filterId: filterId,
+          filterAmount: filterAmount,
+        ),
+      );
+    } finally {
+      _away = false;
+    }
     if (!mounted) return;
     if (ref.read(cameraControllerProvider).status == CameraStatus.idle) await _start();
   }

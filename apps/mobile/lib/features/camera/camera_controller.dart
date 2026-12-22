@@ -119,11 +119,15 @@ class CameraController extends Notifier<CameraViewState> {
     favorites: favorites,
   );
 
+  /// 여는 중에 [pause] 가 불렸으면 true — 다 열리자마자 다시 닫는다 (앱이 뒤로 간 사이 카메라를 쥐고 있지 않게).
+  var _pauseWhenOpen = false;
+
   /// 권한 확인은 화면이 먼저 한다. 여기서는 권한이 있다고 보고 연다.
   Future<void> open({String? initialFilterId}) async {
     if (initialFilterId != null) {
       state = state.copyWith(index: state.order.indexOf(initialFilterId));
     }
+    _pauseWhenOpen = false;
     state = state.copyWith(status: CameraStatus.opening, error: () => null);
     final settings = ref.read(appSettingsProvider);
     try {
@@ -135,6 +139,12 @@ class CameraController extends Notifier<CameraViewState> {
           silent: !settings.highQualityCapture,
         ),
       );
+      if (_pauseWhenOpen) {
+        _pauseWhenOpen = false;
+        await _engine.close().catchError((Object _) {});
+        state = state.copyWith(status: CameraStatus.idle);
+        return;
+      }
       _events ??= _engine.events.listen(_onEvent, onError: (_) {});
       // 세션을 새로 열면 렌즈가 1배로 돌아온다.
       state = state.copyWith(status: CameraStatus.ready, session: session, zoom: 1);
@@ -151,6 +161,10 @@ class CameraController extends Notifier<CameraViewState> {
   void markNeedsPermission() => state = state.copyWith(status: CameraStatus.needsPermission);
 
   Future<void> pause() async {
+    if (state.status == CameraStatus.opening) {
+      _pauseWhenOpen = true;
+      return;
+    }
     if (state.status != CameraStatus.ready) return;
     await _engine.close().catchError((Object _) {});
     state = state.copyWith(status: CameraStatus.idle);

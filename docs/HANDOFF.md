@@ -11,7 +11,9 @@
   작업 카드 … 버튼 · 카메라 확인 화면 [다시 찍기][편집][저장](PRO 필터는 원본 남겨 저장 때 고르기, ADR 0019 보탬). 버튼·움직임 원본 = `docs/design/SCREENS_SPEC.md`.
 - **카메라·편집 그리기**: 네이티브 엔진은 아직 없음(`Unsupported*Host`). Flutter 실시간 렌더러(ADR 0016)·실시간 카메라(ADR 0023)·얼굴형(ML Kit, ADR 0018)이 대신 그린다.
   **실기기 미확인**: 셰이더가 카메라 화면에 걸리는지·GLES 방향·iOS 전면 거울·ML Kit 좌표·속도, iOS ML Kit 설정(`-ObjC -all_load`, 리소스 번들).
-- **서버**: AI 템플릿(ADR 0014, OpenAI·크레딧·작업 줄·암호화 보관), 신고, 지우기 마스크, **RevenueCat 웹훅 → 크레딧 원장·PRO 상태(ADR 0025)**.
+- **서버**: AI 템플릿(ADR 0014, OpenAI·크레딧·작업 줄·암호화 보관), 신고, 지우기 마스크, **RevenueCat 웹훅 → 크레딧 원장·PRO 상태(ADR 0025)**,
+  **계정(ADR 0026)**: Google(ID 토큰 검사)·Apple(서버가 1회용 코드 교환, refresh token 봉인) 로그인 · 로그아웃 · 계정 삭제(크레딧 0·기기 전부 끊기·AI 사진 바로 지움·Apple 연결 끊기 outbox 재시도).
+  앱: 나 탭 맨 위 계정 줄 → 로그인 시트(iOS Apple+Google, Android Google) → 계정 화면(로그아웃·계정 삭제). 실제 로그인 창·iOS 서명은 기기에서 미확인.
   앱은 `--dart-define=BC_API_URL=…` 이 있을 때만 AI 가 보인다. 실제 OpenAI 호출·실제 스토어 구매·실제 기기 공유는 미확인.
 - 브랜치: `claude/determined-gauss-1hiyed`. 설계서(Claude Doc)·SCREENS_SPEC·TABS_SPEC 를 2026-12-22 코드와 한 번 대조함(아래 기록).
 
@@ -22,8 +24,10 @@
 2. **S2 남은 것**: 6번(카메라, Dart) → 5번(안드로이드 권한, Kotlin — 여기선 빌드 못 함, 코드·Dart 시험까지) → 피부 검사 강화 → 11번 나머지는 S4 엔진에서.
 3. 그림: AI 템플릿 표지 — 목록 템플릿 40개 중 6개만 있음(34장 없음). 홈·처음·결제 위쪽 사진(`docs/assets/IMAGE_PROMPTS.md`).
    받으면 `apps/mobile/assets/ai_covers/<id>.webp`(768×1152, 200KB 안) + `ssot/ai_templates.yaml cover:` 한 줄.
-4. AI 탭 '글자 바꾸기'(조사 먼저) · 틀(콜라주) · 서버 템플릿 목록·인기 수·계정(로그인 방식은 오너 결정).
-5. **S3 엔진 시험**: 실제 기기 필요 (오너 폰 또는 로컬 PC).
+4. **기기 DB(Drift)로 옮기기**: 프로젝트(JSON 파일)·AI 보관함·즐겨찾기·최근·설정(SharedPreferences) — 설계서 14.1. 같이: 기기 토큰을 Keychain/Keystore 로.
+5. 서버 템플릿 목록·인기 수(`content_packs`)·원격 설정(`remote_config`) 연결 — 지금 표만 있고 아무도 안 읽음. `events` 표도 미사용.
+6. AI 탭 '글자 바꾸기'(조사 먼저) · 틀(콜라주).
+7. **S3 엔진 시험**: 실제 기기 필요 (오너 폰 또는 로컬 PC).
 
 ## S1 끝 조건 확인 (2026-12-20)
 
@@ -37,6 +41,10 @@
 - [ ] **미확인**: Docker 이미지 빌드·compose 기동 — 이 환경에서 Docker Hub 가 `rust:1.97-bookworm` 받기를 429(요청 너무 많음)로 거절. 다음 세션이나 서버에서 `docker compose up --build` 로 확인할 것
 
 ## 오너가 정할 것
+
+- **로그인 켜기 (ADR 0026)**: ① Google Cloud 콘솔에 OAuth 클라이언트 3개(웹·iOS 번들 `com.beautychange.app`·Android 패키지+서명 SHA-1) →
+  웹·iOS ID 를 `ssot/app.yaml login` 에(공개값), 서버 `BC_GOOGLE_CLIENT_IDS` 에 웹·iOS ID. ② Apple 개발자 계정: App ID 에 Sign in with Apple 켜기,
+  키(.p8) 만들기 → 서버 `BC_APPLE_CLIENT_ID`(번들 ID)·`BC_APPLE_TEAM_ID`·`BC_APPLE_KEY_ID`·`BC_APPLE_PRIVATE_KEY`. 비어 있으면 그 로그인은 숨거나 503.
 
 - **작업 카드 길게 누르기**: 지금은 메뉴(복제·이름·삭제)인데 CLAUDE.md 는 '길게 누름 = 원본 비교'로 정했다. 제안: … 버튼을 메뉴로 두고 길게 누르기는 원본(고치기 전) 미리보기로 바꾸기. 정해 주면 바꾼다.
 - **RevenueCat 웹훅 켜기**: 대시보드에 `https://<서버>/v1/webhooks/revenuecat` + Authorization 값(16자 이상 무작위), 같은 값을 서버 `BC_REVENUECAT_AUTH` 에. 원하면 HMAC 서명도 (`BC_REVENUECAT_HMAC`).
@@ -72,6 +80,16 @@
 
 ## 기록
 
+- 2026-12-22 계정 (ADR 0026): 서버 `POST /v1/auth/google`(ID 토큰 RS256·iss·aud 목록·exp)·`/v1/auth/apple`(인가 코드를 서버가 Apple 에 교환, client_secret ES256, 받은 ID 토큰 재검사, refresh token AES-GCM 봉인)·`/v1/auth/logout`·`DELETE /v1/me`.
+  익명 기기 → 계정: 처음이면 그 줄이 계정(크레딧 유지), 있던 계정이면 기기 옮기고 익명 크레딧·이용 권한 원장으로 넘김(한 번만), 동시 첫 로그인은 고유 제약 재시도로 한 계정.
+  삭제: 크레딧 0(원장)·식별값/출생연도 지움·기기 전부 끊기·대기 AI 작업 취소·사진 바로 정리·지운 계정엔 환불 안 함·Apple revoke 를 outbox 로(지수 간격, 30번 뒤 포기, 끝나면 봉인 토큰도 지움). `/v1/me` 에 account.provider.
+  앱: 나 탭 계정 줄 · 로그인 시트(Apple 패키지 규정 버튼, Google 공식 G 로고(Google 자료에서 잘라냄, docs/assets/GOOGLE_G_NOTICE.md)·규정 색 토큰·공식 문구 'Google 계정으로 로그인') · 계정 화면(로그아웃 확인 시트·계정 삭제) · 설정의 계정 삭제 줄은 뺌(한 곳으로).
+  로그인 뒤 RevenueCat 을 계정 id 로, 로그아웃·삭제 뒤 `logOut`(익명이면 안 부름). 켤 때 서버 상태에 맞춤(다른 기기에서 지웠으면 로그아웃 상태로).
+  `ssot/app.yaml login`(Google 클라이언트 ID, 공개값) → `LoginConfig` + iOS Info.plist(GIDClientID·돌아올 주소), 비면 Google 숨김·`check --release` 가 막음. iOS `Runner.entitlements`(Sign in with Apple).
+  계정 삭제 화면: '되돌릴 수 없어요' 경고 상자 · 지워지는 것/남는 것 목록(남은 크레딧 수) · [확인했어요] 체크해야 버튼 · 마지막 확인 시트. 나 탭 계정 줄은 로그인·로그아웃 때 겹쳐 바뀜(AnimatedSwitcher).
+  전수 점검이 잡은 진짜 넘침 2개(작은 폰·큰 글씨: 로그인 시트·삭제 화면) 고침. 계정 삭제 안내 문구에서 없는 '프리셋' 뺌, 약관·방침·삭제 안내의 메뉴 경로를 '내 정보 > 계정 > 계정 삭제'로.
+  시험: 서버 69(계정 12 = 가짜 Apple·Google 서버 + 진짜 서명 토큰), 앱 계정 13 + 서버 연결 3 + 전수 점검 화면 2(계정·삭제), tool +1. 뮤테이션: 서버 12 중 11(나머지 1 = 같은 막음이 두 겹이라 결과 같음), tool 3, 앱 14. 앱 전체 608 통과.
+  설계서(Claude Doc) 화면 표 S62 역할·진입 경로, 새 줄 S64 로그인 시트·S65 계정, 문구 표 계정 삭제 줄을 **제안**으로 넣음(오너가 문서에서 수락하면 반영).
 - 2026-12-22 크레딧 사기 (앱, ADR 0025): 템플릿 화면 크레딧 모자람 → [크레딧 사기], AI 탭 크레딧 알약도 누르면 같은 시트(살 수 있는 묶음이 있을 때만 — 스토어 없으면 숨김). 묶음은 적은 것부터·스토어 가격 그대로. 사기 직전 `GET /v1/me` 의 user_id 로 `Purchases.logIn`(못 묶으면 안 팖) → 결제 → 서버가 넣을 때까지 잔액을 3초마다 최대 20번 다시 보고 늘었을 때만 '크레딧이 들어왔어요'(앱이 크레딧을 만들지 않음). 결제 창 닫기는 조용히. 시험 8(뮤테이션 8 잡힘).
 - 2026-12-22 설계서·문서 ↔ 코드 대조 (에이전트가 설계서 Claude Doc·SCREENS_SPEC·TABS_SPEC·HANDOFF·ADR 0016~0024 를 코드와 맞댐): **진짜 버그 2개 고침** ① 보관함 실패 칸이 지우기·말로 고치기도 일반 템플릿 화면으로 열어 지우기는 마스크 없이 서버에 막힘 → 다시 만들 곳 규칙 하나(`aiRetryLocation`)로 보관함 칸·만드는 중 화면이 같이 씀 ② 템플릿 필터 '내 사진에 입히기'에서 사진 고르기를 취소해도 '최근'에 남음 → 사진까지 고른 뒤에만. 시험 +2(뮤테이션 2 잡힘). 문서: SCREENS_SPEC(토큰 ✅·홈 도구 칸·신고 깃발·나 결제·설정 AI 동의·남은 시스템 선택기 3곳)·TABS_SPEC(4칸·[사용] 시트·내 작품·예시 말 칩·설정)·HANDOFF 지금/다음 고침. 설계서(Claude Doc)도 진행 메모·탭·카메라·저장 반영.
 - 2026-12-22 크레딧 구매·환불 → 서버 원장 (ADR 0025): `POST /v1/webhooks/revenuecat` — Authorization(`BC_REVENUECAT_AUTH`)·선택 HMAC 서명(5분), 이벤트 id 로 한 번만(`revenuecat_events`, 처리와 같은 트랜잭션), 상품표는 SSOT → `products.g.json`(bc_tool), 크레딧은 거래 번호 키로 한 번만(× quantity), 환불(CUSTOMER_SUPPORT) 빼기·환불 취소 다시 넣기, PRO 상태 표(늦은 옛 이벤트는 안 덮음), 샌드박스는 시험 서버만, 모르는 사용자·상품은 200 + 표·로그. 근거: RevenueCat 웹훅 문서(2026-12-22). 시험: 서버 웹훅 13(뮤테이션 8 잡힘), 서버 전체 56, 생성기 +1. **오너 할 일**: RevenueCat 대시보드에 웹훅 주소·Authorization 값 넣기 + 서버 `.env` 같은 값. 남은 것: 앱 `Purchases.logIn(서버 사용자 id)`·크레딧 사는 화면, 실제 샌드박스 구매로 이벤트 모양 확인(미확인).

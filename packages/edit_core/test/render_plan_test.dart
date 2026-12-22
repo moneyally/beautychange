@@ -142,7 +142,7 @@ void main() {
       expect(plan.proToolIds, {'skin.wrinkle'});
     });
 
-    test('필터 색 버전이 바뀌면 해시도 바뀐다', () {
+    test('필터 색 버전이나 LUT 지문이 바뀌면 해시도 바뀐다', () {
       final s = stackOf([
         op('filter.lut', {'filter': 'portrait_cream'}),
       ]);
@@ -159,6 +159,18 @@ void main() {
       final plan = RenderPlan.build(s, sourceId: 'src');
       expect(RenderPlan.build(s, sourceId: 'src', filters: [v1]).hash, plan.hash);
       expect(RenderPlan.build(s, sourceId: 'src', filters: [v2]).hash, isNot(plan.hash));
+      // 같은 버전이라도 LUT 를 다시 구워 지문이 바뀌면 다른 결과.
+      final rebaked = FilterDef(
+        id: v1.id,
+        version: v1.version,
+        category: v1.category,
+        label: v1.label,
+        tier: v1.tier,
+        rearIntensity: v1.rearIntensity,
+        skinProtect: v1.skinProtect,
+        sha256: 'f' * 64,
+      );
+      expect(RenderPlan.build(s, sourceId: 'src', filters: [rebaked]).hash, isNot(plan.hash));
       expect(plan.proFilterIds, isEmpty);
       expect(
         RenderPlan.build(

@@ -93,6 +93,9 @@ class LutReport {
   /// 얼굴 가장자리(마스크 반쯤)의 피부 색상 이동. 얼굴 가운데만 보호가 다 걸려 가운데와 가장자리가 따로 놀면 크다.
   double edgeHueShift = 0;
 
+  /// 보호 없이(얼굴 마스크 밖 몸 피부: 목·팔·손) 피부 색상 이동. 기준은 두지 않고 검사표에 보인다.
+  double bareHueShift = 0;
+
   /// 흰 옷 결: 회색 L* 92 와 99 입력의 출력 L* 차. 날아가면 0 에 가깝다.
   double whiteDetail = 0;
 
@@ -100,7 +103,7 @@ class LutReport {
 
   String summary() =>
       '피부 색상 ${worstHueShift.toStringAsFixed(1)}°, 채도 ${worstSatChangePct.toStringAsFixed(1)}%, '
-      '가장자리 ${edgeHueShift.toStringAsFixed(1)}°, L* ${maxSkinL.toStringAsFixed(1)}, 회색 ΔE ${worstGrayDeltaE.toStringAsFixed(2)}, '
+      '가장자리 ${edgeHueShift.toStringAsFixed(1)}°, 보호 없이 ${bareHueShift.toStringAsFixed(1)}°, L* ${maxSkinL.toStringAsFixed(1)}, 회색 ΔE ${worstGrayDeltaE.toStringAsFixed(2)}, '
       '검정 ${blackLift.toStringAsFixed(0)}, 흰 결 ${whiteDetail.toStringAsFixed(1)}';
 }
 
@@ -165,8 +168,10 @@ LutReport verifyLut(
         report.edgeHueShift,
         skinAt(k, skinProtect * g.skinEdgeMask).hue,
       );
+      report.bareHueShift = math.max(report.bareHueShift, skinAt(k, 0).hue);
     } else {
       report.edgeHueShift = math.max(report.edgeHueShift, c.hue);
+      report.bareHueShift = math.max(report.bareHueShift, c.hue);
     }
   }
   if (naturalSkin && !tonal && report.edgeHueShift > g.skinEdgeHueShiftMax) {

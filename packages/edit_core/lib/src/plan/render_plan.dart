@@ -241,15 +241,16 @@ class RenderPlan {
     List<RenderStep> steps,
     Map<String, FilterDef> catalog,
   ) {
-    // v2: 필터 색 버전을 넣는다. 같은 필터 id 라도 색이 바뀌면 다른 결과다.
+    // v3: 필터 색 버전 + LUT 파일 지문(sha256). 같은 id·같은 버전이라도 다시 구워 색이 바뀌면 다른 결과다
+    // (버전 올리기를 잊어도 '이미 저장됨'으로 착각하지 않게).
     final payload = canonicalJson({
-      'v': 2,
+      'v': 3,
       'src': sourceId,
       'base': baseRef,
       'steps': [for (final s in steps) s.toEngineJson()],
       'luts': {
         for (final s in steps)
-          if (_lookup(catalog, s) case final f?) f.id: f.version,
+          if (_lookup(catalog, s) case final f?) f.id: [f.version, f.sha256],
       },
     });
     return sha256.convert(utf8.encode(payload)).toString();

@@ -206,6 +206,11 @@ void main() {
         final center = verifyLut(cold, gates, intensity: 1, grayExempt: true, skinProtect: 1);
         expect(center.worstHueShift, lessThanOrEqualTo(gates.skinHueShiftMax));
         expect(center.edgeHueShift, greaterThan(gates.skinEdgeHueShiftMax));
+        expect(
+          center.bareHueShift,
+          greaterThan(center.edgeHueShift),
+          reason: '몸 피부(보호 없음)는 더 틀어진다',
+        );
         expect(center.failures.any((f) => f.contains('가장자리')), isFalse, reason: '개성 필터는 숫자만 보인다');
         final natural = verifyLut(
           cold,

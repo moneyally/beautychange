@@ -431,10 +431,12 @@ async fn 같은_구글_계정으로_두_기기가_동시에_처음_로그인해�
     );
     assert_eq!((ra.0, rb.0), (200, 200), "{ra:?} {rb:?}");
     assert_eq!(ra.1["user_id"], rb.1["user_id"]);
-    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE google_sub = 'g-race'")
-        .fetch_one(&env.db)
-        .await
-        .unwrap();
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM identities WHERE provider = 'google' AND subject = 'g-race'",
+    )
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
     assert_eq!(n, 1);
 }
 
@@ -444,11 +446,17 @@ async fn 다른_기기가_같은_계정을_막_만든_순간에_로그인해도_
     let t = device(&env).await;
     // 다른 기기의 첫 로그인이 아직 커밋 전: 우리 쪽 확인(SELECT)엔 안 보이고, 쓰기는 고유 제약에서 기다린다.
     let mut other = env.db.begin().await.unwrap();
-    let theirs: Uuid =
-        sqlx::query_scalar("INSERT INTO users (google_sub) VALUES ('g-tight') RETURNING id")
-            .fetch_one(&mut *other)
-            .await
-            .unwrap();
+    let theirs: Uuid = sqlx::query_scalar("INSERT INTO users DEFAULT VALUES RETURNING id")
+        .fetch_one(&mut *other)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO identities (provider, subject, user_id) VALUES ('google', 'g-tight', $1)",
+    )
+    .bind(theirs)
+    .execute(&mut *other)
+    .await
+    .unwrap();
     let login = {
         let id = google_token(&env, "g-tight");
         let app = env.app.clone();
@@ -473,6 +481,43 @@ async fn 다른_기기가_같은_계정을_막_만든_순간에_로그인해도_
     let (s, b) = login.await.unwrap();
     assert_eq!(s, 200, "고유 제약에 걸려도 한 번 더 해서 붙어야 함: {b}");
     assert_eq!(b["user_id"], theirs.to_string());
+}
+
+#[tokio::test]
+async fn 로그인한_기기로_처음_보는_다른_로그인을_하면_새_계정이_되고_원래_계정은_그대로다() {
+    let env = env().await;
+    let t = device(&env).await;
+    give(&env, &t, 5).await;
+    let (s, g) = google_login(&env, &t, "g-first").await;
+    assert_eq!(s, 200);
+    let code = apple_code(&env, "a-second");
+    let (s, a) = apple_login(&env, &t, &code).await;
+    assert_eq!(s, 200, "{a}");
+    assert_ne!(g["user_id"], a["user_id"], "새 계정");
+    assert_eq!(a["credits"], 0, "원래 계정 크레딧을 가져가지 않는다");
+    let google_user: Uuid = g["user_id"].as_str().unwrap().parse().unwrap();
+    let (providers, deleted): (Vec<String>, bool) = sqlx::query_as(
+        "SELECT ARRAY(SELECT provider FROM identities WHERE user_id = $1),
+                (SELECT deleted_at IS NOT NULL FROM users WHERE id = $1)",
+    )
+    .bind(google_user)
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(
+        providers,
+        vec!["google".to_string()],
+        "원래 계정에 애플이 붙지 않는다"
+    );
+    assert!(!deleted, "원래 계정은 남는다");
+    let left: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(delta),0)::bigint FROM credit_ledger WHERE user_id = $1",
+    )
+    .bind(google_user)
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(left, 5);
 }
 
 #[tokio::test]
@@ -605,7 +650,7 @@ async fn 애플이_다른_앱용_토큰을_주면_받지_않는다() {
         .insert("c-other".into(), ("a-x".into(), "com.other.app".into()));
     let (s, b) = apple_login(&env, &t, "c-other").await;
     assert_eq!((s, b["error"]["code"].as_str()), (401, Some("bad_login")));
-    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE apple_sub IS NOT NULL")
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM identities WHERE provider = 'apple'")
         .fetch_one(&env.db)
         .await
         .unwrap();
@@ -651,19 +696,19 @@ async fn 계정을_지우면_모든_기기가_끊기고_크레딧이_0_이되고
         let (s, _) = call(&env, "GET", "/v1/me", Some(t), Value::Null).await;
         assert_eq!(s, 401, "모든 기기 로그아웃");
     }
-    let (apple, google, deleted, birth): (Option<String>, Option<String>, bool, Option<i32>) =
-        sqlx::query_as(
-            "SELECT apple_sub, google_sub, deleted_at IS NOT NULL, birth_year FROM users WHERE id = $1",
-        )
+    let (deleted, birth): (bool, Option<i32>) =
+        sqlx::query_as("SELECT deleted_at IS NOT NULL, birth_year FROM users WHERE id = $1")
+            .bind(user)
+            .fetch_one(&env.db)
+            .await
+            .unwrap();
+    assert_eq!((deleted, birth), (true, None), "출생연도 지움");
+    let ids: i64 = sqlx::query_scalar("SELECT count(*) FROM identities WHERE user_id = $1")
         .bind(user)
         .fetch_one(&env.db)
         .await
         .unwrap();
-    assert_eq!(
-        (apple, google, deleted, birth),
-        (None, None, true, None),
-        "식별값 지움"
-    );
+    assert_eq!(ids, 0, "로그인 식별값 지움");
     let left: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(delta),0)::bigint FROM credit_ledger WHERE user_id = $1",
     )

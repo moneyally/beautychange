@@ -1,6 +1,7 @@
 //! 계정 (ADR 0026): Google·Apple 로그인, 로그아웃, 계정 삭제, Apple 연결 끊기.
 //!
-//! - 계정 = `users` 줄 하나 + 로그인 식별값(`google_sub` 또는 `apple_sub`). 이메일·이름·사진은 받지 않는다(개인정보 처리방침).
+//! - 계정 = `users` 줄 하나. 로그인 방법은 `identities`(회사, 사용자 번호) 줄로 따로 붙는다 (ADR 0027).
+//!   회원가입 = 처음 로그인. 이메일·이름·사진은 받지 않는다(개인정보 처리방침).
 //! - 기기(`devices`)는 사용자 하나를 가리킨다. 로그인하면 이 기기가 그 계정을 가리키게 바꾼다.
 //!   로그인 전 익명 사용자의 크레딧은 원장으로 계정에 옮긴다 (한 번만, idem).
 //! - Google: 앱이 받은 ID 토큰을 Google 공개 키(JWKS)로 검사한다. aud 는 우리 클라이언트 ID 목록 안.
@@ -50,10 +51,11 @@ pub enum Provider {
 }
 
 impl Provider {
-    fn column(self) -> &'static str {
+    /// `identities.provider` 에 들어가는 이름.
+    pub fn as_str(self) -> &'static str {
         match self {
-            Provider::Google => "google_sub",
-            Provider::Apple => "apple_sub",
+            Provider::Google => "google",
+            Provider::Apple => "apple",
         }
     }
 }
@@ -368,41 +370,39 @@ async fn link_tx(
     provider: Provider,
     sub: &str,
 ) -> Result<Uuid, sqlx::Error> {
-    let col = provider.column();
-    // 지금 기기의 사용자가 익명인지 (어느 로그인에도 묶이지 않음). 잠가서 동시 로그인·삭제와 겹치지 않게.
-    let anonymous: bool = sqlx::query_scalar(
-        "SELECT apple_sub IS NULL AND google_sub IS NULL FROM users WHERE id = $1 FOR UPDATE",
+    // 지금 기기의 사용자를 잠가 동시 로그인·삭제와 겹치지 않게 한 뒤, 익명인지(로그인 방법이 하나도 없는지) 본다.
+    sqlx::query("SELECT id FROM users WHERE id = $1 FOR UPDATE")
+        .bind(current)
+        .execute(&mut *tx)
+        .await?;
+    let anonymous: bool =
+        sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM identities WHERE user_id = $1)")
+            .bind(current)
+            .fetch_one(&mut *tx)
+            .await?;
+    let existing: Option<Uuid> = sqlx::query_scalar(
+        "UPDATE identities SET last_login_at = now()
+         WHERE provider = $1 AND subject = $2 RETURNING user_id",
     )
-    .bind(current)
-    .fetch_one(&mut *tx)
-    .await?;
-    let existing: Option<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT id FROM users WHERE {col} = $1 AND deleted_at IS NULL FOR UPDATE"
-    )))
+    .bind(provider.as_str())
     .bind(sub)
     .fetch_optional(&mut *tx)
     .await?;
     let target = match existing {
         Some(id) if id == current => return Ok(current),
         Some(id) => id,
+        // 처음 보는 로그인 = 회원가입. 익명 사용자가 그대로 계정이 된다 (크레딧·기록 유지).
         None if anonymous => {
-            sqlx::query(sqlx::AssertSqlSafe(format!(
-                "UPDATE users SET {col} = $1, updated_at = now() WHERE id = $2"
-            )))
-            .bind(sub)
-            .bind(current)
-            .execute(&mut *tx)
-            .await?;
+            insert_identity(tx, provider, sub, current).await?;
             return Ok(current);
         }
-        // 이미 다른 계정으로 로그인한 기기가 새 계정으로 → 새 계정을 만든다 (기존 계정은 그대로).
+        // 이미 다른 계정으로 로그인한 기기가 새 로그인으로 → 새 계정을 만든다 (기존 계정은 그대로).
         None => {
-            sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-                "INSERT INTO users ({col}) VALUES ($1) RETURNING id"
-            )))
-            .bind(sub)
-            .fetch_one(&mut *tx)
-            .await?
+            let id: Uuid = sqlx::query_scalar("INSERT INTO users DEFAULT VALUES RETURNING id")
+                .fetch_one(&mut *tx)
+                .await?;
+            insert_identity(tx, provider, sub, id).await?;
+            id
         }
     };
     sqlx::query("UPDATE devices SET user_id = $1 WHERE token_hash = $2")
@@ -414,6 +414,22 @@ async fn link_tx(
         merge_anonymous(tx, current, target).await?;
     }
     Ok(target)
+}
+
+/// 같은 (회사, 번호)가 동시에 들어오면 기본 키에 걸린다 → `link` 가 한 번 더 해서 있는 계정에 붙는다.
+async fn insert_identity(
+    tx: &mut PgConnection,
+    provider: Provider,
+    sub: &str,
+    user: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO identities (provider, subject, user_id) VALUES ($1, $2, $3)")
+        .bind(provider.as_str())
+        .bind(sub)
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+    Ok(())
 }
 
 /// 익명 사용자가 계정에 붙을 때: 크레딧(원장으로 옮김)·이용 권한을 넘기고 익명 줄은 지운 표시.
@@ -466,19 +482,13 @@ async fn merge_anonymous(tx: &mut PgConnection, from: Uuid, to: Uuid) -> Result<
 
 /// `/v1/me` 와 로그인 응답의 모양.
 pub async fn me_json(db: &PgPool, user: Uuid) -> Result<Value, ApiError> {
-    let (apple, google): (bool, bool) = sqlx::query_as(
-        "SELECT apple_sub IS NOT NULL, google_sub IS NOT NULL FROM users WHERE id = $1",
+    // 여러 방법이 붙어 있으면 마지막으로 쓴 것을 보여준다.
+    let provider: Option<String> = sqlx::query_scalar(
+        "SELECT provider FROM identities WHERE user_id = $1 ORDER BY last_login_at DESC LIMIT 1",
     )
     .bind(user)
-    .fetch_one(db)
+    .fetch_optional(db)
     .await?;
-    let provider = if apple {
-        Some("apple")
-    } else if google {
-        Some("google")
-    } else {
-        None
-    };
     let balance = credits::balance(db, user).await?;
     Ok(json!({
         "user_id": user,
@@ -622,9 +632,13 @@ pub async fn delete_me(
             .execute(&mut *tx)
             .await?;
     }
+    sqlx::query("DELETE FROM identities WHERE user_id = $1")
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query(
-        "UPDATE users SET apple_sub = NULL, google_sub = NULL, birth_year = NULL,
-                guardian_consent_at = NULL, deleted_at = now(), updated_at = now()
+        "UPDATE users SET birth_year = NULL, guardian_consent_at = NULL,
+                deleted_at = now(), updated_at = now()
          WHERE id = $1",
     )
     .bind(user)

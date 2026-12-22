@@ -3,7 +3,8 @@
 //! 한 프로그램 안에 모듈로 나눈다. 모듈끼리는 이 크레이트가 내보내는 함수·트레잇으로만 부르고,
 //! 남의 표를 직접 조회하지 않는다 (나중에 모듈을 서버로 떼어 낼 수 있게).
 //! 지금: 상태 확인, 작업 줄, 기기 토큰, 크레딧 원장, AI 템플릿(ADR 0014), AI 결과 신고(ADR 0022),
-//! RevenueCat 웹훅(크레딧 구매·환불·PRO 상태, ADR 0025), 계정(Apple·Google 로그인·계정 삭제, ADR 0026).
+//! RevenueCat 웹훅(크레딧 구매·환불·PRO 상태, ADR 0025), 계정(Apple·Google 로그인·계정 삭제, ADR 0026),
+//! 원격 설정(설계서 11.3).
 
 pub mod account;
 pub mod ai;
@@ -15,12 +16,13 @@ pub mod error;
 pub mod health;
 pub mod jobs;
 pub mod password;
+pub mod remote_config;
 pub mod revenuecat;
 
 use axum::{
     Router,
     extract::DefaultBodyLimit,
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -50,6 +52,11 @@ pub fn router(state: AppState) -> Router {
     let upload_limit = ai::templates::catalog().max_input_bytes * 2 + 1_000_000;
     Router::new()
         .route("/v1/health", get(health::health))
+        .route("/v1/config", get(remote_config::get_config))
+        .route(
+            "/v1/admin/config/{key}",
+            put(remote_config::admin_set).delete(remote_config::admin_reset),
+        )
         .route("/v1/devices", post(ai::http::create_device))
         .route("/v1/me", get(account::me).delete(account::delete_me))
         .route("/v1/auth/google", post(account::login_google))

@@ -11,6 +11,7 @@ import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/billing/products.g.dart';
+import 'package:beautychange/core/config/remote_config_store.dart';
 import 'package:beautychange/core/db/app_database.dart';
 import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
@@ -307,6 +308,7 @@ class TestApp {
     container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        remoteConfigSeedProvider.overrideWithValue(RemoteConfigStore(prefs).load()),
         appDatabaseProvider.overrideWithValue(db),
         aiHistorySeedProvider.overrideWithValue(history),
         templateShelfSeedProvider.overrideWithValue(shelf),

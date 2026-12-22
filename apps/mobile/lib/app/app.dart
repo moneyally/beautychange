@@ -1,3 +1,4 @@
+import 'package:beautychange/app/remote_config_sync.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
@@ -10,6 +11,8 @@ class BeautychangeApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 켤 때 한 번 원격 설정을 받아 둔다 (적용은 다음 실행).
+    ref.listen(remoteConfigSyncProvider, (_, _) {});
     final mode = ref.watch(appSettingsProvider.select((s) => s.themeMode));
     final language = ref.watch(appSettingsProvider.select((s) => s.language));
     return MaterialApp.router(

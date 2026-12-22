@@ -22,6 +22,21 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /config:
+    get:
+      operationId: getRemoteConfig
+      summary: 원격 설정 (설계서 11.3). 운영자가 바꾼 값만, ssot/remote_config.yaml 의 키·형식에 맞는 것만. 없는 키는 앱 생성 기본값
+      description: Cache-Control public, max-age=300. 앱은 받아 두었다가 다음 실행부터 쓴다.
+      responses:
+        "200":
+          description: 바꾼 값
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [values]
+                properties:
+                  values: { type: object, additionalProperties: true }
   /devices:
     post:
       operationId: createDevice
@@ -392,6 +407,33 @@ paths:
       responses:
         "204": { description: 고침 }
         "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/config/{key}:
+    parameters: [{ name: key, in: path, required: true, schema: { type: string } }]
+    put:
+      operationId: setRemoteConfig
+      summary: 운영자가 원격 설정 값 하나를 바꾼다. 모르는 키 404, 형식이 틀리면 400 bad_value
+      security: [{ admin: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties: { value: {} }
+      responses:
+        "204": { description: 바꿈 }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: resetRemoteConfig
+      summary: 기본값으로 되돌린다
+      security: [{ admin: [] }]
+      responses:
+        "204": { description: 되돌림 }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /webhooks/revenuecat:

@@ -39,6 +39,12 @@ List<GenFile> appFiles(Ssot s) => [
     serverProductsJson(s.entitlements),
     sources: ['ssot/entitlements.yaml'],
   ),
+  // 서버 원격 설정도 같은 키·형식만 받는다 (모르는 키·형식이 틀린 값은 내려주지 않음).
+  GenFile(
+    'server/crates/bc_api/src/remote_config.g.json',
+    serverRemoteConfigJson(s.remoteConfig),
+    sources: ['ssot/remote_config.yaml'],
+  ),
   GenFile('$appLib/core/config/app_links.g.dart', appLinksDart(s.app), sources: ['ssot/app.yaml']),
   GenFile(
     '$appLib/core/design/tokens.g.dart',
@@ -518,6 +524,22 @@ String appLinksDart(AppSpec app) {
 
 /// 서버용 상품표. 스토어 상품 id 는 RevenueCat 이 웹훅 product_id 로 보내는 모양 그대로:
 /// App Store = 상품 id, Play 소모품·평생 = 상품 id, Play 구독 = '상품:기본 요금제' (RevenueCat 문서).
+String serverRemoteConfigJson(RemoteConfigSpec r) {
+  final out = {
+    'generated_from': 'ssot/remote_config.yaml',
+    'note': generatedNote,
+    'keys': [
+      for (final k in r.keys)
+        {
+          'key': k.key,
+          'type': k.type,
+          'default': k.type == 'double' ? (k.defaultValue as num).toDouble() : k.defaultValue,
+        },
+    ],
+  };
+  return '${const JsonEncoder.withIndent('  ').convert(out)}\n';
+}
+
 String serverProductsJson(EntitlementsSpec e) {
   final out = {
     'generated_from': 'ssot/entitlements.yaml',

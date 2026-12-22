@@ -145,6 +145,9 @@ abstract interface class AiApi {
   /// 이 서버가 켠 것 (메일 설정이 없으면 비밀번호 찾기를 숨긴다).
   Future<AuthOptions> authOptions();
 
+  /// 원격 설정 (운영자가 바꾼 값만, 출입증 없이). 키 → 값.
+  Future<Map<String, Object?>> remoteConfig();
+
   /// 이메일+비밀번호 가입. 이미 있는 이메일이면 AiApiException('email_taken').
   Future<AiMe> passwordSignup({required String email, required String password, int? birthYear});
 
@@ -277,6 +280,13 @@ class HttpAiApi implements AiApi {
     jsonDecode(utf8.decode(await _send('GET', '/v1/auth/options', auth: false)))
         as Map<String, Object?>,
   );
+
+  @override
+  Future<Map<String, Object?>> remoteConfig() async {
+    final body = jsonDecode(utf8.decode(await _send('GET', '/v1/config', auth: false)));
+    if (body case {'values': final Map<String, Object?> values}) return values;
+    throw const FormatException('config: values 가 없어요');
+  }
 
   @override
   Future<AiMe> passwordSignup({

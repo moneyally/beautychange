@@ -73,6 +73,18 @@ class FakeAiApi implements AiApi {
   @override
   Future<AuthOptions> authOptions() async => AuthOptions(passwordReset: passwordReset);
 
+  /// 서버 원격 설정 (운영자가 바꾼 값). null 이면 받기 실패.
+  Map<String, Object?>? config = {};
+  int configFetches = 0;
+
+  @override
+  Future<Map<String, Object?>> remoteConfig() async {
+    configFetches++;
+    final c = config;
+    if (c == null) throw const AiApiException('network');
+    return c;
+  }
+
   /// 가입한 이메일 → 비밀번호 (서버 흉내). 보낸 찾기 번호는 [resetCodes].
   final Map<String, String> passwords = {};
   final Map<String, String> resetCodes = {};

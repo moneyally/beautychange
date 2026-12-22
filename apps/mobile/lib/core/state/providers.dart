@@ -65,8 +65,15 @@ final photoGalleryProvider = Provider<PhotoGallery>((ref) => PigeonPhotoGallery(
 
 final sharerProvider = Provider<Sharer>((ref) => PigeonSharer());
 
-/// 원격 설정. 서버 연결 전에는 ssot/remote_config.yaml 기본값.
-final remoteConfigProvider = Provider<RemoteConfigValues>((ref) => RemoteConfigValues.defaults);
+/// 켤 때 기기에서 읽은 원격 설정 (지난 실행에서 서버에서 받은 것). bootstrap 이 첫 화면 전에 한 번 넣는다 —
+/// 이번 실행에 새로 받은 값은 다음 실행부터 (쓰는 도중 결제 화면 모양·스와이프 감도가 바뀌지 않게).
+final remoteConfigSeedProvider = Provider<Map<String, Object?>>((ref) => const {});
+
+/// 원격 설정. 없는 키·형식이 틀린 값은 ssot/remote_config.yaml 기본값. 받아 오기는 `remoteConfigSyncProvider`.
+final remoteConfigProvider = Provider<RemoteConfigValues>((ref) {
+  final seed = ref.watch(remoteConfigSeedProvider);
+  return RemoteConfigValues((key) => seed[key]);
+});
 
 final analyticsSinkProvider = Provider<AnalyticsSink>((ref) => DebugAnalyticsSink());
 

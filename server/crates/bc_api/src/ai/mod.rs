@@ -7,9 +7,13 @@
 //!
 //! 프롬프트는 앱에서 받지 않는다. 템플릿 id 로 서버 목록(templates.g.json)에서 꺼내고, 사용자가 더 적은 말만 덧붙인다.
 
+/// AI 결과 신고(이유·메모·템플릿) 보관 일수. 운영 검토·같은 문제 재발 확인용. 바꾸면 개인정보 처리방침 제4조도 고친다.
+pub const REPORT_RETENTION_DAYS: i32 = 365;
+
 pub mod crypto;
 pub mod http;
 pub mod openai;
+pub mod popular;
 pub mod reports;
 pub mod storage;
 pub mod templates;
@@ -474,8 +478,13 @@ impl AiService {
         Ok(())
     }
 
-    /// 주기 정리: 임대가 끝난 채 시도를 다 쓴 작업은 실패로 + 환불, 실패 작업 환불 확인, 24시간 지난 사진 삭제.
+    /// 주기 정리: 임대가 끝난 채 시도를 다 쓴 작업은 실패로 + 환불, 실패 작업 환불 확인, 24시간 지난 사진 삭제,
+    /// [REPORT_RETENTION_DAYS]일 지난 신고 삭제 (개인정보 처리방침 제4조).
     pub async fn sweep(&self) -> anyhow::Result<u64> {
+        sqlx::query("DELETE FROM ai_reports WHERE created_at < now() - make_interval(days => $1)")
+            .bind(REPORT_RETENTION_DAYS)
+            .execute(&self.db)
+            .await?;
         sqlx::query(
             "UPDATE ai_jobs SET status = 'failed', error = 'lease expired', lease_until = NULL, updated_at = now()
              WHERE kind = $1 AND status = 'running' AND lease_until < now() AND attempts >= max_attempts",

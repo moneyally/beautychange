@@ -14,6 +14,8 @@ pub struct Config {
     pub storage_dir: String,
     pub ai_workers: usize,
     pub free_credits: i64,
+    /// Apple·Google·카카오 첫 가입 혜택 크레딧 (로그인마다 한 번).
+    pub signup_credits: i64,
     /// 저장 사진 암호화 키 (base64 32바이트). AI 를 켜면 꼭 있어야 한다.
     pub storage_key: Option<String>,
     pub retention_hours: i32,
@@ -63,6 +65,10 @@ impl Config {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(2),
             free_credits: env("BC_FREE_CREDITS")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0)
+                .max(0),
+            signup_credits: env("BC_SIGNUP_CREDITS")
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(0)
                 .max(0),

@@ -30,6 +30,7 @@ use jsonwebtoken::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
@@ -339,6 +340,8 @@ pub struct Accounts {
     pub google: Option<Google>,
     pub apple: Option<Apple>,
     pub kakao: Option<Kakao>,
+    /// Apple·Google·카카오로 처음 가입하면 한 번 주는 크레딧 (BC_SIGNUP_CREDITS, 기본 0).
+    pub signup_credits: i64,
 }
 
 /// TLS 는 OpenAI 통신과 같은 설정 (양자내성 하이브리드 키 교환 우선).
@@ -364,10 +367,11 @@ pub(crate) async fn link(
     token_hash: &[u8],
     provider: Provider,
     sub: &str,
+    signup_credits: i64,
 ) -> Result<Uuid, ApiError> {
     for attempt in 0..2 {
         let mut tx = db.begin().await?;
-        match link_tx(&mut tx, current, token_hash, provider, sub).await {
+        match link_tx(&mut tx, current, token_hash, provider, sub, signup_credits).await {
             Ok(user) => {
                 tx.commit().await?;
                 return Ok(user);
@@ -385,6 +389,7 @@ async fn link_tx(
     token_hash: &[u8],
     provider: Provider,
     sub: &str,
+    signup_credits: i64,
 ) -> Result<Uuid, sqlx::Error> {
     // 지금 기기의 사용자를 잠가 동시 로그인·삭제와 겹치지 않게 한 뒤, 익명인지(로그인 방법이 하나도 없는지) 본다.
     sqlx::query("SELECT id FROM users WHERE id = $1 FOR UPDATE")
@@ -410,6 +415,7 @@ async fn link_tx(
         // 처음 보는 로그인 = 회원가입. 익명 사용자가 그대로 계정이 된다 (크레딧·기록 유지).
         None if anonymous => {
             insert_identity(tx, provider, sub, current).await?;
+            signup_bonus(tx, provider, sub, current, signup_credits).await?;
             return Ok(current);
         }
         // 이미 다른 계정으로 로그인한 기기가 새 로그인으로 → 새 계정을 만든다 (기존 계정은 그대로).
@@ -418,6 +424,7 @@ async fn link_tx(
                 .fetch_one(&mut *tx)
                 .await?;
             insert_identity(tx, provider, sub, id).await?;
+            signup_bonus(tx, provider, sub, id, signup_credits).await?;
             id
         }
     };
@@ -430,6 +437,32 @@ async fn link_tx(
         merge_anonymous(tx, current, target).await?;
     }
     Ok(target)
+}
+
+/// 가입 혜택: 이 로그인(회사+번호)이 처음일 때만 크레딧. '한 번만' 키에 로그인 식별값의 sha256 을 쓴다 —
+/// 크레딧 원장은 계정을 지워도 남는 기록이라, 지웠다 다시 가입해도 같은 키라서 또 받지 못한다.
+/// 이메일 가입은 메일 인증이 없어 여러 개 만들기 쉬우므로 부르는 쪽이 0 을 넘긴다.
+async fn signup_bonus(
+    tx: &mut PgConnection,
+    provider: Provider,
+    sub: &str,
+    user: Uuid,
+    amount: i64,
+) -> Result<(), sqlx::Error> {
+    if amount <= 0 {
+        return Ok(());
+    }
+    let hash = Sha256::digest(format!("{}\0{sub}", provider.as_str()).as_bytes());
+    sqlx::query(
+        "INSERT INTO credit_ledger (user_id, delta, reason, idem_key)
+         VALUES ($1, $2, 'signup_bonus', $3) ON CONFLICT (idem_key) DO NOTHING",
+    )
+    .bind(user)
+    .bind(amount)
+    .bind(format!("signup:{}", hex::encode(hash)))
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
 }
 
 /// 같은 (회사, 번호)가 동시에 들어오면 기본 키에 걸린다 → `link` 가 한 번 더 해서 있는 계정에 붙는다.
@@ -552,6 +585,7 @@ pub async fn login_google(
         &device.token_hash,
         Provider::Google,
         &sub,
+        state.accounts.as_ref().map_or(0, |a| a.signup_credits),
     )
     .await?;
     tracing::info!(%user, "Google 로그인");
@@ -581,6 +615,7 @@ pub async fn login_kakao(
         &device.token_hash,
         Provider::Kakao,
         &sub,
+        state.accounts.as_ref().map_or(0, |a| a.signup_credits),
     )
     .await?;
     tracing::info!(%user, "카카오 로그인");
@@ -613,6 +648,7 @@ pub async fn login_apple(
         &device.token_hash,
         Provider::Apple,
         &sub,
+        state.accounts.as_ref().map_or(0, |a| a.signup_credits),
     )
     .await?;
     if let Some(refresh) = refresh {

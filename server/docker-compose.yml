@@ -16,15 +16,15 @@ services:
       resources: { limits: { cpus: "1.0", memory: 1g } }
   api:
     build: .
+    # 서버 설정은 .env 를 통째로 (로그인·결제·메일·운영자 토큰 등 README 표 전부). 키는 .env 에만, 저장소에 넣지 않는다.
+    # 아래 environment 가 .env 보다 우선 — DB 주소와 사진 폴더는 컨테이너 안 값으로 고정.
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgres://bc:${BC_DB_PASSWORD}@db:5432/bc
-      RUST_LOG: info
-      # AI 템플릿 (없으면 AI 경로를 끈다). 키는 .env 에만, 저장소에 넣지 않는다.
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      BC_STORAGE_KEY: ${BC_STORAGE_KEY:-}
+      RUST_LOG: ${RUST_LOG:-info}
       BC_STORAGE_DIR: /data/storage
-      BC_AI_RETENTION_HOURS: ${BC_AI_RETENTION_HOURS:-24}
-      BC_FREE_CREDITS: ${BC_FREE_CREDITS:-0}
     volumes: [bc_storage:/data/storage]
     ports: ["127.0.0.1:8080:8080"]
     depends_on: { db: { condition: service_healthy } }

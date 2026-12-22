@@ -329,6 +329,7 @@ pub async fn login(
         &device.token_hash,
         Provider::Password,
         &email,
+        0,
     )
     .await?;
     tracing::info!(%user, "이메일 로그인");

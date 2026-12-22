@@ -198,6 +198,10 @@ struct Env {
 }
 
 async fn env_with(google: bool, apple: bool) -> Env {
+    env_full(google, apple, 0).await
+}
+
+async fn env_full(google: bool, apple: bool, signup_credits: i64) -> Env {
     let db = common::fresh_db().await;
     let signer = Arc::new(rsa_signer("k1"));
     let ec = EcdsaKeyPair::generate(&ECDSA_P256_SHA256_FIXED_SIGNING).unwrap();
@@ -246,6 +250,7 @@ async fn env_with(google: bool, apple: bool) -> Env {
             app_keys: vec![KAKAO_KEY.to_string()],
             jwks: Jwks::new(format!("{base}/certs"), http.clone()),
         }),
+        signup_credits,
     });
     let app = router(AppState {
         db: db.clone(),
@@ -1286,4 +1291,45 @@ async fn 이메일_계정을_지우면_비밀번호와_찾기_번호도_지운�
         200,
         "지운 이메일로 다시 가입"
     );
+}
+
+// ───────────── 가입 혜택 (BC_SIGNUP_CREDITS) ─────────────
+
+#[tokio::test]
+async fn 소셜로_처음_가입하면_혜택_크레딧을_한_번_받는다() {
+    let env = env_full(true, true, 2).await;
+    let t = device(&env).await;
+    let (s, b) = google_login(&env, &t, "g-bonus").await;
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(b["credits"], 2);
+    // 같은 계정으로 다른 기기에서 로그인해도 또 주지 않는다.
+    let t2 = device(&env).await;
+    let (_, b2) = google_login(&env, &t2, "g-bonus").await;
+    assert_eq!(b2["credits"], 2);
+}
+
+#[tokio::test]
+async fn 계정을_지웠다_같은_로그인으로_다시_가입해도_혜택은_다시_안_준다() {
+    let env = env_full(true, true, 2).await;
+    let t = device(&env).await;
+    google_login(&env, &t, "g-again").await;
+    let (s, _) = call(&env, "DELETE", "/v1/me", Some(&t), Value::Null).await;
+    assert_eq!(s, 204);
+    let t2 = device(&env).await;
+    let (s, b) = google_login(&env, &t2, "g-again").await;
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(b["credits"], 0);
+    // 다른 사람(다른 로그인)은 받는다.
+    let t3 = device(&env).await;
+    let (_, b3) = google_login(&env, &t3, "g-other").await;
+    assert_eq!(b3["credits"], 2);
+}
+
+#[tokio::test]
+async fn 이메일_가입은_혜택이_없다() {
+    let env = env_full(true, true, 2).await;
+    let t = adult_device(&env).await;
+    let (s, b) = signup(&env, &t, "bonus@example.com", "벚꽃엔딩너무좋아").await;
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(b["credits"], 0);
 }

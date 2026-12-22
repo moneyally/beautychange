@@ -402,3 +402,24 @@ async fn 내_신고_내역은_내_것만_새것부터_처리_상태와_함께_�
     .await;
     assert_eq!(s, 401);
 }
+
+#[tokio::test]
+async fn 일년_지난_신고는_정리_때_지우고_최근_신고는_남긴다() {
+    let env = env(false).await;
+    let t = device(&env).await;
+    let id = done_job(&env, &t).await;
+    report(&env, &t, &id, 0, json!({ "reason": "other" })).await;
+    report(&env, &t, &id, 1, json!({ "reason": "violent" })).await;
+    sqlx::query(
+        "UPDATE ai_reports SET created_at = now() - interval '366 days' WHERE result_n = 0",
+    )
+    .execute(&env.db)
+    .await
+    .unwrap();
+    env.svc.sweep().await.unwrap();
+    let left: Vec<(i32,)> = sqlx::query_as("SELECT result_n FROM ai_reports")
+        .fetch_all(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(left, vec![(1,)]);
+}

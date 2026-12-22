@@ -117,7 +117,10 @@ fn build_accounts(cfg: &Config) -> anyhow::Result<Option<Arc<bc_api::account::Ac
     use bc_api::account::{
         Accounts, Apple, AppleSettings, GOOGLE_JWKS, Google, Jwks, KAKAO_JWKS, Kakao, http_client,
     };
-    let mut out = Accounts::default();
+    let mut out = Accounts {
+        signup_credits: cfg.signup_credits,
+        ..Accounts::default()
+    };
     if !cfg.google_client_ids.is_empty() {
         out.google = Some(Google {
             client_ids: cfg.google_client_ids.clone(),

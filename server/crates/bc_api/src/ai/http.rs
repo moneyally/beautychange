@@ -168,6 +168,16 @@ pub async fn report(
     Ok((StatusCode::CREATED, Json(json!({ "id": report }))))
 }
 
+/// 템플릿별 인기 수 (출입증 없이, 10분 캐시). AI 를 끈 서버는 503 ai_unavailable.
+pub async fn popular(State(state): State<AppState>) -> Result<impl IntoResponse, ApiError> {
+    ai(&state)?;
+    let counts = super::popular::counts(&state.db).await?;
+    Ok((
+        [(header::CACHE_CONTROL, "public, max-age=600")],
+        Json(json!({ "window_days": super::popular::WINDOW_DAYS, "counts": counts })),
+    ))
+}
+
 /// 내 신고 내역 (새것부터 100줄).
 pub async fn my_reports(
     State(state): State<AppState>,

@@ -11,3 +11,12 @@ workspace:
   - packages/beauty_engine
   - packages/edit_core
   - tool
+
+# 앱 안 DB(drift) 가 쓰는 SQLite (ADR 0028). 폰은 sqlite3 패키지가 같이 넣는 것,
+# Linux(시험·CI)는 시스템 libsqlite3 — 원격 환경에선 미리 만든 파일 내려받기가 막혀 있다.
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        linux: system
+        default: sqlite3

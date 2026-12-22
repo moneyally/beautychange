@@ -507,7 +507,7 @@ String appLinksDart(AppSpec app) {
   b
     ..writeln('}')
     ..writeln()
-    ..writeln('/// Google 로그인 클라이언트 ID (공개값). 빈 문자열이면 Google 로그인을 숨긴다 (ADR 0026).')
+    ..writeln('/// 로그인 공개값 (Google 클라이언트 ID·카카오 앱 키). 빈 문자열이면 그 로그인을 숨긴다 (ADR 0026·0027).')
     ..writeln('abstract final class LoginConfig {');
   for (final k in AppSpec.loginKeys) {
     b.writeln('  static const ${camel(k)} = ${dartStr(app.login[k] ?? '')};');

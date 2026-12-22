@@ -23,7 +23,9 @@
       "onCameraMuted": "#B8B8BF",
       "googleButton": "#131314",
       "googleButtonBorder": "#8E918F",
-      "onGoogleButton": "#E3E3E3"
+      "onGoogleButton": "#E3E3E3",
+      "kakaoButton": "#FEE500",
+      "onKakaoButton": "#D9000000"
     },
     "light": {
       "canvas": "#FFF8F5",
@@ -47,7 +49,9 @@
       "onCameraMuted": "#B8B8BF",
       "googleButton": "#FFFFFF",
       "googleButtonBorder": "#747775",
-      "onGoogleButton": "#1F1F1F"
+      "onGoogleButton": "#1F1F1F",
+      "kakaoButton": "#FEE500",
+      "onKakaoButton": "#D9000000"
     }
   },
   "contrast_pairs": [
@@ -154,6 +158,10 @@
     [
       "dark.onGoogleButton",
       "dark.googleButton"
+    ],
+    [
+      "light.onKakaoButton",
+      "light.kakaoButton"
     ]
   ],
   "space": {

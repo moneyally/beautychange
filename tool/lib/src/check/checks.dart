@@ -93,7 +93,10 @@ void _checkLinks(Ssot s, Issues issues, {required bool release}) {
   // 로그인은 출시 기능 (이용약관 '회원' 정의·계정 삭제 안내). 비어 있으면 앱이 Google 로그인을 숨긴다.
   for (final k in AppSpec.loginKeys) {
     if ((s.app.login[k] ?? '').isNotEmpty) continue;
-    (release ? issues.error : issues.warn)('app.yaml.login.$k', 'Google 로그인 클라이언트 ID 가 비어 있어요');
+    (release ? issues.error : issues.warn)(
+      'app.yaml.login.$k',
+      '로그인 공개값(Google 클라이언트 ID·카카오 앱 키)이 비어 있어요',
+    );
   }
 }
 

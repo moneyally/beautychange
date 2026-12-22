@@ -29,6 +29,8 @@ class BcPalette {
     required this.googleButton,
     required this.googleButtonBorder,
     required this.onGoogleButton,
+    required this.kakaoButton,
+    required this.onKakaoButton,
   });
 
   final Color canvas;
@@ -53,6 +55,8 @@ class BcPalette {
   final Color googleButton;
   final Color googleButtonBorder;
   final Color onGoogleButton;
+  final Color kakaoButton;
+  final Color onKakaoButton;
 }
 
 abstract final class BcColors {
@@ -79,6 +83,8 @@ abstract final class BcColors {
     googleButton: Color(0xFF131314),
     googleButtonBorder: Color(0xFF8E918F),
     onGoogleButton: Color(0xFFE3E3E3),
+    kakaoButton: Color(0xFFFEE500),
+    onKakaoButton: Color(0xD9000000),
   );
   static const light = BcPalette(
     canvas: Color(0xFFFFF8F5),
@@ -103,6 +109,8 @@ abstract final class BcColors {
     googleButton: Color(0xFFFFFFFF),
     googleButtonBorder: Color(0xFF747775),
     onGoogleButton: Color(0xFF1F1F1F),
+    kakaoButton: Color(0xFFFEE500),
+    onKakaoButton: Color(0xD9000000),
   );
 }
 

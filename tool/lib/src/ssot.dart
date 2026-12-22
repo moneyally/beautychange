@@ -680,7 +680,11 @@ class AppSpec {
         errors.add('app.yaml.login.$k: 문자열이 필요해요 (아직 없으면 "")');
         continue;
       }
-      if (v.isNotEmpty && !googleClientId.hasMatch(v)) {
+      if (k == 'kakao_native_app_key') {
+        if (v.isNotEmpty && !kakaoAppKey.hasMatch(v)) {
+          errors.add('app.yaml.login.$k: 카카오 네이티브 앱 키 모양이 아니에요 (영문 소문자·숫자 32자)');
+        }
+      } else if (v.isNotEmpty && !googleClientId.hasMatch(v)) {
         errors.add(
           'app.yaml.login.$k: Google OAuth 클라이언트 ID 모양이 아니에요 (…apps.googleusercontent.com)',
         );
@@ -710,11 +714,24 @@ class AppSpec {
 
   static const linkKeys = ['terms', 'privacy', 'support'];
 
-  /// Google 로그인 클라이언트 ID (공개값 — 비밀 아님). 서버용(웹) ID 는 Android·iOS 가 ID 토큰의 aud 로 쓴다.
-  static const loginKeys = ['google_server_client_id', 'google_ios_client_id'];
+  /// 로그인 공개값 (비밀 아님). Google 서버용(웹) ID 는 Android·iOS 가 ID 토큰의 aud 로 쓴다.
+  /// 카카오 네이티브 앱 키는 앱이 SDK 를 켜는 데 쓰고, 서버 BC_KAKAO_APP_KEYS 에도 넣는다 (ID 토큰 aud).
+  static const loginKeys = [
+    'google_server_client_id',
+    'google_ios_client_id',
+    'kakao_native_app_key',
+  ];
+  static final kakaoAppKey = RegExp(r'^[0-9a-f]{32}$');
+
+  /// 카카오 로그인 뒤 앱으로 돌아올 주소 (`kakao{앱 키}`, 카카오 Flutter 시작하기 문서). 키가 없으면 null.
+  String? get kakaoUrlScheme {
+    final key = login['kakao_native_app_key'] ?? '';
+    return key.isEmpty ? null : 'kakao$key';
+  }
+
   static final googleClientId = RegExp(r'^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$');
 
-  /// 키 → Google 클라이언트 ID. 빈 문자열이면 아직 없음 → 앱이 Google 로그인을 숨긴다.
+  /// 키 → 공개값. 빈 문자열이면 아직 없음 → 앱이 그 로그인을 숨긴다.
   final Map<String, String> login;
 
   /// iOS 가 Google 로그인 뒤 돌아올 주소 = 클라이언트 ID 를 뒤집은 것 (Google Sign-In iOS 안내).

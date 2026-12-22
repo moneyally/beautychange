@@ -9,8 +9,9 @@ abstract final class AppLinks {
   static const support = '';
 }
 
-/// Google 로그인 클라이언트 ID (공개값). 빈 문자열이면 Google 로그인을 숨긴다 (ADR 0026).
+/// 로그인 공개값 (Google 클라이언트 ID·카카오 앱 키). 빈 문자열이면 그 로그인을 숨긴다 (ADR 0026·0027).
 abstract final class LoginConfig {
   static const googleServerClientId = '';
   static const googleIosClientId = '';
+  static const kakaoNativeAppKey = '';
 }

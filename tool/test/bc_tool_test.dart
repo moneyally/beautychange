@@ -320,6 +320,45 @@ void main() {
         isNot(contains('CFBundleURLTypes')),
       );
       expect(none.login['google_ios_client_id'], '');
+      expect(loginManifestRegion(none), isNot(contains('<activity')));
+    });
+
+    test('카카오 앱 키는 모양을 검사하고, 돌아올 주소 kakao{키}를 Android·iOS 에 넣는다 (ADR 0027)', () {
+      Map<String, Object?> base(Map<String, Object?> login) => {
+        'display_name': {'ko': '가', 'en': 'A'},
+        'default_locale': 'ko',
+        'fallback_locale': 'en',
+        'locales': ['ko', 'en'],
+        'links': {'terms': '', 'privacy': '', 'support': ''},
+        'login': login,
+      };
+      final errors = <String>[];
+      AppSpec.parse(base({'kakao_native_app_key': 'Not-A-Key'}), errors);
+      expect(errors.join('\n'), contains('카카오'));
+
+      const key = '0123456789abcdef0123456789abcdef';
+      final app = AppSpec.parse(
+        base({
+          'google_ios_client_id': '111-ios9.apps.googleusercontent.com',
+          'kakao_native_app_key': key,
+        }),
+        <String>[],
+      );
+      expect(app.kakaoUrlScheme, 'kakao$key');
+      final plist = plistRegion(Ssot.load(Repo.find()).permissions, app);
+      expect(plist, contains('<string>kakao$key</string>'));
+      expect(
+        plist,
+        contains('<string>com.googleusercontent.apps.111-ios9</string>'),
+        reason: '둘 다 한 목록에',
+      );
+      expect('CFBundleURLTypes'.allMatches(plist), hasLength(1), reason: '같은 키를 두 번 쓰면 뒤 것만 남는다');
+      expect(plist, contains('<string>kakaokompassauth</string>'));
+      final manifest = loginManifestRegion(app);
+      expect(manifest, contains('com.kakao.sdk.flutter.auth.AuthCodeHandlerActivity'));
+      expect(manifest, contains('android:exported="true"'));
+      expect(manifest, contains('android:scheme="kakao$key" android:host="oauth"'));
+      expect(appLinksDart(app), contains("static const kakaoNativeAppKey = '$key';"));
     });
   });
 

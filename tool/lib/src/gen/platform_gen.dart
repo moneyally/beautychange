@@ -13,6 +13,12 @@ List<GenFile> platformFiles(Ssot s) => [
     region: 'bc_tool:permissions',
     sources: ['ssot/permissions.yaml'],
   ),
+  GenFile(
+    '$androidMain/AndroidManifest.xml',
+    loginManifestRegion(s.app),
+    region: 'bc_tool:login',
+    sources: ['ssot/app.yaml'],
+  ),
   ...androidStrings(s.app),
   GenFile(
     '$iosRunner/Info.plist',
@@ -58,6 +64,27 @@ String manifestRegion(PermissionsSpec p) {
       b.writeln('    </intent>');
     }
     b.writeln('</queries>');
+  }
+  return b.toString();
+}
+
+/// 카카오 로그인이 앱으로 돌아오는 화면 (카카오 Flutter 시작하기 — Android 12+ 는 exported=true 필수).
+/// 앱 키가 없으면 아무것도 넣지 않는다.
+String loginManifestRegion(AppSpec app) {
+  final b = StringBuffer()..writeln('<!-- ssot/app.yaml login 에서 생성. $generatedNote -->');
+  final scheme = app.kakaoUrlScheme;
+  if (scheme != null) {
+    b
+      ..writeln(
+        '<activity android:name="com.kakao.sdk.flutter.auth.AuthCodeHandlerActivity" android:exported="true">',
+      )
+      ..writeln('    <intent-filter android:label="flutter_web_auth">')
+      ..writeln('        <action android:name="android.intent.action.VIEW" />')
+      ..writeln('        <category android:name="android.intent.category.DEFAULT" />')
+      ..writeln('        <category android:name="android.intent.category.BROWSABLE" />')
+      ..writeln('        <data android:scheme="$scheme" android:host="oauth" />')
+      ..writeln('    </intent-filter>')
+      ..writeln('</activity>');
   }
   return b.toString();
 }
@@ -113,6 +140,10 @@ String plistRegion(PermissionsSpec p, AppSpec app) {
         ..writeln('<key>GIDServerClientID</key>')
         ..writeln('<string>$server</string>');
     }
+  }
+  // 로그인 뒤 앱으로 돌아올 주소: Google(클라이언트 ID 뒤집은 것)·카카오(kakao{앱 키}).
+  final schemes = [?app.googleIosUrlScheme, ?app.kakaoUrlScheme];
+  if (schemes.isNotEmpty) {
     b
       ..writeln('<key>CFBundleURLTypes</key>')
       ..writeln('<array>')
@@ -120,17 +151,22 @@ String plistRegion(PermissionsSpec p, AppSpec app) {
       ..writeln('\t\t<key>CFBundleTypeRole</key>')
       ..writeln('\t\t<string>Editor</string>')
       ..writeln('\t\t<key>CFBundleURLSchemes</key>')
-      ..writeln('\t\t<array>')
-      ..writeln('\t\t\t<string>${app.googleIosUrlScheme}</string>')
+      ..writeln('\t\t<array>');
+    for (final sc in schemes) {
+      b.writeln('\t\t\t<string>$sc</string>');
+    }
+    b
       ..writeln('\t\t</array>')
       ..writeln('\t</dict>')
       ..writeln('</array>');
   }
-  if (p.querySchemes.isNotEmpty) {
+  // 카카오톡 앱으로 로그인할 수 있는지 물어보는 주소 (카카오 문서: 로그인만 쓰면 kakaokompassauth).
+  final queries = [...p.querySchemes, if (app.kakaoUrlScheme != null) 'kakaokompassauth'];
+  if (queries.isNotEmpty) {
     b
       ..writeln('<key>LSApplicationQueriesSchemes</key>')
       ..writeln('<array>');
-    for (final q in p.querySchemes) {
+    for (final q in queries) {
       b.writeln('\t<string>$q</string>');
     }
     b.writeln('</array>');

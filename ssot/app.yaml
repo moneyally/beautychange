@@ -23,7 +23,10 @@ links:
 #   google_server_client_id = '웹 애플리케이션' 클라이언트 ID. Android·iOS 의 ID 토큰 aud 가 되고, 서버 BC_GOOGLE_CLIENT_IDS 에도 넣는다.
 #   google_ios_client_id    = 'iOS' 클라이언트 ID (번들 ID 로 만든 것). Info.plist 의 돌아올 주소가 된다.
 # Android 는 같은 프로젝트에 'Android' 클라이언트(패키지 이름 + 서명 SHA-1)만 만들어 두면 된다 (앱엔 안 넣음).
-# 비어 있으면 앱이 Google 로그인을 숨기고, bc_tool check --release 가 막는다.
+# 카카오 (ADR 0027): 카카오디벨로퍼스 → 내 애플리케이션 → 앱 키 → '네이티브 앱 키' (영문·숫자 32자, 공개값).
+#   같은 값을 서버 BC_KAKAO_APP_KEYS 에도 넣는다. 카카오 로그인·OpenID Connect 를 켜고, 동의항목은 비워 둔다.
+# 비어 있으면 앱이 그 로그인을 숨기고, bc_tool check --release 가 막는다.
 login:
   google_server_client_id: ""
   google_ios_client_id: ""
+  kakao_native_app_key: ""

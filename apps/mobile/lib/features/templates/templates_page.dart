@@ -9,7 +9,9 @@ import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
+import 'package:beautychange/core/widgets/choice_sheet.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -406,6 +408,9 @@ class _Masonry extends StatelessWidget {
   }
 }
 
+/// 필터 [사용] 시트에서 고른 것. none = 아무것도 안 골라진 시작 값(✓ 없음).
+enum _FilterUse { none, camera, photo }
+
 /// 카드 하나: 그림(AI 표지 / 필터 견본) + 아래 ☆ · [사용].
 class _TemplateCard extends ConsumerWidget {
   const new({required this.item});
@@ -413,12 +418,40 @@ class _TemplateCard extends ConsumerWidget {
   final TemplateItem item;
 
   void _use(BuildContext context, WidgetRef ref) {
-    ref.read(templateShelfProvider.notifier).used(item.key);
     switch (item) {
       case AiItem(:final t):
+        ref.read(templateShelfProvider.notifier).used(item.key);
         unawaited(context.push(Routes.aiTemplateWith(t.id)));
       case FilterItem(:final f):
+        unawaited(_useFilter(context, ref, f));
+    }
+  }
+
+  /// 필터는 찍을 때도, 이미 있는 사진에도 쓴다 → 고르게 한다 (고른 뒤에 '최근'에 남긴다).
+  Future<void> _useFilter(BuildContext context, WidgetRef ref, FilterDef f) async {
+    final l = AppLocalizations.of(context);
+    final how = await showChoiceSheet<_FilterUse>(
+      context,
+      title: filterLabel(l, f.id),
+      current: _FilterUse.none,
+      keyPrefix: 'templates.how',
+      options: [(_FilterUse.camera, l.templatesUseCamera), (_FilterUse.photo, l.templatesUsePhoto)],
+    );
+    if (how == null || how == _FilterUse.none || !context.mounted) return;
+    ref.read(templateShelfProvider.notifier).used(item.key);
+    switch (how) {
+      case _FilterUse.camera:
         unawaited(context.push(Routes.cameraWith(filterId: f.id)));
+      case _FilterUse.photo:
+        final paths = await pickPhotos(context, ref);
+        if (paths.isEmpty || !context.mounted) return;
+        unawaited(
+          context.push(
+            Routes.editorWith(source: paths.first, category: ToolCategory.filter, filterId: f.id),
+          ),
+        );
+      case _FilterUse.none:
+        break;
     }
   }
 

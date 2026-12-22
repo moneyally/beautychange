@@ -837,5 +837,8 @@
   "aiHistoryDeleteTitle": "Delete this record?",
   "aiHistoryDeleteBody": "This removes the AI photos and record kept in this app only. Photos you saved to your library stay.",
   "aiHistoryDeleteButton": "Delete",
-  "aiHistoryDeletedToast": "Record deleted"
+  "aiHistoryDeletedToast": "Record deleted",
+  "templatesUseCamera": "Shoot with camera",
+  "templatesUsePhoto": "Apply to a photo",
+  "projectsMoreTooltip": "More"
 }

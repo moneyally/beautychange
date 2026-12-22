@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:beautychange/app/router.dart';
@@ -143,17 +144,35 @@ class _ProjectTile extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: BcSpace.xs),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          Text(
-            saved ? l.projectsSaved : l.projectsUnsaved,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
+          // 길게 누르기 메뉴는 아무도 모른다 → 같은 메뉴를 여는 … 버튼을 늘 보이게 둔다.
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    Text(
+                      saved ? l.projectsSaved : l.projectsUnsaved,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                key: ValueKey('projects.more.${project.id}'),
+                tooltip: l.projectsMoreTooltip,
+                icon: const Icon(Icons.more_horiz),
+                onPressed: () => unawaited(_menu(context, ref)),
+              ),
+            ],
           ),
         ],
       ),

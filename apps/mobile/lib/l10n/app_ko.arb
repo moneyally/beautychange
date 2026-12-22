@@ -3488,5 +3488,17 @@
   "aiHistoryDeletedToast": "기록을 지웠어요",
   "@aiHistoryDeletedToast": {
     "description": "보관함 기록 지운 뒤"
+  },
+  "templatesUseCamera": "카메라로 찍기",
+  "@templatesUseCamera": {
+    "description": "필터 [사용] 시트: 카메라로 열기"
+  },
+  "templatesUsePhoto": "내 사진에 입히기",
+  "@templatesUsePhoto": {
+    "description": "필터 [사용] 시트: 사진 골라 편집기로"
+  },
+  "projectsMoreTooltip": "더 보기",
+  "@projectsMoreTooltip": {
+    "description": "프로젝트 칸 … 버튼 설명 (복제·이름·삭제 메뉴)"
   }
 }

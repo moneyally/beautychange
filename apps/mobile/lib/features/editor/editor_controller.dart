@@ -20,7 +20,7 @@ import 'package:flutter_riverpod/misc.dart';
 /// 에디터를 여는 방법: 새 사진 경로 또는 기존 프로젝트 id.
 @immutable
 class EditorArgs {
-  const new({this.sourcePath, this.projectId, this.category, this.rotateTurns = 0});
+  const new({this.sourcePath, this.projectId, this.category, this.rotateTurns = 0, this.filterId});
 
   final String? sourcePath;
   final String? projectId;
@@ -31,16 +31,20 @@ class EditorArgs {
   /// 새 사진을 이만큼(90° 단위) 돌린 채 시작한다 (카메라 돌리기). 기존 프로젝트에는 쓰지 않는다.
   final int rotateTurns;
 
+  /// 새 사진에 이 필터를 기본(후면) 세기로 한 줄 넣고 시작한다. 모르는 id 면 무시. 기존 프로젝트에는 쓰지 않는다.
+  final String? filterId;
+
   @override
   bool operator ==(Object other) =>
       other is EditorArgs &&
       other.sourcePath == sourcePath &&
       other.projectId == projectId &&
       other.category == category &&
-      other.rotateTurns == rotateTurns;
+      other.rotateTurns == rotateTurns &&
+      other.filterId == filterId;
 
   @override
-  int get hashCode => Object.hash(sourcePath, projectId, category, rotateTurns);
+  int get hashCode => Object.hash(sourcePath, projectId, category, rotateTurns, filterId);
 }
 
 /// 지금 열어 둔 도구와 아직 적용하지 않은 값.
@@ -239,6 +243,8 @@ class EditorController extends Notifier<EditorState> {
       final repo = ref.read(projectRepositoryProvider);
       Project? project;
       if (args.projectId != null) project = await repo.find(args.projectId!);
+      // 불러오는 사이에 편집기를 닫으면(뒤로 가기) 이미 정리된 곳에 쓰지 않는다.
+      if (!ref.mounted) return;
       if (project == null) {
         final src = args.sourcePath;
         if (src == null) {
@@ -255,38 +261,64 @@ class EditorController extends Notifier<EditorState> {
           createdAt: now,
           updatedAt: now,
         );
+        if (!ref.mounted) return;
       }
       state = state.copyWith(status: EditorStatus.ready, project: project, stack: project.stack);
       unawaited(_findFaces(project.sourcePath));
       await _openPreview(project.sourcePath);
     } on Object {
+      if (!ref.mounted) return;
       state = state.copyWith(status: EditorStatus.failed, error: () => EngineErrorCode.decode);
     }
   }
 
-  /// 새 프로젝트의 첫 편집 기록. 카메라에서 돌려 찍었으면 회전 한 줄 (되돌리기로 뺄 수 있다).
+  /// 새 프로젝트의 첫 편집 기록. 카메라에서 돌려 찍었으면 회전 한 줄, 템플릿 탭에서 필터를 골라 왔으면
+  /// 그 필터 한 줄 (둘 다 되돌리기로 뺄 수 있다). PRO 필터도 넣고, 저장할 때 평소처럼 고르게 한다 (ADR 0019).
   EditStack _startStack(DateTime now) {
+    var stack = EditStack.empty;
     final turns = args.rotateTurns % 4;
-    if (turns == 0) return EditStack.empty;
-    return EditStack.empty.apply(
-      EditOp(
-        id: _newId(),
-        type: _rotateTool,
-        params: {'angle': turns * 90, 'flipH': false, 'flipV': false},
-        createdAt: now,
-      ),
-    );
+    if (turns != 0) {
+      stack = stack.apply(
+        EditOp(
+          id: _newId(),
+          type: _rotateTool,
+          params: {'angle': turns * 90, 'flipH': false, 'flipV': false},
+          createdAt: now,
+        ),
+      );
+    }
+    final filter = builtInFilters.where((f) => f.id == args.filterId).firstOrNull;
+    if (filter != null) {
+      stack = stack.apply(
+        EditOp(
+          id: _newId(),
+          type: _filterTool,
+          params: {'filter': filter.id, 'amount': filter.rearIntensity},
+          createdAt: now,
+        ),
+      );
+    }
+    return stack;
   }
 
   static const _rotateTool = 'edit.rotate';
+  static const _filterTool = 'filter.lut';
 
   Future<void> _openPreview(String path) async {
     try {
-      final preview = await _engine.openPreview(path);
+      // 닫힌 뒤엔 ref 로 엔진을 꺼낼 수 없으니 기다리기 전에 잡아 둔다.
+      final engine = _engine;
+      final preview = await engine.openPreview(path);
+      if (!ref.mounted) {
+        // 여는 사이에 닫혔다 → onDispose 는 이미 지나갔으니 여기서 닫는다 (텍스처가 남지 않게).
+        unawaited(engine.closePreview(preview.textureId).catchError((Object _) {}));
+        return;
+      }
       _previewTexture = preview.textureId;
       state = state.copyWith(preview: () => preview, engineAvailable: true);
       await _pushPreview();
     } on EngineException catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         engineAvailable: false,
         error: () => e.code == EngineErrorCode.unsupported ? null : e.code,

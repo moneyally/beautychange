@@ -2,8 +2,10 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
+import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -145,6 +147,10 @@ void main() {
       await tester.scrollUntilVisible(use, 200, scrollable: find.byType(Scrollable).first);
       await tester.tap(use);
       await tester.pumpAndSettle();
+      // 찍을지·내 사진에 입힐지 고른다. 고르기 전엔 최근에 안 남는다.
+      expect(app.container.read(templateShelfProvider).recent, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('templates.how._FilterUse.camera')));
+      await tester.pumpAndSettle();
       expect(app.router.state.uri.toString(), Routes.cameraWith(filterId: f.id));
       expect(app.container.read(templateShelfProvider).recent.first, filterKey(f.id));
       app.router.go(Routes.templates);
@@ -152,6 +158,71 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('templates.scope.recent')));
       await tester.pumpAndSettle();
       expect(find.byKey(ValueKey('templates.card.${filterKey(f.id)}')), findsOneWidget);
+    });
+
+    testWidgets('필터 사용 → 내 사진에 입히기: 사진을 고르면 그 필터가 들어간 채 필터 묶음이 열린다', (tester) async {
+      final app = TestApp(extraPrefs: {galleryPromptedKey: true})
+        ..systemPickResult = '/fake/picked.jpg';
+      await app.pump(tester, location: Routes.templates);
+      final f = builtInFilters[2];
+      final use = find.byKey(ValueKey('templates.use.${filterKey(f.id)}'));
+      await tester.scrollUntilVisible(use, 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('templates.how._FilterUse.photo')));
+      await tester.pumpAndSettle();
+      expect(app.router.state.matchedLocation, Routes.editor);
+      expect(app.router.state.uri.queryParameters['filter'], f.id);
+      expect(app.router.state.uri.queryParameters['tool'], ToolCategory.filter.name);
+      final args = EditorArgs(
+        sourcePath: '/fake/picked.jpg',
+        category: ToolCategory.filter,
+        filterId: f.id,
+      );
+      final ops = app.container.read(editorControllerProvider(args)).stack.active;
+      expect(ops.map((o) => (o.type, o.params['filter'], o.params['amount'])), [
+        ('filter.lut', f.id, f.rearIntensity),
+      ]);
+    });
+
+    testWidgets('모르는 필터 이름이 주소로 와도 편집기는 빈 묶음으로 연다', (tester) async {
+      final app = TestApp();
+      await app.pump(tester);
+      const args = EditorArgs(sourcePath: '/fake/a.jpg', filterId: 'no_such_filter');
+      final sub = app.container.listen(editorControllerProvider(args), (_, _) {});
+      addTearDown(sub.close);
+      for (var i = 0; i < 20 && sub.read().status == EditorStatus.loading; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      expect(sub.read().status, EditorStatus.ready);
+      expect(sub.read().stack.active, isEmpty);
+    });
+
+    testWidgets('편집기를 열자마자 닫아도(불러오는 중) 닫힌 곳에 쓰다 오류가 나지 않는다', (tester) async {
+      final app = TestApp();
+      await app.pump(tester);
+      const args = EditorArgs(sourcePath: '/fake/a.jpg');
+      app.container.read(editorControllerProvider(args)); // 듣는 사람이 없어 바로 정리된다
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('사진 고르기를 그만두면 아무 데도 안 가고 최근에도 안 남는다', (tester) async {
+      final app = TestApp();
+      await app.pump(tester, location: Routes.templates);
+      final f = builtInFilters[2];
+      final use = find.byKey(ValueKey('templates.use.${filterKey(f.id)}'));
+      await tester.scrollUntilVisible(use, 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10)); // 시트 밖 = 닫기
+      await tester.pumpAndSettle();
+      expect(app.router.state.matchedLocation, Routes.templates);
+      expect(app.container.read(templateShelfProvider).recent, isEmpty);
     });
 
     testWidgets('검색: 이름으로 좁히고, 없으면 다른 말로 찾으라고 한다', (tester) async {

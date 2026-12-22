@@ -14,7 +14,7 @@
 - **서버**: AI 템플릿(ADR 0014, OpenAI·크레딧·작업 줄·암호화 보관), 신고, 지우기 마스크, **RevenueCat 웹훅 → 크레딧 원장·PRO 상태(ADR 0025)**,
   **계정(ADR 0026)**: Google(ID 토큰 검사)·Apple(서버가 1회용 코드 교환, refresh token 봉인) 로그인 · 로그아웃 · 계정 삭제(크레딧 0·기기 전부 끊기·AI 사진 바로 지움·Apple 연결 끊기 outbox 재시도).
   앱: 나 탭 맨 위 계정 줄 → 로그인 시트(iOS Apple+Google, Android Google) → 계정 화면(로그아웃·계정 삭제). 실제 로그인 창·iOS 서명은 기기에서 미확인.
-  **로그인 정보는 `identities` 표로 분리(ADR 0027, 0006)** — 회원가입 = 처음 로그인. **서버: 카카오(ID 토큰 검사)·이메일+비밀번호(Argon2id, 잠금, 비밀번호 찾기 메일 번호) 됨(ADR 0027)** — 앱 화면은 다음 1.
+  **로그인 정보는 `identities` 표로 분리(ADR 0027, 0006)** — 회원가입 = 처음 로그인. **카카오·이메일+비밀번호 (ADR 0027)**: 서버(ID 토큰 검사·Argon2id·잠금·찾기 메일 번호)와 앱(로그인 시트 카카오 버튼·이메일 로그인/가입·비밀번호 찾기) 됨. 실제 카카오 로그인 창·메일 도착은 미확인.
 - **앱 안 DB (ADR 0028)**: drift(SQLite) — 프로젝트(+휴지통 30일·되살리기 화면)·AI 보관함·템플릿 별/최근. 서버 출입증은 키체인·키스토어(평문 기기 설정에서 옮김).
   작은 설정은 SharedPreferences 그대로, 사진은 앱 폴더 파일. 실제 폰에서 DB·보안 저장소는 미확인.
   앱은 `--dart-define=BC_API_URL=…` 이 있을 때만 AI 가 보인다. 실제 OpenAI 호출·실제 스토어 구매·실제 기기 공유는 미확인.
@@ -23,10 +23,9 @@
 ## 다음 할 일 (순서대로)
 
 0. **크레딧 실제 확인**: 오너가 RevenueCat 대시보드 웹훅 + 서버 `.env` 를 넣은 뒤 샌드박스 구매 한 번(웹훅 모양·지연). PRO 구독 사용자도 서버와 묶을지(앱 시작 때 logIn) 정하기.
-1. **카카오 로그인·이메일+비밀번호 앱 화면 (ADR 0027)**: 로그인 시트에 카카오 버튼(kakao_flutter_sdk_user) + 이메일 가입/로그인/비밀번호 찾기 화면. 서버는 끝남.
-2. **같은 동작 같은 모양**: 시스템 선택기를 바로 부르는 3곳(온보딩·편집기 [새 사진]·빈 편집기)을 `pickPhotos` 로.
-3. **S2 남은 것**: 6번(카메라, Dart) → 5번(안드로이드 권한, Kotlin — 여기선 빌드 못 함, 코드·Dart 시험까지) → 피부 검사 강화 → 11번 나머지는 S4 엔진에서.
-4. 그림: AI 템플릿 표지 — 목록 템플릿 40개 중 6개만 있음(34장 없음). 홈·처음·결제 위쪽 사진(`docs/assets/IMAGE_PROMPTS.md`).
+1. **같은 동작 같은 모양**: 시스템 선택기를 바로 부르는 3곳(온보딩·편집기 [새 사진]·빈 편집기)을 `pickPhotos` 로.
+2. **S2 남은 것**: 6번(카메라, Dart) → 5번(안드로이드 권한, Kotlin — 여기선 빌드 못 함, 코드·Dart 시험까지) → 피부 검사 강화 → 11번 나머지는 S4 엔진에서.
+3. 그림: AI 템플릿 표지 — 목록 템플릿 40개 중 6개만 있음(34장 없음). 홈·처음·결제 위쪽 사진(`docs/assets/IMAGE_PROMPTS.md`).
    받으면 `apps/mobile/assets/ai_covers/<id>.webp`(768×1152, 200KB 안) + `ssot/ai_templates.yaml cover:` 한 줄.
 5. 서버 템플릿 목록·인기 수(`content_packs`)·원격 설정(`remote_config`) 연결 — 지금 표만 있고 아무도 안 읽음. `events` 표도 미사용.
 6. AI 탭 '글자 바꾸기'(조사 먼저) · 틀(콜라주).
@@ -45,6 +44,10 @@
 
 ## 오너가 정할 것
 
+- **카카오 켜기 (ADR 0027)**: 카카오디벨로퍼스 → 앱 만들기 → 플랫폼에 Android 패키지 `com.beautychange.app` + 키 해시(디버그·출시 둘 다), iOS 번들 ID →
+  카카오 로그인 켜기 + **OpenID Connect 켜기** + 동의항목 비워 두기 → '네이티브 앱 키'(공개값)를 `ssot/app.yaml login.kakao_native_app_key` 와 서버 `BC_KAKAO_APP_KEYS` 에. 무료.
+- **비밀번호 찾기 메일 켜기 (ADR 0027)**: 우리 도메인 하나 → Resend(무료 월 3,000통) 가입·도메인 인증(SPF·DKIM·DMARC) → 서버 `BC_RESEND_API_KEY`(비밀, 채팅에 붙이지 말 것)·`BC_MAIL_FROM`.
+  없으면 앱이 '비밀번호를 잊었어요'를 숨긴다 (이메일 가입·로그인은 됨).
 - **로그인 켜기 (ADR 0026)**: ① Google Cloud 콘솔에 OAuth 클라이언트 3개(웹·iOS 번들 `com.beautychange.app`·Android 패키지+서명 SHA-1) →
   웹·iOS ID 를 `ssot/app.yaml login` 에(공개값), 서버 `BC_GOOGLE_CLIENT_IDS` 에 웹·iOS ID. ② Apple 개발자 계정: App ID 에 Sign in with Apple 켜기,
   키(.p8) 만들기 → 서버 `BC_APPLE_CLIENT_ID`(번들 ID)·`BC_APPLE_TEAM_ID`·`BC_APPLE_KEY_ID`·`BC_APPLE_PRIVATE_KEY`. 비어 있으면 그 로그인은 숨거나 503.
@@ -83,6 +86,11 @@
 
 ## 기록
 
+- 2026-12-22 앱 로그인 넓히기 (ADR 0027): 로그인 시트 맨 위 카카오(규정 버튼, `kakao_flutter_sdk_user` 2.1.0 — 카카오톡 → 실패면 카카오계정, 취소 3가지 구분) + [이메일로 계속하기] →
+  이메일 화면(로그인/처음이에요, 비밀번호 가리기·보기·자동 채우기, 이유별 오류, 서버 전에 모양·길이 막기) · 비밀번호 찾기(번호 받기 → 6자리 + 새 비밀번호, 가입 여부 안 알림).
+  나 탭 계정 줄은 서버만 있으면 늘(이메일 가입이 있어서). 계정 삭제 땐 Google disconnect·카카오 unlink. SSOT `login.kakao_native_app_key` → LoginConfig·Info.plist(돌아올 주소 한 목록·kakaokompassauth)·AndroidManifest(새 구간 `bc_tool:login`).
+  색 토큰 kakaoButton·onKakaoButton(명암 검사 포함). **버그 고침**: 앱이 모든 401 에 기기 출입증을 지워 비밀번호가 틀리면 익명 사용자와 끊길 수 있었음 → `unauthorized` 일 때만.
+  시험: 계정 화면 +8(카카오 1·이메일 6·삭제 연결 끊기), 서버 연결 +2, tool +1, 화면 전수 점검 +2 화면(8 크기 모두 넘침 없음). 뮤테이션 11개 다 잡힘. 실제 카카오 창·키 해시·메일 도착은 미확인.
 - 2026-12-22 서버 로그인 넓히기 (ADR 0027): `users.apple_sub/google_sub` → `identities`(회사, 번호) 표(0006, 회원가입 = 처음 로그인, 로그인한 기기가 처음 보는 로그인 → 새 계정).
   카카오 `POST /v1/auth/kakao`(OpenID Connect ID 토큰, iss kauth.kakao.com·aud 앱 키 `BC_KAKAO_APP_KEYS`). 이메일+비밀번호(0007): 가입·로그인·`/v1/auth/options`·비밀번호 찾기 시작/끝.
   비밀번호 = Argon2id(m=19 MiB, t=2, p=1)만 저장(Base64 같은 되돌릴 수 있는 값 없음 — 시험이 DB 를 뒤져 확인), 8~128자·흔한 비밀번호·이메일과 같은 것 거절, 없는 이메일도 같은 오류·같은 시간(가짜 해시),

@@ -47,6 +47,8 @@ class AccountPage extends ConsumerWidget {
             trailing: Text(switch (provider) {
               LoginProvider.apple => l.myAccountApple,
               LoginProvider.google => l.myAccountGoogle,
+              LoginProvider.kakao => l.myAccountKakao,
+              LoginProvider.email => l.myAccountEmail,
               null => '',
             }),
           ),

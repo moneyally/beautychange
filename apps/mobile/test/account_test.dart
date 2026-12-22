@@ -1,4 +1,5 @@
-// 계정 (ADR 0026): 나 탭 계정 줄 · 로그인 시트 · 계정 화면 · 로그아웃 · 계정 삭제.
+// 계정 (ADR 0026·0027): 나 탭 계정 줄 · 로그인 시트(카카오·Apple·Google·이메일) · 이메일 가입/로그인/비밀번호 찾기 ·
+// 계정 화면 · 로그아웃 · 계정 삭제.
 import 'dart:async';
 
 import 'package:beautychange/app/router.dart';
@@ -30,11 +31,13 @@ Future<TestApp> _signedIn(WidgetTester tester, {FakeAiApi? api, String provider 
 
 void main() {
   group('나 탭 계정 줄', () {
-    testWidgets('이 기기에서 쓸 로그인 방식이 없으면 줄이 없다', (tester) async {
+    testWidgets('회사 로그인이 하나도 없어도 서버가 있으면 줄이 있고, 시트엔 이메일만', (tester) async {
       final app = TestApp(aiApi: FakeAiApi());
       await app.pump(tester, location: Routes.my);
-      expect(find.byKey(const ValueKey('my.login')), findsNothing);
-      expect(find.byKey(const ValueKey('my.account')), findsNothing);
+      await _tap(tester, find.byKey(const ValueKey('my.login')));
+      expect(find.byKey(const ValueKey('login.email')), findsOneWidget);
+      expect(find.byKey(const ValueKey('login.kakao')), findsNothing);
+      expect(find.byKey(const ValueKey('login.google')), findsNothing);
     });
 
     testWidgets('서버가 없는 빌드는 로그인 방식이 있어도 줄이 없다', (tester) async {
@@ -185,6 +188,8 @@ void main() {
       await _tap(tester, find.text(en.accountDeleteConfirm).last);
       expect(api.deletes, 1);
       expect(app.billing.resets, 1);
+      expect(app.login.disconnects, 1, reason: '회사 쪽 연결(Google·카카오)도 끊는다');
+      expect(app.login.signOuts, 0);
       expect(app.router.state.matchedLocation, Routes.my);
       expect(find.text(en.accountDeleteDone), findsOneWidget);
       expect(find.byKey(const ValueKey('my.login')), findsOneWidget);
@@ -212,6 +217,155 @@ void main() {
       );
       await app.pump(tester, location: Routes.settings);
       expect(find.text(en.accountDeleteTitle), findsNothing);
+    });
+  });
+
+  group('카카오', () {
+    testWidgets('시트 맨 위에 카카오, 누르면 ID 토큰을 서버에 → 카카오 계정', (tester) async {
+      final api = FakeAiApi();
+      final login = FakeLogin(
+        available: [LoginProvider.apple, LoginProvider.google, LoginProvider.kakao],
+      );
+      final app = TestApp(aiApi: api, login: login);
+      await app.pump(tester, location: Routes.my);
+      await _tap(tester, find.byKey(const ValueKey('my.login')));
+      final kakaoY = tester.getTopLeft(find.byKey(const ValueKey('login.kakao'))).dy;
+      expect(kakaoY, lessThan(tester.getTopLeft(find.byKey(const ValueKey('login.google'))).dy));
+      expect(find.text(en.loginKakaoLabel), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('login.kakao')));
+      expect(login.asked, [LoginProvider.kakao]);
+      expect(api.logins, [('kakao', 'kakao-token')]);
+      expect(find.text(en.myAccountKakao), findsOneWidget);
+      expect(app.billing.identified, ['acct-1']);
+    });
+  });
+
+  group('이메일', () {
+    Future<(TestApp, FakeAiApi)> openEmail(WidgetTester tester, {FakeAiApi? api}) async {
+      final ai = api ?? FakeAiApi(balance: 3);
+      final app = TestApp(aiApi: ai);
+      await app.pump(tester, location: Routes.my);
+      await _tap(tester, find.byKey(const ValueKey('my.login')));
+      await _tap(tester, find.byKey(const ValueKey('login.email')));
+      expect(app.router.state.matchedLocation, Routes.emailLogin);
+      return (app, ai);
+    }
+
+    Future<void> fill(WidgetTester tester, String email, String password) async {
+      await tester.enterText(find.byKey(const ValueKey('email.address')), email);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('email.password')),
+          matching: find.byType(EditableText),
+        ),
+        password,
+      );
+    }
+
+    testWidgets('가입: 비밀번호는 가려져 있고, 가입하면 나 탭에 이메일 계정 (크레딧 그대로)', (tester) async {
+      final (app, api) = await openEmail(tester);
+      await _tap(tester, find.text(en.emailModeSignUp));
+      expect(find.text(en.emailSignUpBody), findsOneWidget);
+      await fill(tester, 'Yuna@Naver.com', 'blue-sky-2026');
+      final field = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('email.password')),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(field.obscureText, isTrue);
+      await _tap(tester, find.byTooltip(en.passwordShowTooltip));
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: find.byKey(const ValueKey('email.password')),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .obscureText,
+        isFalse,
+      );
+      await _tap(tester, find.byKey(const ValueKey('email.submit')));
+      expect(api.passwords, {'yuna@naver.com': 'blue-sky-2026'});
+      expect(app.router.state.matchedLocation, Routes.my);
+      expect(find.text(en.loginDoneToast), findsOneWidget);
+      expect(find.text(en.myAccountEmail), findsOneWidget);
+      expect(app.billing.identified, ['acct-1']);
+    });
+
+    testWidgets('가입: 짧은 비밀번호·이상한 이메일은 서버에 보내기 전에 막는다', (tester) async {
+      final (_, api) = await openEmail(tester);
+      await _tap(tester, find.text(en.emailModeSignUp));
+      await fill(tester, 'not-an-email', 'blue-sky-2026');
+      await _tap(tester, find.byKey(const ValueKey('email.submit')));
+      expect(find.text(en.emailErrorBadEmail), findsOneWidget);
+      await fill(tester, 'a@b.com', 'short');
+      await _tap(tester, find.byKey(const ValueKey('email.submit')));
+      expect(find.text(en.emailErrorShort), findsOneWidget);
+      expect(api.signupCalls, 0, reason: '서버에 보내기 전에 막는다');
+    });
+
+    testWidgets('가입: 이미 있는 이메일이면 알려 주고, 로그인으로 들어오면 된다', (tester) async {
+      final api = FakeAiApi()..passwords['a@b.com'] = 'blue-sky-2026';
+      final (app, _) = await openEmail(tester, api: api);
+      await _tap(tester, find.text(en.emailModeSignUp));
+      await fill(tester, 'a@b.com', 'other-sky-2026');
+      await _tap(tester, find.byKey(const ValueKey('email.submit')));
+      expect(find.text(en.emailErrorTaken), findsOneWidget);
+      expect(app.router.state.matchedLocation, Routes.emailLogin);
+      await _tap(tester, find.text(en.emailModeSignIn));
+      expect(find.text(en.emailErrorTaken), findsNothing, reason: '고르기를 바꾸면 오류를 지운다');
+      await fill(tester, 'a@b.com', 'wrong-pass-1');
+      await _tap(tester, find.byKey(const ValueKey('email.submit')));
+      expect(find.text(en.emailErrorBadLogin), findsOneWidget);
+      await fill(tester, 'a@b.com', 'blue-sky-2026');
+      await _tap(tester, find.byKey(const ValueKey('email.submit')));
+      expect(find.text(en.myAccountEmail), findsOneWidget);
+    });
+
+    testWidgets('서버가 메일을 안 켰으면 비밀번호 찾기 버튼이 없다', (tester) async {
+      await openEmail(tester, api: FakeAiApi()..passwordReset = false);
+      expect(find.byKey(const ValueKey('email.forgot')), findsNothing);
+    });
+
+    testWidgets('비밀번호 찾기: 적어 둔 이메일로 번호 → 틀린 번호는 알려 주고 → 맞으면 바뀌고 로그인', (tester) async {
+      final api = FakeAiApi()..passwords['a@b.com'] = 'old-sky-2026';
+      final (app, _) = await openEmail(tester, api: api);
+      await tester.enterText(find.byKey(const ValueKey('email.address')), 'a@b.com');
+      await _tap(tester, find.byKey(const ValueKey('email.forgot')));
+      expect(app.router.state.matchedLocation, Routes.passwordReset);
+      expect(find.text(en.resetBody), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('reset.submit')));
+      expect(api.resetStarts, ['a@b.com']);
+      expect(find.text(en.resetSentBody('a@b.com')), findsOneWidget);
+      expect(find.text(en.resetOtherDevicesNote), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('reset.code')), '999999');
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('reset.password')),
+          matching: find.byType(EditableText),
+        ),
+        'new-sky-2027',
+      );
+      await _tap(tester, find.byKey(const ValueKey('reset.submit')));
+      expect(find.text(en.resetErrorBadCode), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('reset.code')), '123456');
+      await _tap(tester, find.byKey(const ValueKey('reset.submit')));
+      expect(api.passwords['a@b.com'], 'new-sky-2027');
+      expect(app.router.state.matchedLocation, Routes.my);
+      expect(find.text(en.resetDoneToast), findsOneWidget);
+      expect(find.text(en.myAccountEmail), findsOneWidget);
+    });
+
+    testWidgets('가입하지 않은 이메일도 똑같이 보냈다고 한다 (가입 여부를 알리지 않음)', (tester) async {
+      final (app, api) = await openEmail(tester);
+      unawaited(app.router.push(Routes.passwordReset));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('reset.email')), 'ghost@b.com');
+      await _tap(tester, find.byKey(const ValueKey('reset.submit')));
+      expect(find.text(en.resetSentBody('ghost@b.com')), findsOneWidget);
+      expect(api.resetCodes, isEmpty);
     });
   });
 }

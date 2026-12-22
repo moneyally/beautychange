@@ -8,32 +8,42 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
-/// 로그인 방식 (ADR 0026). 서버 응답의 'apple'·'google' 과 같은 이름.
+/// 로그인 방식 (ADR 0026·0027). [wire] = 서버 응답의 이름.
 enum LoginProvider {
-  apple,
-  google;
+  apple('apple'),
+  google('google'),
+  kakao('kakao'),
 
-  static LoginProvider? fromWire(String? v) => switch (v) {
-    'apple' => apple,
-    'google' => google,
-    _ => null,
-  };
+  /// 이메일+비밀번호 (OS 로그인 창이 아니라 앱 화면).
+  email('password');
+
+  new(this.wire);
+
+  final String wire;
+
+  static LoginProvider? fromWire(String? v) => values.where((p) => p.wire == v).firstOrNull;
 }
 
 /// OS 의 로그인 창. 시험에서는 가짜로 바꿔 낀다.
 abstract interface class LoginProviders {
-  /// 이 기기에서 보여 줄 방식 (설정·OS 가 안 되면 빠진다). Apple 은 iOS 만 (안드로이드는 규정상 필수 아님, ADR 0026).
+  /// 이 기기에서 보여 줄 회사 로그인 (설정·OS 가 안 되면 빠진다). Apple 은 iOS 만 (안드로이드는 규정상 필수 아님, ADR 0026).
+  /// 이메일은 여기 없다 — 서버만 있으면 늘 된다.
   List<LoginProvider> get available;
 
-  /// Google = ID 토큰, Apple = 1회용 인가 코드. 사용자가 창을 닫으면 null, 그 밖의 실패는 [LoginFailed].
+  /// Google·카카오 = ID 토큰, Apple = 1회용 인가 코드. 사용자가 창을 닫으면 null, 그 밖의 실패는 [LoginFailed].
   Future<String?> credential(LoginProvider provider);
 
-  /// 로그아웃 뒤 다음 로그인에서 계정을 다시 고르게 한다 (Google 만 기기에 세션이 남음).
+  /// 로그아웃 뒤 다음 로그인에서 계정을 다시 고르게 한다 (기기에 남은 Google·카카오 세션 정리).
   Future<void> signOut();
+
+  /// 계정을 지울 때: 회사 쪽 연결(동의)까지 끊는다 (Google disconnect·카카오 unlink). Apple 은 서버가 끊는다.
+  Future<void> disconnect();
 }
 
 class LoginFailed implements Exception {
@@ -50,6 +60,7 @@ class PlatformLoginProviders implements LoginProviders {
   new();
 
   Future<void>? _googleReady;
+  Future<void>? _kakaoReady;
 
   static bool get _ios => !kIsWeb && Platform.isIOS;
   static bool get _android => !kIsWeb && Platform.isAndroid;
@@ -58,10 +69,47 @@ class PlatformLoginProviders implements LoginProviders {
   List<LoginProvider> get available => [
     // 애플 규정 4.8: 다른 회사 로그인을 주면 같은 수준의 로그인도 함께 (iOS).
     if (_ios) LoginProvider.apple,
+    if (LoginConfig.kakaoNativeAppKey.isNotEmpty && (_ios || _android)) LoginProvider.kakao,
     if (LoginConfig.googleServerClientId.isNotEmpty &&
         (_android || (_ios && LoginConfig.googleIosClientId.isNotEmpty)))
       LoginProvider.google,
   ];
+
+  Future<void> _kakao() =>
+      _kakaoReady ??= KakaoSdk.init(nativeAppKey: LoginConfig.kakaoNativeAppKey);
+
+  /// 사용자가 카카오 창을 닫음 (카카오 문서: PlatformException CANCELED, 동의 화면 취소 = access_denied).
+  static bool _kakaoCancelled(Object e) =>
+      (e is PlatformException && e.code == 'CANCELED') ||
+      (e is KakaoClientException && e.reason == ClientErrorCause.cancelled) ||
+      (e is KakaoAuthException && e.error == AuthErrorCause.accessDenied);
+
+  /// 카카오톡이 있으면 카카오톡으로, 실패하면(취소 말고) 카카오계정 웹 로그인으로 (카카오 문서 권장 흐름).
+  Future<String?> _kakaoIdToken() async {
+    await _kakao();
+    try {
+      OAuthToken token;
+      if (await isKakaoTalkInstalled()) {
+        try {
+          token = await UserApi.instance.loginWithKakaoTalk();
+        } on Object catch (e) {
+          if (_kakaoCancelled(e)) return null;
+          token = await UserApi.instance.loginWithKakaoAccount();
+        }
+      } else {
+        token = await UserApi.instance.loginWithKakaoAccount();
+      }
+      final id = token.idToken;
+      // OpenID Connect 를 안 켠 앱이면 ID 토큰이 없다 (카카오디벨로퍼스 설정).
+      if (id == null || id.isEmpty) throw const LoginFailed('no_id_token');
+      return id;
+    } on LoginFailed {
+      rethrow;
+    } on Object catch (e) {
+      if (_kakaoCancelled(e)) return null;
+      throw LoginFailed('kakao:$e');
+    }
+  }
 
   /// google_sign_in 7: initialize 는 한 번만, 다른 호출보다 먼저.
   Future<void> _google() => _googleReady ??= GoogleSignIn.instance.initialize(
@@ -99,17 +147,50 @@ class PlatformLoginProviders implements LoginProviders {
         } on SignInWithAppleException catch (e) {
           throw LoginFailed('$e');
         }
+      case LoginProvider.kakao:
+        return await _kakaoIdToken();
+      case LoginProvider.email:
+        throw ArgumentError('이메일 로그인은 OS 로그인 창이 없어요');
     }
   }
 
   @override
   Future<void> signOut() async {
-    if (_googleReady == null) return;
-    try {
-      await GoogleSignIn.instance.signOut();
-    } on Object {
-      // 기기 세션만 정리하는 것이라 실패해도 로그아웃은 된다.
+    // 기기 세션만 정리하는 것이라 실패해도 로그아웃은 된다.
+    if (_googleReady != null) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } on Object {
+        // 위와 같음
+      }
     }
+    if (_kakaoReady != null) {
+      try {
+        await UserApi.instance.logout();
+      } on Object {
+        // 위와 같음
+      }
+    }
+  }
+
+  @override
+  Future<void> disconnect() async {
+    if (_googleReady != null) {
+      try {
+        await GoogleSignIn.instance.disconnect();
+      } on Object {
+        // 이미 끊겼거나 오프라인 — 계정 삭제는 서버가 이미 끝냈다.
+      }
+    }
+    if (LoginConfig.kakaoNativeAppKey.isNotEmpty) {
+      try {
+        await _kakao();
+        await UserApi.instance.unlink();
+      } on Object {
+        // 위와 같음
+      }
+    }
+    await signOut();
   }
 }
 
@@ -150,7 +231,7 @@ class AccountNotifier extends Notifier<AccountState> {
     if (p == null) {
       await prefs.remove(cacheKey);
     } else {
-      await prefs.setString(cacheKey, p.name);
+      await prefs.setString(cacheKey, p.wire);
     }
   }
 
@@ -174,7 +255,6 @@ class AccountNotifier extends Notifier<AccountState> {
     final api = _api;
     if (api == null) return AccountResult.unavailable;
     if (state.busy) return AccountResult.cancelled;
-    final billing = ref.read(billingServiceProvider);
     final login = ref.read(loginProvidersProvider);
     state = AccountState(provider: state.provider, busy: true);
     try {
@@ -184,12 +264,10 @@ class AccountNotifier extends Notifier<AccountState> {
       final me = switch (provider) {
         LoginProvider.google => await api.loginGoogle(credential),
         LoginProvider.apple => await api.loginApple(credential),
+        LoginProvider.kakao => await api.loginKakao(credential),
+        LoginProvider.email => throw ArgumentError('이메일은 signInWithEmail'),
       };
-      final p = LoginProvider.fromWire(me.provider) ?? provider;
-      await _remember(p);
-      // 결제도 이 계정으로 (크레딧·PRO 가 계정을 따라오게, ADR 0025). 못 묶어도 로그인은 된다 — 사기 전에 다시 묶는다.
-      await billing.identify(me.userId);
-      if (ref.mounted) state = AccountState(provider: p);
+      await _signedIn(me, provider);
       return AccountResult.done;
     } on LoginFailed {
       return AccountResult.failed;
@@ -202,6 +280,57 @@ class AccountNotifier extends Notifier<AccountState> {
       }
     }
   }
+
+  Future<void> _signedIn(AiMe me, LoginProvider fallback) async {
+    final p = LoginProvider.fromWire(me.provider) ?? fallback;
+    await _remember(p);
+    // 결제도 이 계정으로 (크레딧·PRO 가 계정을 따라오게, ADR 0025). 못 묶어도 로그인은 된다 — 사기 전에 다시 묶는다.
+    await ref.read(billingServiceProvider).identify(me.userId);
+    if (ref.mounted) state = AccountState(provider: p);
+  }
+
+  /// 이메일 화면 공통: 바쁨 표시 → 서버 → 로그인 처리. 성공이면 null, 아니면 서버 오류 코드
+  /// (email_taken·bad_login·too_many_attempts·password_too_short·password_too_common·bad_email·
+  /// minor_restricted·bad_code·code_expired·login_unavailable·network …).
+  Future<String?> _email(Future<AiMe?> Function(AiApi api) call) async {
+    final api = _api;
+    if (api == null) return 'login_unavailable';
+    if (state.busy) return 'busy';
+    state = AccountState(provider: state.provider, busy: true);
+    try {
+      await api.ensureDevice(birthYear: ref.read(appSettingsProvider).birthYear);
+      final me = await call(api);
+      if (me != null) await _signedIn(me, LoginProvider.email);
+      return null;
+    } on AiApiException catch (e) {
+      return e.code;
+    } finally {
+      if (ref.mounted) {
+        if (state.busy) state = AccountState(provider: state.provider);
+        ref.invalidate(aiCreditsProvider);
+      }
+    }
+  }
+
+  Future<String?> signUpWithEmail(String email, String password) => _email(
+    (api) => api.passwordSignup(
+      email: email,
+      password: password,
+      birthYear: ref.read(appSettingsProvider).birthYear,
+    ),
+  );
+
+  Future<String?> signInWithEmail(String email, String password) =>
+      _email((api) => api.passwordLogin(email: email, password: password));
+
+  /// 비밀번호 찾기 번호 보내기 (로그인 상태는 안 바뀐다).
+  Future<String?> sendResetCode(String email) => _email((api) async {
+    await api.passwordResetStart(email);
+    return null;
+  });
+
+  Future<String?> resetPassword(String email, String code, String newPassword) =>
+      _email((api) => api.passwordResetFinish(email: email, code: code, newPassword: newPassword));
 
   /// 이 기기만 로그아웃. 서버에 못 닿아도 기기는 로그아웃한다.
   Future<void> signOut() async {
@@ -231,7 +360,7 @@ class AccountNotifier extends Notifier<AccountState> {
       return false;
     }
     try {
-      await _afterLeave();
+      await _afterLeave(disconnect: true);
     } finally {
       if (ref.mounted) {
         state = const AccountState();
@@ -241,11 +370,23 @@ class AccountNotifier extends Notifier<AccountState> {
     return true;
   }
 
-  Future<void> _afterLeave() async {
+  Future<void> _afterLeave({bool disconnect = false}) async {
     await _remember(null);
     await ref.read(billingServiceProvider).reset();
-    await ref.read(loginProvidersProvider).signOut();
+    final login = ref.read(loginProvidersProvider);
+    await (disconnect ? login.disconnect() : login.signOut());
   }
 }
 
 final accountProvider = NotifierProvider<AccountNotifier, AccountState>(AccountNotifier.new);
+
+/// 서버가 켠 로그인 기능 (비밀번호 찾기 메일 등). 서버가 없거나 못 닿으면 다 끈 값.
+final authOptionsProvider = FutureProvider<AuthOptions>((ref) async {
+  final api = ref.watch(aiApiProvider);
+  if (api == null) return const AuthOptions();
+  try {
+    return await api.authOptions();
+  } on Object {
+    return const AuthOptions();
+  }
+});

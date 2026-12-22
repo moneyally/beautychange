@@ -17,7 +17,9 @@ import 'package:beautychange/features/editor/editor_page.dart';
 import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/my/account_delete_page.dart';
 import 'package:beautychange/features/my/account_page.dart';
+import 'package:beautychange/features/my/email_login_page.dart';
 import 'package:beautychange/features/my/my_page.dart';
+import 'package:beautychange/features/my/password_reset_page.dart';
 import 'package:beautychange/features/my/reports_page.dart';
 import 'package:beautychange/features/my/settings_page.dart';
 import 'package:beautychange/features/my/works_page.dart';
@@ -47,6 +49,8 @@ abstract final class Routes {
   static const aiReports = '/my/reports';
   static const account = '/my/account';
   static const deleteAccount = '/my/account/delete';
+  static const emailLogin = '/my/login';
+  static const passwordReset = '/my/login/reset';
   static const editor = '/editor';
   static const paywall = '/paywall';
   static const aiTemplate = '/ai/template';
@@ -54,6 +58,11 @@ abstract final class Routes {
   static const aiResult = '/ai/result';
   static const aiHistory = '/ai/history';
   static const aiErase = '/ai/erase';
+
+  /// 비밀번호 찾기 (이메일 화면에 적어 둔 주소를 그대로 넘긴다).
+  static String passwordResetWith({String email = ''}) => email.isEmpty
+      ? passwordReset
+      : Uri(path: passwordReset, queryParameters: {'email': email}).toString();
 
   static String cameraWith({String? filterId}) => filterId == null
       ? camera
@@ -166,6 +175,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                   ),
                   GoRoute(path: 'reports', builder: (_, _) => const AiReportsPage()),
                   GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
+                  GoRoute(
+                    path: 'login',
+                    builder: (_, _) => const EmailLoginPage(),
+                    routes: [
+                      GoRoute(
+                        path: 'reset',
+                        builder: (_, state) => PasswordResetPage(
+                          initialEmail: state.uri.queryParameters['email'] ?? '',
+                        ),
+                      ),
+                    ],
+                  ),
                   GoRoute(
                     path: 'account',
                     builder: (_, _) => const AccountPage(),

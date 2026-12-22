@@ -98,6 +98,8 @@ final List<SweepScreen> screens = [
   (name: '템플릿', location: Routes.templates, onboarding: false, live: false),
   (name: '작업', location: Routes.projects, onboarding: false, live: false),
   (name: '휴지통', location: Routes.projectTrash, onboarding: false, live: false),
+  (name: '이메일 로그인', location: Routes.emailLogin, onboarding: false, live: false),
+  (name: '비밀번호 찾기', location: Routes.passwordReset, onboarding: false, live: false),
   (name: 'AI 탭', location: Routes.ai, onboarding: false, live: false),
   (name: 'AI 말로 고치기', location: Routes.aiTemplateWith('free_edit'), onboarding: false, live: false),
   (name: '내 정보', location: Routes.my, onboarding: false, live: false),
@@ -178,7 +180,9 @@ class _Run {
     if (signedIn) ai.provider = 'apple';
     app = TestApp(
       // 나 탭 계정 줄·로그인 시트(두 방식)까지 누른다 (ADR 0026).
-      login: FakeLogin(available: const [LoginProvider.apple, LoginProvider.google]),
+      login: FakeLogin(
+        available: const [LoginProvider.apple, LoginProvider.google, LoginProvider.kakao],
+      ),
       fullEngine: !screen.live,
       settings: AppSettings(
         onboardingDone: !screen.onboarding,

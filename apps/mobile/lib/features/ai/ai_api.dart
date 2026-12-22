@@ -22,6 +22,17 @@ class AiApiException implements Exception {
   String toString() => 'AiApiException($code, $status)';
 }
 
+/// 서버가 켠 로그인 기능 (GET /v1/auth/options).
+@immutable
+class AuthOptions {
+  const new({this.passwordReset = false});
+
+  factory fromJson(Map<String, Object?> j) =>
+      AuthOptions(passwordReset: j['password_reset'] as bool? ?? false);
+
+  final bool passwordReset;
+}
+
 /// 작업 상태 (GET /v1/ai/jobs/{id}).
 class AiJob {
   const new({
@@ -128,6 +139,28 @@ abstract interface class AiApi {
   /// 이 기기를 Apple 계정에 묶는다 (서버가 1회용 인가 코드를 Apple 에 바꾼다).
   Future<AiMe> loginApple(String authorizationCode);
 
+  /// 이 기기를 카카오 계정에 묶는다 (카카오 OpenID Connect ID 토큰).
+  Future<AiMe> loginKakao(String idToken);
+
+  /// 이 서버가 켠 것 (메일 설정이 없으면 비밀번호 찾기를 숨긴다).
+  Future<AuthOptions> authOptions();
+
+  /// 이메일+비밀번호 가입. 이미 있는 이메일이면 AiApiException('email_taken').
+  Future<AiMe> passwordSignup({required String email, required String password, int? birthYear});
+
+  /// 이메일+비밀번호 로그인. 틀리면 'bad_login', 너무 많이 틀리면 'too_many_attempts'.
+  Future<AiMe> passwordLogin({required String email, required String password});
+
+  /// 비밀번호 찾기 번호를 메일로 (가입한 이메일이 아니어도 똑같이 끝난다).
+  Future<void> passwordResetStart(String email);
+
+  /// 번호가 맞으면 비밀번호를 바꾸고 이 기기로 로그인 (다른 기기는 로그아웃).
+  Future<AiMe> passwordResetFinish({
+    required String email,
+    required String code,
+    required String newPassword,
+  });
+
   /// 이 기기만 로그아웃. 서버에 못 닿아도 기기 토큰은 지운다 (다음 요청이 새 익명 기기로 시작).
   Future<void> logout();
 
@@ -230,6 +263,54 @@ class HttpAiApi implements AiApi {
       body: utf8.encode(jsonEncode({'authorization_code': authorizationCode})),
       contentType: 'application/json',
     ),
+  );
+
+  Future<Uint8List> _postJson(String path, Map<String, Object?> body) =>
+      _send('POST', path, body: utf8.encode(jsonEncode(body)), contentType: 'application/json');
+
+  @override
+  Future<AiMe> loginKakao(String idToken) async =>
+      _me(await _postJson('/v1/auth/kakao', {'id_token': idToken}));
+
+  @override
+  Future<AuthOptions> authOptions() async => AuthOptions.fromJson(
+    jsonDecode(utf8.decode(await _send('GET', '/v1/auth/options', auth: false)))
+        as Map<String, Object?>,
+  );
+
+  @override
+  Future<AiMe> passwordSignup({
+    required String email,
+    required String password,
+    int? birthYear,
+  }) async => _me(
+    await _postJson('/v1/auth/password/signup', {
+      'email': email,
+      'password': password,
+      'birth_year': ?birthYear,
+    }),
+  );
+
+  @override
+  Future<AiMe> passwordLogin({required String email, required String password}) async =>
+      _me(await _postJson('/v1/auth/password/login', {'email': email, 'password': password}));
+
+  @override
+  Future<void> passwordResetStart(String email) async {
+    await _postJson('/v1/auth/password/reset/start', {'email': email});
+  }
+
+  @override
+  Future<AiMe> passwordResetFinish({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async => _me(
+    await _postJson('/v1/auth/password/reset/finish', {
+      'email': email,
+      'code': code,
+      'new_password': newPassword,
+    }),
   );
 
   @override
@@ -351,7 +432,6 @@ class HttpAiApi implements AiApi {
     final bytes = await res.fold<BytesBuilder>(BytesBuilder(copy: false), (b, c) => b..add(c));
     final data = bytes.takeBytes();
     if (res.statusCode >= 200 && res.statusCode < 300) return data;
-    if (res.statusCode == 401) await prefs.clear(); // 토큰이 사라졌으면 다음에 새로 만든다.
     var code = 'server';
     try {
       final j = jsonDecode(utf8.decode(data)) as Map<String, Object?>;
@@ -359,6 +439,8 @@ class HttpAiApi implements AiApi {
     } on Object {
       // 서버가 JSON 이 아닌 오류를 돌려줌 (프록시 등).
     }
+    // 기기 토큰이 사라졌을 때만 지운다 (다음에 새로 만든다). 비밀번호가 틀린 401(bad_login)은 토큰과 무관하다.
+    if (res.statusCode == 401 && code == 'unauthorized') await prefs.clear();
     throw AiApiException(code, res.statusCode);
   }
 }

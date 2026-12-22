@@ -36,7 +36,7 @@ class FakeAiApi implements AiApi {
   @override
   Future<String> userId() async => user;
 
-  /// 로그인 상태 ('apple'·'google'·null). 로그인하면 [user] 가 [accountUser] 로 바뀐다 (계정에 붙음).
+  /// 로그인 상태 ('apple'·'google'·'kakao'·'password'·null). 로그인하면 [user] 가 [accountUser] 로 바뀐다 (계정에 붙음).
   String? provider;
   String accountUser = 'acct-1';
 
@@ -63,6 +63,65 @@ class FakeAiApi implements AiApi {
 
   @override
   Future<AiMe> loginApple(String authorizationCode) => _login('apple', authorizationCode);
+
+  @override
+  Future<AiMe> loginKakao(String idToken) => _login('kakao', idToken);
+
+  /// 서버가 비밀번호 찾기 메일을 켰는지.
+  bool passwordReset = true;
+
+  @override
+  Future<AuthOptions> authOptions() async => AuthOptions(passwordReset: passwordReset);
+
+  /// 가입한 이메일 → 비밀번호 (서버 흉내). 보낸 찾기 번호는 [resetCodes].
+  final Map<String, String> passwords = {};
+  final Map<String, String> resetCodes = {};
+  final List<String> resetStarts = [];
+
+  /// 가입 요청이 서버까지 온 횟수 (앱이 먼저 막았는지 보려고).
+  int signupCalls = 0;
+
+  @override
+  Future<AiMe> passwordSignup({
+    required String email,
+    required String password,
+    int? birthYear,
+  }) async {
+    signupCalls++;
+    final e = email.trim().toLowerCase();
+    if (loginError case final err?) throw err;
+    if (passwords.containsKey(e)) throw const AiApiException('email_taken', 409);
+    if (password.length < 8) throw const AiApiException('password_too_short', 400);
+    passwords[e] = password;
+    return await _login('password', e);
+  }
+
+  @override
+  Future<AiMe> passwordLogin({required String email, required String password}) async {
+    final e = email.trim().toLowerCase();
+    if (passwords[e] != password) throw const AiApiException('bad_login', 401);
+    return await _login('password', e);
+  }
+
+  @override
+  Future<void> passwordResetStart(String email) async {
+    final e = email.trim().toLowerCase();
+    resetStarts.add(e);
+    if (passwords.containsKey(e)) resetCodes[e] = '123456';
+  }
+
+  @override
+  Future<AiMe> passwordResetFinish({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    final e = email.trim().toLowerCase();
+    if (resetCodes[e] != code) throw const AiApiException('bad_code', 400);
+    resetCodes.remove(e);
+    passwords[e] = newPassword;
+    return await _login('password', e);
+  }
 
   @override
   Future<void> logout() async {

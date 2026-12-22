@@ -1,14 +1,17 @@
 import 'dart:async';
 
+import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
-/// 로그인 시트 (ADR 0026). 버튼은 각 회사 규정 모양: Apple = 패키지의 규정 버튼, Google = 공식 G 로고 + 규정 색·문구.
+/// 로그인 시트 (ADR 0026·0027). 버튼은 각 회사 규정 모양: 카카오 = 공식 말풍선 심볼 + 규정 색·문구,
+/// Apple = 패키지의 규정 버튼, Google = 공식 G 로고 + 규정 색·문구. 맨 아래 '이메일로 계속하기'.
 Future<void> showLoginSheet(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   useSafeArea: true,
@@ -43,7 +46,11 @@ class LoginSheet extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final busy = ref.watch(accountProvider.select((s) => s.busy));
-    final providers = ref.watch(loginProvidersProvider).available;
+    // 카카오를 맨 위에 (국내 10~20대가 가장 많이 쓰는 로그인, ADR 0027).
+    final providers = [...ref.watch(loginProvidersProvider).available]
+      ..sort(
+        (a, b) => (a == LoginProvider.kakao ? 0 : 1).compareTo(b == LoginProvider.kakao ? 0 : 1),
+      );
     final dark = Theme.of(context).brightness == Brightness.dark;
     // 작은 폰·큰 글씨에서도 넘치지 않게 시트 안을 스크롤.
     return SingleChildScrollView(
@@ -71,9 +78,26 @@ class LoginSheet extends ConsumerWidget {
                 label: l.loginGoogleLabel,
                 onPressed: busy ? null : () => unawaited(_go(context, ref, p)),
               ),
+              LoginProvider.kakao => _KakaoButton(
+                label: l.loginKakaoLabel,
+                onPressed: busy ? null : () => unawaited(_go(context, ref, p)),
+              ),
+              // 이메일은 OS 로그인 창이 아니라 아래 버튼.
+              LoginProvider.email => const SizedBox.shrink(),
             },
             const SizedBox(height: BcSpace.md),
           ],
+          TextButton(
+            key: const ValueKey('login.email'),
+            onPressed: busy
+                ? null
+                : () {
+                    final router = GoRouter.of(context);
+                    Navigator.of(context).pop();
+                    unawaited(router.push(Routes.emailLogin));
+                  },
+            child: Text(l.loginEmailButton),
+          ),
           if (busy) const LinearProgressIndicator(key: ValueKey('login.busy')),
         ],
       ),
@@ -109,6 +133,45 @@ class _GoogleButton extends StatelessWidget {
         children: [
           Image.asset(
             dark ? 'assets/brand/google_g_dark.png' : 'assets/brand/google_g_light.png',
+            width: BcSize.toolIcon - BcSpace.xs,
+            height: BcSize.toolIcon - BcSpace.xs,
+            excludeFromSemantics: true,
+          ),
+          const SizedBox(width: BcSpace.md),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 카카오 로그인 디자인 가이드: 바탕 #FEE500, 공식 말풍선 심볼(검정, 바꾸지 않음), 글자 검정 85%, 공식 문구.
+/// 심볼은 카카오가 배포한 로그인 리소스에서 잘라 쓴다 (docs/assets/KAKAO_SYMBOL_NOTICE.md).
+class _KakaoButton extends StatelessWidget {
+  const new({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BcTheme.of(context);
+    return FilledButton(
+      key: const ValueKey('login.kakao'),
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(BcSize.touchTarget),
+        backgroundColor: c.kakaoButton,
+        foregroundColor: c.onKakaoButton,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(BcRadius.md)),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Image.asset(
+            'assets/brand/kakao_symbol.png',
             width: BcSize.toolIcon - BcSpace.xs,
             height: BcSize.toolIcon - BcSpace.xs,
             excludeFromSemantics: true,

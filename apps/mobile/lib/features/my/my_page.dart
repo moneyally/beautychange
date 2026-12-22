@@ -285,7 +285,8 @@ class _PassCard extends ConsumerWidget {
 }
 
 /// 계정 줄. 둥근 얼굴 칸 + 로그인 상태 (참고 앱 '프로필 머리', 이름·사진은 받지 않아 기본 얼굴만).
-/// 로그인 전 = '로그인' → 시트, 로그인 뒤 = 'Apple/Google 계정' → 계정 화면. 바뀔 때 겹쳐 바뀐다.
+/// 로그인 전 = '로그인' → 시트, 로그인 뒤 = '카카오/Apple/Google/이메일 계정' → 계정 화면. 바뀔 때 겹쳐 바뀐다.
+/// 서버가 있으면 늘 보인다 (회사 로그인이 하나도 없어도 이메일로 가입할 수 있다, ADR 0027).
 class _AccountRow extends ConsumerWidget {
   const new();
 
@@ -294,8 +295,6 @@ class _AccountRow extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     if (ref.watch(aiApiProvider) == null) return const SizedBox.shrink();
     final account = ref.watch(accountProvider);
-    final canLogin = ref.watch(loginProvidersProvider).available.isNotEmpty;
-    if (!account.signedIn && !canLogin) return const SizedBox.shrink();
     final c = BcTheme.of(context);
     final row = ListTile(
       key: ValueKey(account.signedIn ? 'my.account' : 'my.login'),
@@ -308,6 +307,8 @@ class _AccountRow extends ConsumerWidget {
       title: Text(switch (account.provider) {
         LoginProvider.apple => l.myAccountApple,
         LoginProvider.google => l.myAccountGoogle,
+        LoginProvider.kakao => l.myAccountKakao,
+        LoginProvider.email => l.myAccountEmail,
         null => l.myLoginTitle,
       }),
       subtitle: Text(account.signedIn ? l.myAccountSignedIn : l.myLoginBody),

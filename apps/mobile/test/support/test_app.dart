@@ -54,13 +54,19 @@ class RecordingSink implements AnalyticsSink {
 class FakeLogin implements LoginProviders {
   new({this.available = const [], Map<LoginProvider, String?>? results})
     : results =
-          results ?? {LoginProvider.apple: 'apple-code', LoginProvider.google: 'google-token'};
+          results ??
+          {
+            LoginProvider.apple: 'apple-code',
+            LoginProvider.google: 'google-token',
+            LoginProvider.kakao: 'kakao-token',
+          };
 
   @override
   final List<LoginProvider> available;
   final Map<LoginProvider, String?> results;
   final List<LoginProvider> asked = [];
   int signOuts = 0;
+  int disconnects = 0;
 
   @override
   Future<String?> credential(LoginProvider provider) async {
@@ -72,6 +78,9 @@ class FakeLogin implements LoginProviders {
 
   @override
   Future<void> signOut() async => signOuts++;
+
+  @override
+  Future<void> disconnect() async => disconnects++;
 }
 
 class FakeBilling implements BillingService {

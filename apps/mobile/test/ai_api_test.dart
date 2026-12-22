@@ -251,6 +251,66 @@ void main() {
     expect(tokens.token, isNull);
   });
 
+  test('비밀번호가 틀린 401(bad_login)은 기기 토큰을 지우지 않는다 (익명 크레딧을 잃지 않게)', () async {
+    tokens.token = 'device';
+    server
+      ..status = 401
+      ..reply = {
+        'error': {'code': 'bad_login', 'message': 'bad_login'},
+      };
+    await expectLater(
+      api.passwordLogin(email: 'a@b.com', password: 'wrong-pass-1'),
+      throwsA(isA<AiApiException>().having((e) => e.code, 'code', 'bad_login')),
+    );
+    expect(tokens.token, 'device');
+  });
+
+  test('카카오·이메일 가입·로그인·비밀번호 찾기는 서버 약속(openapi) 모양으로 보낸다 (ADR 0027)', () async {
+    tokens.token = 't';
+    server.reply = {
+      'user_id': 'acct',
+      'credits': 2,
+      'account': {'provider': 'password'},
+    };
+    await api.loginKakao('kakao-id');
+    expect(server.seen.last.path, '/v1/auth/kakao');
+    expect(jsonDecode(utf8.decode(server.seen.last.body)), {'id_token': 'kakao-id'});
+    final me = await api.passwordSignup(
+      email: 'a@b.com',
+      password: 'blue-sky-2026',
+      birthYear: 2001,
+    );
+    expect(me.provider, 'password');
+    expect(server.seen.last.path, '/v1/auth/password/signup');
+    expect(jsonDecode(utf8.decode(server.seen.last.body)), {
+      'email': 'a@b.com',
+      'password': 'blue-sky-2026',
+      'birth_year': 2001,
+    });
+    await api.passwordSignup(email: 'a@b.com', password: 'blue-sky-2026');
+    expect(jsonDecode(utf8.decode(server.seen.last.body)), isNot(contains('birth_year')));
+    await api.passwordLogin(email: 'a@b.com', password: 'blue-sky-2026');
+    expect(server.seen.last.path, '/v1/auth/password/login');
+    await api.passwordResetFinish(email: 'a@b.com', code: '012345', newPassword: 'new-sky-2027');
+    expect(server.seen.last.path, '/v1/auth/password/reset/finish');
+    expect(jsonDecode(utf8.decode(server.seen.last.body)), {
+      'email': 'a@b.com',
+      'code': '012345',
+      'new_password': 'new-sky-2027',
+    });
+    server
+      ..status = 204
+      ..reply = <int>[];
+    await api.passwordResetStart('a@b.com');
+    expect(server.seen.last.path, '/v1/auth/password/reset/start');
+    server
+      ..status = 200
+      ..reply = {'password_reset': true};
+    tokens.token = null;
+    expect((await api.authOptions()).passwordReset, isTrue, reason: '기기 토큰 없이도 읽는다');
+    expect(server.seen.last.headers.containsKey('authorization'), isFalse);
+  });
+
   test('서버에 닿지 못하면 network 오류', () async {
     tokens.token = 't';
     final port = server.http.port;

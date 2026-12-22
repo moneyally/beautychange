@@ -67,7 +67,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.free,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: '8b701ae15004c1f34b045354918cefc996d7829eb592ad726bbe1c568027ba76',
+    sha256: '08c66621714735edfd49d667a63424bc85bca5d4e94b1eb8c790053db7d8f3c5',
   ),
   FilterDef(
     id: 'portrait_milk',
@@ -87,7 +87,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 75,
     skinProtect: 100,
-    sha256: '4132b54fc31b6c53d7ceb1c16b0b66fc20060496b1b078d83439d80489f6881a',
+    sha256: 'da885aca84a289df0d54754d23bc3686ddf93988c4e7a46df35087b3a23ecdba',
   ),
   FilterDef(
     id: 'portrait_honey',

@@ -187,6 +187,67 @@ void main() {
       );
     });
 
+    group('피부·예외 검사 강화', () {
+      final gates = FilterGates(
+        skinHueRange: (15, 45),
+        skinHueShiftMax: 5,
+        skinSatChangePctMax: 15,
+        skinHighlightLMax: 97,
+        grayRampDeltaEMax: 2,
+        blackLiftMax: 40,
+      );
+      // 피부를 푸르게 돌리는 LUT. 피부 보호를 다 걸면 얼굴 가운데는 상한(4°) 안에 묶인다.
+      final cold = Lut3D.generate(
+        33,
+        (c) => (r: c.r * 0.7, g: c.g * 0.95, b: (c.b * 1.35).clamp(0, 1)),
+      );
+
+      test('피부 보호를 다 걸어도 얼굴 가장자리에서 틀어지면 실패 (얼굴이 주인공인 분류만)', () {
+        final center = verifyLut(cold, gates, intensity: 1, grayExempt: true, skinProtect: 1);
+        expect(center.worstHueShift, lessThanOrEqualTo(gates.skinHueShiftMax));
+        expect(center.edgeHueShift, greaterThan(gates.skinEdgeHueShiftMax));
+        expect(center.failures.any((f) => f.contains('가장자리')), isFalse, reason: '개성 필터는 숫자만 보인다');
+        final natural = verifyLut(
+          cold,
+          gates,
+          intensity: 1,
+          grayExempt: true,
+          skinProtect: 1,
+          naturalSkin: true,
+        );
+        expect(natural.failures.any((f) => f.contains('가장자리')), isTrue);
+      });
+
+      test('얼굴이 주인공인 분류는 강도 100% 에서도 피부 기준을 본다', () {
+        // 색상만 12° 돌리는 LUT: 기본 강도 30% 면 기준 안, 사용자가 100 까지 올리면 기준 밖.
+        final turn = Lut3D.generate(33, (c) {
+          final x = srgbToOkLch(c);
+          return okLchToSrgbGamut((l: x.l, c: x.c, h: x.h + 12));
+        });
+        final r = verifyLut(turn, gates, intensity: 0.3);
+        expect(r.failures.where((f) => f.contains('피부')), isEmpty);
+        final natural = verifyLut(turn, gates, intensity: 0.3, naturalSkin: true);
+        expect(natural.failures.any((f) => f.contains('피부 색상')), isTrue);
+      });
+
+      test('필요 없는 회색 예외는 실패로 본다', () {
+        final r = verifyLut(Lut3D.identity(33), gates, intensity: 1, grayExempt: true);
+        expect(r.failures.any((f) => f.contains('필요 없어요')), isTrue);
+      });
+
+      test('회색 예외여도 상한을 넘으면 실패', () {
+        final r = verifyLut(cold, gates, intensity: 1, grayExempt: true);
+        expect(r.worstGrayDeltaE, greaterThan(gates.grayRampExemptDeltaEMax));
+        expect(r.failures.any((f) => f.contains('예외 상한')), isTrue);
+        final mild = verifyLut(cold, gates, intensity: 0.15, grayExempt: true);
+        expect(
+          mild.worstGrayDeltaE,
+          inExclusiveRange(gates.grayRampDeltaEMax, gates.grayRampExemptDeltaEMax),
+        );
+        expect(mild.failures.any((f) => f.contains('회색')), isFalse);
+      });
+    });
+
     test('피부 보호는 어두운 피부도 색상이 크게 돌지 않게 막는다', () {
       const dark = (r: 41 / 255, g: 36 / 255, b: 32 / 255);
       const teal = (r: 36 / 255, g: 40 / 255, b: 42 / 255);

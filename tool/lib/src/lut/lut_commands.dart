@@ -71,6 +71,7 @@ List<(String, LutReport)> verifyAll(Ssot s, {String? only}) {
             grayExempt: f.exempt.contains('gray_ramp'),
             skinProtect: f.skinProtect / 100,
             natural: f.toneGuard,
+            naturalSkin: gates.naturalSkinCategories.contains(f.category),
           ),
         ),
   ];

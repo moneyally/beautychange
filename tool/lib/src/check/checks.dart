@@ -477,6 +477,7 @@ void _checkFilters(Ssot s, Issues issues, {required bool release}) {
       grayExempt: f.exempt.contains('gray_ramp'),
       skinProtect: f.skinProtect / 100,
       natural: f.toneGuard,
+      naturalSkin: gates.naturalSkinCategories.contains(f.category),
     );
     for (final failure in report.failures) {
       issues.error(where, '승인 기준: $failure');

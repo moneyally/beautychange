@@ -23,7 +23,14 @@ filters:                # 필터 승인 기준 (설계서 19.4). bc_tool lut ver
   skin_hue_shift_deg_max: 5         # HSV 채도 0.12 이상 샘플의 색상 이동
   skin_saturation_change_pct_max: 15  # Lab 채도 C* 변화 / max(입력 C*, 20)
   skin_highlight_lstar_max: 97      # 입력 L* 95 이하 샘플의 출력 L*
+  # 얼굴 가장자리: 피부 보호 상한(색상 4°)이 위 기준보다 작아서 마스크가 다 걸린 얼굴 가운데만 재면 어떤 필터든 통과한다.
+  # 마스크가 반쯤 걸린 곳(보호 × skin_edge_mask)도 잰다 — 가운데만 보호되고 가장자리가 틀어지면 얼굴이 오려 붙인 듯 보인다.
+  # natural_skin_categories 는 이 기준과 강도 100% 피부 기준까지 실패로 보고, 나머지 분류는 검사표에 숫자만 보인다.
+  skin_edge_mask: 0.5
+  skin_edge_hue_shift_deg_max: 8
+  natural_skin_categories: [portrait, daily, tone]
   gray_ramp_delta_e2000_max: 2      # 회색 11단계의 색 틀어짐 (같은 밝기 중립 회색과의 ΔE2000). tonal·exempt 예외
+  gray_ramp_exempt_delta_e2000_max: 15  # exempt: [gray_ramp] 필터의 상한. 예외인데 위 기준(2) 안이면 '필요 없는 예외'로 실패
   black_lift_rgb_max: 40
   # 자연 필터(filters.yaml tone_guard, 인물·데일리·기본 기본값): 하이라이트·검정 보호를 구웠으니 더 엄하게 본다.
   # 조사 docs/research/natural_filter_apply_2026-12-21.md 4.8.

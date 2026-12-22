@@ -3500,5 +3500,29 @@
   "projectsMoreTooltip": "더 보기",
   "@projectsMoreTooltip": {
     "description": "프로젝트 칸 … 버튼 설명 (복제·이름·삭제 메뉴)"
+  },
+  "captureReviewSave": "저장",
+  "@captureReviewSave": {
+    "description": "카메라 확인 화면: 찍은 사진을 바로 보관함에 저장 (편집기 저장과 같은 판정)"
+  },
+  "captureSavedToast": "보관함에 저장했어요",
+  "@captureSavedToast": {
+    "description": "카메라 확인 화면: 저장 끝 (보관함에 넣었을 때만)"
+  },
+  "captureProTitle": "PRO 필터로 찍었어요",
+  "@captureProTitle": {
+    "description": "카메라 저장: 무료 사용자가 PRO 필터로 찍은 사진을 저장할 때 (결제창 대신 고르게, ADR 0019)"
+  },
+  "captureProBody": "필터를 빼고 원본으로 저장하거나, PRO 로 그대로 저장할 수 있어요.",
+  "@captureProBody": {
+    "description": "카메라 저장: 필터 빼고 저장 / PRO 알아보기 고르기 설명"
+  },
+  "captureProBodyBaked": "이 사진은 필터를 뺄 수 없어서 PRO 로 저장할 수 있어요.",
+  "@captureProBodyBaked": {
+    "description": "카메라 저장: 엔진이 필터 입히기 전 사진을 못 남겨 뺄 수 없을 때"
+  },
+  "captureWithoutProButton": "필터 빼고 저장",
+  "@captureWithoutProButton": {
+    "description": "카메라 저장 시트: PRO 필터를 뺀 원본으로 저장"
   }
 }

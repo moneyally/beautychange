@@ -98,13 +98,26 @@ class CaptureResult {
     required this.height,
     required this.lens,
     required this.silent,
+    this.rawPath,
+    this.filterId,
+    this.filterAmount = 0,
   });
 
+  /// 필터·효과까지 입힌 사진.
   final String path;
   final int width;
   final int height;
   final CameraLens lens;
   final bool silent;
+
+  /// 필터를 입히기 전 사진 (같은 방향·거울·비율). 엔진이 남길 수 있을 때만.
+  /// 있으면 편집기는 이 사진 + 필터 한 줄로 열고, 저장 때 PRO 필터를 뺄 수 있다 (ADR 0019 보탬, 오너 2026-12-22).
+  final String? rawPath;
+
+  /// [path] 에 입힌 필터 id 와 강도 (0~100, 편집기 filter.lut amount 와 같은 단위). 필터 없이 찍었으면 null.
+  /// 엔진이 모르면 null — 앱이 찍는 순간의 카메라 상태로 채운다.
+  final String? filterId;
+  final int filterAmount;
 }
 
 @immutable

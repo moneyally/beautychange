@@ -840,5 +840,11 @@
   "aiHistoryDeletedToast": "Record deleted",
   "templatesUseCamera": "Shoot with camera",
   "templatesUsePhoto": "Apply to a photo",
-  "projectsMoreTooltip": "More"
+  "projectsMoreTooltip": "More",
+  "captureReviewSave": "Save",
+  "captureSavedToast": "Saved to your photos",
+  "captureProTitle": "Shot with a PRO filter",
+  "captureProBody": "Save the original without the filter, or keep it with PRO.",
+  "captureProBodyBaked": "The filter can't be removed from this photo, so it saves with PRO.",
+  "captureWithoutProButton": "Save without it"
 }

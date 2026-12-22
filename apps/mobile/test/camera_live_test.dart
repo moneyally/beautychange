@@ -121,13 +121,15 @@ class FakeCameraSource implements CameraSource {
 
 /// 저장기가 받은 요청과 그때 원본 파일을 기억한다 (실제 그리기는 건너뛴다).
 class RecordingExporter extends DartExporter {
-  ExportRequest? request;
+  /// 받은 순서대로. 찍기는 필터 입힌 사진을 먼저, 입히기 전 사진(있으면)을 다음에 맡긴다.
+  final List<ExportRequest> requests = [];
+  ExportRequest? get request => requests.firstOrNull;
   CameraLens? lens;
   img.Image? source;
 
   @override
   Future<ExportResult> export(ExportRequest request, {CameraLens lens = CameraLens.rear}) async {
-    this.request = request;
+    requests.add(request);
     this.lens = lens;
     final file = File(request.sourcePath);
     if (request.sourcePath.endsWith('.bmp')) source = img.decodeBmp(await file.readAsBytes());
@@ -367,6 +369,50 @@ void main() {
       expect(r.path, exporter.request!.outPath);
     });
 
+    test('필터를 입혀 찍으면 입히기 전 사진도 남기고 어떤 필터·세기였는지 알려 준다 (ADR 0019 보탬)', () async {
+      final source = FakeCameraSource(width: 4, height: 8);
+      final exporter = RecordingExporter();
+      final e = engine(source, exporter);
+      await e.open(const CameraConfig(lens: CameraLens.rear, aspectRatio: 1));
+      final f = builtInFilters.firstWhere((f) => f.isPro);
+      await e.setFilter(_layer(f, intensity: 55));
+      source.onFrame!(nv21(4, 8, (x, y) => 10 + y * 20));
+      final r = await e.capture();
+      expect(exporter.requests, hasLength(2));
+      final raw = exporter.requests[1];
+      expect(raw.plan.steps, isEmpty, reason: '입히기 전 사진엔 필터가 없다');
+      expect(raw.sourcePath, exporter.requests[0].sourcePath, reason: '같은 프레임에서');
+      expect(r.rawPath, raw.outPath);
+      expect(r.rawPath, isNot(r.path));
+      expect((r.filterId, r.filterAmount), (f.id, 55));
+    });
+
+    test('필터 없이 찍으면 사진은 하나뿐이고 원본·필터 칸이 비어 있다', () async {
+      final source = FakeCameraSource(width: 4, height: 8);
+      final exporter = RecordingExporter();
+      final e = engine(source, exporter);
+      await e.open(const CameraConfig(lens: CameraLens.rear, aspectRatio: 1));
+      await e.setFilter(FilterLayer.original);
+      source.onFrame!(nv21(4, 8, (x, y) => 10));
+      final r = await e.capture();
+      expect(exporter.requests, hasLength(1));
+      expect(r.rawPath, isNull);
+      expect(r.filterId, isNull);
+    });
+
+    test('고화질 촬영은 기기 사진을 그대로 입히기 전 사진으로 쓴다 (다시 저장하지 않음)', () async {
+      final source = FakeCameraSource()..picturePath = '${dir.path}/photo.jpg';
+      final exporter = RecordingExporter();
+      final e = engine(source, exporter);
+      await e.open(const CameraConfig(lens: CameraLens.rear, silent: false));
+      final f = builtInFilters.first;
+      await e.setFilter(_layer(f, intensity: 40));
+      final r = await e.capture();
+      expect(exporter.requests, hasLength(1));
+      expect(r.rawPath, source.picturePath);
+      expect((r.filterId, r.filterAmount), (f.id, 40));
+    });
+
     test('전면을 보이는 그대로 저장하지 않으면 거울을 풀어 저장한다', () async {
       Future<img.Image> shoot({required bool mirrorFront}) async {
         final source = FakeCameraSource(width: 4, height: 2);
@@ -579,9 +625,8 @@ void main() {
         var most = 0.0;
         final s3 = Float32List(3);
         for (final f in builtInFilters.where((d) => !d.tonal)) {
-          decodeLutPng(
-            (await rootBundle.load(f.lutAsset(CameraLens.rear))).buffer.asUint8List(),
-          ).sampleInto(skin[0] / 255, skin[1] / 255, skin[2] / 255, s3);
+          decodeLutPng((await rootBundle.load(f.lutAsset(CameraLens.rear))).buffer.asUint8List())
+              .sampleInto(skin[0] / 255, skin[1] / 255, skin[2] / 255, s3);
           final d = dh(hue([for (final v in s3) (v * 255).round()]));
           if (d > most) {
             most = d;

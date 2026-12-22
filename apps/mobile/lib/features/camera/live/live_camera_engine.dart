@@ -312,10 +312,29 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
       silent = false;
     }
     final out = '${dir.path}/capture_$stamp.jpg';
-    final result = await exporter.export(
-      ExportRequest(sourcePath: raw, plan: capturePlan(_look.left), outPath: out, quality: 95),
-      lens: _lens,
-    );
+    final layer = _look.left;
+    final plan = capturePlan(layer);
+    final filterId = plan.steps.isEmpty ? null : filterIdOfAsset(layer.lutAsset);
+    // 필터를 입히면 입히기 전 사진도 남긴다 → 편집기에서 필터를 바꾸거나 빼고, 저장 때 PRO 필터를 뺄 수 있다
+    // (ADR 0019 보탬). 조용한 촬영의 프레임(BMP)은 크니 JPEG 로 바꿔 두고, 기기 사진은 그대로 쓴다.
+    final keep = filterId == null ? null : (silent ? '${dir.path}/capture_${stamp}_raw.jpg' : raw);
+    final (result, _) = await (
+      exporter.export(
+        ExportRequest(sourcePath: raw, plan: plan, outPath: out, quality: 95),
+        lens: _lens,
+      ),
+      keep == null || keep == raw
+          ? Future<ExportResult?>.value()
+          : exporter.export(
+              ExportRequest(
+                sourcePath: raw,
+                plan: RenderPlan.build(EditStack.empty),
+                outPath: keep,
+                quality: 95,
+              ),
+              lens: _lens,
+            ),
+    ).wait;
     if (silent) unawaited(File(raw).delete().then((_) {}, onError: (Object _) {}));
     return CaptureResult(
       path: result.path,
@@ -323,6 +342,9 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
       height: result.height,
       lens: _lens,
       silent: silent,
+      rawPath: keep,
+      filterId: filterId,
+      filterAmount: filterId == null ? 0 : layer.intensity,
     );
   }
 

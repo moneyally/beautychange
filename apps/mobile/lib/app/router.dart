@@ -57,13 +57,15 @@ abstract final class Routes {
 
   /// [category] 를 주면 편집기가 그 도구 묶음을 펼친 채 열린다 (홈 도구 칸).
   /// [rotateTurns] 는 카메라에서 돌려 찍은 사진(90° 단위 횟수) — 새 프로젝트에 회전 한 줄로 들어간다.
-  /// [filterId] 는 새 사진에 그 필터를 기본 세기로 한 줄 넣고 시작한다 (템플릿 탭 '내 사진에 입히기').
+  /// [filterId] 는 새 사진에 그 필터를 한 줄 넣고 시작한다 (템플릿 탭 '내 사진에 입히기'·카메라 원본).
+  /// [filterAmount] 는 그 세기 (0~100, 카메라에서 맞춘 세기). 없으면 필터의 후면 기본 세기.
   static String editorWith({
     String? source,
     String? project,
     ToolCategory? category,
     int rotateTurns = 0,
     String? filterId,
+    int? filterAmount,
   }) => Uri(
     path: editor,
     queryParameters: {
@@ -72,6 +74,7 @@ abstract final class Routes {
       'tool': ?category?.name,
       if (rotateTurns % 4 != 0) 'rot': '${rotateTurns % 4}',
       'filter': ?filterId,
+      if (filterId != null && filterAmount != null) 'amount': '$filterAmount',
     },
   ).toString();
 
@@ -179,6 +182,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           category: ToolCategory.values.asNameMap()[state.uri.queryParameters['tool']],
           rotateTurns: int.tryParse(state.uri.queryParameters['rot'] ?? '') ?? 0,
           filterId: state.uri.queryParameters['filter'],
+          filterAmount: int.tryParse(state.uri.queryParameters['amount'] ?? ''),
         ),
       ),
       GoRoute(

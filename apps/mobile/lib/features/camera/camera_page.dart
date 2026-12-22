@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/device/device_tier.dart';
@@ -11,11 +12,14 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
+import 'package:beautychange/features/editor/editor_controller.dart'
+    show SaveAlreadySaved, SaveDone, SaveFailed, SaveNeedsPro;
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/tool_icons.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -157,15 +161,96 @@ class _CameraPageState extends ConsumerState<CameraPage>
   }
 
   /// 편집으로 넘어가는 동안 카메라를 놓고, 돌아오면 다시 켠다 (편집 화면 뒤에서 켜진 채로 두지 않는다).
-  Future<void> _openEditor(String path, EvFirstEditStartSource source, {int turns = 0}) async {
+  Future<void> _openEditor(
+    String path,
+    EvFirstEditStartSource source, {
+    int turns = 0,
+    String? filterId,
+    int? filterAmount,
+  }) async {
     ref.read(analyticsProvider).firstEditStart(source: source);
     _cancelCountdown();
     await _camera.pause();
     if (!mounted) return;
     // 찍은 사진은 돌려 둔 방향 그대로 편집기에 넘긴다 (편집 기록의 회전 한 줄, 되돌리기 가능).
-    await context.push(Routes.editorWith(source: path, rotateTurns: turns));
+    // 필터 입히기 전 사진이 있으면 그걸 열고 필터는 한 줄로 → 편집기에서 바꾸거나 뺄 수 있다.
+    await context.push(
+      Routes.editorWith(
+        source: path,
+        rotateTurns: turns,
+        filterId: filterId,
+        filterAmount: filterAmount,
+      ),
+    );
     if (!mounted) return;
     if (ref.read(cameraControllerProvider).status == CameraStatus.idle) await _start();
+  }
+
+  /// 확인 화면 [저장] — 편집기 저장과 같은 순서 (권한 → 판정 → 저장기 → 보관함). PRO 필터로 찍은 무료 사용자는
+  /// 결제창으로 바로 보내지 않고 고르게 한다: 필터 빼고 저장 / PRO 알아보기 (ADR 0019 보탬).
+  Future<void> _saveCapture({bool withoutPro = false}) async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveOnce(withoutPro: withoutPro);
+    } finally {
+      _saving = false;
+    }
+  }
+
+  var _saving = false;
+
+  Future<void> _saveOnce({required bool withoutPro}) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final permission = await ensurePermission(context, ref, PermissionKind.photosAdd);
+    if (!mounted) return;
+    final outcome = await _camera.saveCapture(
+      toLibrary: permission.usable,
+      album: l.appName,
+      withoutPro: withoutPro,
+    );
+    if (!mounted) return;
+    switch (outcome) {
+      case SaveNeedsPro(:final canSaveWithout):
+        final choice = await showBcSheet(
+          context,
+          title: l.captureProTitle,
+          body: canSaveWithout ? l.captureProBody : l.captureProBodyBaked,
+          primary: canSaveWithout ? l.captureWithoutProButton : l.exportSeeProButton,
+          secondary: canSaveWithout ? l.exportSeeProButton : null,
+        );
+        if (!mounted || choice == null) return;
+        if (canSaveWithout && choice) {
+          await _saveOnce(withoutPro: true);
+          return;
+        }
+        await context.push(Routes.paywallFor(EvTrigger.proToolSave));
+        // 결제했으면 바로 다시 저장한다.
+        if (mounted && ref.read(entitlementsProvider).isPro) await _saveOnce(withoutPro: false);
+      case SaveDone(inLibrary: true):
+        unawaited(HapticFeedback.mediumImpact());
+        _camera.clearCapture();
+        messenger.showSnackBar(SnackBar(content: Text(l.captureSavedToast)));
+      case SaveDone():
+        // 보관함에 못 넣었으면 '저장했어요'를 띄우지 않는다. 영구 거부면 같은 안내가 이미 떴다.
+        if (permission != PermissionState.permanentlyDenied) {
+          messenger.showSnackBar(SnackBar(content: Text(l.permPhotosAddDeniedBody)));
+        }
+      case SaveFailed(:final code):
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(switch (code) {
+              EngineErrorCode.unsupported => l.errorEngineUnavailable,
+              EngineErrorCode.gpuLost => l.errorGpu,
+              EngineErrorCode.decode => l.errorDecode,
+              _ => l.commonErrorGeneric,
+            }),
+          ),
+        );
+      case SaveAlreadySaved():
+        break;
+    }
   }
 
   // ---- 스와이프 ----
@@ -532,10 +617,20 @@ class _CameraPageState extends ConsumerState<CameraPage>
                 capture: s.lastCapture!,
                 turns: _turns,
                 onRetake: _camera.clearCapture,
+                onSave: () => unawaited(_saveCapture()),
                 onEdit: () {
-                  final path = s.lastCapture!.path;
+                  final shot = s.lastCapture!;
+                  final raw = shot.rawPath;
                   _camera.clearCapture();
-                  unawaited(_openEditor(path, EvFirstEditStartSource.camera, turns: _turns));
+                  unawaited(
+                    _openEditor(
+                      raw ?? shot.path,
+                      EvFirstEditStartSource.camera,
+                      turns: _turns,
+                      filterId: raw == null ? null : shot.filterId,
+                      filterAmount: raw == null ? null : shot.filterAmount,
+                    ),
+                  );
                 },
               ),
       ),
@@ -1248,7 +1343,11 @@ class _FilterCarouselState extends State<FilterCarousel> {
   bool _dragging = false;
 
   PageController _controllerFor(double width) {
-    if (_pages == null || width != _width) {
+    final stale = _pages;
+    // 띠는 카메라가 준비된 뒤에야 붙는다. 그 사이 지금 필터가 바뀌었으면(템플릿에서 필터를 골라 연 카메라)
+    // 처음 자리도 거기로 — 안 그러면 띠는 원본에, 고른 건 다른 필터라 셔터를 누르면 원본이 골라진다.
+    final moved = stale != null && !stale.hasClients && stale.initialPage != widget.state.index;
+    if (_pages == null || width != _width || moved) {
       final old = _pages;
       _width = width;
       _pages = PageController(
@@ -1484,6 +1583,7 @@ class _CaptureReview extends StatelessWidget {
     required this.capture,
     required this.turns,
     required this.onRetake,
+    required this.onSave,
     required this.onEdit,
   });
 
@@ -1492,6 +1592,7 @@ class _CaptureReview extends StatelessWidget {
   /// 돌리기로 돌려 둔 방향 (90° 단위). 편집기로도 이 방향 그대로 간다.
   final int turns;
   final VoidCallback onRetake;
+  final VoidCallback onSave;
   final VoidCallback onEdit;
 
   @override
@@ -1526,9 +1627,22 @@ class _CaptureReview extends StatelessWidget {
                 ),
                 const SizedBox(width: BcSpace.md),
                 Expanded(
-                  child: FilledButton(onPressed: onEdit, child: Text(l.captureReviewEdit)),
+                  child: OutlinedButton(
+                    key: const ValueKey('camera.review.edit'),
+                    onPressed: onEdit,
+                    child: Text(l.captureReviewEdit),
+                  ),
                 ),
               ],
+            ),
+            const SizedBox(height: BcSpace.md),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: const ValueKey('camera.review.save'),
+                onPressed: onSave,
+                child: Text(l.captureReviewSave),
+              ),
             ),
           ],
         ),

@@ -104,15 +104,24 @@ class FakeCameraEngine implements CameraEngine {
   @override
   Future<void> setFaceEffect(FaceEffectDef? effect, {int? glitter}) async => faceEffect = effect;
 
+  /// true 면 찍을 때 필터 입히기 전 사진(rawPath)과 [rawFilterId]·[rawFilterAmount] 를 같이 돌려준다 (실시간 카메라처럼).
+  bool keepRaw = false;
+  String? rawFilterId;
+  int rawFilterAmount = 0;
+
   @override
   Future<CaptureResult> capture() async {
     captures++;
+    final filter = keepRaw ? rawFilterId : null;
     return CaptureResult(
       path: '/fake/capture_$captures.jpg',
       width: 1080,
       height: 1440,
       lens: lens ?? CameraLens.front,
       silent: config?.silent ?? true,
+      rawPath: keepRaw ? '/fake/capture_${captures}_raw.jpg' : null,
+      filterId: filter,
+      filterAmount: filter == null ? 0 : rawFilterAmount,
     );
   }
 
@@ -228,7 +237,13 @@ class FakeSharer implements Sharer {
 }
 
 class FakeDeviceInfo implements DeviceInfoSource {
-  new([this.value = const DeviceInfo(platform: 'android', mediaPerformanceClass: 34, totalMemoryMb: 8192)]);
+  new([
+    this.value = const DeviceInfo(
+      platform: 'android',
+      mediaPerformanceClass: 34,
+      totalMemoryMb: 8192,
+    ),
+  ]);
 
   DeviceInfo value;
 

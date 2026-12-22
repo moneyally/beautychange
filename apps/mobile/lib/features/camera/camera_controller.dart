@@ -2,9 +2,13 @@ import 'dart:async';
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/features/editor/editor_controller.dart'
+    show SaveDone, SaveFailed, SaveNeedsPro, SaveOutcome;
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -255,7 +259,23 @@ class CameraController extends Notifier<CameraViewState> {
     if (state.status != CameraStatus.ready || state.capturing) return null;
     state = state.copyWith(capturing: true);
     try {
-      final r = await _engine.capture();
+      final f = state.filter;
+      final amount = state.intensity;
+      var r = await _engine.capture();
+      // 엔진이 어떤 필터를 입혔는지 모르면(원본을 못 남기는 엔진) 찍는 순간의 카메라 필터로 채운다 →
+      // 저장 판정(PRO 필터)이 빠지지 않게.
+      if (r.filterId == null && f != null && amount > 0) {
+        r = CaptureResult(
+          path: r.path,
+          width: r.width,
+          height: r.height,
+          lens: r.lens,
+          silent: r.silent,
+          rawPath: r.rawPath,
+          filterId: f.id,
+          filterAmount: amount,
+        );
+      }
       _analytics.cameraCapture(
         captureMode: r.silent ? EvCaptureMode.silent : EvCaptureMode.highQuality,
         lens: EvCameraCaptureLens.values.byName(r.lens.name),
@@ -286,6 +306,73 @@ class CameraController extends Notifier<CameraViewState> {
   }
 
   void clearCapture() => state = state.copyWith(lastCapture: () => null);
+
+  /// 확인 화면 [저장]. 편집기 저장과 같은 판정(PaywallGate.export)·같은 저장기·같은 보관함 순서.
+  /// 무료 사용자가 PRO 필터로 찍었으면 막지 않고 고르게 한다: 필터를 뺀 원본으로 저장하거나 PRO 로
+  /// (ADR 0019 보탬, 오너 2026-12-22 ②). [withoutPro] = 필터 입히기 전 사진([CaptureResult.rawPath])을 저장.
+  /// 원본이 없는 엔진이면 필터를 뺄 수 없어 PRO 로만 저장된다 (canSaveWithout false).
+  Future<SaveOutcome> saveCapture({
+    required bool toLibrary,
+    required String album,
+    bool withoutPro = false,
+  }) async {
+    final shot = state.lastCapture;
+    if (shot == null) return const SaveFailed(EngineErrorCode.decode);
+    final raw = shot.rawPath;
+    final id = withoutPro ? null : shot.filterId;
+    // 판정은 들어간 필터로 한다. 원본이 있으면 그 필터를 원본 위에 다시 입혀 저장(미리보기와 같은 계산).
+    final plan = RenderPlan.build(
+      id == null
+          ? EditStack.empty
+          : EditStack.empty.apply(
+              EditOp(
+                id: 'cam.filter',
+                type: 'filter.lut',
+                params: {'filter': id, 'amount': shot.filterAmount},
+                createdAt: DateTime.utc(2026),
+              ),
+            ),
+    );
+    final decision = ref.read(paywallGateProvider).export(plan, ref.read(entitlementsProvider));
+    if (!decision.allowed) {
+      return SaveNeedsPro(decision.lockedProTools, canSaveWithout: !withoutPro && raw != null);
+    }
+    final source = withoutPro || (raw != null && id != null) ? raw : shot.path;
+    if (source == null) return const SaveFailed(EngineErrorCode.decode);
+    try {
+      final dirs = await ref.read(appDirsProvider.future);
+      final out =
+          '${(await dirs.exports).path}/camera_${DateTime.now().microsecondsSinceEpoch}.jpg';
+      final settings = ref.read(appSettingsProvider);
+      final result = await ref
+          .read(renderEngineProvider)
+          .export(
+            ExportRequest(
+              sourcePath: source,
+              // 이미 필터가 들어간 사진(원본 없음)엔 다시 입히지 않는다.
+              plan: source == shot.path ? RenderPlan.build(EditStack.empty) : plan,
+              outPath: out,
+              maxLongEdge: decision.maxLongEdge ?? 0,
+              watermark: decision.watermark,
+              keepLocation: settings.keepLocation,
+              retouchedLabel: settings.retouchedLabel,
+            ),
+          );
+      // 보관함에 못 넣었으면(권한 없음·실패) '저장했어요'를 띄우지 않게 inLibrary false.
+      return SaveDone(result, inLibrary: toLibrary && await _toLibrary(result.path, album));
+    } on EngineException catch (e) {
+      return SaveFailed(e.code);
+    }
+  }
+
+  Future<bool> _toLibrary(String path, String album) async {
+    try {
+      await ref.read(mediaLibraryProvider).save(path, album: album);
+      return true;
+    } on EngineException {
+      return false;
+    }
+  }
 
   /// 비율을 바꾸면 세션을 다시 연다 (센서 출력 크기가 바뀐다).
   Future<void> setAspectRatio(double ratio) async {
@@ -343,7 +430,9 @@ class CameraController extends Notifier<CameraViewState> {
   Future<void> setCameraBeauty(String toolId, int value) async {
     ref
         .read(appSettingsProvider.notifier)
-        .update((s) => s.copyWith(cameraBeauty: {...s.cameraBeauty, toolId: value}, beautyOn: true));
+        .update(
+          (s) => s.copyWith(cameraBeauty: {...s.cameraBeauty, toolId: value}, beautyOn: true),
+        );
     await _pushBeauty();
   }
 

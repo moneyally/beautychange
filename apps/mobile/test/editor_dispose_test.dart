@@ -10,7 +10,7 @@ import 'support/test_app.dart';
 /// 미리보기를 여는 동안 기다리게 하고, 닫은 텍스처를 적어 둔다.
 class _SlowEngine extends FakeRenderEngine {
   final gate = Completer<void>();
-  var opened = 0;
+  int opened = 0;
   final closed = <int>[];
 
   @override

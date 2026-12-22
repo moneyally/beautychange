@@ -20,7 +20,14 @@ import 'package:flutter_riverpod/misc.dart';
 /// 에디터를 여는 방법: 새 사진 경로 또는 기존 프로젝트 id.
 @immutable
 class EditorArgs {
-  const new({this.sourcePath, this.projectId, this.category, this.rotateTurns = 0, this.filterId});
+  const new({
+    this.sourcePath,
+    this.projectId,
+    this.category,
+    this.rotateTurns = 0,
+    this.filterId,
+    this.filterAmount,
+  });
 
   final String? sourcePath;
   final String? projectId;
@@ -34,6 +41,9 @@ class EditorArgs {
   /// 새 사진에 이 필터를 기본(후면) 세기로 한 줄 넣고 시작한다. 모르는 id 면 무시. 기존 프로젝트에는 쓰지 않는다.
   final String? filterId;
 
+  /// [filterId] 의 세기 (0~100, 카메라에서 맞춘 그대로). 없거나 범위 밖이면 필터의 후면 기본 세기.
+  final int? filterAmount;
+
   @override
   bool operator ==(Object other) =>
       other is EditorArgs &&
@@ -41,10 +51,12 @@ class EditorArgs {
       other.projectId == projectId &&
       other.category == category &&
       other.rotateTurns == rotateTurns &&
-      other.filterId == filterId;
+      other.filterId == filterId &&
+      other.filterAmount == filterAmount;
 
   @override
-  int get hashCode => Object.hash(sourcePath, projectId, category, rotateTurns, filterId);
+  int get hashCode =>
+      Object.hash(sourcePath, projectId, category, rotateTurns, filterId, filterAmount);
 }
 
 /// 지금 열어 둔 도구와 아직 적용하지 않은 값.
@@ -293,7 +305,7 @@ class EditorController extends Notifier<EditorState> {
         EditOp(
           id: _newId(),
           type: _filterTool,
-          params: {'filter': filter.id, 'amount': filter.rearIntensity},
+          params: {'filter': filter.id, 'amount': _amountOf(filter)},
           createdAt: now,
         ),
       );
@@ -303,6 +315,12 @@ class EditorController extends Notifier<EditorState> {
 
   static const _rotateTool = 'edit.rotate';
   static const _filterTool = 'filter.lut';
+
+  /// 주소로 온 세기는 1~100 안일 때만 믿는다 (아니면 기본 세기).
+  int _amountOf(FilterDef filter) {
+    final a = args.filterAmount;
+    return a != null && a > 0 && a <= 100 ? a : filter.rearIntensity;
+  }
 
   Future<void> _openPreview(String path) async {
     try {

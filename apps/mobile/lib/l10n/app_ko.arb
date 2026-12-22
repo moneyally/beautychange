@@ -1900,9 +1900,66 @@
   "@accountDeleteTitle": {
     "description": "계정 삭제 화면 제목"
   },
-  "accountDeleteBody": "계정을 삭제하면 프리셋과 크레딧이 모두 사라지고 되돌릴 수 없어요. 구독은 스토어에서 따로 해지해야 해요.",
-  "@accountDeleteBody": {
-    "description": "계정 삭제 고지 (App Store 5.1.1(v))"
+  "accountDeleteWarnTitle": "되돌릴 수 없어요",
+  "@accountDeleteWarnTitle": {
+    "description": "계정 삭제 화면 맨 위 경고 제목"
+  },
+  "accountDeleteWarnBody": "지운 계정과 크레딧은 다시 살릴 수 없어요. 같은 계정으로 다시 로그인해도 새 계정으로 시작해요.",
+  "@accountDeleteWarnBody": {
+    "description": "계정 삭제 경고 설명 (서버는 지운 계정을 되살리지 않음, ADR 0026)"
+  },
+  "accountDeleteGoneTitle": "바로 지워지는 것",
+  "@accountDeleteGoneTitle": {
+    "description": "계정 삭제: 지워지는 것 묶음 제목"
+  },
+  "accountDeleteGoneLogin": "로그인 정보 (Apple·Google 식별값)",
+  "@accountDeleteGoneLogin": {
+    "description": "지워지는 것: 로그인 식별값"
+  },
+  "accountDeleteGoneCredits": "남은 크레딧 {count}개",
+  "@accountDeleteGoneCredits": {
+    "description": "지워지는 것: 남은 크레딧 수",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountDeleteGoneCreditsAll": "남은 크레딧 전부",
+  "@accountDeleteGoneCreditsAll": {
+    "description": "지워지는 것: 크레딧 수를 못 읽었을 때"
+  },
+  "accountDeleteGoneAi": "AI로 만들고 있던 사진 (서버에 있는 것)",
+  "@accountDeleteGoneAi": {
+    "description": "지워지는 것: 서버의 AI 사진"
+  },
+  "accountDeleteKeptTitle": "그대로 남는 것",
+  "@accountDeleteKeptTitle": {
+    "description": "계정 삭제: 남는 것 묶음 제목"
+  },
+  "accountDeleteKeptDevice": "이 기기의 사진과 편집 기록",
+  "@accountDeleteKeptDevice": {
+    "description": "남는 것: 기기에만 있는 것"
+  },
+  "accountDeleteKeptSubscription": "스토어 구독 (스토어에서 따로 해지해야 해요)",
+  "@accountDeleteKeptSubscription": {
+    "description": "남는 것: 스토어 구독"
+  },
+  "accountDeleteKeptRecords": "결제 기록 (법에 따라 5년 보관 뒤 삭제)",
+  "@accountDeleteKeptRecords": {
+    "description": "남는 것: 전자상거래법 보관 기록"
+  },
+  "accountDeleteAck": "위 내용을 확인했어요",
+  "@accountDeleteAck": {
+    "description": "계정 삭제 전 확인 체크 (체크해야 삭제 버튼이 켜짐)"
+  },
+  "accountDeleteSheetTitle": "정말 지울까요?",
+  "@accountDeleteSheetTitle": {
+    "description": "계정 삭제 마지막 확인 시트 제목"
+  },
+  "accountDeleteSheetBody": "지우면 되돌릴 수 없어요.",
+  "@accountDeleteSheetBody": {
+    "description": "계정 삭제 마지막 확인 시트 설명"
   },
   "accountDeleteConfirm": "계정 삭제",
   "@accountDeleteConfirm": {
@@ -1915,6 +1972,86 @@
   "accountDeleteCancelSubscription": "구독 해지하러 가기",
   "@accountDeleteCancelSubscription": {
     "description": "계정 삭제 전 구독 해지 안내 버튼"
+  },
+  "myLoginTitle": "로그인",
+  "@myLoginTitle": {
+    "description": "나 탭 맨 위 줄, 로그인 안 했을 때"
+  },
+  "myLoginBody": "크레딧을 다른 기기에서도 이어서 써요",
+  "@myLoginBody": {
+    "description": "나 탭 로그인 줄 설명"
+  },
+  "myAccountApple": "Apple 계정",
+  "@myAccountApple": {
+    "description": "나 탭 맨 위 줄, Apple 로 로그인했을 때"
+  },
+  "myAccountGoogle": "Google 계정",
+  "@myAccountGoogle": {
+    "description": "나 탭 맨 위 줄, Google 로 로그인했을 때"
+  },
+  "myAccountSignedIn": "로그인했어요",
+  "@myAccountSignedIn": {
+    "description": "나 탭 계정 줄 설명"
+  },
+  "loginSheetTitle": "로그인",
+  "@loginSheetTitle": {
+    "description": "로그인 시트 제목"
+  },
+  "loginSheetBody": "로그인하면 크레딧이 계정에 남아서 휴대폰을 바꿔도 이어서 쓸 수 있어요. 이메일과 이름은 받지 않아요.",
+  "@loginSheetBody": {
+    "description": "로그인 시트 설명 (개인정보 처리방침: 로그인 식별값만 받음)"
+  },
+  "loginAppleLabel": "Apple로 로그인",
+  "@loginAppleLabel": {
+    "description": "Apple 로그인 버튼 글자. Apple 규정 문구라 바꾸지 않는다 (버튼 12자 규칙 대신 상표 규정)"
+  },
+  "loginGoogleLabel": "Google 계정으로 로그인",
+  "@loginGoogleLabel": {
+    "description": "Google 로그인 버튼 글자. Google 브랜딩 가이드라인의 한국어 공식 문구라 바꾸지 않는다 (버튼 12자 규칙 대신 상표 규정)"
+  },
+  "loginDoneToast": "로그인했어요",
+  "@loginDoneToast": {
+    "description": "로그인 성공"
+  },
+  "loginFailedToast": "로그인하지 못했어요. 다시 해 주세요",
+  "@loginFailedToast": {
+    "description": "로그인 실패 (토큰 거절·창 오류)"
+  },
+  "loginUnavailableToast": "지금은 로그인할 수 없어요",
+  "@loginUnavailableToast": {
+    "description": "서버에 로그인 설정이 없거나 제공자에 못 닿음"
+  },
+  "accountTitle": "계정",
+  "@accountTitle": {
+    "description": "계정 화면 제목"
+  },
+  "accountProviderLabel": "로그인 방식",
+  "@accountProviderLabel": {
+    "description": "계정 화면: 로그인 방식 줄"
+  },
+  "accountPrivacyNote": "이메일과 이름은 받지 않고, 로그인 식별값만 보관해요.",
+  "@accountPrivacyNote": {
+    "description": "계정 화면 아래 안내"
+  },
+  "accountLogoutButton": "로그아웃",
+  "@accountLogoutButton": {
+    "description": "계정 화면 로그아웃 줄"
+  },
+  "accountLogoutSheetTitle": "로그아웃할까요?",
+  "@accountLogoutSheetTitle": {
+    "description": "로그아웃 확인 시트 제목"
+  },
+  "accountLogoutSheetBody": "이 기기에서만 로그아웃돼요. 크레딧은 계정에 그대로 남아 있어요.",
+  "@accountLogoutSheetBody": {
+    "description": "로그아웃 확인 시트 설명"
+  },
+  "accountLogoutDoneToast": "로그아웃했어요",
+  "@accountLogoutDoneToast": {
+    "description": "로그아웃 완료"
+  },
+  "accountDeleteFailedToast": "계정을 지우지 못했어요. 다시 해 주세요",
+  "@accountDeleteFailedToast": {
+    "description": "계정 삭제 실패 (서버에 못 닿음)"
   },
   "errorEngineUnavailable": "이 기기에서는 아직 보정 엔진을 쓸 수 없어요.",
   "@errorEngineUnavailable": {

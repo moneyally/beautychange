@@ -16,6 +16,7 @@ import 'package:beautychange/features/camera/camera_page.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
 import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/my/account_delete_page.dart';
+import 'package:beautychange/features/my/account_page.dart';
 import 'package:beautychange/features/my/my_page.dart';
 import 'package:beautychange/features/my/reports_page.dart';
 import 'package:beautychange/features/my/settings_page.dart';
@@ -42,7 +43,8 @@ abstract final class Routes {
   static const projects = '/my/works';
   static const settings = '/my/settings';
   static const aiReports = '/my/reports';
-  static const deleteAccount = '/my/settings/delete-account';
+  static const account = '/my/account';
+  static const deleteAccount = '/my/account/delete';
   static const editor = '/editor';
   static const paywall = '/paywall';
   static const aiTemplate = '/ai/template';
@@ -157,12 +159,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(path: 'works', builder: (_, _) => const WorksPage()),
                   GoRoute(path: 'reports', builder: (_, _) => const AiReportsPage()),
+                  GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
                   GoRoute(
-                    path: 'settings',
-                    builder: (_, _) => const SettingsPage(),
-                    routes: [
-                      GoRoute(path: 'delete-account', builder: (_, _) => const AccountDeletePage()),
-                    ],
+                    path: 'account',
+                    builder: (_, _) => const AccountPage(),
+                    routes: [GoRoute(path: 'delete', builder: (_, _) => const AccountDeletePage())],
                   ),
                 ],
               ),

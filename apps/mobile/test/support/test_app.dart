@@ -6,6 +6,7 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/app.dart';
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
@@ -44,6 +45,30 @@ class RecordingSink implements AnalyticsSink {
   ];
 }
 
+/// 가짜 OS 로그인 창. [results] 에 방식마다 돌려줄 값 (null = 사용자가 닫음, 'fail' = 오류).
+class FakeLogin implements LoginProviders {
+  new({this.available = const [], Map<LoginProvider, String?>? results})
+    : results =
+          results ?? {LoginProvider.apple: 'apple-code', LoginProvider.google: 'google-token'};
+
+  @override
+  final List<LoginProvider> available;
+  final Map<LoginProvider, String?> results;
+  final List<LoginProvider> asked = [];
+  int signOuts = 0;
+
+  @override
+  Future<String?> credential(LoginProvider provider) async {
+    asked.add(provider);
+    final r = results[provider];
+    if (r == 'fail') throw const LoginFailed('test');
+    return r;
+  }
+
+  @override
+  Future<void> signOut() async => signOuts++;
+}
+
 class FakeBilling implements BillingService {
   new({this.purchaseResult, this.trialEligible = true, this.sellCredits = false});
 
@@ -66,6 +91,12 @@ class FakeBilling implements BillingService {
     identified.add(userId);
     return identifyOk;
   }
+
+  /// [reset] 을 부른 횟수 (로그아웃·계정 삭제).
+  int resets = 0;
+
+  @override
+  Future<void> reset() async => resets++;
 
   @override
   Future<Entitlements> current() async => Entitlements.free;
@@ -149,6 +180,7 @@ class TestApp {
     this.extraOverrides = const [],
     this.extraPrefs = const {},
     this.faceLocator = const NoFaceLocator(),
+    FakeLogin? login,
     FakeDeviceInfo? device,
     List<Project> projects = const [],
   }) : permissions =
@@ -164,6 +196,7 @@ class TestApp {
        media = media ?? FakeMediaLibrary(),
        gallery = gallery ?? FakePhotoGallery(),
        billing = billing ?? FakeBilling(),
+       login = login ?? FakeLogin(),
        sharer = sharer ?? FakeSharer(),
        device = device ?? FakeDeviceInfo(),
        repo = InMemoryProjectRepository() {
@@ -208,6 +241,9 @@ class TestApp {
   int systemPicks = 0;
   String? systemPickResult;
   final FakeBilling billing;
+
+  /// 이 기기의 로그인 방식 (기본 = 없음 → 나 탭 계정 줄이 숨음).
+  final FakeLogin login;
   final InMemoryProjectRepository repo;
   final RecordingSink analytics = RecordingSink();
   late final ProviderContainer container;
@@ -234,6 +270,7 @@ class TestApp {
           return systemPickResult;
         }),
         billingServiceProvider.overrideWithValue(billing),
+        loginProvidersProvider.overrideWithValue(login),
         projectRepositoryProvider.overrideWithValue(repo),
         appDirsProvider.overrideWith((ref) async => FakeAppDirs()),
         analyticsSinkProvider.overrideWithValue(analytics),

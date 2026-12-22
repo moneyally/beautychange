@@ -82,6 +82,9 @@ abstract interface class BillingService {
   /// 결제 사용자를 우리 서버 사용자 id 로 묶는다 (ADR 0025 — 서버 웹훅이 이 id 로 크레딧을 넣는다).
   /// 못 묶으면 false: 그때는 크레딧을 팔지 않는다 (돈은 나가고 크레딧은 줄 곳을 모르게 되니까).
   Future<bool> identify(String userId);
+
+  /// 로그아웃·계정 삭제 뒤: 결제 사용자 묶음을 푼다 (다음 사람이 이 기기에서 앞 계정으로 사지 않게).
+  Future<void> reset();
 }
 
 /// 키가 없는 빌드(개발·테스트). 상품이 없고 구매는 실패한다.
@@ -109,6 +112,9 @@ class UnavailableBillingService implements BillingService {
 
   @override
   Future<bool> identify(String userId) async => false;
+
+  @override
+  Future<void> reset() async {}
 }
 
 /// RevenueCat 연결. API 키는 빌드 때 --dart-define 으로만 넣고 저장소에 두지 않는다.
@@ -246,6 +252,16 @@ class RevenueCatBillingService implements BillingService {
       return true;
     } on PlatformException {
       return false;
+    }
+  }
+
+  /// `Purchases.logOut` 은 익명 사용자일 때 오류를 던진다 (purchases_flutter 12.5 문서) → 먼저 확인.
+  @override
+  Future<void> reset() async {
+    try {
+      if (!await Purchases.isAnonymous) await Purchases.logOut();
+    } on PlatformException {
+      // 스토어에 못 닿아도 로그아웃은 계속한다. 다음 구매 전에 identify 가 다시 묶는다.
     }
   }
 

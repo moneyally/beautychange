@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
@@ -13,6 +14,7 @@ import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/choice_sheet.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/my/login_sheet.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,7 +23,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// 나 탭 (docs/design/TABS_SPEC.html '나'): 이용권 카드 → 작업·설정 → 도움말·임시 파일·언어·신고 내역·약관.
 ///
-/// 아직 없는 것은 줄째 숨긴다: 로그인(계정 서버 뒤), 친구에게 알리기(스토어 주소·글 공유 뒤),
+/// 맨 위는 계정 줄 (ADR 0026): 로그인 전 = [로그인] 시트, 로그인 뒤 = 계정 화면. 서버가 없거나 이 기기에서 쓸 로그인 방식이
+/// 없으면 줄째 숨긴다. 아직 없는 것도 줄째 숨긴다: 친구에게 알리기(스토어 주소·글 공유 뒤),
 /// 주소가 비어 있는 도움말·약관, AI 서버가 없는 빌드의 신고 내역.
 class MyPage extends ConsumerWidget {
   const new({super.key});
@@ -39,6 +42,7 @@ class MyPage extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: BcSpace.xxl),
         children: [
           const _RemeasureOnReturn(),
+          const _AccountRow(),
           const _PassCard(),
           // 산 게 있을 때만. 해지·환불은 스토어가 하지만 찾아가는 길은 앱이 바로 열어 준다.
           if (e.isPro)
@@ -276,6 +280,54 @@ class _PassCard extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 계정 줄. 둥근 얼굴 칸 + 로그인 상태 (참고 앱 '프로필 머리', 이름·사진은 받지 않아 기본 얼굴만).
+/// 로그인 전 = '로그인' → 시트, 로그인 뒤 = 'Apple/Google 계정' → 계정 화면. 바뀔 때 겹쳐 바뀐다.
+class _AccountRow extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    if (ref.watch(aiApiProvider) == null) return const SizedBox.shrink();
+    final account = ref.watch(accountProvider);
+    final canLogin = ref.watch(loginProvidersProvider).available.isNotEmpty;
+    if (!account.signedIn && !canLogin) return const SizedBox.shrink();
+    final c = BcTheme.of(context);
+    final row = ListTile(
+      key: ValueKey(account.signedIn ? 'my.account' : 'my.login'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: BcSpace.lg, vertical: BcSpace.xs),
+      leading: CircleAvatar(
+        backgroundColor: c.surface,
+        foregroundColor: c.textSecondary,
+        child: const Icon(Icons.person_outline),
+      ),
+      title: Text(switch (account.provider) {
+        LoginProvider.apple => l.myAccountApple,
+        LoginProvider.google => l.myAccountGoogle,
+        null => l.myLoginTitle,
+      }),
+      subtitle: Text(account.signedIn ? l.myAccountSignedIn : l.myLoginBody),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: account.busy
+          ? null
+          : account.signedIn
+          ? () => context.push(Routes.account)
+          : () => unawaited(showLoginSheet(context)),
+    );
+    // 로그인·로그아웃하면 줄이 툭 바뀌지 않고 겹쳐 바뀐다 (높이도 같이 맞춤).
+    return AnimatedSwitcher(
+      duration: BcMotion.baseValue,
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, anim) => FadeTransition(
+        opacity: anim,
+        child: SizeTransition(sizeFactor: anim, alignment: Alignment.topCenter, child: child),
+      ),
+      child: row,
     );
   }
 }

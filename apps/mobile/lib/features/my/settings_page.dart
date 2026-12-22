@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:beauty_engine/beauty_engine.dart';
-import 'package:beautychange/app/router.dart';
-import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/permissions/permission_copy.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
@@ -13,7 +11,6 @@ import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -26,7 +23,6 @@ class SettingsPage extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final s = ref.watch(appSettingsProvider);
     final n = ref.read(appSettingsProvider.notifier);
-    final account = ref.watch(accountServiceProvider);
     return Scaffold(
       appBar: AppBar(title: Text(l.mySettings)),
       body: ListView(
@@ -85,12 +81,6 @@ class SettingsPage extends ConsumerWidget {
               subtitle: Text(l.settingsAiConsentBody),
               value: true,
               onChanged: (_) => unawaited(ref.read(aiConsentProvider.notifier).set(on: false)),
-            ),
-          if (account.signedIn)
-            ListTile(
-              title: Text(l.accountDeleteTitle),
-              textColor: Theme.of(context).colorScheme.error,
-              onTap: () => context.push(Routes.deleteAccount),
             ),
           _Section(l.settingsSectionAbout),
           const _VersionTile(),

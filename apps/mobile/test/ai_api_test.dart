@@ -182,6 +182,51 @@ void main() {
     await expectLater(api.userId(), throwsA(isA<AiApiException>()));
   });
 
+  test('로그인은 서버 약속(openapi loginGoogle·loginApple) 모양으로 보내고 계정 상태를 읽는다 (ADR 0026)', () async {
+    tokens.token = 't';
+    server.reply = {
+      'user_id': 'acct',
+      'credits': 5,
+      'account': {'provider': 'google'},
+    };
+    final me = await api.loginGoogle('id-tok');
+    expect((me.userId, me.credits, me.provider), ('acct', 5, 'google'));
+    expect(server.seen.last.path, '/v1/auth/google');
+    expect(jsonDecode(utf8.decode(server.seen.last.body)), {'id_token': 'id-tok'});
+    await api.loginApple('code-1');
+    expect(server.seen.last.path, '/v1/auth/apple');
+    expect(jsonDecode(utf8.decode(server.seen.last.body)), {'authorization_code': 'code-1'});
+    server.reply = {'user_id': 'u', 'credits': 0, 'account': null};
+    expect((await api.me()).provider, isNull);
+  });
+
+  test('로그아웃은 서버가 못 받아도 기기 토큰을 지운다', () async {
+    tokens.token = 't';
+    final port = server.http.port;
+    await server.http.close(force: true);
+    final dead = HttpAiApi(Uri.parse('http://127.0.0.1:$port'), tokens);
+    await dead.logout();
+    expect(tokens.token, isNull);
+  });
+
+  test('계정 삭제는 서버가 지웠을 때만 토큰을 지우고, 실패하면 그대로 (다시 시도할 수 있게)', () async {
+    tokens.token = 't';
+    server
+      ..status = 503
+      ..reply = {
+        'error': {'code': 'db_unavailable', 'message': 'db_unavailable'},
+      };
+    await expectLater(api.deleteAccount(), throwsA(isA<AiApiException>()));
+    expect(tokens.token, 't');
+    server
+      ..status = 204
+      ..reply = <int>[];
+    await api.deleteAccount();
+    expect(server.seen.last.method, 'DELETE');
+    expect(server.seen.last.path, '/v1/me');
+    expect(tokens.token, isNull);
+  });
+
   test('서버 오류 코드를 그대로 돌려준다', () async {
     tokens.token = 't';
     server

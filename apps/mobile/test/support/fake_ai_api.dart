@@ -36,6 +36,50 @@ class FakeAiApi implements AiApi {
   @override
   Future<String> userId() async => user;
 
+  /// 로그인 상태 ('apple'·'google'·null). 로그인하면 [user] 가 [accountUser] 로 바뀐다 (계정에 붙음).
+  String? provider;
+  String accountUser = 'acct-1';
+
+  /// 받은 로그인 (방식, 자격 증명). [loginError] 가 있으면 그 오류로 실패.
+  final List<(String, String)> logins = [];
+  AiApiException? loginError;
+  int logouts = 0;
+  int deletes = 0;
+  AiApiException? deleteError;
+
+  @override
+  Future<AiMe> me() async => AiMe(userId: user, credits: balance, provider: provider);
+
+  Future<AiMe> _login(String how, String credential) async {
+    logins.add((how, credential));
+    if (loginError case final e?) throw e;
+    provider = how;
+    user = accountUser;
+    return await me();
+  }
+
+  @override
+  Future<AiMe> loginGoogle(String idToken) => _login('google', idToken);
+
+  @override
+  Future<AiMe> loginApple(String authorizationCode) => _login('apple', authorizationCode);
+
+  @override
+  Future<void> logout() async {
+    logouts++;
+    provider = null;
+    user = 'u-new';
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    if (deleteError case final e?) throw e;
+    deletes++;
+    provider = null;
+    balance = 0;
+    user = 'u-new';
+  }
+
   @override
   Future<AiJob> create(AiJobRequest req) async {
     created.add(req);

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:beautychange/core/state/providers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -89,6 +90,27 @@ class AiJobRequest {
 }
 
 /// 앱 ↔ 서버 AI 약속 (server/openapi.yaml). 테스트는 가짜로 바꾼다.
+/// GET /v1/me 와 로그인 응답 (ADR 0026). [provider] 는 'apple'·'google', 로그인 안 했으면 null.
+@immutable
+class AiMe {
+  const new({required this.userId, required this.credits, this.provider});
+
+  factory fromJson(Map<String, Object?> j) {
+    final id = j['user_id'];
+    if (id is! String || id.isEmpty) throw const AiApiException('internal');
+    final account = j['account'];
+    return AiMe(
+      userId: id,
+      credits: (j['credits'] as num?)?.toInt() ?? 0,
+      provider: account is Map ? account['provider'] as String? : null,
+    );
+  }
+
+  final String userId;
+  final int credits;
+  final String? provider;
+}
+
 abstract interface class AiApi {
   /// 기기 토큰이 없으면 만든다.
   Future<void> ensureDevice({int? birthYear});
@@ -96,6 +118,21 @@ abstract interface class AiApi {
 
   /// 서버가 정한 내 사용자 id (GET /v1/me). 결제 사용자와 묶을 때 쓴다 (ADR 0025).
   Future<String> userId();
+
+  /// 내 정보 (크레딧·로그인 상태).
+  Future<AiMe> me();
+
+  /// 이 기기를 Google 계정에 묶는다. 틀린 토큰이면 AiApiException('bad_login').
+  Future<AiMe> loginGoogle(String idToken);
+
+  /// 이 기기를 Apple 계정에 묶는다 (서버가 1회용 인가 코드를 Apple 에 바꾼다).
+  Future<AiMe> loginApple(String authorizationCode);
+
+  /// 이 기기만 로그아웃. 서버에 못 닿아도 기기 토큰은 지운다 (다음 요청이 새 익명 기기로 시작).
+  Future<void> logout();
+
+  /// 계정 삭제. 서버가 지운 뒤에만 기기 토큰을 지운다 (실패하면 그대로 — 다시 시도할 수 있게).
+  Future<void> deleteAccount();
   Future<AiJob> create(AiJobRequest req);
   Future<AiJob> job(String id);
   Future<Uint8List> result(String id, int n);
@@ -167,18 +204,53 @@ class HttpAiApi implements AiApi {
   }
 
   @override
-  Future<int> credits() async {
-    final j = jsonDecode(utf8.decode(await _send('GET', '/v1/me'))) as Map<String, Object?>;
-    return (j['credits']! as num).toInt();
+  Future<int> credits() async => (await me()).credits;
+
+  @override
+  Future<String> userId() async => (await me()).userId;
+
+  @override
+  Future<AiMe> me() async => _me(await _send('GET', '/v1/me'));
+
+  @override
+  Future<AiMe> loginGoogle(String idToken) async => _me(
+    await _send(
+      'POST',
+      '/v1/auth/google',
+      body: utf8.encode(jsonEncode({'id_token': idToken})),
+      contentType: 'application/json',
+    ),
+  );
+
+  @override
+  Future<AiMe> loginApple(String authorizationCode) async => _me(
+    await _send(
+      'POST',
+      '/v1/auth/apple',
+      body: utf8.encode(jsonEncode({'authorization_code': authorizationCode})),
+      contentType: 'application/json',
+    ),
+  );
+
+  @override
+  Future<void> logout() async {
+    try {
+      if (prefs.token != null) await _send('POST', '/v1/auth/logout');
+    } on AiApiException {
+      // 서버에 못 닿아도 이 기기는 로그아웃한다 (남은 기기 줄은 아무것도 못 함 — 토큰 원문이 사라짐).
+    } finally {
+      await prefs.clear();
+    }
   }
 
   @override
-  Future<String> userId() async {
-    final j = jsonDecode(utf8.decode(await _send('GET', '/v1/me'))) as Map<String, Object?>;
-    final id = j['user_id'];
-    if (id is! String || id.isEmpty) throw const AiApiException('internal');
-    return id;
+  Future<void> deleteAccount() async {
+    await _send('DELETE', '/v1/me');
+    await prefs.clear();
   }
+
+  static AiMe _me(Uint8List res) =>
+      AiMe.fromJson(jsonDecode(utf8.decode(res)) as Map<String, Object?>);
 
   @override
   Future<AiJob> create(AiJobRequest req) async {

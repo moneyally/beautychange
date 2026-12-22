@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
@@ -81,6 +82,8 @@ final List<SweepScreen> screens = [
   // 한국어·어두운 화면: 문구 길이가 다른 언어와 어두운 색에서도 넘치지 않는지.
   (name: '내 정보 (한국어·어둡게)', location: Routes.my, onboarding: false, live: false),
   (name: '설정', location: Routes.settings, onboarding: false, live: false),
+  (name: '계정 (로그인함)', location: Routes.account, onboarding: false, live: false),
+  (name: '계정 삭제 (로그인함)', location: Routes.deleteAccount, onboarding: false, live: false),
   (name: '신고 내역', location: Routes.aiReports, onboarding: false, live: false),
   (name: '카메라', location: Routes.camera, onboarding: false, live: false),
   (name: '편집', location: Routes.editorWith(project: 'p1'), onboarding: false, live: false),
@@ -149,7 +152,11 @@ class _Run {
           ),
       ];
     final ko = screen.name.contains('한국어');
+    final signedIn = screen.name.contains('로그인함');
+    if (signedIn) ai.provider = 'apple';
     app = TestApp(
+      // 나 탭 계정 줄·로그인 시트(두 방식)까지 누른다 (ADR 0026).
+      login: FakeLogin(available: const [LoginProvider.apple, LoginProvider.google]),
       fullEngine: !screen.live,
       settings: AppSettings(
         onboardingDone: !screen.onboarding,
@@ -175,7 +182,7 @@ class _Run {
           PermissionKind.photosFull: PermissionState.granted,
         },
       ),
-      extraPrefs: _aiPrefs,
+      extraPrefs: {..._aiPrefs, if (signedIn) AccountNotifier.cacheKey: 'apple'},
     )..systemPickResult = '/fake/picked.jpg';
     await app.pump(tester);
     await tester.binding.setSurfaceSize(device.size);

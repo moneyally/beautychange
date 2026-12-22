@@ -27,9 +27,12 @@ android {
     }
 
     sourceSets["main"].java.srcDirs("src/main/kotlin")
+    // 안드로이드 없이 도는 순수 규칙 시험 (권한 판정 PermissionVerdict). 로컬에서 ./gradlew test.
+    sourceSets["test"].java.srcDirs("src/test/kotlin")
 }
 
 dependencies {
     implementation("androidx.core:core:1.19.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    testImplementation("junit:junit:4.13.2")
 }

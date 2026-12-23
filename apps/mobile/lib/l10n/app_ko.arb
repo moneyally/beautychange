@@ -318,6 +318,10 @@
   "@cameraModeVideo": {
     "description": "카메라 모드 바"
   },
+  "cameraFilterOriginal": "원본으로",
+  "@cameraFilterOriginal": {
+    "description": "카메라 아래 필터 이름 칸 오른쪽 ⓧ 버튼 라벨 — 필터를 빼고 원본으로"
+  },
   "cameraFlip": "카메라 전환",
   "@cameraFlip": {
     "description": "전면/후면 전환 버튼 라벨"

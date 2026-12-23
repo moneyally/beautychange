@@ -1,11 +1,14 @@
 // 인스타 카메라 배치: 왼쪽 세로 도구 줄, 셔터 둘레 필터 띠, 두 손가락 확대, 탭 초점, 구도 선.
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/camera_page.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
+import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,44 +55,70 @@ void main() {
       final shutter = tester.getCenter(find.bySemanticsLabel(en.cameraShutter));
       final flip = tester.getCenter(find.byTooltip(en.cameraFlip));
       final gallery = tester.getCenter(find.byTooltip(en.cameraEditFromGallery));
-      expect(gallery.dx, lessThan(shutter.dx));
-      expect(flip.dx, greaterThan(shutter.dx));
+      final pill = tester.getCenter(find.byKey(const ValueKey('camera.filterPill')));
+      expect(gallery.dx, lessThan(pill.dx));
+      expect(flip.dx, greaterThan(pill.dx));
       expect(shutter.dx, closeTo(width / 2, 2), reason: '셔터는 가운데');
-      expect((flip.dy - shutter.dy).abs(), lessThan(8), reason: '같은 줄');
+      expect(pill.dx, closeTo(width / 2, 4), reason: '이름 알약도 가운데');
+      // 인스타처럼: 필터 띠(셔터)가 위, 그 밑 한 줄에 [최근 사진][이름 알약][전환].
+      expect((flip.dy - gallery.dy).abs(), lessThan(4), reason: '최근 사진·전환은 같은 줄');
+      expect((pill.dy - gallery.dy).abs(), lessThan(4));
+      expect(shutter.dy, lessThan(pill.dy - BcSize.touchTarget));
+      // 필터 띠는 전체 너비 (양옆 버튼에 끼지 않는다).
+      expect(tester.getSize(strip).width, closeTo(width, 1));
     });
   });
 
-  group('필터 띠', () {
-    testWidgets('띠를 왼쪽으로 밀면 그 자리 필터로 바뀐다', (tester) async {
+  group('이름 알약', () {
+    testWidgets('원본이면 이름만, 필터를 고르면 ☆·이름·ⓧ — ⓧ 는 원본으로', (tester) async {
       final app = await openCamera(tester);
+      String name() => tester.widget<Text>(find.byKey(const ValueKey('camera.filterName'))).data!;
+      expect(name(), en.filterOriginal);
+      expect(find.byTooltip(en.cameraFilterOriginal), findsNothing);
       await tester.drag(strip, const Offset(-FilterCarousel.item * 2, 0));
       await settle(tester);
       final s = app.container.read(cameraControllerProvider);
-      expect(s.index, 2);
-      expect(app.camera.left?.lutAsset, s.order[2].filter!.lutAsset(CameraLens.front));
-    });
-
-    testWidgets('화면을 밀어 필터를 바꾸면 띠도 따라와 가운데가 지금 필터다', (tester) async {
-      final app = await openCamera(tester);
-      await tester.drag(find.byType(Texture), const Offset(-260, 0));
+      expect(name(), filterName(s.filter!.id));
+      expect(find.byTooltip(en.filterFavoriteAdd), findsOneWidget);
+      await tester.tap(find.byTooltip(en.cameraFilterOriginal));
       await settle(tester);
-      expect(app.container.read(cameraControllerProvider).index, 1);
-      final pv = tester.widget<PageView>(strip);
-      expect(pv.controller!.page, closeTo(1, 0.01));
+      expect(app.container.read(cameraControllerProvider).filter, isNull);
+      expect(name(), en.filterOriginal);
     });
 
-    testWidgets('옆 동그라미를 누르면 그 필터로, 가운데(셔터)를 누르면 찍는다', (tester) async {
+    testWidgets('☆ 를 누르면 지금 필터가 즐겨찾기에 들어간다', (tester) async {
       final app = await openCamera(tester);
+      await tester.drag(strip, const Offset(-FilterCarousel.item, 0));
+      await settle(tester);
+      final id = app.container.read(cameraControllerProvider).filter!.id;
+      await tester.tap(find.byTooltip(en.filterFavoriteAdd));
+      await settle(tester);
       final s = app.container.read(cameraControllerProvider);
-      final next = find.bySemanticsLabel(
-        RegExp('^${RegExp.escape(filterName(s.order.slots[1].filter!.id))}\$'),
-      );
-      await tester.tap(next.first);
+      expect(s.slot.favorite && s.filter!.id == id, isTrue);
+      expect(find.byTooltip(en.filterFavoriteRemove), findsOneWidget);
+    });
+  });
+
+  group('띠 동그라미 그림', () {
+    testWidgets('동그라미는 견본 사진에 그 필터를 입힌 그림을 보여 준다', (tester) async {
+      // 굽기는 진짜 시간에 끝난다 → 카메라를 열기 전에 미리 구워 둔다 (열면 구운 것을 바로 쓴다).
+      final thumbs = FilterThumbs(luts: LutCache());
+      final app = TestApp(extraOverrides: [filterThumbsProvider.overrideWithValue(thumbs)]);
+      await tester.runAsync(() async {
+        await thumbs.sample();
+        for (final f in builtInFilters.take(4)) {
+          await thumbs.of(f);
+        }
+      });
+      await app.pump(tester, location: Routes.camera);
       await settle(tester);
-      expect(app.container.read(cameraControllerProvider).index, 1);
-      await tester.tap(find.bySemanticsLabel(en.cameraShutter));
-      await settle(tester);
-      expect(app.camera.captures, 1);
+      expect(find.byType(RawImage), findsWidgets);
+    });
+
+    testWidgets('그림이 아직이면 이름 글자로 보인다', (tester) async {
+      await openCamera(tester);
+      expect(find.byType(RawImage), findsNothing);
+      expect(find.text(en.filterOriginal), findsWidgets);
     });
   });
 

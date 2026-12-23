@@ -9,6 +9,7 @@ export 'src/camera/filter_swipe.dart';
 export 'src/catalog/ai_template_def.dart';
 export 'src/catalog/face_effect_def.dart';
 export 'src/catalog/filter_def.dart';
+export 'src/color/curve.dart';
 export 'src/gate/entitlement.dart';
 export 'src/gate/paywall_gate.dart';
 export 'src/gen/ai_templates.g.dart';

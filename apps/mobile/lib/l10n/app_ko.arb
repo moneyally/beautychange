@@ -1596,9 +1596,15 @@
   "@paywallBenefitFullSize": {
     "description": "PRO 혜택"
   },
-  "paywallBenefitCredits": "매달 AI 크레딧 포함",
-  "@paywallBenefitCredits": {
-    "description": "PRO 혜택"
+  "paywallBenefitCreditsWeekly": "매주 AI 크레딧 {count}개",
+  "@paywallBenefitCreditsWeekly": {
+    "description": "PRO 혜택 — 주간 이용권을 고르면. 7일마다 들어오고 기간이 끝나면 안 쓴 것은 사라짐 (ADR 0030)",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "paywallBenefitCreditsMonthly": "매달 AI 크레딧 {count}개",
+  "@paywallBenefitCreditsMonthly": {
+    "description": "PRO 혜택 — 월간·연간 이용권을 고르면. 한 달마다 들어오고 이월 없음 (ADR 0030)",
+    "placeholders": {"count": {"type": "int"}}
   },
   "paywallTrialLine": "{days}일 무료, 이후 {price}/년",
   "@paywallTrialLine": {

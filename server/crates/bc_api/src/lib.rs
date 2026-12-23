@@ -16,6 +16,7 @@ pub mod error;
 pub mod health;
 pub mod jobs;
 pub mod password;
+pub mod pro_credits;
 pub mod remote_config;
 pub mod revenuecat;
 

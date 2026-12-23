@@ -67,6 +67,23 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
+    {
+        // PRO 기간 크레딧 (ADR 0030): 구독 중이면 기간마다 넣고, 끝나면 안 쓴 것만 거둔다.
+        let db = pool.clone();
+        tokio::spawn(async move {
+            loop {
+                match bc_api::pro_credits::sweep(&db).await {
+                    Ok((closed, opened)) if closed + opened > 0 => {
+                        tracing::info!(closed, opened, "PRO 기간 크레딧 정리")
+                    }
+                    Ok(_) => {}
+                    Err(e) => tracing::error!(error = ?e, "PRO 기간 크레딧 오류"),
+                }
+                tokio::time::sleep(Duration::from_secs(600)).await;
+            }
+        });
+    }
+
     let accounts = build_accounts(&cfg)?;
     {
         let db = pool.clone();

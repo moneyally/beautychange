@@ -377,3 +377,40 @@ async fn 계정_옮기기는_받는_사람에게만() {
             .unwrap();
     assert_eq!(uid, Some(e.user));
 }
+
+async fn plan(env: &Env) -> Option<String> {
+    sqlx::query_scalar("SELECT plan FROM entitlements WHERE user_id = $1 AND product = 'pro'")
+        .bind(env.user)
+        .fetch_one(&env.db)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn pro_를_준_상품을_적고_상품_바꾸기_예약은_다음_갱신까지_그대로_둔다() {
+    let e = env().await;
+    let mut buy = event(e.user, "INITIAL_PURCHASE", "pro:monthly", "P1", "q1");
+    buy["event"]["expiration_at_ms"] = json!(1_800_000_000_000_i64);
+    send(&e, &buy).await;
+    assert_eq!(plan(&e).await.as_deref(), Some("pro_monthly"));
+
+    // PRODUCT_CHANGE 는 바로 적용이 아니다 (RevenueCat 문서) → 상품 칸 그대로
+    let mut change = event(e.user, "PRODUCT_CHANGE", "pro:weekly", "P1", "q2");
+    change["event"]["event_timestamp_ms"] = json!(1_766_000_100_000_i64);
+    change["event"]["expiration_at_ms"] = json!(1_800_000_000_000_i64);
+    send(&e, &change).await;
+    assert_eq!(plan(&e).await.as_deref(), Some("pro_monthly"));
+
+    // 새 상품은 갱신으로 온다
+    let mut renew = event(
+        e.user,
+        "RENEWAL",
+        "com.beautychange.app.pro.weekly",
+        "P2",
+        "q3",
+    );
+    renew["event"]["event_timestamp_ms"] = json!(1_766_000_200_000_i64);
+    renew["event"]["expiration_at_ms"] = json!(1_800_000_000_000_i64);
+    send(&e, &renew).await;
+    assert_eq!(plan(&e).await.as_deref(), Some("pro_weekly"));
+}

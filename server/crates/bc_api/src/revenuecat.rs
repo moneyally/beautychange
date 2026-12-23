@@ -348,12 +348,16 @@ async fn apply(
         _ => return Ok(Outcome::Ignored),
     };
     let event_at = at_ms(e.event_timestamp_ms).unwrap_or_else(chrono::Utc::now);
+    // 어떤 상품으로 PRO 인지 (기간 크레딧 수, ADR 0030). PRODUCT_CHANGE 는 다음 갱신부터 적용이라 그대로 둔다
+    // (RevenueCat 문서: 이 이벤트가 새 구독이 바로 적용된다는 뜻은 아니다 — 새 상품은 RENEWAL 로 온다).
+    let plan = (e.kind != "PRODUCT_CHANGE").then_some(product.id.as_str());
     sqlx::query(
-        "INSERT INTO entitlements (user_id, product, status, expires_at, source, event_at, updated_at)
-         VALUES ($1, $2, $3, $4, 'revenuecat', $5, now())
+        "INSERT INTO entitlements (user_id, product, status, expires_at, source, event_at, updated_at, plan)
+         VALUES ($1, $2, $3, $4, 'revenuecat', $5, now(), $6)
          ON CONFLICT (user_id, product) DO UPDATE
            SET status = EXCLUDED.status, expires_at = EXCLUDED.expires_at,
-               event_at = EXCLUDED.event_at, updated_at = now()
+               event_at = EXCLUDED.event_at, updated_at = now(),
+               plan = COALESCE(EXCLUDED.plan, entitlements.plan)
            WHERE entitlements.event_at IS NULL OR entitlements.event_at <= EXCLUDED.event_at",
     )
     .bind(user)
@@ -361,6 +365,7 @@ async fn apply(
     .bind(status)
     .bind(expires)
     .bind(event_at)
+    .bind(plan)
     .execute(&mut *tx)
     .await?;
     Ok(Outcome::Entitlement)

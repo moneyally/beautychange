@@ -86,7 +86,12 @@ class FakeLogin implements LoginProviders {
 }
 
 class FakeBilling implements BillingService {
-  new({this.purchaseResult, this.trialEligible = true, this.sellCredits = false});
+  new({
+    this.purchaseResult,
+    this.trialEligible = true,
+    this.sellCredits = false,
+    this.sellLifetime = false,
+  });
 
   final PurchaseOutcome? purchaseResult;
 
@@ -97,6 +102,9 @@ class FakeBilling implements BillingService {
 
   /// true 면 크레딧 묶음도 판다 (ADR 0025).
   final bool sellCredits;
+
+  /// 평생 상품(원격 설정 show_lifetime 으로 보이는 것)도 판다.
+  final bool sellLifetime;
 
   /// [identify] 로 묶은 사용자 id 들. [identifyOk] 가 false 면 못 묶음.
   final List<String> identified = [];
@@ -120,7 +128,7 @@ class FakeBilling implements BillingService {
   @override
   Future<List<StoreOffer>> offers() async => [
     for (final p in builtInProducts)
-      if (p.entitlement == entitlementPro && p.remoteFlag == null)
+      if (p.entitlement == entitlementPro && (p.remoteFlag == null || sellLifetime))
         StoreOffer(
           product: p,
           priceString: switch (p.period) {

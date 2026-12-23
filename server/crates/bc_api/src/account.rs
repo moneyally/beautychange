@@ -482,11 +482,13 @@ pub(crate) async fn insert_identity(
 }
 
 /// 익명 사용자가 계정에 붙을 때: 크레딧(원장으로 옮김)·이용 권한을 넘기고 익명 줄은 지운 표시.
-pub(crate) async fn merge_anonymous(
+pub async fn merge_anonymous(
     tx: &mut PgConnection,
     from: Uuid,
     to: Uuid,
 ) -> Result<(), sqlx::Error> {
+    // PRO 기간 크레딧을 먼저 정리한다 (같은 기간 두 번 받기·산 크레딧 거두기 막기, ADR 0030).
+    crate::pro_credits::on_merge(tx, from, to).await?;
     let left: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(delta), 0)::bigint FROM credit_ledger WHERE user_id = $1",
     )

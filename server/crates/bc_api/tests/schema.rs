@@ -23,6 +23,7 @@ async fn 마이그레이션은_빈_db_에_처음부터_적용되고_두번_돌�
         "events",
         "identities",
         "outbox",
+        "pro_credit_periods",
         "remote_config",
         "users",
     ] {

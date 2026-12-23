@@ -2,6 +2,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_ai_api.dart';
 import 'support/test_app.dart';
@@ -34,11 +35,44 @@ void main() {
     expect(find.text(en.paywallWithdrawNote), findsOneWidget);
   });
 
-  testWidgets('지급하지 않는 크레딧을 혜택으로 적지 않는다', (tester) async {
+  testWidgets('AI 서버가 없는 빌드는 크레딧을 혜택으로 적지 않는다 (주지 않는 것)', (tester) async {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
-    expect(find.text(en.paywallBenefitCredits), findsNothing);
+    expect(find.textContaining('AI credits'), findsNothing);
     expect(find.text(en.paywallBenefitFullSize), findsOneWidget);
+  });
+
+  group('기간 크레딧 혜택 줄 (ADR 0030)', () {
+    testWidgets('연간을 고르면 매달 10개, 주간을 고르면 매주 3개, 평생은 줄이 없다', (tester) async {
+      final app = TestApp(
+        aiApi: FakeAiApi(),
+        billing: FakeBilling(sellLifetime: true),
+        extraPrefs: {'remote_config.v1': '{"show_lifetime": true}'},
+      );
+      await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+      expect(find.text(en.paywallBenefitCreditsMonthly(10)), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('plan.pro_weekly')));
+      await tester.pumpAndSettle();
+      expect(find.text(en.paywallBenefitCreditsWeekly(3)), findsOneWidget);
+      expect(find.text(en.paywallBenefitCreditsMonthly(10)), findsNothing);
+      final lifetime = find.byKey(const ValueKey('plan.pro_lifetime'));
+      await tester.scrollUntilVisible(lifetime, 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(lifetime);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('AI credits'), findsNothing);
+    });
+
+    testWidgets('운영자가 바꾼 수를 그대로 적고, 0 이면 줄을 안 보인다', (tester) async {
+      final app = TestApp(
+        aiApi: FakeAiApi(),
+        extraPrefs: {'remote_config.v1': '{"credits_yearly_per_month": 20, "credits_weekly": 0}'},
+      );
+      await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+      expect(find.text(en.paywallBenefitCreditsMonthly(20)), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('plan.pro_weekly')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('AI credits'), findsNothing);
+    });
   });
 
   testWidgets('결제하면 PRO 가 켜지고 체험 시작을 기록한다', (tester) async {

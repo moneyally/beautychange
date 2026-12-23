@@ -55,6 +55,20 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
         plans.first;
   }
 
+  /// 고른 이용권에 기간마다 들어오는 AI 크레딧 (서버가 주는 수 = 원격 설정, ADR 0030).
+  /// AI 서버가 없는 빌드, 평생 이용권, 0개면 줄을 안 보인다 (주지 않는 것을 혜택으로 적지 않게).
+  String? _creditsBenefit(AppLocalizations l, RemoteConfigValues rc, StoreOffer? plan) {
+    if (plan == null || ref.read(aiApiProvider) == null) return null;
+    final (n, weekly) = switch (plan.product.id) {
+      Products.proWeekly => (rc.creditsWeekly, true),
+      Products.proMonthly => (rc.creditsMonthly, false),
+      Products.proYearly => (rc.creditsYearlyPerMonth, false),
+      _ => (0, false),
+    };
+    if (n <= 0) return null;
+    return weekly ? l.paywallBenefitCreditsWeekly(n) : l.paywallBenefitCreditsMonthly(n);
+  }
+
   /// ISO 8601 기간의 일 수 (P3D, P1W). 모르면 원격 설정 값.
   static int _trialDays(String? period, int fallback) {
     final m = RegExp(r'^P(\d+)([DW])$').firstMatch(period ?? '');
@@ -182,7 +196,10 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                         for (final b in [
                           l.paywallBenefitTools,
                           l.paywallBenefitFullSize,
-                          // l.paywallBenefitCredits: 서버가 PRO 크레딧을 실제로 주기 시작하면(로드맵 S5) 다시 넣는다.
+                          ?_creditsBenefit(l, rc, switch (offers) {
+                            AsyncData(:final value) => _selected(_plans(value, rc)),
+                            _ => null,
+                          }),
                         ])
                           Padding(
                             padding: const EdgeInsets.fromLTRB(

@@ -186,6 +186,8 @@
   "toolFilter": "Filters",
   "toolGrain": "Grain",
   "toolVignette": "Vignette",
+  "toolFlash": "Flash",
+  "toolBloom": "Soft glow",
   "toolFilmFx": "Film effects",
   "toolRotate": "Rotate",
   "toolPerspective": "Perspective",

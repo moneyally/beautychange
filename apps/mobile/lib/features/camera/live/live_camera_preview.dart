@@ -202,6 +202,10 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
           sparkleSource: fx.sparkleSource,
           leak: fx.leak,
           dust: fx.dust,
+          // 뽀샤시는 흐림 두 번이라 카메라 실시간엔 무겁다 (빛번짐처럼 저장 그림에서만).
+          bloom: 0.0,
+          bloomSize: fx.bloomSize,
+          flash: fx.flash,
         );
         return Stack(
           fit: StackFit.expand,
@@ -235,6 +239,9 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                             sparkleSource: fx.sparkleSource,
                             leak: 'none',
                             dust: 0.0,
+                            bloom: 0.0,
+                            bloomSize: 0.5,
+                            flash: 0.0,
                           ),
                           points,
                           _twinkle.isAnimating ? _twinkle.value : null,

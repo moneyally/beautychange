@@ -759,6 +759,14 @@
   "@toolVignette": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
+  "toolFlash": "플래시",
+  "@toolFlash": {
+    "description": "도구 이름 (ssot/tools.yaml label)"
+  },
+  "toolBloom": "뽀샤시",
+  "@toolBloom": {
+    "description": "도구 이름 (ssot/tools.yaml label)"
+  },
   "toolFilmFx": "필름 효과",
   "@toolFilmFx": {
     "description": "도구 이름 (ssot/tools.yaml label)"

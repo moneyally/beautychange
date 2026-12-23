@@ -497,7 +497,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 85,
     skinProtect: 100,
-    effects: {'vignette': 18},
+    effects: {'vignette': 10, 'flash': 55},
     sha256: '19eb5170f637a6616ca13d56b169bc95700a9131259d2e767d3489e9690381ab',
   ),
   FilterDef(
@@ -584,7 +584,7 @@ const builtInFilters = <FilterDef>[
     tier: ToolTier.pro,
     rearIntensity: 70,
     skinProtect: 100,
-    effects: {'halation': 25},
+    effects: {'bloom': 45, 'halation': 8},
     sha256: 'f23d51c38822319fe7d939e89f60d714a169f621864c4d9605d1cf6caac18eca',
   ),
   FilterDef(

@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:flutter/painting.dart';
 
-/// 필터 뒤 효과 단계 (실시간 렌더러, ADR 0016): 빛번짐 → 빛 샘 → 비네트 → 그레인 → 먼지 → 반짝이.
+/// 필터 뒤 효과 단계 (실시간 렌더러, ADR 0016): 플래시 → 빛번짐 → 뽀샤시 → 빛 샘 → 비네트 → 그레인 → 먼지 → 반짝이.
 ///
 /// 필터마다 정해 둔 기본 효과(ssot/filters.yaml `effects`)와 효과 도구(effect.grain·vignette·sparkle·film)를
 /// 미리보기·저장이 같은 식으로 그린다. 반짝이 자리는 사진에서 한 번 찾아 두고(밝은 곳·얼굴 둘레·눈가),
@@ -26,6 +26,9 @@ typedef Effects = ({
   String sparkleSource,
   String leak,
   double dust,
+  double bloom,
+  double bloomSize,
+  double flash,
 });
 
 const Effects noEffects = (
@@ -39,6 +42,9 @@ const Effects noEffects = (
   sparkleSource: 'highlights',
   leak: 'none',
   dust: 0,
+  bloom: 0,
+  bloomSize: 0.5,
+  flash: 0,
 );
 
 bool hasEffects(Effects e) =>
@@ -47,6 +53,8 @@ bool hasEffects(Effects e) =>
     e.halation > 0 ||
     e.sparkle > 0 ||
     leakLooks.containsKey(e.leak) ||
+    e.bloom > 0 ||
+    e.flash > 0 ||
     e.dust > 0;
 
 /// 빛 샘 모양 하나: 결과 칸 가장자리 바깥쪽 두 곳에서 번지는 빛. 자리는 칸 0~1 (밖으로 나가도 된다),
@@ -356,6 +364,7 @@ void paintEffects(
   canvas
     ..save()
     ..clipRect(area);
+  if (e.flash > 0) _paintFlash(canvas, area, long, e.flash);
   if (e.halation > 0) {
     // 아주 밝은 곳(밝기 0.75↑)만 남겨 빨강~주황으로 물들이고 흐려서 화면 섞기.
     final sigma = long / 150;
@@ -383,6 +392,38 @@ void paintEffects(
         ..filterQuality = FilterQuality.medium
         ..colorFilter = extract,
     );
+  }
+  if (e.bloom > 0) {
+    // 뽀샤시 (안개 필터 느낌): 밝은 곳(밝기 0.6↑)만 거의 흰빛으로 뽑아 작은·큰 흐림 두 겹을 화면 섞기.
+    // 어두운 곳은 뽑히지 않아 검정이 뜨지 않는다. 빛번짐(붉은 둘레)과 달리 색이 거의 그대로.
+    final extract = ColorFilter.matrix([
+      for (final k in [1.0, 0.98, 0.94]) ...[
+        2.5 * 0.2126 * k,
+        2.5 * 0.7152 * k,
+        2.5 * 0.0722 * k,
+        0,
+        -1.5 * 255 * k,
+      ],
+      0,
+      0,
+      0,
+      1,
+      0,
+    ]);
+    final spread = 0.5 + e.bloomSize;
+    for (final (div, a) in [(90.0, 0.55), (28.0, 0.4)]) {
+      final sigma = long / div * spread;
+      withBase(
+        canvas,
+        Paint()
+          ..blendMode = BlendMode.screen
+          ..color = Color.fromRGBO(0, 0, 0, (e.bloom * a).clamp(0, 1))
+          ..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = extract,
+      );
+    }
   }
   final leak = leakLooks[e.leak];
   if (leak != null) {
@@ -457,6 +498,41 @@ void paintEffects(
     }
   }
   canvas.restore();
+}
+
+/// 정면 플래시 (디카·일회용 느낌): 카메라에 붙은 플래시는 렌즈 축에서 비추니 칸 가운데(조금 위)가 밝고
+/// 멀어질수록 빛이 모자라 어두워진다. 가운데는 흰빛 화면 섞기, 가장자리는 곱하기로 빛 떨어짐.
+void _paintFlash(Canvas canvas, Rect area, double long, double amount) {
+  final a = amount.clamp(0.0, 1.0);
+  final c = Offset(area.width * 0.5, area.height * 0.42);
+  final edge = (255 * (1 - 0.5 * a)).round();
+  canvas
+    ..drawRect(
+      area,
+      Paint()
+        ..blendMode = BlendMode.multiply
+        ..shader = ui.Gradient.radial(
+          c,
+          long * 0.85,
+          [const Color(0xFFFFFFFF), const Color(0xFFFFFFFF), Color.fromRGBO(edge, edge, edge, 1)],
+          const [0, 0.3, 1],
+        ),
+    )
+    ..drawRect(
+      area,
+      Paint()
+        ..blendMode = BlendMode.screen
+        ..shader = ui.Gradient.radial(
+          c,
+          long * 0.42,
+          [
+            Color.fromRGBO(255, 252, 246, 0.42 * a),
+            Color.fromRGBO(255, 252, 246, 0.16 * a),
+            const Color(0x00FFFFFF),
+          ],
+          const [0, 0.5, 1],
+        ),
+    );
 }
 
 /// 먼지: 크기는 긴 변 비율이라 미리보기와 저장이 같은 결로 보인다.

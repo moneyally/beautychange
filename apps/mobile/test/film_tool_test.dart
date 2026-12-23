@@ -25,6 +25,10 @@ void main() {
     final film = ToolRegistry.builtIn['effect.film']!;
     expect(editorSupports(film), isTrue);
     expect(liveSupportsTool(film), isTrue, reason: '네이티브 엔진 없는 빌드에서도 그린다');
+    for (final id in ['effect.bloom', 'effect.flash']) {
+      final t = ToolRegistry.builtIn[id]!;
+      expect(editorSupports(t) && liveSupportsTool(t), isTrue, reason: id);
+    }
   });
 
   testWidgets('필름 효과 판에서 빛 샘 모양을 고르고 먼지 막대를 움직인다', (tester) async {

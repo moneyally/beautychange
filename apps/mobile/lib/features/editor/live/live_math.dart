@@ -335,6 +335,8 @@ const Set<String> liveTools = {
   'effect.vignette',
   'effect.sparkle',
   'effect.film',
+  'effect.bloom',
+  'effect.flash',
 };
 
 bool liveSupportsTool(ToolDef t) => liveTools.contains(t.id);
@@ -464,6 +466,8 @@ class LiveRecipe {
     Map<String, Object?>? vignetteOp;
     Map<String, Object?>? sparkleOp;
     Map<String, Object?>? filmOp;
+    Map<String, Object?>? bloomOp;
+    Map<String, Object?>? flashOp;
     Uint8List? curve;
     List<double>? hsl;
     for (final s in plan.steps) {
@@ -523,6 +527,10 @@ class LiveRecipe {
           sparkleOp = s.params;
         case 'effect.film':
           filmOp = s.params;
+        case 'effect.bloom':
+          bloomOp = s.params;
+        case 'effect.flash':
+          flashOp = s.params;
         case 'edit.crop' when crop:
           cropRect = s.params['rect'];
           final a = s.params['aspect'];
@@ -541,14 +549,23 @@ class LiveRecipe {
       cropRect: cropRect,
       cropAspect: cropAspect,
       reshape: reshapeOf(plan),
-      effects: _effectsOf(filterId, amount, grainOp, vignetteOp, sparkleOp, filmOp),
+      effects: _effectsOf(
+        filterId,
+        amount,
+        grainOp,
+        vignetteOp,
+        sparkleOp,
+        filmOp,
+        bloomOp,
+        flashOp,
+      ),
       finish: Finish(curve: curve, hsl: hsl),
     );
   }
 
   /// 필터 하나만 건 효과 단계 값 (카메라 실시간 — 효과 도구 없이 필터 기본 효과만).
   static Effects effectsForFilter(String? filterId, double amount) =>
-      _effectsOf(filterId, amount, null, null, null, null);
+      _effectsOf(filterId, amount, null, null, null, null, null, null);
 
   /// 효과 단계 값: 필터가 정해 둔 기본 효과(filters.yaml effects)를 필터 강도에 맞춰 키우고 줄인다
   /// (기본 강도에서 정해 둔 값 그대로). 효과 도구를 쓰면 그 도구 값이 이긴다.
@@ -559,6 +576,8 @@ class LiveRecipe {
     Map<String, Object?>? vignetteOp,
     Map<String, Object?>? sparkleOp,
     Map<String, Object?>? filmOp,
+    Map<String, Object?>? bloomOp,
+    Map<String, Object?>? flashOp,
   ) {
     FilterDef? def;
     if (filterId != null) {
@@ -581,6 +600,9 @@ class LiveRecipe {
       sparkleSource: (sparkleOp?['source'] as String?) ?? def?.sparkleSource ?? 'highlights',
       leak: (filmOp?['leak'] as String?) ?? 'none',
       dust: filmOp != null ? p(filmOp, 'dust', 0) / 100 : fx('dust'),
+      bloom: bloomOp != null ? p(bloomOp, 'amount', 40) / 100 : fx('bloom'),
+      bloomSize: bloomOp != null ? p(bloomOp, 'size', 50) / 100 : 0.5,
+      flash: flashOp != null ? p(flashOp, 'amount', 60) / 100 : fx('flash'),
     );
   }
 

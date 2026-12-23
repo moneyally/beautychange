@@ -12,7 +12,7 @@
 #   tier       free | pro
 #   intensity  기본 강도 0~100. front 는 생략하면 rear × front_scale
 #   variants   front_lut: 전면 전용 LUT 를 따로 둘 때만 (피부가 민감한 룩)
-#   effects    LUT 뒤에 기본으로 켜는 효과 0~100 (grain, vignette, halation, dust, sparkle)
+#   effects    LUT 뒤에 기본으로 켜는 효과 0~100 (grain, vignette, halation, dust, sparkle, bloom, flash)
 #   sparkle_style   반짝이 모양 star | cross | heart | snow | rainbow | gold (effects.sparkle 이 있을 때)
 #   sparkle_source  반짝이가 생기는 곳 highlights(기본) | glasses | face | all (effect.sparkle 의 source)
 #   pass       lowres = 저해상도 패스 (옛날 폰 느낌)
@@ -96,7 +96,7 @@ filters:
   - {id: film_neutral, version: "1.0", category: film, label: filterFilmNeutral, tier: pro, intensity: {rear: 80}, effects: {grain: 10}, skin_protect: 90, sha256: dbdd2bc6824e247d2ce390d5977783db51e519bfaa5988f3e7277c79ff3be47a}
   # ── 디카
   - {id: digicam_ccd, version: "1.0", category: digicam, label: filterDigicamCcd, tier: free, intensity: {rear: 85}, sha256: 081e08cd71abb7ae3315bbdef051d9e76200d04253ca5efb41edf5ecb63f301e}
-  - {id: digicam_flash, version: "1.0", category: digicam, label: filterDigicamFlash, tier: pro, intensity: {rear: 85}, effects: {vignette: 18}, skin_protect: 100, sha256: 19eb5170f637a6616ca13d56b169bc95700a9131259d2e767d3489e9690381ab}
+  - {id: digicam_flash, version: "1.0", category: digicam, label: filterDigicamFlash, tier: pro, intensity: {rear: 85}, effects: {vignette: 10, flash: 55}, skin_protect: 100, sha256: 19eb5170f637a6616ca13d56b169bc95700a9131259d2e767d3489e9690381ab}
   - {id: digicam_oldphone, version: "1.0", category: digicam, label: filterDigicamOldphone, tier: pro, intensity: {rear: 90}, effects: {grain: 20}, pass: lowres, sha256: b8fb038c9a6308fefe9381c95c0728a31411db153947b6af91b2c0083a5506ca}
   - {id: digicam_camcorder, version: "1.0", category: digicam, label: filterDigicamCamcorder, tier: pro, intensity: {rear: 85}, effects: {grain: 14, vignette: 8}, sha256: 2a405fd637bc728db0f73fb8336a6ed1a62ca435d1a283521d372403f0dec2b7}
   - {id: digicam_cyber, version: "1.0", category: digicam, label: filterDigicamCyber, tier: pro, intensity: {rear: 80}, exempt: [gray_ramp], skin_protect: 100, sha256: 2b34b96d08b3235e44c75c9b98c4d629c52f7852c2194bb938128942ba267a76}
@@ -105,7 +105,7 @@ filters:
   - {id: digicam_toy, version: "1.0", category: digicam, label: filterDigicamToy, tier: pro, intensity: {rear: 75}, effects: {vignette: 30, grain: 10}, exempt: [gray_ramp], skin_protect: 100, sha256: 9fdb6177e29e248c463bc8c178f77a6993e9068dc9f2a373b5f63ed84dcf7d33}
   - {id: digicam_lofi, version: "1.0", category: digicam, label: filterDigicamLofi, tier: pro, intensity: {rear: 75}, effects: {grain: 24}, exempt: [gray_ramp], skin_protect: 100, sha256: 55bb8ccd8b96235b8957fd8767b9bb892bda7f675fdff8007434110875a7890e}
   # ── 무드
-  - {id: mood_y2k_bloom, version: "1.0", category: mood, label: filterMoodY2kBloom, tier: pro, intensity: {rear: 70}, effects: {halation: 25}, exempt: [gray_ramp], skin_protect: 100, sha256: f23d51c38822319fe7d939e89f60d714a169f621864c4d9605d1cf6caac18eca}
+  - {id: mood_y2k_bloom, version: "1.0", category: mood, label: filterMoodY2kBloom, tier: pro, intensity: {rear: 70}, effects: {bloom: 45, halation: 8}, exempt: [gray_ramp], skin_protect: 100, sha256: f23d51c38822319fe7d939e89f60d714a169f621864c4d9605d1cf6caac18eca}
   - {id: mood_fresh, version: "1.0", category: mood, label: filterMoodFresh, tier: free, intensity: {rear: 75}, sha256: 763cd80619fd2e1b08023ecea3250c599ec88e74b0b8d95514eb1ea51fb5fbdf}
   - {id: mood_sunset, version: "1.0", category: mood, label: filterMoodSunset, tier: pro, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: 1857718fc488d164dfcea6e192af3e854fd0892156cd071dc756295bc24014b1}
   - {id: mood_dreamy, version: "1.0", category: mood, label: filterMoodDreamy, tier: free, intensity: {rear: 70}, effects: {halation: 15}, exempt: [gray_ramp], skin_protect: 100, sha256: 9547900eb0bd8bffb6ef30d0b5cf872e9dd5efc0f6ebe6a0257049f859e1bdc8}

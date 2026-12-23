@@ -36,7 +36,7 @@ final class ToolPolicy {
 
 const toolPolicy = ToolPolicy._();
 
-/// ssot/tools.yaml 의 모든 도구 (84개).
+/// ssot/tools.yaml 의 모든 도구 (86개).
 const builtInTools = <ToolDef>[
   ToolDef(
     id: 'beauty.auto',
@@ -1145,6 +1145,43 @@ const builtInTools = <ToolDef>[
         values: ['highlights', 'glasses', 'face', 'all'],
       ),
       ParamDef(name: 'twinkle', type: ParamType.bool, defaultValue: true),
+    ],
+  ),
+  ToolDef(
+    id: 'effect.flash',
+    category: ToolCategory.filter,
+    stage: RenderStage.effect,
+    sub: 5,
+    engine: EngineKind.gpu,
+    tier: ToolTier.free,
+    scope: ToolScope.image,
+    accumulate: false,
+    presetable: true,
+    minorHidden: false,
+    macro: false,
+    release: ReleaseScope.must,
+    label: 'toolFlash',
+    cameraTier: QualityTier.q2,
+    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 60)],
+  ),
+  ToolDef(
+    id: 'effect.bloom',
+    category: ToolCategory.filter,
+    stage: RenderStage.effect,
+    sub: 25,
+    engine: EngineKind.gpu,
+    tier: ToolTier.free,
+    scope: ToolScope.image,
+    accumulate: false,
+    presetable: true,
+    minorHidden: false,
+    macro: false,
+    release: ReleaseScope.must,
+    label: 'toolBloom',
+    cameraTier: QualityTier.q3,
+    params: [
+      ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 40),
+      ParamDef(name: 'size', type: ParamType.int, min: 0, max: 100, defaultValue: 50),
     ],
   ),
   ToolDef(

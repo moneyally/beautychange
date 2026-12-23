@@ -111,6 +111,38 @@ void main() {
       expect(dustSpecks.where((d) => d.light).length, greaterThan(maxDust ~/ 2));
     });
 
+    test('플래시·뽀샤시 값을 읽고, 필터 기본값은 강도를 따른다', () {
+      final e = LiveRecipe.from(
+        plan([
+          ('effect.flash', {'amount': 30}),
+          ('effect.bloom', {'amount': 50, 'size': 80}),
+        ]),
+      ).effects;
+      expect(e.flash, closeTo(0.3, 1e-9));
+      expect(e.bloom, closeTo(0.5, 1e-9));
+      expect(e.bloomSize, closeTo(0.8, 1e-9));
+      // digicam_flash: 기본 강도 85, flash 55 · mood_y2k_bloom: 기본 강도 70, bloom 45
+      final d = LiveRecipe.from(
+        plan([
+          ('filter.lut', {'filter': 'digicam_flash', 'amount': 85}),
+        ]),
+      ).effects;
+      expect(d.flash, closeTo(0.55, 1e-9));
+      final y = LiveRecipe.from(
+        plan([
+          ('filter.lut', {'filter': 'mood_y2k_bloom', 'amount': 35}),
+        ]),
+      ).effects;
+      expect(y.bloom, closeTo(0.225, 1e-9));
+      final off = LiveRecipe.from(
+        plan([
+          ('effect.flash', {'amount': 0}),
+          ('effect.bloom', {'amount': 0}),
+        ]),
+      ).effects;
+      expect(hasEffects(off), isFalse);
+    });
+
     test('필터가 없으면 효과도 없다', () {
       expect(hasEffects(LiveRecipe.from(plan(const [])).effects), isFalse);
     });
@@ -365,6 +397,34 @@ void main() {
       }
       expect(light, greaterThan(darkN));
       expect(darkN, greaterThan(0));
+    });
+    testWidgets('뽀샤시는 밝은 곳 둘레를 색은 그대로 하얗게 번지게 한다 (빛번짐처럼 붉지 않다)', (tester) async {
+      final src = photo(600, 600, img.ColorRgb8(20, 20, 20), squares: [(250, 250, 100)]);
+      final out = await save(
+        tester,
+        src,
+        plan([
+          ('effect.bloom', {'amount': 100, 'size': 50}),
+        ]),
+      );
+      final edge = out.getPixel(240, 300);
+      expect(edge.r, greaterThan(20 + 15));
+      expect((edge.r - edge.b).abs(), lessThan(8), reason: '거의 흰빛');
+      expect(out.getPixel(20, 20).r, closeTo(20, 3), reason: '어두운 곳은 검정이 안 뜬다');
+    });
+
+    testWidgets('플래시는 가운데를 밝히고 가장자리는 빛이 모자라 어두워진다', (tester) async {
+      final src = photo(300, 400, img.ColorRgb8(120, 120, 120));
+      final out = await save(
+        tester,
+        src,
+        plan([
+          ('effect.flash', {'amount': 100}),
+        ]),
+      );
+      expect(out.getPixel(150, 168).r, greaterThan(120 + 20));
+      expect(out.getPixel(2, 397).r, lessThan(120 - 25));
+      expect(out.getPixel(150, 168).r, greaterThan(out.getPixel(150, 380).r + 25));
     });
   });
 }

@@ -917,6 +917,7 @@
   "templatesUseCamera": "Shoot with camera",
   "templatesUsePhoto": "Apply to a photo",
   "projectsMoreTooltip": "More",
+  "projectsCompareHold": "Hold to see the original",
   "captureReviewSave": "Save",
   "captureSavedToast": "Saved to your photos",
   "captureProTitle": "Shot with a PRO filter",

@@ -3820,6 +3820,10 @@
   "@projectsMoreTooltip": {
     "description": "프로젝트 칸 … 버튼 설명 (복제·이름·삭제 메뉴)"
   },
+  "projectsCompareHold": "누르는 동안 원본 보기",
+  "@projectsCompareHold": {
+    "description": "작업 카드 사진을 길게 누를 때 읽어 주는 설명 (편집한 모습 → 원본)"
+  },
   "captureReviewSave": "저장",
   "@captureReviewSave": {
     "description": "카메라 확인 화면: 찍은 사진을 바로 보관함에 저장 (편집기 저장과 같은 판정)"

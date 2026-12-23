@@ -101,6 +101,23 @@ void main() {
       expect(await repo.trash(), isEmpty);
     });
 
+    test('완전히 지우면 썸네일도 지운다 (다른 작업 썸네일은 그대로, 30일 안엔 남김)', () async {
+      final thumbs = Directory('${tmp.path}/thumbs')..createSync();
+      final withThumbs = ProjectRepository(db, () async => sources, () async => thumbs);
+      final gone = File('${thumbs.path}/p1.0123456789abcdef.jpg')..writeAsStringSync('x');
+      final kept = File('${thumbs.path}/p2.0123456789abcdef.jpg')..writeAsStringSync('x');
+      await withThumbs.save(project('p1', '/x/a.jpg'));
+      await withThumbs.save(project('p2', '/x/b.jpg'));
+      await withThumbs.delete('p1');
+      await withThumbs.list();
+      expect(gone.existsSync(), isTrue, reason: '되살리면 다시 보여야 한다');
+
+      await expire('p1');
+      await withThumbs.list();
+      expect(gone.existsSync(), isFalse);
+      expect(kept.existsSync(), isTrue);
+    });
+
     test('복제한 프로젝트가 같은 사진을 쓰면 남긴다', () async {
       final photo = File('${sources.path}/p1.jpg')..writeAsStringSync('x');
       await repo.save(project('p1', photo.path));

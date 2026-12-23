@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:beautychange/core/db/app_database.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/features/projects/project.dart';
+import 'package:beautychange/features/projects/project_thumbs.dart';
 import 'package:drift/drift.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,14 +14,17 @@ typedef TrashedProject = ({Project project, DateTime purgeAt});
 
 /// 편집 프로젝트 저장소 (설계서 14.1, ADR 0028). 원본은 앱 안 DB 의 projects 표.
 /// 지우기 = 휴지통(deleted_at 표시) → [trashDays] 일 안에 되살릴 수 있고, 지나면 목록을 읽을 때 지운다.
-/// 그때 원본 사진도 지운다. 단, 다른 프로젝트(휴지통 포함)가 같은 사진을 쓰고 있으면 남긴다.
+/// 그때 원본 사진도 지운다. 단, 다른 프로젝트(휴지통 포함)가 같은 사진을 쓰고 있으면 남긴다. 썸네일은 늘 지운다.
 class ProjectRepository {
-  new(this._db, this._sources);
+  new(this._db, this._sources, [this._thumbs]);
 
   final AppDatabase _db;
 
   /// 앱이 복사해 둔 원본 사진 폴더 (AppDirs.sources). 이 안의 파일만 지운다.
   final Future<Directory> Function() _sources;
+
+  /// 작업 카드 썸네일 폴더 (AppDirs.thumbs).
+  final Future<Directory> Function()? _thumbs;
 
   static const trashDays = 30;
 
@@ -124,11 +128,13 @@ class ProjectRepository {
         .toUtc()
         .subtract(const Duration(days: trashDays))
         .millisecondsSinceEpoch;
+    var gone = const <String>[];
     final orphans = await _db.transaction(() async {
       final expired = await (_db.select(
         _db.projects,
       )..where((t) => t.deletedAt.isSmallerThanValue(cutoff))).get();
       if (expired.isEmpty) return const <String>{};
+      gone = [for (final r in expired) r.id];
       await (_db.delete(
         _db.projects,
       )..where((t) => t.id.isIn([for (final r in expired) r.id]))).go();
@@ -142,6 +148,13 @@ class ProjectRepository {
               .get();
       return paths.difference(still.toSet());
     });
+    if (gone.isNotEmpty && _thumbs != null) {
+      try {
+        await ProjectThumbs.forget(await _thumbs(), gone);
+      } on FileSystemException {
+        // 썸네일은 앱 저장 공간만 조금 차지한다.
+      }
+    }
     if (orphans.isEmpty) return;
     final root = (await _sources()).absolute.path;
     for (final src in orphans) {
@@ -160,6 +173,7 @@ final projectRepositoryProvider = Provider<ProjectRepository>(
   (ref) => ProjectRepository(
     ref.watch(appDatabaseProvider),
     () async => await (await ref.read(appDirsProvider.future)).sources,
+    () async => await (await ref.read(appDirsProvider.future)).thumbs,
   ),
 );
 

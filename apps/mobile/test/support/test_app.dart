@@ -24,6 +24,7 @@ import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
+import 'package:beautychange/features/projects/project_thumbs.dart';
 import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
@@ -177,7 +178,29 @@ class FakeAppDirs extends AppDirs {
   Future<Directory> get sources async => Directory('/fake/sources');
 
   @override
+  Future<Directory> get thumbs async => Directory('/fake/thumbs');
+
+  @override
   Future<String> adoptSource(String path, {required String id}) async => path;
+}
+
+/// 가짜 작업 카드 썸네일: 부탁받은 계획을 적어 두고, [paths] 에 있는 프로젝트만 그 그림을 돌려준다.
+class FakeProjectThumbs extends ProjectThumbs {
+  new({this.paths = const {}})
+    : super(engine: FakeRenderEngine(), dir: () async => Directory('/fake/thumbs'));
+
+  final Map<String, String> paths;
+  final List<(String, String)> asked = [];
+
+  @override
+  String? cached(String projectId, RenderPlan plan) => null;
+
+  @override
+  Future<String?> of(Project p, RenderPlan plan) async {
+    if (plan.steps.isEmpty) return null;
+    asked.add((p.id, plan.hash));
+    return paths[p.id];
+  }
 }
 
 /// 가짜 엔진·저장소를 끼운 앱 한 벌.
@@ -203,7 +226,9 @@ class TestApp {
     this._projects = const [],
     this._trashed = const [],
     this.history = const [],
-  }) : permissions =
+    FakeProjectThumbs? thumbs,
+  }) : thumbs = thumbs ?? FakeProjectThumbs(),
+       permissions =
            permissions ??
            FakePermissionGateway(
              states: {
@@ -233,6 +258,9 @@ class TestApp {
   }
 
   final List<Project> _projects;
+
+  /// 작업 카드 썸네일 (기본 = 그리지 못함 → 카드는 원본).
+  final FakeProjectThumbs thumbs;
 
   /// 휴지통에 든 프로젝트.
   final List<Project> _trashed;
@@ -328,6 +356,7 @@ class TestApp {
         billingServiceProvider.overrideWithValue(billing),
         loginProvidersProvider.overrideWithValue(login),
         projectRepositoryProvider.overrideWithValue(repo),
+        projectThumbsProvider.overrideWithValue(thumbs),
         appDirsProvider.overrideWith((ref) async => FakeAppDirs()),
         analyticsSinkProvider.overrideWithValue(analytics),
         tempFilesProvider.overrideWithValue(tempFiles ?? TempFiles(() async => const [])),

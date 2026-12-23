@@ -5,11 +5,14 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
+import 'package:beautychange/features/projects/project_thumbs.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -102,38 +105,113 @@ class _Empty extends StatelessWidget {
 
 enum _Action { duplicate, rename, delete }
 
-class _ProjectTile extends ConsumerWidget {
+class _ProjectTile extends ConsumerStatefulWidget {
   const new({required this.project});
 
   final Project project;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ProjectTile> createState() => _ProjectTileState();
+}
+
+class _ProjectTileState extends ConsumerState<_ProjectTile> {
+  /// 길게 누르는 동안 원본을 보여 준다 (앱 전체 규칙: 길게 누름 = 원본 비교).
+  bool _original = false;
+  String? _thumb;
+
+  /// 썸네일을 부탁한 계획 해시 (같은 계획을 두 번 부탁하지 않게).
+  String? _asked;
+
+  Project get project => widget.project;
+
+  RenderPlan get _plan => projectPlan(
+    project,
+    registry: ref.read(toolRegistryProvider),
+    policy: ref.read(policyContextProvider),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ensureThumb();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProjectTile old) {
+    super.didUpdateWidget(old);
+    _ensureThumb();
+  }
+
+  /// 편집기에 가려진 동안은 Riverpod 3 가 이 카드의 다시 그리기를 멈춰 둔다(TickerMode 꺼짐) → 편집할 때마다
+  /// 그리지 않고, 돌아와서 보일 때 마지막 편집으로 한 번 그린다 (시험: 편집기에 가려진 동안엔 그리지 않고…).
+  void _ensureThumb() {
+    final plan = _plan;
+    final thumbs = ref.read(projectThumbsProvider);
+    final cached = thumbs.cached(project.id, plan);
+    if (cached != null || plan.steps.isEmpty) {
+      _thumb = cached;
+      _asked = plan.hash;
+      return;
+    }
+    if (_asked == plan.hash) return;
+    _asked = plan.hash;
+    final hash = plan.hash;
+    unawaited(
+      thumbs.of(project, plan).then((path) {
+        if (!mounted || _asked != hash) return;
+        setState(() => _thumb = path);
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
-    final saved = project.isSaved(RenderPlan.build(project.stack, sourceId: project.id).hash);
+    // 정책(생년)이 바뀌면 계획·'저장됨' 표시도 다시 본다.
+    ref
+      ..watch(toolRegistryProvider)
+      ..watch(policyContextProvider);
+    final plan = _plan;
+    final saved = project.isSaved(plan.hash);
     final title = project.name ?? DateFormat.MMMd(l.localeName).format(project.updatedAt.toLocal());
+    // 편집이 바뀌었는데 새 그림이 아직이면 옛 썸네일 대신 원본을 보여 준다 (다른 모습을 보여 주지 않게).
+    final thumb = _asked == plan.hash ? _thumb : null;
+    final shown = _original || thumb == null ? project.sourcePath : thumb;
     return InkWell(
       borderRadius: BorderRadius.circular(BcRadius.md),
       onTap: () => context.push(Routes.editorWith(project: project.id)),
-      onLongPress: () => _menu(context, ref),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(BcRadius.md),
-              child: Image.file(
-                File(project.sourcePath),
-                fit: BoxFit.cover,
-                width: double.infinity,
-                cacheWidth: 360,
-                errorBuilder: (_, _, _) => ColoredBox(color: p.surface),
+            child: Semantics(
+              onLongPressHint: thumb == null ? null : l.projectsCompareHold,
+              child: GestureDetector(
+                key: ValueKey('projects.thumb.${project.id}'),
+                onLongPressStart: thumb == null ? null : (_) => setState(() => _original = true),
+                onLongPressEnd: (_) => setState(() => _original = false),
+                onLongPressCancel: () => setState(() => _original = false),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(BcRadius.md),
+                  child: AnimatedSwitcher(
+                    duration: BcMotion.crossfade,
+                    child: Image.file(
+                      File(shown),
+                      key: ValueKey(shown),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      cacheWidth: 360,
+                      errorBuilder: (_, _, _) => ColoredBox(color: p.surface),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
           const SizedBox(height: BcSpace.xs),
-          // 길게 누르기 메뉴는 아무도 모른다 → 같은 메뉴를 여는 … 버튼을 늘 보이게 둔다.
+          // 메뉴(복제·이름·삭제)는 … 버튼에만. 길게 누르기는 원본 보기 (ADR 0029 6).
           Row(
             children: [
               Expanded(

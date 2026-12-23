@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:beautychange/features/editor/live/photo_exif.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -26,6 +27,31 @@ class AppDirs {
     final out = '${dir.path}/$id$ext';
     await File(path).copy(out);
     return out;
+  }
+
+  /// 보관함에 넣을 원본. 위치를 지워야 하고(keepLocation 끔) 지울 위치가 있으면 exports 에 위치만 지운
+  /// 복사본을 만들어 돌려준다(temp = 넣은 뒤 [discard]). 그림은 다시 굽지 않는다 ([PhotoExif.stripLocation]).
+  Future<({String path, bool temp})> originalForLibrary(
+    String source, {
+    required bool keepLocation,
+  }) async {
+    if (keepLocation) return (path: source, temp: false);
+    final bytes = await File(source).readAsBytes();
+    if (!PhotoExif.stripLocation(bytes)) return (path: source, temp: false);
+    final dot = source.lastIndexOf('.');
+    final ext = dot < 0 ? '' : source.substring(dot).toLowerCase();
+    final out = '${(await exports).path}/original_${DateTime.now().microsecondsSinceEpoch}$ext';
+    await File(out).writeAsBytes(bytes, flush: true);
+    return (path: out, temp: true);
+  }
+
+  /// [originalForLibrary] 가 만든 임시 복사본 지우기 (없으면 그만).
+  Future<void> discard(String path) async {
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // 이미 없다.
+    }
   }
 }
 

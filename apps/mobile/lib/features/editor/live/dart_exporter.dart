@@ -11,6 +11,7 @@ import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
+import 'package:beautychange/features/editor/live/photo_exif.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:image/image.dart' as img;
@@ -137,9 +138,25 @@ class DartExporter {
     final rgba = data.buffer.asUint8List();
     final quality = request.quality;
     final png = request.format == ImageFormat.png;
-    final bytes = await _encodeInIsolate(rgba, w, h, quality: quality, png: png);
+    var bytes = await _encodeInIsolate(rgba, w, h, quality: quality, png: png);
+    if (!png) bytes = await _withMeta(bytes, request);
     await File(request.outPath).writeAsBytes(bytes, flush: true);
     return ExportResult(path: request.outPath, width: w, height: h, renderHash: request.plan.hash);
+  }
+
+  /// 다시 구운 사진엔 원래 사진 정보가 없다 → 위치는 '위치 정보 남기기'를 켰을 때만 원본에서 옮기고,
+  /// '보정한 사진 표기'를 켰으면 사진 정보에 보정 표기를 넣는다. 못 읽어도 저장은 그대로 한다.
+  static Future<Uint8List> _withMeta(Uint8List jpeg, ExportRequest request) async {
+    if (!request.keepLocation && !request.retouchedLabel) return jpeg;
+    img.IfdDirectory? gps;
+    if (request.keepLocation) {
+      try {
+        gps = PhotoExif.gps(await File(request.sourcePath).readAsBytes());
+      } on Object {
+        gps = null;
+      }
+    }
+    return PhotoExif.stamp(jpeg, gps: gps, retouched: request.retouchedLabel);
   }
 
   /// 보낼 수 있는 값만 받는 동기 함수에서 Isolate 를 연다 (live_photo.dart _decodeInIsolate 참고).

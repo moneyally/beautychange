@@ -48,12 +48,17 @@ void main() {
     expect(LiveRecipe.from(RenderPlan.build(EditStack.empty)).stamp, isNull);
   });
 
-  testWidgets('촬영일은 JPEG EXIF 에서, 없으면 파일 날짜로 읽는다', (tester) async {
+  testWidgets('촬영일은 사진 정보(JPEG·HEIC)에서, 없으면 파일 날짜로 읽는다', (tester) async {
     final jpg = File('${dir.path}/a.jpg');
     final image = img.Image(width: 16, height: 16)
       ..exif.exifIfd['DateTimeOriginal'] = '2024:05:06 10:11:12';
     jpg.writeAsBytesSync(img.encodeJpg(image));
     expect(await tester.runAsync(() => photoDate(jpg.path)), DateTime(2024, 5, 6));
+
+    // 아이폰 기본 HEIC 도 사진 정보에서 (예전엔 파일 날짜로 떨어졌다).
+    final heic = File('${dir.path}/c.heic')
+      ..writeAsBytesSync(File('test/fixtures/exif/gps.heic').readAsBytesSync());
+    expect(await tester.runAsync(() => photoDate(heic.path)), DateTime(2025, 4, 5));
 
     final png = File('${dir.path}/b.png')
       ..writeAsBytesSync(img.encodePng(img.Image(width: 4, height: 4)));

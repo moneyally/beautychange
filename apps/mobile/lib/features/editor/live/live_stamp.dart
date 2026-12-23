@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/features/editor/live/photo_exif.dart';
 import 'package:flutter/painting.dart';
-import 'package:image/image.dart' as img;
 
 /// 날짜 도장 (overlay.datestamp, docs/design/HIDDEN_TOOLS_PLAN.md 4장): 디카·필름 카메라가 사진 모서리에 찍던 날짜.
 ///
@@ -14,12 +14,12 @@ typedef Stamp = ({String style, String corner});
 /// 도장 모양 (tools.yaml overlay.datestamp style 선택지와 같은 이름).
 const stampStyles = ['digicam', 'film', 'minimal'];
 
-/// 사진의 촬영일: JPEG 의 EXIF DateTimeOriginal → 없으면(HEIC·스크린샷·편집본) 파일이 바뀐 날. 경로마다 한 번만 읽는다.
+/// 사진의 촬영일: 사진 정보(JPEG·HEIC)의 DateTimeOriginal → 없으면(스크린샷·편집본) 파일이 바뀐 날. 경로마다 한 번만 읽는다.
 Future<DateTime> photoDate(String path) => _dates.putIfAbsent(path, () async {
   final file = File(path);
   try {
     final bytes = await file.readAsBytes();
-    final exif = img.decodeJpgExif(bytes);
+    final exif = PhotoExif.read(bytes);
     final raw =
         exif?.exifIfd['DateTimeOriginal']?.toString() ?? exif?.imageIfd['DateTime']?.toString();
     final d = raw == null ? null : parseExifDate(raw);

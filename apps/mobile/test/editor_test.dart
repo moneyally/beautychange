@@ -3,6 +3,7 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
@@ -102,6 +103,33 @@ void main() {
     expect(find.text(en.exportDoneTitle), findsOneWidget);
     expect((await app.repo.find('p1'))!.exportedHash, req.plan.hash);
   });
+
+  for (final keep in [false, true]) {
+    testWidgets('원본도 함께 저장: 위치 남기기 ${keep ? '켬 = 원본 그대로' : '끔 = 위치만 지운 복사본'}', (tester) async {
+      final app = TestApp(
+        projects: [_project()],
+        settings: AppSettings(
+          onboardingDone: true,
+          birthYear: 1998,
+          saveOriginal: true,
+          keepLocation: keep,
+        ),
+      );
+      await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+      await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('editor.tool.done')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(en.commonSave));
+      await tester.pumpAndSettle();
+
+      final req = app.render.exports.single;
+      expect(req.keepLocation, keep);
+      expect(app.dirs.originals, [('/fake/p1.jpg', keep)]);
+      expect(app.media.saved, [req.outPath, if (keep) '/fake/p1.jpg' else '/fake/p1.jpg.nogps']);
+      expect(app.dirs.discarded, [if (!keep) '/fake/p1.jpg.nogps']); // 넣은 뒤 임시 복사본은 지운다
+    });
+  }
 
   testWidgets('같은 결과를 다시 저장하면 이미 저장했다고 알린다', (tester) async {
     final app = TestApp(projects: [_project()]);

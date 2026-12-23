@@ -2883,7 +2883,7 @@
   "@settingsKeepLocationBody": {
     "description": "설정 설명"
   },
-  "settingsRetouchedLabelBody": "공유할 때 보정한 사진임을 알 수 있게 작은 표기를 넣어요.",
+  "settingsRetouchedLabelBody": "저장한 사진의 사진 정보에 보정한 사진이라고 적어요.",
   "@settingsRetouchedLabelBody": {
     "description": "설정 설명"
   },

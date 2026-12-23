@@ -2,6 +2,8 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:edit_core/edit_core.dart';
@@ -191,10 +193,15 @@ class FakeMediaLibrary implements MediaLibrary {
   final EngineErrorCode? failWith;
   final List<String> saved = [];
 
+  /// 넣은 순간의 파일 내용 (파일이 없으면 null) — 넣은 뒤 지워지는 임시 복사본도 확인할 수 있게.
+  final List<Uint8List?> savedBytes = [];
+
   @override
   Future<String> save(String path, {required String album}) async {
     if (failWith != null) throw EngineException(failWith!, 'fake');
     saved.add(path);
+    final f = File(path);
+    savedBytes.add(f.existsSync() ? f.readAsBytesSync() : null);
     return 'fake://${saved.length}';
   }
 }

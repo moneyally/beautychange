@@ -692,7 +692,7 @@
   "settingsSectionPrivacy": "Privacy & permissions",
   "settingsSectionAbout": "About",
   "settingsKeepLocationBody": "When off, location data is removed when you save.",
-  "settingsRetouchedLabelBody": "Adds a small mark so people know the photo was retouched.",
+  "settingsRetouchedLabelBody": "Notes in the photo details that it was retouched.",
   "settingsSaveOriginalBody": "Keeps the original next to the retouched photo.",
   "settingsMirrorFrontBody": "When on, selfies are saved as you see them on screen.",
   "settingsLicenses": "Open source licenses",

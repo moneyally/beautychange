@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:beauty_engine/beauty_engine.dart';
@@ -687,12 +688,32 @@ class EditorController extends Notifier<EditorState> {
     final media = ref.read(mediaLibraryProvider);
     try {
       await media.save(path, album: album);
-      if (ref.read(appSettingsProvider).saveOriginal && p.exportedHash == null) {
-        await media.save(p.sourcePath, album: album);
+      final settings = ref.read(appSettingsProvider);
+      if (settings.saveOriginal && p.exportedHash == null) {
+        try {
+          await _saveOriginal(p.sourcePath, album: album, keepLocation: settings.keepLocation);
+        } on FileSystemException {
+          // 원본 파일을 못 읽었다 → 원본은 넣지 않는다 (보정한 사진은 이미 들어갔다). 위치가 남은 채로 넣지 않게.
+        }
       }
       return true;
     } on EngineException {
       return false;
+    }
+  }
+
+  /// 원본을 보관함에 넣는다. '위치 정보 남기기'가 꺼져 있으면 위치만 지운 복사본을 넣는다 (원본 파일은 그대로).
+  Future<void> _saveOriginal(
+    String source, {
+    required String album,
+    required bool keepLocation,
+  }) async {
+    final dirs = await ref.read(appDirsProvider.future);
+    final copy = await dirs.originalForLibrary(source, keepLocation: keepLocation);
+    try {
+      await ref.read(mediaLibraryProvider).save(copy.path, album: album);
+    } finally {
+      if (copy.temp) await dirs.discard(copy.path);
     }
   }
 

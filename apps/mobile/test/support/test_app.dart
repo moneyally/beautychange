@@ -190,6 +190,23 @@ class FakeAppDirs extends AppDirs {
 
   @override
   Future<String> adoptSource(String path, {required String id}) async => path;
+
+  /// 보관함에 넣을 원본으로 부탁받은 것 (경로, 위치 남기기).
+  final List<(String, bool)> originals = [];
+  final List<String> discarded = [];
+
+  /// 위치를 지워야 하면 지운 복사본 자리를 돌려준다 (파일은 쓰지 않는다 — 실제 동작은 photo_exif_test).
+  @override
+  Future<({String path, bool temp})> originalForLibrary(
+    String source, {
+    required bool keepLocation,
+  }) async {
+    originals.add((source, keepLocation));
+    return keepLocation ? (path: source, temp: false) : (path: '$source.nogps', temp: true);
+  }
+
+  @override
+  Future<void> discard(String path) async => discarded.add(path);
 }
 
 /// 가짜 작업 카드 썸네일: 부탁받은 계획을 적어 두고, [paths] 에 있는 프로젝트만 그 그림을 돌려준다.
@@ -280,6 +297,9 @@ class TestApp {
   final AppDatabase db;
 
   final AppSettings _settings;
+
+  /// 앱 폴더 (파일은 쓰지 않음). 보관함에 넣을 원본 부탁을 적어 둔다.
+  final FakeAppDirs dirs = FakeAppDirs();
   final FakePermissionGateway permissions;
   final FakeCameraEngine camera;
 
@@ -365,7 +385,7 @@ class TestApp {
         loginProvidersProvider.overrideWithValue(login),
         projectRepositoryProvider.overrideWithValue(repo),
         projectThumbsProvider.overrideWithValue(thumbs),
-        appDirsProvider.overrideWith((ref) async => FakeAppDirs()),
+        appDirsProvider.overrideWith((ref) async => dirs),
         analyticsSinkProvider.overrideWithValue(analytics),
         tempFilesProvider.overrideWithValue(tempFiles ?? TempFiles(() async => const [])),
         ...extraOverrides,

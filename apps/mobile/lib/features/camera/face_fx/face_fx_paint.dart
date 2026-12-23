@@ -40,7 +40,8 @@ class Blush extends FacePart {
 
 enum DotKind { freckle, heart, gem }
 
-enum DotRegion { cheeks, underEye }
+/// 볼·눈 밑·콧등(+양 볼로 퍼짐, 주근깨 자리).
+enum DotRegion { cheeks, underEye, noseBridge }
 
 /// 볼·눈 밑에 흩뿌린 작은 것 (주근깨·하트·보석).
 class Dots extends FacePart {
@@ -93,7 +94,8 @@ class HairPins extends FacePart {
   final List<Color> colors;
 }
 
-enum GlitterRegion { cheeks, underEye, glasses, crown, head, face, forehead }
+/// 반짝이 자리. eyeCorner = 눈 앞머리 + 애교살 (요즘 유행 '눈 앞머리에 콕콕').
+enum GlitterRegion { cheeks, underEye, eyeCorner, glasses, crown, head, face, forehead }
 
 /// 반짝이 가루 ([amount] 0~1). [flares] 면 큰 별빛 몇 개를 더한다.
 class Glitter extends FacePart {
@@ -320,6 +322,8 @@ class _Painter {
         c.drawOval(
           r,
           Paint()
+            // 피부색과 곱해 섞는다 (평평한 색을 얹지 않게 — 메이크업 블렌드 Multiply, 조사 B).
+            ..blendMode = BlendMode.multiply
             ..shader = Gradient.radial(
               Offset.zero,
               0.47,
@@ -334,6 +338,7 @@ class _Painter {
   }
 
   void _dots(Dots d) {
+    if (d.region == DotRegion.noseBridge) return _freckles(d);
     for (final left in const [true, false]) {
       final sx = left ? f.sideL : f.sideR;
       final center = d.region == DotRegion.cheeks
@@ -369,6 +374,34 @@ class _Painter {
         }
       }, sx: sx);
     }
+  }
+
+  /// 자연 주근깨: 콧등 가운데 많고 볼로 갈수록 적게, 크기·진하기 제각각, 피부와 곱해 섞음 (조사 C '자연 주근깨').
+  void _freckles(Dots d) {
+    // 두 눈 사이와 코끝의 가운데쯤 = 콧등.
+    final center = Offset.lerp(f.mid, f.noseTip, 0.42)!;
+    final sx = (f.sideL + f.sideR) / 2;
+    double gauss() {
+      // 두 균등 난수 합 근사 (가운데 몰림).
+      return (rnd.nextDouble() + rnd.nextDouble() + rnd.nextDouble() - 1.5) / 1.5;
+    }
+
+    at(center, () {
+      for (var i = 0; i < d.count; i++) {
+        final x = gauss() * 1.1;
+        // 콧등을 가로질러 광대 위쪽으로 (볼 쪽은 살짝 내려가는 활 모양).
+        final y = gauss() * 0.1 + x * x * 0.18;
+        // 작은 점이 많고 큰 점은 드물게 (로그 분포).
+        final diameter =
+            0.012 * math.exp(rnd.nextDouble() * rnd.nextDouble() * math.log(3)) * d.size;
+        final color = d.colors[i % d.colors.length];
+        c.drawOval(
+          Rect.fromCenter(center: Offset(x, y), width: diameter * 1.15, height: diameter),
+          fill(color.withValues(alpha: 0.25 + rnd.nextDouble() * 0.35))
+            ..blendMode = BlendMode.multiply,
+        );
+      }
+    }, sx: sx);
   }
 
   void _heart(Offset p, double w, Color color, {double rot = 0}) {
@@ -628,13 +661,20 @@ class _Painter {
     final n = (g.amount * 70).round();
     for (var i = 0; i < n; i++) {
       final p = _glitterSpot(g.region);
-      final size = (0.018 + rnd.nextDouble() * 0.035) * s;
-      _sparkAt(p, size, g.colors[i % g.colors.length], _twinkle(i));
+      // 크기는 로그 분포: 작은 가루가 대부분, 큰 별은 몇 개 (똑같은 별이 줄지으면 싸 보인다 — 조사 C).
+      final size = 0.012 * math.exp(math.pow(rnd.nextDouble(), 2.2) * math.log(5)) * s;
+      _sparkAt(p, size, g.colors[i % g.colors.length], _twinkle(i), star: size > 0.04 * s);
     }
     if (g.flares) {
       for (var i = 0; i < 4; i++) {
         final p = _glitterSpot(g.region);
-        _sparkAt(p, (0.1 + rnd.nextDouble() * 0.06) * s, const Color(0xFFFFFFFF), _twinkle(i + 97));
+        _sparkAt(
+          p,
+          (0.1 + rnd.nextDouble() * 0.06) * s,
+          const Color(0xFFFFFFFF),
+          _twinkle(i + 97),
+          star: true,
+        );
       }
     }
   }
@@ -652,6 +692,15 @@ class _Painter {
     return switch (r) {
       GlitterRegion.cheeks => ell(left ? f.cheekL : f.cheekR, 0.42, 0.3),
       GlitterRegion.underEye => ell(f.underEye(left), 0.34, 0.12),
+      // 절반은 눈 앞머리(코 쪽 눈꼬리), 절반은 애교살.
+      GlitterRegion.eyeCorner =>
+        rnd.nextBool()
+            ? ell(
+                (left ? f.eyeL : f.eyeR) + f.u * ((left ? 0.3 : -0.3) * s) + f.v * (0.04 * s),
+                0.08,
+                0.07,
+              )
+            : ell(f.underEye(left) - f.v * (0.06 * s), 0.3, 0.07),
       GlitterRegion.glasses => () {
         final a = rnd.nextDouble() * 2 * math.pi;
         return f.mid +
@@ -667,28 +716,57 @@ class _Painter {
     };
   }
 
-  /// 반짝임 0.25~1 (되풀이되는 시각 [t] 위에서 알갱이마다 다른 박자).
+  /// 반짝임 0.15~1: 알갱이마다 다른 시작점·다른 박자(한 바퀴에 1번 또는 2번 = 1.6초·0.8초)로 sin² 모양.
+  /// 다 같이 깜빡이면 싸 보인다 (조사 C). [t] 가 0~1 한 바퀴라 끊김 없이 되풀이된다.
   double _twinkle(int i) {
-    final phase = (i * 0.618034) % 1;
-    return 0.25 + 0.75 * (0.5 + 0.5 * math.sin(2 * math.pi * (t * (1 + i % 2) + phase)));
+    final h = math.sin(i * 12.9898 + 78.233) * 43758.5453;
+    final phase = h - h.floorToDouble();
+    final beats = 1 + (i * 7) % 2;
+    final w = math.sin(math.pi * (t * beats + phase));
+    return 0.15 + 0.85 * w * w;
   }
 
-  /// 지금 좌표계(s 단위) 안의 반짝이.
-  void _spark(Offset p, double r, Color color, double k) {
-    final paint = fill(color.withValues(alpha: color.a * k));
+  /// 지금 좌표계(s 단위) 안의 반짝이: 네 갈래 + 가운데 점, [star] 면 가는 대각 두 갈래와 작은 빛 번짐.
+  /// 빛은 더해 섞는다 (BlendMode.plus — 밝은 곳에서 하얗게 빛나게).
+  void _spark(Offset p, double r, Color color, double k, {bool star = false}) {
+    final paint = fill(color.withValues(alpha: color.a * k))..blendMode = BlendMode.plus;
+    if (star) {
+      c.drawCircle(
+        p,
+        r * 0.9,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = Gradient.radial(p, r * 0.9, [
+            color.withValues(alpha: 0.45 * k),
+            color.withValues(alpha: 0),
+          ]),
+      );
+    }
     c
-      ..drawOval(Rect.fromCenter(center: p, width: r * 0.32, height: r * 2), paint)
-      ..drawOval(Rect.fromCenter(center: p, width: r * 2, height: r * 0.32), paint)
-      ..drawCircle(p, r * 0.28, fill(const Color(0xFFFFFFFF).withValues(alpha: k)));
+      ..drawOval(Rect.fromCenter(center: p, width: r * 0.26, height: r * 2), paint)
+      ..drawOval(Rect.fromCenter(center: p, width: r * 2, height: r * 0.26), paint);
+    if (star) {
+      final thin = stroke(color.withValues(alpha: color.a * k * 0.7), r * 0.06)
+        ..blendMode = BlendMode.plus;
+      final d = r * 0.55;
+      c
+        ..drawLine(p - Offset(d, d), p + Offset(d, d), thin)
+        ..drawLine(p - Offset(d, -d), p + Offset(d, -d), thin);
+    }
+    c.drawCircle(
+      p,
+      r * 0.24,
+      fill(const Color(0xFFFFFFFF).withValues(alpha: k))..blendMode = BlendMode.plus,
+    );
   }
 
   /// 그림 좌표의 반짝이 (얼굴 기울기만 따른다).
-  void _sparkAt(Offset p, double r, Color color, double k) {
+  void _sparkAt(Offset p, double r, Color color, double k, {bool star = false}) {
     c
       ..save()
       ..translate(p.dx, p.dy)
       ..rotate(f.roll);
-    _spark(Offset.zero, r, color, k);
+    _spark(Offset.zero, r, color, k, star: star);
     c.restore();
   }
 }

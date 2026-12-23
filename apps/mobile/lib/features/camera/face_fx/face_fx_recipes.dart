@@ -69,8 +69,13 @@ const Map<String, List<FacePart>> _recipes = {
   ],
   'glasses_clear': [Glasses(LensShape.soft, Color(0xFF2C2A30), frameWidth: 0.04)],
   'glitter_freckles': [
-    Blush(_blush, alpha: 0.16),
-    Dots(DotKind.freckle, [Color(0xFF8A5A44), Color(0xFF9B6650)], count: 30),
+    Blush(_blush, alpha: 0.3),
+    Dots(
+      DotKind.freckle,
+      [Color(0xFF7A4A36), Color(0xFF8E5A44), Color(0xFFA06A52)],
+      count: 75,
+      region: DotRegion.noseBridge,
+    ),
   ],
   'glitter_tears': [
     Tears([_white, _aqua, _lilac]),
@@ -100,10 +105,10 @@ const Map<String, (GlitterRegion, List<Color>)> _glitterOf = {
   'glasses_round_glitter': (GlitterRegion.glasses, _cool),
   'glasses_heart_glitter': (GlitterRegion.glasses, [_white, _pink, _softPink]),
   'glasses_star': (GlitterRegion.glasses, [_white, _gold]),
-  'glitter_freckles': (GlitterRegion.cheeks, [_white, _gold]),
+  'glitter_freckles': (GlitterRegion.eyeCorner, [_white, _gold]),
   'glitter_tears': (GlitterRegion.underEye, _cool),
   'cheek_hearts': (GlitterRegion.cheeks, [_white, _softPink]),
-  'gem_dots': (GlitterRegion.underEye, _cool),
+  'gem_dots': (GlitterRegion.eyeCorner, _cool),
   'crown_glitter': (GlitterRegion.crown, [_white, _gold]),
   'butterflies': (GlitterRegion.head, [_white, _lilac, _aqua]),
   'hair_pins': (GlitterRegion.forehead, [_white, _softPink]),

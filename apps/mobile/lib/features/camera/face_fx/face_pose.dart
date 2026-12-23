@@ -128,58 +128,137 @@ class FacePose {
   }
 }
 
-/// 미리보기 얼굴 점 흔들림 줄이기: 같은 얼굴(가운데가 가까운 것)의 점을 [keep] 만큼 앞 값 쪽으로 섞는다.
+/// 1€ 필터 한 값 (Casiez·Roussel·Vogel 2012, 원저자 BSD 코드 · MediaPipe `one_euro_filter.cc` 와 같은 식).
+/// 가만히 있으면 세게 거르고(떨림 없음), 빨리 움직이면 덜 걸러 늦지 않게 따라간다.
+/// 속도는 [scale](얼굴 크기)로 나눠서 쓴다 — 멀리 있는 작은 얼굴도 같은 느낌 (MediaPipe 'value_scale = 1/object_scale').
+class OneEuro {
+  new({this.minCutoff = 0.05, this.beta = 80, this.dCutoff = 1});
+
+  final double minCutoff;
+  final double beta;
+  final double dCutoff;
+  double? _x;
+  double _dx = 0;
+  Duration? _t;
+
+  static double _alpha(double cutoff, double dt) {
+    final tau = 1 / (2 * math.pi * cutoff);
+    return 1 / (1 + tau / dt);
+  }
+
+  double apply(double value, Duration t, {double scale = 1}) {
+    final last = _x;
+    final lastT = _t;
+    if (last == null || lastT == null || t <= lastT) {
+      _x = value;
+      _t = t;
+      return value;
+    }
+    final dt = (t - lastT).inMicroseconds / 1e6;
+    final dv = (value - last) / scale / dt;
+    _dx += _alpha(dCutoff, dt) * (dv - _dx);
+    final cutoff = minCutoff + beta * _dx.abs();
+    _x = last + _alpha(cutoff, dt) * (value - last);
+    _t = t;
+    return _x!;
+  }
+}
+
+/// 미리보기 얼굴 점 흔들림 줄이기: 같은 얼굴(가운데가 가까운 것)의 점마다 1€ 필터 (MediaPipe 얼굴·몸 점과 같은 값).
 /// 얼굴이 잠깐 안 보이면 [hold] 동안 앞 얼굴을 그대로 둔다 (효과가 깜빡이지 않게).
 class FaceSmoother {
-  new({this.keep = 0.45, this.hold = const Duration(milliseconds: 450)});
+  new({this.hold = const Duration(milliseconds: 450)});
 
-  final double keep;
   final Duration hold;
   List<FaceGeometry> _last = const [];
+  List<List<OneEuro>> _filters = const [];
   Duration? _seenAt;
 
   List<FaceGeometry> push(List<FaceGeometry> faces, Duration now) {
     if (faces.isEmpty) {
       if (_seenAt != null && now - _seenAt! <= hold) return _last;
+      _filters = const [];
       return _last = const [];
     }
     _seenAt = now;
-    return _last = [for (final f in faces) _blend(_match(f), f)];
+    final out = <FaceGeometry>[];
+    final filters = <List<OneEuro>>[];
+    for (final f in faces) {
+      final i = _match(f);
+      final flat = _flatten(f);
+      var bank = i == null ? null : _filters[i];
+      if (bank == null || bank.length != flat.length * 2) {
+        bank = [for (var k = 0; k < flat.length * 2; k++) OneEuro()];
+      }
+      final scale = _scaleOf(f);
+      final smoothed = [
+        for (var k = 0; k < flat.length; k++)
+          Offset(
+            bank[k * 2].apply(flat[k].dx, now, scale: scale),
+            bank[k * 2 + 1].apply(flat[k].dy, now, scale: scale),
+          ),
+      ];
+      filters.add(bank);
+      out.add(_unflatten(f, smoothed));
+    }
+    _filters = filters;
+    return _last = out;
   }
 
-  FaceGeometry? _match(FaceGeometry f) {
+  /// 앞 얼굴 중 같은 얼굴의 자리 (가운데가 얼굴 폭 절반 안). 없으면 null = 새 얼굴.
+  int? _match(FaceGeometry f) {
     if (_last.isEmpty || f.oval.isEmpty) return null;
     final c = FaceGeometry.meanOf(f.oval);
-    FaceGeometry? best;
+    int? best;
     var bestD = double.infinity;
-    for (final p in _last) {
-      if (p.oval.isEmpty) continue;
-      final d = (FaceGeometry.meanOf(p.oval) - c).distance;
+    for (var i = 0; i < _last.length; i++) {
+      if (_last[i].oval.isEmpty) continue;
+      final d = (FaceGeometry.meanOf(_last[i].oval) - c).distance;
       if (d < bestD) {
         bestD = d;
-        best = p;
+        best = i;
       }
     }
-    // 얼굴 폭의 절반 넘게 움직였으면 다른 얼굴로 본다 (섞지 않는다).
     return bestD < 0.15 ? best : null;
   }
 
-  FaceGeometry _blend(FaceGeometry? old, FaceGeometry f) {
-    if (old == null) return f;
-    List<Offset> mix(List<Offset> o, List<Offset> n) => o.length != n.length
-        ? n
-        : [for (var i = 0; i < n.length; i++) Offset.lerp(n[i], o[i], keep)!];
+  /// 얼굴 크기 = 테두리 상자 가로·세로 평균 (MediaPipe GetObjectScale).
+  static double _scaleOf(FaceGeometry f) {
+    final ps = f.oval.isEmpty ? [...f.leftEye, ...f.rightEye] : f.oval;
+    if (ps.isEmpty) return 1;
+    final xs = ps.map((p) => p.dx);
+    final ys = ps.map((p) => p.dy);
+    final w = xs.reduce(math.max) - xs.reduce(math.min);
+    final h = ys.reduce(math.max) - ys.reduce(math.min);
+    return math.max(1e-3, (w + h) / 2);
+  }
+
+  static List<List<Offset>> _parts(FaceGeometry f) => [
+    f.oval, f.leftEye, f.rightEye, f.mouth, f.upperLip, //
+    f.leftBrow, f.rightBrow, f.noseBottom, f.leftCheek, f.rightCheek,
+  ];
+
+  static List<Offset> _flatten(FaceGeometry f) => [for (final p in _parts(f)) ...p];
+
+  static FaceGeometry _unflatten(FaceGeometry shape, List<Offset> ps) {
+    var i = 0;
+    List<Offset> take(List<Offset> like) {
+      final out = ps.sublist(i, i + like.length);
+      i += like.length;
+      return out;
+    }
+
     return FaceGeometry(
-      oval: mix(old.oval, f.oval),
-      leftEye: mix(old.leftEye, f.leftEye),
-      rightEye: mix(old.rightEye, f.rightEye),
-      mouth: mix(old.mouth, f.mouth),
-      upperLip: mix(old.upperLip, f.upperLip),
-      leftBrow: mix(old.leftBrow, f.leftBrow),
-      rightBrow: mix(old.rightBrow, f.rightBrow),
-      noseBottom: mix(old.noseBottom, f.noseBottom),
-      leftCheek: mix(old.leftCheek, f.leftCheek),
-      rightCheek: mix(old.rightCheek, f.rightCheek),
+      oval: take(shape.oval),
+      leftEye: take(shape.leftEye),
+      rightEye: take(shape.rightEye),
+      mouth: take(shape.mouth),
+      upperLip: take(shape.upperLip),
+      leftBrow: take(shape.leftBrow),
+      rightBrow: take(shape.rightBrow),
+      noseBottom: take(shape.noseBottom),
+      leftCheek: take(shape.leftCheek),
+      rightCheek: take(shape.rightCheek),
     );
   }
 }

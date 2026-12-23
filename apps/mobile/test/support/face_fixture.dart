@@ -3,11 +3,17 @@ import 'dart:math' as math;
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 정면 얼굴 하나 (0~1). 눈 가운데 [cx]±0.1, 높이 [cy]. [tilt] 라디안만큼 기울인다.
-FaceGeometry testFace({double cx = 0.5, double cy = 0.45, double tilt = 0, bool swapEyes = false}) {
+/// 정면 얼굴 하나 (0~1). 눈 가운데 [cx]±0.1, 높이 [cy]. [tilt] 라디안만큼 기울이고 [size] 배로 줄인다(멀리 있는 얼굴).
+FaceGeometry testFace({
+  double cx = 0.5,
+  double cy = 0.45,
+  double tilt = 0,
+  bool swapEyes = false,
+  double size = 1,
+}) {
   Offset rot(double x, double y) {
-    final dx = x - cx;
-    final dy = y - cy;
+    final dx = (x - cx) * size;
+    final dy = (y - cy) * size;
     return Offset(
       cx + dx * math.cos(tilt) - dy * math.sin(tilt),
       cy + dx * math.sin(tilt) + dy * math.cos(tilt),

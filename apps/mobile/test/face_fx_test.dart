@@ -98,6 +98,62 @@ void main() {
       expect(s.push(const [], const Duration(milliseconds: 600)), isEmpty);
     });
 
+    test('가만히 있는 얼굴의 떨림은 크게 줄이고, 빨리 움직이면 몇 프레임 안에 따라간다 (1€ 필터)', () {
+      final s = FaceSmoother();
+      final rnd = math.Random(3);
+      double eyeX(FaceGeometry f) => FaceGeometry.meanOf(f.leftEye).dx;
+      // 15fps 로 2초 동안 ±0.004 떨리는 같은 얼굴.
+      var inSpread = 0.0;
+      var outSpread = 0.0;
+      double? prevIn;
+      double? prevOut;
+      for (var i = 0; i < 30; i++) {
+        final f = testFace(cx: 0.5 + (rnd.nextDouble() - 0.5) * 0.008);
+        final o = s.push([f], Duration(milliseconds: i * 66)).single;
+        if (i > 5 && prevIn != null && prevOut != null) {
+          inSpread += (eyeX(f) - prevIn).abs();
+          outSpread += (eyeX(o) - prevOut).abs();
+        }
+        prevIn = eyeX(f);
+        prevOut = eyeX(o);
+      }
+      expect(outSpread, lessThan(inSpread * 0.3), reason: '떨림 70% 넘게 줄임');
+      // 얼굴을 옆으로 빠르게 옮기면(0.1 = 얼굴 폭 1/4) 다섯 프레임 안에 90% 따라간다.
+      final start = prevOut!;
+      late double now;
+      for (var i = 0; i < 5; i++) {
+        now = eyeX(s.push([testFace(cx: 0.6)], Duration(milliseconds: (30 + i) * 66)).single);
+      }
+      expect((now - start) / (0.6 - 0.5), greaterThan(0.9));
+    });
+
+    test('멀리 있는 작은 얼굴도 가까운 큰 얼굴과 같은 비율로 따라간다 (얼굴 크기로 속도를 나눔)', () {
+      // 얼굴이 초당 얼굴 폭의 30% 씩 천천히 움직일 때, 0.6초 뒤 얼굴 크기 대비 늦은 정도.
+      double lag(double size) {
+        final s = FaceSmoother();
+        late FaceGeometry out;
+        late double target;
+        for (var i = 0; i <= 9; i++) {
+          target = 0.5 + 0.3 * 0.44 * size * i * 0.066;
+          out = s.push([testFace(cx: target, size: size)], Duration(milliseconds: i * 66)).single;
+        }
+        final eye = FaceGeometry.meanOf(out.leftEye).dx;
+        return (target - 0.1 * size - eye) / size;
+      }
+
+      final big = lag(1);
+      final small = lag(0.3);
+      expect(big, greaterThan(0));
+      expect((small - big).abs(), lessThan(big * 0.2));
+    });
+
+    test('1€ 필터: 같은 값이면 그대로, 처음 값은 바로 그 값, 시간이 거꾸로면 들어온 값', () {
+      final f = OneEuro();
+      expect(f.apply(3, Duration.zero), 3);
+      expect(f.apply(3, const Duration(milliseconds: 50)), 3);
+      expect(f.apply(5, const Duration(milliseconds: 40)), 5);
+    });
+
     test('멀리 떨어진 얼굴은 섞지 않는다 (다른 사람)', () {
       final s = FaceSmoother()..push([testFace(cx: 0.25)], Duration.zero);
       final far = testFace(cx: 0.75);
@@ -159,6 +215,72 @@ void main() {
       final r = Rect.fromCenter(center: p.eyeR + const Offset(0, 44), width: 60, height: 16);
       expect(inked(straight, r), 0);
       expect(inked(tilted!, r), greaterThan(40));
+    });
+
+    testWidgets('자연 주근깨는 콧등을 가로질러 광대 위에, 코끝·이마엔 없다 · 크기가 제각각', (tester) async {
+      final parts = [
+        const Dots(DotKind.freckle, [Color(0xFF7A4A36)], count: 75, region: DotRegion.noseBridge),
+      ];
+      final face = testFace();
+      final p = FacePose.of(face, const Size(400, 400))!;
+      final out = await tester.runAsync(() => render(parts, [face]));
+      final band = Rect.fromLTRB(p.eyeL.dx - 40, p.mid.dy + 4, p.eyeR.dx + 40, p.noseTip.dy + 8);
+      final total = inked(out!, const Rect.fromLTWH(0, 0, 400, 400));
+      expect(total, lessThan(400), reason: '작은 점들 (도장 찍은 큰 점이면 훨씬 많아진다)');
+      expect(inked(out, band), greaterThan(total * 0.8), reason: '거의 다 콧등·광대 띠 안');
+      expect(
+        inked(out, Rect.fromLTRB(p.mid.dx - 10, p.mid.dy + 4, p.mid.dx + 10, p.noseTip.dy)),
+        greaterThan(6),
+        reason: '콧등 한가운데도 (볼에만 두 무더기로 찍히지 않게)',
+      );
+      expect(
+        inked(out, Rect.fromCenter(center: p.noseTip + const Offset(0, 6), width: 16, height: 10)),
+        lessThan(4),
+      );
+      expect(inked(out, Rect.fromLTRB(0, 0, 400, p.mid.dy - 10)), 0, reason: '눈 위엔 없음');
+    });
+
+    testWidgets('눈 앞머리 반짝이는 코 쪽 눈꼬리와 애교살에 모인다', (tester) async {
+      final parts = [
+        const Glitter(1, GlitterRegion.eyeCorner, [Color(0xFFFFFFFF)]),
+      ];
+      final face = testFace();
+      final p = FacePose.of(face, const Size(400, 400))!;
+      final out = await tester.runAsync(() => render(parts, [face]));
+      final total = inked(out!, const Rect.fromLTWH(0, 0, 400, 400));
+      final near = inked(
+        out,
+        Rect.fromLTRB(p.eyeL.dx - 34, p.mid.dy - 14, p.eyeR.dx + 34, p.mid.dy + 46),
+      );
+      expect(near, greaterThan(total * 0.9));
+      expect(
+        inked(out, Rect.fromCenter(center: p.mid, width: 30, height: 20)),
+        greaterThan(0),
+        reason: '두 눈 사이(앞머리)에도',
+      );
+    });
+
+    testWidgets('블러셔는 피부와 곱해 섞는다 — 회색 피부 위에서 어느 채널도 밝아지지 않고 초록이 가장 줄어든다', (tester) async {
+      final face = testFace();
+      final p = FacePose.of(face, const Size(200, 200))!;
+      final px = await tester.runAsync(() async {
+        final rec = ui.PictureRecorder();
+        final c = ui.Canvas(rec)
+          ..drawRect(const Rect.fromLTWH(0, 0, 200, 200), Paint()..color = const Color(0xFF909090));
+        paintFaceEffect(
+          c,
+          const Size(200, 200),
+          [face],
+          const [Blush(Color(0xFFFF7A9A), alpha: 0.6)],
+        );
+        final im = await rec.endRecording().toImage(200, 200);
+        return (await im.toByteData())!.buffer.asUint8List();
+      });
+      final i = (p.cheekL.dy.round() * 200 + p.cheekL.dx.round()) * 4;
+      final (r, g, b) = (px![i], px[i + 1], px[i + 2]);
+      expect(r, lessThanOrEqualTo(0x90));
+      expect(g, lessThan(r - 20));
+      expect(b, lessThan(r));
     });
 
     testWidgets('효과마다 다른 그림 (같은 얼굴)', (tester) async {

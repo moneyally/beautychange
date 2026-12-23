@@ -278,6 +278,29 @@ void main() {
       expect(s.index, 0);
     });
 
+    testWidgets('미리보기 밖(까만 띠)을 누르면 초점을 옮기지 않는다', (tester) async {
+      final app = await openCamera(tester);
+      final outer = tester.getRect(preview);
+      final shown = tester.getRect(find.byKey(const ValueKey('camera.rotation')));
+      expect(outer.height, greaterThan(shown.height + 20), reason: '이 화면 크기에선 위아래 띠가 있다');
+      await tester.tapAt(Offset(shown.center.dx, (outer.top + shown.top) / 2));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(app.camera.focusPoints, isEmpty);
+    });
+
+    testWidgets('돌려 둔 미리보기를 누르면 돌린 만큼 되돌린 자리에 초점을 맞춘다', (tester) async {
+      final app = await openCamera(tester);
+      await tester.tap(find.byKey(const ValueKey('camera.rotate')));
+      await settle(tester);
+      final shown = tester.getRect(find.byKey(const ValueKey('camera.rotation')));
+      // 화면 가운데에서 오른쪽으로 폭의 1/4 → 시계 방향으로 돈 그림에선 가운데 위쪽.
+      await tester.tapAt(shown.center + Offset(shown.width / 4, 0));
+      await tester.pump(const Duration(milliseconds: 400));
+      final (x, y) = app.camera.focusPoints.single;
+      expect(x, closeTo(0.5, 0.02));
+      expect(y, closeTo(0.5 - shown.width / 4 / shown.height, 0.02));
+    });
+
     testWidgets('렌즈를 바꾸면 1배로 돌아온다', (tester) async {
       final app = await openCamera(tester);
       await app.container.read(cameraControllerProvider.notifier).setZoom(3);
@@ -288,7 +311,8 @@ void main() {
 
     testWidgets('프리뷰를 한 번 누르면 그 자리에 초점을 맞추고 링이 잠깐 뜬다', (tester) async {
       final app = await openCamera(tester);
-      final box = tester.getRect(preview);
+      // 초점 자리는 바깥 칸이 아니라 실제 미리보기 그림 기준 (위아래 까만 띠만큼 어긋나지 않게).
+      final box = tester.getRect(find.byKey(const ValueKey('camera.rotation')));
       await tester.tapAt(box.topLeft + Offset(box.width * 0.75, box.height * 0.25));
       await tester.pump(const Duration(milliseconds: 400));
       expect(app.camera.focusPoints, hasLength(1));

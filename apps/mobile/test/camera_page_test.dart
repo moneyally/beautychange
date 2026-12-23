@@ -1,6 +1,7 @@
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,6 +73,42 @@ void main() {
     expect(find.text(en.captureReviewEdit), findsOneWidget);
     final capture = app.analytics.named('camera_capture').single;
     expect(capture['capture_mode'], 'silent');
+    expect(capture['beauty_on'], app.camera.beautyPlan!.steps.isNotEmpty);
+  });
+
+  testWidgets('보정 스위치는 켜져 있어도 막대가 다 0 이면 보정 없이 찍었다고 기록한다', (tester) async {
+    final app = TestApp(
+      settings: AppSettings(
+        onboardingDone: true,
+        birthYear: 1998,
+        cameraBeauty: {
+          for (final t in ToolRegistry.builtIn.all)
+            if (t.cameraTier != null) t.id: 0,
+        },
+      ),
+    );
+    await app.pump(tester, location: Routes.camera);
+    await settle(tester);
+    expect(app.container.read(appSettingsProvider).beautyOn, isTrue);
+    expect(app.camera.beautyPlan!.steps, isEmpty);
+    await tester.tap(find.bySemanticsLabel(en.cameraShutter));
+    await settle(tester);
+    expect(app.analytics.named('camera_capture').single['beauty_on'], isFalse);
+  });
+
+  testWidgets('보정 막대를 올려 두고 찍으면 보정 켜고 찍었다고 기록한다', (tester) async {
+    final app = TestApp(
+      settings: const AppSettings(
+        onboardingDone: true,
+        birthYear: 1998,
+        cameraBeauty: {'skin.smooth': 40},
+      ),
+    );
+    await app.pump(tester, location: Routes.camera);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel(en.cameraShutter));
+    await settle(tester);
+    expect(app.analytics.named('camera_capture').single['beauty_on'], isTrue);
   });
 
   testWidgets('카메라 전환 버튼은 후면으로 바꾼다', (tester) async {

@@ -17,6 +17,7 @@ import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
+import 'package:beautychange/features/camera/focus_point.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/live_thumbs.dart';
@@ -254,6 +255,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
       toLibrary: permission.usable,
       album: l.appName,
       withoutPro: withoutPro,
+      turns: _turns,
     );
     if (!mounted) return;
     switch (outcome) {
@@ -366,8 +368,11 @@ class _CameraPageState extends ConsumerState<CameraPage>
   }
 
   void _onTapUp(TapUpDetails d, Size box) {
-    if (ref.read(cameraControllerProvider).status != CameraStatus.ready) return;
-    unawaited(_camera.focusAt(d.localPosition.dx / box.width, d.localPosition.dy / box.height));
+    final s = ref.read(cameraControllerProvider);
+    if (s.status != CameraStatus.ready) return;
+    final at = previewFocusPoint(d.localPosition, box, s.aspectRatio, _turns);
+    if (at == null) return; // 미리보기 밖 (위아래 까만 띠)
+    unawaited(_camera.focusAt(at.dx, at.dy));
     _focusTimer?.cancel();
     setState(() => _focusRing = d.localPosition);
     _focusTimer = Timer(BcMotion.focusRing, () {

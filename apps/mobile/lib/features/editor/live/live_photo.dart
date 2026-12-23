@@ -79,6 +79,20 @@ Future<ui.Image> decodePhoto(String path, {required int maxLongEdge}) async {
   return frame.image;
 }
 
+/// 사진의 바로 세운 크기 (풀지 않고 머리만 읽는다 — [decodePhoto] 와 같은 기준). 못 읽으면 null.
+Future<Size?> photoSize(String path) async {
+  try {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(await File(path).readAsBytes());
+    final desc = await ui.ImageDescriptor.encoded(buffer);
+    final size = Size(desc.width.toDouble(), desc.height.toDouble());
+    desc.dispose();
+    buffer.dispose();
+    return size;
+  } on Object {
+    return null;
+  }
+}
+
 /// ui.Image 에 LUT 를 끝까지(강도 1) 씌운 새 그림. 무거운 일은 Isolate 에서.
 Future<ui.Image> bakeLut(ui.Image source, LutTable lut, {double amount = 1}) async {
   final data = await source.toByteData();

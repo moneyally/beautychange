@@ -25,6 +25,9 @@ class FallbackCameraEngine implements CameraEngine, LiveCameraView {
   LiveLook? get liveLook => identical(_active, live) ? live.liveLook : null;
 
   @override
+  bool setAspectRatio(double ratio) => identical(_active, live) && live.setAspectRatio(ratio);
+
+  @override
   Future<CameraSession> open(CameraConfig config) async {
     if (identical(_active, live)) return _use(live, await live.open(config));
     try {

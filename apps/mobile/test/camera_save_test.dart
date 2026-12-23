@@ -61,7 +61,41 @@ List<(String?, num?)> filtersOf(ExportRequest r) => [
     if (s.tool.id == 'filter.lut') (s.params['filter'] as String?, s.params['amount'] as num?),
 ];
 
+/// 저장한 계획의 회전 각도 (회전 줄이 없으면 null).
+num? angleOf(ExportRequest r) => [
+  for (final s in r.plan.steps)
+    if (s.tool.id == 'edit.rotate') s.params['angle'] as num?,
+].firstOrNull;
+
 void main() {
+  testWidgets('확인 화면에서 돌려 둔 방향 그대로 저장한다 (원본 위에 필터를 다시 입힐 때도)', (tester) async {
+    final app = await shoot(tester, filter: freeFilter);
+    await tester.tap(find.byKey(const ValueKey('camera.rotate')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('camera.rotate')));
+    await tester.pump();
+    await tapSave(tester);
+    final r = app.render.exports.single;
+    expect(angleOf(r), 180);
+    expect(filtersOf(r), [(freeFilter.id, 70)]);
+  });
+
+  testWidgets('필터가 이미 들어간 사진(원본 없음)도 돌린 방향은 저장에 넣는다', (tester) async {
+    final app = await shoot(tester, filter: freeFilter, keepRaw: false);
+    await tester.tap(find.byKey(const ValueKey('camera.rotate')));
+    await tester.pump();
+    await tapSave(tester);
+    final r = app.render.exports.single;
+    expect(angleOf(r), 90);
+    expect(filtersOf(r), isEmpty);
+  });
+
+  testWidgets('돌리지 않았으면 회전 줄이 없다', (tester) async {
+    final app = await shoot(tester, filter: freeFilter);
+    await tapSave(tester);
+    expect(angleOf(app.render.exports.single), isNull);
+  });
+
   testWidgets('무료 + PRO 필터: 저장하면 고르게 하고, 필터 빼고 저장 = 입히기 전 사진을 그대로', (tester) async {
     final app = await shoot(tester, filter: proFilter);
     await tapSave(tester);

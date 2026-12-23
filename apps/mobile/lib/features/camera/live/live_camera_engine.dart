@@ -14,6 +14,7 @@ import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Canvas, Size;
@@ -26,6 +27,10 @@ typedef LiveThumbFrame = ({Uint8List rgba, int side, int gen, CameraLens lens});
 /// 실시간 카메라 엔진이 화면에 넘기는 것. 네이티브 엔진이면 [liveLook] 이 null (텍스처를 그대로 쓴다).
 abstract interface class LiveCameraView {
   LiveLook? get liveLook;
+
+  /// 껐다 켜지 않고 저장 비율만 바꾼다 (실시간 엔진은 같은 해상도로 받고 찍을 때 자른다).
+  /// 그렇게 못 하는 엔진이면 false → 부르는 쪽이 카메라를 다시 연다.
+  bool setAspectRatio(double ratio);
 }
 
 /// 지금 미리보기에 그릴 모양 (필터 두 장·경계·효과). 필터를 바꾸면 알린다.
@@ -222,6 +227,20 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   @override
   LiveLook get liveLook => _look;
 
+  @override
+  bool setAspectRatio(double ratio) {
+    final c = _config;
+    if (c == null) return false;
+    _config = CameraConfig(
+      lens: c.lens,
+      aspectRatio: ratio,
+      mirrorFront: c.mirrorFront,
+      silent: c.silent,
+      targetFps: c.targetFps,
+    );
+    return true;
+  }
+
   static Future<Directory> _defaultDir() => Directory.systemTemp.createTemp('bc_capture');
 
   @override
@@ -384,6 +403,9 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     final bool silent;
     final parts = _look.faceParts;
     var shotFaces = const <FaceGeometry>[];
+    // 조용한 촬영 프레임은 이미 화면 비율로 잘려 있다. 기기 사진만 아래에서 정한다.
+    String? aspect;
+    CropRect? crop;
     if (config.silent) {
       // 조용한 촬영: 마지막 미리보기 프레임 (화면과 같은 방향·거울·비율).
       var frame = _last;
@@ -391,23 +413,23 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
       // 화면은 전면을 거울로 보여 준다. '보이는 그대로 저장'을 끄면 거울을 풀어 저장한다.
       final unmirror = front && !config.mirrorFront;
       if (unmirror) frame = frame.withMirror(!frame.mirror);
-      final aspect = config.aspectRatio;
+      final ratio = config.aspectRatio;
       if (parts.isNotEmpty) {
         // 얼굴 효과: 미리보기에서 찾은 얼굴(화면 방향)을 저장할 그림(거울·가운데 자르기)으로 옮긴다.
         final uw = frame.uprightWidth;
         final uh = frame.uprightHeight;
-        final crop = centerCrop(uw, uh, aspect);
+        final box = centerCrop(uw, uh, ratio);
         shotFaces = [
           for (final g in _faceGeo)
             mapFace(g, (p) {
               final x = (unmirror ? 1 - p.dx : p.dx) * uw;
-              return Offset((x - crop.x) / crop.w, (p.dy * uh - crop.y) / crop.h);
+              return Offset((x - box.x) / box.w, (p.dy * uh - box.y) / box.h);
             }),
         ];
       }
       final shot = frame;
       raw = '${dir.path}/frame_$stamp.bmp';
-      final bytes = await _frameToBmp(shot, aspect);
+      final bytes = await _frameToBmp(shot, ratio);
       await File(raw).writeAsBytes(bytes, flush: true);
       silent = true;
     } else {
@@ -418,11 +440,27 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
         throw EngineException(_codeOf(e.code), e.message);
       }
       silent = false;
-      // 기기 사진은 미리보기와 화각이 달라 그 사진에서 얼굴을 다시 찾는다.
+      // 기기 사진은 센서 비율(보통 3:4)로 나온다 → 화면에서 고른 비율(1:1·9:16)과 다르면 가운데를 자른다.
+      final want = cropAspectOf(config.aspectRatio);
+      final size = want == null ? null : await photoSize(raw);
+      final c = size == null
+          ? null
+          : resolveCrop(width: size.width, height: size.height, aspect: want);
+      if (c != null && !c.isFull) {
+        aspect = want;
+        crop = c;
+      }
+      // 기기 사진은 미리보기와 화각이 달라 그 사진에서 얼굴을 다시 찾는다 (자른다면 자른 그림 기준으로 옮김).
       if (parts.isNotEmpty) {
         shotFaces = await exporter.faces
             .facesFor(raw)
             .catchError((Object _) => const <FaceGeometry>[]);
+        if (crop case final k?) {
+          shotFaces = [
+            for (final g in shotFaces)
+              mapFace(g, (p) => Offset((p.dx - k.x) / k.w, (p.dy - k.y) / k.h)),
+          ];
+        }
       }
     }
     void Function(Canvas, Size)? overlay;
@@ -432,7 +470,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     }
     final out = '${dir.path}/capture_$stamp.jpg';
     final layer = _look.left;
-    final plan = capturePlan(layer, beauty: _beauty);
+    final plan = capturePlan(layer, beauty: _beauty, aspect: aspect);
     final filterId = filterIdOfAsset(layer.lutAsset) == null || layer.intensity <= 0
         ? null
         : filterIdOfAsset(layer.lutAsset);
@@ -441,7 +479,9 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     // 얼굴 효과는 입히기 전 사진에도 넣는다 (기기 사진도 그대로 두지 않고 효과를 그려 새로 쓴다).
     final keep = filterId == null
         ? null
-        : (silent || overlay != null ? '${dir.path}/capture_${stamp}_raw.jpg' : raw);
+        : (silent || overlay != null || aspect != null
+              ? '${dir.path}/capture_${stamp}_raw.jpg'
+              : raw);
     final (result, _) = await (
       exporter.export(
         ExportRequest(sourcePath: raw, plan: plan, outPath: out, quality: 95),
@@ -454,7 +494,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
               ExportRequest(
                 sourcePath: raw,
                 // 입히기 전 사진 = 필터만 뺀 것 (피부 보정은 찍을 때 정한 것이라 그대로).
-                plan: capturePlan(FilterLayer.original, beauty: _beauty),
+                plan: capturePlan(FilterLayer.original, beauty: _beauty, aspect: aspect),
                 outPath: keep,
                 quality: 95,
               ),
@@ -505,9 +545,20 @@ Future<Uint8List> _frameToBmp(CameraFrame shot, double aspect) => Isolate.run(()
 });
 
 /// 찍은 사진에 입힐 계획: 지금 필터 한 장 (강도 그대로). 저장기가 필터 기본 효과(반짝이 등)도 같이 그린다.
-RenderPlan capturePlan(FilterLayer layer, {List<RenderStep> beauty = const []}) {
+/// [aspect] = 고화질 촬영 사진(센서 비율 그대로 나옴)을 화면에서 고른 비율로 가운데 자를 때 (edit.crop 값 이름).
+RenderPlan capturePlan(FilterLayer layer, {List<RenderStep> beauty = const [], String? aspect}) {
   final id = filterIdOfAsset(layer.lutAsset);
   var stack = _stackOf(beauty);
+  if (aspect != null) {
+    stack = stack.apply(
+      EditOp(
+        id: 'cam.crop',
+        type: 'edit.crop',
+        params: {'rect': CropRect.full.toJson(), 'aspect': aspect},
+        createdAt: DateTime.utc(2026),
+      ),
+    );
+  }
   if (id != null && layer.intensity > 0) {
     stack = stack.apply(
       EditOp(
@@ -519,6 +570,19 @@ RenderPlan capturePlan(FilterLayer layer, {List<RenderStep> beauty = const []}) 
     );
   }
   return RenderPlan.build(stack);
+}
+
+/// 카메라 비율(가로/세로) → edit.crop 비율 이름 (모르는 비율이면 null = 자르지 않음).
+String? cropAspectOf(double ratio) {
+  for (final (r, name) in const [
+    (3 / 4, 'r3_4'),
+    (9 / 16, 'r9_16'),
+    (1.0, 'r1_1'),
+    (4 / 5, 'r4_5'),
+  ]) {
+    if ((ratio - r).abs() < 1e-3) return name;
+  }
+  return null;
 }
 
 /// 보정 계획 단계를 다시 편집 줄로 (같은 값, 같은 도구).

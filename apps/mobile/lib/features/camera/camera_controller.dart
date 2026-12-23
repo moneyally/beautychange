@@ -303,7 +303,8 @@ class CameraController extends Notifier<CameraViewState> {
       _analytics.cameraCapture(
         captureMode: r.silent ? EvCaptureMode.silent : EvCaptureMode.highQuality,
         lens: EvCameraCaptureLens.values.byName(r.lens.name),
-        beautyOn: ref.read(appSettingsProvider).beautyOn,
+        // 설정 스위치가 아니라 실제로 엔진에 건 보정이 있었나 (막대가 다 0 이면 켜져 있어도 보정 없음).
+        beautyOn: _beautyApplied,
         filterId: state.filter?.id ?? 'original',
       );
       final fx = state.faces.isEmpty ? null : state.faceEffect;
@@ -341,6 +342,7 @@ class CameraController extends Notifier<CameraViewState> {
     required bool toLibrary,
     required String album,
     bool withoutPro = false,
+    int turns = 0,
   }) async {
     final shot = state.lastCapture;
     if (shot == null) return const SaveFailed(EngineErrorCode.decode);
@@ -353,16 +355,7 @@ class CameraController extends Notifier<CameraViewState> {
     final id = withoutPro ? null : shot.filterId;
     // 판정은 들어간 필터로 한다. 원본이 있으면 그 필터를 원본 위에 다시 입혀 저장(미리보기와 같은 계산).
     final plan = RenderPlan.build(
-      id == null
-          ? EditStack.empty
-          : EditStack.empty.apply(
-              EditOp(
-                id: 'cam.filter',
-                type: 'filter.lut',
-                params: {'filter': id, 'amount': shot.filterAmount},
-                createdAt: DateTime.utc(2026),
-              ),
-            ),
+      _captureStack(turns: turns, filterId: id, amount: shot.filterAmount),
     );
     final decision = ref.read(paywallGateProvider).export(plan, ref.read(entitlementsProvider));
     if (!decision.allowed) {
@@ -380,8 +373,8 @@ class CameraController extends Notifier<CameraViewState> {
           .export(
             ExportRequest(
               sourcePath: source,
-              // 이미 필터가 들어간 사진(원본 없음)엔 다시 입히지 않는다.
-              plan: source == shot.path ? RenderPlan.build(EditStack.empty) : plan,
+              // 이미 필터가 들어간 사진(원본 없음)엔 다시 입히지 않는다. 돌린 방향은 어느 쪽이든 넣는다.
+              plan: source == shot.path ? RenderPlan.build(_captureStack(turns: turns)) : plan,
               outPath: out,
               maxLongEdge: decision.maxLongEdge ?? 0,
               watermark: decision.watermark,
@@ -396,6 +389,33 @@ class CameraController extends Notifier<CameraViewState> {
     }
   }
 
+  /// 찍은 사진 저장 계획: 확인 화면에서 돌린 방향(편집기로 넘길 때와 같은 회전 한 줄) + 필터 한 줄.
+  static EditStack _captureStack({required int turns, String? filterId, int amount = 0}) {
+    var stack = EditStack.empty;
+    final q = turns % 4;
+    if (q != 0) {
+      stack = stack.apply(
+        EditOp(
+          id: 'cam.rotate',
+          type: 'edit.rotate',
+          params: {'angle': q * 90, 'flipH': false, 'flipV': false},
+          createdAt: DateTime.utc(2026),
+        ),
+      );
+    }
+    if (filterId != null) {
+      stack = stack.apply(
+        EditOp(
+          id: 'cam.filter',
+          type: 'filter.lut',
+          params: {'filter': filterId, 'amount': amount},
+          createdAt: DateTime.utc(2026),
+        ),
+      );
+    }
+    return stack;
+  }
+
   Future<bool> _toLibrary(String path, String album) async {
     try {
       await ref.read(mediaLibraryProvider).save(path, album: album);
@@ -405,12 +425,14 @@ class CameraController extends Notifier<CameraViewState> {
     }
   }
 
-  /// 비율을 바꾸면 세션을 다시 연다 (센서 출력 크기가 바뀐다).
+  /// 비율을 바꾼다. 실시간 엔진은 찍을 때 자르니 그대로 두고(깜빡임 없음), 네이티브 엔진은 세션을
+  /// 다시 연다 (센서 출력 크기가 바뀐다).
   Future<void> setAspectRatio(double ratio) async {
     if (ratio == state.aspectRatio) return;
     final wasReady = state.status == CameraStatus.ready;
     state = state.copyWith(aspectRatio: ratio);
     if (!wasReady) return;
+    if (_engine case final LiveCameraView v when v.setAspectRatio(ratio)) return;
     await _engine.close().catchError((Object _) {});
     await open();
   }
@@ -506,8 +528,12 @@ class CameraController extends Notifier<CameraViewState> {
       registry: registry,
       policy: ref.read(policyContextProvider),
     );
+    _beautyApplied = plan.steps.isNotEmpty;
     await _engine.setBeautyPlan(plan).catchError((Object _) {});
   }
+
+  /// 마지막으로 엔진에 건 보정 계획에 단계가 있었나 (촬영 분석의 beautyOn).
+  bool _beautyApplied = false;
 
   Future<void> _pushFilter() async {
     if (state.status != CameraStatus.ready) return;

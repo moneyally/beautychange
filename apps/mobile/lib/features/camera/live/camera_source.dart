@@ -71,6 +71,13 @@ class PluginCameraSource implements CameraSource {
     );
     await _plugin(c.initialize);
     await _plugin(() => c.lockCaptureOrientation(DeviceOrientation.portraitUp));
+    // 플래시는 늘 끔: 화면에 플래시 단추가 없고, iOS 플러그인 기본값이 '자동'이라 고화질 촬영 + 어두운 곳에서
+    // 묻지도 않고 터질 수 있다(camera_avfoundation DefaultCamera flashMode 기본 auto). 플래시 없는 렌즈는 거절해도 된다.
+    try {
+      await c.setFlashMode(cam.FlashMode.off);
+    } on Object {
+      // 플래시 없는 렌즈(전면 등).
+    }
     _c = c;
     _desc = desc;
     final size = c.value.previewSize;

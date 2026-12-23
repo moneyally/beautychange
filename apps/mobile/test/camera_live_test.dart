@@ -8,6 +8,7 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
@@ -86,6 +87,9 @@ class FakeCameraSource implements CameraSource {
   void Function(CameraFrame frame)? onFrame;
   int pictures = 0;
   bool closed = false;
+
+  /// 연 횟수 (껐다 켰는지 보려고).
+  int opens = 0;
   String picturePath = '';
   Exception? openError;
 
@@ -93,6 +97,7 @@ class FakeCameraSource implements CameraSource {
   Future<CameraSourceInfo> open(CameraLens lens) async {
     if (openError case final e?) throw e;
     opened = lens;
+    opens++;
     closed = false;
     return CameraSourceInfo(lens: lens, width: width, height: height, maxZoom: 4);
   }
@@ -445,6 +450,18 @@ void main() {
       expect(shown.getPixel(3, 0).r, 250, reason: '화면(거울)과 같게: 밝은 쪽이 오른쪽');
       final plain = await shoot(mirrorFront: false);
       expect(plain.getPixel(0, 0).r, 250, reason: '거울을 풀면 밝은 쪽이 왼쪽');
+    });
+
+    test('비율을 바꾸면 껐다 켜지 않고 다음 사진부터 그 비율로 자른다', () async {
+      final source = FakeCameraSource(width: 4, height: 8);
+      final exporter = RecordingExporter();
+      final e = engine(source, exporter);
+      await e.open(const CameraConfig(lens: CameraLens.rear, aspectRatio: 1 / 2));
+      expect(e.setAspectRatio(1), isTrue);
+      expect(source.closed, isFalse);
+      source.onFrame!(nv21(4, 8, (x, y) => 10));
+      await e.capture();
+      expect((exporter.source!.width, exporter.source!.height), (4, 4));
     });
 
     test('고화질 촬영을 켰을 때만 기기 사진 찍기를 쓴다', () async {
@@ -1107,6 +1124,73 @@ void main() {
       await e.close();
     });
 
+    group('고화질 촬영 비율 (기기 사진은 센서 비율로 나온다)', () {
+      /// 300×400(3:4) 기기 사진으로 [ratio] 비율을 골라 찍는다. 얼굴 효과를 켜면 그 그림 y 무게중심도 잰다.
+      Future<(CaptureResult, RecordingExporter, double?)> shootHq(
+        double ratio, {
+        bool face = false,
+      }) async {
+        final photo = File('${dir.path}/hq.jpg')
+          ..writeAsBytesSync(img.encodeJpg(img.Image(width: 300, height: 400)));
+        final source = FakeCameraSource()..picturePath = photo.path;
+        final exporter = RecordingExporter(faces: _FixedFaces([testFace(cy: 0.72)]));
+        final e = LiveCameraEngine(
+          source: source,
+          exporter: exporter,
+          faces: FakeFaces([testFace()]),
+          captureDir: () async => dir,
+        );
+        await e.open(CameraConfig(lens: CameraLens.rear, silent: false, aspectRatio: ratio));
+        await e.setFilter(_layer(builtInFilters.first));
+        if (face) await e.setFaceEffect(fx('glasses_clear'));
+        final r = await e.capture();
+        double? cy;
+        if (face) {
+          final rec = ui.PictureRecorder();
+          exporter.overlays.first!(ui.Canvas(rec), const Size(200, 200));
+          final im = await rec.endRecording().toImage(200, 200);
+          final px = (await im.toByteData())!.buffer.asUint8List();
+          var sum = 0.0;
+          var n = 0;
+          for (var y = 0; y < 200; y++) {
+            for (var x = 0; x < 200; x++) {
+              if (px[(y * 200 + x) * 4 + 3] > 30) {
+                sum += y;
+                n++;
+              }
+            }
+          }
+          cy = sum / n / 200;
+        }
+        await e.close();
+        return (r, exporter, cy);
+      }
+
+      String? cropOf(ExportRequest r) => [
+        for (final s in r.plan.steps)
+          if (s.tool.id == 'edit.crop') s.params['aspect'] as String?,
+      ].firstOrNull;
+
+      test('1:1 을 고르면 저장본·입히기 전 사진 모두 가운데 1:1 로 자른다', () async {
+        final (r, ex, _) = await shootHq(1);
+        expect(ex.requests.map(cropOf), ['r1_1', 'r1_1']);
+        expect(r.rawPath, isNot(endsWith('hq.jpg')), reason: '자르지 않은 기기 사진을 원본으로 두지 않는다');
+      });
+
+      test('센서와 같은 3:4 면 자르지 않고 기기 사진을 그대로 원본으로 쓴다', () async {
+        final (r, ex, _) = await shootHq(3 / 4);
+        expect(ex.requests.map(cropOf), [null]);
+        expect(r.rawPath, endsWith('hq.jpg'));
+      });
+
+      test('잘라도 얼굴 효과는 자른 그림 속 얼굴 자리에 그린다', () async {
+        final (_, _, full) = await shootHq(3 / 4, face: true);
+        final (_, _, square) = await shootHq(1, face: true);
+        // 400 높이에서 가운데 300 을 남기면 y → (y − 0.125) / 0.75.
+        expect(square, closeTo((full! - 0.125) / 0.75, 0.03));
+      });
+    });
+
     test('효과 없이 찍으면 그리기를 넘기지 않는다', () async {
       final source = FakeCameraSource(width: 4, height: 8);
       final exporter = RecordingExporter();
@@ -1121,6 +1205,28 @@ void main() {
       await e.capture();
       expect(exporter.overlays.single, isNull);
       await e.close();
+    });
+
+    testWidgets('실시간 카메라 화면: 비율 버튼은 카메라를 껐다 켜지 않는다 (깜빡임 없음)', (tester) async {
+      final source = FakeCameraSource();
+      final engine = LiveCameraEngine(source: source, exporter: RecordingExporter());
+      final app = TestApp(
+        cameraEngine: FallbackCameraEngine(
+          FakeCameraEngine(failWith: EngineErrorCode.unsupported),
+          engine,
+        ),
+      );
+      await app.pump(tester, location: Routes.camera);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+      final before = source.opens;
+      await tester.tap(find.byTooltip(l.cameraRatio));
+      await tester.pumpAndSettle();
+      expect(source.opens, before);
+      expect(source.closed, isFalse);
+      expect(app.container.read(cameraControllerProvider).aspectRatio, 9 / 16);
     });
 
     testWidgets('실시간 카메라 화면: 얼굴 효과 버튼이 보이고, 고르면 효과 칸이 그려진다', (tester) async {

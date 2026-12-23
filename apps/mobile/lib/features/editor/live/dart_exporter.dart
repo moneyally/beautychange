@@ -60,10 +60,24 @@ class DartExporter {
     final canvas = Canvas(recorder);
     final program = r.hasTone ? await liveToneProgram() : null;
     (ui.Image, ui.Image)? tone;
+    ui.Image? curve;
     if (program != null) {
       // 미리보기와 같은 톤 단계 (하이라이트·그림자·생동감·선명도).
       tone = await toneInputs(base, filtered, r, w, h);
-      paintTone(canvas, program, tone.$1, tone.$2, r.tone, w, h, skin: r.skin);
+      final table = r.finish.curve;
+      curve = table == null ? null : curveImage(table);
+      paintTone(
+        canvas,
+        program,
+        tone.$1,
+        tone.$2,
+        r.tone,
+        w,
+        h,
+        skin: r.skin,
+        finish: r.finish,
+        curve: curve,
+      );
     } else {
       paintRecipe(canvas, Size(w.toDouble(), h.toDouble()), base, filtered, r);
     }
@@ -97,6 +111,7 @@ class DartExporter {
     picture.dispose();
     final data = await out.toByteData();
     out.dispose();
+    curve?.dispose();
     base.dispose();
     filtered?.dispose();
     if (tone != null) {

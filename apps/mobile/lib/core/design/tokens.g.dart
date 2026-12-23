@@ -153,6 +153,10 @@ abstract final class BcSize {
   static const double cropHandle = 22;
   static const double cropHandleStroke = 3;
   static const double cropLine = 1;
+  static const double curveBox = 200;
+  static const double curveKnob = 6;
+  static const double curveKnobActive = 8;
+  static const double curveLine = 2;
 }
 
 abstract final class BcMotion {

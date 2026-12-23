@@ -209,11 +209,13 @@ bool editorSupports(ToolDef tool) {
         // 자르기 영역은 사진 위 틀(crop_frame.dart)로 고른다. 글자·스티커 자리는 아직 없다.
         if (tool.stage == RenderStage.crop) continue;
         return false;
+      case ParamType.curve:
+      case ParamType.hsl8:
+        // 곡선 판·색상별 조정판 (color_panels.dart).
+        continue;
       case ParamType.color:
       case ParamType.strokes:
       case ParamType.text:
-      case ParamType.curve:
-      case ParamType.hsl8:
         return false;
     }
   }

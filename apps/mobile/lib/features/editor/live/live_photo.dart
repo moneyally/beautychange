@@ -255,6 +255,7 @@ Future<(ui.Image mid, ui.Image blur)> toneInputs(
 }
 
 /// 톤 셰이더로 [w]×[h] 칸을 칠한다 (미리보기·저장 공통).
+/// 곡선이 있으면 [curve] = [curveImage] 로 만든 256×1 그림 ([finish] 의 곡선과 같은 표).
 void paintTone(
   Canvas canvas,
   ui.FragmentProgram program,
@@ -264,7 +265,11 @@ void paintTone(
   int w,
   int h, {
   Skin skin = noSkin,
+  Finish finish = noFinish,
+  ui.Image? curve,
 }) {
+  final useCurve = finish.curve != null && curve != null;
+  final hsl = finish.hsl;
   final shader = program.fragmentShader()
     ..setFloat(0, w.toDouble())
     ..setFloat(1, h.toDouble())
@@ -277,10 +282,34 @@ void paintTone(
     ..setFloat(8, skin.warmth)
     ..setFloat(9, skin.brightness)
     ..setFloat(10, skin.shine)
+    ..setFloat(11, useCurve ? 1 : 0)
+    ..setFloat(12, hsl != null ? 1 : 0);
+  // 색상 8 · 채도 8 · 밝기 8 → uHue0·uHue1·uSat0·uSat1·uLum0·uLum1 (각 vec4).
+  for (var i = 0; i < 24; i++) {
+    shader.setFloat(13 + i, hsl?[i] ?? 0);
+  }
+  shader
     ..setImageSampler(0, mid)
-    ..setImageSampler(1, blur);
+    ..setImageSampler(1, blur)
+    // 곡선 표는 칸 사이를 곧게 이어 읽는다 (Dart finishOf 와 같은 식). 곡선이 없으면 읽지 않는 자리라 아무 그림.
+    ..setImageSampler(2, useCurve ? curve : mid, filterQuality: FilterQuality.low);
   canvas.drawRect(Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), Paint()..shader = shader);
   shader.dispose();
+}
+
+/// 곡선 표(256칸 × r·g·b 바이트) → 256×1 그림 (바로 만든다 — 미리보기 그리기 중에도 쓸 수 있게).
+ui.Image curveImage(Uint8List table) {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  final paint = Paint()..isAntiAlias = false;
+  for (var i = 0; i < 256; i++) {
+    paint.color = Color.fromARGB(255, table[i * 3], table[i * 3 + 1], table[i * 3 + 2]);
+    canvas.drawRect(Rect.fromLTWH(i.toDouble(), 0, 1, 1), paint);
+  }
+  final picture = recorder.endRecording();
+  final image = picture.toImageSync(256, 1);
+  picture.dispose();
+  return image;
 }
 
 /// 편집기 미리보기 (네이티브 엔진이 없을 때). 계획이 바뀌면 바로 다시 그린다 — 필터를 바꿀 때만 한 번 굽는다.
@@ -347,6 +376,11 @@ class _LivePhotoState extends State<LivePhoto> {
   String? _sparklesFor;
   ui.Image? _grain;
 
+  // 곡선 표 그림 (곡선 값이 바뀔 때만 새로). 바꾼 뒤 옛 그림은 다음 화면이 그려진 다음에 놓는다
+  // (그리던 그림이 놓인 그림을 읽지 않게).
+  ui.Image? _curveImage;
+  String? _curveKey;
+
   // 톤·얼굴형 막대를 끄는 중이면 작은 그림으로 (손을 떼고 [LivePhoto.toneSettle] 뒤 선명하게).
   (Tone, Skin, Reshape)? _lastTone;
   bool _quickTone = false;
@@ -386,9 +420,23 @@ class _LivePhotoState extends State<LivePhoto> {
     setState(() => _sparkles = found);
   }
 
+  ui.Image? _curve(Finish f) {
+    final table = f.curve;
+    if (table == null) return null;
+    final key = f.key;
+    if (key == _curveKey && _curveImage != null) return _curveImage;
+    final old = _curveImage;
+    if (old != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+    _curveKey = key;
+    return _curveImage = curveImage(table);
+  }
+
   @override
   void dispose() {
     _settle?.cancel();
+    _curveImage?.dispose();
     _dropTone();
     _warpBase?.dispose();
     _warpFiltered?.dispose();
@@ -563,7 +611,15 @@ class _LivePhotoState extends State<LivePhoto> {
             CustomPaint(
               key: const ValueKey('editor.live'),
               painter: tone != null && program != null
-                  ? _TonePainter(program, tone.$1, tone.$2, r.tone, r.skin)
+                  ? _TonePainter(
+                      program,
+                      tone.$1,
+                      tone.$2,
+                      r.tone,
+                      r.skin,
+                      r.finish,
+                      _curve(r.finish),
+                    )
                   : _RecipePainter(source, filtered, r),
               foregroundPainter: effects ? _EffectsPainter(source, r, _sparkles, _grain) : null,
             ),
@@ -650,24 +706,42 @@ class _EffectsPainter extends CustomPainter {
 }
 
 class _TonePainter extends CustomPainter {
-  new(this.program, this.mid, this.blur, this.tone, this.skin);
+  new(this.program, this.mid, this.blur, this.tone, this.skin, this.finish, this.curve);
 
   final ui.FragmentProgram program;
   final ui.Image mid;
   final ui.Image blur;
   final Tone tone;
   final Skin skin;
+  final Finish finish;
+  final ui.Image? curve;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas
       ..save()
       ..scale(size.width / mid.width, size.height / mid.height);
-    paintTone(canvas, program, mid, blur, tone, mid.width, mid.height, skin: skin);
+    paintTone(
+      canvas,
+      program,
+      mid,
+      blur,
+      tone,
+      mid.width,
+      mid.height,
+      skin: skin,
+      finish: finish,
+      curve: curve,
+    );
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_TonePainter old) =>
-      old.mid != mid || old.blur != blur || old.tone != tone || old.skin != skin;
+      old.mid != mid ||
+      old.blur != blur ||
+      old.tone != tone ||
+      old.skin != skin ||
+      old.finish.key != finish.key ||
+      old.curve != curve;
 }

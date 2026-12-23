@@ -108,3 +108,66 @@ Rgb protectSkin(Rgb input, Rgb output, double amount) {
   final c2 = dc + (_softCap(dc, cm) - dc) * w;
   return _clamp(okLchToSrgb((l: b.l, c: math.max(0, a.c + c2), h: a.h + h2)));
 }
+
+// ── 곡선·색상별 조정 (톤 셰이더 맨 끝 단계, shaders/live_tone.frag `finish` 와 같은 식) ──
+
+/// 8색 띠 가운데 색상 (OkLCh 색상각, 도). 빨강·주황·노랑·초록·하늘·파랑·보라·분홍 (edit_core `Hsl8.bands` 순서).
+const hslCenters = <double>[29, 60, 110, 142, 195, 264, 300, 328];
+
+/// 값 100 일 때 색상을 돌리는 각도·밝기(OkLab L) 이동. 채도는 100 = 두 배, −100 = 무채색.
+const hslHueDeg = 30.0;
+const hslLum = 0.12;
+
+double _wrap360(double a) => a % 360;
+double _wrap180(double a) => _wrap360(a + 180) - 180;
+
+/// 색상 [h] 에서 띠 [k] 의 가중치. 이웃 두 띠 사이를 부드럽게 나눠 합이 늘 1.
+double hslBandWeight(double h, int k) {
+  final c = hslCenters[k];
+  final x = _wrap180(h - c);
+  if (x < 0) return smoothstep(0, 1, 1 + x / _wrap360(c - hslCenters[(k + 7) % 8]));
+  return 1 - smoothstep(0, 1, x / _wrap360(hslCenters[(k + 1) % 8] - c));
+}
+
+({double r, double g, double b}) _okLchToLinear(double l, double c, double h) {
+  final hr = h * math.pi / 180;
+  final a = c * math.cos(hr);
+  final b = c * math.sin(hr);
+  final lm = math.pow(l + 0.3963377774 * a + 0.2158037573 * b, 3).toDouble();
+  final mm = math.pow(l - 0.1055613458 * a - 0.0638541728 * b, 3).toDouble();
+  final sm = math.pow(l - 0.0894841775 * a - 1.2914855480 * b, 3).toDouble();
+  return (
+    r: 4.0767416621 * lm - 3.3077115913 * mm + 0.2309699292 * sm,
+    g: -1.2684380046 * lm + 2.6097574011 * mm - 0.3413193965 * sm,
+    b: -0.0041960863 * lm - 0.7034186147 * mm + 1.7076147010 * sm,
+  );
+}
+
+bool _inGamut(({double r, double g, double b}) v) =>
+    v.r >= -1e-4 && v.r <= 1.0001 && v.g >= -1e-4 && v.g <= 1.0001 && v.b >= -1e-4 && v.b <= 1.0001;
+
+/// 색상별 조정 한 픽셀. [hsl] = 색상 8 · 채도 8 · 밝기 8 (각 -1~1). 무채색(회색·흰색)은 거의 안 바뀐다.
+/// 결과가 화면 색 밖이면 채도를 반씩 5번까지 줄여 맞춘다 (밝기·색상은 지킴 — 셰이더와 같은 횟수).
+Rgb hslOf(Rgb c, List<double> hsl) {
+  final v = srgbToOkLch(c);
+  if (v.c < 1e-6) return c;
+  final g = smoothstep(0.02, 0.08, v.c);
+  var dh = 0.0;
+  var ds = 0.0;
+  var dl = 0.0;
+  for (var k = 0; k < 8; k++) {
+    final w = hslBandWeight(v.h, k);
+    dh += w * hsl[k];
+    ds += w * hsl[8 + k];
+    dl += w * hsl[16 + k];
+  }
+  final h = v.h + g * dh * hslHueDeg;
+  final l = (v.l + g * dl * hslLum).clamp(0.0, 1.0);
+  var ch = math.max<double>(0, v.c * (1 + g * ds));
+  var lin = _okLchToLinear(l, ch, h);
+  for (var i = 0; i < 5 && !_inGamut(lin); i++) {
+    ch *= 0.5;
+    lin = _okLchToLinear(l, ch, h);
+  }
+  return (r: linearToSrgb(lin.r), g: linearToSrgb(lin.g), b: linearToSrgb(lin.b));
+}

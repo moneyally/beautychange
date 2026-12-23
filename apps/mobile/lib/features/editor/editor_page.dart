@@ -13,6 +13,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/editor/color_panels.dart';
 import 'package:beautychange/features/editor/crop_frame.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
@@ -881,13 +882,15 @@ class _ParamControl extends StatelessWidget {
           selected: value as String?,
           onSelect: (id) => c.setParam(param.name, id),
         );
+      case ParamType.curve:
+        return CurveEditor(value: value, onChanged: (v) => c.setParam(param.name, v));
+      case ParamType.hsl8:
+        return HslPanel(value: value, onChanged: (v) => c.setParam(param.name, v));
       case ParamType.asset:
       case ParamType.color:
       case ParamType.strokes:
       case ParamType.rect:
       case ParamType.text:
-      case ParamType.curve:
-      case ParamType.hsl8:
         // editorSupports 가 이런 도구를 목록에서 뺀다.
         return const SizedBox.shrink();
     }

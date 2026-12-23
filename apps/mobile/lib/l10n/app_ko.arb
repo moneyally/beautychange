@@ -3826,6 +3826,50 @@
   "@projectsMoreTooltip": {
     "description": "프로젝트 칸 … 버튼 설명 (복제·이름·삭제 메뉴)"
   },
+  "curveChannelAll": "전체",
+  "@curveChannelAll": {
+    "description": "곡선 채널 칩 — 빨강·초록·파랑을 한꺼번에"
+  },
+  "curveHint": "점을 끌어 바꿔요. 위아래로 멀리 끌면 지워지고, 두 번 누르면 처음으로 돌아가요",
+  "@curveHint": {
+    "description": "곡선 판 접근성 설명 (읽어 주는 글)"
+  },
+  "hslHue": "색상",
+  "@hslHue": {
+    "description": "색상별 조정 막대 — 그 색을 옆 색 쪽으로 돌리기"
+  },
+  "hslBandRed": "빨강",
+  "@hslBandRed": {
+    "description": "색 띠·곡선 채널 이름"
+  },
+  "hslBandOrange": "주황",
+  "@hslBandOrange": {
+    "description": "색 띠 이름 (피부·노을)"
+  },
+  "hslBandYellow": "노랑",
+  "@hslBandYellow": {
+    "description": "색 띠 이름"
+  },
+  "hslBandGreen": "초록",
+  "@hslBandGreen": {
+    "description": "색 띠·곡선 채널 이름"
+  },
+  "hslBandAqua": "하늘",
+  "@hslBandAqua": {
+    "description": "색 띠 이름 (청록)"
+  },
+  "hslBandBlue": "파랑",
+  "@hslBandBlue": {
+    "description": "색 띠·곡선 채널 이름"
+  },
+  "hslBandPurple": "보라",
+  "@hslBandPurple": {
+    "description": "색 띠 이름"
+  },
+  "hslBandMagenta": "분홍",
+  "@hslBandMagenta": {
+    "description": "색 띠 이름 (자홍)"
+  },
   "projectsCompareHold": "누르는 동안 원본 보기",
   "@projectsCompareHold": {
     "description": "작업 카드 사진을 길게 누를 때 읽어 주는 설명 (편집한 모습 → 원본)"

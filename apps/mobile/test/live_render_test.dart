@@ -578,6 +578,8 @@ void main() {
       );
       expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), [
         'adjust.basic',
+        'adjust.curve',
+        'adjust.hsl',
         'effect.grain',
         'effect.vignette',
       ]);

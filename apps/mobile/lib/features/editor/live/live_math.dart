@@ -6,6 +6,7 @@ import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter/foundation.dart' show immutable;
 
 /// 실시간 렌더러가 그리는 값 계산 (ADR 0016). 픽셀 바깥 계산만 — 화면·파일 일은 live_photo / dart_exporter.
 
@@ -225,6 +226,69 @@ const skinWarmth = 0.05;
 const skinBrightness = 0.08;
 const skinShine = 0.18;
 
+/// 곡선·색상별 조정 (adjust.curve · adjust.hsl) — 톤 셰이더 맨 끝 단계.
+///
+/// 실시간 렌더러의 색 순서: 필터 → 기본 조정 색 행렬 → 피부 → 톤 → 곡선 → 색상별 조정.
+/// (편집 계획의 단계 순서와 같은 '조정 뒤 마무리' — 필터 표를 먼저 입히는 것은 기본 조정 행렬과 같은 이유, live_photo.dart.)
+@immutable
+class Finish {
+  const new({this.curve, this.hsl});
+
+  /// 256칸 × (r, g, b) 바이트 (셰이더에 256×1 그림으로 넘긴다). 곡선이 없으면 null.
+  final Uint8List? curve;
+
+  /// 색상 8 · 채도 8 · 밝기 8 (각 -1~1). 없으면 null.
+  final List<double>? hsl;
+
+  bool get active => curve != null || hsl != null;
+
+  /// 같은 값이면 같은 글자 (셰이더 입력 그림을 다시 안 만들게).
+  String get key => '${curve == null ? '' : Object.hashAll(curve!)}|${hsl?.join(',') ?? ''}';
+
+  static Uint8List? curveBytes(Object? curve) {
+    final t = ToneCurve.tables(curve is Map<String, Object?> ? curve : null);
+    if (t == null) return null;
+    final out = Uint8List(256 * 3);
+    for (var i = 0; i < 256; i++) {
+      out[i * 3] = (t.$1[i] * 255).round();
+      out[i * 3 + 1] = (t.$2[i] * 255).round();
+      out[i * 3 + 2] = (t.$3[i] * 255).round();
+    }
+    return out;
+  }
+
+  static List<double>? hslValues(Object? hsl) {
+    final n = Hsl8.normalize(hsl);
+    if (n == null) return null;
+    return [
+      for (var part = 0; part < 3; part++)
+        for (final band in Hsl8.bands) (n[band]?[part] ?? 0) / 100,
+    ];
+  }
+}
+
+const noFinish = Finish();
+
+/// 곡선 표 읽기 (셰이더의 256×1 그림 선형 읽기와 같은 식).
+double _curveAt(Uint8List t, int ch, double v) {
+  final p = v.clamp(0.0, 1.0) * 255;
+  final i = p.floor().clamp(0, 254);
+  final f = p - i;
+  final a = t[i * 3 + ch] / 255;
+  final b = t[(i + 1) * 3 + ch] / 255;
+  return a + (b - a) * f;
+}
+
+/// 곡선 → 색상별 조정 한 픽셀 (셰이더 live_tone.frag 와 같은 식). 시험이 셰이더 그림과 대조한다.
+({double r, double g, double b}) finishOf(({double r, double g, double b}) c, Finish f) {
+  var out = c;
+  if (f.curve case final t?) {
+    out = (r: _curveAt(t, 0, out.r), g: _curveAt(t, 1, out.g), b: _curveAt(t, 2, out.b));
+  }
+  if (f.hsl case final h?) out = hslOf(out, h);
+  return out;
+}
+
 /// 톤 계산 (셰이더 live_tone.frag 와 같은 식, 0~1 sRGB). 시험이 셰이더 그림과 이 값을 대조한다.
 ({double r, double g, double b}) toneOf(
   double r,
@@ -259,6 +323,8 @@ const skinShine = 0.18;
 const Set<String> liveTools = {
   ...reshapeTools,
   'adjust.basic',
+  'adjust.curve',
+  'adjust.hsl',
   'filter.lut',
   'edit.rotate',
   'edit.crop',
@@ -377,6 +443,7 @@ class LiveRecipe {
     this.cropAspect,
     this.reshape = noReshape,
     this.effects = noEffects,
+    this.finish = noFinish,
   });
 
   /// [crop] 이 false 면 자르기를 빼고 만든다 (자르기 틀을 고르는 동안 전체 그림을 보여 줄 때).
@@ -396,6 +463,8 @@ class LiveRecipe {
     Map<String, Object?>? vignetteOp;
     Map<String, Object?>? sparkleOp;
     Map<String, Object?>? filmOp;
+    Uint8List? curve;
+    List<double>? hsl;
     for (final s in plan.steps) {
       switch (s.tool.id) {
         case 'adjust.basic':
@@ -441,6 +510,10 @@ class LiveRecipe {
             brightness: skin.brightness,
             shine: _unit(s.params['amount']),
           );
+        case 'adjust.curve':
+          curve = Finish.curveBytes(s.params['curve']);
+        case 'adjust.hsl':
+          hsl = Finish.hslValues(s.params['hsl']);
         case 'effect.grain':
           grainOp = s.params;
         case 'effect.vignette':
@@ -468,6 +541,7 @@ class LiveRecipe {
       cropAspect: cropAspect,
       reshape: reshapeOf(plan),
       effects: _effectsOf(filterId, amount, grainOp, vignetteOp, sparkleOp, filmOp),
+      finish: Finish(curve: curve, hsl: hsl),
     );
   }
 
@@ -522,8 +596,11 @@ class LiveRecipe {
   /// 피부 보정 단계.
   final Skin skin;
 
-  /// 셰이더 단계(피부·톤)가 있는가.
-  bool get hasTone => tone != noTone || skin != noSkin;
+  /// 곡선·색상별 조정 (톤 셰이더 맨 끝).
+  final Finish finish;
+
+  /// 셰이더 단계(피부·톤·곡선·색상별)가 있는가.
+  bool get hasTone => tone != noTone || skin != noSkin || finish.active;
 
   /// 셰이더에 흐린 그림이 필요한가 (선명도, 피부 — 피부 판단을 흐린 그림으로 한다).
   bool get needsBlur => tone.clarity != 0 || skin != noSkin;

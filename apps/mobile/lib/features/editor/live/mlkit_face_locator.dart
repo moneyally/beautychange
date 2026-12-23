@@ -23,7 +23,10 @@ class MlKitFaceLocator implements FaceLocator {
     final dir = await Directory.systemTemp.createTemp('bc_face');
     final file = File('${dir.path}/face.png');
     final detector = FaceDetector(
-      options: FaceDetectorOptions(enableContours: true, performanceMode: FaceDetectorMode.accurate),
+      options: FaceDetectorOptions(
+        enableContours: true,
+        performanceMode: FaceDetectorMode.accurate,
+      ),
     );
     try {
       await file.writeAsBytes(png.buffer.asUint8List(), flush: true);
@@ -40,6 +43,12 @@ class MlKitFaceLocator implements FaceLocator {
             leftEye: norm(f.contours[FaceContourType.leftEye]),
             rightEye: norm(f.contours[FaceContourType.rightEye]),
             mouth: norm(f.contours[FaceContourType.lowerLipBottom]),
+            upperLip: norm(f.contours[FaceContourType.upperLipTop]),
+            leftBrow: norm(f.contours[FaceContourType.leftEyebrowTop]),
+            rightBrow: norm(f.contours[FaceContourType.rightEyebrowTop]),
+            noseBottom: norm(f.contours[FaceContourType.noseBottom]),
+            leftCheek: norm(f.contours[FaceContourType.leftCheek]),
+            rightCheek: norm(f.contours[FaceContourType.rightCheek]),
           ),
       ];
     } finally {

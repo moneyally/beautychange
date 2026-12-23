@@ -12,6 +12,12 @@ class FaceGeometry {
     required this.leftEye,
     required this.rightEye,
     this.mouth = const [],
+    this.upperLip = const [],
+    this.leftBrow = const [],
+    this.rightBrow = const [],
+    this.noseBottom = const [],
+    this.leftCheek = const [],
+    this.rightCheek = const [],
   });
 
   /// 얼굴 테두리 점들 (순서는 쓰지 않는다 — 각도로 고른다).
@@ -21,6 +27,14 @@ class FaceGeometry {
 
   /// 아랫입술 아래 선 (ML Kit lowerLipBottom). 턱 길이가 입술을 건드리지 않게 — 없으면 얼굴 높이로 짐작한다.
   final List<Offset> mouth;
+
+  /// 얼굴 효과(ADR 0034)가 쓰는 나머지 윤곽: 윗입술 위 선·눈썹 윗선·코 아래 선·볼 점 (ML Kit 볼 윤곽은 점 하나). 없으면 빈 목록 — 효과가 짐작한다.
+  final List<Offset> upperLip;
+  final List<Offset> leftBrow;
+  final List<Offset> rightBrow;
+  final List<Offset> noseBottom;
+  final List<Offset> leftCheek;
+  final List<Offset> rightCheek;
 
   bool get usable => oval.length >= 8 && leftEye.length >= 3 && rightEye.length >= 3;
 
@@ -47,7 +61,13 @@ class FaceGeometry {
       _listEq(other.oval, oval) &&
       _listEq(other.leftEye, leftEye) &&
       _listEq(other.rightEye, rightEye) &&
-      _listEq(other.mouth, mouth);
+      _listEq(other.mouth, mouth) &&
+      _listEq(other.upperLip, upperLip) &&
+      _listEq(other.leftBrow, leftBrow) &&
+      _listEq(other.rightBrow, rightBrow) &&
+      _listEq(other.noseBottom, noseBottom) &&
+      _listEq(other.leftCheek, leftCheek) &&
+      _listEq(other.rightCheek, rightCheek);
 
   @override
   int get hashCode => Object.hash(
@@ -55,6 +75,14 @@ class FaceGeometry {
     Object.hashAll(leftEye),
     Object.hashAll(rightEye),
     Object.hashAll(mouth),
+    Object.hashAll([
+      ...upperLip,
+      ...leftBrow,
+      ...rightBrow,
+      ...noseBottom,
+      ...leftCheek,
+      ...rightCheek,
+    ]),
   );
 
   static bool _listEq(List<Offset> a, List<Offset> b) {

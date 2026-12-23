@@ -31,7 +31,12 @@ class DartExporter {
   static const maxLongEdge = 4096;
 
   /// [lens] 는 카메라 찍기에서만 — 전면 전용 LUT 를 쓰는 필터가 미리보기와 같은 색이 되게.
-  Future<ExportResult> export(ExportRequest request, {CameraLens lens = CameraLens.rear}) async {
+  /// [overlay] 는 카메라 얼굴 효과처럼 결과 그림 위(효과 다음, 날짜·워터마크 아래)에 그릴 것 (ADR 0034).
+  Future<ExportResult> export(
+    ExportRequest request, {
+    CameraLens lens = CameraLens.rear,
+    void Function(Canvas canvas, Size size)? overlay,
+  }) async {
     final limit = request.maxLongEdge > 0
         ? math.min(request.maxLongEdge, maxLongEdge)
         : maxLongEdge;
@@ -106,6 +111,7 @@ class DartExporter {
         grain: r.effects.grain > 0 ? await grainTile() : null,
       );
     }
+    overlay?.call(canvas, Size(w.toDouble(), h.toDouble()));
     if (r.stamp case final stamp?) {
       paintStamp(
         canvas,

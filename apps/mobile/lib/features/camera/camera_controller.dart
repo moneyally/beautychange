@@ -29,6 +29,7 @@ class CameraViewState {
     this.thermalLevel = 0,
     this.capturing = false,
     this.lastCapture,
+    this.capturedFaceEffect,
     this.error,
     this.aspectRatio = 3 / 4,
     this.zoom = 1,
@@ -45,6 +46,9 @@ class CameraViewState {
   final int thermalLevel;
   final bool capturing;
   final CaptureResult? lastCapture;
+
+  /// 찍을 때 얼굴에 그려진 얼굴 효과 (얼굴이 보였을 때만). 저장 판정에 쓴다 — 사진에 구워져 뺄 수 없다.
+  final FaceEffectDef? capturedFaceEffect;
   final EngineErrorCode? error;
   final double aspectRatio;
 
@@ -70,6 +74,7 @@ class CameraViewState {
     int? thermalLevel,
     bool? capturing,
     CaptureResult? Function()? lastCapture,
+    FaceEffectDef? Function()? capturedFaceEffect,
     EngineErrorCode? Function()? error,
     double? aspectRatio,
     double? zoom,
@@ -85,11 +90,15 @@ class CameraViewState {
     thermalLevel: thermalLevel ?? this.thermalLevel,
     capturing: capturing ?? this.capturing,
     lastCapture: lastCapture != null ? lastCapture() : this.lastCapture,
+    capturedFaceEffect: capturedFaceEffect != null ? capturedFaceEffect() : this.capturedFaceEffect,
     error: error != null ? error() : this.error,
     aspectRatio: aspectRatio ?? this.aspectRatio,
     zoom: zoom ?? this.zoom,
   );
 }
+
+/// 저장 판정에서 PRO 얼굴 효과 때문에 막혔다는 표시 ([SaveNeedsPro.lockedTools] 에 든다).
+const proFaceEffectLock = 'face.effect';
 
 /// 카메라 화면 상태 (설계서 4장·19장). 엔진 호출은 모두 여기서만 한다.
 class CameraController extends Notifier<CameraViewState> {
@@ -296,7 +305,8 @@ class CameraController extends Notifier<CameraViewState> {
         beautyOn: ref.read(appSettingsProvider).beautyOn,
         filterId: state.filter?.id ?? 'original',
       );
-      state = state.copyWith(capturing: false, lastCapture: () => r);
+      final fx = state.faces.isEmpty ? null : state.faceEffect;
+      state = state.copyWith(capturing: false, lastCapture: () => r, capturedFaceEffect: () => fx);
       return r;
     } on EngineException catch (e) {
       state = state.copyWith(capturing: false, error: () => e.code);
@@ -319,7 +329,8 @@ class CameraController extends Notifier<CameraViewState> {
     await _engine.setFocusPoint(x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)).catchError((Object _) {});
   }
 
-  void clearCapture() => state = state.copyWith(lastCapture: () => null);
+  void clearCapture() =>
+      state = state.copyWith(lastCapture: () => null, capturedFaceEffect: () => null);
 
   /// 확인 화면 [저장]. 편집기 저장과 같은 판정(PaywallGate.export)·같은 저장기·같은 보관함 순서.
   /// 무료 사용자가 PRO 필터로 찍었으면 막지 않고 고르게 한다: 필터를 뺀 원본으로 저장하거나 PRO 로
@@ -332,6 +343,11 @@ class CameraController extends Notifier<CameraViewState> {
   }) async {
     final shot = state.lastCapture;
     if (shot == null) return const SaveFailed(EngineErrorCode.decode);
+    // PRO 얼굴 효과는 사진에 같이 그려져 뺄 수 없다 → PRO 로만 저장 (무료 효과로 다시 찍을 수 있다).
+    final fx = state.capturedFaceEffect;
+    if (fx != null && fx.tier == ToolTier.pro && !ref.read(entitlementsProvider).isPro) {
+      return const SaveNeedsPro({proFaceEffectLock}, canSaveWithout: false);
+    }
     final raw = shot.rawPath;
     final id = withoutPro ? null : shot.filterId;
     // 판정은 들어간 필터로 한다. 원본이 있으면 그 필터를 원본 위에 다시 입혀 저장(미리보기와 같은 계산).

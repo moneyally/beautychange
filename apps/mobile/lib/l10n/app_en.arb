@@ -945,6 +945,8 @@
   "captureProTitle": "Shot with a PRO filter",
   "captureProBody": "Save the original without the filter, or keep it with PRO.",
   "captureProBodyBaked": "The filter can't be removed from this photo, so it saves with PRO.",
+  "captureProFaceTitle": "Shot with a PRO face effect",
+  "captureProFaceBody": "Face effects are drawn into the photo, so it saves with PRO. You can also retake it with a free effect.",
   "captureWithoutProButton": "Save without it",
   "creditShopTitle": "Buy credits",
   "creditShopBody": "AI templates use credits.",

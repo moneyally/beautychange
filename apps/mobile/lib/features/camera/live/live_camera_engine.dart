@@ -4,6 +4,9 @@ import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/features/camera/face_fx/face_fx_paint.dart';
+import 'package:beautychange/features/camera/face_fx/face_fx_recipes.dart';
+import 'package:beautychange/features/camera/face_fx/face_pose.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
@@ -13,6 +16,7 @@ import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Canvas, Size;
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 
@@ -39,6 +43,26 @@ class LiveLook extends ChangeNotifier {
   /// 필터 띠 동그라미용 작은 정사각형 프레임 (엔진 `thumbEvery` 마다, 렌즈를 바꾸면 바로).
   final ValueNotifier<LiveThumbFrame?> thumb = ValueNotifier(null);
 
+  /// 얼굴 효과를 붙일 얼굴 (바로 선 프레임 0~1, 흔들림을 줄인 것). 효과를 켰을 때만 찾는다.
+  final ValueNotifier<List<FaceGeometry>> faces = ValueNotifier(const []);
+
+  /// 엔진이 얼굴을 찾을 수 있나 (얼굴 효과 버튼을 보일지).
+  bool canDrawFaces = false;
+
+  FaceEffectDef? _faceEffect;
+  List<FacePart> _faceParts = const [];
+
+  /// 지금 얼굴 효과와 그릴 부품 (ADR 0034). 없으면 null·빈 목록.
+  FaceEffectDef? get faceEffect => _faceEffect;
+  List<FacePart> get faceParts => _faceParts;
+
+  void _setFaceEffect(FaceEffectDef? effect, int? glitter) {
+    _faceEffect = effect;
+    _faceParts = effect == null ? const [] : facePartsOf(effect, glitter: glitter);
+    if (effect == null) faces.value = const [];
+    notifyListeners();
+  }
+
   CameraSource? get source => _source;
   CameraSourceInfo? get info => _info;
   FilterLayer get left => _left;
@@ -64,6 +88,7 @@ class LiveLook extends ChangeNotifier {
   void dispose() {
     sparkles.dispose();
     thumb.dispose();
+    faces.dispose();
     super.dispose();
   }
 }
@@ -158,8 +183,10 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   final Future<Directory> Function() _captureDir;
   final DateTime Function() _clock;
 
-  /// 이 엔진은 얼굴형·피부·얼굴 효과를 그리지 못한다.
+  /// 이 엔진은 얼굴형·피부 보정을 그리지 못한다. 얼굴 효과는 얼굴을 찾을 수 있으면 그린다 ([drawsFaceEffects], ADR 0034).
   static const drawsBeauty = false;
+
+  bool get drawsFaceEffects => faces != null;
 
   final LiveLook _look = LiveLook();
   final _events = StreamController<EngineEvent>.broadcast();
@@ -173,6 +200,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   int _thumbGen = 0;
   bool _findingFaces = false;
   List<FaceGeometry> _faceGeo = const [];
+  final FaceSmoother _smooth = FaceSmoother();
   bool _open = false;
 
   @override
@@ -201,7 +229,10 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     _last = null;
     _faceGeo = const [];
     _look.sparkles.value = const [];
-    _look._attach(source, info);
+    _look.faces.value = const [];
+    _look
+      ..canDrawFaces = drawsFaceEffects
+      .._attach(source, info);
     return CameraSession(
       // 네이티브 텍스처가 아니라 플러그인 미리보기를 쓴다 (화면은 liveLook 을 본다).
       textureId: -1,
@@ -242,7 +273,10 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   }
 
   @override
-  Future<void> setFaceEffect(FaceEffectDef? effect, {int? glitter}) async {}
+  Future<void> setFaceEffect(FaceEffectDef? effect, {int? glitter}) async {
+    if (!drawsFaceEffects) return;
+    _look._setFaceEffect(effect != null && canDrawFaceEffect(effect) ? effect : null, glitter);
+  }
 
   @override
   Future<void> setZoom(double ratio) => source.setZoom(ratio);
@@ -275,9 +309,11 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
       _look.sparkles.value = const [];
     }
     final finder = faces;
+    // 얼굴 효과를 켜면 얼굴을 쉬지 않고 찾는다 (한 번에 하나) — 효과가 얼굴을 따라가게.
+    final every = _look.faceEffect != null ? Duration.zero : facesEvery;
     if (finder != null &&
         !_findingFaces &&
-        (_lastFaces == null || now.difference(_lastFaces!) >= facesEvery)) {
+        (_lastFaces == null || now.difference(_lastFaces!) >= every)) {
       _lastFaces = now;
       _findingFaces = true;
       unawaited(
@@ -286,6 +322,12 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
             .then((found) {
               if (!_open) return;
               _faceGeo = found;
+              if (_look.faceEffect != null) {
+                _look.faces.value = _smooth.push(
+                  found,
+                  Duration(microseconds: _clock().microsecondsSinceEpoch),
+                );
+              }
               _events.add(FacesDetected([for (final (i, f) in found.indexed) _boxOf(i, f)]));
             }, onError: (Object _) {})
             .whenComplete(() => _findingFaces = false),
@@ -317,13 +359,29 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     final front = _lens == CameraLens.front;
     final String raw;
     final bool silent;
+    final parts = _look.faceParts;
+    var shotFaces = const <FaceGeometry>[];
     if (config.silent) {
       // 조용한 촬영: 마지막 미리보기 프레임 (화면과 같은 방향·거울·비율).
       var frame = _last;
       if (frame == null) throw const EngineException(EngineErrorCode.busy);
       // 화면은 전면을 거울로 보여 준다. '보이는 그대로 저장'을 끄면 거울을 풀어 저장한다.
-      if (front && !config.mirrorFront) frame = frame.withMirror(!frame.mirror);
+      final unmirror = front && !config.mirrorFront;
+      if (unmirror) frame = frame.withMirror(!frame.mirror);
       final aspect = config.aspectRatio;
+      if (parts.isNotEmpty) {
+        // 얼굴 효과: 미리보기에서 찾은 얼굴(화면 방향)을 저장할 그림(거울·가운데 자르기)으로 옮긴다.
+        final uw = frame.uprightWidth;
+        final uh = frame.uprightHeight;
+        final crop = centerCrop(uw, uh, aspect);
+        shotFaces = [
+          for (final g in _faceGeo)
+            mapFace(g, (p) {
+              final x = (unmirror ? 1 - p.dx : p.dx) * uw;
+              return Offset((x - crop.x) / crop.w, (p.dy * uh - crop.y) / crop.h);
+            }),
+        ];
+      }
       final shot = frame;
       raw = '${dir.path}/frame_$stamp.bmp';
       final bytes = await _frameToBmp(shot, aspect);
@@ -337,6 +395,17 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
         throw EngineException(_codeOf(e.code), e.message);
       }
       silent = false;
+      // 기기 사진은 미리보기와 화각이 달라 그 사진에서 얼굴을 다시 찾는다.
+      if (parts.isNotEmpty) {
+        shotFaces = await exporter.faces
+            .facesFor(raw)
+            .catchError((Object _) => const <FaceGeometry>[]);
+      }
+    }
+    void Function(Canvas, Size)? overlay;
+    if (shotFaces.isNotEmpty) {
+      final faces = shotFaces;
+      overlay = (canvas, size) => paintFaceEffect(canvas, size, faces, parts);
     }
     final out = '${dir.path}/capture_$stamp.jpg';
     final layer = _look.left;
@@ -344,11 +413,15 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     final filterId = plan.steps.isEmpty ? null : filterIdOfAsset(layer.lutAsset);
     // 필터를 입히면 입히기 전 사진도 남긴다 → 편집기에서 필터를 바꾸거나 빼고, 저장 때 PRO 필터를 뺄 수 있다
     // (ADR 0019 보탬). 조용한 촬영의 프레임(BMP)은 크니 JPEG 로 바꿔 두고, 기기 사진은 그대로 쓴다.
-    final keep = filterId == null ? null : (silent ? '${dir.path}/capture_${stamp}_raw.jpg' : raw);
+    // 얼굴 효과는 입히기 전 사진에도 넣는다 (기기 사진도 그대로 두지 않고 효과를 그려 새로 쓴다).
+    final keep = filterId == null
+        ? null
+        : (silent || overlay != null ? '${dir.path}/capture_${stamp}_raw.jpg' : raw);
     final (result, _) = await (
       exporter.export(
         ExportRequest(sourcePath: raw, plan: plan, outPath: out, quality: 95),
         lens: _lens,
+        overlay: overlay,
       ),
       keep == null || keep == raw
           ? Future<ExportResult?>.value()
@@ -360,6 +433,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
                 quality: 95,
               ),
               lens: _lens,
+              overlay: overlay,
             ),
     ).wait;
     if (silent) unawaited(File(raw).delete().then((_) {}, onError: (Object _) {}));

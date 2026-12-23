@@ -3,7 +3,9 @@ import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/features/camera/face_fx/face_fx_paint.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,9 +110,9 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
         }),
       );
     }
-    // 반짝이가 있을 때만 박자를 돌린다 (동작 줄이기면 멈춘 채로).
+    // 반짝이·얼굴 효과가 있을 때만 박자를 돌린다 (동작 줄이기면 멈춘 채로).
     final moving =
-        look.effects.sparkle > 0 &&
+        (look.effects.sparkle > 0 || look.faceParts.isNotEmpty) &&
         !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     if (moving && !_twinkle.isAnimating) {
       _twinkle.repeat();
@@ -251,11 +253,46 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                   ),
                 ),
               ),
+            // 얼굴 효과 (귀·안경·글리터…, ADR 0034) — 필터·반짝이 위, 찍은 사진과 같은 그리기 함수.
+            if (look.faceParts.isNotEmpty)
+              IgnorePointer(
+                child: cover(
+                  ValueListenableBuilder(
+                    valueListenable: look.faces,
+                    builder: (context, faces, _) => AnimatedBuilder(
+                      animation: _twinkle,
+                      builder: (context, _) => CustomPaint(
+                        key: const ValueKey('camera.live.faceFx'),
+                        painter: _FaceFxPainter(
+                          faces,
+                          look.faceParts,
+                          _twinkle.isAnimating ? _twinkle.value : 0,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         );
       },
     );
   }
+}
+
+class _FaceFxPainter extends CustomPainter {
+  const new(this.faces, this.parts, this.t);
+
+  final List<FaceGeometry> faces;
+  final List<FacePart> parts;
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintFaceEffect(canvas, size, faces, parts, t: t);
+
+  @override
+  bool shouldRepaint(_FaceFxPainter old) =>
+      !identical(old.faces, faces) || !identical(old.parts, parts) || old.t != t;
 }
 
 class _EffectsPainter extends CustomPainter {

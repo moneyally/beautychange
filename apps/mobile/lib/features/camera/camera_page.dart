@@ -257,11 +257,16 @@ class _CameraPageState extends ConsumerState<CameraPage>
     );
     if (!mounted) return;
     switch (outcome) {
-      case SaveNeedsPro(:final canSaveWithout):
+      case SaveNeedsPro(:final canSaveWithout, :final lockedTools):
+        final face = lockedTools.contains(proFaceEffectLock);
         final choice = await showBcSheet(
           context,
-          title: l.captureProTitle,
-          body: canSaveWithout ? l.captureProBody : l.captureProBodyBaked,
+          title: face ? l.captureProFaceTitle : l.captureProTitle,
+          body: face
+              ? l.captureProFaceBody
+              : canSaveWithout
+              ? l.captureProBody
+              : l.captureProBodyBaked,
           primary: canSaveWithout ? l.captureWithoutProButton : l.exportSeeProButton,
           secondary: canSaveWithout ? l.exportSeeProButton : null,
         );
@@ -602,7 +607,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
                             grid: settings.cameraGrid,
                             onClose: () => context.popOrHome(),
                             beautyOpen: _beautyOpen,
-                            drawsFace: live == null,
+                            drawsBeauty: live == null,
+                            drawsFaceEffects: live == null || live.canDrawFaces,
                             onBeauty: () => setState(() => _beautyOpen = !_beautyOpen),
                             onFaceEffects: _openFaceEffects,
                             onTimer: () => setState(() {
@@ -829,13 +835,18 @@ class _SideTools extends StatelessWidget {
     required this.onRotate,
     required this.onRatio,
     required this.onGrid,
-    this.drawsFace = true,
+    this.drawsBeauty = true,
+    this.drawsFaceEffects = true,
   });
 
   final CameraViewState state;
 
   /// 엔진이 얼굴 보정·얼굴 효과를 그리는가. 실시간 카메라 엔진(ADR 0023)은 못 그려서 그 버튼을 숨긴다.
-  final bool drawsFace;
+  /// 얼굴형·피부 보정 버튼 (실시간 엔진은 못 그려 숨긴다).
+  final bool drawsBeauty;
+
+  /// 얼굴 효과 버튼 (실시간 엔진도 얼굴을 찾을 수 있으면 그린다, ADR 0034).
+  final bool drawsFaceEffects;
   final int spins;
   final VoidCallback onRotate;
   final int timerSeconds;
@@ -880,7 +891,7 @@ class _SideTools extends StatelessWidget {
           ),
           if (ready) ...[
             const SizedBox(height: BcSpace.md),
-            if (drawsFace) ...[
+            if (drawsBeauty) ...[
               IconButton(
                 tooltip: l.cameraBeautyAdjust,
                 style: style,
@@ -890,6 +901,8 @@ class _SideTools extends StatelessWidget {
                 selectedIcon: const Icon(Icons.face_retouching_natural),
               ),
               gap(),
+            ],
+            if (drawsFaceEffects) ...[
               IconButton(
                 tooltip: l.faceEffectTray,
                 style: style,

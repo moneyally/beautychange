@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
@@ -15,6 +16,7 @@ import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/live_thumbs.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
@@ -26,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
+import 'support/face_fixture.dart';
 import 'support/test_app.dart';
 
 /// NV21 프레임 (센서 [w]×[h]). [y] 가 밝기, 색은 회색 (U = V = 128).
@@ -122,15 +125,25 @@ class FakeCameraSource implements CameraSource {
 
 /// 저장기가 받은 요청과 그때 원본 파일을 기억한다 (실제 그리기는 건너뛴다).
 class RecordingExporter extends DartExporter {
+  new({super.faces});
+
   /// 받은 순서대로. 찍기는 필터 입힌 사진을 먼저, 입히기 전 사진(있으면)을 다음에 맡긴다.
   final List<ExportRequest> requests = [];
   ExportRequest? get request => requests.firstOrNull;
   CameraLens? lens;
   img.Image? source;
 
+  /// 요청마다 받은 얼굴 효과 그리기 (없으면 null).
+  final List<void Function(Canvas canvas, Size size)?> overlays = [];
+
   @override
-  Future<ExportResult> export(ExportRequest request, {CameraLens lens = CameraLens.rear}) async {
+  Future<ExportResult> export(
+    ExportRequest request, {
+    CameraLens lens = CameraLens.rear,
+    void Function(Canvas canvas, Size size)? overlay,
+  }) async {
     requests.add(request);
+    overlays.add(overlay);
     this.lens = lens;
     final file = File(request.sourcePath);
     if (request.sourcePath.endsWith('.bmp')) source = img.decodeBmp(await file.readAsBytes());
@@ -893,4 +906,179 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   });
+  group('얼굴 효과 (실시간 엔진, ADR 0034)', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('bc_fx_test'));
+    tearDown(() => dir.deleteSync(recursive: true));
+    FaceEffectDef fx(String id) => builtInFaceEffects.firstWhere((e) => e.id == id);
+
+    test('얼굴을 못 찾는 엔진은 얼굴 효과를 받지 않는다 (버튼도 숨김)', () async {
+      final e = LiveCameraEngine(source: FakeCameraSource(), exporter: RecordingExporter());
+      await e.open(const CameraConfig(lens: CameraLens.front));
+      await e.setFaceEffect(fx('cat'));
+      expect(e.liveLook.faceParts, isEmpty);
+      expect(e.liveLook.canDrawFaces, isFalse);
+      await e.close();
+    });
+
+    test('효과를 켜면 얼굴을 쉬지 않고 찾고, 찾은 얼굴을 미리보기에 넘긴다 · 끄면 비운다', () async {
+      final source = FakeCameraSource();
+      final finder = FakeFaces([testFace()]);
+      final e = LiveCameraEngine(
+        source: source,
+        exporter: RecordingExporter(),
+        faces: finder,
+        facesEvery: const Duration(hours: 1),
+      );
+      await e.open(const CameraConfig(lens: CameraLens.front));
+      expect(e.liveLook.canDrawFaces, isTrue);
+      final frame = nv21(30, 40, (x, y) => 120);
+      Future<void> feed() async {
+        source.onFrame!(frame);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      await feed();
+      await feed();
+      expect(finder.calls, 1, reason: '효과 없으면 정한 간격(1시간)마다');
+      await e.setFaceEffect(fx('cat'));
+      expect(e.liveLook.faceParts, isNotEmpty);
+      await feed();
+      await feed();
+      expect(finder.calls, 3, reason: '효과를 켜면 프레임마다 (하나 끝나면 다음)');
+      expect(e.liveLook.faces.value, hasLength(1));
+      await e.setFaceEffect(null);
+      expect(e.liveLook.faceParts, isEmpty);
+      expect(e.liveLook.faces.value, isEmpty);
+      await e.close();
+    });
+
+    test('찍으면 필터 입힌 사진·입히기 전 사진 둘 다 얼굴 효과를 그리고, 거울을 풀면 효과 자리도 같이 뒤집힌다', () async {
+      Future<(int, int)> shoot({required bool mirrorFront}) async {
+        final source = FakeCameraSource(width: 40);
+        final exporter = RecordingExporter();
+        // 화면(거울) 기준 왼쪽에 얼굴.
+        final e = LiveCameraEngine(
+          source: source,
+          exporter: exporter,
+          faces: FakeFaces([testFace(cx: 0.3)]),
+          analyzeEvery: Duration.zero,
+          captureDir: () async => dir,
+        );
+        await e.open(
+          CameraConfig(lens: CameraLens.front, mirrorFront: mirrorFront, aspectRatio: 1),
+        );
+        await e.setFilter(_layer(builtInFilters.first, lens: CameraLens.front));
+        await e.setFaceEffect(fx('glasses_clear'));
+        source.onFrame!(nv21(40, 40, (x, y) => 120, mirror: true));
+        await Future<void>.delayed(Duration.zero);
+        await e.capture();
+        expect(exporter.overlays, hasLength(2));
+        expect(exporter.overlays.every((o) => o != null), isTrue, reason: '두 사진 모두 효과');
+        // 효과를 200×200 에 그려 왼쪽·오른쪽 절반에 그려진 양을 잰다.
+        final rec = ui.PictureRecorder();
+        exporter.overlays.first!(ui.Canvas(rec), const Size(200, 200));
+        final im = await rec.endRecording().toImage(200, 200);
+        final px = (await im.toByteData())!.buffer.asUint8List();
+        var left = 0;
+        var right = 0;
+        for (var y = 0; y < 200; y++) {
+          for (var x = 0; x < 200; x++) {
+            if (px[(y * 200 + x) * 4 + 3] > 30) x < 100 ? left++ : right++;
+          }
+        }
+        await e.close();
+        return (left, right);
+      }
+
+      final (sl, sr) = await shoot(mirrorFront: true);
+      expect(sl, greaterThan(sr * 2), reason: '보이는 그대로면 안경도 화면처럼 왼쪽');
+      final (pl, pr) = await shoot(mirrorFront: false);
+      expect(pr, greaterThan(pl * 2), reason: '거울을 풀면 얼굴과 함께 오른쪽');
+    });
+
+    test('고화질 촬영: 그 사진에서 얼굴을 다시 찾아 그리고, 입히기 전 사진도 효과를 그려 새로 쓴다', () async {
+      final source = FakeCameraSource()..picturePath = '${dir.path}/photo.jpg';
+      final exporter = RecordingExporter(faces: _FixedFaces([testFace()]));
+      final e = LiveCameraEngine(
+        source: source,
+        exporter: exporter,
+        faces: FakeFaces([testFace()]),
+        captureDir: () async => dir,
+      );
+      await e.open(const CameraConfig(lens: CameraLens.rear, silent: false));
+      await e.setFilter(_layer(builtInFilters.first));
+      await e.setFaceEffect(fx('cat'));
+      final r = await e.capture();
+      expect(exporter.overlays, hasLength(2));
+      expect(exporter.overlays.every((o) => o != null), isTrue);
+      expect(r.rawPath, isNot(source.picturePath), reason: '효과 없는 기기 사진을 원본으로 두지 않는다');
+      await e.close();
+    });
+
+    test('효과 없이 찍으면 그리기를 넘기지 않는다', () async {
+      final source = FakeCameraSource(width: 4, height: 8);
+      final exporter = RecordingExporter();
+      final e = LiveCameraEngine(
+        source: source,
+        exporter: exporter,
+        faces: FakeFaces([testFace()]),
+        captureDir: () async => dir,
+      );
+      await e.open(const CameraConfig(lens: CameraLens.rear, aspectRatio: 1));
+      source.onFrame!(nv21(4, 8, (x, y) => 50));
+      await e.capture();
+      expect(exporter.overlays.single, isNull);
+      await e.close();
+    });
+
+    testWidgets('실시간 카메라 화면: 얼굴 효과 버튼이 보이고(보정 버튼은 숨김), 고르면 효과 칸이 그려진다', (tester) async {
+      final source = FakeCameraSource();
+      final engine = LiveCameraEngine(
+        source: source,
+        exporter: RecordingExporter(),
+        faces: FakeFaces([testFace()]),
+      );
+      final app = TestApp(
+        cameraEngine: FallbackCameraEngine(
+          FakeCameraEngine(failWith: EngineErrorCode.unsupported),
+          engine,
+        ),
+      );
+      await app.pump(tester, location: Routes.camera);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+      expect(find.byTooltip(l.cameraBeautyAdjust), findsNothing);
+      expect(find.byTooltip(l.faceEffectTray), findsOneWidget);
+      await tester.tap(find.byTooltip(l.faceEffectTray));
+      await tester.pumpAndSettle();
+      final cat = fx('cat');
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^${RegExp.escape(faceEffectLabel(l, cat.id))}')),
+      );
+      // 반짝임 박자가 계속 돌아서 pumpAndSettle 은 끝나지 않는다 — 판이 닫힐 만큼만.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(engine.liveLook.faceEffect?.id, 'cat');
+      source.onFrame!(nv21(30, 40, (x, y) => 120));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('camera.live.faceFx')), findsOneWidget);
+      expect(engine.liveLook.faces.value, isNotEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+}
+
+class _FixedFaces extends FaceStore {
+  new(this.faces) : super(const NoFaceLocator());
+
+  final List<FaceGeometry> faces;
+
+  @override
+  Future<List<FaceGeometry>> facesFor(String path) async => faces;
 }

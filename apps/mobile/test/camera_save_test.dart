@@ -202,4 +202,63 @@ void main() {
     await shoot(tester, filter: freeFilter);
     expect(tester.takeException(), isNull);
   });
+  group('PRO 얼굴 효과 (사진에 그려져 뺄 수 없다)', () {
+    Future<TestApp> shootWith(
+      WidgetTester tester,
+      FaceEffectDef fx, {
+      bool face = true,
+      bool pro = false,
+    }) async {
+      final app = TestApp();
+      await app.pump(tester, location: Routes.camera);
+      await settle(tester);
+      if (pro) {
+        app.container.read(entitlementsProvider.notifier).entitlements = const Entitlements(
+          isPro: true,
+        );
+      }
+      await app.container.read(cameraControllerProvider.notifier).setFaceEffect(fx);
+      if (face) {
+        app.camera.emit(
+          const FacesDetected([
+            FaceBox(trackId: 1, left: 0.2, top: 0.2, right: 0.8, bottom: 0.8, wearsGlasses: false),
+          ]),
+        );
+      }
+      await settle(tester);
+      await tester.tap(find.bySemanticsLabel(en.cameraShutter));
+      await settle(tester);
+      return app;
+    }
+
+    final proFx = builtInFaceEffects.firstWhere((e) => e.tier == ToolTier.pro && !e.isGlasses);
+    final freeFx = builtInFaceEffects.firstWhere((e) => e.tier == ToolTier.free && !e.isGlasses);
+
+    testWidgets('무료 사용자가 PRO 얼굴 효과로 찍으면 빼고 저장할 수 없고 PRO 로만 — 저장 안 함', (tester) async {
+      final app = await shootWith(tester, proFx);
+      await tapSave(tester);
+      expect(find.text(en.captureProFaceTitle), findsOneWidget);
+      expect(find.text(en.captureProFaceBody), findsOneWidget);
+      expect(find.text(en.captureWithoutProButton), findsNothing, reason: '효과는 뺄 수 없다');
+      expect(app.media.saved, isEmpty);
+    });
+
+    testWidgets('무료 얼굴 효과·PRO 사용자·얼굴이 안 보였을 때는 바로 저장된다', (tester) async {
+      for (final (fx, face, pro) in [
+        (freeFx, true, false),
+        (proFx, true, true),
+        (proFx, false, false),
+      ]) {
+        final app = await shootWith(tester, fx, face: face, pro: pro);
+        await tapSave(tester);
+        expect(
+          find.text(en.captureProFaceTitle),
+          findsNothing,
+          reason: '${fx.id} face=$face pro=$pro',
+        );
+        expect(app.media.saved, hasLength(1));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
 }

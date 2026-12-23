@@ -600,7 +600,11 @@ class _RecordingExporter extends DartExporter {
   int calls = 0;
 
   @override
-  Future<ExportResult> export(ExportRequest request, {CameraLens lens = CameraLens.rear}) async {
+  Future<ExportResult> export(
+    ExportRequest request, {
+    CameraLens lens = CameraLens.rear,
+    void Function(Canvas canvas, Size size)? overlay,
+  }) async {
     calls++;
     return ExportResult(path: request.outPath, width: 1, height: 1, renderHash: request.plan.hash);
   }

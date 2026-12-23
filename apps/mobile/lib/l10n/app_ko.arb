@@ -1275,6 +1275,18 @@
   "@filterFilmNeutral": {
     "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
   },
+  "filterFilmInstant": "즉석 사진",
+  "@filterFilmInstant": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmInstantSoft": "즉석 파스텔",
+  "@filterFilmInstantSoft": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmPastel": "파스텔 필름",
+  "@filterFilmPastel": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
   "filterDigicamThrowback": "그 시절",
   "@filterDigicamThrowback": {
     "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"

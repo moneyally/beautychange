@@ -26,7 +26,7 @@ const builtInFilterCategories = <FilterCategory>[
   FilterCategory(id: 'season', label: 'filterCatSeason'),
 ];
 
-/// ssot/filters.yaml 의 모든 필터 (117개).
+/// ssot/filters.yaml 의 모든 필터 (120개).
 const builtInFilters = <FilterDef>[
   FilterDef(
     id: 'portrait_neutral',
@@ -478,6 +478,39 @@ const builtInFilters = <FilterDef>[
     skinProtect: 90,
     effects: {'grain': 10},
     sha256: 'dbdd2bc6824e247d2ce390d5977783db51e519bfaa5988f3e7277c79ff3be47a',
+  ),
+  FilterDef(
+    id: 'film_instant',
+    version: '1.0',
+    category: 'film',
+    label: 'filterFilmInstant',
+    tier: ToolTier.pro,
+    rearIntensity: 80,
+    skinProtect: 100,
+    effects: {'grain': 8, 'vignette': 6},
+    sha256: 'c5ddb7d2e4b153c22f3c83d569d429b06a5ab80577893c60d9377cb32e75ef56',
+  ),
+  FilterDef(
+    id: 'film_instant_soft',
+    version: '1.0',
+    category: 'film',
+    label: 'filterFilmInstantSoft',
+    tier: ToolTier.pro,
+    rearIntensity: 75,
+    skinProtect: 100,
+    effects: {'grain': 6, 'bloom': 18},
+    sha256: '8d6f232d2f1ccddaa5e07f159eccececdfcc4090d8338fff3e6f12dced71064a',
+  ),
+  FilterDef(
+    id: 'film_pastel',
+    version: '1.0',
+    category: 'film',
+    label: 'filterFilmPastel',
+    tier: ToolTier.pro,
+    rearIntensity: 75,
+    skinProtect: 100,
+    effects: {'grain': 10},
+    sha256: '3b14ff8b60d6742c71d7e5ea85fb2fee7badcdfcf5899970f62a0f6c0dcc08dd',
   ),
   FilterDef(
     id: 'digicam_ccd',

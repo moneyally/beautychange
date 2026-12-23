@@ -19,6 +19,7 @@ import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
+import 'package:beautychange/features/camera/live_thumbs.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
     show SaveAlreadySaved, SaveDone, SaveFailed, SaveNeedsPro;
 import 'package:beautychange/features/editor/param_deck.dart';
@@ -70,6 +71,17 @@ class _CameraPageState extends ConsumerState<CameraPage>
 
   static const List<double> _ratios = [3 / 4, 9 / 16, 1.0];
 
+  /// 필터 띠 동그라미용 (실시간 카메라일 때만). 엔진이 바뀌면 새로 만든다.
+  LiveThumbs? _liveThumbs;
+
+  LiveThumbs? _liveThumbsFor(LiveLook? look) {
+    if (look == null) return null;
+    final now = _liveThumbs;
+    if (now != null && identical(now.source, look.thumb)) return now;
+    now?.dispose();
+    return _liveThumbs = LiveThumbs(look.thumb, ref.read(lutCacheProvider));
+  }
+
   /// 두 손가락 확대 중이면 그 손가락 짝이 닿았을 때의 배율. 손가락을 다 뗄 때까지 확대 제스처로 보고
   /// 한 손가락 필터 넘기기를 하지 않는다 (한 손가락만 먼저 떼도 배율이 튀지 않게).
   double? _zoomFrom;
@@ -109,6 +121,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
     _toastTimer?.cancel();
     _countdownTimer?.cancel();
     _focusTimer?.cancel();
+    _liveThumbs?.dispose();
     super.dispose();
   }
 
@@ -625,6 +638,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                           right: 0,
                           bottom: BcSpace.md,
                           child: FilterCarousel(
+                            liveThumbs: _liveThumbsFor(live),
                             state: s,
                             countingDown: _countdown != null,
                             onShutter: s.status == CameraStatus.ready ? _onShutter : null,
@@ -1221,13 +1235,22 @@ class _IntensityRow extends ConsumerWidget {
                 Expanded(
                   child: GestureDetector(
                     onDoubleTap: () => unawaited(camera.resetIntensity()),
-                    child: Slider(
-                      value: state.intensity.toDouble(),
-                      max: 100,
-                      label: '${state.intensity}',
-                      semanticFormatterCallback: (v) => '${l.cameraFilterIntensity} ${v.round()}',
-                      onChanged: (v) => unawaited(camera.setIntensity(v.round())),
-                      onChangeEnd: (_) => camera.commitIntensity(),
+                    // 카메라는 까만 바탕 흰 글자 — 막대도 흰색 (사진 색을 해치지 않게, CLAUDE.md 5장).
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: BcTheme.of(context).onCamera,
+                        inactiveTrackColor: BcTheme.of(context).onCamera.withValues(alpha: 0.3),
+                        thumbColor: BcTheme.of(context).onCamera,
+                        overlayColor: BcTheme.of(context).onCamera.withValues(alpha: 0.12),
+                      ),
+                      child: Slider(
+                        value: state.intensity.toDouble(),
+                        max: 100,
+                        label: '${state.intensity}',
+                        semanticFormatterCallback: (v) => '${l.cameraFilterIntensity} ${v.round()}',
+                        onChanged: (v) => unawaited(camera.setIntensity(v.round())),
+                        onChangeEnd: (_) => camera.commitIntensity(),
+                      ),
                     ),
                   ),
                 ),
@@ -1423,6 +1446,7 @@ class FilterCarousel extends StatefulWidget {
     required this.onShutter,
     required this.onPreview,
     required this.onSelect,
+    this.liveThumbs,
   });
 
   final CameraViewState state;
@@ -1430,6 +1454,9 @@ class FilterCarousel extends StatefulWidget {
   final VoidCallback? onShutter;
   final ValueChanged<int> onPreview;
   final ValueChanged<int> onSelect;
+
+  /// 동그라미에 지금 비친 모습을 입힐 때 (실시간 카메라). null 이면 견본 사진.
+  final LiveThumbs? liveThumbs;
 
   /// 동그라미 한 칸 너비.
   static const double item = 64;
@@ -1521,6 +1548,11 @@ class _FilterCarouselState extends State<FilterCarousel> {
                       itemBuilder: (_, i) => Center(
                         child: _FilterDot(
                           filter: s.order.slots[i].filter,
+                          amount: switch (s.order.slots[i].filter) {
+                            final f? => s.intensities.intensityOf(f, s.lens) / 100,
+                            null => 0,
+                          },
+                          live: widget.liveThumbs,
                           label: filterLabel(l, s.order.slots[i].filter?.id),
                           selected: i == s.index,
                           // 가운데 동그라미 = 셔터 자리. 누르면 찍는다.
@@ -1581,17 +1613,25 @@ class _FilterCarouselState extends State<FilterCarousel> {
   }
 }
 
-/// 필터 띠 동그라미 하나: 견본 사진(가상 인물)에 그 필터를 입힌 그림 (템플릿 카드와 같은 FilterThumbs).
-/// 그림이 아직이면 이름 글자.
+/// 필터 띠 동그라미 하나: 지금 카메라에 비친 모습에 그 필터를 입힌 그림 (LiveThumbs, 기기 기본 카메라 필터 고르기처럼).
+/// 실시간 프레임이 없으면 견본 사진(템플릿 필터 카드와 같은 그림). 원본은 그림 없이 하얀 동그라미, 그림이 아직이면 이름 글자.
 class _FilterDot extends ConsumerStatefulWidget {
   const new({
     required this.filter,
+    required this.amount,
+    required this.live,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
   final FilterDef? filter;
+
+  /// 그 필터를 입힐 세기 0~1 (이 렌즈의 기억한 세기 — 찍었을 때와 같은 색).
+  final double amount;
+
+  /// 실시간 카메라면 지금 비친 모습에 입힌 그림. null 이면 견본 사진(템플릿 필터 카드와 같은 그림).
+  final LiveThumbs? live;
   final String label;
   final bool selected;
   final VoidCallback? onTap;
@@ -1621,16 +1661,18 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
   }
 
   void _load() {
-    final thumbs = ref.read(filterThumbsProvider);
     final f = widget.filter;
-    final hit = f == null ? null : thumbs.cached(f.id);
+    // 원본은 그림 없이 하얀 동그라미 (기본 셔터 모양).
+    if (f == null) return;
+    final thumbs = ref.read(filterThumbsProvider);
+    final hit = thumbs.cached(f.id);
     if (hit != null) {
       _image = hit;
       return;
     }
-    final id = f?.id;
+    final id = f.id;
     unawaited(
-      (f == null ? thumbs.sample() : thumbs.of(f)).then((img) {
+      thumbs.of(f).then((img) {
         if (mounted && widget.filter?.id == id && img != null) setState(() => _image = img);
       }, onError: (Object _) {}),
     );
@@ -1638,9 +1680,21 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
 
   @override
   Widget build(BuildContext context) {
+    final live = widget.live;
+    final f = widget.filter;
+    if (live == null || f == null) return _dot(context, _image);
+    // 지금 비친 모습에 입힌 그림 (굽기 전엔 견본 그림 → 이름 글자).
+    return ListenableBuilder(
+      listenable: live,
+      builder: (context, _) => _dot(context, live.imageFor(f, widget.amount) ?? _image),
+    );
+  }
+
+  Widget _dot(BuildContext context, ui.Image? image) {
     final p = BcTheme.of(context);
-    final image = _image;
     final selected = widget.selected;
+    // 원본 = 하얀 동그라미. 가운데(셔터 고리 안)에 오면 흔한 카메라 앱의 기본 셔터 모양이 된다.
+    final original = widget.filter == null;
     return Semantics(
       button: widget.onTap != null,
       selected: selected,
@@ -1654,12 +1708,14 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
           height: selected ? _FilterDot.size + 4 : _FilterDot.size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: p.camera.withValues(alpha: 0.45),
+            color: original ? p.onCamera : p.camera.withValues(alpha: 0.45),
             border: Border.all(color: p.onCamera.withValues(alpha: selected ? 0 : 0.6)),
           ),
           clipBehavior: Clip.antiAlias,
           alignment: Alignment.center,
-          child: image != null
+          child: original
+              ? null
+              : image != null
               ? RawImage(
                   image: image,
                   fit: BoxFit.cover,

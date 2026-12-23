@@ -1,4 +1,6 @@
 // 인스타 카메라 배치: 왼쪽 세로 도구 줄, 셔터 둘레 필터 띠, 두 손가락 확대, 탭 초점, 구도 선.
+import 'dart:ui' as ui;
+
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
@@ -100,19 +102,30 @@ void main() {
   });
 
   group('띠 동그라미 그림', () {
-    testWidgets('동그라미는 견본 사진에 그 필터를 입힌 그림을 보여 준다', (tester) async {
+    testWidgets('실시간 미리보기가 없으면 동그라미는 템플릿 필터 카드와 같은 그림이고, 원본은 하얀 동그라미다', (tester) async {
       // 굽기는 진짜 시간에 끝난다 → 카메라를 열기 전에 미리 구워 둔다 (열면 구운 것을 바로 쓴다).
       final thumbs = FilterThumbs(luts: LutCache());
       final app = TestApp(extraOverrides: [filterThumbsProvider.overrideWithValue(thumbs)]);
+      final order = FilterOrder.build(filters: builtInFilters, categories: builtInFilterCategories);
+      final cards = <ui.Image>[];
       await tester.runAsync(() async {
-        await thumbs.sample();
-        for (final f in builtInFilters.take(4)) {
-          await thumbs.of(f);
+        for (var i = 1; i <= 3; i++) {
+          cards.add((await thumbs.of(order.slots[i].filter!))!);
         }
       });
       await app.pump(tester, location: Routes.camera);
       await settle(tester);
-      expect(find.byType(RawImage), findsWidgets);
+      final shown = tester.widgetList<RawImage>(find.byType(RawImage)).map((r) => r.image).toSet();
+      for (final c in cards) {
+        expect(shown, contains(c), reason: '1~3번 칸 = 그 필터의 카드 그림');
+      }
+      // 원본(0번 칸)은 그림 없이 하얀 동그라미.
+      final original = find.bySemanticsLabel(RegExp('^${RegExp.escape(en.filterOriginal)}\$'));
+      final box = tester.widget<AnimatedContainer>(
+        find.descendant(of: original.first, matching: find.byType(AnimatedContainer)).first,
+      );
+      expect((box.decoration! as BoxDecoration).color, Colors.white);
+      expect(find.descendant(of: original.first, matching: find.byType(RawImage)), findsNothing);
     });
 
     testWidgets('그림이 아직이면 이름 글자로 보인다', (tester) async {

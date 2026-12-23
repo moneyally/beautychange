@@ -16,6 +16,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 
+/// 바로 세운 가운데 정사각형 RGBA (`side`×`side`), 몇 번째인지, 어느 렌즈인지 (셀카면 전면용 색표).
+typedef LiveThumbFrame = ({Uint8List rgba, int side, int gen, CameraLens lens});
+
 /// 실시간 카메라 엔진이 화면에 넘기는 것. 네이티브 엔진이면 [liveLook] 이 null (텍스처를 그대로 쓴다).
 abstract interface class LiveCameraView {
   LiveLook? get liveLook;
@@ -32,6 +35,9 @@ class LiveLook extends ChangeNotifier {
 
   /// 반짝이 자리 (바로 세운 프레임 0~1). 프레임을 볼 때마다 바뀐다 — 필터와 따로 알려 효과 칸만 다시 그린다.
   final ValueNotifier<List<SparklePoint>> sparkles = ValueNotifier(const []);
+
+  /// 필터 띠 동그라미용 작은 정사각형 프레임 (엔진 `thumbEvery` 마다, 렌즈를 바꾸면 바로).
+  final ValueNotifier<LiveThumbFrame?> thumb = ValueNotifier(null);
 
   CameraSource? get source => _source;
   CameraSourceInfo? get info => _info;
@@ -57,6 +63,7 @@ class LiveLook extends ChangeNotifier {
   @override
   void dispose() {
     sparkles.dispose();
+    thumb.dispose();
     super.dispose();
   }
 }
@@ -129,6 +136,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     this.faces,
     this.analyzeEvery = const Duration(milliseconds: 150),
     this.facesEvery = const Duration(milliseconds: 400),
+    this.thumbEvery = const Duration(seconds: 2),
     Future<Directory> Function()? captureDir,
     DateTime Function()? clock,
   }) : _captureDir = captureDir ?? _defaultDir,
@@ -141,6 +149,12 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   final FrameFaceFinder? faces;
   final Duration analyzeEvery;
   final Duration facesEvery;
+
+  /// 필터 띠 동그라미에 쓸 작은 프레임을 이만큼마다 (띠는 그때마다 보이는 칸만 다시 굽는다).
+  final Duration thumbEvery;
+
+  /// 동그라미 프레임 한 변 (동그라미 52dp 를 2배 남짓으로).
+  static const thumbSide = 120;
   final Future<Directory> Function() _captureDir;
   final DateTime Function() _clock;
 
@@ -155,6 +169,8 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   CameraFrame? _last;
   DateTime? _lastLook;
   DateTime? _lastFaces;
+  DateTime? _lastThumb;
+  int _thumbGen = 0;
   bool _findingFaces = false;
   List<FaceGeometry> _faceGeo = const [];
   bool _open = false;
@@ -209,6 +225,8 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
 
   @override
   Future<CameraSession> switchLens(CameraLens lens) async {
+    // 렌즈를 바꾸면 다음 프레임으로 동그라미도 바로 바꾼다 (뒤 → 셀카).
+    _lastThumb = null;
     await _stop();
     return await _start(lens);
   }
@@ -238,6 +256,15 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   void _onFrame(CameraFrame frame) {
     _last = frame;
     final now = _clock();
+    if (_lastThumb == null || now.difference(_lastThumb!) >= thumbEvery) {
+      _lastThumb = now;
+      _look.thumb.value = (
+        rgba: uprightSquareRgba(frame, side: thumbSide),
+        side: thumbSide,
+        gen: ++_thumbGen,
+        lens: _lens,
+      );
+    }
     final effects = _look.effects;
     if (effects.sparkle > 0 && (_lastLook == null || now.difference(_lastLook!) >= analyzeEvery)) {
       _lastLook = now;

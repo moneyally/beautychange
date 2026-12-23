@@ -39,6 +39,7 @@ final _shots = <(String, String, bool)>[
   ('04_my', Routes.my, false),
   ('05_settings', Routes.settings, false),
   ('06_camera', Routes.camera, false),
+  ('06b_camera_filter', Routes.camera, false),
   ('07_paywall', Routes.paywall, false),
   ('08_ai_template', Routes.aiTemplateWith('film_couple'), false),
   ('08b_ai_template_one', Routes.aiTemplateWith('studio_profile'), false),
@@ -101,8 +102,8 @@ void main() {
           ? Size(custom[0]!, custom[1]!)
           : Size(390, tall ? 2000 : 844);
       await tester.binding.setSurfaceSize(size);
-      if (name == '02_templates' || name == '06_camera') {
-        // 필터 카드·카메라 띠 미리보기를 미리 구워 둔다 (카드는 열릴 때 구운 것을 바로 쓴다).
+      if (name == '02_templates' || name.startsWith('06')) {
+        // 필터 카드 미리보기를 미리 구워 둔다 (카드·카메라 띠는 구운 것을 바로 쓴다).
         final thumbs = app.container.read(filterThumbsProvider);
         await tester.runAsync(() async {
           await thumbs.sample();
@@ -133,6 +134,13 @@ void main() {
           const Offset(120, 30),
         );
         for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+      if (name == '06b_camera_filter') {
+        // 필터를 하나 고른 모습 (가운데 고리 안 = 그 필터, 아래 알약 = ☆ 이름 ⓧ).
+        await tester.drag(find.byKey(const ValueKey('camera.filterStrip')), const Offset(-128, 0));
+        for (var i = 0; i < 15; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
       }

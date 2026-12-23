@@ -13,6 +13,7 @@ import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
+import 'package:beautychange/features/camera/live_thumbs.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
@@ -706,6 +707,190 @@ void main() {
       expect(find.byTooltip(l.cameraTimer), findsOneWidget, reason: '나머지 도구는 그대로');
       expect(source.opened, CameraLens.front);
       expect(tester.takeException(), isNull);
+    });
+  });
+  group('필터 띠 동그라미 = 지금 비친 모습', () {
+    test('가운데 정사각형을 화면 방향 그대로 뽑는다 (90° 돌림·거울)', () {
+      // 센서 4×2, 90° → 바로 선 2×4. 가운데 정사각형 = 바로 선 줄 1~2.
+      // 바로 선 (0,1) = 센서 (1, 1) → 이 점만 빨갛게 보이도록 밝게.
+      final f = nv21(4, 2, (x, y) => x == 1 && y == 1 ? 250 : 10, rotation: 90);
+      final rgba = uprightSquareRgba(f, side: 2);
+      expect(rgba.length, 2 * 2 * 4);
+      expect(rgba[0], 250, reason: '정사각형 (0,0) = 바로 선 (0,1)');
+      expect(rgba[4], 10);
+      expect([rgba[3], rgba[7]], [255, 255], reason: '불투명');
+      final m = uprightSquareRgba(f.withMirror(true), side: 2);
+      expect(m[4], 250, reason: '거울이면 같은 줄 반대쪽');
+      expect(m[0], 10);
+    });
+
+    test('세로로 긴 프레임은 위아래를 똑같이 잘라 가운데를 쓴다', () {
+      // 바로 선 2×4 (돌림 없음): 줄 0·3 은 어둡고 줄 1·2 만 밝다 → 가운데 정사각형은 전부 밝다.
+      final f = nv21(2, 4, (x, y) => y == 1 || y == 2 ? 200 : 0);
+      final rgba = uprightSquareRgba(f, side: 4);
+      for (var i = 0; i < rgba.length; i += 4) {
+        expect(rgba[i], 200);
+      }
+    });
+
+    test('엔진은 몇 초마다 작은 프레임을 넘기고, 렌즈를 바꾸면 다음 프레임을 바로 넘긴다', () async {
+      final source = FakeCameraSource();
+      var now = DateTime(2026, 12, 23, 12);
+      final e = LiveCameraEngine(
+        source: source,
+        exporter: RecordingExporter(),
+        analyzeEvery: Duration.zero,
+        facesEvery: Duration.zero,
+        clock: () => now,
+      );
+      await e.open(const CameraConfig(lens: CameraLens.rear));
+      final frame = nv21(30, 40, (x, y) => 128);
+      source.onFrame!(frame);
+      final first = e.liveLook.thumb.value!;
+      expect((first.side, first.gen, first.lens), (LiveCameraEngine.thumbSide, 1, CameraLens.rear));
+      expect(first.rgba.length, first.side * first.side * 4);
+
+      now = now.add(const Duration(seconds: 1));
+      source.onFrame!(frame);
+      expect(e.liveLook.thumb.value!.gen, 1, reason: '2초가 안 됐으면 그대로');
+
+      now = now.add(const Duration(seconds: 1));
+      source.onFrame!(frame);
+      expect(e.liveLook.thumb.value!.gen, 2);
+
+      await e.switchLens(CameraLens.front);
+      now = now.add(const Duration(milliseconds: 100));
+      source.onFrame!(frame);
+      final selfie = e.liveLook.thumb.value!;
+      expect((selfie.gen, selfie.lens), (3, CameraLens.front), reason: '셀카로 바꾸면 기다리지 않고 바로');
+      await e.close();
+    });
+
+    testWidgets('필터마다 다른 그림을 굽고, 새 프레임을 굽는 동안은 앞 그림을 그대로 보여 준다', (tester) async {
+      final src = ValueNotifier<LiveThumbFrame?>(null);
+      final thumbs = LiveThumbs(src, LutCache());
+      addTearDown(thumbs.dispose);
+      Uint8List frame(int r, int g, int b) {
+        final out = Uint8List(8 * 8 * 4);
+        for (var i = 0; i < out.length; i += 4) {
+          out
+            ..[i] = r
+            ..[i + 1] = g
+            ..[i + 2] = b
+            ..[i + 3] = 255;
+        }
+        return out;
+      }
+
+      final bw = _filterWith((f) => f.category == 'bw');
+      final warm = _filterWith((f) => f.id == 'portrait_cream');
+      Future<void> until(bool Function() ok) async {
+        for (var i = 0; i < 200 && !ok(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(ok(), isTrue);
+      }
+
+      await tester.runAsync(() async {
+        expect(thumbs.imageFor(bw, 1), isNull, reason: '프레임 전엔 없음');
+        src.value = (rgba: frame(200, 60, 40), side: 8, gen: 1, lens: CameraLens.rear);
+        await until(() => thumbs.gen == 1);
+        thumbs
+          ..imageFor(bw, 1)
+          ..imageFor(warm, 1);
+        await until(() => thumbs.imageFor(bw, 1) != null && thumbs.imageFor(warm, 1) != null);
+        final a = (await thumbs.imageFor(bw, 1)!.toByteData())!.buffer.asUint8List();
+        final b = (await thumbs.imageFor(warm, 1)!.toByteData())!.buffer.asUint8List();
+        expect(a[0] == a[1] && a[1] == a[2], isTrue, reason: '흑백 필터는 회색');
+        expect(b[0], greaterThan(b[2] + 30), reason: '붉은 프레임에 따뜻한 필터는 그대로 붉다');
+
+        final old = thumbs.imageFor(bw, 1)!;
+        src.value = (rgba: frame(20, 60, 220), side: 8, gen: 2, lens: CameraLens.rear);
+        await until(() => thumbs.gen == 2);
+        expect(thumbs.imageFor(bw, 1), same(old), reason: '굽기 전엔 앞 그림 (깜빡임 없음)');
+        await until(() => !identical(thumbs.imageFor(bw, 1), old));
+        final c = (await thumbs.imageFor(bw, 1)!.toByteData())!.buffer.asUint8List();
+        expect(c[0], isNot(a[0]), reason: '새 프레임(파란)으로 다시 구움');
+
+        // 셀카 프레임이면 전면 전용 색표 (찍었을 때와 같은 색).
+        final skin = frame(205, 150, 125);
+        src.value = (rgba: skin, side: 8, gen: 3, lens: CameraLens.rear);
+        await until(() => thumbs.gen == 3);
+        final rearOld = thumbs.imageFor(warm, 1);
+        await until(() => !identical(thumbs.imageFor(warm, 1), rearOld));
+        final rear = (await thumbs.imageFor(warm, 1)!.toByteData())!.buffer.asUint8List();
+        src.value = (rgba: skin, side: 8, gen: 4, lens: CameraLens.front);
+        await until(() => thumbs.gen == 4);
+        final frontOld = thumbs.imageFor(warm, 1);
+        await until(() => !identical(thumbs.imageFor(warm, 1), frontOld));
+        final front = (await thumbs.imageFor(warm, 1)!.toByteData())!.buffer.asUint8List();
+        final diff =
+            (rear[0] - front[0]).abs() + (rear[1] - front[1]).abs() + (rear[2] - front[2]).abs();
+        expect(
+          diff,
+          greaterThan(0),
+          reason: '전면 색표 ${front.take(3).toList()} / 후면 ${rear.take(3).toList()}',
+        );
+      });
+    });
+
+    testWidgets('앞 프레임을 굽는 사이 새 프레임이 와도 새 프레임 그림이 뜬다 (화면은 알림 받을 때만 다시 묻는다)', (tester) async {
+      final src = ValueNotifier<LiveThumbFrame?>(null);
+      final thumbs = LiveThumbs(src, LutCache());
+      final f = _filterWith((d) => d.id == 'portrait_cream');
+      ui.Image? last;
+      // 화면(ListenableBuilder)처럼 알림이 올 때만 그림을 묻는다.
+      thumbs.addListener(() => last = thumbs.imageFor(f, 1));
+      addTearDown(thumbs.dispose);
+      final bright = Uint8List(4 * 4 * 4)..fillRange(0, 64, 230);
+      final dark = Uint8List(4 * 4 * 4)..fillRange(0, 64, 30);
+      var red = -1;
+      await tester.runAsync(() async {
+        src.value = (rgba: bright, side: 4, gen: 1, lens: CameraLens.rear);
+        for (var i = 0; i < 100 && thumbs.gen != 1; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        // 1번 굽기(색표 읽기)가 끝나기 전에 2번 프레임.
+        src.value = (rgba: dark, side: 4, gen: 2, lens: CameraLens.rear);
+        for (var i = 0; i < 300 && red < 0; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          final img = last;
+          if (img == null) continue;
+          final v = (await img.toByteData())!.buffer.asUint8List()[0];
+          if (v < 128) red = v; // 2번(어두운) 프레임 그림
+        }
+      });
+      expect(thumbs.gen, 2);
+      expect(red, inInclusiveRange(0, 127), reason: '1번 그림에 멈추지 않고 2번 프레임 그림까지 온다');
+    });
+
+    testWidgets('실시간 카메라 화면: 동그라미에 지금 비친 프레임에 필터를 입힌 그림이 뜨고 원본은 하얗다', (tester) async {
+      final source = FakeCameraSource();
+      final engine = LiveCameraEngine(source: source, exporter: RecordingExporter());
+      final app = TestApp(
+        cameraEngine: FallbackCameraEngine(
+          FakeCameraEngine(failWith: EngineErrorCode.unsupported),
+          engine,
+        ),
+      );
+      await app.pump(tester, location: Routes.camera);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byType(RawImage), findsNothing, reason: '프레임 전 = 이름 글자');
+      source.onFrame!(nv21(30, 40, (x, y) => 140));
+      for (var i = 0; i < 60 && find.byType(RawImage).evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      final shown = tester.widgetList<RawImage>(find.byType(RawImage)).toList();
+      expect(shown, isNotEmpty);
+      expect(shown.first.image!.width, LiveCameraEngine.thumbSide, reason: '견본 사진이 아니라 지금 프레임');
+      final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+      final original = find.bySemanticsLabel(RegExp('^${RegExp.escape(l.filterOriginal)}\$'));
+      expect(find.descendant(of: original.first, matching: find.byType(RawImage)), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 }

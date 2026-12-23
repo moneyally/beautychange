@@ -132,6 +132,31 @@ class CameraFrame {
   return (out, w, h);
 }
 
+/// 바로 세운 가운데 정사각형을 [side]×[side] RGBA 로 (필터 띠 동그라미용 — 화면과 같은 방향·거울). 가장 가까운 점이라 가볍다.
+Uint8List uprightSquareRgba(CameraFrame f, {required int side}) {
+  final uw = f.uprightWidth;
+  final uh = f.uprightHeight;
+  final s = uw < uh ? uw : uh;
+  final x0 = (uw - s) / 2;
+  final y0 = (uh - s) / 2;
+  final k = s / side;
+  final out = Uint8List(side * side * 4);
+  for (var y = 0; y < side; y++) {
+    final uy = (y0 + (y + 0.5) * k).floor().clamp(0, uh - 1);
+    for (var x = 0; x < side; x++) {
+      final ux = (x0 + (x + 0.5) * k).floor().clamp(0, uw - 1);
+      final (sx, sy) = f.sensorAt(ux, uy);
+      final (r, g, b) = f.rgbAt(sx, sy);
+      final i = (y * side + x) * 4;
+      out[i] = r;
+      out[i + 1] = g;
+      out[i + 2] = b;
+      out[i + 3] = 255;
+    }
+  }
+  return out;
+}
+
 /// [aspect](가로÷세로)에 맞춰 가운데를 자른 바로 세운 칸 (화면 미리보기의 '꽉 채우기'와 같은 자리).
 ({int x, int y, int w, int h}) centerCrop(int w, int h, double? aspect) {
   if (aspect == null || aspect <= 0) return (x: 0, y: 0, w: w, h: h);

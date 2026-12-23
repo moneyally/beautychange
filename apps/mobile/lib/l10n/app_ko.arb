@@ -2691,6 +2691,22 @@
   "@paramValueGold": {
     "description": "선택형 값 이름 (tools.yaml enum gold)"
   },
+  "paramValueNone": "없음",
+  "@paramValueNone": {
+    "description": "선택형 값 이름 (tools.yaml enum none)"
+  },
+  "paramValueWarm": "주황",
+  "@paramValueWarm": {
+    "description": "선택형 값 이름 (tools.yaml enum warm)"
+  },
+  "paramValueRose": "분홍",
+  "@paramValueRose": {
+    "description": "선택형 값 이름 (tools.yaml enum rose)"
+  },
+  "paramValueDawn": "새벽",
+  "@paramValueDawn": {
+    "description": "선택형 값 이름 (tools.yaml enum dawn)"
+  },
   "paramValueHighlights": "밝은 곳",
   "@paramValueHighlights": {
     "description": "선택형 값 이름 (tools.yaml enum highlights)"

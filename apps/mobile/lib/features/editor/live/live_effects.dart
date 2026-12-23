@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:flutter/painting.dart';
 
-/// 필터 뒤 효과 단계 (실시간 렌더러, ADR 0016): 빛번짐 → 비네트 → 그레인 → 반짝이.
+/// 필터 뒤 효과 단계 (실시간 렌더러, ADR 0016): 빛번짐 → 빛 샘 → 비네트 → 그레인 → 먼지 → 반짝이.
 ///
 /// 필터마다 정해 둔 기본 효과(ssot/filters.yaml `effects`)와 효과 도구(effect.grain·vignette·sparkle·film)를
 /// 미리보기·저장이 같은 식으로 그린다. 반짝이 자리는 사진에서 한 번 찾아 두고(밝은 곳·얼굴 둘레·눈가),
@@ -14,6 +14,7 @@ import 'package:flutter/painting.dart';
 ///
 /// '티 안 나게'(조사 docs/research/natural_filter_apply_2026-12-21.md 4.10): 그레인은 중간 밝기에 가장 많이
 /// (overlay 섞기), 크기는 긴 변 비율, 비네트는 가장자리만 부드럽게, 빛번짐은 아주 밝은 곳 둘레에만 빨강~주황.
+/// 빛 샘·먼지는 필름 위의 것이라 사진이 아니라 결과 칸 기준 자리에 그린다 (ADR 0032).
 typedef Effects = ({
   double grain,
   double grainSize,
@@ -23,6 +24,8 @@ typedef Effects = ({
   double sparkleSize,
   String sparkleStyle,
   String sparkleSource,
+  String leak,
+  double dust,
 });
 
 const Effects noEffects = (
@@ -34,9 +37,91 @@ const Effects noEffects = (
   sparkleSize: 0.4,
   sparkleStyle: 'star',
   sparkleSource: 'highlights',
+  leak: 'none',
+  dust: 0,
 );
 
-bool hasEffects(Effects e) => e.grain > 0 || e.vignette != 0 || e.halation > 0 || e.sparkle > 0;
+bool hasEffects(Effects e) =>
+    e.grain > 0 ||
+    e.vignette != 0 ||
+    e.halation > 0 ||
+    e.sparkle > 0 ||
+    leakLooks.containsKey(e.leak) ||
+    e.dust > 0;
+
+/// 빛 샘 모양 하나: 결과 칸 가장자리 바깥쪽 두 곳에서 번지는 빛. 자리는 칸 0~1 (밖으로 나가도 된다),
+/// 반지름은 긴 변 비율, `core` 는 빛 가운데 색, `rim` 은 번지는 끝 색.
+typedef LeakLook = ({Offset a, double ra, Offset b, double rb, Color core, Color rim});
+
+/// 빛 샘 모양 (tools.yaml effect.film leak 선택지와 같은 이름, 'none' 은 없음). 그림 파일 없이 코드로 그린다.
+const Map<String, LeakLook> leakLooks = {
+  'warm': (
+    a: Offset(1.04, 0.18),
+    ra: 0.62,
+    b: Offset(0.82, -0.06),
+    rb: 0.32,
+    core: Color(0xFFFF6A1A),
+    rim: Color(0xFFFFB347),
+  ),
+  'rose': (
+    a: Offset(-0.04, 0.78),
+    ra: 0.6,
+    b: Offset(0.14, 1.06),
+    rb: 0.3,
+    core: Color(0xFFFF3D6E),
+    rim: Color(0xFFFFA3C2),
+  ),
+  'gold': (
+    a: Offset(1.04, 0.86),
+    ra: 0.58,
+    b: Offset(0.7, 1.06),
+    rb: 0.3,
+    core: Color(0xFFFFA800),
+    rim: Color(0xFFFFE08A),
+  ),
+  'dawn': (
+    a: Offset(-0.04, 0.12),
+    ra: 0.6,
+    b: Offset(0.26, -0.06),
+    rb: 0.3,
+    core: Color(0xFF6F9CFF),
+    rim: Color(0xFFE6B8FF),
+  ),
+};
+
+/// 먼지 한 톨 (결과 칸 0~1 자리). `hair` 면 짧게 굽은 털, 아니면 점. `light` 면 밝은 먼지 (인화지 위 먼지처럼 희게).
+typedef DustSpeck = ({
+  double x,
+  double y,
+  double size,
+  double angle,
+  double bend,
+  bool hair,
+  bool light,
+  double alpha,
+});
+
+/// 먼지 자리 (늘 같은 목록). 막대는 앞에서부터 몇 개를 그릴지만 정한다 — 막대를 움직여도 먼지가 튀어 다니지 않는다.
+const maxDust = 140;
+final List<DustSpeck> dustSpecks = _makeDust();
+
+List<DustSpeck> _makeDust() {
+  final rnd = math.Random(0x5EED);
+  return [
+    for (var i = 0; i < maxDust; i++)
+      (
+        x: rnd.nextDouble(),
+        y: rnd.nextDouble(),
+        size: 0.3 + rnd.nextDouble() * 0.7,
+        angle: rnd.nextDouble() * math.pi,
+        bend: (rnd.nextDouble() - 0.5) * 1.2,
+        // 열에 하나는 털, 다섯에 하나는 어두운 먼지.
+        hair: i % 10 == 3,
+        light: i % 5 != 1,
+        alpha: 0.45 + rnd.nextDouble() * 0.55,
+      ),
+  ];
+}
 
 /// 반짝이 후보 자리 하나 (원본 그림 기준 0~1) 와 세기 0~1.
 typedef SparklePoint = ({double x, double y, double strength});
@@ -87,13 +172,16 @@ List<SparklePoint> findSparklesLuma(
   return _pick(source, usable, () => _highlightPoints((x, y) => luma[y * w + x] / 255, w, h));
 }
 
-List<SparklePoint> _pick(String source, List<FaceGeometry> faces, List<SparklePoint> Function() bright) =>
-    switch (source) {
-      'face' when faces.isNotEmpty => _facePoints(faces, ring: true),
-      'glasses' when faces.isNotEmpty => _facePoints(faces, ring: false),
-      'all' => _interleave(bright(), _spreadPoints()),
-      _ => bright(),
-    };
+List<SparklePoint> _pick(
+  String source,
+  List<FaceGeometry> faces,
+  List<SparklePoint> Function() bright,
+) => switch (source) {
+  'face' when faces.isNotEmpty => _facePoints(faces, ring: true),
+  'glasses' when faces.isNotEmpty => _facePoints(faces, ring: false),
+  'all' => _interleave(bright(), _spreadPoints()),
+  _ => bright(),
+};
 
 List<SparklePoint> _highlightPoints(double Function(int x, int y) lum, int w, int h) {
   if (w < 3 || h < 3) return const [];
@@ -296,6 +384,28 @@ void paintEffects(
         ..colorFilter = extract,
     );
   }
+  final leak = leakLooks[e.leak];
+  if (leak != null) {
+    // 화면 섞기: 밝은 곳은 거의 그대로, 어두운 곳만 빛으로 물든다 (실제 빛 샘처럼).
+    for (final (at, r, a) in [(leak.a, leak.ra, 0.85), (leak.b, leak.rb, 0.6)]) {
+      final c = Offset(at.dx * out.width, at.dy * out.height);
+      canvas.drawRect(
+        area,
+        Paint()
+          ..blendMode = BlendMode.screen
+          ..shader = ui.Gradient.radial(
+            c,
+            long * r,
+            [
+              leak.core.withValues(alpha: a),
+              leak.rim.withValues(alpha: a * 0.45),
+              leak.rim.withValues(alpha: 0),
+            ],
+            const [0, 0.42, 1],
+          ),
+      );
+    }
+  }
   if (e.vignette != 0) {
     final dark = e.vignette > 0;
     final a = e.vignette.abs().clamp(0.0, 1.0) * 0.6;
@@ -327,6 +437,7 @@ void paintEffects(
         ),
     );
   }
+  if (e.dust > 0) _paintDust(canvas, out, long, e.dust);
   if (e.sparkle > 0 && sparkles.isNotEmpty) {
     final count = (sparkles.length * e.sparkle).ceil().clamp(1, sparkles.length);
     // 크기: 긴 변 비율. 기본(size 0.4)이면 긴 변의 1.4% — 고운 펄 느낌. 셋 중 하나는 빛 갈래 없는 작은 점.
@@ -336,13 +447,47 @@ void paintEffects(
       final at = toOut(p.x, p.y);
       if (at == null || !area.contains(at)) continue;
       // 반짝임 (카메라 실시간): 점마다 다른 박자로 밝기·크기가 살짝 오르내린다. 저장 그림은 [twinkle] 없이 그대로.
-      final tw = twinkle == null ? 1.0 : 0.55 + 0.45 * math.sin((twinkle + i * 0.382) * math.pi * 2);
-      final r = base * (0.55 + 0.55 * p.strength) * const [1.0, 0.7, 0.45][i % 3] * (0.8 + 0.2 * tw);
+      final tw = twinkle == null
+          ? 1.0
+          : 0.55 + 0.45 * math.sin((twinkle + i * 0.382) * math.pi * 2);
+      final r =
+          base * (0.55 + 0.55 * p.strength) * const [1.0, 0.7, 0.45][i % 3] * (0.8 + 0.2 * tw);
       final alpha = (0.45 + 0.55 * e.sparkle) * (0.6 + 0.4 * p.strength) * tw;
       _drawSparkle(canvas, at, r, i % 3 == 2 ? 'dot' : e.sparkleStyle, i, alpha.clamp(0, 1));
     }
   }
   canvas.restore();
+}
+
+/// 먼지: 크기는 긴 변 비율이라 미리보기와 저장이 같은 결로 보인다.
+void _paintDust(Canvas canvas, Size out, double long, double amount) {
+  final count = (maxDust * amount.clamp(0.0, 1.0)).ceil();
+  final strength = 0.55 + 0.45 * amount;
+  final dot = Paint()..isAntiAlias = true;
+  final hair = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = math.max(0.6, long * 0.0009);
+  for (var i = 0; i < count; i++) {
+    final d = dustSpecks[i];
+    final c = Offset(d.x * out.width, d.y * out.height);
+    final color = (d.light ? const Color(0xFFFFFCF4) : const Color(0xFF1A1714)).withValues(
+      alpha: (d.alpha * strength * (d.light ? 0.8 : 0.6)).clamp(0, 1),
+    );
+    if (d.hair) {
+      final len = long * (0.008 + 0.022 * d.size);
+      final dir = Offset(math.cos(d.angle), math.sin(d.angle)) * (len / 2);
+      final side = Offset(-dir.dy, dir.dx) * d.bend;
+      canvas.drawPath(
+        Path()
+          ..moveTo(c.dx - dir.dx, c.dy - dir.dy)
+          ..quadraticBezierTo(c.dx + side.dx, c.dy + side.dy, c.dx + dir.dx, c.dy + dir.dy),
+        hair..color = color,
+      );
+    } else {
+      canvas.drawCircle(c, math.max(0.5, long * (0.0006 + 0.0018 * d.size)), dot..color = color);
+    }
+  }
 }
 
 /// 반짝이 모양 하나. 밝게 더하기(plus)로 그려 밝은 곳에선 빛처럼, 어두운 곳에선 점처럼 보인다.

@@ -30,12 +30,13 @@
    받으면 `apps/mobile/assets/ai_covers/<id>.webp`(768×1152, 200KB 안) + `ssot/ai_templates.yaml cover:` 한 줄.
 4. `content_packs`(필터 팩 내려받기, S6)·`events` 표는 아직 아무도 안 씀.
 
-### B. 덜된 것 = 숨겨 둔 도구 (tools.yaml 74개 중 실시간 렌더러가 그리는 건 19개 + AI 7개)
-지금 빌드는 네이티브 엔진이 없어서, Flutter 실시간 렌더러가 못 그리는 도구는 화면에서 숨겨 둔다(누를 수 없는 버튼 금지). 2026-12-23 곡선·색상별 조정을 더해 19개.
+### B. 덜된 것 = 숨겨 둔 도구 (tools.yaml 74개 중 실시간 렌더러가 그리는 건 20개 + AI 7개)
+지금 빌드는 네이티브 엔진이 없어서, Flutter 실시간 렌더러가 못 그리는 도구는 화면에서 숨겨 둔다(누를 수 없는 버튼 금지). 2026-12-23 곡선·색상별 조정·필름 효과를 더해 20개.
 조사 4개(2026-12-23, 에이전트 — 웹·공식 문서·라이선스 확인):
 `docs/research/engine_makeup_2026-12-23.md` · `engine_bg_body_light_2026-12-23.md` · `engine_color_overlay_2026-12-23.md` · `engine_native_path_2026-12-23.md`.
 만들 순서 (기기 없이 시험할 수 있는 것부터, 각자 SCREENS_SPEC·토큰 규칙·뮤테이션):
-1. **색**: ✅ 곡선·색상별 조정 (2026-12-23) → 자동 보정(`adjust.auto`, 줄인 그림 히스토그램 → `adjust.basic` 값) → 필름(`effect.film`, 번짐·빛샘·먼지 코드로).
+1. **색**: ✅ 곡선·색상별 조정 (2026-12-23) · ✅ 필름(`effect.film`, 번짐·빛 샘·먼지 코드로, ADR 0032) → 자동 보정(`adjust.auto`, 줄인 그림 히스토그램 → `adjust.basic` 값).
+   도구별 설계 = `docs/design/HIDDEN_TOOLS_PLAN.md`.
 2. **꾸미기 레이어**: 모자이크·날짜 도장 → 글자·스티커(직접 만든 제스처, 앱에 넣은 OFL 글꼴만) → 프레임. 원근(`edit.perspective`, 호모그래피).
 3. **화장**(`makeup.*` 10개): 얼굴 점 출처를 MediaPipe Face Landmarker(`mediapipe_vision`, Apache-2.0, 478점·홍채)로 — iOS 빌드는 맥에서 확인 필요.
    립(바깥−안쪽 윤곽, 치아 검사, OkLab 결 살리기)부터.
@@ -111,6 +112,7 @@
 
 ## 기록
 
+- 2026-12-23 필름 효과 (`effect.film`, ADR 0032): 빛 샘 = 그림 파일 없이 코드로 4가지(주황·분홍·골드·새벽 — 결과 칸 가장자리 바깥 두 곳에서 화면 섞기, 흰 곳은 그대로), 먼지 = 늘 같은 140톨(밝은 점·어두운 점·굽은 털) 중 막대만큼 앞에서부터 — 막대를 올려도 있던 먼지가 안 튐. tools.yaml `leak` 을 asset → enum(none·warm·rose·gold·dawn)으로 (숨겨 둔 도구라 저장된 값 없음). filters.yaml 의 `dust`(film_expired)도 이제 실제로 그림(카메라 포함). 숨긴 도구 설계 `docs/design/HIDDEN_TOOLS_PLAN.md`. 시험 효과 +6·화면 +2, 뮤테이션 9개 잡힘. 실제 사진(가상 인물)으로 눈 확인.
 - 2026-12-22 앱 로그인 넓히기 (ADR 0027): 로그인 시트 맨 위 카카오(규정 버튼, `kakao_flutter_sdk_user` 2.1.0 — 카카오톡 → 실패면 카카오계정, 취소 3가지 구분) + [이메일로 계속하기] →
   이메일 화면(로그인/처음이에요, 비밀번호 가리기·보기·자동 채우기, 이유별 오류, 서버 전에 모양·길이 막기) · 비밀번호 찾기(번호 받기 → 6자리 + 새 비밀번호, 가입 여부 안 알림).
   나 탭 계정 줄은 서버만 있으면 늘(이메일 가입이 있어서). 계정 삭제 땐 Google disconnect·카카오 unlink. SSOT `login.kakao_native_app_key` → LoginConfig·Info.plist(돌아올 주소 한 목록·kakaokompassauth)·AndroidManifest(새 구간 `bc_tool:login`).

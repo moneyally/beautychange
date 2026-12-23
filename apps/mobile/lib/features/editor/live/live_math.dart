@@ -334,6 +334,7 @@ const Set<String> liveTools = {
   'effect.grain',
   'effect.vignette',
   'effect.sparkle',
+  'effect.film',
 };
 
 bool liveSupportsTool(ToolDef t) => liveTools.contains(t.id);
@@ -578,6 +579,8 @@ class LiveRecipe {
       sparkleSize: sparkleOp != null ? p(sparkleOp, 'size', 40) / 100 : 0.4,
       sparkleStyle: (sparkleOp?['style'] as String?) ?? def?.sparkleStyle ?? 'star',
       sparkleSource: (sparkleOp?['source'] as String?) ?? def?.sparkleSource ?? 'highlights',
+      leak: (filmOp?['leak'] as String?) ?? 'none',
+      dust: filmOp != null ? p(filmOp, 'dust', 0) / 100 : fx('dust'),
     );
   }
 

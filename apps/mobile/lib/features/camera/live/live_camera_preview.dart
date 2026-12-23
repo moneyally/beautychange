@@ -200,6 +200,8 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
           sparkleSize: fx.sparkleSize,
           sparkleStyle: fx.sparkleStyle,
           sparkleSource: fx.sparkleSource,
+          leak: fx.leak,
+          dust: fx.dust,
         );
         return Stack(
           fit: StackFit.expand,
@@ -231,6 +233,8 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                             sparkleSize: fx.sparkleSize,
                             sparkleStyle: fx.sparkleStyle,
                             sparkleSource: fx.sparkleSource,
+                            leak: 'none',
+                            dust: 0.0,
                           ),
                           points,
                           _twinkle.isAnimating ? _twinkle.value : null,

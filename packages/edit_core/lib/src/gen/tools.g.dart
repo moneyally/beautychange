@@ -1164,7 +1164,12 @@ const builtInTools = <ToolDef>[
     cameraTier: QualityTier.q3,
     params: [
       ParamDef(name: 'halation', type: ParamType.int, min: 0, max: 100, defaultValue: 0),
-      ParamDef(name: 'leak', type: ParamType.asset, assetKind: 'leak'),
+      ParamDef(
+        name: 'leak',
+        type: ParamType.enumeration,
+        defaultValue: 'none',
+        values: ['none', 'warm', 'rose', 'gold', 'dawn'],
+      ),
       ParamDef(name: 'dust', type: ParamType.int, min: 0, max: 100, defaultValue: 0),
     ],
   ),

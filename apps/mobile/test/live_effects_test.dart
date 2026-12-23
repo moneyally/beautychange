@@ -68,6 +68,49 @@ void main() {
       expect(e.sparkleStyle, 'heart');
     });
 
+    test('필름 효과의 빛 샘·먼지 값을 읽고, 필터 기본 먼지는 강도를 따른다', () {
+      final e = LiveRecipe.from(
+        plan([
+          ('effect.film', {'halation': 0, 'leak': 'rose', 'dust': 40}),
+        ]),
+      ).effects;
+      expect(e.leak, 'rose');
+      expect(e.dust, closeTo(0.4, 1e-9));
+      expect(hasEffects(e), isTrue);
+      // film_expired: 기본 강도 80, dust 10
+      final f = LiveRecipe.from(
+        plan([
+          ('filter.lut', {'filter': 'film_expired', 'amount': 80}),
+        ]),
+      ).effects;
+      expect(f.dust, closeTo(0.10, 1e-9));
+      expect(f.leak, 'none');
+    });
+
+    test('모르는 빛 샘 이름은 없음으로 본다', () {
+      final e = LiveRecipe.from(
+        plan([
+          ('effect.film', {'leak': 'sunset', 'dust': 0}),
+        ]),
+      ).effects;
+      expect(e.leak, 'none');
+      expect(hasEffects(e), isFalse);
+    });
+
+    test('빛 샘 선택지와 그리는 모양 목록이 같다', () {
+      final film = ToolRegistry.builtIn['effect.film']!;
+      final leak = film.params.firstWhere((p) => p.name == 'leak');
+      expect(leak.values.where((v) => v != 'none').toSet(), leakLooks.keys.toSet());
+      expect(leak.defaultValue, 'none');
+    });
+
+    test('먼지 자리는 늘 같고, 밝은 먼지·어두운 먼지·털이 섞여 있다', () {
+      expect(dustSpecks, hasLength(maxDust));
+      expect(dustSpecks.where((d) => d.hair), isNotEmpty);
+      expect(dustSpecks.where((d) => !d.light), isNotEmpty);
+      expect(dustSpecks.where((d) => d.light).length, greaterThan(maxDust ~/ 2));
+    });
+
     test('필터가 없으면 효과도 없다', () {
       expect(hasEffects(LiveRecipe.from(plan(const [])).effects), isFalse);
     });
@@ -249,6 +292,79 @@ void main() {
       final edge = out.getPixel(246, 300);
       expect(edge.r, greaterThan(edge.b + 8));
       expect(out.getPixel(30, 30).r, closeTo(20, 2));
+    });
+    testWidgets('빛 샘은 그 모양의 가장자리를 물들이고 반대쪽·흰 곳은 그대로 둔다', (tester) async {
+      final src = photo(200, 200, img.ColorRgb8(30, 30, 30));
+      final base = await save(tester, src, plan(const []));
+      for (final MapEntry(key: id, value: look) in leakLooks.entries) {
+        final out = await save(
+          tester,
+          src,
+          plan([
+            ('effect.film', {'halation': 0, 'leak': id, 'dust': 0}),
+          ]),
+        );
+        int at(double v) => (v.clamp(0.02, 0.98) * 199).round();
+        final near = out.getPixel(at(look.a.dx), at(look.a.dy));
+        final far = out.getPixel(at(1 - look.a.dx), at(1 - look.a.dy));
+        final c = look.core;
+        // 가까운 쪽은 그 모양 색 쪽으로 (가장 센 칸이 가장 많이 오른다).
+        final rise = [near.r - 30, near.g - 30, near.b - 30];
+        final strongest = [c.r, c.g, c.b].indexed.reduce((x, y) => y.$2 > x.$2 ? y : x).$1;
+        expect(rise[strongest], greaterThan(40), reason: id);
+        expect(rise[strongest], greaterThanOrEqualTo(rise.reduce(math.max)), reason: id);
+        // 먼 쪽은 거의 그대로.
+        expect(
+          far.r,
+          closeTo(base.getPixel(at(1 - look.a.dx), at(1 - look.a.dy)).r, 12),
+          reason: id,
+        );
+      }
+      // 화면 섞기라 흰 곳은 흰 채로.
+      final white = await save(
+        tester,
+        photo(64, 64, img.ColorRgb8(255, 255, 255)),
+        plan([
+          ('effect.film', {'leak': 'warm'}),
+        ]),
+      );
+      expect(white.getPixel(63, 10).b, greaterThan(250));
+    });
+
+    testWidgets('먼지는 막대만큼 점을 더하고, 막대를 올려도 있던 먼지는 그 자리에 남는다', (tester) async {
+      final src = photo(300, 300, img.ColorRgb8(128, 128, 128));
+      Set<int> changed(img.Image out) => {
+        for (var y = 0; y < 300; y++)
+          for (var x = 0; x < 300; x++)
+            if ((out.getPixel(x, y).r - 128).abs() > 10) y * 300 + x,
+      };
+      Future<img.Image> dust(int v) => save(
+        tester,
+        src,
+        plan([
+          ('effect.film', {'dust': v}),
+        ]),
+      );
+      final none = changed(await dust(0));
+      final some = changed(await dust(30));
+      final more = changed(await dust(60));
+      final all = changed(await dust(100));
+      expect(none, isEmpty);
+      expect(some, isNotEmpty);
+      expect(all.length, greaterThan(some.length * 2));
+      // 30 에 있던 먼지가 60 에도 그대로 (100 은 다 그려서 비교가 안 된다).
+      expect(some.where(more.contains).length, greaterThan(some.length * 0.95));
+      // 밝은 먼지와 어두운 먼지가 둘 다.
+      final out = await dust(100);
+      var light = 0;
+      var darkN = 0;
+      for (final i in all) {
+        final r = out.getPixel(i % 300, i ~/ 300).r;
+        if (r > 128) light++;
+        if (r < 128) darkN++;
+      }
+      expect(light, greaterThan(darkN));
+      expect(darkN, greaterThan(0));
     });
   });
 }

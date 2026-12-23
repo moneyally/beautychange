@@ -26,5 +26,13 @@
 | [0022](0022-ai-result-report.md) | AI 결과 신고: 앱 안에서 신고, 신고한 장은 숨기고 운영자가 검토 |
 | [0023](0023-live-camera-fallback.md) | 네이티브 카메라 엔진 전까지: camera 플러그인 + Flutter 셰이더로 실시간 필터·반짝이 |
 | [0024](0024-ai-erase-mask.md) | AI 지우기: 보낼 사진 그대로 칠하고, 칠한 곳만 투명한 PNG 마스크를 서버로 |
+| [0025](0025-revenuecat-webhook-credits.md) | 크레딧 구매·환불과 PRO 상태는 RevenueCat 웹훅으로 서버 원장에 |
+| [0026](0026-accounts-apple-google-login.md) | 계정 = Apple·Google 로그인 (식별값만), 계정 삭제는 서버가 끝까지 |
+| [0027](0027-identities-kakao-email-password.md) | 로그인 방법을 따로 담기 — 카카오, 이메일+비밀번호 |
+| [0028](0028-on-device-database-drift.md) | 앱 안 DB = drift(SQLite), 출입증 = 보안 저장소 |
+| [0029](0029-owner-decisions-2026-12-22.md) | 오너 결정 대기 항목을 추천안으로 정함 |
+| [0030](0030-pro-period-credits.md) | PRO 기간 크레딧: 서버가 PRO 상태를 보고 기간마다 주고, 안 쓴 몫만 거둔다 |
+| [0031](0031-curve-hsl-live-renderer.md) | 곡선·색상별 조정: 값 모양과 실시간 렌더러의 색 순서 |
+| [0032](0032-film-leak-dust-procedural.md) | 필름 효과 빛 샘·먼지: 그림 파일 없이 코드로, 결과 칸 기준 자리 |
 
 새 결정은 다음 번호로 파일을 만들고 이 표에 넣는다. 형식: 상태 · 맥락 · 결정 · 결과.

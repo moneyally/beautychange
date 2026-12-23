@@ -128,10 +128,12 @@ dart run tool/bin/bc_tool.dart lut bake|verify|pack|import|identity
 - 앱에는 `*Msg` 타입을 내보내지 않는다. `lib/beauty_engine.dart`가 내보내는 인터페이스만 쓴다.
 - 네이티브 오류 코드는 `EngineErrorCode`와 같은 문자열을 쓴다(`unsupported`, `cameraInUse`, `gpuLost`…).
   플러그인이 없으면(`channel-error`) `unsupported`로 본다 → 앱은 `errorEngineUnavailable`을 보여준다.
-- 지금 실제 구현: 권한(Android·iOS), 사진 보관함 저장·읽기(MediaStore·PhotoKit, ADR 0013), 필터 셰이더.
+- 지금 실제 구현: 권한(Android·iOS), 사진 보관함 저장·읽기(MediaStore·PhotoKit, ADR 0013).
   카메라·렌더 GPU 엔진은 `Unsupported*Host`가 `unsupported`를 돌려준다. 구현할 때 이 클래스를 바꾼다.
-- 필터 수식은 세 곳이 같아야 한다: `tool/lib/src/lut/recipe.dart`(굽기·검사), `edit_core`(Dart),
-  `shaders/filter.frag`(GLSL). 하나를 고치면 셋 다 고치고 `lut verify`를 다시 돌린다.
+  그 사이 앱이 대신 그린다: Flutter 실시간 렌더러(ADR 0016)·실시간 카메라(ADR 0023).
+- 필터 수식은 같아야 한다: `tool/lib/src/lut/recipe.dart`(굽기·검사), 앱 `features/editor/live/live_math.dart`·
+  `live_color.dart`(Dart), 앱 `shaders/live_camera.frag`·`live_tone.frag`(GLSL, 실제로 앱에 실림). 하나를 고치면 다 고치고
+  `lut verify`를 다시 돌린다. `packages/beauty_engine/shaders/filter.frag` 는 네이티브 엔진용으로 남겨 둔 것(지금 앱에 안 실림).
 - 권한 선언의 원본은 `ssot/permissions.yaml` 하나다. `never` 목록(위치, `QUERY_ALL_PACKAGES`, 연락처,
   Face ID 등)이 매니페스트·Info.plist 에 나타나면 `check`가 실패한다. 사진 저장은 Android 10+ 에서
   MediaStore 로 권한 없이, iOS 에서는 추가 전용 권한(`photosAdd`)으로만 한다.

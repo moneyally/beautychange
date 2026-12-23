@@ -1,5 +1,6 @@
 import 'package:beautychange/app/remote_config_sync.dart';
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/analytics/session_tracker.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -15,6 +16,8 @@ class BeautychangeApp extends ConsumerWidget {
     ref.listen(remoteConfigSyncProvider, (_, _) {});
     final mode = ref.watch(appSettingsProvider.select((s) => s.themeMode));
     final language = ref.watch(appSettingsProvider.select((s) => s.language));
+    // 세션 시작·기기 등급 분석 (앱을 켤 때, 30분 넘게 비웠다 돌아올 때).
+    ref.watch(sessionTrackerProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       debugShowCheckedModeBanner: false,

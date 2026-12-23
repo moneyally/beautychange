@@ -8,6 +8,9 @@
 #   - 사진·얼굴 데이터·파일명·경로·개인 식별 정보는 절대 넣지 않는다 (forbidden_props)
 #   - 속성 type: string | int | bool | enum(values) | string_list
 
+# 아직 안 보내는 것 (2026-12-23 코드 대조): first_edit_wow(정의 미정), video_record(영상 없음),
+#   recipe_create·recipe_share(내 필터 없음), frame_drop·thermal_state(실시간 카메라가 아직 안 잼 — 실제 기기 측정 때).
+
 forbidden_props: [photo, image, path, file, file_name, face, landmark, email, name, phone, prompt]
 
 events:

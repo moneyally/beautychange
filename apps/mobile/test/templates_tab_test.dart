@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
@@ -12,6 +15,7 @@ import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_ai_api.dart';
@@ -364,5 +368,53 @@ void main() {
     expect(diff / (a.length / 4), greaterThan(3), reason: '필터 색이 실제로 입혀졌다');
     expect(thumbs.cached(f.id), same(img), reason: '한 번 구운 건 기억한다');
     expect(b.length, a.length);
+  });
+  testWidgets('음식·풍경·밤·계절 필터는 제 사진(견본)에 입히고, 인물 필터는 기본 인물 견본', (tester) async {
+    final thumbs = FilterThumbs(luts: LutCache());
+    final food = _filter('food_iced');
+    final portrait = builtInFilters.firstWhere((d) => d.category == 'portrait');
+    final out = await tester.runAsync(() async {
+      final own = await thumbs.sample(food);
+      final base = await thumbs.sample(portrait);
+      final img = await thumbs.of(food);
+      Future<Uint8List> px(ui.Image i) async => (await i.toByteData())!.buffer.asUint8List();
+      return (await px(own), await px(base), await px(img!));
+    });
+    final (own, base, img) = out!;
+    double diff(Uint8List a, Uint8List b) {
+      var d = 0;
+      for (var i = 0; i < a.length; i += 4) {
+        d += (a[i] - b[i]).abs() + (a[i + 1] - b[i + 1]).abs() + (a[i + 2] - b[i + 2]).abs();
+      }
+      return d / (a.length / 4) / 3;
+    }
+
+    expect(diff(own, base), greaterThan(20), reason: '음료 필터 견본은 인물 사진이 아니다');
+    expect(diff(img, own), lessThan(diff(img, base)), reason: '카드 그림은 제 견본에 입힌 것');
+  });
+
+  test('견본 사진은 필터 id 로만 있고, 음식·풍경·밤·계절 필터는 모두 제 사진이 있다 (360 정사각)', () {
+    final dir = Directory('assets/samples');
+    final names = {
+      for (final f in dir.listSync().whereType<File>())
+        f.uri.pathSegments.last.replaceAll('.webp', ''),
+    };
+    final ids = {for (final f in builtInFilters) f.id};
+    expect(names.difference(ids), isEmpty, reason: '모르는 필터 이름의 사진');
+    final need = {
+      for (final f in builtInFilters)
+        if (const {'food', 'scenery', 'night', 'season'}.contains(f.category)) f.id,
+    };
+    expect(need.difference(names), isEmpty, reason: '제 사진이 없는 필터');
+    for (final n in names) {
+      final bytes = File('assets/samples/$n.webp').readAsBytesSync();
+      final im = img.decodeWebP(bytes)!;
+      expect((im.width, im.height), (360, 360), reason: n);
+    }
+    expect(
+      FilterThumbs.sampleAssetFor('food_iced', {'assets/samples/food_iced.webp'}),
+      'assets/samples/food_iced.webp',
+    );
+    expect(FilterThumbs.sampleAssetFor('portrait_cream', const {}), FilterThumbs.sampleAsset);
   });
 }

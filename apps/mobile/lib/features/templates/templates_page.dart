@@ -548,7 +548,7 @@ class _FilterCardState extends ConsumerState<_FilterCard> {
 
   Future<void> _hold(bool down) async {
     if (down && _sample == null) {
-      final s = await ref.read(filterThumbsProvider).sample();
+      final s = await ref.read(filterThumbsProvider).sample(widget.filter);
       if (!mounted) return;
       _sample = s;
     }

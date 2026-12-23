@@ -7,7 +7,9 @@ import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// 필터 카드 미리보기: 견본 사진(가상 인물, assets/brand/filter_sample.webp) 한 장에 그 필터를 실제로 입힌 그림.
+/// 필터 카드 미리보기: 견본 사진에 그 필터를 실제로 입힌 그림.
+/// 견본은 필터마다 `assets/samples/<필터 id>.webp` 가 있으면 그것(음식·풍경·밤·계절 — 출처 `docs/assets/sample_photos.md`),
+/// 없으면 가상 인물 한 장(assets/brand/filter_sample.webp).
 /// 편집기·저장과 같은 LUT 계산(bakeLut)이라 카드에 보이는 색 = 찍었을 때 색. 기본 강도(후면)로 입힌다.
 ///
 /// 한 번에 하나씩만 굽고(스크롤로 여러 장이 한꺼번에 보여도 기기가 버벅이지 않게), 구운 것은 [maxCached] 장까지 기억한다.
@@ -15,25 +17,46 @@ class FilterThumbs {
   new({required this.luts, AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
 
   static const sampleAsset = 'assets/brand/filter_sample.webp';
+  static const sampleDir = 'assets/samples/';
   static const maxCached = 48;
 
   final LutCache luts;
   final AssetBundle _bundle;
-  Future<ui.Image>? _sample;
+  final _samples = <String, Future<ui.Image>>{};
+  Future<Set<String>>? _assets;
   final _done = <String, ui.Image>{};
   final _pending = <String, Future<ui.Image?>>{};
 
   /// 굽기 줄. 처음 쓸 때 만든다 (만든 곳의 시간 흐름에 묶이지 않게).
   Future<void>? _queue;
 
-  /// 견본 원본 (◐ 누르는 동안 보여 준다).
-  Future<ui.Image> sample() => _sample ??= () async {
-    final data = await _bundle.load(sampleAsset);
+  /// [filterId] 의 견본 자산 (필터 전용 사진이 [assets] 에 있으면 그것, 없으면 기본 인물).
+  static String sampleAssetFor(String filterId, Set<String> assets) {
+    final own = '$sampleDir$filterId.webp';
+    return assets.contains(own) ? own : sampleAsset;
+  }
+
+  /// 견본 원본 (◐ 누르는 동안 보여 준다). [f] 를 주면 그 필터의 견본.
+  Future<ui.Image> sample([FilterDef? f]) async {
+    final asset = f == null ? sampleAsset : sampleAssetFor(f.id, await _assetList());
+    return await (_samples[asset] ??= _decode(asset));
+  }
+
+  Future<Set<String>> _assetList() => _assets ??= () async {
+    try {
+      return (await AssetManifest.loadFromAssetBundle(_bundle)).listAssets().toSet();
+    } on Object {
+      return const <String>{}; // 목록을 못 읽으면 모두 기본 견본
+    }
+  }();
+
+  Future<ui.Image> _decode(String asset) async {
+    final data = await _bundle.load(asset);
     final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
     final frame = await codec.getNextFrame();
     codec.dispose();
     return frame.image;
-  }();
+  }
 
   /// 이미 구운 것 (없으면 null — 그동안 카드는 바탕색).
   ui.Image? cached(String filterId) => _done[filterId];
@@ -55,7 +78,7 @@ class FilterThumbs {
 
   Future<ui.Image?> _bake(FilterDef f) async {
     try {
-      final base = await sample();
+      final base = await sample(f);
       final table = await luts.table(f.id, bundle: _bundle);
       final out = await bakeLut(base, table, amount: f.rearIntensity / 100);
       if (_done.length >= maxCached) _done.remove(_done.keys.first);

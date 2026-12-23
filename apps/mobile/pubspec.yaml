@@ -49,6 +49,7 @@ flutter:
     - assets/luts/
     - assets/ai_covers/
     - assets/brand/
+    - assets/samples/
     - assets/fonts/Pretendard-LICENSE.txt
   # 글꼴의 원본은 ssot/design_tokens.json font (bc_tool check 가 맞춰 본다).
   shaders:

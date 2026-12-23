@@ -9,7 +9,7 @@ Dart 대조식이 있는 것은 셰이더 그림과 시험으로 맞댄다. 기�
 | 1 ✅ | 곡선·색상별 (`adjust.curve`·`adjust.hsl`) | 톤 셰이더 끝 | 곡선 판·8색 칩 | 없음 | 손맛만 |
 | 2 ✅ | 필름 (`effect.film`): 빛 번짐·빛 샘·먼지 | 효과 단계 (Canvas) | 막대 2 + 빛 샘 칩 | 없음 | 아니오 |
 | 3 ✅ | 자동 보정 (`adjust.auto`, macro) | 작은 그림 분석 → `adjust.basic` 값 | [자동] 한 번 + 세기 막대 | 없음 | 아니오 |
-| 4 | 날짜 도장 (`overlay.datestamp`) | 효과 단계 위 글자 (TextPainter) | 모양·모서리 칩 | 없음 (DSEG7 글꼴 OFL 은 선택) | 아니오 |
+| 4 ✅ | 날짜 도장 (`overlay.datestamp`) | 효과 단계 위 글자 (TextPainter) | 모양·모서리 칩 | 없음 (DSEG7 글꼴 OFL 은 선택) | 아니오 |
 | 5 | 모자이크 (`overlay.mosaic`) | 붓 자국 clip + 작게 줄였다 키운 그림 | 붓 화면 (한 손가락 칠, 두 손가락 이동) | 없음 | 아니오 |
 | 6 | 글자·스티커 (`overlay.text`·`overlay.sticker`) | 레이어 (기준 폭 1000 배치 후 비율) | 끌기·두 손가락 확대·회전, 가운데 걸림 | 없음 (글꼴은 앱에 넣은 OFL) | 아니오 |
 | 7 | 원근 (`edit.perspective`) | 호모그래피 셰이더 | 막대 2 + 격자 | 없음 | 아니오 |
@@ -34,7 +34,7 @@ Dart 대조식이 있는 것은 셰이더 그림과 시험으로 맞댄다. 기�
   화이트밸런스 = 무채색 후보 픽셀 Shades-of-Gray(p=6) + 흰 패치 반반, ±15, 무채색이 5% 미만이면 건너뜀(노을·네온 보호).
 - 세기 막대(0~100)는 만든 값 전체에 곱한다. 이미 기본 조정을 했으면 그 위에 더하지 않고 [자동] 값으로 바꾼다(되돌리기로 돌아감).
 
-## 4. 날짜 도장 (`overlay.datestamp`)
+## 4. 날짜 도장 (`overlay.datestamp`) — 만듦
 
 - 값(tools.yaml 그대로): `style` digicam·film·minimal, `corner` bottom_right·bottom_left.
 - 날짜: 사진 파일의 촬영일(EXIF DateTimeOriginal, `image` 패키지 MIT `decodeJpgExif`) → 없으면(HEIC·스크린샷) 파일 바뀐 날.

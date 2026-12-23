@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -374,6 +375,10 @@ class _LivePhotoState extends State<LivePhoto> {
   // 효과 단계: 반짝이 자리(찾은 출처·얼굴 기준) · 그레인 무늬.
   List<SparklePoint> _sparkles = const [];
   String? _sparklesFor;
+
+  // 날짜 도장에 찍을 촬영일 (사진마다 한 번 읽는다).
+  DateTime? _date;
+  String? _dateFor;
   ui.Image? _grain;
 
   // 곡선 표 그림 (곡선 값이 바뀔 때만 새로). 바꾼 뒤 옛 그림은 다음 화면이 그려진 다음에 놓는다
@@ -408,6 +413,15 @@ class _LivePhotoState extends State<LivePhoto> {
   }
 
   /// 반짝이를 그려야 하면 작은 그림에서 자리를 한 번 찾는다 (출처·얼굴이 바뀔 때만 다시).
+  Future<void> _ensureDate() async {
+    final path = widget.sourcePath;
+    if (_dateFor == path) return;
+    _dateFor = path;
+    final d = await photoDate(path);
+    if (!mounted || _dateFor != path) return;
+    setState(() => _date = d);
+  }
+
   Future<void> _ensureSparkles(Effects e) async {
     final small = _small;
     if (e.sparkle <= 0 || small == null) return;
@@ -602,6 +616,8 @@ class _LivePhotoState extends State<LivePhoto> {
     final program = _program;
     final effects = hasEffects(r.effects);
     if (r.effects.sparkle > 0) unawaited(_ensureSparkles(r.effects));
+    if (r.stamp != null) unawaited(_ensureDate());
+    final date = _dateFor == widget.sourcePath ? _date : null;
     return Center(
       child: AspectRatio(
         aspectRatio: aspect,
@@ -623,6 +639,13 @@ class _LivePhotoState extends State<LivePhoto> {
                   : _RecipePainter(source, filtered, r),
               foregroundPainter: effects ? _EffectsPainter(source, r, _sparkles, _grain) : null,
             ),
+            if ((r.stamp, date) case (final stamp?, final day?))
+              IgnorePointer(
+                child: CustomPaint(
+                  key: const ValueKey('editor.live.stamp'),
+                  painter: _StampPainter(stamp, day),
+                ),
+              ),
             if (widget.overlay case final overlay?) Builder(builder: overlay),
           ],
         ),
@@ -682,6 +705,19 @@ class _RecipePainter extends CustomPainter {
     }
     return true;
   }
+}
+
+class _StampPainter extends CustomPainter {
+  new(this.stamp, this.date);
+
+  final Stamp stamp;
+  final DateTime date;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintStamp(canvas, size, stamp, date);
+
+  @override
+  bool shouldRepaint(_StampPainter old) => old.stamp != stamp || old.date != date;
 }
 
 class _EffectsPainter extends CustomPainter {

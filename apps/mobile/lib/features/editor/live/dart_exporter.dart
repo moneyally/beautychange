@@ -10,6 +10,7 @@ import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:image/image.dart' as img;
@@ -103,6 +104,14 @@ class DartExporter {
         r,
         sparkles: sparkles,
         grain: r.effects.grain > 0 ? await grainTile() : null,
+      );
+    }
+    if (r.stamp case final stamp?) {
+      paintStamp(
+        canvas,
+        Size(w.toDouble(), h.toDouble()),
+        stamp,
+        await photoDate(request.sourcePath),
       );
     }
     if (request.watermark) _watermark(canvas, Size(w.toDouble(), h.toDouble()));

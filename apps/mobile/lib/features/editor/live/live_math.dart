@@ -5,6 +5,7 @@ import 'dart:ui' show Offset, Size;
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
+import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
@@ -338,6 +339,7 @@ const Set<String> liveTools = {
   'effect.film',
   'effect.bloom',
   'effect.flash',
+  'overlay.datestamp',
 };
 
 bool liveSupportsTool(ToolDef t) => liveTools.contains(t.id);
@@ -448,6 +450,7 @@ class LiveRecipe {
     this.reshape = noReshape,
     this.effects = noEffects,
     this.finish = noFinish,
+    this.stamp,
   });
 
   /// [crop] 이 false 면 자르기를 빼고 만든다 (자르기 틀을 고르는 동안 전체 그림을 보여 줄 때).
@@ -471,6 +474,7 @@ class LiveRecipe {
     Map<String, Object?>? flashOp;
     Uint8List? curve;
     List<double>? hsl;
+    Stamp? stamp;
     for (final s in plan.steps) {
       switch (s.tool.id) {
         case 'adjust.basic':
@@ -532,6 +536,13 @@ class LiveRecipe {
           bloomOp = s.params;
         case 'effect.flash':
           flashOp = s.params;
+        case 'overlay.datestamp':
+          final style = s.params['style'];
+          final corner = s.params['corner'];
+          stamp = (
+            style: style is String && stampStyles.contains(style) ? style : 'digicam',
+            corner: corner == 'bottom_left' ? 'bottom_left' : 'bottom_right',
+          );
         case 'edit.crop' when crop:
           cropRect = s.params['rect'];
           final a = s.params['aspect'];
@@ -561,6 +572,7 @@ class LiveRecipe {
         flashOp,
       ),
       finish: Finish(curve: curve, hsl: hsl),
+      stamp: stamp,
     );
   }
 
@@ -624,6 +636,9 @@ class LiveRecipe {
 
   /// 곡선·색상별 조정 (톤 셰이더 맨 끝).
   final Finish finish;
+
+  /// 날짜 도장 (꾸미기 단계, live_stamp.dart). null = 없음.
+  final Stamp? stamp;
 
   /// 셰이더 단계(피부·톤·곡선·색상별)가 있는가.
   bool get hasTone => tone != noTone || skin != noSkin || finish.active;

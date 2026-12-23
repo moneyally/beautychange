@@ -14,6 +14,10 @@ uniform vec4 uLeft;
 uniform vec4 uRight;
 // 화면 가로 0~1 경계. 1 이면 왼쪽 필터만.
 uniform float uSplit;
+// 피부 보정 (live_math.dart skinOf 와 같은 식): x = 매끈 0~1, y = 결 0~1, z = 따뜻함 -1~1, w = 밝기 -1~1.
+uniform vec4 uSkin;
+// 번들거림 누르기 0~1.
+uniform float uShine;
 uniform sampler2D uImage;
 uniform sampler2D uLutLeft;
 uniform sampler2D uLutRight;
@@ -153,6 +157,53 @@ vec3 finish(vec4 p, vec3 src, vec3 graded) {
   return p.z > 0.0 ? protectSkin(src, mixed, p.z) : mixed;
 }
 
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+// 피부 판단 (live_tone.frag skinWeight · live_color.dart skinColorWeight 와 같은 식).
+float skinWeight(vec3 c) {
+  vec3 hsv = rgbToHsv(c);
+  float hueW = 1.0 - smoothstep(18.0, 28.0, abs(hsv.x - 30.0));
+  float satW = smoothstep(0.015, 0.05, hsv.y) * (1.0 - smoothstep(0.7, 0.85, hsv.y));
+  float valW = smoothstep(0.02, 0.06, hsv.z);
+  return hueW * satW * valW;
+}
+
+vec3 unpremul(vec4 p) { return p.a > 0.0 ? p.rgb / p.a : p.rgb; }
+
+// 흐린 그림 대신 둘레 12점 + 가운데 가우시안 (편집기는 sigma = 긴 변/200 흐림 그림을 따로 만든다).
+// 카메라 미리보기는 입력 그림이 하나뿐이라 셰이더 안에서 근사한다 — 반경 1σ 6점, 2σ 6점(30° 엇갈림).
+vec3 blurAt(vec2 uv) {
+  float sigma = max(uSize.x, uSize.y) / 200.0;
+  vec2 px = vec2(1.0) / uSize;
+#ifdef IMPELLER_TARGET_OPENGLES
+  px.y = -px.y;
+#endif
+  vec3 sum = unpremul(texture(uImage, uv));
+  float wsum = 1.0;
+  for (int i = 0; i < 6; i++) {
+    float a = float(i) * 1.0471976;
+    vec2 d1 = vec2(cos(a), sin(a)) * sigma;
+    vec2 d2 = vec2(cos(a + 0.5235988), sin(a + 0.5235988)) * 2.0 * sigma;
+    sum += unpremul(texture(uImage, uv + d1 * px)) * 0.6065;
+    sum += unpremul(texture(uImage, uv + d2 * px)) * 0.1353;
+    wsum += 0.6065 + 0.1353;
+  }
+  return sum / wsum;
+}
+
+// live_math.dart skinOf: 피부만 흐린 쪽으로 섞되 밝기 경계는 덜, 결은 다시 넣고, 톤·번들거림.
+vec3 applySkin(vec3 c, vec3 blur) {
+  float w = skinWeight(blur);
+  if (w <= 0.0) return c;
+  float e = (luma(c) - luma(blur)) / 0.12;
+  float k = uSkin.x * w * exp(-e * e);
+  c = c + (blur + (c - blur) * uSkin.y - c) * k;
+  c += vec3(uSkin.z * 0.05 + uSkin.w * 0.08, uSkin.w * 0.08, -uSkin.z * 0.05 + uSkin.w * 0.08) * w;
+  float hi = smoothstep(0.72, 0.95, luma(c));
+  c *= 1.0 - uShine * w * hi * 0.18;
+  return clamp(c, 0.0, 1.0);
+}
+
 void main() {
   vec2 pos = FlutterFragCoord().xy / uSize;
   vec2 uv = pos;
@@ -166,6 +217,11 @@ void main() {
     if (uRight.x >= 2.0 && uRight.y > 0.0) c = finish(uRight, src, sampleRight(uRight.x, src));
   } else if (uLeft.x >= 2.0 && uLeft.y > 0.0) {
     c = finish(uLeft, src, sampleLeft(uLeft.x, src));
+  }
+  // 편집기 순서(필터 → 피부)와 같게. 흐린 그림은 원본 둘레로 구하고 가운데에서 필터가 바꾼 만큼 옮긴다(1차 근사).
+  if (uSkin.x > 0.0 || uSkin.z != 0.0 || uSkin.w != 0.0 || uShine > 0.0) {
+    vec3 blur = clamp(blurAt(uv) + (c - src), 0.0, 1.0);
+    c = applySkin(c, blur);
   }
   fragColor = vec4(c * px.a, px.a);
 }

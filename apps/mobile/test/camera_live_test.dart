@@ -541,6 +541,7 @@ void main() {
       required List<double> left,
       required List<double> right,
       double split = 1,
+      List<double> skin = const [0, 0, 0, 0, 0],
     }) async {
       final prog = (await liveCameraProgram())!;
       final w = input.width.toDouble();
@@ -548,7 +549,7 @@ void main() {
       final shader = prog.fragmentShader()
         ..setFloat(0, w)
         ..setFloat(1, h);
-      for (final (i, v) in [...left, ...right, split].indexed) {
+      for (final (i, v) in [...left, ...right, split, ...skin].indexed) {
         shader.setFloat(2 + i, v);
       }
       shader
@@ -664,6 +665,89 @@ void main() {
       expect(dh(hue(off)), greaterThan(6), reason: '$id 는 보호 없이 피부색을 크게 돌린다');
       expect(dh(hue(on)), lessThanOrEqualTo(4.5), reason: '$id: 상한 4° (+ 8비트 반올림)');
     });
+
+    // 피부색 판(살구색)에 잔결(±12 체크무늬) + 오른쪽 위 파란 칸 + 가운데 어두운 가로줄(눈썹 같은 경계).
+    Uint8List skinPatch(int w, int h) {
+      final out = Uint8List(w * h * 4);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final i = (y * w + x) * 4;
+          final n = (x + y).isEven ? 12 : -12;
+          var (r, g, b) = (220 + n, 170 + n, 140 + n);
+          if (x >= w * 3 ~/ 4 && y < h ~/ 4) (r, g, b) = (40 + n, 90 + n, 200 + n);
+          if (y == h ~/ 2 || y == h ~/ 2 + 1) (r, g, b) = (70, 45, 35);
+          out
+            ..[i] = r
+            ..[i + 1] = g
+            ..[i + 2] = b
+            ..[i + 3] = 255;
+        }
+      }
+      return out;
+    }
+
+    testWidgets('피부 매끈: 피부 잔결은 줄이고, 파란 칸·어두운 경계는 그대로 둔다 (필터 없어도)', (tester) async {
+      // 흐림 반경 = 긴 변/200 이라 실제 미리보기만큼 큰 그림으로.
+      const w = 400;
+      const h = 300;
+      final src = skinPatch(w, h);
+      final out = await tester.runAsync(() async {
+        final input = await imageOf(src, w, h);
+        final blank = await imageOf(Uint8List.fromList(const [0, 0, 0, 255]), 1, 1);
+        return await runShader(
+          input,
+          blank,
+          blank,
+          left: [0, 0, 0, 0],
+          right: [0, 0, 0, 0],
+          skin: [1, 0, 0, 0, 0],
+        );
+      });
+      double rough(Uint8List px, int x0, int x1, int y0, int y1) {
+        var d = 0.0;
+        var n = 0;
+        for (var y = y0; y < y1; y++) {
+          for (var x = x0; x < x1 - 1; x++) {
+            d += (px[(y * w + x) * 4 + 1] - px[(y * w + x + 1) * 4 + 1]).abs();
+            n++;
+          }
+        }
+        return d / n;
+      }
+
+      final before = rough(src, 20, 250, 200, 280);
+      final after = rough(out!, 20, 250, 200, 280);
+      expect(after, lessThan(before * 0.5), reason: '피부 잔결 $before → $after');
+      expect(
+        rough(out, 320, 390, 10, 60),
+        closeTo(rough(src, 320, 390, 10, 60), 1),
+        reason: '파란 칸은 피부가 아님',
+      );
+      const edge = (h ~/ 2 * w + 20) * 4;
+      expect((out[edge] - src[edge]).abs(), lessThan(20), reason: '어두운 경계는 덜 섞는다');
+    });
+
+    testWidgets('피부 톤: 밝기를 올리면 피부만 밝아진다, 결을 1 로 두면 매끈해도 잔결이 남는다', (tester) async {
+      const w = 64;
+      const h = 48;
+      final src = skinPatch(w, h);
+      final (bright, keep) = (await tester.runAsync(() async {
+        final input = await imageOf(src, w, h);
+        final blank = await imageOf(Uint8List.fromList(const [0, 0, 0, 255]), 1, 1);
+        Future<Uint8List> run(List<double> skin) =>
+            runShader(input, blank, blank, left: [0, 0, 0, 0], right: [0, 0, 0, 0], skin: skin);
+        return (await run([0, 0, 0, 1, 0]), await run([1, 1, 0, 0, 0]));
+      }))!;
+      const skin = (36 * w + 10) * 4;
+      const blue = (4 * w + 56) * 4;
+      expect(bright[skin + 1], greaterThan(src[skin + 1] + 10));
+      expect(bright[blue + 2], src[blue + 2], reason: '피부 아닌 곳은 그대로');
+      var same = 0;
+      for (var i = 0; i < keep.length; i += 4) {
+        if ((keep[i + 1] - src[i + 1]).abs() <= 2) same++;
+      }
+      expect(same, greaterThan(keep.length ~/ 4 * 0.9), reason: '결 1 = 원래 결 그대로');
+    });
   });
 
   group('화면', () {
@@ -700,7 +784,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('네이티브 엔진이 없는 빌드: 카메라 화면이 실시간 미리보기를 쓰고 얼굴 보정 버튼을 숨긴다', (tester) async {
+    testWidgets('네이티브 엔진이 없는 빌드: 카메라 화면이 실시간 미리보기를 쓰고, 보정 판엔 피부만(얼굴형 없음)', (tester) async {
       final source = FakeCameraSource();
       final app = TestApp(
         cameraEngine: FallbackCameraEngine(
@@ -715,9 +799,16 @@ void main() {
       final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
       expect(find.byKey(const ValueKey('camera.live')), findsOneWidget);
       expect(find.byType(Texture), findsNothing);
-      expect(find.byTooltip(l.cameraBeautyAdjust), findsNothing);
-      expect(find.byTooltip(l.faceEffectTray), findsNothing);
+      expect(find.byTooltip(l.faceEffectTray), findsNothing, reason: '얼굴을 못 찾는 엔진');
       expect(find.byTooltip(l.cameraTimer), findsOneWidget, reason: '나머지 도구는 그대로');
+      await tester.tap(find.byTooltip(l.cameraBeautyAdjust));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('deck.item.skin.smooth')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('deck.item.face.shape.slim')),
+        findsNothing,
+        reason: '얼굴형은 못 그린다',
+      );
       expect(source.opened, CameraLens.front);
       expect(tester.takeException(), isNull);
     });
@@ -1032,7 +1123,7 @@ void main() {
       await e.close();
     });
 
-    testWidgets('실시간 카메라 화면: 얼굴 효과 버튼이 보이고(보정 버튼은 숨김), 고르면 효과 칸이 그려진다', (tester) async {
+    testWidgets('실시간 카메라 화면: 얼굴 효과 버튼이 보이고, 고르면 효과 칸이 그려진다', (tester) async {
       final source = FakeCameraSource();
       final engine = LiveCameraEngine(
         source: source,
@@ -1050,7 +1141,6 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
-      expect(find.byTooltip(l.cameraBeautyAdjust), findsNothing);
       expect(find.byTooltip(l.faceEffectTray), findsOneWidget);
       await tester.tap(find.byTooltip(l.faceEffectTray));
       await tester.pumpAndSettle();
@@ -1068,6 +1158,108 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('camera.live.faceFx')), findsOneWidget);
       expect(engine.liveLook.faces.value, isNotEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+  group('피부 보정 (실시간 엔진)', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('bc_skin_test'));
+    tearDown(() => dir.deleteSync(recursive: true));
+    ToolDef tool(String id) => builtInTools.firstWhere((t) => t.id == id);
+    RenderPlan beautyPlan(Map<String, Map<String, Object?>> ops) {
+      var stack = EditStack.empty;
+      for (final MapEntry(:key, :value) in ops.entries) {
+        stack = stack.apply(
+          EditOp(
+            id: 'b.$key',
+            type: key,
+            params: {...tool(key).defaults, ...value},
+            createdAt: DateTime.utc(2026),
+          ),
+        );
+      }
+      return RenderPlan.build(stack);
+    }
+
+    test('그릴 수 있는 건 피부 단계(매끈·톤)만 — 얼굴형은 보정 판에도 안 올린다', () {
+      expect(LiveCameraEngine.drawsTool(tool('skin.smooth')), isTrue);
+      expect(LiveCameraEngine.drawsTool(tool('skin.tone')), isTrue);
+      expect(LiveCameraEngine.drawsTool(tool('face.shape.slim')), isFalse);
+    });
+
+    test('보정 계획에서 피부 값만 미리보기에 넘기고, 찍으면 필터 사진·입히기 전 사진 둘 다 같은 피부 보정', () async {
+      final source = FakeCameraSource(width: 4, height: 8);
+      final exporter = RecordingExporter();
+      final e = LiveCameraEngine(source: source, exporter: exporter, captureDir: () async => dir);
+      await e.open(const CameraConfig(lens: CameraLens.rear, aspectRatio: 1));
+      await e.setBeautyPlan(
+        beautyPlan({
+          'skin.smooth': {'amount': 60},
+          'skin.tone': {'brightness': 20},
+          'face.shape.slim': {'amount': 40},
+        }),
+      );
+      expect(e.liveLook.skin.smooth, closeTo(0.6, 1e-9));
+      expect(e.liveLook.skin.brightness, greaterThan(0));
+      final f = builtInFilters.firstWhere((d) => !d.isPro);
+      await e.setFilter(_layer(f));
+      source.onFrame!(nv21(4, 8, (x, y) => 120));
+      final r = await e.capture();
+      List<String> tools(ExportRequest q) => [for (final s in q.plan.steps) s.tool.id];
+      expect(tools(exporter.requests[0]), containsAll(['skin.smooth', 'skin.tone', 'filter.lut']));
+      expect(tools(exporter.requests[0]), isNot(contains('face.shape.slim')));
+      expect(tools(exporter.requests[1]), containsAll(['skin.smooth', 'skin.tone']));
+      expect(
+        tools(exporter.requests[1]),
+        isNot(contains('filter.lut')),
+        reason: '입히기 전 사진 = 필터만 뺀 것',
+      );
+      expect(r.filterId, f.id);
+      await e.setBeautyPlan(RenderPlan.build(EditStack.empty));
+      expect(e.liveLook.skin, noSkin, reason: '보정 끄면 미리보기도 원래대로');
+      await e.close();
+    });
+
+    test('필터 없이 피부 보정만 켜고 찍어도 사진은 하나, 피부 보정은 들어간다', () async {
+      final source = FakeCameraSource(width: 4, height: 8);
+      final exporter = RecordingExporter();
+      final e = LiveCameraEngine(source: source, exporter: exporter, captureDir: () async => dir);
+      await e.open(const CameraConfig(lens: CameraLens.rear, aspectRatio: 1));
+      await e.setBeautyPlan(
+        beautyPlan({
+          'skin.smooth': {'amount': 50},
+        }),
+      );
+      source.onFrame!(nv21(4, 8, (x, y) => 120));
+      final r = await e.capture();
+      expect(exporter.requests, hasLength(1));
+      expect([for (final s in exporter.request!.plan.steps) s.tool.id], ['skin.smooth']);
+      expect(r.filterId, isNull);
+      expect(r.rawPath, isNull);
+      await e.close();
+    });
+
+    testWidgets('실시간 카메라 화면: 보정 막대를 올리면 미리보기 피부 값이 바로 바뀐다', (tester) async {
+      final source = FakeCameraSource();
+      final engine = LiveCameraEngine(source: source, exporter: RecordingExporter());
+      final app = TestApp(
+        cameraEngine: FallbackCameraEngine(
+          FakeCameraEngine(failWith: EngineErrorCode.unsupported),
+          engine,
+        ),
+      );
+      await app.pump(tester, location: Routes.camera);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+      await tester.tap(find.byTooltip(l.cameraBeautyAdjust));
+      await tester.pumpAndSettle();
+      final before = engine.liveLook.skin.smooth;
+      await tester.tap(find.byKey(const ValueKey('deck.plus')));
+      await tester.pumpAndSettle();
+      expect(engine.liveLook.skin.smooth, greaterThan(before));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

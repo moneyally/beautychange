@@ -43,6 +43,17 @@ class LiveLook extends ChangeNotifier {
   /// 필터 띠 동그라미용 작은 정사각형 프레임 (엔진 `thumbEvery` 마다, 렌즈를 바꾸면 바로).
   final ValueNotifier<LiveThumbFrame?> thumb = ValueNotifier(null);
 
+  Skin _skin = noSkin;
+
+  /// 카메라 피부 보정 (매끈·결·톤, 편집기와 같은 값). 미리보기 셰이더가 그리고 찍을 때 같은 계획을 저장기에 넘긴다.
+  Skin get skin => _skin;
+
+  void _setSkin(Skin skin) {
+    if (skin == _skin) return;
+    _skin = skin;
+    notifyListeners();
+  }
+
   /// 얼굴 효과를 붙일 얼굴 (바로 선 프레임 0~1, 흔들림을 줄인 것). 효과를 켰을 때만 찾는다.
   final ValueNotifier<List<FaceGeometry>> faces = ValueNotifier(const []);
 
@@ -153,7 +164,8 @@ List<SparklePoint> trackSparkles(
 /// - 반짝이: 프레임을 [analyzeEvery] 마다 작게 보고 밝은 점·얼굴 둘레를 찾는다 (편집기와 같은 고르기).
 /// - 찍기: 셔터음 없이 마지막 프레임을 저장해 편집기 저장기(DartExporter)로 같은 필터·효과를 입힌다.
 ///   고화질 촬영을 켰을 때만 기기 사진 찍기 (셔터음이 날 수 있다 — 설정 화면이 알린다).
-/// - 얼굴형·피부 보정·얼굴 효과는 그리지 않는다 ([drawsBeauty] false — 화면이 그 버튼을 숨긴다).
+/// - 피부 보정(매끈·톤)은 미리보기 셰이더가 그리고 찍은 사진에도 같은 계획으로 넣는다. 얼굴형은 그리지 않는다 ([drawsTool]).
+/// - 얼굴 효과는 얼굴 점 위에 그린다 (ADR 0034).
 class LiveCameraEngine implements CameraEngine, LiveCameraView {
   new({
     required this.source,
@@ -183,8 +195,12 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   final Future<Directory> Function() _captureDir;
   final DateTime Function() _clock;
 
-  /// 이 엔진은 얼굴형·피부 보정을 그리지 못한다. 얼굴 효과는 얼굴을 찾을 수 있으면 그린다 ([drawsFaceEffects], ADR 0034).
-  static const drawsBeauty = false;
+  /// 이 엔진은 얼굴형을 그리지 못한다 (피부 보정 매끈·톤은 그린다 — [drawsTool]). 얼굴 효과는 얼굴을 찾을 수 있으면 그린다
+  /// ([drawsFaceEffects], ADR 0034).
+  static const drawsReshape = false;
+
+  /// 카메라 보정 판에 올릴 수 있는 도구: 피부 단계(매끈·톤·번들거림)만. 얼굴형·화장은 안 그린다.
+  static bool drawsTool(ToolDef t) => t.stage == RenderStage.skin && liveSupportsTool(t);
 
   bool get drawsFaceEffects => faces != null;
 
@@ -267,9 +283,16 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     _look._setFilter(left, split >= 1 ? null : right, split.clamp(0.0, 1.0), effectsOfLayer(left));
   }
 
+  /// 지금 보정 계획에서 이 엔진이 그리는 단계만 (피부). 찍을 때 필터와 같이 저장기에 넘긴다.
+  List<RenderStep> _beauty = const [];
+
   @override
   Future<void> setBeautyPlan(RenderPlan plan) async {
-    // 이 엔진은 보정을 그리지 않는다 (화면이 보정 버튼을 숨긴다). 받기만 한다.
+    _beauty = [
+      for (final s in plan.steps)
+        if (drawsTool(s.tool)) s,
+    ];
+    _look._setSkin(LiveRecipe.from(RenderPlan.build(_stackOf(_beauty))).skin);
   }
 
   @override
@@ -409,8 +432,10 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     }
     final out = '${dir.path}/capture_$stamp.jpg';
     final layer = _look.left;
-    final plan = capturePlan(layer);
-    final filterId = plan.steps.isEmpty ? null : filterIdOfAsset(layer.lutAsset);
+    final plan = capturePlan(layer, beauty: _beauty);
+    final filterId = filterIdOfAsset(layer.lutAsset) == null || layer.intensity <= 0
+        ? null
+        : filterIdOfAsset(layer.lutAsset);
     // 필터를 입히면 입히기 전 사진도 남긴다 → 편집기에서 필터를 바꾸거나 빼고, 저장 때 PRO 필터를 뺄 수 있다
     // (ADR 0019 보탬). 조용한 촬영의 프레임(BMP)은 크니 JPEG 로 바꿔 두고, 기기 사진은 그대로 쓴다.
     // 얼굴 효과는 입히기 전 사진에도 넣는다 (기기 사진도 그대로 두지 않고 효과를 그려 새로 쓴다).
@@ -428,7 +453,8 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
           : exporter.export(
               ExportRequest(
                 sourcePath: raw,
-                plan: RenderPlan.build(EditStack.empty),
+                // 입히기 전 사진 = 필터만 뺀 것 (피부 보정은 찍을 때 정한 것이라 그대로).
+                plan: capturePlan(FilterLayer.original, beauty: _beauty),
                 outPath: keep,
                 quality: 95,
               ),
@@ -479,17 +505,34 @@ Future<Uint8List> _frameToBmp(CameraFrame shot, double aspect) => Isolate.run(()
 });
 
 /// 찍은 사진에 입힐 계획: 지금 필터 한 장 (강도 그대로). 저장기가 필터 기본 효과(반짝이 등)도 같이 그린다.
-RenderPlan capturePlan(FilterLayer layer) {
+RenderPlan capturePlan(FilterLayer layer, {List<RenderStep> beauty = const []}) {
   final id = filterIdOfAsset(layer.lutAsset);
-  if (id == null || layer.intensity <= 0) return RenderPlan.build(EditStack.empty);
-  return RenderPlan.build(
-    EditStack.empty.apply(
+  var stack = _stackOf(beauty);
+  if (id != null && layer.intensity > 0) {
+    stack = stack.apply(
       EditOp(
         id: 'cam.filter',
         type: 'filter.lut',
         params: {'filter': id, 'amount': layer.intensity},
         createdAt: DateTime.utc(2026),
       ),
-    ),
-  );
+    );
+  }
+  return RenderPlan.build(stack);
+}
+
+/// 보정 계획 단계를 다시 편집 줄로 (같은 값, 같은 도구).
+EditStack _stackOf(List<RenderStep> steps) {
+  var stack = EditStack.empty;
+  for (final s in steps) {
+    stack = stack.apply(
+      EditOp(
+        id: 'cam.${s.tool.id}',
+        type: s.tool.id,
+        params: s.params,
+        createdAt: DateTime.utc(2026),
+      ),
+    );
+  }
+  return stack;
 }

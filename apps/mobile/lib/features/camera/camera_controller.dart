@@ -7,6 +7,7 @@ import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
     show SaveDone, SaveFailed, SaveNeedsPro, SaveOutcome;
 import 'package:edit_core/edit_core.dart';
@@ -443,9 +444,19 @@ class CameraController extends Notifier<CameraViewState> {
             t.tier == ToolTier.free &&
             !t.macro &&
             !(policy.isUnder14 && t.minorHidden) &&
-            mainParam(t) != null)
+            mainParam(t) != null &&
+            _engineDraws(t))
           t,
     ];
+  }
+
+  /// 지금 엔진이 그 도구를 미리보기에 그릴 수 있나. 실시간 카메라 엔진(네이티브 엔진이 없는 빌드)은 피부 단계만.
+  bool _engineDraws(ToolDef t) {
+    final live = switch (_engine) {
+      final LiveCameraView v => v.liveLook,
+      _ => null,
+    };
+    return live == null || LiveCameraEngine.drawsTool(t);
   }
 
   /// 이 기기의 카메라 보정 등급 (모르면 q1).

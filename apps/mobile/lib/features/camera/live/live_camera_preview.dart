@@ -7,6 +7,7 @@ import 'package:beautychange/features/camera/face_fx/face_fx_paint.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
+import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -148,9 +149,10 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     if (prog == null || blank == null) return null;
     final l = _slot(look.left);
     final r = look.split < 1 ? _slot(look.right) : (0.0, 0.0, 0.0, null);
-    if (l.$1 == 0 && r.$1 == 0) return null;
+    final skin = look.skin;
+    if (l.$1 == 0 && r.$1 == 0 && skin == noSkin) return null;
     // 같은 값이면 앞 필터를 그대로 (다시 그릴 때마다 셰이더를 새로 만들지 않게).
-    final key = (l, r, look.split);
+    final key = (l, r, look.split, skin);
     if (key == _filterKey) return _lastFilter;
     _filterKey = key;
     final shader = prog.fragmentShader()
@@ -164,6 +166,12 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
       ..setFloat(8, r.$3)
       ..setFloat(9, 0)
       ..setFloat(10, look.split >= 1 ? 1 : look.split)
+      // 피부 보정 (편집기 live_tone.frag 와 같은 값).
+      ..setFloat(11, skin.smooth)
+      ..setFloat(12, skin.texture)
+      ..setFloat(13, skin.warmth)
+      ..setFloat(14, skin.brightness)
+      ..setFloat(15, skin.shine)
       ..setImageSampler(1, l.$4 ?? blank)
       ..setImageSampler(2, r.$4 ?? blank);
     return _lastFilter = ui.ImageFilter.shader(shader);

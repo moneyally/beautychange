@@ -8,6 +8,7 @@ import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/editor/live/auto_tone_sampler.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
@@ -46,6 +47,11 @@ final faceLocatorProvider = Provider<FaceLocator>((ref) => const MlKitFaceLocato
 
 /// 사진마다 찾은 얼굴 기억 (미리보기·저장·도구 보이기 공통).
 final faceStoreProvider = Provider<FaceStore>((ref) => FaceStore(ref.watch(faceLocatorProvider)));
+
+/// 자동 보정 분석 (사진마다 한 번, ADR 0033).
+final autoToneProvider = Provider<AutoToneSampler>(
+  (ref) => AutoToneSampler(ref.watch(faceStoreProvider)),
+);
 
 /// 네이티브 엔진 먼저, 저장이 안 되면 Flutter 저장기 (ADR 0016).
 final renderEngineProvider = Provider<RenderEngine>(

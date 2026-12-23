@@ -111,6 +111,7 @@ class EditorState {
     this.error,
     this.faces,
     this.deckBase,
+    this.autoTone,
   }) : stack = stack ?? EditStack.empty;
 
   final EditorStatus status;
@@ -132,6 +133,9 @@ class EditorState {
   /// 묶음 화면(피부·얼굴형)에 들어올 때의 편집 기록. ✕ 를 누르면 여기로 돌아간다. null = 묶음 화면 밖.
   final EditStack? deckBase;
 
+  /// 자동 보정이 이 사진에 만든 `adjust.basic` 값 (AutoTone.keys). null = 아직이거나 분석 못 함 → 도구를 숨긴다.
+  final Map<String, int>? autoTone;
+
   EditorState copyWith({
     EditorStatus? status,
     Project? project,
@@ -145,6 +149,7 @@ class EditorState {
     EngineErrorCode? Function()? error,
     List<FaceGeometry>? faces,
     EditStack? Function()? deckBase,
+    Map<String, int>? autoTone,
   }) => EditorState(
     status: status ?? this.status,
     project: project ?? this.project,
@@ -158,6 +163,7 @@ class EditorState {
     error: error != null ? error() : this.error,
     faces: faces ?? this.faces,
     deckBase: deckBase != null ? deckBase() : this.deckBase,
+    autoTone: autoTone ?? this.autoTone,
   );
 }
 
@@ -193,8 +199,12 @@ class SaveFailed extends SaveOutcome {
 
 /// 에디터가 지금 다룰 수 있는 도구인지. 붓·영역·곡선·글자 같은 전용 입력 UI 가 필요한 도구와
 /// 서버가 필요한 AI 도구는 해당 화면이 붙을 때까지 목록에 넣지 않는다 (누를 수 없는 버튼을 만들지 않는다).
+/// 편집기가 여는 macro 도구 (분석해서 다른 도구 값을 만든다). 나머지 macro(화장 한 번에 등)는 아직 숨긴다.
+const editorMacros = {'adjust.auto'};
+
 bool editorSupports(ToolDef tool) {
-  if (tool.isCloud || tool.macro || tool.release == ReleaseScope.later) return false;
+  if (tool.isCloud || tool.release == ReleaseScope.later) return false;
+  if (tool.macro && !editorMacros.contains(tool.id)) return false;
   for (final p in tool.params) {
     switch (p.type) {
       case ParamType.int:
@@ -279,6 +289,7 @@ class EditorController extends Notifier<EditorState> {
       }
       state = state.copyWith(status: EditorStatus.ready, project: project, stack: project.stack);
       unawaited(_findFaces(project.sourcePath));
+      unawaited(_analyzeTone(project.sourcePath));
       await _openPreview(project.sourcePath);
     } on Object {
       if (!ref.mounted) return;
@@ -346,6 +357,13 @@ class EditorController extends Notifier<EditorState> {
     }
   }
 
+  /// 자동 보정 값을 미리 만들어 둔다 (긴 변 256 그림, 얼굴이 있으면 얼굴 밝기 기준). 못 하면 도구가 숨는다.
+  Future<void> _analyzeTone(String path) async {
+    final auto = await ref.read(autoToneProvider).analyze(path);
+    if (!ref.mounted || auto == null) return;
+    state = state.copyWith(autoTone: auto);
+  }
+
   /// 얼굴형 도구를 쓸 수 있는지 정하려고 얼굴을 찾는다 (기기 안 ML Kit, ADR 0018). 실패하면 빈 목록.
   Future<void> _findFaces(String path) async {
     final faces = await ref.read(faceStoreProvider).facesFor(path);
@@ -384,8 +402,26 @@ class EditorController extends Notifier<EditorState> {
     sourceId: state.project?.id,
   );
 
-  EditOp _draftOp(ToolDraft d) =>
-      EditOp(id: 'draft', type: d.tool.id, params: d.params, createdAt: d.openedAt);
+  EditOp _draftOp(ToolDraft d) => _opOf(d, id: 'draft', at: d.openedAt);
+
+  /// 고치는 값 → 편집 기록 한 줄. 자동 보정(macro)은 그 자체가 아니라 만든 `adjust.basic` 값으로 남긴다 —
+  /// 지금 기본 조정의 다른 값(채도 등)은 그대로 두고 자동이 정하는 값만 바꾼다 (ADR 0033).
+  EditOp _opOf(ToolDraft d, {required String id, required DateTime at}) {
+    if (d.tool.id == 'adjust.auto') {
+      final base = state.stack.active
+          .where((op) => op.type == 'adjust.basic' && op.enabled)
+          .lastOrNull
+          ?.params;
+      final amount = (d.params['amount'] as num?)?.round() ?? 100;
+      return EditOp(
+        id: id,
+        type: 'adjust.basic',
+        params: AutoTone.apply({...?base}, state.autoTone ?? const {}, amount),
+        createdAt: at,
+      );
+    }
+    return EditOp(id: id, type: d.tool.id, params: d.params, createdAt: at);
+  }
 
   Future<void> _pushPreview() async {
     final id = state.preview?.textureId;
@@ -407,6 +443,8 @@ class EditorController extends Notifier<EditorState> {
             (!live || liveSupportsTool(t)) &&
             // 실시간 렌더러의 얼굴형은 얼굴 윤곽이 있어야 그린다 — 얼굴을 못 찾은 사진엔 도구를 숨긴다.
             (!live || !reshapeTools.contains(t.id) || hasFace) &&
+            // 자동 보정은 이 사진을 분석해 둔 뒤에만.
+            (!t.macro || state.autoTone != null) &&
             gate.toolAccess(t, e, policy: _policy) is! ToolHidden)
           t,
     ];
@@ -503,7 +541,7 @@ class EditorController extends Notifier<EditorState> {
   }
 
   void _applyDraft(ToolDraft d) {
-    final op = EditOp(id: _newId(), type: d.tool.id, params: d.params, createdAt: DateTime.now());
+    final op = _opOf(d, id: _newId(), at: DateTime.now());
     final amount = d.params['amount'];
     _analytics.toolApply(
       tool: d.tool.id,

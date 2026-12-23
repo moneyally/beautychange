@@ -322,6 +322,7 @@ double _curveAt(Uint8List t, int ch, double v) {
 /// 실시간 렌더러가 그릴 수 있는 도구와 값.
 const Set<String> liveTools = {
   ...reshapeTools,
+  'adjust.auto',
   'adjust.basic',
   'adjust.curve',
   'adjust.hsl',

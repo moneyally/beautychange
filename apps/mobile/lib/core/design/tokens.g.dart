@@ -172,22 +172,23 @@ abstract final class BcMotion {
   static const workingLoop = Duration(milliseconds: 2800);
 }
 
-/// 글자 크기·줄 높이(논리 픽셀)·굵기.
+/// 글자 크기·줄 높이(논리 픽셀)·굵기·자간(논리 픽셀, 음수 = 좁게).
 class BcTypeSpec {
-  const BcTypeSpec(this.size, this.lineHeightPx, this.weight);
+  const BcTypeSpec(this.size, this.lineHeightPx, this.weight, {this.tracking = 0});
 
   final double size;
   final double lineHeightPx;
   final FontWeight weight;
+  final double tracking;
 
   /// TextStyle.height 에 넣는 비율.
   double get height => lineHeightPx / size;
 }
 
 abstract final class BcType {
-  static const display = BcTypeSpec(28, 36, FontWeight.w700);
-  static const title = BcTypeSpec(20, 28, FontWeight.w600);
-  static const headline = BcTypeSpec(17, 24, FontWeight.w600);
+  static const display = BcTypeSpec(26, 34, FontWeight.w700, tracking: -0.4);
+  static const title = BcTypeSpec(20, 28, FontWeight.w600, tracking: -0.3);
+  static const headline = BcTypeSpec(17, 24, FontWeight.w600, tracking: -0.2);
   static const body = BcTypeSpec(15, 22, FontWeight.w400);
   static const button = BcTypeSpec(16, 22, FontWeight.w600);
   static const label = BcTypeSpec(13, 18, FontWeight.w500);

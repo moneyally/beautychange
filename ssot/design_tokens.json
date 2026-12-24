@@ -184,19 +184,19 @@
   },
   "type": {
     "display": {
-      "size": 28,
-      "height": 36,
-      "weight": 700
+      "size": 26,
+      "height": 34,
+      "weight": 700, "tracking": -0.4
     },
     "title": {
       "size": 20,
       "height": 28,
-      "weight": 600
+      "weight": 600, "tracking": -0.3
     },
     "headline": {
       "size": 17,
       "height": 24,
-      "weight": 600
+      "weight": 600, "tracking": -0.2
     },
     "body": {
       "size": 15,

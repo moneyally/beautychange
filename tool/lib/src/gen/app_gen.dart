@@ -469,13 +469,14 @@ String tokensDart(TokensSpec t) {
   b
     ..writeln('}')
     ..writeln()
-    ..writeln('/// 글자 크기·줄 높이(논리 픽셀)·굵기.')
+    ..writeln('/// 글자 크기·줄 높이(논리 픽셀)·굵기·자간(논리 픽셀, 음수 = 좁게).')
     ..writeln('class BcTypeSpec {')
-    ..writeln('  const BcTypeSpec(this.size, this.lineHeightPx, this.weight);')
+    ..writeln('  const BcTypeSpec(this.size, this.lineHeightPx, this.weight, {this.tracking = 0});')
     ..writeln()
     ..writeln('  final double size;')
     ..writeln('  final double lineHeightPx;')
     ..writeln('  final FontWeight weight;')
+    ..writeln('  final double tracking;')
     ..writeln()
     ..writeln('  /// TextStyle.height 에 넣는 비율.')
     ..writeln('  double get height => lineHeightPx / size;')
@@ -485,8 +486,10 @@ String tokensDart(TokensSpec t) {
   final type = t.json['type']! as Map<String, Object?>;
   for (final e in type.entries) {
     final v = e.value! as Map<String, Object?>;
+    final tracking = v['tracking'];
+    final tail = tracking is num && tracking != 0 ? ', tracking: $tracking' : '';
     b.writeln(
-      '  static const ${safeIdent(e.key)} = BcTypeSpec(${v['size']}, ${v['height']}, FontWeight.w${v['weight']});',
+      '  static const ${safeIdent(e.key)} = BcTypeSpec(${v['size']}, ${v['height']}, FontWeight.w${v['weight']}$tail);',
     );
   }
   b.writeln('}');

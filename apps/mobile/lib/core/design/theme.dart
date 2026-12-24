@@ -28,6 +28,8 @@ ThemeData buildTheme(Brightness brightness) {
     fontSize: s.size,
     height: s.height,
     fontWeight: s.weight,
+    // 큰 제목만 살짝 좁힌다 (토큰 type.*.tracking). 본문은 글꼴 기본 그대로.
+    letterSpacing: s.tracking == 0 ? null : s.tracking,
     color: c,
   );
   final text = TextTheme(

@@ -372,6 +372,17 @@ void _checkFont(Ssot s, Issues issues) {
   for (final w in used) {
     if (!weights.containsKey(w)) issues.error(where, '글자 토큰이 굵기 $w 를 쓰는데 글꼴 파일이 없어요');
   }
+  // 자간: 큰 제목만 살짝 좁힌다 (본문은 글꼴 기본 — Pretendard 는 자간 없이 쓰도록 만든 글꼴).
+  // 크기의 3% 보다 좁히면 한글 받침이 붙어 보인다.
+  for (final e in ((s.tokens.json['type'] as Map<String, Object?>?) ?? const {}).entries) {
+    final v = e.value! as Map<String, Object?>;
+    final tr = v['tracking'];
+    if (tr == null) continue;
+    final size = (v['size'] as num?)?.toDouble() ?? 0;
+    if (tr is! num || tr > 0.5 || tr < -size * 0.03) {
+      issues.error('design_tokens.json.type.${e.key}.tracking', '자간은 -크기×3% ~ 0.5 사이 숫자여야 해요');
+    }
+  }
   final pubspec = s.repo.readOrNull('apps/mobile/pubspec.yaml') ?? '';
   if (!RegExp('family:\\s*${RegExp.escape(family)}\\s*\$', multiLine: true).hasMatch(pubspec)) {
     issues.error('apps/mobile/pubspec.yaml', 'fonts 에 family: $family 가 없어요');

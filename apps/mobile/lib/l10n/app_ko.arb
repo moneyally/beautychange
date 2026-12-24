@@ -1888,6 +1888,68 @@
   "@paywallPurchaseFailed": {
     "description": "결제 실패"
   },
+  "presetSaveButton": "내 보정 저장",
+  "@presetSaveButton": {
+    "description": "편집기 버튼: 지금 보정값을 저장"
+  },
+  "presetSaveTitle": "내 보정에 저장",
+  "@presetSaveTitle": {
+    "description": "저장 시트 제목"
+  },
+  "presetSaveBody": "다음 사진에 한 번에 입힐 수 있어요.",
+  "@presetSaveBody": {
+    "description": "저장 시트 설명"
+  },
+  "presetNameLabel": "이름",
+  "@presetNameLabel": {
+    "description": "내 보정 이름 칸"
+  },
+  "presetWithColor": "필터와 색도 같이",
+  "@presetWithColor": {
+    "description": "저장 시트 스위치: 필터·색 값까지 담기"
+  },
+  "presetWhoSave": "누구 보정을 저장할까요?",
+  "@presetWhoSave": {
+    "description": "여러 명 사진에서 저장할 사람 고르기"
+  },
+  "presetWhoApply": "누구에게 입힐까요?",
+  "@presetWhoApply": {
+    "description": "여러 명 사진에서 입힐 사람 고르기"
+  },
+  "presetManageTitle": "내 보정",
+  "@presetManageTitle": {
+    "description": "내 보정 목록 시트 제목"
+  },
+  "presetManageTooltip": "내 보정 관리",
+  "@presetManageTooltip": {
+    "description": "내 보정 목록 열기 버튼"
+  },
+  "presetSavedToast": "내 보정에 저장했어요",
+  "@presetSavedToast": {
+    "description": "저장 뒤 안내"
+  },
+  "presetDeletedToast": "내 보정을 지웠어요",
+  "@presetDeletedToast": {
+    "description": "지운 뒤 안내 (되돌리기 버튼과 같이)"
+  },
+  "presetDefaultName": "내 보정 {number}",
+  "@presetDefaultName": {
+    "description": "새 내 보정의 처음 이름",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "presetToolCount": "보정 {count}개",
+  "@presetToolCount": {
+    "description": "내 보정에 담긴 도구 수",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "projectsTitle": "프로젝트",
   "@projectsTitle": {
     "description": "프로젝트 탭 제목"

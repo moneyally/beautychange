@@ -66,7 +66,21 @@ class TemplateMarks extends Table {
   Set<Column<Object>> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [Projects, AiJobs, AiJobImages, TemplateMarks])
+/// 내 보정 (ADR 0040): 저장해 두고 다음 사진에 한 번에 입히는 보정값 묶음. 사진·얼굴 정보는 없다.
+@DataClassName('PresetRow')
+class Presets extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+
+  /// BeautyPreset JSON (자기 버전 `v` 를 들고 있다).
+  TextColumn get presetJson => text()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [Projects, AiJobs, AiJobImages, TemplateMarks, Presets])
 class AppDatabase extends _$AppDatabase {
   new(super.e);
 
@@ -79,10 +93,14 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      // 2: 내 보정 표. 옛 표는 그대로 둔다 (쓰던 작업이 사라지지 않게).
+      if (from < 2) await m.createTable(presets);
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },

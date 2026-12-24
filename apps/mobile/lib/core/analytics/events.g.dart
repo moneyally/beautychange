@@ -143,6 +143,15 @@ enum EvFilterIntensityChangeLens {
   final String wire;
 }
 
+enum EvWho {
+  all('all'),
+  one('one');
+
+  const EvWho(this.wire);
+
+  final String wire;
+}
+
 enum EvReason {
   network('network'),
   safety('safety'),
@@ -287,6 +296,12 @@ class Analytics {
 
   void filterFavorite({required String filterId, required bool onValue}) =>
       _sink.track('filter_favorite', {'filter_id': filterId, 'on': onValue});
+
+  void presetSave({required int tools, required bool withColor}) =>
+      _sink.track('preset_save', {'tools': tools, 'with_color': withColor});
+
+  void presetApply({required int tools, required EvWho who}) =>
+      _sink.track('preset_apply', {'tools': tools, 'who': who.wire});
 
   void recipeCreate() => _sink.track('recipe_create', {});
 

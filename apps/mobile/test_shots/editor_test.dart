@@ -10,6 +10,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/presets/preset_store.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -165,5 +166,56 @@ void main() {
     c.setParam('brightness', 12);
     await settle();
     await snap('7_adjust');
+  });
+
+  testWidgets('내 보정', skip: path == null, (tester) async {
+    final app = await open(tester);
+    const args = EditorArgs(projectId: 'p1', category: ToolCategory.beauty);
+    Future<void> settle([int n = 12]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Future<void> snap(String name) =>
+        expectLater(find.byType(MaterialApp), matchesGoldenFile('out/ed_$name.png'));
+    await settle(40);
+    final c = app.container.read(editorControllerProvider(args).notifier);
+    BeautyPreset p(String id, String name, Map<String, Map<String, Object?>> v) =>
+        BeautyPreset(id: id, name: name, values: v);
+    await tester.runAsync(() async {
+      final n = app.container.read(presetsProvider.notifier);
+      await n.add(
+        p('a', '증사용', {
+          'skin.smooth': {'amount': 20},
+        }),
+      );
+      await n.add(
+        p('b', '셀카 데일리', {
+          'skin.smooth': {'amount': 45},
+          'face.midface.length': {'amount': -25},
+          'face.eyes.aegyo': {'amount': 50},
+          'filter.lut': {'filter': 'film_gray', 'amount': 60},
+        }),
+      );
+      c
+        ..openTool(ToolRegistry.builtIn['makeup.blush']!)
+        ..setParam('amount', 40);
+      await c.applyTool();
+    });
+    await settle();
+    await snap('p1_bar');
+    await tester.tap(find.byKey(const ValueKey('preset.save')));
+    await settle();
+    await snap('p2_save');
+    await tester.tapAt(const Offset(20, 60));
+    await settle();
+    await tester.tap(find.byKey(const ValueKey('preset.b')));
+    await settle(20);
+    await snap('p3_worn');
+    await tester.tap(find.byKey(const ValueKey('preset.manage')));
+    await settle();
+    await snap('p4_manage');
   });
 }

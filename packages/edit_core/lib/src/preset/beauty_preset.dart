@@ -15,23 +15,29 @@ class BeautyPreset {
       });
 
   /// 편집 스택의 실제 적용 결과에서 프리셋을 만든다.
-  /// 얼굴 도구는 [faceId] 얼굴 값만, 이미지 도구는 그대로 담는다.
+  /// 얼굴 도구는 [faceId] 얼굴에 보이는 값(모두에게 건 것 + 그 얼굴에만 건 것), 이미지 도구는 그대로 담는다.
+  /// [faceId] 가 null 이면 모두에게 건 값만. [withImage] 가 false 면 얼굴 도구만 (필터·색은 사진마다 달라서).
+  /// 세기가 0 이라 그림이 안 바뀌는 도구는 담지 않는다.
   factory fromStack(
     EditStack stack, {
     required String id,
     required String name,
     int? faceId,
+    bool withImage = true,
     ToolRegistry? registry,
   }) {
     final plan = RenderPlan.build(stack, registry: registry);
     final values = <String, Map<String, Object?>>{};
-    for (final step in plan.steps) {
+    for (final step in plan.stepsFor(faceId)) {
       final tool = step.tool;
       if (!tool.presetable || tool.macro || tool.isCloud || tool.accumulate) continue;
-      if (tool.scope == ToolScope.face && faceId != null && step.op.target.faceId != faceId) {
-        continue;
+      if (!withImage && tool.scope != ToolScope.face) continue;
+      if (step.params['amount'] == 0) {
+        // 이 사람만 0 으로 내린 값 = 모두에게 건 앞의 값도 없앤다.
+        values.remove(tool.id);
+      } else {
+        values[tool.id] = step.params;
       }
-      values[tool.id] = step.params;
     }
     return BeautyPreset(id: id, name: name, values: values);
   }
@@ -55,13 +61,25 @@ class BeautyPreset {
 
   bool get isEmpty => values.isEmpty;
 
+  /// 담긴 것 중 얼굴에 거는 도구가 있나 / 사진 전체에 거는 도구가 있나.
+  bool hasFaceTools([ToolRegistry? registry]) => _has(registry, face: true);
+  bool hasImageTools([ToolRegistry? registry]) => _has(registry, face: false);
+
+  bool _has(ToolRegistry? registry, {required bool face}) => values.keys.any((id) {
+    final tool = (registry ?? ToolRegistry.builtIn)[id];
+    return tool != null && (tool.scope == ToolScope.face) == face;
+  });
+
   /// 프리셋을 스택에 적용한다. 얼굴 도구는 [faceIds] 의 얼굴마다 하나씩 만든다.
+  /// null 이면 모두에게(대상 없이 하나), 빈 목록이면 얼굴 도구를 걸지 않는다 (얼굴이 없는 사진).
+  /// [sessionId] 를 주면 만든 op 들이 되돌리기 한 번에 같이 빠진다.
   /// 레지스트리에 없거나 더는 프리셋에 담을 수 없는 도구는 건너뛴다 (예전 버전 프리셋).
   EditStack applyTo(
     EditStack stack, {
-    required List<int> faceIds,
+    required List<int>? faceIds,
     required String Function() newId,
     required DateTime now,
+    String? sessionId,
     ToolRegistry? registry,
   }) {
     final reg = registry ?? ToolRegistry.builtIn;
@@ -70,11 +88,18 @@ class BeautyPreset {
       final tool = reg[entry.key];
       if (tool == null || !tool.presetable || tool.macro || tool.isCloud) continue;
       final targets = tool.scope == ToolScope.face
-          ? [for (final f in faceIds) OpTarget(faceId: f)]
+          ? (faceIds == null ? [OpTarget.none] : [for (final f in faceIds) OpTarget(faceId: f)])
           : [OpTarget.none];
       for (final target in targets) {
         next = next.apply(
-          EditOp(id: newId(), type: tool.id, params: entry.value, target: target, createdAt: now),
+          EditOp(
+            id: newId(),
+            type: tool.id,
+            params: entry.value,
+            target: target,
+            sessionId: sessionId,
+            createdAt: now,
+          ),
         );
       }
     }

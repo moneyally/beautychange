@@ -23,6 +23,7 @@ import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
 import 'package:beautychange/features/editor/tool_icons.dart';
+import 'package:beautychange/features/presets/preset_bar.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -559,6 +560,7 @@ class _ToolPicker extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          PresetBar(controller: controller, stack: state.stack),
           SizedBox(
             height: _toolRowHeight(context),
             child: ListView.separated(

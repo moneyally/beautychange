@@ -75,7 +75,8 @@ tools:
     scope: face
     # 피부 값 묶음 × 세기 하나 (매끈·밝기·광·선명하게·잡티·눈 밑·치아). 얼굴을 본 결과(잡티 자리·이 보임)도 쓴다.
     # 부위 도구를 따로 고치면 그 값이 이긴다 (앱 live_heal.dart beautyAuto).
-    presetable: false
+    # 담기는 값은 세기 하나뿐이라(잡티 자리는 사진마다 다시 찾는다) 내 보정에 저장할 수 있다.
+    presetable: true
     label: toolBeautyAuto
     params:
       amount: {type: int, min: 0, max: 100, default: 30}

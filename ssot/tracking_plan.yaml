@@ -36,6 +36,8 @@ events:
   - {name: filter_swipe, props: {from: {type: string}, to: {type: string}, committed: {type: bool}, velocity_bucket: {type: enum, values: [slow, medium, fast]}}}
   - {name: filter_intensity_change, props: {filter_id: {type: string}, lens: {type: enum, values: [front, rear, editor]}}}
   - {name: filter_favorite, props: {filter_id: {type: string}, on: {type: bool}}}
+  - {name: preset_save, props: {tools: {type: int}, with_color: {type: bool}}}
+  - {name: preset_apply, props: {tools: {type: int}, who: {type: enum, values: [all, one]}}}
   - {name: recipe_create}
   - {name: recipe_share}
   - {name: ai_consent_view, props: {tool: {type: string}}}

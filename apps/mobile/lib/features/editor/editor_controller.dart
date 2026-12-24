@@ -775,6 +775,89 @@ class EditorController extends Notifier<EditorState> {
     await _persist();
   }
 
+  /// 내 보정을 입힌 기록의 묶음 번호 = `preset:<내 보정 id>:<얼굴 번호|all>:<새 번호>`.
+  static const _presetSession = 'preset';
+
+  List<String>? get _wornSession {
+    final parts = state.stack.active.lastOrNull?.sessionId?.split(':');
+    return parts != null && parts.length == 4 && parts.first == _presetSession ? parts : null;
+  }
+
+  /// 방금 입혀 둔 내 보정 (그 뒤에 다른 걸 고쳤으면 null).
+  String? get wornPreset => _wornSession?[1];
+
+  /// 사진 속 얼굴들 (왼쪽부터).
+  List<FaceGeometry> get people => state.people;
+
+  /// 얼굴 보정을 걸기 전에 누구인지 물어야 하는 사진 (얼굴 둘 이상).
+  bool get asksWho => liveOnly && state.people.length > 1;
+
+  /// 이 사람에게만 건 값이 있는 얼굴들 — 누구 보정을 저장할지 물어야 하는가.
+  List<FaceGeometry> get ownFaces {
+    final ids = committedPlan.faceIds;
+    return [
+      for (final f in state.people)
+        if (ids.any((id) => identical(faceById(id, state.people), f))) f,
+    ];
+  }
+
+  /// 지금 적용된 값을 내 보정으로. [face] 가 null 이면 모두에게 건 값만.
+  /// 다시 찾은 얼굴 번호가 조금 달라도 저장된 번호로 읽는다.
+  BeautyPreset presetNow({String? name, FaceGeometry? face, bool withImage = true}) =>
+      BeautyPreset.fromStack(
+        state.stack,
+        id: _newId(),
+        name: name ?? '',
+        faceId: face == null
+            ? null
+            : committedPlan.faceIds
+                      .where((id) => identical(faceById(id, state.people), face))
+                      .firstOrNull ??
+                  faceIdOf(face),
+        withImage: withImage,
+        registry: _registry,
+      );
+
+  /// 저장할 보정이 있나 (입혀 둔 내 보정 그대로면 또 저장하게 하지 않는다).
+  bool get canSavePreset =>
+      wornPreset == null &&
+      (!presetNow().isEmpty || ownFaces.any((f) => !presetNow(face: f).isEmpty));
+
+  /// 내 보정을 입힌다. [face] 가 null 이면 모두에게. 방금 입힌 다른 내 보정은 바꿔 입는다 (겹쳐 쌓이지 않게).
+  /// 그릴 게 하나도 없으면(얼굴이 없는 사진에 얼굴 보정만) false.
+  Future<bool> wearPreset(BeautyPreset preset, {FaceGeometry? face}) async {
+    final path = state.project?.sourcePath;
+    if (path == null || state.draft != null) return false;
+    var faces = state.faces;
+    if (liveOnly && faces == null) {
+      faces = await ref.read(faceStoreProvider).facesFor(path);
+      if (!ref.mounted || state.draft != null) return false;
+    }
+    final none = liveOnly && !(faces?.any((f) => f.usable) ?? false);
+    final target = face == null ? 'all' : '${faceIdOf(face)}';
+    final worn = _wornSession;
+    final base = worn != null && worn[2] == target ? state.stack.undo() : state.stack;
+    final next = preset.applyTo(
+      base,
+      faceIds: none
+          ? const []
+          : face == null
+          ? null
+          : [faceIdOf(face)],
+      newId: _newId,
+      now: DateTime.now(),
+      sessionId: '$_presetSession:${preset.id}:$target:${_newId()}',
+      registry: _registry,
+    );
+    final added = next.active.length - base.active.length;
+    if (added == 0) return false;
+    _analytics.presetApply(tools: added, who: face == null ? EvWho.all : EvWho.one);
+    state = state.copyWith(stack: next);
+    await _pushPreview();
+    await _persist();
+    return true;
+  }
+
   Future<void> undo() async {
     if (!state.stack.canUndo) return;
     state = state.copyWith(stack: state.stack.undo(), draft: () => null, deckBase: () => null);

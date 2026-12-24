@@ -55,6 +55,93 @@ void main() {
     });
   });
 
+  group('내 보정 저장·입히기', () {
+    BeautyPreset preset() => BeautyPreset(
+      id: 'p',
+      name: '내 보정',
+      values: const {
+        'skin.smooth': {'amount': 40},
+        'face.midface.length': {'amount': -20},
+        'filter.lut': {'filter': 'film_gray', 'amount': 60},
+      },
+    );
+
+    test('모두에게 건 값 + 그 사람 값을 담고, 그 사람만 0 으로 내린 도구는 뺀다', () {
+      final stack = stackOf([
+        op('skin.smooth', {'amount': 30}),
+        op('face.shape.slim', {'amount': 50}),
+        op('skin.smooth', {'amount': 60}, face0),
+        op('face.shape.slim', {'amount': 0}, face0),
+        op('face.nose.size', {'amount': -10}, face1),
+      ]);
+      final mine = BeautyPreset.fromStack(stack, id: 'a', name: 'a', faceId: 0);
+      expect(mine.values.keys, ['skin.smooth']);
+      expect(mine.values['skin.smooth']!['amount'], 60);
+      final all = BeautyPreset.fromStack(stack, id: 'a', name: 'a');
+      expect(all.values.keys, unorderedEquals(['skin.smooth', 'face.shape.slim']));
+      expect(all.values['skin.smooth']!['amount'], 30, reason: '남의 값이 섞이지 않는다');
+    });
+
+    test('필터·색을 빼고 얼굴 보정만 담을 수 있다', () {
+      final stack = stackOf([
+        op('skin.smooth', {'amount': 30}),
+        op('filter.lut', {'filter': 'film_gray', 'amount': 60}),
+        op('adjust.basic', {'brightness': 10}),
+      ]);
+      final face = BeautyPreset.fromStack(stack, id: 'a', name: 'a', withImage: false);
+      expect(face.values.keys, ['skin.smooth']);
+      expect((face.hasFaceTools(), face.hasImageTools()), (true, false));
+      expect(BeautyPreset.fromStack(stack, id: 'a', name: 'a').hasImageTools(), isTrue);
+    });
+
+    test('모두에게 / 고른 사람에게만 / 얼굴 없는 사진엔 필터만', () {
+      var n = 0;
+      EditStack on(List<int>? faces) =>
+          preset().applyTo(EditStack.empty, faceIds: faces, newId: () => 'n${n++}', now: t0);
+      expect(on(null).ops.map((o) => o.target), everyElement(OpTarget.none));
+      final one = on([7]);
+      expect(
+        [for (final o in one.ops) (o.type, o.target.faceId)],
+        [('skin.smooth', 7), ('face.midface.length', 7), ('filter.lut', null)],
+      );
+      expect(on([]).ops.map((o) => o.type), ['filter.lut']);
+    });
+
+    test('되돌리기 한 번에 통째로 빠지고, 다시 실행도 한 번에 돌아온다', () {
+      var n = 0;
+      final before = stackOf([
+        op('adjust.basic', {'brightness': 10}),
+      ]);
+      final after = preset().applyTo(
+        before,
+        faceIds: null,
+        newId: () => 'n${n++}',
+        now: t0,
+        sessionId: 'preset:p:1',
+      );
+      expect(after.active, hasLength(4));
+      expect(after.undo().active, hasLength(1));
+      expect(after.undo().redo().active, hasLength(4));
+      // 두 번 입힌 것은 두 번의 조작이다.
+      final twice = preset().applyTo(
+        after,
+        faceIds: null,
+        newId: () => 'n${n++}',
+        now: t0,
+        sessionId: 'preset:p:2',
+      );
+      expect(twice.undo().active, hasLength(4));
+      // 묶음 번호가 없는 옛 기록은 예전처럼 하나씩.
+      expect(
+        stackOf([
+          op('skin.smooth', {'amount': 1}),
+          op('skin.tone', {}),
+        ]).undo().active,
+        hasLength(1),
+      );
+    });
+  });
+
   group('PaywallGate', () {
     const gate = PaywallGate();
     final reg = ToolRegistry.builtIn;

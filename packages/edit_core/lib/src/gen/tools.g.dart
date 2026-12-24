@@ -60,7 +60,7 @@ const builtInTools = <ToolDef>[
     tier: ToolTier.free,
     scope: ToolScope.face,
     accumulate: false,
-    presetable: false,
+    presetable: true,
     minorHidden: false,
     macro: false,
     release: ReleaseScope.must,

@@ -73,9 +73,26 @@ class EditStack {
     return EditStack(ops: [...kept, op]);
   }
 
-  EditStack undo() => canUndo ? EditStack(ops: ops, cursor: cursor - 1) : this;
+  /// 한 번의 조작을 되돌린다. 같은 [EditOp.sessionId] 로 이어진 op 들(내 보정 한 번 입히기)은 통째로 한 단위다.
+  EditStack undo() {
+    if (!canUndo) return this;
+    final session = ops[cursor - 1].sessionId;
+    var to = cursor - 1;
+    while (session != null && to > 0 && ops[to - 1].sessionId == session) {
+      to--;
+    }
+    return EditStack(ops: ops, cursor: to);
+  }
 
-  EditStack redo() => canRedo ? EditStack(ops: ops, cursor: cursor + 1) : this;
+  EditStack redo() {
+    if (!canRedo) return this;
+    final session = ops[cursor].sessionId;
+    var to = cursor + 1;
+    while (session != null && to < ops.length && ops[to].sessionId == session) {
+      to++;
+    }
+    return EditStack(ops: ops, cursor: to);
+  }
 
   /// 적용된 op 하나를 켜거나 끈다. 다시 실행 목록은 유지한다.
   EditStack toggle(String opId) => _replaceActive(opId, (op) => op.copyWith(enabled: !op.enabled));

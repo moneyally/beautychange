@@ -1421,6 +1421,317 @@ class TemplateMarksCompanion extends UpdateCompanion<TemplateMarkRow> {
   }
 }
 
+class $PresetsTable extends Presets with TableInfo<$PresetsTable, PresetRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PresetsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _presetJsonMeta = const VerificationMeta(
+    'presetJson',
+  );
+  @override
+  late final GeneratedColumn<String> presetJson = GeneratedColumn<String>(
+    'preset_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, presetJson, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'presets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PresetRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('preset_json')) {
+      context.handle(
+        _presetJsonMeta,
+        presetJson.isAcceptableOrUnknown(data['preset_json']!, _presetJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_presetJsonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PresetRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PresetRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      presetJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}preset_json'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PresetsTable createAlias(String alias) {
+    return $PresetsTable(attachedDatabase, alias);
+  }
+}
+
+class PresetRow extends DataClass implements Insertable<PresetRow> {
+  final String id;
+  final String name;
+
+  /// BeautyPreset JSON (자기 버전 `v` 를 들고 있다).
+  final String presetJson;
+  final int createdAt;
+  const PresetRow({
+    required this.id,
+    required this.name,
+    required this.presetJson,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['preset_json'] = Variable<String>(presetJson);
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  PresetsCompanion toCompanion(bool nullToAbsent) {
+    return PresetsCompanion(
+      id: Value(id),
+      name: Value(name),
+      presetJson: Value(presetJson),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PresetRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PresetRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      presetJson: serializer.fromJson<String>(json['presetJson']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'presetJson': serializer.toJson<String>(presetJson),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  PresetRow copyWith({
+    String? id,
+    String? name,
+    String? presetJson,
+    int? createdAt,
+  }) => PresetRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    presetJson: presetJson ?? this.presetJson,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  PresetRow copyWithCompanion(PresetsCompanion data) {
+    return PresetRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      presetJson: data.presetJson.present
+          ? data.presetJson.value
+          : this.presetJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PresetRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('presetJson: $presetJson, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, presetJson, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PresetRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.presetJson == this.presetJson &&
+          other.createdAt == this.createdAt);
+}
+
+class PresetsCompanion extends UpdateCompanion<PresetRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> presetJson;
+  final Value<int> createdAt;
+  final Value<int> rowid;
+  const PresetsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.presetJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PresetsCompanion.insert({
+    required String id,
+    required String name,
+    required String presetJson,
+    required int createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       presetJson = Value(presetJson),
+       createdAt = Value(createdAt);
+  static Insertable<PresetRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? presetJson,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (presetJson != null) 'preset_json': presetJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PresetsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? presetJson,
+    Value<int>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return PresetsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      presetJson: presetJson ?? this.presetJson,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (presetJson.present) {
+      map['preset_json'] = Variable<String>(presetJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PresetsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('presetJson: $presetJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1428,6 +1739,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AiJobsTable aiJobs = $AiJobsTable(this);
   late final $AiJobImagesTable aiJobImages = $AiJobImagesTable(this);
   late final $TemplateMarksTable templateMarks = $TemplateMarksTable(this);
+  late final $PresetsTable presets = $PresetsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1437,6 +1749,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     aiJobs,
     aiJobImages,
     templateMarks,
+    presets,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -2466,6 +2779,190 @@ typedef $$TemplateMarksTableProcessedTableManager =
       TemplateMarkRow,
       PrefetchHooks Function()
     >;
+typedef $$PresetsTableCreateCompanionBuilder = PresetsCompanion Function({
+  required String id,
+  required String name,
+  required String presetJson,
+  required int createdAt,
+  Value<int> rowid,
+});
+typedef $$PresetsTableUpdateCompanionBuilder = PresetsCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> presetJson,
+  Value<int> createdAt,
+  Value<int> rowid,
+});
+
+class $$PresetsTableFilterComposer
+    extends Composer<_$AppDatabase, $PresetsTable> {
+  $$PresetsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get presetJson => $composableBuilder(
+    column: $table.presetJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PresetsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PresetsTable> {
+  $$PresetsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get presetJson => $composableBuilder(
+    column: $table.presetJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PresetsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PresetsTable> {
+  $$PresetsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get presetJson => $composableBuilder(
+    column: $table.presetJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PresetsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PresetsTable,
+          PresetRow,
+          $$PresetsTableFilterComposer,
+          $$PresetsTableOrderingComposer,
+          $$PresetsTableAnnotationComposer,
+          $$PresetsTableCreateCompanionBuilder,
+          $$PresetsTableUpdateCompanionBuilder,
+          (PresetRow, BaseReferences<_$AppDatabase, $PresetsTable, PresetRow>),
+          PresetRow,
+          PrefetchHooks Function()
+        > {
+  $$PresetsTableTableManager(_$AppDatabase db, $PresetsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PresetsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PresetsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PresetsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> presetJson = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PresetsCompanion(
+                id: id,
+                name: name,
+                presetJson: presetJson,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String presetJson,
+                required int createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PresetsCompanion.insert(
+                id: id,
+                name: name,
+                presetJson: presetJson,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PresetsTable, PresetRow>(table),
+                  BaseReferences<_$AppDatabase, $PresetsTable, PresetRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PresetsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PresetsTable,
+      PresetRow,
+      $$PresetsTableFilterComposer,
+      $$PresetsTableOrderingComposer,
+      $$PresetsTableAnnotationComposer,
+      $$PresetsTableCreateCompanionBuilder,
+      $$PresetsTableUpdateCompanionBuilder,
+      (PresetRow, BaseReferences<_$AppDatabase, $PresetsTable, PresetRow>),
+      PresetRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2478,4 +2975,6 @@ class $AppDatabaseManager {
       $$AiJobImagesTableTableManager(_db, _db.aiJobImages);
   $$TemplateMarksTableTableManager get templateMarks =>
       $$TemplateMarksTableTableManager(_db, _db.templateMarks);
+  $$PresetsTableTableManager get presets =>
+      $$PresetsTableTableManager(_db, _db.presets);
 }

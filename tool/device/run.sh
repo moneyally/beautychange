@@ -38,7 +38,7 @@ code=${PIPESTATUS[0]}
 if [ "$os" = ios ]; then
   cp ~/Library/Logs/DiagnosticReports/Runner*.ips "$out/" 2>/dev/null
   xcrun simctl spawn "$device" log show --last 5m --style compact --predicate 'process == "Runner"' 2>/dev/null |
-    tail -400 >"$out/device_log.txt"
+    grep -v 'UIKit:BackgroundTask' | tail -400 >"$out/device_log.txt"
 fi
 # 시험이 통과로 끝나도 마지막 줄까지 못 갔으면 실패다.
 grep -q DEVICE_TEST_DONE "$out/log.txt" || code=1

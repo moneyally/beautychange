@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/features/editor/live/baked.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
@@ -570,9 +571,22 @@ class _LivePhotoState extends State<LivePhoto> {
   bool _quickTone = false;
   Timer? _settle;
 
+  // 앱이 뒤에 있는 동안 그래픽 칩에서 바로 만든 그림은 비어 있을 수 있다 → 돌아오면 다 버리고 다시 만든다.
+  late final AppLifecycleListener _life;
+  bool _wasAway = false;
+  int _epoch = 0;
+
   @override
   void initState() {
     super.initState();
+    _life = AppLifecycleListener(
+      onHide: () => _wasAway = true,
+      onResume: () {
+        if (!_wasAway) return;
+        _wasAway = false;
+        setState(_forget);
+      },
+    );
     unawaited(_load());
     unawaited(
       liveToneProgram().then((p) {
@@ -628,18 +642,31 @@ class _LivePhotoState extends State<LivePhoto> {
 
   @override
   void dispose() {
+    _life.dispose();
     _settle?.cancel();
+    _forget();
+    super.dispose();
+  }
+
+  /// 만들어 둔 그림을 모두 버린다. 다음에 그릴 때 원본에서 다시 만든다.
+  void _forget() {
+    _epoch++;
     _curveImage?.dispose();
+    _curveImage = null;
+    _curveKey = null;
     _dropTone();
     _warpBase?.dispose();
+    _warpBase = null;
     _warpFiltered?.dispose();
+    _warpFiltered = null;
     for (final h in _heals.values) {
       h.dispose();
     }
+    _heals.clear();
     for (final p in _pushed.values) {
       p.dispose();
     }
-    super.dispose();
+    _pushed.clear();
   }
 
   void _noteTone((Tone, Skin, Reshape, Heal, Own<Skin>, Own<Reshape>) tone) {
@@ -878,40 +905,49 @@ class _LivePhotoState extends State<LivePhoto> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CustomPaint(
-              key: const ValueKey('editor.live'),
-              painter: tone != null && program != null
-                  ? _TonePainter(
-                      program,
-                      tone.$1,
-                      tone.$2,
-                      r,
-                      _curve(r.finish),
-                      faces: widget.faces,
-                      baseW: base.width,
-                      baseH: base.height,
-                      push: field,
-                    )
-                  : _RecipePainter(source, filtered, r),
-              foregroundPainter: effects || makeup
-                  ? _EffectsPainter(
-                      source,
-                      r,
-                      _sparkles,
-                      _grain,
-                      faces: makeup ? widget.faces : const [],
-                      effects: effects,
-                      push: field,
-                    )
-                  : null,
-            ),
-            if ((r.stamp, date) case (final stamp?, final day?))
-              IgnorePointer(
-                child: CustomPaint(
-                  key: const ValueKey('editor.live.stamp'),
-                  painter: _StampPainter(stamp, day),
-                ),
+            Baked(
+              pixelWidth: out.w,
+              epoch: _epoch,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CustomPaint(
+                    key: const ValueKey('editor.live'),
+                    painter: tone != null && program != null
+                        ? _TonePainter(
+                            program,
+                            tone.$1,
+                            tone.$2,
+                            r,
+                            _curve(r.finish),
+                            faces: widget.faces,
+                            baseW: base.width,
+                            baseH: base.height,
+                            push: field,
+                          )
+                        : _RecipePainter(source, filtered, r),
+                    foregroundPainter: effects || makeup
+                        ? _EffectsPainter(
+                            source,
+                            r,
+                            _sparkles,
+                            _grain,
+                            faces: makeup ? widget.faces : const [],
+                            effects: effects,
+                            push: field,
+                          )
+                        : null,
+                  ),
+                  if ((r.stamp, date) case (final stamp?, final day?))
+                    IgnorePointer(
+                      child: CustomPaint(
+                        key: const ValueKey('editor.live.stamp'),
+                        painter: _StampPainter(stamp, day),
+                      ),
+                    ),
+                ],
               ),
+            ),
             if (widget.ring case final f?)
               _FaceRing(
                 key: ValueKey('editor.live.ring.${faceIdOf(f)}'),

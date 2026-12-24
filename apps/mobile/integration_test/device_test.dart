@@ -52,6 +52,30 @@ void main() {
     if (!done.existsSync()) _say('SHOT_LATE:$name');
   }
 
+  /// [body] 동안 화면 한 장에 걸린 시간: 앱이 계산한 것과 그래픽이 그린 것을 나눠 잰다.
+  Future<void> timed(String name, Future<void> Function() body) async {
+    final build = <int>[];
+    final raster = <int>[];
+    void on(List<FrameTiming> ts) {
+      for (final t in ts) {
+        build.add(t.buildDuration.inMicroseconds);
+        raster.add(t.rasterDuration.inMicroseconds);
+      }
+    }
+
+    binding.addTimingsCallback(on);
+    await body();
+    binding.removeTimingsCallback(on);
+    build.sort();
+    raster.sort();
+    if (build.isEmpty) return _say('MEASURE: $name 0장');
+    String ms(List<int> v, double at) => (v[(v.length * at).floor()] / 1000).toStringAsFixed(1);
+    _say(
+      'MEASURE: $name ${build.length}장 · 계산 가운데 ${ms(build, 0.5)}ms 느린 쪽 ${ms(build, 0.95)}ms · '
+      '그리기 가운데 ${ms(raster, 0.5)}ms 느린 쪽 ${ms(raster, 0.95)}ms',
+    );
+  }
+
   Future<void> until(WidgetTester tester, String what, bool Function() ok, {int sec = 60}) async {
     final end = DateTime.now().add(Duration(seconds: sec));
     while (!ok()) {
@@ -147,23 +171,13 @@ void main() {
     // 원탭 보정: 막대를 끌 때 한 장 그리는 시간도 잰다.
     c.openTool(ToolRegistry.builtIn['beauty.auto']!);
     await wait(tester);
-    final frames = <int>[];
-    void onTimings(List<FrameTiming> ts) =>
-        frames.addAll([for (final t in ts) t.totalSpan.inMicroseconds]);
-    binding.addTimingsCallback(onTimings);
-    for (var v = 0; v <= 100; v += 4) {
-      c.setParam('amount', v);
-      await wait(tester, 40);
-    }
-    await wait(tester, 1500);
-    binding.removeTimingsCallback(onTimings);
-    frames.sort();
-    if (frames.isNotEmpty) {
-      _say(
-        'MEASURE: 원탭 막대 끌기 ${frames.length}장, 가운데 ${frames[frames.length ~/ 2] / 1000}ms, '
-        '느린 쪽(95%) ${frames[(frames.length * 0.95).floor()] / 1000}ms',
-      );
-    }
+    await timed('원탭 막대 끌기', () async {
+      for (var v = 0; v <= 100; v += 4) {
+        c.setParam('amount', v);
+        await wait(tester, 40);
+      }
+      await wait(tester, 1500);
+    });
     await shot(tester, '11_beauty_auto_100');
     await c.applyTool();
     await wait(tester);
@@ -224,21 +238,14 @@ void main() {
     final pushArea = tester.getRect(find.byKey(const ValueKey('editor.live.push')));
     // 어깨 살을 흰 옷 쪽으로 — 색이 뚜렷이 바뀌고, 얼굴 확인(입술 색)과 겹치지 않는다.
     final from = pushArea.topLeft + Offset(pushArea.width * 0.2, pushArea.height * 0.8);
-    final pushFrames = <int>[];
-    void onPush(List<FrameTiming> ts) =>
-        pushFrames.addAll([for (final t in ts) t.totalSpan.inMicroseconds]);
-    binding.addTimingsCallback(onPush);
-    await tester.timedDragFrom(
-      from,
-      Offset(pushArea.width * 0.2, 0),
-      const Duration(milliseconds: 900),
-    );
-    await wait(tester, 800);
-    binding.removeTimingsCallback(onPush);
-    pushFrames.sort();
-    if (pushFrames.isNotEmpty) {
-      _say('MEASURE: 밀기 ${pushFrames.length}장, 가운데 ${pushFrames[pushFrames.length ~/ 2] / 1000}ms');
-    }
+    await timed('밀기', () async {
+      await tester.timedDragFrom(
+        from,
+        Offset(pushArea.width * 0.2, 0),
+        const Duration(milliseconds: 900),
+      );
+      await wait(tester, 800);
+    });
     expect(state().draft!.params['strokes'], hasLength(1), reason: '한 번 밀면 한 획');
     await shot(tester, '13b_push');
     await c.applyTool();
@@ -316,8 +323,15 @@ void main() {
       '얼굴 고르는 줄',
       () => find.byKey(const ValueKey('editor.face.1')).evaluate().isNotEmpty,
     );
-    await tester.tap(find.byKey(const ValueKey('editor.face.1')));
-    await wait(tester, 300);
+    pc
+      ..setParam('look', 'glam')
+      ..setParam('amount', 100);
+    await wait(tester, 1500);
+    // 얼굴 테두리가 사라지는 동안 사진(피부·화장)을 다시 그리지 않아야 한다 — 여기서 그래픽 시간 초과로 앱이 꺼진 적이 있다.
+    await timed('얼굴 테두리', () async {
+      await tester.tap(find.byKey(const ValueKey('editor.face.1')));
+      await wait(tester, 2000);
+    });
     pc
       ..setParam('look', 'glam')
       ..setParam('amount', 100);

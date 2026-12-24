@@ -759,7 +759,21 @@ const builtInTools = <ToolDef>[
     label: 'toolLip',
     cameraTier: QualityTier.q2,
     params: [
-      ParamDef(name: 'color', type: ParamType.color, defaultValue: '#C8506A'),
+      ParamDef(
+        name: 'color',
+        type: ParamType.color,
+        defaultValue: '#C8506A',
+        values: [
+          '#C8506A',
+          '#D9707F',
+          '#F08C9A',
+          '#E8846E',
+          '#E06A6A',
+          '#C2675A',
+          '#9E3A4A',
+          '#B0233F',
+        ],
+      ),
       ParamDef(
         name: 'finish',
         type: ParamType.enumeration,
@@ -785,7 +799,21 @@ const builtInTools = <ToolDef>[
     label: 'toolBlush',
     cameraTier: QualityTier.q2,
     params: [
-      ParamDef(name: 'color', type: ParamType.color, defaultValue: '#F08C8C'),
+      ParamDef(
+        name: 'color',
+        type: ParamType.color,
+        defaultValue: '#F08C8C',
+        values: [
+          '#F08C8C',
+          '#F4A3A8',
+          '#F7A1B5',
+          '#E8858F',
+          '#D8848F',
+          '#F29E7E',
+          '#F2B5A0',
+          '#E9967A',
+        ],
+      ),
       ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 35),
     ],
   ),
@@ -823,7 +851,21 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolEyeshadow',
     params: [
-      ParamDef(name: 'color', type: ParamType.color, defaultValue: '#B07A68'),
+      ParamDef(
+        name: 'color',
+        type: ParamType.color,
+        defaultValue: '#B07A68',
+        values: [
+          '#B07A68',
+          '#D1A58C',
+          '#C99A82',
+          '#C78A7A',
+          '#A9695A',
+          '#8F5E58',
+          '#8A6A5A',
+          '#6E4A3E',
+        ],
+      ),
       ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 40),
     ],
   ),
@@ -880,7 +922,12 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolLens',
     params: [
-      ParamDef(name: 'color', type: ParamType.color, defaultValue: '#6B4A3A'),
+      ParamDef(
+        name: 'color',
+        type: ParamType.color,
+        defaultValue: '#6B4A3A',
+        values: ['#6B4A3A', '#8A6A4A', '#3A2A22', '#7A6A4E', '#6E6E70', '#5A6E7A'],
+      ),
       ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 50),
     ],
   ),
@@ -926,7 +973,12 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolBrowColor',
     params: [
-      ParamDef(name: 'color', type: ParamType.color, defaultValue: '#4A3A32'),
+      ParamDef(
+        name: 'color',
+        type: ParamType.color,
+        defaultValue: '#4A3A32',
+        values: ['#4A3A32', '#2E2622', '#5E4636', '#6E5544', '#7A6352', '#4E4440'],
+      ),
       ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 40),
     ],
   ),

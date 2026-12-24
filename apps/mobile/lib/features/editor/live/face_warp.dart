@@ -18,6 +18,11 @@ class FaceGeometry {
     this.noseBottom = const [],
     this.leftCheek = const [],
     this.rightCheek = const [],
+    this.innerUpperLip = const [],
+    this.innerLowerLip = const [],
+    this.leftBrowBottom = const [],
+    this.rightBrowBottom = const [],
+    this.lipsCovered = false,
   });
 
   /// 얼굴 테두리 점들 (순서는 쓰지 않는다 — 각도로 고른다).
@@ -35,6 +40,34 @@ class FaceGeometry {
   final List<Offset> noseBottom;
   final List<Offset> leftCheek;
   final List<Offset> rightCheek;
+
+  /// 화장(ADR 0035)이 쓰는 안쪽 선: 윗입술 아래 선·아랫입술 위 선(ML Kit upperLipBottom·lowerLipTop),
+  /// 눈썹 아랫선(*EyebrowBottom). 입술 = 바깥 − 안쪽, 치아 = 안쪽 두 선 사이, 눈썹 = 윗선 + 아랫선.
+  final List<Offset> innerUpperLip;
+  final List<Offset> innerLowerLip;
+  final List<Offset> leftBrowBottom;
+  final List<Offset> rightBrowBottom;
+
+  /// 입술이 손·물건에 가려졌나 (사진 색으로 잰 것, [withLipsCovered]). 가려졌으면 립을 그리지 않는다.
+  final bool lipsCovered;
+
+  FaceGeometry withLipsCovered(bool covered) => FaceGeometry(
+    oval: oval,
+    leftEye: leftEye,
+    rightEye: rightEye,
+    mouth: mouth,
+    upperLip: upperLip,
+    leftBrow: leftBrow,
+    rightBrow: rightBrow,
+    noseBottom: noseBottom,
+    leftCheek: leftCheek,
+    rightCheek: rightCheek,
+    innerUpperLip: innerUpperLip,
+    innerLowerLip: innerLowerLip,
+    leftBrowBottom: leftBrowBottom,
+    rightBrowBottom: rightBrowBottom,
+    lipsCovered: covered,
+  );
 
   bool get usable => oval.length >= 8 && leftEye.length >= 3 && rightEye.length >= 3;
 
@@ -67,7 +100,12 @@ class FaceGeometry {
       _listEq(other.rightBrow, rightBrow) &&
       _listEq(other.noseBottom, noseBottom) &&
       _listEq(other.leftCheek, leftCheek) &&
-      _listEq(other.rightCheek, rightCheek);
+      _listEq(other.rightCheek, rightCheek) &&
+      _listEq(other.innerUpperLip, innerUpperLip) &&
+      _listEq(other.innerLowerLip, innerLowerLip) &&
+      _listEq(other.leftBrowBottom, leftBrowBottom) &&
+      _listEq(other.rightBrowBottom, rightBrowBottom) &&
+      other.lipsCovered == lipsCovered;
 
   @override
   int get hashCode => Object.hash(
@@ -82,6 +120,10 @@ class FaceGeometry {
       ...noseBottom,
       ...leftCheek,
       ...rightCheek,
+      ...innerUpperLip,
+      ...innerLowerLip,
+      ...leftBrowBottom,
+      ...rightBrowBottom,
     ]),
   );
 

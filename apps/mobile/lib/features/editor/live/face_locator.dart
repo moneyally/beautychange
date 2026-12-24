@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 
 /// 바로 세운 그림에서 얼굴 윤곽을 찾는다 (0~1 좌표). 기기 안에서만 — 사진을 밖으로 보내지 않는다 (CLAUDE.md 9장).
@@ -42,6 +43,17 @@ class FaceStore {
       final image = await decodePhoto(path, maxLongEdge: detectLongEdge);
       try {
         faces = await locator.locate(image);
+        if (faces.isNotEmpty) {
+          // 입술이 가려졌는지 한 번 재 둔다 (립이 손 위에 칠해지지 않게, ADR 0035).
+          final px = await image.toByteData();
+          if (px != null) {
+            final rgba = px.buffer.asUint8List();
+            faces = [
+              for (final f in faces)
+                f.withLipsCovered(lipsCoveredIn(rgba, image.width, image.height, f)),
+            ];
+          }
+        }
       } finally {
         image.dispose();
       }

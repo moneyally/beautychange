@@ -157,6 +157,7 @@ abstract final class BcSize {
   static const double curveKnob = 6;
   static const double curveKnobActive = 8;
   static const double curveLine = 2;
+  static const double swatch = 32;
 }
 
 abstract final class BcMotion {

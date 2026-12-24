@@ -249,7 +249,8 @@ class FaceSmoother {
 
   static List<List<Offset>> _parts(FaceGeometry f) => [
     f.oval, f.leftEye, f.rightEye, f.mouth, f.upperLip, //
-    f.leftBrow, f.rightBrow, f.noseBottom, f.leftCheek, f.rightCheek,
+    f.leftBrow, f.rightBrow, f.noseBottom, f.leftCheek, f.rightCheek, //
+    f.innerUpperLip, f.innerLowerLip, f.leftBrowBottom, f.rightBrowBottom,
   ];
 
   static List<Offset> _flatten(FaceGeometry f) => [for (final p in _parts(f)) ...p];
@@ -273,6 +274,10 @@ class FaceSmoother {
       noseBottom: take(shape.noseBottom),
       leftCheek: take(shape.leftCheek),
       rightCheek: take(shape.rightCheek),
+      innerUpperLip: take(shape.innerUpperLip),
+      innerLowerLip: take(shape.innerLowerLip),
+      leftBrowBottom: take(shape.leftBrowBottom),
+      rightBrowBottom: take(shape.rightBrowBottom),
     );
   }
 }
@@ -291,5 +296,9 @@ FaceGeometry mapFace(FaceGeometry g, Offset Function(Offset p) f) {
     noseBottom: m(g.noseBottom),
     leftCheek: m(g.leftCheek),
     rightCheek: m(g.rightCheek),
+    innerUpperLip: m(g.innerUpperLip),
+    innerLowerLip: m(g.innerLowerLip),
+    leftBrowBottom: m(g.leftBrowBottom),
+    rightBrowBottom: m(g.rightBrowBottom),
   );
 }

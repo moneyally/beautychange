@@ -63,11 +63,11 @@ class EditorPage extends ConsumerWidget {
     final provider = editorControllerProvider(_args);
     final s = ref.watch(provider);
     final c = ref.read(provider.notifier);
-    // 얼굴형 묶음으로 열었는데 얼굴을 못 찾았으면 한 번 알린다 (도구는 숨고 다른 묶음이 보인다 — 말없이 바뀌지 않게).
+    // 얼굴형·메이크업 묶음으로 열었는데 얼굴을 못 찾았으면 한 번 알린다 (도구는 숨고 다른 묶음이 보인다 — 말없이 바뀌지 않게).
     ref.listen(provider.select((st) => st.faces), (before, after) {
       if (before == null &&
           after != null &&
-          category == ToolCategory.reshape &&
+          (category == ToolCategory.reshape || category == ToolCategory.makeup) &&
           c.liveOnly &&
           !c.hasFace) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.editorNoFaceToast)));
@@ -886,6 +886,12 @@ class _ParamControl extends StatelessWidget {
         return CurveEditor(value: value, onChanged: (v) => c.setParam(param.name, v));
       case ParamType.hsl8:
         return HslPanel(value: value, onChanged: (v) => c.setParam(param.name, v));
+      case ParamType.color when param.values.isNotEmpty:
+        return _SwatchRow(
+          colors: param.values,
+          selected: value as String?,
+          onSelect: (hex) => c.setParam(param.name, hex),
+        );
       case ParamType.asset:
       case ParamType.color:
       case ParamType.strokes:
@@ -894,6 +900,65 @@ class _ParamControl extends StatelessWidget {
         // editorSupports 가 이런 도구를 목록에서 뺀다.
         return const SizedBox.shrink();
     }
+  }
+}
+
+/// 색 동그라미 줄 (화장 팔레트, tools.yaml values). 동그라미 BcSize.swatch, 누르는 칸 48dp.
+/// 색 이름은 화면에 쓰지 않고 접근성 라벨로 몇 번째 색인지만 읽어 준다.
+class _SwatchRow extends StatelessWidget {
+  const new({required this.colors, required this.selected, required this.onSelect});
+
+  final List<String> colors;
+  final String? selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final t = BcTheme.of(context);
+    return SizedBox(
+      height: BcSize.touchTarget,
+      child: ListView.separated(
+        key: const ValueKey('editor.swatches'),
+        scrollDirection: Axis.horizontal,
+        itemCount: colors.length,
+        separatorBuilder: (_, _) => const SizedBox(width: BcSpace.xs),
+        itemBuilder: (context, i) {
+          final hex = colors[i];
+          final on = hex.toUpperCase() == selected?.toUpperCase();
+          final color = Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
+          return Semantics(
+            selected: on,
+            button: true,
+            label: l.makeupSwatch(i + 1),
+            child: InkResponse(
+              key: ValueKey('editor.swatch.$hex'),
+              onTap: () => onSelect(hex),
+              radius: BcSize.touchTarget / 2,
+              child: SizedBox.square(
+                dimension: BcSize.touchTarget,
+                child: Center(
+                  child: AnimatedContainer(
+                    duration: BcMotion.fast,
+                    width: BcSize.swatch,
+                    height: BcSize.swatch,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: on ? t.accent : t.border,
+                        width: on ? 2.5 : 1,
+                        strokeAlign: BorderSide.strokeAlignOutside,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 }
 

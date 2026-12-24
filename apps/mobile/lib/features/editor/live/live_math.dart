@@ -5,6 +5,7 @@ import 'dart:ui' show Offset, Size;
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
+import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart' show immutable;
@@ -340,6 +341,7 @@ const Set<String> liveTools = {
   'effect.bloom',
   'effect.flash',
   'overlay.datestamp',
+  ...makeupTools,
 };
 
 bool liveSupportsTool(ToolDef t) => liveTools.contains(t.id);
@@ -451,6 +453,7 @@ class LiveRecipe {
     this.effects = noEffects,
     this.finish = noFinish,
     this.stamp,
+    this.makeup = MakeupRecipe.none,
   });
 
   /// [crop] 이 false 면 자르기를 빼고 만든다 (자르기 틀을 고르는 동안 전체 그림을 보여 줄 때).
@@ -573,6 +576,7 @@ class LiveRecipe {
       ),
       finish: Finish(curve: curve, hsl: hsl),
       stamp: stamp,
+      makeup: makeupOf(plan),
     );
   }
 
@@ -639,6 +643,9 @@ class LiveRecipe {
 
   /// 날짜 도장 (꾸미기 단계, live_stamp.dart). null = 없음.
   final Stamp? stamp;
+
+  /// 화장 단계 (ADR 0035). 얼굴을 못 찾은 사진이면 그리지 않는다.
+  final MakeupRecipe makeup;
 
   /// 셰이더 단계(피부·톤·곡선·색상별)가 있는가.
   bool get hasTone => tone != noTone || skin != noSkin || finish.active;

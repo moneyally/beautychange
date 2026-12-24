@@ -88,6 +88,18 @@ class DartExporter {
     } else {
       paintRecipe(canvas, Size(w.toDouble(), h.toDouble()), base, filtered, r);
     }
+    if (!r.makeup.isEmpty) {
+      // 미리보기와 같은 화장 단계 (ADR 0035): 톤·필터 다음, 효과 앞. 얼굴은 미리보기와 같은 기억.
+      final found = await faces.facesFor(request.sourcePath);
+      paintRecipeMakeup(
+        canvas,
+        Size(w.toDouble(), h.toDouble()),
+        base.width,
+        base.height,
+        r,
+        found,
+      );
+    }
     if (hasEffects(r.effects)) {
       // 미리보기와 같은 효과 단계. 반짝이 자리는 미리보기와 같은 크기(480)로 풀어 같은 자리를 고른다.
       var sparkles = const <SparklePoint>[];

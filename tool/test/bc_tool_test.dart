@@ -309,6 +309,45 @@ void main() {
       expect(errors.join('\n'), allOf(contains('cloud 엔진'), contains('프리셋'), contains('양방향')));
     });
 
+    test('화장 색 동그라미(values)는 #RRGGBB 만, 겹치지 않게, 기본색이 들어 있어야 한다', () {
+      List<String> errorsOf(List<String> values, String def) {
+        final errors = <String>[];
+        ToolsSpec.parse({
+          'policy': {'minor_reshape_cap': 50, 'glasses_eye_cap': 40},
+          'categories': [
+            for (final c in toolCategories) {'id': c, 'label': 'category$c'},
+          ],
+          'stages': ['makeup'],
+          'tools': [
+            {
+              'id': 'makeup.x',
+              'category': 'makeup',
+              'stage': 'makeup',
+              'engine': 'mask',
+              'tier': 'free',
+              'scope': 'face',
+              'presetable': true,
+              'label': 'toolX',
+              'params': {
+                'color': {'type': 'color', 'default': def, 'values': values},
+              },
+            },
+          ],
+        }, errors);
+        return errors;
+      }
+
+      expect(errorsOf(['#C8506A', '#B0233F'], '#C8506A'), isEmpty);
+      expect(errorsOf(['#C8506A', 'pink'], '#C8506A').join(), contains('#RRGGBB'));
+      expect(errorsOf(['#C8506A', '#c8506a'], '#C8506A').join(), contains('두 번'));
+      expect(errorsOf(['#B0233F'], '#C8506A').join(), contains('default 가 values'));
+      final lip = Ssot.load(Repo.find()).tools.tools.firstWhere((t) => t.id == 'makeup.lip');
+      expect(
+        lip.params.firstWhere((p) => p.name == 'color').values,
+        hasLength(greaterThanOrEqualTo(6)),
+      );
+    });
+
     test('실제 저장소 SSOT 는 오류가 없다', () {
       final s = Ssot.load(Repo.find());
       expect(s.schemaErrors, isEmpty);

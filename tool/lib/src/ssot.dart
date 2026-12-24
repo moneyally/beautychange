@@ -274,6 +274,15 @@ class ToolsSpec {
         def = f.oneOf('default', values.isEmpty ? ['?'] : values);
       case 'color':
         def = f.str('default', pattern: _hex6).toUpperCase();
+        // 고를 색 동그라미 (화장 팔레트). 있으면 모두 #RRGGBB 이고 기본색이 들어 있어야 한다.
+        if (m.containsKey('values')) {
+          values = [for (final v in f.strings('values')) v.toUpperCase()];
+          for (final v in values) {
+            if (!_hex6.hasMatch(v)) errors.add('${f.where}: values 의 "$v" 는 #RRGGBB 가 아니에요');
+          }
+          if (values.toSet().length != values.length) errors.add('${f.where}: values 에 같은 색이 두 번 있어요');
+          if (!values.contains(def)) errors.add('${f.where}: default 가 values 안에 있어야 해요');
+        }
       case 'asset':
         f.str('kind', pattern: RegExp(r'^[a-z_]+$'));
         def = null;

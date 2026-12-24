@@ -974,5 +974,6 @@
   "creditBuyButton": "Buy credits",
   "creditBuyPendingToast": "Paid. Credits arrive shortly",
   "creditBuyDoneToast": "Credits added",
-  "creditBuyFailedToast": "Couldn't pay. Try again"
+  "creditBuyFailedToast": "Couldn't pay. Try again",
+  "makeupSwatch": "Color {n}"
 }

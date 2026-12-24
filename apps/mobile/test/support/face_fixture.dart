@@ -37,5 +37,9 @@ FaceGeometry testFace({
     mouth: [rot(cx - 0.05, cy + 0.21), rot(cx + 0.05, cy + 0.21)],
     leftCheek: [rot(cx - 0.13, cy + 0.1)],
     rightCheek: [rot(cx + 0.13, cy + 0.1)],
+    innerUpperLip: [rot(cx - 0.045, cy + 0.19), rot(cx, cy + 0.192), rot(cx + 0.045, cy + 0.19)],
+    innerLowerLip: [rot(cx - 0.045, cy + 0.19), rot(cx, cy + 0.192), rot(cx + 0.045, cy + 0.19)],
+    leftBrowBottom: [rot(cx - 0.14, cy - 0.045), rot(cx - 0.06, cy - 0.055)],
+    rightBrowBottom: [rot(cx + 0.06, cy - 0.055), rot(cx + 0.14, cy - 0.045)],
   );
 }

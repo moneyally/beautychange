@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
+import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
@@ -172,6 +173,28 @@ void withRecipeSpace(
   canvas
     ..restore()
     ..restore();
+}
+
+/// 화장 단계를 [size] 칸에 그린다 (미리보기·저장 공통, 톤·필터 다음·효과 앞). [baseW]×[baseH] 는 원본(바로 세운) 크기.
+void paintRecipeMakeup(
+  Canvas canvas,
+  Size size,
+  int baseW,
+  int baseH,
+  LiveRecipe r,
+  List<FaceGeometry> faces,
+) {
+  if (r.makeup.isEmpty || faces.isEmpty) return;
+  paintMakeup(
+    canvas,
+    size,
+    r.makeup,
+    faces,
+    baseW: baseW,
+    baseH: baseH,
+    toOut: (x, y) => r.baseToOut(baseW, baseH, size, x, y),
+    reshape: r.reshape,
+  );
 }
 
 /// 효과 단계를 [size] 칸에 그린다 (미리보기·저장 공통). [base] 는 얼굴형까지 휜 원본 (빛번짐용).
@@ -629,6 +652,7 @@ class _LivePhotoState extends State<LivePhoto> {
     final tone = _tone(source, filtered, r);
     final program = _program;
     final effects = hasEffects(r.effects);
+    final makeup = !r.makeup.isEmpty && widget.faces.isNotEmpty;
     if (r.effects.sparkle > 0) unawaited(_ensureSparkles(r.effects));
     if (r.stamp != null) unawaited(_ensureDate());
     final date = _dateFor == widget.sourcePath ? _date : null;
@@ -651,7 +675,16 @@ class _LivePhotoState extends State<LivePhoto> {
                       _curve(r.finish),
                     )
                   : _RecipePainter(source, filtered, r),
-              foregroundPainter: effects ? _EffectsPainter(source, r, _sparkles, _grain) : null,
+              foregroundPainter: effects || makeup
+                  ? _EffectsPainter(
+                      source,
+                      r,
+                      _sparkles,
+                      _grain,
+                      faces: makeup ? widget.faces : const [],
+                      effects: effects,
+                    )
+                  : null,
             ),
             if ((r.stamp, date) case (final stamp?, final day?))
               IgnorePointer(
@@ -734,22 +767,37 @@ class _StampPainter extends CustomPainter {
   bool shouldRepaint(_StampPainter old) => old.stamp != stamp || old.date != date;
 }
 
+/// 사진 위에 얹는 단계: 화장(ADR 0035) → 효과. 저장기(dart_exporter)와 같은 순서·같은 함수.
 class _EffectsPainter extends CustomPainter {
-  new(this.base, this.recipe, this.sparkles, this.grain);
+  new(
+    this.base,
+    this.recipe,
+    this.sparkles,
+    this.grain, {
+    this.faces = const [],
+    this.effects = true,
+  });
 
   final ui.Image base;
   final LiveRecipe recipe;
   final List<SparklePoint> sparkles;
   final ui.Image? grain;
+  final List<FaceGeometry> faces;
+  final bool effects;
 
   @override
-  void paint(Canvas canvas, Size size) =>
-      paintRecipeEffects(canvas, size, base, recipe, sparkles: sparkles, grain: grain);
+  void paint(Canvas canvas, Size size) {
+    paintRecipeMakeup(canvas, size, base.width, base.height, recipe, faces);
+    if (effects) paintRecipeEffects(canvas, size, base, recipe, sparkles: sparkles, grain: grain);
+  }
 
   @override
   bool shouldRepaint(_EffectsPainter old) =>
       old.base != base ||
       old.recipe.effects != recipe.effects ||
+      old.recipe.makeup != recipe.makeup ||
+      !identical(old.faces, faces) ||
+      old.effects != effects ||
       !_RecipePainter.sameBase(old.recipe, recipe) ||
       !identical(old.sparkles, sparkles) ||
       old.grain != grain;

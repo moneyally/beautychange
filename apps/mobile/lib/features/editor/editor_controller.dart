@@ -9,6 +9,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/projects/project.dart';
@@ -225,6 +226,9 @@ bool editorSupports(ToolDef tool) {
         // 곡선 판·색상별 조정판 (color_panels.dart).
         continue;
       case ParamType.color:
+        // 색 동그라미 목록(tools.yaml values)이 있을 때만 — 자유 색 고르기 판은 아직 없다.
+        if (p.values.isNotEmpty) continue;
+        return false;
       case ParamType.strokes:
       case ParamType.text:
         return false;
@@ -442,8 +446,8 @@ class EditorController extends Notifier<EditorState> {
       for (final t in _registry.byCategory(category))
         if (editorSupports(t) &&
             (!live || liveSupportsTool(t)) &&
-            // 실시간 렌더러의 얼굴형은 얼굴 윤곽이 있어야 그린다 — 얼굴을 못 찾은 사진엔 도구를 숨긴다.
-            (!live || !reshapeTools.contains(t.id) || hasFace) &&
+            // 실시간 렌더러의 얼굴형·화장은 얼굴 윤곽이 있어야 그린다 — 얼굴을 못 찾은 사진엔 도구를 숨긴다.
+            (!live || !(reshapeTools.contains(t.id) || makeupTools.contains(t.id)) || hasFace) &&
             // 자동 보정은 이 사진을 분석해 둔 뒤에만.
             (!t.macro || state.autoTone != null) &&
             gate.toolAccess(t, e, policy: _policy) is! ToolHidden)

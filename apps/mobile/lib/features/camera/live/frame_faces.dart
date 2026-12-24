@@ -49,6 +49,10 @@ class MlKitFrameFaceFinder implements FrameFaceFinder {
           noseBottom: norm(f.contours[FaceContourType.noseBottom]),
           leftCheek: norm(f.contours[FaceContourType.leftCheek]),
           rightCheek: norm(f.contours[FaceContourType.rightCheek]),
+          innerUpperLip: norm(f.contours[FaceContourType.upperLipBottom]),
+          innerLowerLip: norm(f.contours[FaceContourType.lowerLipTop]),
+          leftBrowBottom: norm(f.contours[FaceContourType.leftEyebrowBottom]),
+          rightBrowBottom: norm(f.contours[FaceContourType.rightEyebrowBottom]),
         ),
     ];
   }

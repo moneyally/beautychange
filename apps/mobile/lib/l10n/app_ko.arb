@@ -4058,5 +4058,10 @@
   "creditBuyFailedToast": "결제하지 못했어요. 다시 해 주세요",
   "@creditBuyFailedToast": {
     "description": "크레딧 결제 실패 (스토어 오류·서버 연결 안 됨)"
+  },
+  "makeupSwatch": "{n}번째 색",
+  "@makeupSwatch": {
+    "description": "화장 색 동그라미의 접근성 라벨 (화면엔 안 보임, 몇 번째 색인지)",
+    "placeholders": {"n": {"type": "int"}}
   }
 }

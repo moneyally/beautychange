@@ -444,7 +444,7 @@ class _LookChoicesState extends State<LookChoices> {
   Future<void> _load() async {
     final gen = ++_gen;
     try {
-      final photo = await decodePhoto(widget.sourcePath, maxLongEdge: LivePhoto.previewLongEdge);
+      final photo = await decodePhoto(widget.sourcePath, maxLongEdge: 2 * LivePhoto.quickLongEdge);
       final size = Size(photo.width.toDouble(), photo.height.toDouble());
       final crop = choiceCrop(size, widget.face, aspect: _w / _h, room: 1.2);
       final base = await _cut(photo, crop, _lookPixels);
@@ -490,7 +490,10 @@ class _LookChoicesState extends State<LookChoices> {
                 ? Icon(Icons.block, color: p.textSecondary)
                 : base == null
                 ? const SizedBox.expand()
-                : CustomPaint(painter: _LookPainter(base, makeupLooks[look], face, _crop, _photo)),
+                : CustomPaint(
+                    key: ValueKey('editor.look.$look.drawn'),
+                    painter: _LookPainter(base, makeupLooks[look], face, _crop, _photo),
+                  ),
           );
         },
       ),

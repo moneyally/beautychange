@@ -198,6 +198,17 @@ void main() {
       c.openTool(ToolRegistry.builtIn[tool]!);
       params.forEach(c.setParam);
       await wait(tester, 400);
+      if (tool == 'makeup.look') {
+        // 룩 카드: 내 얼굴에 칠한 그림이 실제로 뜨는지, 얼마나 걸리는지.
+        final card = Stopwatch()..start();
+        await until(
+          tester,
+          '룩 카드 그림',
+          () => find.byKey(const ValueKey('editor.look.daily.drawn')).evaluate().isNotEmpty,
+        );
+        _say('MEASURE: 룩 카드 ${card.elapsedMilliseconds}ms');
+        await shot(tester, '13a_looks');
+      }
       await c.applyTool();
     }
     await shot(tester, '13_shape_makeup');

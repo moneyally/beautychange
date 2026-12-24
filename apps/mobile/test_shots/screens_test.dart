@@ -23,6 +23,9 @@ const _fontDir = String.fromEnvironment('SHOT_FONT');
 /// 다른 기기 크기로 찍기: --dart-define=SHOT_SIZE=1032x1376 (논리 점). 결과 이름 끝에 크기가 붙는다.
 const _shotSize = String.fromEnvironment('SHOT_SIZE');
 
+/// 어두운 화면으로 찍기: --dart-define=SHOT_DARK=true (결과 이름 끝에 _dark).
+const _dark = bool.fromEnvironment('SHOT_DARK');
+
 Future<void> _load(String family, List<String> files) async {
   final loader = FontLoader(family);
   for (final f in files) {
@@ -71,7 +74,11 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final t = DateTime(2026, 12, 20);
       final app = TestApp(
-        settings: AppSettings(onboardingDone: !onboarding, birthYear: 1998),
+        settings: AppSettings(
+          onboardingDone: !onboarding,
+          birthYear: 1998,
+          themeMode: _dark ? AppThemeMode.dark : AppThemeMode.light,
+        ),
         projects: [
           for (var i = 0; i < 5; i++)
             Project(
@@ -147,7 +154,9 @@ void main() {
       await tester.pump();
       await expectLater(
         find.byType(MaterialApp),
-        matchesGoldenFile(_shotSize.isEmpty ? 'out/$name.png' : 'out/${name}_$_shotSize.png'),
+        matchesGoldenFile(
+          'out/$name${_shotSize.isEmpty ? '' : '_$_shotSize'}${_dark ? '_dark' : ''}.png',
+        ),
       );
     });
   }

@@ -32,3 +32,6 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
+
+# ML Kit 모델 (mlkit_models.sh 가 받는다)
+MLKitModels/

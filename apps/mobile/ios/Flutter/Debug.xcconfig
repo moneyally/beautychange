@@ -1,1 +1,3 @@
 #include "Generated.xcconfig"
+// ML Kit (google-mlkit-swiftpm) 이 요구하는 연결 옵션 — 빼면 얼굴 찾기를 부르는 순간 앱이 꺼진다 (mlkit_models.sh 머리말).
+OTHER_LDFLAGS = $(inherited) -ObjC -all_load

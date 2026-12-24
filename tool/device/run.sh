@@ -11,6 +11,9 @@ shot() {
   else xcrun simctl io "$device" screenshot "$out/$1.png" >/dev/null 2>&1; fi
 }
 
+# 흉내 폰이 느려 다른 프로그램(홈 화면)이 '응답 없음' 창을 우리 화면 위에 띄운다 → 창만 끈다.
+[ "$os" = android ] && adb -s "$device" shell settings put global hide_error_dialogs 1
+
 flutter test integration_test/device_test.dart -d "$device" --reporter expanded 2>&1 |
   while IFS= read -r line; do
     printf '%s\n' "$line" | tee -a "$out/log.txt"
@@ -25,6 +28,12 @@ flutter test integration_test/device_test.dart -d "$device" --reporter expanded 
   done
 code=${PIPESTATUS[0]}
 [ "$os" = android ] && adb -s "$device" logcat -d >"$out/logcat.txt" 2>/dev/null
+# 앱이 통째로 꺼졌으면(시험은 'did not complete' 만 남긴다) 꺼진 기록을 함께 남긴다.
+if [ "$os" = ios ]; then
+  cp ~/Library/Logs/DiagnosticReports/Runner*.ips "$out/" 2>/dev/null
+  xcrun simctl spawn "$device" log show --last 5m --style compact --predicate 'process == "Runner"' 2>/dev/null |
+    tail -400 >"$out/device_log.txt"
+fi
 # 시험이 통과로 끝나도 마지막 줄까지 못 갔으면 실패다.
 grep -q DEVICE_TEST_DONE "$out/log.txt" || code=1
 exit "$code"

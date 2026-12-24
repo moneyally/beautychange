@@ -1,0 +1,188 @@
+{
+  "$comment": "제안안 2026-12 (조사용 초안, SSOT 아님). 방향: 차가운 무채색(푸른 기 아주 살짝) + 한 가지 선명한 마젠타 핑크 + 주 버튼은 잉크(라이트=검정, 다크=흰색). 카메라·편집 캔버스는 모드와 상관없이 검정. 색 형식은 기존 파일과 같이 #RRGGBB / #AARRGGBB.",
+  "color": {
+    "light": {
+      "background": "#FFFFFF",
+      "surface": "#F5F6F8",
+      "surface2": "#ECEEF1",
+      "elevated": "#FFFFFF",
+      "glass": "#CCFFFFFF",
+      "glassBorder": "#14000000",
+      "border": "#E3E5EA",
+      "borderStrong": "#82878F",
+      "textPrimary": "#0B0C0F",
+      "textSecondary": "#4B5059",
+      "textTertiary": "#62676F",
+      "ink": "#0B0C0F",
+      "onInk": "#FFFFFF",
+      "accent": "#DB0B6E",
+      "onAccent": "#FFFFFF",
+      "accentText": "#C4005F",
+      "accentSoft": "#FDE7F1",
+      "onAccentSoft": "#9E0049",
+      "danger": "#D1132B",
+      "success": "#0B7A3E",
+      "warning": "#9C5A00",
+      "scrim": "#66000000"
+    },
+    "dark": {
+      "background": "#0A0A0C",
+      "surface": "#141417",
+      "surface2": "#1D1D21",
+      "elevated": "#26262B",
+      "glass": "#D91C1C20",
+      "glassBorder": "#24FFFFFF",
+      "border": "#2B2B31",
+      "borderStrong": "#7D7D88",
+      "textPrimary": "#F5F5F7",
+      "textSecondary": "#A8A8B3",
+      "textTertiary": "#8F8F9A",
+      "ink": "#F5F5F7",
+      "onInk": "#0B0C0F",
+      "accent": "#DB0B6E",
+      "onAccent": "#FFFFFF",
+      "accentText": "#FF6FA8",
+      "accentSoft": "#3A1029",
+      "onAccentSoft": "#FFB3D2",
+      "danger": "#FF5A66",
+      "success": "#34D07B",
+      "warning": "#F5A524",
+      "scrim": "#99000000"
+    },
+    "camera": {
+      "background": "#000000",
+      "onCamera": "#FFFFFF",
+      "onCameraMuted": "#C2C2C8",
+      "controlGlass": "#80000000",
+      "controlGlassBorder": "#33FFFFFF",
+      "shutterRing": "#FFFFFF",
+      "accent": "#FF3D8B",
+      "controlGlassText": "#99000000"
+    }
+  },
+  "radius": {
+    "xs": 6,
+    "sm": 10,
+    "md": 14,
+    "lg": 20,
+    "xl": 28,
+    "xxl": 36,
+    "sheet": 32,
+    "pill": 999
+  },
+  "space": {
+    "xxs": 2,
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 20,
+    "xxl": 24,
+    "xxxl": 32,
+    "huge": 48
+  },
+  "type": {
+    "displayL": {
+      "size": 34,
+      "height": 40,
+      "weight": 700,
+      "tracking": -0.6
+    },
+    "display": {
+      "size": 28,
+      "height": 34,
+      "weight": 700,
+      "tracking": -0.4
+    },
+    "title": {
+      "size": 22,
+      "height": 28,
+      "weight": 700,
+      "tracking": -0.3
+    },
+    "headline": {
+      "size": 17,
+      "height": 24,
+      "weight": 600,
+      "tracking": -0.2
+    },
+    "body": {
+      "size": 16,
+      "height": 24,
+      "weight": 400,
+      "tracking": 0
+    },
+    "button": {
+      "size": 16,
+      "height": 22,
+      "weight": 600,
+      "tracking": -0.1
+    },
+    "label": {
+      "size": 13,
+      "height": 18,
+      "weight": 600,
+      "tracking": 0
+    },
+    "caption": {
+      "size": 12,
+      "height": 16,
+      "weight": 500,
+      "tracking": 0.1
+    },
+    "toolLabel": {
+      "size": 11,
+      "height": 14,
+      "weight": 500,
+      "tracking": 0.1
+    }
+  },
+  "motion": {
+    "$comment": "길이(ms)는 Flutter Duration 용, spring 은 Material 3 Expressive 공식 값(androidx MotionScheme) 그대로. 위치·크기는 spatial(살짝 튐), 색·투명도는 effects(안 튐). 접근성 '동작 줄이기'면 spring 대신 crossfade 만.",
+    "instant": 90,
+    "fast": 150,
+    "base": 240,
+    "sheet": 340,
+    "page": 420,
+    "crossfade": 180,
+    "toast": 2400,
+    "spring": {
+      "spatialFast": {
+        "stiffness": 800,
+        "damping": 0.6
+      },
+      "spatialDefault": {
+        "stiffness": 380,
+        "damping": 0.8
+      },
+      "spatialSlow": {
+        "stiffness": 200,
+        "damping": 0.8
+      },
+      "effectsFast": {
+        "stiffness": 3800,
+        "damping": 1.0
+      },
+      "effectsDefault": {
+        "stiffness": 1600,
+        "damping": 1.0
+      },
+      "effectsSlow": {
+        "stiffness": 800,
+        "damping": 1.0
+      }
+    }
+  },
+  "size": {
+    "touchTarget": 48,
+    "shutter": 80,
+    "floatingBarHeight": 64,
+    "floatingBarInset": 16,
+    "toolIcon": 24,
+    "tabBarHeight": 62
+  },
+  "blur": {
+    "glass": 24,
+    "glassStrong": 40
+  }
+}

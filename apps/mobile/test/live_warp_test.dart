@@ -135,13 +135,19 @@ void main() {
     expect(u.length, 102);
   });
 
-  test('큰 얼굴부터 최대 4개만 휜다', () {
+  test('큰 얼굴부터 상한(maxWarpFaces)까지만 휜다', () {
     FaceGeometry at(double cx, double s) => FaceGeometry(
       oval: [for (var i = 0; i < 12; i++) Offset(cx + s * math.sin(i * math.pi / 6), 0.5 + s * math.cos(i * math.pi / 6))],
       leftEye: [Offset(cx - s / 3, 0.45), Offset(cx - s / 4, 0.44), Offset(cx - s / 5, 0.45)],
       rightEye: [Offset(cx + s / 5, 0.45), Offset(cx + s / 4, 0.44), Offset(cx + s / 3, 0.45)],
     );
-    final faces = [at(0.1, 0.02), at(0.3, 0.08), at(0.5, 0.05), at(0.7, 0.1), at(0.9, 0.03)];
+    final faces = [
+      at(0.1, 0.02),
+      at(0.3, 0.08),
+      at(0.5, 0.05),
+      at(0.7, 0.1),
+      for (var i = 0; i < maxWarpFaces; i++) at(0.9, 0.03 + i * 0.001),
+    ];
     final picked = warpFaces(faces);
     expect(picked.length, maxWarpFaces);
     expect(picked.first, faces[3]);

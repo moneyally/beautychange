@@ -39,3 +39,5 @@
 | season_winter.webp | https://www.pexels.com/photo/winter-wonderland-in-a-snow-covered-forest-35563138/ | adempercem | 눈 쌓인 전나무 설원 |
 | season_holiday.webp | https://www.pexels.com/photo/christmas-lights-on-christmas-tree-6117267/ | murvl | 크리스마스트리 전구 보케 |
 | season_barley.webp | https://www.pexels.com/photo/landscape-photography-of-sunflower-field-during-sunset-849403/ | Peter de Vink | 해바라기 들판 노을 |
+
+`people_01`~`people_14`: 실존하지 않는 가상 인물(오너가 AI 로 만든 사진)의 얼굴 부분. 제 사진이 없는 필터가 차례대로 돌려 쓴다.

@@ -11,7 +11,7 @@ import 'package:image/image.dart' as img;
 void main() {
   testWidgets('피부 보정 전후', (tester) async {
     final dir = Directory('test_shots/out')..createSync(recursive: true);
-    final webp = img.decodeWebP(File('assets/brand/home_hero.webp').readAsBytesSync())!;
+    final webp = img.decodeWebP(File('test_shots/face_tilted.webp').readAsBytesSync())!;
     final src = '${dir.path}/skin_src.png';
     File(src).writeAsBytesSync(img.encodePng(webp));
     for (final (name, ops) in [

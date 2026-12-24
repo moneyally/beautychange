@@ -64,9 +64,11 @@ abstract final class Routes {
       ? passwordReset
       : Uri(path: passwordReset, queryParameters: {'email': email}).toString();
 
-  static String cameraWith({String? filterId}) => filterId == null
-      ? camera
-      : Uri(path: camera, queryParameters: {'filter': filterId}).toString();
+  /// [faceEffects] = 카메라가 켜지면 얼굴 효과 판을 펼친다 (홈 배너).
+  static String cameraWith({String? filterId, bool faceEffects = false}) {
+    final query = {'filter': ?filterId, if (faceEffects) 'effects': '1'};
+    return query.isEmpty ? camera : Uri(path: camera, queryParameters: query).toString();
+  }
 
   /// [category] 를 주면 편집기가 그 도구 묶음을 펼친 채 열린다 (홈 도구 칸).
   /// [rotateTurns] 는 카메라에서 돌려 찍은 사진(90° 단위 횟수) — 새 프로젝트에 회전 한 줄로 들어간다.
@@ -200,7 +202,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.camera,
-        builder: (_, state) => CameraPage(initialFilterId: state.uri.queryParameters['filter']),
+        builder: (_, state) => CameraPage(
+          initialFilterId: state.uri.queryParameters['filter'],
+          openFaceEffects: state.uri.queryParameters['effects'] == '1',
+        ),
       ),
       GoRoute(
         path: Routes.editor,

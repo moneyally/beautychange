@@ -280,6 +280,66 @@
   "@homeBannerButton": {
     "description": "홈 배너 버튼: 템플릿 탭으로"
   },
+  "homeBannerEffectsTitle": "하트 안경 쓰고 찰칵",
+  "@homeBannerEffectsTitle": {
+    "description": "홈 배너 제목 (얼굴 효과 카메라)"
+  },
+  "homeBannerEffectsBody": "안경·글리터를 카메라에서 바로 써 봐요",
+  "@homeBannerEffectsBody": {
+    "description": "홈 배너 설명 (얼굴 효과 카메라)"
+  },
+  "homeBannerEffectsButton": "찍어 보기",
+  "@homeBannerEffectsButton": {
+    "description": "홈 배너 버튼 (얼굴 효과 카메라로 간다)"
+  },
+  "homeBannerMakeupTitle": "립 하나로 바뀌는 분위기",
+  "@homeBannerMakeupTitle": {
+    "description": "홈 배너 제목 (메이크업 도구)"
+  },
+  "homeBannerMakeupBody": "내 사진에 립·블러셔를 얹어 봐요",
+  "@homeBannerMakeupBody": {
+    "description": "홈 배너 설명 (메이크업 도구)"
+  },
+  "homeBannerMakeupButton": "메이크업 하기",
+  "@homeBannerMakeupButton": {
+    "description": "홈 배너 버튼 (메이크업 도구로 간다)"
+  },
+  "homeBannerFilmTitle": "필름으로 찍은 것처럼",
+  "@homeBannerFilmTitle": {
+    "description": "홈 배너 제목 (템플릿 탭 필름 필터)"
+  },
+  "homeBannerFilmBody": "햇빛 든 필름 색을 골라 봐요",
+  "@homeBannerFilmBody": {
+    "description": "홈 배너 설명 (템플릿 탭 필름 필터)"
+  },
+  "homeBannerFilmButton": "필름 필터 보기",
+  "@homeBannerFilmButton": {
+    "description": "홈 배너 버튼 (템플릿 탭 필름 필터로 간다)"
+  },
+  "homeBannerBeautyTitle": "톡 한 번에 자연스럽게",
+  "@homeBannerBeautyTitle": {
+    "description": "홈 배너 제목 (뷰티 도구)"
+  },
+  "homeBannerBeautyBody": "피부결은 살리고 톤만 맑게 다듬어요",
+  "@homeBannerBeautyBody": {
+    "description": "홈 배너 설명 (뷰티 도구)"
+  },
+  "homeBannerBeautyButton": "보정하기",
+  "@homeBannerBeautyButton": {
+    "description": "홈 배너 버튼 (뷰티 도구로 간다)"
+  },
+  "homeBannerPosition": "{total}장 중 {index}번째",
+  "@homeBannerPosition": {
+    "description": "홈 배너 점 읽어 주기",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "homeProTooltip": "PRO 알아보기",
   "@homeProTooltip": {
     "description": "홈 위 PRO 표시의 접근성 이름"
@@ -527,11 +587,11 @@
   "@toolBeautyAuto": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
-  "toolSkinSmooth": "피부 매끄럽게",
+  "toolSkinSmooth": "매끈 피부",
   "@toolSkinSmooth": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
-  "toolBlemishAuto": "잡티 자동 정리",
+  "toolBlemishAuto": "잡티 자동",
   "@toolBlemishAuto": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
@@ -3366,11 +3426,27 @@
   "@aiTplAutumnLeavesDesc": {
     "description": "AI 템플릿 설명"
   },
+  "aiTplSpringFilm": "봄 필름 스냅",
+  "@aiTplSpringFilm": {
+    "description": "AI 템플릿 이름 (spring_film)"
+  },
+  "aiTplSpringFilmDesc": "벚꽃 아래에서 뒤돌아보는 필름 사진",
+  "@aiTplSpringFilmDesc": {
+    "description": "AI 템플릿 설명 (spring_film)"
+  },
+  "aiTplVintageCafeSelfie": "빈티지 카페 셀카",
+  "@aiTplVintageCafeSelfie": {
+    "description": "AI 템플릿 이름 (vintage_cafe_selfie)"
+  },
+  "aiTplVintageCafeSelfieDesc": "스테인드글라스 조명 아래에서 찍은 셀카",
+  "@aiTplVintageCafeSelfieDesc": {
+    "description": "AI 템플릿 설명 (vintage_cafe_selfie)"
+  },
   "aiTplSnowDay": "눈 오는 날",
   "@aiTplSnowDay": {
     "description": "AI 템플릿 이름"
   },
-  "aiTplSnowDayDesc": "내리는 눈을 손으로 받는 겨울 사진",
+  "aiTplSnowDayDesc": "눈 내리는 밤, 목도리를 두른 겨울 사진",
   "@aiTplSnowDayDesc": {
     "description": "AI 템플릿 설명"
   },

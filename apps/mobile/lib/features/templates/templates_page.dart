@@ -543,6 +543,12 @@ class _FilterCardState extends ConsumerState<_FilterCard> {
           if (mounted && img != null) setState(() => _image = img);
         }),
       );
+      // 색을 입히는 동안(느린 기기에서는 몇 초) 빈칸 대신 견본 사진을 먼저 보여 준다.
+      unawaited(
+        thumbs.sample(widget.filter).then((s) {
+          if (mounted) setState(() => _sample = s);
+        }, onError: (Object _) {}),
+      );
     }
   }
 
@@ -562,7 +568,7 @@ class _FilterCardState extends ConsumerState<_FilterCard> {
     final theme = Theme.of(context);
     final f = widget.filter;
     final label = filterLabel(l, f.id);
-    final shown = _original ? _sample : _image;
+    final shown = _original ? _sample : _image ?? _sample;
     return Semantics(
       button: true,
       label: label,
@@ -813,16 +819,18 @@ class AiCoverCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 AiCoverImage(template: t),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.45, 1],
-                      colors: [p.scrim.withValues(alpha: 0), p.scrim],
+                // 표지 사진이 없는 칸은 바탕이 화면 색을 따라간다 → 막 없이 화면 글자색으로.
+                if (t.cover != null)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.45, 1],
+                        colors: [p.scrim.withValues(alpha: 0), p.scrim],
+                      ),
                     ),
                   ),
-                ),
                 Positioned(
                   left: BcSpace.sm,
                   right: BcSpace.sm,
@@ -835,7 +843,9 @@ class AiCoverCard extends StatelessWidget {
                         label,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(color: p.onCamera),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: t.cover == null ? p.textPrimary : p.onCamera,
+                        ),
                       ),
                       const SizedBox(height: BcSpace.xxs),
                       Text(
@@ -845,7 +855,9 @@ class AiCoverCard extends StatelessWidget {
                         ].join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(color: p.onCameraMuted),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: t.cover == null ? p.textSecondary : p.onCameraMuted,
+                        ),
                       ),
                     ],
                   ),

@@ -9,9 +9,6 @@ on:
       - apps/mobile/integration_test/**
 permissions:
   contents: read
-concurrency:
-  group: device-${{ github.ref }}
-  cancel-in-progress: true
 env:
   FLUTTER_VERSION: 3.50.3
 

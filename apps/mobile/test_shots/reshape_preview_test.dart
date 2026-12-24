@@ -15,7 +15,7 @@ import 'package:image/image.dart' as img;
 class _HandFace implements FaceLocator {
   @override
   Future<List<FaceGeometry>> locate(ui.Image upright) async {
-    // home_hero.webp (1200×800, 가상 인물): 얼굴이 시계 반대로 약 15° 기울어 있다.
+    // face_tilted.webp (1200×800, 가상 인물): 얼굴이 시계 반대로 약 15° 기울어 있다.
     const cx = 900.0;
     const cy = 278.0;
     const a = 125.0;
@@ -45,7 +45,7 @@ class _HandFace implements FaceLocator {
 void main() {
   testWidgets('얼굴형 전후', (tester) async {
     final dir = Directory('test_shots/out')..createSync(recursive: true);
-    final webp = img.decodeWebP(File('assets/brand/home_hero.webp').readAsBytesSync())!;
+    final webp = img.decodeWebP(File('test_shots/face_tilted.webp').readAsBytesSync())!;
     final src = '${dir.path}/reshape_src.png';
     File(src).writeAsBytesSync(img.encodePng(webp));
     final exporter = DartExporter(faces: FaceStore(_HandFace()));

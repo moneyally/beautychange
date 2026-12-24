@@ -98,7 +98,7 @@
       "prompt_required": false,
       "minor_hidden": false,
       "mask": false,
-      "prompt": "The person in image 1 under cherry blossom trees, turning slightly toward the camera.\nSetting: a park path covered with pink petals, blossoms filling the background.\nLighting: soft spring daylight, gentle backlight through the petals.\nLook: bright, soft pastel spring tones.\nCamera: 85mm lens, waist-up, blossoms blurred in the foreground.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+      "prompt": "The person in image 1 under cherry blossom trees, looking back over the shoulder at the camera with a soft smile.\nSetting: a park path covered with pink petals, blossoms filling the background.\nLighting: soft spring daylight, gentle backlight through the petals.\nLook: bright, soft pastel spring tones.\nCamera: 50mm lens, waist-up, blossom branches arching over the top of the frame.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
     },
     "christmas_knit": {
       "inputs": 1,
@@ -111,7 +111,7 @@
       "prompt_required": false,
       "minor_hidden": true,
       "mask": false,
-      "prompt": "The person in image 1 holding a warm mug, cozy smile.\nSetting: a living room with a decorated Christmas tree and warm string lights.\nLighting: warm tungsten ambient light with glowing bokeh from the tree lights.\nLook: cozy winter holiday mood, rich warm color.\nCamera: 50mm lens, chest-up.\nWardrobe: a cream cable-knit sweater.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+      "prompt": "A casual home selfie of the person in image 1 resting the cheek on one hand, relaxed expression, looking into the camera.\nSetting: a living room sofa with a decorated Christmas tree, red ribbon bows and warm string lights behind.\nLighting: warm tungsten ambient light with glowing bokeh from the tree lights.\nLook: cozy winter holiday mood, rich warm color.\nCamera: front phone camera, slightly high angle, chest-up.\nWardrobe: a cream cable-knit sweater.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
     },
     "window_selfie": {
       "inputs": 1,
@@ -282,9 +282,22 @@
       "size": "1024x1536",
       "custom_prompt": true,
       "prompt_required": false,
+      "minor_hidden": true,
+      "mask": false,
+      "prompt": "The person in image 1 outdoors on a snowy night, head slightly tilted, calm gaze into the camera, snowflakes resting on the hair.\nSetting: a quiet park covered in snow at night, dark trees and a few distant warm lamps.\nLighting: direct on-camera flash lighting the face and the falling snowflakes against the dark background.\nLook: crisp winter night flash snapshot, clean cool tones, natural skin.\nCamera: phone camera slightly above eye level, chest-up.\nWardrobe: a dark wool coat and a thick white scarf.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "spring_film": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "prompt_required": false,
       "minor_hidden": false,
       "mask": false,
-      "prompt": "The person in image 1 outdoors in falling snow, catching snowflakes with a bright smile.\nSetting: a quiet snowy street with soft white snow on rooftops.\nLighting: soft overcast winter daylight, gentle glow from the snow.\nLook: clean cool winter tones with warm skin.\nCamera: 50mm lens, chest-up, snowflakes in soft focus.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+      "prompt": "The person in image 1 seen from behind the shoulder, turning back to the camera with a faint smile.\nSetting: a park path under a blooming cherry tree, green bushes behind.\nLighting: bright low spring sun from the side, soft shadows on the face.\nLook: faded 35mm color film, slightly hazy highlights, muted pink and green, fine grain.\nCamera: 50mm lens, chest-up, close to the subject.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
     },
     "princess_garden": {
       "inputs": 1,
@@ -323,7 +336,20 @@
       "prompt_required": false,
       "minor_hidden": false,
       "mask": false,
-      "prompt": "A close selfie of the person in image 1 at night, playful slight smile.\nSetting: a dark city street at night with distant blurred lights.\nLighting: direct on-camera phone flash, bright face against a dark background.\nLook: crisp flash snapshot, slightly cool shadows, natural skin.\nCamera: front phone camera at arm's length, chest-up.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+      "prompt": "A close selfie of the person in image 1 at night, resting the cheek on one hand, relaxed expression.\nSetting: a sofa at home at night, a dark window and a small warm lamp blurred behind.\nLighting: direct on-camera phone flash, bright face against a dark background.\nLook: crisp flash snapshot, slightly cool shadows, natural skin.\nCamera: front phone camera at arm's length, slightly high angle, face filling the frame.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
+    },
+    "vintage_cafe_selfie": {
+      "inputs": 1,
+      "other_person": [
+        false
+      ],
+      "credits": 1,
+      "size": "1024x1536",
+      "custom_prompt": true,
+      "prompt_required": false,
+      "minor_hidden": false,
+      "mask": false,
+      "prompt": "A close selfie of the person in image 1 resting the cheek on one hand, relaxed expression, looking into the camera.\nSetting: a dim vintage cafe with dark wood tables, a stained-glass table lamp and old framed windows.\nLighting: soft phone flash on the face, warm lamp glow in the background.\nLook: cozy evening snapshot, warm amber background, clear natural skin.\nCamera: front phone camera at arm's length, slightly high angle, face filling the frame.\nKeep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
     },
     "mirror_selfie": {
       "inputs": 1,

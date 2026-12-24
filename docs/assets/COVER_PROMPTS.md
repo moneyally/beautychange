@@ -1,10 +1,12 @@
-# 표지 사진 주문서 — 남은 34장 (2026-12-21)
+# 표지 사진 주문서 — 남은 29장 (2026-12-25)
 
 ChatGPT 이미지 만들기에 하나씩 붙여 넣으면 된다. 다 되면 **파일 이름 그대로** 이 대화에 올리면 Claude 가 줄이고(768×1152 webp, 200KB 안) 앱에 연결한다.
 
 1. 새 대화를 열고 아래 **공통 말**을 먼저 한 번 보낸다.
 2. 그다음 번호 순서대로 한 칸씩 붙여 넣는다 (같은 대화에서 이어야 톤이 맞는다).
 3. 받은 그림이 이상하면 '다시' (고르는 법은 `IMAGE_PROMPTS.md` 0장).
+
+받음(2026-12-25): cherry_blossom · christmas_knit · glow_closeup · flash_night_selfie · snow_day + 새 템플릿 spring_film · vintage_cafe_selfie.
 
 ## 공통 말 (맨 처음 한 번)
 
@@ -23,28 +25,10 @@ Ordinary pretty, not idol-like: relaxed genuine expression, no pout, no doll fac
 ```
 
 
-## 1. 벚꽃 산책 — `tpl_cherry_blossom.png`
-
-```
-Portrait 1024x1536. A woman in her 20s under cherry blossom trees, turning slightly toward the camera, park path covered with pink petals, blossoms filling the background, bright soft pastel spring light.
-```
-
-## 2. 크리스마스 니트 — `tpl_christmas_knit.png`
-
-```
-Portrait 1024x1536. A candid photo of an ordinary Korean woman in her mid-20s at home on a December evening, sitting on a sofa in a cream crew-neck knit sweater (shoulders covered), holding a warm mug with both hands, small genuine smile, looking slightly past the camera, a decorated Christmas tree with warm string lights softly out of focus behind her. Shot by a friend on an iPhone back camera, natural lamp light from one side, slight noise in the shadows, not retouched. Both hands and all ten fingers clearly visible around the mug. Face in the upper middle.
-```
-
 ## 3. 창가 셀카 — `tpl_window_selfie.png`
 
 ```
 Portrait 1024x1536. A chest-up phone selfie of a Korean woman in her early 20s by a window with sheer white curtains, soft smile, looking into the camera, soft side daylight, airy bright everyday tones, natural skin texture, phone not visible. Face in the upper middle.
-```
-
-## 4. 글로우 클로즈업 — `tpl_glow_closeup.png`
-
-```
-Portrait 1024x1536. A close-up beauty portrait of a Korean woman in her early 20s, one hand lightly touching her cheek, head slightly tilted, plain warm beige backdrop, warm diffused front light with a soft glow on skin highlights, real skin texture, luminous beauty editorial. All five fingers natural.
 ```
 
 ## 5. 노을 셀카 — `tpl_sunset_selfie.png`
@@ -107,12 +91,6 @@ Portrait 1024x1536. A Korean woman in her 20s on a beach smiling, hair moving in
 Portrait 1024x1536. A Korean woman in her 20s walking on a park lane covered with red and yellow autumn leaves, glancing back toward the camera, warm low sun through the trees, warm film tones, leaves blurred in the foreground, waist-up, beige coat.
 ```
 
-## 15. 눈 오는 날 — `tpl_snow_day.png`
-
-```
-Portrait 1024x1536. A Korean woman in her 20s on a quiet snowy street catching falling snowflakes with a bright smile, soft overcast winter light, cool clean tones with warm skin, cozy padded coat and knit scarf, chest-up, snowflakes in soft focus.
-```
-
 ## 16. 정원 프린세스 — `tpl_princess_garden.png`
 
 ```
@@ -123,12 +101,6 @@ Portrait 1024x1536. A Korean woman in her 20s standing gracefully in a romantic 
 
 ```
 Portrait 1024x1536. A Korean woman in her 20s in a narrow city alley at dusk with old shop lights (no readable text), looking into the camera, mixed warm tungsten and green fluorescent light, 1990s film photo with strong grain and faded saturated color, slight camera tilt, chest-up.
-```
-
-## 18. 플래시 셀카 — `tpl_flash_night_selfie.png`
-
-```
-Portrait 1024x1536. A close night selfie of a Korean woman in her 20s with direct phone flash, bright face against a dark city street with blurred distant lights, playful slight smile, crisp flash snapshot look, phone not visible, chest-up.
 ```
 
 ## 19. 거울 셀카 — `tpl_mirror_selfie.png`

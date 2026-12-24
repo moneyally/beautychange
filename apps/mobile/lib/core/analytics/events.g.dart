@@ -73,6 +73,18 @@ enum EvTrigger {
   final String wire;
 }
 
+enum EvBanner {
+  scene('scene'),
+  effects('effects'),
+  makeup('makeup'),
+  film('film'),
+  beauty('beauty');
+
+  const EvBanner(this.wire);
+
+  final String wire;
+}
+
 enum EvCaptureMode {
   silent('silent'),
   highQuality('high_quality');
@@ -227,6 +239,9 @@ class Analytics {
   void purchase({required String product}) => _sink.track('purchase', {'product': product});
 
   void sessionStart() => _sink.track('session_start', {});
+
+  void homeBannerTap({required EvBanner banner}) =>
+      _sink.track('home_banner_tap', {'banner': banner.wire});
 
   void toolOpen({required String tool}) => _sink.track('tool_open', {'tool': tool});
 

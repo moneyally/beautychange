@@ -163,29 +163,33 @@ class _StepScaffold extends StatelessWidget {
             BcSpace.xxl,
             OnboardingGlow.titleTop(context),
             BcSpace.xxl,
-            BcSpace.lg,
+            0,
           ),
           sliver: SliverFillRemaining(
             hasScrollBody: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                KeepWordsText(
-                  title,
-                  style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                if (body != null) ...[
-                  const SizedBox(height: BcSpace.md),
-                  KeepWordsText(body!, style: theme.textTheme.bodyMedium),
+            // 아래 여백은 안쪽에 둔다. 바깥(SliverPadding)에 두면 남은 높이에 안 쳐서 버튼이 화면 끝에 붙는다.
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: BcSpace.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  KeepWordsText(
+                    title,
+                    style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  if (body != null) ...[
+                    const SizedBox(height: BcSpace.md),
+                    KeepWordsText(body!, style: theme.textTheme.bodyMedium),
+                  ],
+                  const SizedBox(height: BcSpace.xxl),
+                  Expanded(child: child ?? const SizedBox.shrink()),
+                  FilledButton(onPressed: onPrimary, child: Text(primary)),
+                  if (secondary != null) ...[
+                    const SizedBox(height: BcSpace.xs),
+                    TextButton(onPressed: onSecondary, child: Text(secondary!)),
+                  ],
                 ],
-                const SizedBox(height: BcSpace.xxl),
-                Expanded(child: child ?? const SizedBox.shrink()),
-                FilledButton(onPressed: onPrimary, child: Text(primary)),
-                if (secondary != null) ...[
-                  const SizedBox(height: BcSpace.xs),
-                  TextButton(onPressed: onSecondary, child: Text(secondary!)),
-                ],
-              ],
+              ),
             ),
           ),
         ),

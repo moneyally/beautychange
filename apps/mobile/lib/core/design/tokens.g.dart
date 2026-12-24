@@ -158,6 +158,8 @@ abstract final class BcSize {
   static const double curveKnobActive = 8;
   static const double curveLine = 2;
   static const double swatch = 32;
+  static const double bannerDot = 6;
+  static const double bannerDotActive = 16;
 }
 
 abstract final class BcMotion {
@@ -170,6 +172,7 @@ abstract final class BcMotion {
   static const focusRing = Duration(milliseconds: 900);
   static const twinkle = Duration(milliseconds: 1600);
   static const workingLoop = Duration(milliseconds: 2800);
+  static const bannerHold = Duration(milliseconds: 5000);
 }
 
 /// 글자 크기·줄 높이(논리 픽셀)·굵기·자간(논리 픽셀, 음수 = 좁게).

@@ -26,6 +26,7 @@ events:
   - {name: purchase, props: {product: {type: string}}}
   - {name: session_start}
   # 기능
+  - {name: home_banner_tap, props: {banner: {type: enum, values: [scene, effects, makeup, film, beauty]}}}
   - {name: tool_open, props: {tool: {type: string}}}
   - {name: tool_apply, props: {tool: {type: string}, amount: {type: int}, duration_ms: {type: int}}}
   - {name: tool_cancel, props: {tool: {type: string}}}

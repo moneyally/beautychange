@@ -38,9 +38,12 @@ import 'package:material_ui/material_ui.dart';
 /// 미리보기를 좌우로 밀면 필터가 바뀐다. 손을 따라 두 필터가 경계선으로 나뉘어 보이고,
 /// 손을 떼면 넘어가거나 제자리로 돌아온다. 셔터는 기본이 무음(프리뷰 프레임 저장)이다.
 class CameraPage extends ConsumerStatefulWidget {
-  const new({super.key, this.initialFilterId});
+  const new({super.key, this.initialFilterId, this.openFaceEffects = false});
 
   final String? initialFilterId;
+
+  /// 처음 켜졌을 때 얼굴 효과 판을 펼친다 (한 번만).
+  final bool openFaceEffects;
 
   @override
   ConsumerState<CameraPage> createState() => _CameraPageState();
@@ -178,7 +181,18 @@ class _CameraPageState extends ConsumerState<CameraPage>
     await _camera.open(initialFilterId: widget.initialFilterId);
     _showFilterName();
     unawaited(_refreshRecent());
+    if (!_openEffectsOnce || !mounted) return;
+    _openEffectsOnce = false;
+    final draws = switch (ref.read(cameraEngineProvider)) {
+      final LiveCameraView v => v.liveLook?.canDrawFaces ?? true,
+      _ => true,
+    };
+    if (draws && ref.read(cameraControllerProvider).status == CameraStatus.ready) {
+      unawaited(_openFaceEffects());
+    }
   }
+
+  late bool _openEffectsOnce = widget.openFaceEffects;
 
   /// 왼쪽 아래 버튼에 최근 사진을 띄운다. 권한을 묻지는 않는다 (이미 허용했을 때만 보인다).
   Future<void> _refreshRecent() async {

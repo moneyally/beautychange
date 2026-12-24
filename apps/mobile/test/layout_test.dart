@@ -2,6 +2,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
+import 'package:beautychange/features/home/home_banner.dart';
 import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/paywall/paywall_page.dart';
 import 'package:beautychange/features/projects/project.dart';

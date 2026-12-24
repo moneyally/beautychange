@@ -400,7 +400,9 @@ void main() {
         f.uri.pathSegments.last.replaceAll('.webp', ''),
     };
     final ids = {for (final f in builtInFilters) f.id};
-    expect(names.difference(ids), isEmpty, reason: '모르는 필터 이름의 사진');
+    final people = names.where((n) => n.startsWith('people_')).toSet();
+    expect(people.length, greaterThanOrEqualTo(8), reason: '얼굴 하나를 돌려쓰지 않는다');
+    expect(names.difference(ids).difference(people), isEmpty, reason: '모르는 필터 이름의 사진');
     final need = {
       for (final f in builtInFilters)
         if (const {'food', 'scenery', 'night', 'season'}.contains(f.category)) f.id,
@@ -416,5 +418,13 @@ void main() {
       'assets/samples/food_iced.webp',
     );
     expect(FilterThumbs.sampleAssetFor('portrait_cream', const {}), FilterThumbs.sampleAsset);
+    // 옆 필터끼리는 다른 사람, 같은 필터는 언제나 같은 사진.
+    final assets = {for (final n in names) 'assets/samples/$n.webp'};
+    for (final (a, b) in [('portrait_neutral', 'portrait_cream'), ('film_warm', 'film_cool')]) {
+      final one = FilterThumbs.sampleAssetFor(a, assets);
+      expect(one, isNot(FilterThumbs.sampleAssetFor(b, assets)));
+      expect(one, FilterThumbs.sampleAssetFor(a, assets));
+      expect(one, startsWith(FilterThumbs.peoplePrefix));
+    }
   });
 }

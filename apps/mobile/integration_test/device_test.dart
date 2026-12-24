@@ -13,6 +13,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
+import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,6 +75,15 @@ void main() {
 
     final container = ProviderScope.containerOf(tester.element(find.byType(BeautychangeApp)));
     final router = container.read(routerProvider);
+
+    // 필터 카드: 색 입히기가 이 기기에서 되는지, 얼마나 걸리는지 (느리면 견본 사진이 먼저 보인다).
+    final thumbs = container.read(filterThumbsProvider);
+    final bake = Stopwatch()..start();
+    for (final (i, f) in builtInFilters.take(6).indexed) {
+      expect(await thumbs.of(f), isNotNull, reason: f.id);
+      if (i == 0) _say('MEASURE: 필터 카드 첫 장 ${bake.elapsedMilliseconds}ms');
+    }
+    _say('MEASURE: 필터 카드 6장 ${bake.elapsedMilliseconds}ms');
 
     for (final (name, route) in [
       ('01_home', Routes.home),
@@ -213,6 +223,9 @@ void main() {
         .update((s) => s.copyWith(themeMode: AppThemeMode.dark));
     router.go(Routes.home);
     await shot(tester, '20_home_dark');
+    // 바뀌는 중에 찍힌 것과 정말 색이 안 바뀐 것을 가린다.
+    await wait(tester, 6000);
+    await shot(tester, '20_home_dark_later');
     router.go(Routes.my);
     await shot(tester, '21_my_dark');
     expect(tester.takeException(), isNull);

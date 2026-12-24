@@ -160,12 +160,13 @@ templates:
     credits: 1
     size: portrait
     custom_prompt: true
+    cover: assets/ai_covers/cherry_blossom.webp
     scene:
-      subject: the person in image 1 under cherry blossom trees, turning slightly toward the camera
+      subject: the person in image 1 under cherry blossom trees, looking back over the shoulder at the camera with a soft smile
       place: a park path covered with pink petals, blossoms filling the background
       light: soft spring daylight, gentle backlight through the petals
       look: bright, soft pastel spring tones
-      camera: 85mm lens, waist-up, blossoms blurred in the foreground
+      camera: 50mm lens, waist-up, blossom branches arching over the top of the frame
 
   - id: christmas_knit
     category: season
@@ -174,12 +175,13 @@ templates:
     inputs: [{slot: me, label: aiTplSlotMe}]
     credits: 1
     size: portrait
+    cover: assets/ai_covers/christmas_knit.webp
     scene:
-      subject: the person in image 1 holding a warm mug, cozy smile
-      place: a living room with a decorated Christmas tree and warm string lights
+      subject: a casual home selfie of the person in image 1 resting the cheek on one hand, relaxed expression, looking into the camera
+      place: a living room sofa with a decorated Christmas tree, red ribbon bows and warm string lights behind
       light: warm tungsten ambient light with glowing bokeh from the tree lights
       look: cozy winter holiday mood, rich warm color
-      camera: 50mm lens, chest-up
+      camera: front phone camera, slightly high angle, chest-up
       wardrobe: a cream cable-knit sweater
 
   # ───── 2026-12-21 추가 (오너: 묶음마다 하나뿐이라 휑함). 얼굴형·체형을 바꾸는 템플릿은 만들지 않는다 (defaults.rules).
@@ -206,6 +208,7 @@ templates:
     credits: 1
     size: portrait
     custom_prompt: true
+    cover: assets/ai_covers/glow_closeup.webp
     scene:
       subject: a close-up beauty portrait of the person in image 1 with one hand lightly touching the cheek, head slightly tilted
       place: a plain warm beige backdrop
@@ -379,12 +382,30 @@ templates:
     credits: 1
     size: portrait
     custom_prompt: true
+    cover: assets/ai_covers/snow_day.webp
     scene:
-      subject: the person in image 1 outdoors in falling snow, catching snowflakes with a bright smile
-      place: a quiet snowy street with soft white snow on rooftops
-      light: soft overcast winter daylight, gentle glow from the snow
-      look: clean cool winter tones with warm skin
-      camera: 50mm lens, chest-up, snowflakes in soft focus
+      subject: the person in image 1 outdoors on a snowy night, head slightly tilted, calm gaze into the camera, snowflakes resting on the hair
+      place: a quiet park covered in snow at night, dark trees and a few distant warm lamps
+      light: direct on-camera flash lighting the face and the falling snowflakes against the dark background
+      look: crisp winter night flash snapshot, clean cool tones, natural skin
+      camera: phone camera slightly above eye level, chest-up
+      wardrobe: a dark wool coat and a thick white scarf
+
+  - id: spring_film
+    category: season
+    label: aiTplSpringFilm
+    desc: aiTplSpringFilmDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    cover: assets/ai_covers/spring_film.webp
+    scene:
+      subject: the person in image 1 seen from behind the shoulder, turning back to the camera with a faint smile
+      place: a park path under a blooming cherry tree, green bushes behind
+      light: bright low spring sun from the side, soft shadows on the face
+      look: faded 35mm color film, slightly hazy highlights, muted pink and green, fine grain
+      camera: 50mm lens, chest-up, close to the subject
 
   - id: princess_garden
     category: concept
@@ -425,12 +446,29 @@ templates:
     credits: 1
     size: portrait
     custom_prompt: true
+    cover: assets/ai_covers/flash_night_selfie.webp
     scene:
-      subject: a close selfie of the person in image 1 at night, playful slight smile
-      place: a dark city street at night with distant blurred lights
+      subject: a close selfie of the person in image 1 at night, resting the cheek on one hand, relaxed expression
+      place: a sofa at home at night, a dark window and a small warm lamp blurred behind
       light: direct on-camera phone flash, bright face against a dark background
       look: crisp flash snapshot, slightly cool shadows, natural skin
-      camera: front phone camera at arm's length, chest-up
+      camera: front phone camera at arm's length, slightly high angle, face filling the frame
+
+  - id: vintage_cafe_selfie
+    category: selfie
+    label: aiTplVintageCafeSelfie
+    desc: aiTplVintageCafeSelfieDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    cover: assets/ai_covers/vintage_cafe_selfie.webp
+    scene:
+      subject: a close selfie of the person in image 1 resting the cheek on one hand, relaxed expression, looking into the camera
+      place: a dim vintage cafe with dark wood tables, a stained-glass table lamp and old framed windows
+      light: soft phone flash on the face, warm lamp glow in the background
+      look: cozy evening snapshot, warm amber background, clear natural skin
+      camera: front phone camera at arm's length, slightly high angle, face filling the frame
 
   - id: mirror_selfie
     category: selfie

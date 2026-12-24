@@ -15,6 +15,7 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/home/home_banner.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
@@ -26,13 +27,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// 홈 (설계서 5.1, 오너 2026-12-21 메이투 배치 참고). 위에서부터:
 /// 글자 로고 + PRO · 도구 묶음 4칸 2줄(선 아이콘) · 까만 '편집 시작' + '바로 찍기'(스크롤해도 위에 붙음)
-/// · AI 템플릿 배너 · 이어서 편집 · AI 템플릿 묶음 줄 · 필터 묶음.
-/// 배너·AI 줄은 서버가 있는 빌드에서만 보인다 (없는 기능을 보여주지 않는다).
+/// · 넘어가는 배너(HomeBanner) · 이어서 편집 · AI 템플릿 묶음 줄 · 필터 묶음.
+/// AI 배너 장·AI 줄은 서버가 있는 빌드에서만 보인다 (없는 기능을 보여주지 않는다).
 class HomePage extends ConsumerWidget {
   const new({super.key});
-
-  /// 홈 배너 사진 (가로 3:2, 얼굴은 오른쪽). 글자는 왼쪽에 앱이 얹는다.
-  static const bannerAsset = 'assets/brand/home_hero.webp';
 
   /// 도구 아이콘. 묶음 id 마다 하나 (선 아이콘 — 메이투처럼 가볍게).
   static IconData toolIcon(ToolCategory c) => switch (c) {
@@ -54,6 +52,24 @@ class HomePage extends ConsumerWidget {
     if (path == null || !context.mounted) return;
     ref.read(analyticsProvider).firstEditStart(source: EvFirstEditStartSource.gallery);
     await context.push(Routes.editorWith(source: path, category: category));
+  }
+
+  /// 배너 한 장을 눌렀을 때: 보여 준 그 기능으로 바로 간다.
+  static Future<void> _openSlide(BuildContext context, WidgetRef ref, HomeSlide b) async {
+    ref.read(analyticsProvider).homeBannerTap(banner: b.event);
+    switch (b) {
+      case HomeSlide.scene:
+        context.go(Routes.templates);
+      case HomeSlide.effects:
+        await context.push(Routes.cameraWith(faceEffects: true));
+      case HomeSlide.makeup:
+        await _edit(context, ref, category: ToolCategory.makeup);
+      case HomeSlide.film:
+        ref.read(aiTemplatesCategoryProvider.notifier).set(filterKey('film'));
+        context.go(Routes.templates);
+      case HomeSlide.beauty:
+        await _edit(context, ref, category: ToolCategory.beauty);
+    }
   }
 
   /// 홈에 보일 도구 묶음: 편집기에서 실제로 열 수 있는 도구가 하나라도 있는 묶음만
@@ -162,13 +178,18 @@ class HomePage extends ConsumerWidget {
                 cameraLabel: l.homeCameraCta,
               ),
             ),
-            if (ai)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.lg, BcSpace.lg, 0),
-                sliver: SliverToBoxAdapter(
-                  child: _Banner(onTap: () => context.go(Routes.templates)),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.lg, BcSpace.lg, 0),
+              sliver: SliverToBoxAdapter(
+                child: HomeBanner(
+                  slides: [
+                    for (final b in HomeSlide.values)
+                      if (b.shown(ai: ai)) b,
+                  ],
+                  onTap: (b) => _openSlide(context, ref, b),
                 ),
               ),
+            ),
             if (projects.isNotEmpty) ...[
               SliverToBoxAdapter(child: _SectionTitle(l.homeContinueTitle)),
               SliverToBoxAdapter(
@@ -449,115 +470,6 @@ class _EntryBar extends SliverPersistentHeaderDelegate {
   }
 }
 
-/// AI 템플릿 소개 배너: 사진 오른쪽 얼굴, 왼쪽 어두운 막 위 흰 글자 + 알약 버튼.
-class _Banner extends StatelessWidget {
-  const new({required this.onTap});
-
-  final VoidCallback onTap;
-
-  /// 배너 비율 (가로 / 세로).
-  static double aspectFor(double width) => HomeBannerRatio.of(width);
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final p = BcTheme.of(context);
-    final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final dpr = MediaQuery.devicePixelRatioOf(context);
-        return BcPressable(
-          child: Material(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(BcRadius.xl),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              // 높이는 글자가 정한다 (최소는 배너 비율). 글자를 키워도 잘리지 않는다.
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxWidth / aspectFor(box.maxWidth)),
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: Image.asset(
-                        HomePage.bannerAsset,
-                        key: const ValueKey('home.banner'),
-                        fit: BoxFit.cover,
-                        alignment: const Alignment(0.6, -0.4),
-                        cacheWidth: (box.maxWidth * dpr).round(),
-                        excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            stops: const [0, 0.65],
-                            colors: [p.scrim, p.scrim.withValues(alpha: 0)],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(BcSpace.lg),
-                      child: FractionallySizedBox(
-                        widthFactor: 0.62,
-                        alignment: Alignment.centerLeft,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: box.maxWidth / aspectFor(box.maxWidth) - BcSpace.lg * 2,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              KeepWordsText(
-                                l.homeBannerTitle,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  color: p.onCamera,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: BcSpace.xs),
-                              KeepWordsText(
-                                l.homeBannerBody,
-                                style: theme.textTheme.bodyMedium?.copyWith(color: p.onCameraMuted),
-                              ),
-                              const SizedBox(height: BcSpace.md),
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: p.onCamera,
-                                  borderRadius: BorderRadius.circular(BcRadius.pill),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: BcSpace.md,
-                                    vertical: BcSpace.xs,
-                                  ),
-                                  child: Text(
-                                    l.homeBannerButton,
-                                    style: theme.textTheme.labelMedium?.copyWith(color: p.camera),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 class _SectionTitle extends StatelessWidget {
   const new(this.text);
 
@@ -568,12 +480,4 @@ class _SectionTitle extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, BcSpace.md),
     child: Text(text, style: Theme.of(context).textTheme.titleMedium),
   );
-}
-
-/// 홈 배너 비율 (가로/세로). 넓은 화면(600dp↑)에서는 더 납작하게 — 배너가 화면을 다 차지하지 않게.
-abstract final class HomeBannerRatio {
-  static const double phone = 16 / 10;
-  static const double wide = 21 / 9;
-
-  static double of(double width) => isWideWidth(width) ? wide : phone;
 }

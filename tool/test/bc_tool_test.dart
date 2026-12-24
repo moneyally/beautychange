@@ -467,6 +467,74 @@ void main() {
     });
   });
 
+  group('사용자에게 한 약속 (ADR 0038)', () {
+    const now = {
+      'tools': {'a': 'free', 'b': 'pro', 'hidden': 'pro'},
+      'filters': {'f': 'free'},
+      'face_effects': {'e': 'free'},
+      'id_photos': {'p': 'free'},
+    };
+    Map<String, Object?> kept({
+      List<String> free = const ['a'],
+      List<String> pro = const ['b'],
+      List<String> filters = const ['f'],
+    }) => {
+      'tools': {'free': free, 'pro': pro},
+      'filters': {'free': filters},
+      'face_effects': {
+        'free': ['e'],
+      },
+      'id_photos': {
+        'free': ['p'],
+      },
+    };
+
+    test('지금 그대로면 깨진 약속이 없다 (숨겨 둔 도구는 안 적어도 된다)', () {
+      expect(brokenPromises(kept(), now), isEmpty);
+    });
+
+    test('무료였던 것을 유료로 바꾸면 막는다', () {
+      for (final tier in ['pro', 'credit']) {
+        final changed = {
+          ...now,
+          'tools': {...now['tools']!, 'a': tier},
+        };
+        expect(brokenPromises(kept(), changed).single, contains('a 는 무료로 약속'));
+      }
+    });
+
+    test('쓰던 것을 없애면 막는다 (무료·PRO 모두)', () {
+      final gone = {
+        ...now,
+        'tools': {'hidden': 'pro'},
+      };
+      final broken = brokenPromises(kept(), gone);
+      expect(broken, hasLength(2));
+      expect(broken, everyElement(contains('없어졌어요')));
+    });
+
+    test('PRO 를 크레딧으로 바꾸면 막고, 무료로 풀면 목록을 옮기게 한다', () {
+      Map<String, TierTable> b(String tier) => {
+        ...now,
+        'tools': {...now['tools']!, 'b': tier},
+      };
+      expect(brokenPromises(kept(), b('credit')).single, contains('크레딧이 됐어요'));
+      expect(brokenPromises(kept(), b('free')).single, contains('free 목록으로'));
+      expect(brokenPromises(kept(free: ['a', 'b'], pro: []), b('free')), isEmpty);
+    });
+
+    test('새 필터를 안 적거나 두 번 적으면 알려 준다', () {
+      expect(brokenPromises(kept(filters: []), now).single, contains('새로 내보낸 f'));
+      expect(brokenPromises(kept(filters: ['f', 'f']), now).single, contains('두 번'));
+    });
+
+    test('저장소의 약속은 지금 지켜지고 있다', () {
+      final s = Ssot.load(Repo.find());
+      expect(brokenPromises(s.promises, tiersNow(s)), isEmpty);
+      expect((s.promises['id_photos']! as Map)['free'], hasLength(s.idPhotos.specs.length));
+    });
+  });
+
   group('서버 상품표 (ADR 0025)', () {
     test('스토어 상품 id 마다 한 상품, Play 구독은 상품:요금제만, 크레딧 수는 SSOT 그대로', () {
       final s = Ssot.load(Repo.find());

@@ -7,6 +7,7 @@ import 'package:bc_tool/src/gen/legal_gen.dart';
 import 'package:bc_tool/src/gen/output.dart';
 import 'package:bc_tool/src/lut/lut3d.dart';
 import 'package:bc_tool/src/lut/verify.dart';
+import 'package:bc_tool/src/promises.dart';
 import 'package:bc_tool/src/repo.dart';
 import 'package:bc_tool/src/ssot.dart';
 import 'package:crypto/crypto.dart';
@@ -70,6 +71,7 @@ void runChecks(Ssot s, Issues issues, {required bool release, required List<GenF
     for (final l in s.app.locales)
       if (l != s.app.defaultLocale) Arb.load(s.repo, l),
   ];
+  brokenPromises(s.promises, tiersNow(s)).forEach((e) => issues.error('약속', e));
   _checkArb(ko, others, issues);
   _checkLabels(s, ko, issues);
   _checkCopy(s, ko, others, issues);

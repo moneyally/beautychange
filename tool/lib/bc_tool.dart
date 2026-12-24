@@ -19,6 +19,7 @@ export 'src/lut/lut3d.dart';
 export 'src/lut/lut_commands.dart';
 export 'src/lut/recipe.dart';
 export 'src/lut/verify.dart';
+export 'src/promises.dart';
 export 'src/repo.dart';
 export 'src/ssot.dart';
 

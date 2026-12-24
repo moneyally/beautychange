@@ -1,0 +1,64 @@
+# 사용자에게 한 약속 — SSOT (ADR 0038)
+#
+# 메이투 후기에서 사람들이 화낸 이유 1·2위가 "무료였던 게 유료로 바뀜"과 "쓰던 게 사라짐"이다
+# (docs/research/meitu_reviews_2026-12-24.md). 그래서 한 번 화면에 내보낸 것은 여기 적고 bc_tool check 가 지킨다.
+#
+#   free  지금 무료 → 앞으로도 무료. tools.yaml·filters.yaml 의 tier 를 pro·credit 로 바꾸면 검사가 막는다.
+#   pro   지금 PRO → 무료로 푸는 건 되고(그때 free 로 옮긴다), 크레딧으로 바꾸거나 없애는 건 막는다.
+#   여기서 id 를 지우는 것은 약속을 깨는 일이다. 오너 결정과 새 ADR 이 있을 때만.
+#   새로 내보내는 도구·필터·얼굴 효과는 여기에도 적는다 (안 적으면 검사·앱 시험이 알려 준다).
+
+tools:
+  free: [
+    beauty.auto, skin.smooth, skin.blemish.auto, skin.blemish.manual, skin.darkcircle, skin.tone, skin.shine,
+    skin.teeth, skin.detail, face.shape.slim, face.shape.small, face.chin.length, face.jaw.vline, face.width,
+    face.eyes.size, makeup.look, makeup.lip, makeup.blush, makeup.eyeshadow, makeup.lens, makeup.brow,
+    adjust.auto, adjust.basic, filter.lut, effect.grain, effect.vignette, effect.sparkle, effect.flash,
+    effect.bloom, edit.rotate, overlay.datestamp, edit.crop
+  ]
+  pro: [
+    skin.wrinkle, makeup.contour, makeup.eyeliner, makeup.lashes, makeup.glitter, adjust.curve, adjust.hsl,
+    effect.film
+  ]
+
+filters:
+  free: [
+    portrait_neutral, portrait_cream, portrait_peach, portrait_milk, portrait_clear, portrait_butter,
+    portrait_satin, portrait_sunkissed, portrait_cloud, daily_clear, daily_cool, daily_cozy, daily_rose,
+    daily_oat, daily_muted, daily_picnic, tone_vivid, tone_vivid_warm, tone_vivid_cool, tone_deep,
+    tone_deep_warm, tone_deep_cool, tone_natural, tone_soft, tone_matte, film_warm, film_gray, film_clear,
+    film_quiet, film_gold, digicam_ccd, digicam_throwback, mood_fresh, mood_dreamy, mood_cafe, mood_ash,
+    mood_candy, sparkle_star, sparkle_glasses, sparkle_chrome, food_fresh, food_warm, food_brunch,
+    food_espresso, food_iced, scenery_sky, scenery_flower, scenery_clear, night_city, bw_classic, bw_deep,
+    bw_soft, bw_grit, season_spring, season_winter, season_barley
+  ]
+  pro: [
+    portrait_apricot, portrait_rosy, portrait_honey, portrait_glow, portrait_mocha, film_cool, film_disposable,
+    film_portrait, film_expired, film_slide, film_cine, film_studio, film_bleach, film_coast, film_half,
+    film_neutral, film_instant, film_instant_soft, film_pastel, film_greige, film_achroma, film_airy, film_teen,
+    film_magazine, film_green, film_amber, digicam_flash, digicam_oldphone, digicam_camcorder, digicam_cyber,
+    digicam_bluish, digicam_toy, digicam_lofi, mood_y2k_bloom, mood_sunset, mood_lavender, mood_mint,
+    mood_cocoa, mood_rainy, mood_cherry, mood_matcha, mood_persimmon, mood_haze, mood_river, mood_aura,
+    sparkle_gold, sparkle_rainbow, sparkle_heart, sparkle_snow, sparkle_dream, sparkle_firefly, food_dessert,
+    food_bright, food_night, food_grill, scenery_golden, scenery_sea, scenery_forest, scenery_city,
+    scenery_bluehour, scenery_mist, night_neon, night_moon, night_lamp, night_tungsten, night_deepsea,
+    night_plum, bw_highkey, bw_silver, bw_sepia, bw_cyan, season_summer, season_autumn, season_holiday
+  ]
+
+face_effects:
+  free: [
+    panda, panda_glitter, cat, bunny, glasses_round_glitter, glasses_heart_glitter, glasses_clear,
+    glasses_cat_eye, glasses_butterfly, glasses_aviator, glasses_slim, glasses_flower, glasses_square_pink,
+    glitter_freckles, glitter_gold_dust, glitter_eyelids, glitter_lips, glitter_rose, cheek_hearts, heart_rain,
+    star_stickers, hair_pins
+  ]
+  pro: [
+    puppy, bear_glitter, glasses_star, glasses_y2k_tint, glasses_shield, glasses_crystal, glasses_pearl_chain,
+    glitter_tears, glitter_holo, glitter_rain, glitter_silver_snow, gem_dots, crown_glitter, butterflies
+  ]
+
+# 증명사진은 크기·화질·배경·인화용까지 전부 무료 (오너 결정 2026-12-24). 돈이 드는 AI 정장만 크레딧이다.
+id_photos:
+  free: [
+    passport, license, foreigner, resume_3x4, resume_35x45, profile
+  ]

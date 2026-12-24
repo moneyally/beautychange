@@ -48,6 +48,7 @@ class Ssot {
     s.idPhotos = repo.exists('ssot/id_photos.yaml')
         ? IdPhotosSpec.parse(yaml('ssot/id_photos.yaml'), s.schemaErrors)
         : IdPhotosSpec.empty();
+    s.promises = yaml('ssot/promises.yaml');
     return s;
   }
 
@@ -64,6 +65,9 @@ class Ssot {
   late TokensSpec tokens;
   late AiTemplatesSpec aiTemplates;
   late IdPhotosSpec idPhotos;
+
+  /// 사용자에게 한 약속 (promises.dart brokenPromises 가 본다).
+  late Map<String, Object?> promises;
   late Map<String, Object?> gates;
 }
 
@@ -285,7 +289,9 @@ class ToolsSpec {
           for (final v in values) {
             if (!_hex6.hasMatch(v)) errors.add('${f.where}: values 의 "$v" 는 #RRGGBB 가 아니에요');
           }
-          if (values.toSet().length != values.length) errors.add('${f.where}: values 에 같은 색이 두 번 있어요');
+          if (values.toSet().length != values.length) {
+            errors.add('${f.where}: values 에 같은 색이 두 번 있어요');
+          }
           if (!values.contains(def)) errors.add('${f.where}: default 가 values 안에 있어야 해요');
         }
       case 'asset':

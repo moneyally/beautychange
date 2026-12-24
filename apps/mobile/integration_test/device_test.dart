@@ -1,0 +1,221 @@
+// 진짜 앱을 폰(흉내 기계 포함)에 깔아 돌리는 시험. 가짜 없이 bootstrap() 그대로 — 진짜 DB·저장소·ML Kit·셰이더.
+//   flutter test integration_test/device_test.dart -d <기기>        (GitHub Actions: .github/workflows/device.yml)
+// 화면은 'SHOT:<이름>' 을 찍으면 바깥 스크립트(tool/device/run.sh)가 기기 화면을 그대로 캡처한다.
+// 'MEASURE:' 줄은 잰 값이다. 흉내 기계의 속도는 진짜 폰 속도가 아니라 참고용.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' show FrameTiming;
+
+import 'package:beautychange/app/app.dart';
+import 'package:beautychange/app/bootstrap.dart';
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/warp_render.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// 결과는 기기 로그로만 나간다 (시험 전용 파일).
+// ignore: avoid_print
+void _say(String line) => print(line);
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized()
+    ..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+
+  Future<void> wait(WidgetTester tester, [int ms = 600]) async {
+    await Future<void>.delayed(Duration(milliseconds: ms));
+    await tester.pump();
+  }
+
+  /// 화면이 자리 잡은 뒤 바깥 스크립트에 찍어 달라고 하고, 찍을 시간을 준다.
+  Future<void> shot(WidgetTester tester, String name) async {
+    await wait(tester, 1200);
+    _say('SHOT:$name');
+    await wait(tester, 3500);
+  }
+
+  Future<void> until(WidgetTester tester, String what, bool Function() ok, {int sec = 60}) async {
+    final end = DateTime.now().add(Duration(seconds: sec));
+    while (!ok()) {
+      if (DateTime.now().isAfter(end)) fail('$sec초 안에 안 됨: $what');
+      await wait(tester, 100);
+    }
+  }
+
+  testWidgets('앱을 켜서 화면을 돌고, 진짜 얼굴 찾기로 보정·붓·저장까지', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'app_settings.v1',
+      jsonEncode(
+        const AppSettings(
+          onboardingDone: true,
+          birthYear: 2000,
+          language: 'ko',
+          themeMode: AppThemeMode.light,
+        ).toJson(),
+      ),
+    );
+    await bootstrap();
+    await until(tester, '첫 화면', () => find.byType(BeautychangeApp).evaluate().isNotEmpty);
+    await wait(tester, 3000);
+
+    // 셰이더가 이 기기 그래픽에서 실제로 읽히나 (못 읽으면 앱은 조용히 그 단계를 뺀다).
+    expect(await liveToneProgram(), isNotNull, reason: '피부·톤 셰이더');
+    expect(await liveWarpProgram(), isNotNull, reason: '얼굴형 셰이더');
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(BeautychangeApp)));
+    final router = container.read(routerProvider);
+
+    for (final (name, route) in [
+      ('01_home', Routes.home),
+      ('02_templates', Routes.templates),
+      ('03_my', Routes.my),
+      ('04_settings', Routes.settings),
+      ('05_paywall', Routes.paywall),
+    ]) {
+      router.go(route);
+      await shot(tester, name);
+      expect(tester.takeException(), isNull, reason: name);
+    }
+
+    // 가상 인물 사진(앱에 든 템플릿 표지)을 파일로 꺼내 편집기를 연다.
+    final data = await rootBundle.load('assets/ai_covers/studio_profile.webp');
+    final tmp = await getTemporaryDirectory();
+    final src = File('${tmp.path}/device_face.webp')
+      ..writeAsBytesSync(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+    final args = EditorArgs(sourcePath: src.path, category: ToolCategory.beauty);
+    final watch = Stopwatch()..start();
+    router.go(Routes.editorWith(source: src.path, category: ToolCategory.beauty));
+    EditorState state() => container.read(editorControllerProvider(args));
+    await until(tester, '얼굴 찾기 끝', () => state().faces != null);
+    _say('MEASURE: 편집기 열고 얼굴 찾기까지 ${watch.elapsedMilliseconds}ms');
+
+    // 진짜 ML Kit 이 주는 점 수 — 그림 코드가 기대하는 만큼 오는지 (눈 16점, 입술·눈썹 안쪽 선).
+    final f = state().faces!.single;
+    _say(
+      'MEASURE: 점 수 테두리 ${f.oval.length} 왼눈 ${f.leftEye.length} 오른눈 ${f.rightEye.length} '
+      '윗입술 ${f.upperLip.length} 아랫입술 ${f.mouth.length} 안쪽위 ${f.innerUpperLip.length} '
+      '안쪽아래 ${f.innerLowerLip.length} 눈썹 ${f.leftBrow.length}/${f.leftBrowBottom.length} '
+      '코밑 ${f.noseBottom.length} 볼 ${f.leftCheek.length} · 입술 가림 ${f.lipsCovered} '
+      '· 이 보임 ${f.teeth != null} · 잡티 ${f.blemishes.length}',
+    );
+    expect(f.usable, isTrue);
+    expect(f.leftEye.length, greaterThanOrEqualTo(12));
+    expect(f.innerUpperLip, isNotEmpty);
+    expect(f.lipsCovered, isFalse, reason: '입술이 다 보이는 사진');
+    // 점이 사진 좌표와 맞나: 눈이 입보다 위, 얼굴 테두리 안.
+    expect(f.leftEyeCenter.dy, lessThan(f.mouth.first.dy));
+
+    final c = container.read(editorControllerProvider(args).notifier);
+    final ids = c.toolsIn(ToolCategory.beauty).map((t) => t.id).toList();
+    _say('MEASURE: 피부 도구 ${ids.join(' ')}');
+    expect(ids, containsAll(['beauty.auto', 'skin.blemish.manual', 'skin.detail', 'skin.wrinkle']));
+    await until(
+      tester,
+      '사진이 그려짐',
+      () => find.byKey(const ValueKey('editor.live')).evaluate().isNotEmpty,
+    );
+    await shot(tester, '10_editor_beauty');
+
+    // 원탭 보정: 막대를 끌 때 한 장 그리는 시간도 잰다.
+    c.openTool(ToolRegistry.builtIn['beauty.auto']!);
+    await wait(tester);
+    final frames = <int>[];
+    void onTimings(List<FrameTiming> ts) =>
+        frames.addAll([for (final t in ts) t.totalSpan.inMicroseconds]);
+    binding.addTimingsCallback(onTimings);
+    for (var v = 0; v <= 100; v += 4) {
+      c.setParam('amount', v);
+      await wait(tester, 40);
+    }
+    await wait(tester, 1500);
+    binding.removeTimingsCallback(onTimings);
+    frames.sort();
+    if (frames.isNotEmpty) {
+      _say(
+        'MEASURE: 원탭 막대 끌기 ${frames.length}장, 가운데 ${frames[frames.length ~/ 2] / 1000}ms, '
+        '느린 쪽(95%) ${frames[(frames.length * 0.95).floor()] / 1000}ms',
+      );
+    }
+    await shot(tester, '11_beauty_auto_100');
+    await c.applyTool();
+    await wait(tester);
+
+    // 잡티 붓: 진짜로 사진을 손가락으로 누른다.
+    c.openTool(ToolRegistry.builtIn['skin.blemish.manual']!);
+    await until(
+      tester,
+      '붓으로 누를 자리',
+      () => find.byKey(const ValueKey('editor.live.tap')).evaluate().isNotEmpty,
+    );
+    final area = tester.getRect(find.byKey(const ValueKey('editor.live.tap')));
+    final cheek = f.leftCheek.isNotEmpty ? f.leftCheek.first : f.center;
+    await tester.tapAt(area.topLeft + Offset(cheek.dx * area.width, cheek.dy * area.height));
+    await wait(tester, 800);
+    final spots = state().draft!.params['spots']! as List;
+    expect(spots, hasLength(1), reason: '한 번 누르면 한 곳');
+    final spot = spots.single as List;
+    expect((spot[0] as num).toDouble(), closeTo(cheek.dx, 0.02), reason: '누른 자리 = 원본 자리');
+    expect((spot[1] as num).toDouble(), closeTo(cheek.dy, 0.02));
+    await shot(tester, '12_blemish_brush');
+    await c.applyTool();
+
+    // 얼굴형·화장까지 겹쳐 본다.
+    for (final (tool, params) in [
+      ('face.shape.slim', {'amount': 60}),
+      ('face.eyes.size', {'amount': 40}),
+      ('makeup.look', {'look': 'glam', 'amount': 80}),
+    ]) {
+      c.openTool(ToolRegistry.builtIn[tool]!);
+      params.forEach(c.setParam);
+      await wait(tester, 400);
+      await c.applyTool();
+    }
+    await shot(tester, '13_shape_makeup');
+    expect(tester.takeException(), isNull);
+
+    // 저장: 앱 저장 길 그대로 (사진 보관함 창은 띄우지 않게 앱 안에만).
+    final saveWatch = Stopwatch()..start();
+    final saved = await c.save(toLibrary: false, album: 'beautychange');
+    _say('MEASURE: 저장 ${saveWatch.elapsedMilliseconds}ms → ${saved.runtimeType}');
+    expect(saved, isA<SaveDone>());
+    final result = (saved as SaveDone).result;
+    final out = img.decodeImage(File(result.path).readAsBytesSync())!;
+    final before = img.decodeImage(src.readAsBytesSync())!;
+    expect((out.width, out.height), (result.width, result.height));
+    expect(out.width, before.width);
+    // 입술이 실제로 붉어졌나 (빈 그림·원본 그대로가 아니다).
+    final lip =
+        (f.upperLip.reduce((a, b) => a + b) / f.upperLip.length.toDouble() +
+            f.innerUpperLip.reduce((a, b) => a + b) / f.innerUpperLip.length.toDouble()) /
+        2;
+    num red(img.Image im) {
+      final p = im.getPixel((lip.dx * im.width).round(), (lip.dy * im.height).round());
+      return p.r - p.g;
+    }
+
+    _say('MEASURE: 입술 붉은 기 원본 ${red(before)} → 저장 ${red(out)}');
+    expect(red(out), greaterThan(red(before)), reason: '화장이 저장 사진에 들어갔다');
+    _say('RESULT_FILE:${result.path}');
+
+    // 어두운 화면.
+    container
+        .read(appSettingsProvider.notifier)
+        .update((s) => s.copyWith(themeMode: AppThemeMode.dark));
+    router.go(Routes.home);
+    await shot(tester, '20_home_dark');
+    router.go(Routes.my);
+    await shot(tester, '21_my_dark');
+    expect(tester.takeException(), isNull);
+    _say('DEVICE_TEST_DONE');
+  }, timeout: const Timeout(Duration(minutes: 12)));
+}

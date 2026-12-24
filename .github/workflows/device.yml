@@ -1,0 +1,91 @@
+# 흉내 폰(안드로이드 에뮬레이터·아이폰 시뮬레이터)에서 진짜 앱을 돌린다. 비밀값은 쓰지 않는다.
+name: device
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/device.yml
+      - tool/device/**
+      - apps/mobile/integration_test/**
+permissions:
+  contents: read
+concurrency:
+  group: device-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FLUTTER_VERSION: 3.50.3
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      # https://developer.android.com/studio/run/emulator-acceleration · 러너의 /dev/kvm 을 쓸 수 있게
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          df -h /
+      - run: flutter --version && flutter pub get
+      # 기기를 켜 두고 굽으면 기다리다 끊긴다. 먼저 구워 둔다.
+      - name: 앱 굽기
+        working-directory: apps/mobile
+        run: flutter build apk --debug --target-platform android-x64 -t integration_test/device_test.dart
+      - uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
+          disable-animations: false
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: tool/device/run.sh emulator-5554 android out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: android
+          path: out
+          if-no-files-found: ignore
+
+  ios:
+    # ML Kit 은 시뮬레이터용으로 x86_64 만 준다 → 인텔 맥.
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          xcodebuild -version
+          xcrun simctl list devices available
+      - run: flutter --version && flutter pub get
+      - name: 아이폰 켜기
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(r,x['name'],x['udid']) for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')]
+          print(c[-1][2])")
+          echo "DEVICE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+      - name: 앱 굽기
+        working-directory: apps/mobile
+        run: flutter build ios --simulator --debug -t integration_test/device_test.dart
+      - run: tool/device/run.sh "$DEVICE" ios out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ios
+          path: out
+          if-no-files-found: ignore

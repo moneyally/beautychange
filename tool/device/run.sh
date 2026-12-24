@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# 켜져 있는 기기에서 앱을 통째로 돌리고, 시험이 'SHOT:<이름>' 을 찍을 때마다 기기 화면을 그대로 찍는다.
+#   tool/device/run.sh <기기 id> <android|ios> <결과 폴더>
+set -uo pipefail
+device=$1 os=$2 out=$(mkdir -p "$3" && cd "$3" && pwd)
+app=com.beautychange.app
+cd "$(dirname "$0")/../../apps/mobile" || exit 2
+
+shot() {
+  if [ "$os" = android ]; then adb -s "$device" exec-out screencap -p >"$out/$1.png"
+  else xcrun simctl io "$device" screenshot "$out/$1.png" >/dev/null 2>&1; fi
+}
+
+flutter test integration_test/device_test.dart -d "$device" --reporter expanded 2>&1 |
+  while IFS= read -r line; do
+    printf '%s\n' "$line" | tee -a "$out/log.txt"
+    case $line in
+      *SHOT:*) shot "$(printf '%s' "${line##*SHOT:}" | tr -cd 'a-z0-9_')" </dev/null ;;
+      *RESULT_FILE:*)
+        file=$(printf '%s' "${line##*RESULT_FILE:}" | tr -d '\r')
+        if [ "$os" = android ]; then
+          adb -s "$device" exec-out run-as $app cat "$file" >"$out/result.${file##*.}" </dev/null
+        else cp "$file" "$out/result.${file##*.}"; fi ;;
+    esac
+  done
+code=${PIPESTATUS[0]}
+[ "$os" = android ] && adb -s "$device" logcat -d >"$out/logcat.txt" 2>/dev/null
+# 시험이 통과로 끝나도 마지막 줄까지 못 갔으면 실패다.
+grep -q DEVICE_TEST_DONE "$out/log.txt" || code=1
+exit "$code"

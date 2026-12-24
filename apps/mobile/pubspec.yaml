@@ -42,6 +42,9 @@ dev_dependencies:
   drift_dev: ^2.36.0
   flutter_test:
     sdk: flutter
+  # 진짜 기기(흉내 기계 포함)에서 앱을 통째로 돌리는 시험 (integration_test/device_test.dart).
+  integration_test:
+    sdk: flutter
   plugin_platform_interface: ^2.1.8
   very_good_analysis: ^11.1.0
 

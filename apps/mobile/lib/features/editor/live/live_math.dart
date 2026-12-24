@@ -8,6 +8,7 @@ import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
+import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
@@ -474,6 +475,9 @@ class LiveRecipe {
     this.stamp,
     this.makeup = MakeupRecipe.none,
     this.heal = Heal.none,
+    this.skinOwn = const Own(),
+    this.reshapeOwn = const Own(),
+    this.makeupOwn = const Own(),
   });
 
   /// [crop] 이 false 면 자르기를 빼고 만든다 (자르기 틀을 고르는 동안 전체 그림을 보여 줄 때).
@@ -485,7 +489,6 @@ class LiveRecipe {
     var flipH = false;
     var flipV = false;
     var tone = noTone;
-    var skin = noSkin;
     Object? cropRect;
     String? cropAspect;
     // 효과 도구가 직접 정한 값 (있으면 필터 기본 효과보다 먼저).
@@ -519,53 +522,6 @@ class LiveRecipe {
           angle = (((s.params['angle'] as num?) ?? 0).round() % 360 + 360) % 360;
           flipH = s.params['flipH'] == true;
           flipV = s.params['flipV'] == true;
-        case 'beauty.auto':
-          // 원탭 보정 = 피부 값 묶음 × 세기 (live_heal.dart beautyAuto). 단계 안 순서상 먼저라 부위 도구가 덮어쓴다.
-          final k = _unit(s.params['amount']);
-          skin = (
-            smooth: beautyAuto.smooth * k,
-            texture: beautyAuto.texture,
-            warmth: 0,
-            brightness: beautyAuto.brightness * k,
-            shine: beautyAuto.shine * k,
-            detail: beautyAuto.detail * k,
-          );
-        case 'skin.smooth':
-          skin = (
-            smooth: _unit(s.params['amount']),
-            texture: _unit(s.params['texture']),
-            warmth: skin.warmth,
-            brightness: skin.brightness,
-            shine: skin.shine,
-            detail: skin.detail,
-          );
-        case 'skin.tone':
-          skin = (
-            smooth: skin.smooth,
-            texture: skin.texture,
-            warmth: _half(s.params['warmth']),
-            brightness: _half(s.params['brightness']),
-            shine: skin.shine,
-            detail: skin.detail,
-          );
-        case 'skin.shine':
-          skin = (
-            smooth: skin.smooth,
-            texture: skin.texture,
-            warmth: skin.warmth,
-            brightness: skin.brightness,
-            shine: _unit(s.params['amount']),
-            detail: skin.detail,
-          );
-        case 'skin.detail':
-          skin = (
-            smooth: skin.smooth,
-            texture: skin.texture,
-            warmth: skin.warmth,
-            brightness: skin.brightness,
-            shine: skin.shine,
-            detail: _unit(s.params['amount']),
-          );
         case 'adjust.curve':
           curve = Finish.curveBytes(s.params['curve']);
         case 'adjust.hsl':
@@ -595,6 +551,9 @@ class LiveRecipe {
           cropAspect = a is String ? a : null;
       }
     }
+    final skin = skinOfPlan(plan);
+    final reshape = reshapeOf(plan);
+    final makeup = makeupOf(plan);
     return LiveRecipe(
       filterId: filterId,
       filterAmount: amount,
@@ -606,7 +565,7 @@ class LiveRecipe {
       skin: skin,
       cropRect: cropRect,
       cropAspect: cropAspect,
-      reshape: reshapeOf(plan),
+      reshape: reshape,
       effects: _effectsOf(
         filterId,
         amount,
@@ -619,8 +578,11 @@ class LiveRecipe {
       ),
       finish: Finish(curve: curve, hsl: hsl),
       stamp: stamp,
-      makeup: makeupOf(plan),
+      makeup: makeup,
       heal: healOf(plan),
+      skinOwn: Own.read(plan, skin, (id) => skinOfPlan(plan, face: id)),
+      reshapeOwn: Own.read(plan, reshape, (id) => reshapeOf(plan, face: id)),
+      makeupOwn: Own.read(plan, makeup, (id) => makeupOf(plan, face: id)),
     );
   }
 
@@ -694,11 +656,21 @@ class LiveRecipe {
   /// 잡티 지우기 (원본 단계, live_heal.dart). 필터·얼굴형보다 먼저 원본에서 지운다.
   final Heal heal;
 
+  /// 얼굴마다 따로 정한 값 (ADR 0037). 비어 있으면 모든 얼굴이 위 값을 쓴다.
+  final Own<Skin> skinOwn;
+  final Own<Reshape> reshapeOwn;
+  final Own<MakeupRecipe> makeupOwn;
+
+  bool get _hasSkin => skin != noSkin || !skinOwn.isEmpty;
+
+  /// 화장을 그릴 게 있는가 (어느 얼굴이든).
+  bool get hasMakeup => !makeup.isEmpty || makeupOwn.by.values.any((m) => !m.isEmpty);
+
   /// 셰이더 단계(피부·톤·곡선·색상별)가 있는가.
-  bool get hasTone => tone != noTone || skin != noSkin || finish.active;
+  bool get hasTone => tone != noTone || _hasSkin || finish.active;
 
   /// 셰이더에 흐린 그림이 필요한가 (선명도, 피부 — 피부 판단을 흐린 그림으로 한다).
-  bool get needsBlur => tone.clarity != 0 || skin != noSkin;
+  bool get needsBlur => tone.clarity != 0 || _hasSkin;
 
   /// 자르기 저장 값 그대로 (`{x, y, w, h}` 또는 null). 실제 칸은 [cropFor].
   final Object? cropRect;
@@ -772,6 +744,63 @@ class LiveRecipe {
     final r = rotatedSize(baseW, baseH);
     return cropFor(r.w, r.h).pixelSize(r.w, r.h);
   }
+}
+
+/// 계획에서 피부 값. [face] 면 그 얼굴에 보이는 값 (모두 + 그 얼굴에만 건 것, ADR 0037).
+Skin skinOfPlan(RenderPlan plan, {int? face}) {
+  var skin = noSkin;
+  for (final s in plan.stepsFor(face)) {
+    switch (s.tool.id) {
+      case 'beauty.auto':
+        // 원탭 보정 = 피부 값 묶음 × 세기 (live_heal.dart beautyAuto). 단계 안 순서상 먼저라 부위 도구가 덮어쓴다.
+        final k = _unit(s.params['amount']);
+        skin = (
+          smooth: beautyAuto.smooth * k,
+          texture: beautyAuto.texture,
+          warmth: 0,
+          brightness: beautyAuto.brightness * k,
+          shine: beautyAuto.shine * k,
+          detail: beautyAuto.detail * k,
+        );
+      case 'skin.smooth':
+        skin = (
+          smooth: _unit(s.params['amount']),
+          texture: _unit(s.params['texture']),
+          warmth: skin.warmth,
+          brightness: skin.brightness,
+          shine: skin.shine,
+          detail: skin.detail,
+        );
+      case 'skin.tone':
+        skin = (
+          smooth: skin.smooth,
+          texture: skin.texture,
+          warmth: _half(s.params['warmth']),
+          brightness: _half(s.params['brightness']),
+          shine: skin.shine,
+          detail: skin.detail,
+        );
+      case 'skin.shine':
+        skin = (
+          smooth: skin.smooth,
+          texture: skin.texture,
+          warmth: skin.warmth,
+          brightness: skin.brightness,
+          shine: _unit(s.params['amount']),
+          detail: skin.detail,
+        );
+      case 'skin.detail':
+        skin = (
+          smooth: skin.smooth,
+          texture: skin.texture,
+          warmth: skin.warmth,
+          brightness: skin.brightness,
+          shine: skin.shine,
+          detail: _unit(s.params['amount']),
+        );
+    }
+  }
+  return skin;
 }
 
 double _unit(Object? v) => (((v as num?) ?? 0) / 100).clamp(0.0, 1.0);

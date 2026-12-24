@@ -4454,5 +4454,18 @@
   "idPhotoOfficialNote": "최근 6개월 안에 찍은 사진만 쓸 수 있어요. 마지막 확인은 접수처에서 해요",
   "@idPhotoOfficialNote": {
     "description": "제출용 안내"
+  },
+  "editorFaceAll": "모두",
+  "@editorFaceAll": {
+    "description": "여러 명 사진에서 고칠 사람 고르기 — 모든 얼굴에 같이. 작은 동그라미 안에 들어가니 두 글자"
+  },
+  "editorFaceNumber": "{number}번째 얼굴",
+  "@editorFaceNumber": {
+    "description": "접근성 라벨: 사진 왼쪽부터 몇 번째 얼굴인지. 화면에는 얼굴 그림만 보인다",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
   }
 }

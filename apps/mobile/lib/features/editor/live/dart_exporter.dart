@@ -56,15 +56,15 @@ class DartExporter {
       filtered = await bakeLut(base, await luts.table(id, lens: lens));
     }
     // 얼굴형: 미리보기와 같은 순서 — 원본·필터 그림을 같은 휘기로 (필터는 픽셀마다라 순서가 달라도 같은 색).
-    if (r.reshape != noReshape) {
+    if (r.reshape != noReshape || !r.reshapeOwn.isEmpty) {
       final found = await faces.facesFor(request.sourcePath);
-      final program = hasWarp(found, r.reshape) ? await liveWarpProgram() : null;
+      final program = hasWarp(found, r.reshape, own: r.reshapeOwn) ? await liveWarpProgram() : null;
       if (program != null) {
-        final warped = await warpImage(program, base, found, r.reshape);
+        final warped = await warpImage(program, base, found, r.reshape, own: r.reshapeOwn);
         if (!identical(warped, base)) base.dispose();
         base = warped;
         if (filtered != null) {
-          final wf = await warpImage(program, filtered, found, r.reshape);
+          final wf = await warpImage(program, filtered, found, r.reshape, own: r.reshapeOwn);
           if (!identical(wf, filtered)) filtered.dispose();
           filtered = wf;
         }
@@ -81,22 +81,23 @@ class DartExporter {
       tone = await toneInputs(base, filtered, r, w, h);
       final table = r.finish.curve;
       curve = table == null ? null : curveImage(table);
-      paintTone(
+      paintRecipeTone(
         canvas,
         program,
         tone.$1,
         tone.$2,
-        r.tone,
+        r,
         w,
         h,
-        skin: r.skin,
-        finish: r.finish,
         curve: curve,
+        faces: r.skinOwn.isEmpty ? const [] : await faces.facesFor(request.sourcePath),
+        baseW: base.width,
+        baseH: base.height,
       );
     } else {
       paintRecipe(canvas, Size(w.toDouble(), h.toDouble()), base, filtered, r);
     }
-    if (!r.makeup.isEmpty) {
+    if (r.hasMakeup) {
       // 미리보기와 같은 화장 단계 (ADR 0035): 톤·필터 다음, 효과 앞. 얼굴은 미리보기와 같은 기억.
       final found = await faces.facesFor(request.sourcePath);
       paintRecipeMakeup(

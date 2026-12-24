@@ -4,12 +4,14 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
+import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -187,11 +189,11 @@ Offset tapToBase(
   Offset p,
 ) {
   final b = r.outToBase(baseW, baseH, size, p);
-  if (!hasWarp(faces, r.reshape)) return b;
+  if (!hasWarp(faces, r.reshape, own: r.reshapeOwn)) return b;
   final s = Size(baseW.toDouble(), baseH.toDouble());
   var x = Offset(b.dx * baseW, b.dy * baseH);
   for (final f in warpFaces(faces).reversed) {
-    x = warpSource(x, orderedWarps(faceWarps(f, r.reshape, s)));
+    x = warpSource(x, orderedWarps(faceWarps(f, r.reshapeOwn.of(f, r.reshape), s)));
   }
   return Offset(x.dx / baseW, x.dy / baseH);
 }
@@ -205,17 +207,89 @@ void paintRecipeMakeup(
   LiveRecipe r,
   List<FaceGeometry> faces,
 ) {
-  if (r.makeup.isEmpty || faces.isEmpty) return;
-  paintMakeup(
-    canvas,
-    size,
-    r.makeup,
-    faces,
-    baseW: baseW,
-    baseH: baseH,
-    toOut: (x, y) => r.baseToOut(baseW, baseH, size, x, y),
-    reshape: r.reshape,
+  if (!r.hasMakeup) return;
+  for (final f in faces) {
+    paintMakeup(
+      canvas,
+      size,
+      r.makeupOwn.of(f, r.makeup),
+      [f],
+      baseW: baseW,
+      baseH: baseH,
+      toOut: (x, y) => r.baseToOut(baseW, baseH, size, x, y),
+      reshape: r.reshapeOwn.of(f, r.reshape),
+    );
+  }
+}
+
+/// 얼굴 [f] 의 테두리를 결과 칸 [size] 의 길로 (돌리기·자르기·얼굴형까지 반영). [grow] 만큼 키운다.
+Path facePath(LiveRecipe r, FaceGeometry f, int baseW, int baseH, Size size, {double grow = 1}) {
+  final warps = orderedWarps(
+    faceWarps(f, r.reshapeOwn.of(f, r.reshape), Size(baseW.toDouble(), baseH.toDouble())),
   );
+  final pts = [
+    for (final p in f.oval)
+      if (warpForward(Offset(p.dx * baseW, p.dy * baseH), warps) case final w)
+        r.baseToOut(baseW, baseH, size, w.dx / baseW, w.dy / baseH),
+  ];
+  final c = FaceGeometry.meanOf(pts);
+  // 테두리 점은 순서를 믿지 않는다 (FaceGeometry.oval) — 가운데에서 본 각도로 세운다.
+  pts.sort((a, b) => (a - c).direction.compareTo((b - c).direction));
+  return Path()..addPolygon([for (final p in pts) c + (p - c) * grow], true);
+}
+
+/// 톤 단계를 [w]×[h] 칸에 (미리보기·저장 공통): 모두에게 건 피부 값으로 칠하고, 따로 정한 얼굴은
+/// 그 얼굴 자리만 제 값으로 덮는다 (테두리는 부드럽게, ADR 0037). [baseW]×[baseH] 는 원본(바로 세운) 크기.
+void paintRecipeTone(
+  Canvas canvas,
+  ui.FragmentProgram program,
+  ui.Image mid,
+  ui.Image blur,
+  LiveRecipe r,
+  int w,
+  int h, {
+  required int baseW,
+  required int baseH,
+  ui.Image? curve,
+  List<FaceGeometry> faces = const [],
+}) {
+  void tone(Skin skin) => paintTone(
+    canvas,
+    program,
+    mid,
+    blur,
+    r.tone,
+    w,
+    h,
+    skin: skin,
+    finish: r.finish,
+    curve: curve,
+  );
+  tone(r.skin);
+  if (r.skinOwn.isEmpty) return;
+  final size = Size(w.toDouble(), h.toDouble());
+  for (final f in faces) {
+    final mine = r.skinOwn.of(f, r.skin);
+    if (!f.usable || mine == r.skin) continue;
+    final path = facePath(r, f, baseW, baseH, size, grow: 1.08);
+    final soft = path.getBounds().width * 0.06;
+    final area = path.getBounds().inflate(soft * 3).intersect(Offset.zero & size);
+    if (area.isEmpty) continue;
+    canvas
+      ..saveLayer(area, Paint())
+      ..clipRect(area);
+    tone(mine);
+    canvas
+      ..saveLayer(area, Paint()..blendMode = BlendMode.dstIn)
+      ..drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFFFFFFFF)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, soft),
+      )
+      ..restore()
+      ..restore();
+  }
 }
 
 /// 효과 단계를 [size] 칸에 그린다 (미리보기·저장 공통). [base] 는 얼굴형까지 휜 원본 (빛번짐용).
@@ -383,6 +457,7 @@ class LivePhoto extends StatefulWidget {
     this.overlay,
     this.faces = const [],
     this.onTapBase,
+    this.ring,
   });
 
   final String sourcePath;
@@ -400,6 +475,9 @@ class LivePhoto extends StatefulWidget {
 
   /// 사진을 누르면 그 자리를 원본 0~1 로 알려 준다 (잡티 붓). null 이면 누르기를 받지 않는다.
   final ValueChanged<Offset>? onTapBase;
+
+  /// 테두리로 잠깐 보여 줄 얼굴 (여러 명 중 방금 고른 사람, ADR 0037). null 이면 없음.
+  final FaceGeometry? ring;
 
   /// 미리보기 긴 변 상한. 폰 화면 사진 칸(긴 변 ~1300 물리 픽셀)보다 조금 크게 — 필터를 바꿀 때 굽는 시간이 픽셀 수에 비례한다.
   static const previewLongEdge = 1400;
@@ -453,7 +531,7 @@ class _LivePhotoState extends State<LivePhoto> {
   String? _curveKey;
 
   // 톤·얼굴형 막대를 끄는 중이면 작은 그림으로 (손을 떼고 [LivePhoto.toneSettle] 뒤 선명하게).
-  (Tone, Skin, Reshape, Heal)? _lastTone;
+  (Tone, Skin, Reshape, Heal, Own<Skin>, Own<Reshape>)? _lastTone;
   bool _quickTone = false;
   Timer? _settle;
 
@@ -526,7 +604,7 @@ class _LivePhotoState extends State<LivePhoto> {
     super.dispose();
   }
 
-  void _noteTone((Tone, Skin, Reshape, Heal) tone) {
+  void _noteTone((Tone, Skin, Reshape, Heal, Own<Skin>, Own<Reshape>) tone) {
     if (_lastTone != null && tone != _lastTone) {
       _quickTone = true;
       _settle?.cancel();
@@ -574,11 +652,12 @@ class _LivePhotoState extends State<LivePhoto> {
   ui.Image _warped(
     ui.Image image,
     Reshape v,
+    Own<Reshape> own,
     _Warped? Function() get,
     void Function(_Warped?) set,
   ) {
     final program = _warpProgram;
-    if (program == null || !hasWarp(widget.faces, v)) {
+    if (program == null || !hasWarp(widget.faces, v, own: own)) {
       get()?.dispose();
       set(null);
       return image;
@@ -587,11 +666,18 @@ class _LivePhotoState extends State<LivePhoto> {
     if (old != null &&
         identical(old.source, image) &&
         old.reshape == v &&
+        old.own == own &&
         identical(old.faces, widget.faces)) {
       return old.image;
     }
     old?.dispose();
-    final made = _Warped(image, v, widget.faces, warpImageSync(program, image, widget.faces, v));
+    final made = _Warped(
+      image,
+      v,
+      own,
+      widget.faces,
+      warpImageSync(program, image, widget.faces, v, own: own),
+    );
     set(made);
     return made.image;
   }
@@ -693,13 +779,14 @@ class _LivePhotoState extends State<LivePhoto> {
     final out = r.outputSize(base.width, base.height);
     final aspect = out.w / out.h;
     final rawFiltered = r.filterId == _filteredFor ? _filtered : null;
-    _noteTone((r.tone, r.skin, r.reshape, r.heal));
+    _noteTone((r.tone, r.skin, r.reshape, r.heal, r.skinOwn, r.reshapeOwn));
     // 잡티 → 얼굴형 → 톤 순서 (저장기와 같은 순서). 막대를 끄는 동안은 작은 그림으로 — 손 떼면 선명한 그림.
     final job = r.heal.jobFor(widget.faces);
     final small = _quickTone ? _small : null;
     final source = _warped(
       small != null ? _healed(small, job, 1) : _healed(base, job, 0),
       r.reshape,
+      r.reshapeOwn,
       () => _warpBase,
       (w) => _warpBase = w,
     );
@@ -708,13 +795,14 @@ class _LivePhotoState extends State<LivePhoto> {
         : _warped(
             _healed(rawFiltered, job, 2),
             r.reshape,
+            r.reshapeOwn,
             () => _warpFiltered,
             (w) => _warpFiltered = w,
           );
     final tone = _tone(source, filtered, r);
     final program = _program;
     final effects = hasEffects(r.effects);
-    final makeup = !r.makeup.isEmpty && widget.faces.isNotEmpty;
+    final makeup = r.hasMakeup && widget.faces.isNotEmpty;
     if (r.effects.sparkle > 0) unawaited(_ensureSparkles(r.effects));
     if (r.stamp != null) unawaited(_ensureDate());
     final date = _dateFor == widget.sourcePath ? _date : null;
@@ -731,10 +819,11 @@ class _LivePhotoState extends State<LivePhoto> {
                       program,
                       tone.$1,
                       tone.$2,
-                      r.tone,
-                      r.skin,
-                      r.finish,
+                      r,
                       _curve(r.finish),
+                      faces: widget.faces,
+                      baseW: base.width,
+                      baseH: base.height,
                     )
                   : _RecipePainter(source, filtered, r),
               foregroundPainter: effects || makeup
@@ -754,6 +843,14 @@ class _LivePhotoState extends State<LivePhoto> {
                   key: const ValueKey('editor.live.stamp'),
                   painter: _StampPainter(stamp, day),
                 ),
+              ),
+            if (widget.ring case final f?)
+              _FaceRing(
+                key: ValueKey('editor.live.ring.${faceIdOf(f)}'),
+                recipe: r,
+                face: f,
+                baseW: base.width,
+                baseH: base.height,
               ),
             if (widget.overlay case final overlay?) Builder(builder: overlay),
             if (widget.onTapBase case final onTap?)
@@ -795,10 +892,11 @@ class _Healed {
 
 /// 얼굴형으로 휜 그림 하나와 무엇으로 만들었는지.
 class _Warped {
-  new(this.source, this.reshape, this.faces, this.image);
+  new(this.source, this.reshape, this.own, this.faces, this.image);
 
   final ui.Image source;
   final Reshape reshape;
+  final Own<Reshape> own;
   final List<FaceGeometry> faces;
   final ui.Image image;
 
@@ -822,7 +920,7 @@ class _RecipePainter extends CustomPainter {
       old.base != base || old.filtered != filtered || !same(old.recipe, recipe);
 
   static bool same(LiveRecipe a, LiveRecipe b) =>
-      a.tone == b.tone && a.skin == b.skin && sameBase(a, b);
+      a.tone == b.tone && a.skin == b.skin && a.skinOwn == b.skinOwn && sameBase(a, b);
 
   /// 톤 말고 같은가 = 톤 셰이더 입력(밑그림·흐린 그림)을 다시 만들 필요가 없는가.
   /// 톤 막대를 움직이는 동안은 셰이더 계산만 다시 한다 (막대마다 사진 전체를 다시 그리지 않게).
@@ -834,6 +932,7 @@ class _RecipePainter extends CustomPainter {
       a.flipV == b.flipV &&
       a.needsBlur == b.needsBlur &&
       a.reshape == b.reshape &&
+      a.reshapeOwn == b.reshapeOwn &&
       a.cropAspect == b.cropAspect &&
       CropRect.tryParse(a.cropRect) == CropRect.tryParse(b.cropRect) &&
       _listEq(a.matrix, b.matrix);
@@ -888,6 +987,7 @@ class _EffectsPainter extends CustomPainter {
       old.base != base ||
       old.recipe.effects != recipe.effects ||
       old.recipe.makeup != recipe.makeup ||
+      old.recipe.makeupOwn != recipe.makeupOwn ||
       !identical(old.faces, faces) ||
       old.effects != effects ||
       !_RecipePainter.sameBase(old.recipe, recipe) ||
@@ -896,32 +996,43 @@ class _EffectsPainter extends CustomPainter {
 }
 
 class _TonePainter extends CustomPainter {
-  new(this.program, this.mid, this.blur, this.tone, this.skin, this.finish, this.curve);
+  new(
+    this.program,
+    this.mid,
+    this.blur,
+    this.recipe,
+    this.curve, {
+    required this.faces,
+    required this.baseW,
+    required this.baseH,
+  });
 
   final ui.FragmentProgram program;
   final ui.Image mid;
   final ui.Image blur;
-  final Tone tone;
-  final Skin skin;
-  final Finish finish;
+  final LiveRecipe recipe;
   final ui.Image? curve;
+  final List<FaceGeometry> faces;
+  final int baseW;
+  final int baseH;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas
       ..save()
       ..scale(size.width / mid.width, size.height / mid.height);
-    paintTone(
+    paintRecipeTone(
       canvas,
       program,
       mid,
       blur,
-      tone,
+      recipe,
       mid.width,
       mid.height,
-      skin: skin,
-      finish: finish,
       curve: curve,
+      faces: faces,
+      baseW: baseW,
+      baseH: baseH,
     );
     canvas.restore();
   }
@@ -930,8 +1041,72 @@ class _TonePainter extends CustomPainter {
   bool shouldRepaint(_TonePainter old) =>
       old.mid != mid ||
       old.blur != blur ||
-      old.tone != tone ||
-      old.skin != skin ||
-      old.finish.key != finish.key ||
+      old.recipe.tone != recipe.tone ||
+      old.recipe.skin != recipe.skin ||
+      old.recipe.skinOwn != recipe.skinOwn ||
+      old.recipe.finish.key != recipe.finish.key ||
+      !identical(old.faces, faces) ||
       old.curve != curve;
+}
+
+/// 방금 고른 얼굴의 테두리: 또렷이 보였다가 스르르 사라진다 (보정을 보는 데 방해되지 않게).
+class _FaceRing extends StatelessWidget {
+  const new({
+    super.key,
+    required this.recipe,
+    required this.face,
+    required this.baseW,
+    required this.baseH,
+  });
+
+  final LiveRecipe recipe;
+  final FaceGeometry face;
+  final int baseW;
+  final int baseH;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 1, end: 0),
+      duration: BcMotion.focusRing,
+      curve: Curves.easeInQuint,
+      builder: (context, v, _) => CustomPaint(painter: _RingPainter(recipe, face, baseW, baseH, v)),
+    ),
+  );
+}
+
+class _RingPainter extends CustomPainter {
+  new(this.recipe, this.face, this.baseW, this.baseH, this.show);
+
+  final LiveRecipe recipe;
+  final FaceGeometry face;
+  final int baseW;
+  final int baseH;
+  final double show;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (show <= 0) return;
+    final path = facePath(recipe, face, baseW, baseH, size, grow: 1.12);
+    // 밝은 사진·어두운 사진 모두에서 보이게 어두운 선 위에 흰 선 (카메라처럼 사진 위라 테마 색을 안 쓴다).
+    canvas
+      ..clipRect(Offset.zero & size)
+      ..drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..color = Color.fromRGBO(0, 0, 0, 0.35 * show),
+      )
+      ..drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = Color.fromRGBO(255, 255, 255, show),
+      );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.show != show || old.face != face;
 }

@@ -218,6 +218,40 @@ void main() {
     expect(red(out), greaterThan(red(before)), reason: '화장이 저장 사진에 들어갔다');
     _say('RESULT_FILE:${result.path}');
 
+    // 두 명 사진: 얼굴마다 윤곽이 오는지, 한 사람만 골라지는지 (ADR 0037).
+    final pairData = await rootBundle.load('assets/ai_covers/film_couple.webp');
+    final pair = File('${tmp.path}/device_pair.webp')
+      ..writeAsBytesSync(
+        pairData.buffer.asUint8List(pairData.offsetInBytes, pairData.lengthInBytes),
+      );
+    final pairArgs = EditorArgs(sourcePath: pair.path, category: ToolCategory.makeup);
+    final pairWatch = Stopwatch()..start();
+    router.go(Routes.editorWith(source: pair.path, category: ToolCategory.makeup));
+    EditorState pairState() => container.read(editorControllerProvider(pairArgs));
+    await until(tester, '두 명 얼굴 찾기', () => pairState().faces != null);
+    final people = pairState().people;
+    _say(
+      'MEASURE: 두 명 사진 ${pairWatch.elapsedMilliseconds}ms, 얼굴 ${people.length} · '
+      '${people.map((p) => '${p.oval.length}점 (${p.center.dx.toStringAsFixed(2)}, ${p.center.dy.toStringAsFixed(2)}) 입 가림 ${p.lipsCovered}').join(' / ')}',
+    );
+    expect(people, hasLength(2), reason: '두 사람 다 윤곽까지');
+    final pc = container.read(editorControllerProvider(pairArgs).notifier)
+      ..openTool(ToolRegistry.builtIn['makeup.look']!);
+    await until(
+      tester,
+      '얼굴 고르는 줄',
+      () => find.byKey(const ValueKey('editor.face.1')).evaluate().isNotEmpty,
+    );
+    await tester.tap(find.byKey(const ValueKey('editor.face.1')));
+    await wait(tester, 300);
+    pc
+      ..setParam('look', 'glam')
+      ..setParam('amount', 100);
+    await shot(tester, '14_one_of_two');
+    await pc.applyTool();
+    expect(pairState().stack.active.single.target.faceId, isNotNull);
+    expect(tester.takeException(), isNull);
+
     // 증명사진: 진짜 ML Kit 로 사람과 배경을 가른다.
     final maker = container.read(idPhotoMakerProvider);
     final idWatch = Stopwatch()..start();

@@ -100,7 +100,7 @@ void main() {
             );
           }
         });
-        final soft = await healImage(lined, RestoreJob(faces: [f], wrinkle: 1));
+        final soft = await healImage(lined, RestoreJob(wrinkles: [(face: f, amount: 1)]));
         final crop = Rect.fromCenter(
           center: face.center,
           width: face.longestSide * 0.9,

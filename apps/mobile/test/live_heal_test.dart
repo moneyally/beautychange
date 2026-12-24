@@ -383,7 +383,7 @@ void main() {
     testWidgets('눈 밑 주름 선은 흐려지고, 눈과 이마(앞머리가 덮는 곳)는 그대로다', (tester) async {
       final px = lined();
       final out = (await tester.runAsync(
-        () => run(px, RestoreJob(faces: [testFace()], wrinkle: 1)),
+        () => run(px, RestoreJob(wrinkles: [(face: testFace(), amount: 1)])),
       ))!;
       final before = _skin.$2 - g(px, 0.4, 0.49);
       final after = _skin.$2 - g(out, 0.4, 0.49);

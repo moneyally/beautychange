@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart' show skinColorWeight;
+import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:material_ui/material_ui.dart';
@@ -24,7 +25,12 @@ typedef HealSpot = ({double x, double y, double r, int dirs});
 /// 잡티 지우기 값. [auto] 0~1 = 자동 세기, [manual] = 붓으로 누른 자리.
 @immutable
 class Heal {
-  const new({this.auto = 0, this.manual = const [], this.wrinkle = 0});
+  const new({
+    this.auto = 0,
+    this.manual = const [],
+    this.wrinkle = 0,
+    this.own = const Own<FaceHeal>(),
+  });
 
   static const none = Heal();
 
@@ -34,22 +40,32 @@ class Heal {
   /// 주름 완화 세기 0~1 (skin.wrinkle) — 눈 밑·눈꼬리·팔자 자리만 부드럽게, 원본 단계에서.
   final double wrinkle;
 
-  bool get isEmpty => auto <= 0 && manual.isEmpty && wrinkle <= 0;
+  /// 얼굴마다 따로 정한 세기 (ADR 0037).
+  final Own<FaceHeal> own;
+
+  FaceHeal _of(FaceGeometry f) => own.of(f, (auto: auto, wrinkle: wrinkle));
+
+  bool get isEmpty => auto <= 0 && manual.isEmpty && wrinkle <= 0 && own.isEmpty;
 
   /// 이 얼굴들에서 원본에 할 일 (잡티 자리 + 주름 완화).
-  RestoreJob jobFor(List<FaceGeometry> faces) =>
-      RestoreJob(spots: spotsFor(faces), faces: wrinkle > 0 ? faces : const [], wrinkle: wrinkle);
+  RestoreJob jobFor(List<FaceGeometry> faces) => RestoreJob(
+    spots: spotsFor(faces),
+    wrinkles: [
+      for (final f in faces)
+        if (f.usable && _of(f).wrinkle > 0) (face: f, amount: _of(f).wrinkle),
+    ],
+  );
 
   /// 실제로 지울 자리: 자동(세기만큼 또렷한 잡티부터) + 붓.
   List<HealSpot> spotsFor(List<FaceGeometry> faces) {
     if (isEmpty) return const [];
     final out = <HealSpot>[];
-    if (auto > 0) {
-      final cut = blemishThreshold(auto);
-      for (final f in faces) {
-        for (final b in f.blemishes) {
-          if (b.score >= cut) out.add((x: b.x, y: b.y, r: b.r, dirs: b.dirs));
-        }
+    for (final f in faces) {
+      final amount = _of(f).auto;
+      if (amount <= 0) continue;
+      final cut = blemishThreshold(amount);
+      for (final b in f.blemishes) {
+        if (b.score >= cut) out.add((x: b.x, y: b.y, r: b.r, dirs: b.dirs));
       }
     }
     return out..addAll(manual);
@@ -60,32 +76,32 @@ class Heal {
       other is Heal &&
       other.auto == auto &&
       other.wrinkle == wrinkle &&
+      other.own == own &&
       listEquals(other.manual, manual);
 
   @override
-  int get hashCode => Object.hash(auto, wrinkle, Object.hashAll(manual));
+  int get hashCode => Object.hash(auto, wrinkle, own, Object.hashAll(manual));
 }
 
-/// 원본 단계에서 할 일 하나: 지울 잡티 자리와 주름 완화(얼굴·세기).
+/// 얼굴 하나의 원본 단계 세기 (잡티 자동·주름 완화, 0~1).
+typedef FaceHeal = ({double auto, double wrinkle});
+
+/// 원본 단계에서 할 일 하나: 지울 잡티 자리와 주름 완화(얼굴마다 세기).
 @immutable
 class RestoreJob {
-  const new({this.spots = const [], this.faces = const [], this.wrinkle = 0});
+  const new({this.spots = const [], this.wrinkles = const []});
 
   final List<HealSpot> spots;
-  final List<FaceGeometry> faces;
-  final double wrinkle;
+  final List<({FaceGeometry face, double amount})> wrinkles;
 
-  bool get isEmpty => spots.isEmpty && (wrinkle <= 0 || !faces.any((f) => f.usable));
+  bool get isEmpty => spots.isEmpty && wrinkles.isEmpty;
 
   @override
   bool operator ==(Object other) =>
-      other is RestoreJob &&
-      other.wrinkle == wrinkle &&
-      identical(other.faces, faces) &&
-      listEquals(other.spots, spots);
+      other is RestoreJob && listEquals(other.wrinkles, wrinkles) && listEquals(other.spots, spots);
 
   @override
-  int get hashCode => Object.hash(wrinkle, identityHashCode(faces), Object.hashAll(spots));
+  int get hashCode => Object.hash(Object.hashAll(wrinkles), Object.hashAll(spots));
 }
 
 /// 자동 세기 → 고를 잡티의 최소 또렷함. 세기를 올리면 옅은 잡티까지 지운다.
@@ -119,12 +135,23 @@ beautyAuto = (
 
 /// 계획에서 잡티 값만. 붓 자리는 op 마다 쌓인다 (tools.yaml accumulate).
 Heal healOf(RenderPlan plan) {
+  final all = _healSteps(plan.stepsFor(null));
+  FaceHeal strength(Heal h) => (auto: h.auto, wrinkle: h.wrinkle);
+  return Heal(
+    auto: all.auto,
+    manual: all.manual,
+    wrinkle: all.wrinkle,
+    own: Own.read(plan, strength(all), (id) => strength(_healSteps(plan.stepsFor(id)))),
+  );
+}
+
+Heal _healSteps(Iterable<RenderStep> steps) {
   var auto = 0.0;
   var wrinkle = 0.0;
   // 잡티 자동을 직접 정했으면 원탭 보정보다 그 값 (단계 순서상 잡티(①)가 원탭(⑤)보다 먼저 읽힌다).
   var explicit = false;
   final manual = <HealSpot>[];
-  for (final s in plan.steps) {
+  for (final s in steps) {
     switch (s.tool.id) {
       case 'beauty.auto' when !explicit:
         auto = (((s.params['amount'] as num?) ?? 0) / 100).clamp(0.0, 1.0) * beautyAuto.blemish;
@@ -191,10 +218,8 @@ Future<ui.Image> healImage(ui.Image image, RestoreJob job) async {
 /// 원본 단계: 잡티를 둘레 피부로 덮고 → 주름 자리를 부드럽게.
 void paintRestored(Canvas canvas, ui.Image image, RestoreJob job) {
   paintHealed(canvas, image, job.spots);
-  if (job.wrinkle > 0) {
-    for (final f in job.faces) {
-      if (f.usable) _wrinkles(canvas, image, f, job.wrinkle);
-    }
+  for (final w in job.wrinkles) {
+    if (w.face.usable && w.amount > 0) _wrinkles(canvas, image, w.face, w.amount);
   }
 }
 

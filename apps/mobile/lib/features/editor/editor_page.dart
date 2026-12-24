@@ -16,6 +16,7 @@ import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/editor/color_panels.dart';
 import 'package:beautychange/features/editor/crop_frame.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/face_picker.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/tool_icons.dart';
@@ -157,7 +158,7 @@ class EditorPage extends ConsumerWidget {
                     : s.draft != null
                     ? KeyedSubtree(
                         key: ValueKey('panel.${s.draft!.tool.id}'),
-                        child: _ToolPanel(draft: s.draft!, controller: c),
+                        child: _ToolPanel(state: s, draft: s.draft!, controller: c),
                       )
                     : KeyedSubtree(
                         key: const ValueKey('picker'),
@@ -382,7 +383,12 @@ class _PreviewArea extends StatelessWidget {
         plan: state.comparing ? controller.originalPlan : controller.previewPlan,
         luts: controller.luts,
         faces: state.faces ?? const [],
-        onTapBase: brush ? controller.addSpot : null,
+        onTapBase: brush
+            ? controller.addSpot
+            : controller.canPickFace && !state.comparing
+            ? controller.pickFaceAt
+            : null,
+        ring: controller.canPickFace && !state.comparing ? state.pickedFace : null,
       );
     } else if (project != null) {
       image = Image.file(
@@ -648,6 +654,7 @@ class _DeckPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _FaceRow(state: state, controller: controller),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
             child: _ParamArea(draft: draft, controller: controller),
@@ -703,6 +710,26 @@ class _DeckPanel extends StatelessWidget {
   }
 }
 
+/// 고칠 사람 고르는 줄 (얼굴이 둘 이상인 사진에서 얼굴 도구를 열었을 때만, ADR 0037).
+class _FaceRow extends StatelessWidget {
+  const new({required this.state, required this.controller});
+
+  final EditorState state;
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final path = state.project?.sourcePath;
+    if (path == null || !controller.canPickFace) return const SizedBox.shrink();
+    return FacePicker(
+      sourcePath: path,
+      faces: state.people,
+      selected: state.faceId,
+      onPick: (f) => unawaited(controller.pickFace(f)),
+    );
+  }
+}
+
 /// 열어 둔 도구의 값 조절 칸 (도구 판·묶음 판 공통).
 class _ParamArea extends StatelessWidget {
   const new({required this.draft, required this.controller});
@@ -744,8 +771,9 @@ List<ParamDef> _sliders(List<ParamDef> params) => [
 ];
 
 class _ToolPanel extends StatelessWidget {
-  const new({required this.draft, required this.controller});
+  const new({required this.state, required this.draft, required this.controller});
 
+  final EditorState state;
   final ToolDraft draft;
   final EditorController controller;
 
@@ -761,6 +789,7 @@ class _ToolPanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _FaceRow(state: state, controller: controller),
             _ParamArea(draft: draft, controller: controller),
             if (controller.cropping)
               Align(

@@ -1068,5 +1068,7 @@
   "idPhotoIssueTurned": "Head is turned. Face the camera",
   "idPhotoOkDetail": "Sharp enough",
   "idPhotoIssueDetail": "Photo is small and may look soft. Use a larger one",
-  "idPhotoOfficialNote": "Use a photo from the last 6 months. The office makes the final call"
+  "idPhotoOfficialNote": "Use a photo from the last 6 months. The office makes the final call",
+  "editorFaceAll": "All",
+  "editorFaceNumber": "Face {number}"
 }

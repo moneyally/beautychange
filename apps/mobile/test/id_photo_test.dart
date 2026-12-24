@@ -406,6 +406,17 @@ void main() {
       expect(find.text(en.idPhotoOkFacing), findsOneWidget);
     });
 
+    testWidgets('이력서를 보다가 여권으로 옮기면 화면도 여권으로 바뀐다 (배경 고르기가 남지 않는다)', (tester) async {
+      final a = app(mask: _mask());
+      await openEdit(tester, a, 'resume_3x4');
+      await work(tester, ready);
+      expect(find.byKey(const ValueKey('idPhoto.backdrop.sky')), findsOneWidget);
+      a.router.go(Routes.idPhotoWith(spec: 'passport', source: file));
+      await tester.pump();
+      await work(tester, ready);
+      expect(find.byKey(const ValueKey('idPhoto.backdrop.sky')), findsNothing);
+    });
+
     testWidgets('원본이 작으면 고화질을 못 고른다', (tester) async {
       await openEdit(tester, app(mask: _mask()), 'resume_3x4');
       await work(tester, ready);

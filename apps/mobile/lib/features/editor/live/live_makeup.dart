@@ -204,8 +204,8 @@ Color? parseHexColor(Object? v) {
   return Color(0xFF000000 | int.parse(m.group(1)!, radix: 16));
 }
 
-/// 계획에서 화장 값만.
-MakeupRecipe makeupOf(RenderPlan plan) {
+/// 계획에서 화장 값만. [face] 면 그 얼굴에 보이는 값 (ADR 0037).
+MakeupRecipe makeupOf(RenderPlan plan, {int? face}) {
   MakeupPart? lip;
   var finish = LipFinish.matte;
   MakeupPart? blush;
@@ -232,7 +232,7 @@ MakeupRecipe makeupOf(RenderPlan plan) {
     return c == null || a <= 0 ? null : MakeupPart(c, a);
   }
 
-  for (final s in plan.steps) {
+  for (final s in plan.stepsFor(face)) {
     switch (s.tool.id) {
       case 'makeup.lip':
         lip = part(s.params);

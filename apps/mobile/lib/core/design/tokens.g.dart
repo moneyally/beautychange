@@ -138,6 +138,7 @@ abstract final class BcSize {
   static const double touchTarget = 48;
   static const double shutter = 76;
   static const double toolIcon = 24;
+  static const double faceChip = 36;
   static const double filterThumbW = 96;
   static const double filterThumbH = 128;
   static const double edgeGestureInset = 24;

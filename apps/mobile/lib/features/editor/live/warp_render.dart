@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 휘기 셰이더 (shaders/live_warp.frag). 한 번만 읽는다. 못 읽으면 null (얼굴형은 그리지 않고 나머지는 그대로).
@@ -38,7 +39,20 @@ List<double> warpUniforms(Size size, FaceWarps w) {
     out.addAll(List.filled(12, 0));
   } else {
     final f = m.frame;
-    out.addAll([f.c.dx, f.c.dy, f.ax.dx, f.ax.dy, f.down.dx, f.down.dy, m.a, m.b, m.margin, 1, 0, 0]);
+    out.addAll([
+      f.c.dx,
+      f.c.dy,
+      f.ax.dx,
+      f.ax.dy,
+      f.down.dx,
+      f.down.dy,
+      m.a,
+      m.b,
+      m.margin,
+      1,
+      0,
+      0,
+    ]);
   }
   // 턱.
   final c = w.chin;
@@ -57,7 +71,8 @@ List<double> warpUniforms(Size size, FaceWarps w) {
 }
 
 /// 사진에 한 번에 휘는 얼굴 수 상한 (큰 얼굴부터). 얼굴마다 셰이더를 한 번씩 돈다.
-const maxWarpFaces = 4;
+/// 얼굴 찾기 상한(mlkit_face_locator.dart maxFaces)과 같게 — 고른 얼굴이 작다고 빠지지 않게.
+const maxWarpFaces = 8;
 
 /// 큰 얼굴부터 [maxWarpFaces] 개.
 List<FaceGeometry> warpFaces(List<FaceGeometry> faces) {
@@ -75,13 +90,17 @@ List<FaceGeometry> warpFaces(List<FaceGeometry> faces) {
     return (x1 - x0) * (y1 - y0);
   }
 
-  final usable = [for (final f in faces) if (f.usable) f]..sort((a, b) => area(b).compareTo(area(a)));
+  final usable = [
+    for (final f in faces)
+      if (f.usable) f,
+  ]..sort((a, b) => area(b).compareTo(area(a)));
   return usable.take(maxWarpFaces).toList();
 }
 
 /// 휘기가 실제로 생기는가 (얼굴이 있고 값이 0 이 아님).
-bool hasWarp(List<FaceGeometry> faces, Reshape v) =>
-    v != noReshape && faces.any((f) => f.usable);
+/// [own] = 얼굴마다 따로 정한 얼굴형 (ADR 0037).
+bool hasWarp(List<FaceGeometry> faces, Reshape v, {Own<Reshape> own = const Own()}) =>
+    faces.any((f) => f.usable && own.of(f, v) != noReshape);
 
 void _paintPass(Canvas canvas, ui.FragmentProgram program, ui.Image image, List<double> uniforms) {
   final shader = program.fragmentShader();
@@ -119,11 +138,19 @@ Future<ui.Image> warpPassForTest(ui.FragmentProgram program, ui.Image image, Fac
 
 /// 미리보기용: 얼굴마다 한 번씩 바로(sync) 휜다. 휠 게 없으면 같은 그림을 그대로 돌려준다(새로 안 만듦).
 /// 새로 만든 그림은 부른 쪽이 dispose 한다 (`identical(result, image)` 이면 만든 것 아님).
-ui.Image warpImageSync(ui.FragmentProgram program, ui.Image image, List<FaceGeometry> faces, Reshape v) {
-  if (!hasWarp(faces, v)) return image;
+ui.Image warpImageSync(
+  ui.FragmentProgram program,
+  ui.Image image,
+  List<FaceGeometry> faces,
+  Reshape v, {
+  Own<Reshape> own = const Own(),
+}) {
+  if (!hasWarp(faces, v, own: own)) return image;
   var cur = image;
   for (final f in warpFaces(faces)) {
-    final pic = _pass(program, cur, f, v);
+    final mine = own.of(f, v);
+    if (mine == noReshape) continue;
+    final pic = _pass(program, cur, f, mine);
     final next = pic.toImageSync(image.width, image.height);
     pic.dispose();
     if (!identical(cur, image)) cur.dispose();
@@ -133,11 +160,19 @@ ui.Image warpImageSync(ui.FragmentProgram program, ui.Image image, List<FaceGeom
 }
 
 /// 저장용: 다 그려질 때까지 기다린다.
-Future<ui.Image> warpImage(ui.FragmentProgram program, ui.Image image, List<FaceGeometry> faces, Reshape v) async {
-  if (!hasWarp(faces, v)) return image;
+Future<ui.Image> warpImage(
+  ui.FragmentProgram program,
+  ui.Image image,
+  List<FaceGeometry> faces,
+  Reshape v, {
+  Own<Reshape> own = const Own(),
+}) async {
+  if (!hasWarp(faces, v, own: own)) return image;
   var cur = image;
   for (final f in warpFaces(faces)) {
-    final pic = _pass(program, cur, f, v);
+    final mine = own.of(f, v);
+    if (mine == noReshape) continue;
+    final pic = _pass(program, cur, f, mine);
     final next = await pic.toImage(image.width, image.height);
     pic.dispose();
     if (!identical(cur, image)) cur.dispose();

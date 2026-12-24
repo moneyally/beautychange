@@ -176,6 +176,19 @@ class RenderPlan {
 
   bool get isEmpty => steps.isEmpty && baseImageRef == null;
 
+  /// 한 얼굴에만 건 단계가 있는 얼굴들 (`OpTarget.faceId`, ADR 0037).
+  Set<int> get faceIds => {
+    for (final s in steps)
+      if (s.op.target.faceId case final id?) id,
+  };
+
+  /// 이 얼굴에 보이는 단계: 모두에게 건 것 + 이 얼굴에만 건 것. [faceId] 가 null 이면 모두에게 건 것만.
+  /// 같은 도구가 둘 다 있으면 나중에 적용한 것이 뒤에 온다 (단계 안 정렬이 적용 순서) → 읽는 쪽은 뒤의 값을 쓴다.
+  Iterable<RenderStep> stepsFor(int? faceId) => steps.where((s) {
+    final id = s.op.target.faceId;
+    return id == null || id == faceId;
+  });
+
   /// 계획에 쓰인 PRO 도구 id. AI 결과에 구워진 도구도 포함한다
   /// (AI 를 한 번 돌리면 PRO 효과가 결제 검사에서 빠지던 버그).
   Set<String> get proToolIds => {

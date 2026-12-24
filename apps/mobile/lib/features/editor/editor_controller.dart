@@ -14,6 +14,7 @@ import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:edit_core/edit_core.dart';
@@ -116,6 +117,7 @@ class EditorState {
     this.faces,
     this.deckBase,
     this.autoTone,
+    this.faceId,
   }) : stack = stack ?? EditStack.empty;
 
   final EditorStatus status;
@@ -140,6 +142,18 @@ class EditorState {
   /// 자동 보정이 이 사진에 만든 `adjust.basic` 값 (AutoTone.keys). null = 아직이거나 분석 못 함 → 도구를 숨긴다.
   final Map<String, int>? autoTone;
 
+  /// 고른 얼굴 (per_face.dart faceIdOf). null = 모두에게. 얼굴이 둘 이상인 사진에서만 고른다 (ADR 0037).
+  final int? faceId;
+
+  /// 고를 수 있는 얼굴들 (왼쪽부터). 하나 이하면 고르는 줄을 보이지 않는다.
+  List<FaceGeometry> get people => pickableFaces(faces);
+
+  /// 고른 얼굴. 모두면 null.
+  FaceGeometry? get pickedFace => switch (faceId) {
+    final id? => faceById(id, faces ?? const []),
+    null => null,
+  };
+
   EditorState copyWith({
     EditorStatus? status,
     Project? project,
@@ -154,6 +168,7 @@ class EditorState {
     List<FaceGeometry>? faces,
     EditStack? Function()? deckBase,
     Map<String, int>? autoTone,
+    int? Function()? faceId,
   }) => EditorState(
     status: status ?? this.status,
     project: project ?? this.project,
@@ -168,6 +183,7 @@ class EditorState {
     faces: faces ?? this.faces,
     deckBase: deckBase != null ? deckBase() : this.deckBase,
     autoTone: autoTone ?? this.autoTone,
+    faceId: faceId != null ? faceId() : this.faceId,
   );
 }
 
@@ -388,11 +404,50 @@ class EditorController extends Notifier<EditorState> {
   bool get hasFace => state.faces?.any((f) => f.usable) ?? false;
 
   /// 찾은 얼굴 중에 이가 보이는 얼굴이 있나 (치아 미백 보이기).
-  bool get hasTeeth => state.faces?.any((f) => f.usable && f.teeth != null) ?? false;
+  bool get hasTeeth => _targets.any((f) => f.usable && f.teeth != null);
 
   /// 찾은 얼굴에 지울 만한 잡티가 하나라도 있나 (가장 세게 했을 때 기준 — 잡티 자동 보이기).
   bool get hasBlemishes =>
-      state.faces?.any((f) => f.blemishes.any((b) => b.score >= blemishThreshold(1))) ?? false;
+      _targets.any((f) => f.blemishes.any((b) => b.score >= blemishThreshold(1)));
+
+  /// 지금 고치는 얼굴들: 고른 사람, 아니면 모두.
+  List<FaceGeometry> get _targets => switch (state.pickedFace) {
+    final f? => [f],
+    null => state.faces ?? const [],
+  };
+
+  /// 이 도구를 걸 대상. 얼굴 도구만 고른 사람을 따른다 (색·필터는 늘 사진 전체).
+  OpTarget _targetFor(ToolDef tool) =>
+      liveOnly && state.pickedFace != null && isPerFaceTool(tool.id)
+      ? OpTarget(faceId: state.faceId)
+      : OpTarget.none;
+
+  /// 얼굴을 고르는 줄을 보일까: 얼굴 도구를 열었고 사진에 얼굴이 둘 이상.
+  bool get canPickFace =>
+      liveOnly &&
+      state.draft != null &&
+      isPerFaceTool(state.draft!.tool.id) &&
+      state.people.length > 1;
+
+  /// 고칠 사람을 바꾼다 (null = 모두). 앞 사람에게 바꾼 값은 확정해 두고, 같은 도구를 새 사람 값으로 다시 연다.
+  Future<void> pickFace(FaceGeometry? face) async {
+    final id = face == null ? null : faceIdOf(face);
+    final d = state.draft;
+    if (id == state.faceId || d == null) return;
+    if (d.changed) _applyDraft(d);
+    state = state.copyWith(faceId: () => id);
+    // 고른 사람에게 없는 도구(이가 안 보이면 치아)면 첫 도구로.
+    final tools = toolsIn(d.tool.category);
+    openTool(tools.contains(d.tool) || tools.isEmpty ? d.tool : tools.first);
+    await _persist();
+  }
+
+  /// 사진을 눌러 고르기 ([base] 원본 0~1). 얼굴 밖이면 그대로, 고른 얼굴을 다시 누르면 모두로.
+  void pickFaceAt(Offset base) {
+    final f = faceAt(base, state.people);
+    if (f == null) return;
+    unawaited(pickFace(faceIdOf(f) == state.faceId ? null : f));
+  }
 
   PolicyContext get _policy => ref.read(policyContextProvider);
 
@@ -440,7 +495,13 @@ class EditorController extends Notifier<EditorState> {
         createdAt: at,
       );
     }
-    return EditOp(id: id, type: d.tool.id, params: d.params, createdAt: at);
+    return EditOp(
+      id: id,
+      type: d.tool.id,
+      params: d.params,
+      target: _targetFor(d.tool),
+      createdAt: at,
+    );
   }
 
   Future<void> _pushPreview() async {
@@ -508,7 +569,10 @@ class EditorController extends Notifier<EditorState> {
     // 쌓이는 도구(붓)는 매번 빈 값에서 — 지난번 자리를 다시 넣으면 같은 곳이 두 번 들어간다.
     final existing = tool.accumulate
         ? null
-        : state.stack.active.where((op) => op.type == tool.id && op.enabled).lastOrNull;
+        : state.stack.active
+              // 고른 사람에게 지금 보이는 값 = 모두에게 건 것 + 그 사람에게만 건 것 중 나중 것.
+              .where((op) => op.type == tool.id && op.enabled && _reaches(op, tool))
+              .lastOrNull;
     final params = {...tool.defaults, ...?existing?.params};
     final deck = deckCategories.contains(tool.category);
     state = state.copyWith(
@@ -522,6 +586,11 @@ class EditorController extends Notifier<EditorState> {
     );
     _analytics.toolOpen(tool: tool.id);
     unawaited(_pushPreview());
+  }
+
+  bool _reaches(EditOp op, ToolDef tool) {
+    final id = op.target.faceId;
+    return id == null || id == _targetFor(tool).faceId;
   }
 
   void setParam(String name, Object? value) {
@@ -587,7 +656,12 @@ class EditorController extends Notifier<EditorState> {
     _analytics.toolCancel(tool: d.tool.id);
     final base = state.deckBase;
     final restore = base != null && !identical(base, state.stack);
-    state = state.copyWith(draft: () => null, deckBase: () => null, stack: restore ? base : null);
+    state = state.copyWith(
+      draft: () => null,
+      deckBase: () => null,
+      stack: restore ? base : null,
+      faceId: () => null,
+    );
     unawaited(_pushPreview());
     if (restore) unawaited(_persist());
   }
@@ -608,7 +682,8 @@ class EditorController extends Notifier<EditorState> {
     final d = state.draft;
     if (d == null) return;
     if (!d.applied || d.changed) _applyDraft(d);
-    state = state.copyWith(draft: () => null, deckBase: () => null);
+    // 다음 도구는 다시 모두에게서 시작한다 (고른 사람을 잊고 다른 도구를 한 사람에게만 거는 일이 없게).
+    state = state.copyWith(draft: () => null, deckBase: () => null, faceId: () => null);
     await _pushPreview();
     await _persist();
   }

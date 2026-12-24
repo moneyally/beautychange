@@ -224,11 +224,12 @@ const reshapeTools = {
   'face.eyes.size',
 };
 
-Reshape reshapeOf(RenderPlan plan) {
+/// 계획에서 얼굴형 값. [face] 면 그 얼굴에 보이는 값 (모두 + 그 얼굴에만 건 것, ADR 0037).
+Reshape reshapeOf(RenderPlan plan, {int? face}) {
   var r = noReshape;
   double unit(Object? v) => (((v as num?) ?? 0) / 100).clamp(0.0, 1.0);
   double half(Object? v) => (((v as num?) ?? 0) / 50).clamp(-1.0, 1.0);
-  for (final s in plan.steps) {
+  for (final s in plan.stepsFor(face)) {
     final a = s.params['amount'];
     r = switch (s.tool.id) {
       'face.shape.slim' => (

@@ -233,7 +233,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'edit',
             builder: (_, state) => PageWidth(
               child: IdPhotoEditPage(
-                key: state.pageKey,
+                // pageKey 는 경로만 본다 → 용도·사진이 바뀌어도 앞 화면이 남는다 (흉내 폰에서 여권 대신 이력서가 보였다).
+                key: ValueKey(state.uri.toString()),
                 specId: state.uri.queryParameters['spec'] ?? '',
                 sourcePath: state.uri.queryParameters['src'] ?? '',
               ),

@@ -179,6 +179,8 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     this.analyzeEvery = const Duration(milliseconds: 150),
     this.facesEvery = const Duration(milliseconds: 400),
     this.thumbEvery = const Duration(seconds: 2),
+    this.heat,
+    this.heatEvery = const Duration(seconds: 10),
     Future<Directory> Function()? captureDir,
     DateTime Function()? clock,
   }) : _captureDir = captureDir ?? _defaultDir,
@@ -194,6 +196,13 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
 
   /// 필터 띠 동그라미에 쓸 작은 프레임을 이만큼마다 (띠는 그때마다 보이는 칸만 다시 굽는다).
   final Duration thumbEvery;
+
+  /// 지금 기기 발열 단계 0~3 (Android PowerManager.currentThermalStatus, iOS ProcessInfo.thermalState → DeviceHost).
+  /// 카메라가 열려 있는 동안 [heatEvery] 마다 읽는다 — 앱 시작 때 한 번만 읽으면 쓰는 중 뜨거워지는 걸 모른다.
+  /// 없으면(시험) 늘 0. Android 문서는 상태 읽기 자체엔 간격 제한이 없고 headroom 만 10초에 한 번이라 한다
+  /// (developer.android.com/games/optimize/adpf/thermal). 상태가 바뀌면 [ThermalChanged] 를 보낸다.
+  final Future<int> Function()? heat;
+  final Duration heatEvery;
 
   /// 동그라미 프레임 한 변 (동그라미 52dp 를 2배 남짓으로).
   static const thumbSide = 120;
@@ -223,6 +232,41 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   List<FaceGeometry> _faceGeo = const [];
   final FaceSmoother _smooth = FaceSmoother();
   bool _open = false;
+  Timer? _heatTimer;
+  int _heat = 0;
+
+  /// 지금 발열 단계 (0 보통 · 1 조금 · 2 심함 · 3 위험).
+  int get heatLevel => _heat;
+
+  /// 발열을 읽는 타이머가 돌고 있나. 카메라를 닫으면 멈춰야 한다 (닫은 뒤에도 깨어나면 배터리를 쓴다).
+  bool get watchingHeat => _heatTimer?.isActive ?? false;
+
+  /// 발열 단계별 간격 배수. 뜨거우면 반짝이 찾기·동그라미 굽기·얼굴 찾기를 덜 자주 한다.
+  /// 필터·피부 셰이더(화면 그리기)와 찍은 사진은 그대로 — 결과는 같고 화면 따라오기만 느려진다.
+  /// Apple 권장(serious = 화면 갱신·애니메이션 줄이기, critical = 대부분 멈추기)을 따른다.
+  static Duration slowed(Duration base, int heat) => base * const [1, 1, 3, 6][heat.clamp(0, 3)];
+
+  /// 얼굴 효과를 켰을 때 얼굴 찾기 최소 간격. 보통은 쉬지 않고(한 번에 하나) 찾는다.
+  static Duration faceEffectEvery(int heat) => const [
+    Duration.zero,
+    Duration(milliseconds: 66),
+    Duration(milliseconds: 150),
+    Duration(milliseconds: 400),
+  ][heat.clamp(0, 3)];
+
+  Future<void> _readHeat() async {
+    final read = heat;
+    if (read == null || !_open) return;
+    final int level;
+    try {
+      level = (await read()).clamp(0, 3);
+    } on Object {
+      return;
+    }
+    if (!_open || level == _heat) return;
+    _heat = level;
+    _events.add(ThermalChanged(level));
+  }
 
   @override
   LiveLook get liveLook => _look;
@@ -261,6 +305,11 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     }
     _lens = info.lens;
     _open = true;
+    _heatTimer?.cancel();
+    if (heat != null) {
+      unawaited(_readHeat());
+      _heatTimer = Timer.periodic(heatEvery, (_) => unawaited(_readHeat()));
+    }
     _last = null;
     _faceGeo = const [];
     _look.sparkles.value = const [];
@@ -332,7 +381,8 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   void _onFrame(CameraFrame frame) {
     _last = frame;
     final now = _clock();
-    if (_lastThumb == null || now.difference(_lastThumb!) >= thumbEvery) {
+    final hot = _heat;
+    if (_lastThumb == null || now.difference(_lastThumb!) >= slowed(thumbEvery, hot)) {
       _lastThumb = now;
       _look.thumb.value = (
         rgba: uprightSquareRgba(frame, side: thumbSide),
@@ -342,7 +392,8 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
       );
     }
     final effects = _look.effects;
-    if (effects.sparkle > 0 && (_lastLook == null || now.difference(_lastLook!) >= analyzeEvery)) {
+    if (effects.sparkle > 0 &&
+        (_lastLook == null || now.difference(_lastLook!) >= slowed(analyzeEvery, hot))) {
       _lastLook = now;
       final (luma, w, h) = uprightLuma(frame);
       final found = findSparklesLuma(luma, w, h, source: effects.sparkleSource, faces: _faceGeo);
@@ -352,7 +403,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     }
     final finder = faces;
     // 얼굴 효과를 켜면 얼굴을 쉬지 않고 찾는다 (한 번에 하나) — 효과가 얼굴을 따라가게.
-    final every = _look.faceEffect != null ? Duration.zero : facesEvery;
+    final every = _look.faceEffect != null ? faceEffectEvery(hot) : slowed(facesEvery, hot);
     if (finder != null &&
         !_findingFaces &&
         (_lastFaces == null || now.difference(_lastFaces!) >= every)) {
@@ -517,6 +568,8 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
 
   Future<void> _stop() async {
     _open = false;
+    _heatTimer?.cancel();
+    _heatTimer = null;
     await faces?.close().catchError((Object _) {});
     try {
       await source.stopFrames();

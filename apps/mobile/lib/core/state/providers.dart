@@ -3,6 +3,7 @@ import 'package:beautychange/core/analytics/debug_sink.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/analytics/minor_gate.dart';
 import 'package:beautychange/core/config/remote_config.g.dart';
+import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
@@ -35,6 +36,7 @@ final cameraEngineProvider = Provider<CameraEngine>(
         faces: ref.watch(faceStoreProvider),
       ),
       faces: MlKitFrameFaceFinder(),
+      heat: () async => (await ref.read(deviceInfoSourceProvider).info()).thermalLevel,
     ),
   ),
 );

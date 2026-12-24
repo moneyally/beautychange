@@ -854,6 +854,75 @@ void main() {
       }
     });
 
+    test('카메라가 켜진 동안 발열을 다시 읽어, 뜨거우면 알리고 얼굴 찾기·동그라미 굽기를 덜 자주 한다', () async {
+      final source = FakeCameraSource();
+      final faces = FakeFaces(const []);
+      var now = DateTime(2026, 12, 24, 12);
+      var level = 0;
+      var reads = 0;
+      final e = LiveCameraEngine(
+        source: source,
+        exporter: RecordingExporter(),
+        faces: faces,
+        heat: () async {
+          reads++;
+          return level;
+        },
+        heatEvery: const Duration(milliseconds: 20),
+        clock: () => now,
+      );
+      final heats = <int>[];
+      final sub = e.events.listen((ev) {
+        if (ev is ThermalChanged) heats.add(ev.level);
+      });
+      await e.open(const CameraConfig(lens: CameraLens.rear));
+      final frame = nv21(30, 40, (x, y) => 128);
+      Future<void> tick(int ms) async {
+        now = now.add(Duration(milliseconds: ms));
+        source.onFrame!(frame);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      await tick(0);
+      expect((faces.calls, e.liveLook.thumb.value!.gen), (1, 1));
+      await tick(400);
+      expect(faces.calls, 2, reason: '보통이면 0.4초마다');
+      expect(heats, isEmpty, reason: '보통 온도는 알리지 않는다');
+
+      level = 2;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(heats, [2], reason: '쓰는 중 뜨거워진 걸 알아챈다');
+      expect(e.heatLevel, 2);
+      await tick(400);
+      expect(faces.calls, 2, reason: '심하면 3배 간격(1.2초)');
+      await tick(800);
+      expect(faces.calls, 3);
+      await tick(1800);
+      expect(e.liveLook.thumb.value!.gen, 1, reason: '동그라미도 6초로 늦춘다 (보통 2초)');
+      await tick(2600);
+      expect(e.liveLook.thumb.value!.gen, 2, reason: '처음부터 6초 지남');
+
+      expect(e.watchingHeat, isTrue);
+      await e.close();
+      expect(e.watchingHeat, isFalse, reason: '닫으면 타이머도 멈춘다');
+      final after = reads;
+      level = 0;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(reads, after, reason: '카메라를 닫으면 더 읽지 않는다');
+      await sub.cancel();
+    });
+
+    test('발열 단계마다 간격: 보통·조금은 그대로, 심함 3배·위험 6배, 얼굴 효과는 쉬다가 0.4초까지', () {
+      const base = Duration(milliseconds: 150);
+      expect(
+        [for (var h = 0; h < 4; h++) LiveCameraEngine.slowed(base, h).inMilliseconds],
+        [150, 150, 450, 900],
+      );
+      expect(LiveCameraEngine.slowed(base, 9), base * 6, reason: '모르는 값은 위험으로');
+      expect(LiveCameraEngine.faceEffectEvery(0), Duration.zero);
+      expect(LiveCameraEngine.faceEffectEvery(3), const Duration(milliseconds: 400));
+    });
+
     test('엔진은 몇 초마다 작은 프레임을 넘기고, 렌즈를 바꾸면 다음 프레임을 바로 넘긴다', () async {
       final source = FakeCameraSource();
       var now = DateTime(2026, 12, 23, 12);

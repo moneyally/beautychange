@@ -1,6 +1,7 @@
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,6 +34,27 @@ void main() {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
     expect(find.text(en.paywallWithdrawNote), findsOneWidget);
+  });
+
+  testWidgets('고른 나이가 미성년(만 19세 미만)이면 보호자 동의 없는 결제 취소를 알리고, 성인·나이 모름은 안 띄운다', (tester) async {
+    final year = DateTime.now().year;
+    for (final (birth, shown) in [
+      (year - 17, true),
+      (year - 19, true),
+      (year - 18, true),
+      (year - 20, false),
+      (year - 25, false),
+      (null, false),
+    ]) {
+      final app = TestApp(settings: AppSettings(onboardingDone: true, birthYear: birth));
+      await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+      expect(
+        find.byKey(const ValueKey('paywall.minorNote')),
+        shown ? findsOneWidget : findsNothing,
+        reason: '$birth',
+      );
+      if (shown) expect(find.text(en.paywallMinorNote), findsOneWidget);
+    }
   });
 
   testWidgets('AI 서버가 없는 빌드는 크레딧을 혜택으로 적지 않는다 (주지 않는 것)', (tester) async {

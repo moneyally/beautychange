@@ -9,6 +9,7 @@ import 'package:beautychange/core/config/app_links.g.dart';
 import 'package:beautychange/core/config/remote_config.g.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
@@ -268,6 +269,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                           trialDays: (o) => _trialDays(o.trial, rc.trialDays),
                           busy: _busy,
                           onBuy: (o) => unawaited(_buy(o)),
+                          minorNote: ref.watch(appSettingsProvider).mayBeMinor(DateTime.now()),
                         ),
                       ),
                       Wrap(
@@ -435,7 +437,11 @@ class _Checkout extends StatelessWidget {
     required this.trialDays,
     required this.busy,
     required this.onBuy,
+    this.minorNote = false,
   });
+
+  /// 미성년일 수 있는 사용자에게 보호자 동의 없는 결제는 취소할 수 있다고 알린다.
+  final bool minorNote;
 
   final StoreOffer? selected;
   final int Function(StoreOffer offer) trialDays;
@@ -485,6 +491,16 @@ class _Checkout extends StatelessWidget {
           style: Theme.of(context).textTheme.bodySmall,
           textAlign: TextAlign.center,
         ),
+        // 미성년자 취소권은 계약 전에 알려야 한다 (전자상거래법 제13조, 공정위 과태료 사례). 민법 제5조.
+        if (minorNote) ...[
+          const SizedBox(height: BcSpace.xs),
+          KeepWordsText(
+            l.paywallMinorNote,
+            key: const ValueKey('paywall.minorNote'),
+            style: Theme.of(context).textTheme.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
     );
   }

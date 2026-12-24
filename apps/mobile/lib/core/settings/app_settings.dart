@@ -93,6 +93,14 @@ class AppSettings {
   /// 앱 언어 코드 ('ko'·'en'). 빈 문자열이면 기기 언어를 따른다.
   final String language;
 
+  /// 고른 태어난 해로 민법상 미성년(만 19세 미만, 민법 제4조)일 수 있나 — 결제 화면의 취소권 안내용.
+  /// 해를 모르면(처음 화면에서 나이를 안 고른 예전 설치) 안내하지 않는다: 성인에게 미성년 안내를 띄우지 않는다(오너 2026-12-24).
+  /// 해만 알아서 올해 만 19세가 되는 해에 태어난 사람은 생일 전일 수 있어 안내한다.
+  bool mayBeMinor(DateTime now) {
+    final y = birthYear;
+    return y != null && now.year - y - 1 < 19;
+  }
+
   /// 태어난 해만 알 때는 가장 어린 쪽(생일 전)으로 본다. 보호 기능이 꺼지는 쪽으로 틀리지 않게 한다.
   AgeBand ageBand(DateTime now) {
     final y = birthYear;

@@ -1723,6 +1723,10 @@
   "@paywallRenewNote": {
     "description": "체험 없는 구독 결제 버튼 위 안내"
   },
+  "paywallMinorNote": "만 19세 미만이 보호자 동의 없이 결제했다면 본인이나 보호자가 취소할 수 있어요.",
+  "@paywallMinorNote": {
+    "description": "미성년자 계약 취소권 고지 (민법 제5조, 전자상거래법 제13조). 미성년일 수 있는 사용자에게 결제 버튼 아래"
+  },
   "paywallWithdrawNote": "결제 후 7일 안에는 쓰지 않은 PRO와 크레딧을 취소할 수 있어요. PRO 기능으로 저장했거나 크레딧을 쓴 뒤에는 취소가 제한돼요.",
   "@paywallWithdrawNote": {
     "description": "청약철회 제한 고지 (전자상거래법 제17조 제2항). 결제 버튼 아래에 늘 보인다"

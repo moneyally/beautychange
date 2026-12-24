@@ -7,7 +7,7 @@
 #
 # 필드
 #   id          이름_변형 (자산 폴더 이름. 바꾸지 않는다)
-#   group       animal | glasses | glam | accessory   (카메라 효과 트레이의 묶음)
+#   group       animal | glasses | glitter | glam | accessory   (카메라 효과 트레이의 묶음)
 #   render      anchored_3d  = 머리 변환 행렬에 붙는 3D 모델 (귀·왕관·안경)
 #               anchored_2d  = 랜드마크에 붙는 평면 스프라이트 (코·볼 스티커)
 #               face_texture = 얼굴 메시 UV 에 입히는 텍스처 (주근깨·볼 하트·글리터)
@@ -23,6 +23,7 @@
 groups:
   - {id: animal,    label: faceEffectGroupAnimal}
   - {id: glasses,   label: faceEffectGroupGlasses}
+  - {id: glitter,   label: faceEffectGroupGlitter}
   - {id: glam,      label: faceEffectGroupGlam}
   - {id: accessory, label: faceEffectGroupAccessory}
 
@@ -38,10 +39,28 @@ effects:
   - {id: glasses_star,       group: glasses,   render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 40, sparkle: false, tier: pro, label: faceEffectGlassesStar}
   - {id: glasses_y2k_tint,   group: glasses,   render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 0,  sparkle: false, tier: pro, label: faceEffectGlassesY2kTint}
   - {id: glasses_clear,      group: glasses,   render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 0,  sparkle: false, tier: free, label: faceEffectGlassesClear}
-  - {id: glitter_freckles,   group: glam,      render: face_texture, anchors: [cheeks], occlusion: none, glitter: 60, sparkle: false, tier: free, label: faceEffectGlitterFreckles}
-  - {id: glitter_tears,      group: glam,      render: face_texture, anchors: [eyes, cheeks], occlusion: none, glitter: 80, sparkle: true, tier: pro, label: faceEffectGlitterTears}
+  - {id: glasses_cat_eye,    group: glasses,   render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 30, sparkle: false, tier: free, label: faceEffectGlassesCatEye}
+  - {id: glasses_butterfly,  group: glasses,   render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 50, sparkle: true,  tier: free, label: faceEffectGlassesButterfly}
+  - {id: glasses_aviator,    group: glasses,   render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 0,  sparkle: false, tier: free, label: faceEffectGlassesAviator}
+  - {id: glasses_slim,       group: glasses,   render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 0,  sparkle: false, tier: free, label: faceEffectGlassesSlim}
+  - {id: glasses_flower,     group: glasses,   render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 40, sparkle: false, tier: free, label: faceEffectGlassesFlower}
+  - {id: glasses_square_pink, group: glasses,  render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 0,  sparkle: false, tier: free, label: faceEffectGlassesSquarePink}
+  - {id: glasses_shield,     group: glasses,   render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 30, sparkle: true,  tier: pro,  label: faceEffectGlassesShield}
+  - {id: glasses_crystal,    group: glasses,   render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 60, sparkle: true,  tier: pro,  label: faceEffectGlassesCrystal}
+  - {id: glasses_pearl_chain, group: glasses,  render: anchored_3d,  anchors: [nose_bridge, ears], occlusion: face_mesh, glitter: 20, sparkle: false, tier: pro,  label: faceEffectGlassesPearlChain}
+  - {id: glitter_freckles,   group: glitter,   render: face_texture, anchors: [cheeks], occlusion: none, glitter: 60, sparkle: false, tier: free, label: faceEffectGlitterFreckles}
+  - {id: glitter_tears,      group: glitter,   render: face_texture, anchors: [eyes, cheeks], occlusion: none, glitter: 80, sparkle: true, tier: pro, label: faceEffectGlitterTears}
+  - {id: glitter_holo,       group: glitter,   render: face_texture, anchors: [cheeks, nose_bridge], occlusion: none, glitter: 80, sparkle: true,  tier: pro,  label: faceEffectGlitterHolo}
+  - {id: glitter_gold_dust,  group: glitter,   render: face_texture, anchors: [cheeks, nose_bridge], occlusion: none, glitter: 70, sparkle: false, tier: free, label: faceEffectGlitterGoldDust}
+  - {id: glitter_eyelids,    group: glitter,   render: face_texture, anchors: [eyes], occlusion: none, glitter: 80, sparkle: false, tier: free, label: faceEffectGlitterEyelids}
+  - {id: glitter_lips,       group: glitter,   render: face_texture, anchors: [lips], occlusion: none, glitter: 80, sparkle: false, tier: free, label: faceEffectGlitterLips}
+  - {id: glitter_rose,       group: glitter,   render: face_texture, anchors: [cheeks], occlusion: none, glitter: 70, sparkle: false, tier: free, label: faceEffectGlitterRose}
+  - {id: glitter_rain,       group: glitter,   render: anchored_2d,  anchors: [head_top], occlusion: none, glitter: 70, sparkle: true,  tier: pro,  label: faceEffectGlitterRain}
+  - {id: glitter_silver_snow, group: glitter,  render: anchored_2d,  anchors: [head_top], occlusion: none, glitter: 60, sparkle: false, tier: pro,  label: faceEffectGlitterSilverSnow}
   - {id: cheek_hearts,       group: glam,      render: face_texture, anchors: [cheeks], occlusion: none, glitter: 30, sparkle: false, tier: free, label: faceEffectCheekHearts}
-  - {id: gem_dots,           group: glam,      render: face_texture, anchors: [eyes], occlusion: none, glitter: 90, sparkle: true, tier: pro, label: faceEffectGemDots}
+  - {id: gem_dots,           group: glitter,   render: face_texture, anchors: [eyes], occlusion: none, glitter: 90, sparkle: true, tier: pro, label: faceEffectGemDots}
+  - {id: heart_rain,         group: glam,      render: anchored_2d,  anchors: [head_top], occlusion: none, glitter: 60, sparkle: false, tier: free, label: faceEffectHeartRain}
+  - {id: star_stickers,      group: glam,      render: anchored_2d,  anchors: [eyes], occlusion: none, glitter: 30, sparkle: false, tier: free, label: faceEffectStarStickers}
   - {id: crown_glitter,      group: accessory, render: anchored_3d,  anchors: [head_top], occlusion: face_mesh, glitter: 70, sparkle: true, tier: pro, label: faceEffectCrownGlitter}
   - {id: butterflies,        group: accessory, render: anchored_3d,  anchors: [head_top, cheeks], occlusion: face_mesh, glitter: 30, sparkle: false, tier: pro, label: faceEffectButterflies}
   - {id: hair_pins,          group: accessory, render: anchored_3d,  anchors: [forehead], occlusion: face_mesh, glitter: 50, sparkle: false, tier: free, label: faceEffectHairPins}

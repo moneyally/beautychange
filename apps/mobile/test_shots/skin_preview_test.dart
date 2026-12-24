@@ -16,12 +16,20 @@ void main() {
     File(src).writeAsBytesSync(img.encodePng(webp));
     for (final (name, ops) in [
       ('before', <(String, Map<String, Object?>)>[]),
-      ('smooth', [('skin.smooth', <String, Object?>{'amount': 80, 'texture': 35})]),
-      ('all', [
-        ('skin.smooth', <String, Object?>{'amount': 80, 'texture': 35}),
-        ('skin.tone', <String, Object?>{'warmth': 10, 'brightness': 25}),
-        ('skin.shine', <String, Object?>{'amount': 80}),
-      ]),
+      (
+        'smooth',
+        [
+          ('skin.smooth', <String, Object?>{'amount': 80, 'texture': 35}),
+        ],
+      ),
+      (
+        'all',
+        [
+          ('skin.smooth', <String, Object?>{'amount': 80, 'texture': 35}),
+          ('skin.tone', <String, Object?>{'warmth': 10, 'brightness': 25}),
+          ('skin.shine', <String, Object?>{'amount': 80}),
+        ],
+      ),
     ]) {
       var stack = EditStack.empty;
       for (final (i, (t, p)) in ops.indexed) {

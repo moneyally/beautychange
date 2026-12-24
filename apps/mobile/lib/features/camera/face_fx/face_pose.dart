@@ -22,6 +22,7 @@ class FacePose {
     required this.sideL,
     required this.sideR,
     required this.faceWidth,
+    this.lips = const [],
   });
 
   final Offset eyeL;
@@ -46,6 +47,9 @@ class FacePose {
   final double sideR;
   final double faceWidth;
 
+  /// 입술 테두리 (윗입술 위 선 → 아랫입술 아래 선을 거꾸로, 한 바퀴). 점이 모자라면 비어 있다.
+  final List<Offset> lips;
+
   Offset get mid => (eyeL + eyeR) / 2;
   Offset get u => Offset(math.cos(roll), math.sin(roll));
   Offset get v => Offset(-math.sin(roll), math.cos(roll));
@@ -55,6 +59,9 @@ class FacePose {
 
   /// 눈 밑 (애교살 자리).
   Offset underEye(bool left) => (left ? eyeL : eyeR) + v * (0.36 * s);
+
+  /// 눈두덩 (눈과 눈썹 사이, 섀도 자리).
+  Offset eyelid(bool left) => (left ? eyeL : eyeR) - v * (0.16 * s);
 
   /// [geometry](0~1) 를 [size] 그림 위 자세로. 눈이 없으면 null.
   static FacePose? of(FaceGeometry g, Size size) {
@@ -124,6 +131,13 @@ class FacePose {
       sideL: sideL,
       sideR: sideR,
       faceWidth: faceWidth,
+      // 점 순서는 기기마다 달라도 되게: 윗선은 화면 왼→오, 아랫선은 오→왼으로 늘어 한 바퀴.
+      lips: g.upperLip.length >= 2 && g.mouth.length >= 2
+          ? [
+              ...(all(g.upperLip)..sort((p, q) => along(p, u).compareTo(along(q, u)))),
+              ...(all(g.mouth)..sort((p, q) => along(q, u).compareTo(along(p, u)))),
+            ]
+          : const [],
     );
   }
 }

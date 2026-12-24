@@ -1,6 +1,7 @@
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/features/camera/face_fx/face_fx_thumb.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,12 +106,9 @@ class _FaceEffectSheetState extends State<_FaceEffectSheet> {
                 ),
                 for (final e in effects)
                   _Tile(
+                    key: ValueKey('faceFx.${e.id}'),
                     label: faceEffectLabel(l, e.id),
-                    icon: e.isGlasses
-                        ? Icons.visibility_outlined
-                        : e.sparkle || e.glitter > 0
-                        ? Icons.auto_awesome
-                        : Icons.face_outlined,
+                    preview: FaceFxThumb(effect: e, line: p.textTertiary),
                     pro: e.tier == ToolTier.pro,
                     selected: widget.selected?.id == e.id,
                     accent: p.accent,
@@ -128,15 +126,20 @@ class _FaceEffectSheetState extends State<_FaceEffectSheet> {
 class _Tile extends StatelessWidget {
   const new({
     required this.label,
-    required this.icon,
     required this.selected,
     required this.onTap,
+    this.icon,
+    this.preview,
+    super.key,
     this.pro = false,
     this.accent,
   });
 
   final String label;
-  final IconData icon;
+
+  /// 효과 칸은 [preview](실제로 그린 그림), '없음' 칸만 [icon].
+  final IconData? icon;
+  final Widget? preview;
   final bool selected;
   final bool pro;
   final Color? accent;
@@ -169,7 +172,10 @@ class _Tile extends StatelessWidget {
                           width: selected ? 2 : 1,
                         ),
                       ),
-                      child: Icon(icon, color: p.textSecondary),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(BcRadius.md),
+                        child: preview ?? Icon(icon, color: p.textSecondary),
+                      ),
                     ),
                   ),
                   if (pro)

@@ -44,20 +44,34 @@ void main() {
       }
       sw = Stopwatch()..start();
       for (var i = 0; i < 60; i++) {
-        LiveRecipe.from(RenderPlan.build(EditStack.empty.apply(
-          EditOp(id: 'a', type: 'adjust.basic', params: {'brightness': i - 30, 'contrast': 10}, createdAt: DateTime(2026)),
-        )));
+        LiveRecipe.from(
+          RenderPlan.build(
+            EditStack.empty.apply(
+              EditOp(
+                id: 'a',
+                type: 'adjust.basic',
+                params: {'brightness': i - 30, 'contrast': 10},
+                createdAt: DateTime(2026),
+              ),
+            ),
+          ),
+        );
       }
       print('슬라이더 한 칸 계산(평균) ${(sw.elapsedMicroseconds / 60).toStringAsFixed(0)}µs');
       // 막대 한 번 = 그 계획으로 미리보기 한 장 다시 그리기. 시험 환경은 GPU 없이 CPU 로 그린다(폰보다 느림).
       Future<void> frames(String name, Map<String, Object?> Function(int i) params) async {
         final program = await liveToneProgram();
-        final out = LiveRecipe.from(RenderPlan.build(EditStack.empty)).outputSize(preview.width, preview.height);
+        final out = LiveRecipe.from(RenderPlan.build(EditStack.empty))
+            .outputSize(preview.width, preview.height);
         final times = <int>[];
         for (var i = 0; i < 30; i++) {
-          final r = LiveRecipe.from(RenderPlan.build(EditStack.empty.apply(
-            EditOp(id: 'a', type: 'adjust.basic', params: params(i), createdAt: DateTime(2026)),
-          )));
+          final r = LiveRecipe.from(
+            RenderPlan.build(
+              EditStack.empty.apply(
+                EditOp(id: 'a', type: 'adjust.basic', params: params(i), createdAt: DateTime(2026)),
+              ),
+            ),
+          );
           final w = Stopwatch()..start();
           final rec = ui.PictureRecorder();
           final c = Canvas(rec);
@@ -75,22 +89,37 @@ void main() {
           pic.dispose();
         }
         times.sort();
-        print('$name 한 장 다시 그리기: 가운데 ${(times[15] / 1000).toStringAsFixed(1)}ms, 느린 쪽 ${(times[27] / 1000).toStringAsFixed(1)}ms');
+        print(
+          '$name 한 장 다시 그리기: 가운데 ${(times[15] / 1000).toStringAsFixed(1)}ms, 느린 쪽 ${(times[27] / 1000).toStringAsFixed(1)}ms',
+        );
       }
+
       // 고친 뒤: 톤 막대는 밑그림·흐린 그림을 한 번 만들고 셰이더만 다시 (LivePhoto 와 같은 길).
-      Future<void> toneOnly(String name, Map<String, Object?> Function(int i) params, {ui.Image? source}) async {
+      Future<void> toneOnly(
+        String name,
+        Map<String, Object?> Function(int i) params, {
+        ui.Image? source,
+      }) async {
         final src = source ?? preview;
         final program = (await liveToneProgram())!;
-        final first = LiveRecipe.from(RenderPlan.build(EditStack.empty.apply(
-          EditOp(id: 'a', type: 'adjust.basic', params: params(1), createdAt: DateTime(2026)),
-        )));
+        final first = LiveRecipe.from(
+          RenderPlan.build(
+            EditStack.empty.apply(
+              EditOp(id: 'a', type: 'adjust.basic', params: params(1), createdAt: DateTime(2026)),
+            ),
+          ),
+        );
         final out = first.outputSize(src.width, src.height);
         final inputs = toneInputsSync(src, null, first, out.w, out.h);
         final times = <int>[];
         for (var i = 0; i < 30; i++) {
-          final r = LiveRecipe.from(RenderPlan.build(EditStack.empty.apply(
-            EditOp(id: 'a', type: 'adjust.basic', params: params(i), createdAt: DateTime(2026)),
-          )));
+          final r = LiveRecipe.from(
+            RenderPlan.build(
+              EditStack.empty.apply(
+                EditOp(id: 'a', type: 'adjust.basic', params: params(i), createdAt: DateTime(2026)),
+              ),
+            ),
+          );
           final w = Stopwatch()..start();
           final rec = ui.PictureRecorder();
           paintTone(Canvas(rec), program, inputs.$1, inputs.$2, r.tone, out.w, out.h);
@@ -102,8 +131,11 @@ void main() {
           pic.dispose();
         }
         times.sort();
-        print('$name (고친 뒤) 한 장: 가운데 ${(times[15] / 1000).toStringAsFixed(1)}ms, 느린 쪽 ${(times[27] / 1000).toStringAsFixed(1)}ms');
+        print(
+          '$name (고친 뒤) 한 장: 가운데 ${(times[15] / 1000).toStringAsFixed(1)}ms, 느린 쪽 ${(times[27] / 1000).toStringAsFixed(1)}ms',
+        );
       }
+
       await toneOnly('하이라이트 막대', (i) => {'highlights': i + 1});
       await toneOnly('선명도 막대', (i) => {'clarity': i + 1});
       await toneOnly('하이라이트 막대 끄는 중(작은 그림)', (i) => {'highlights': i + 1}, source: small);
@@ -120,7 +152,11 @@ void main() {
       }
       sw = Stopwatch()..start();
       final r = await DartExporter(luts: luts).export(
-        ExportRequest(sourcePath: src, plan: RenderPlan.build(stack), outPath: '${dir.path}/out.jpg'),
+        ExportRequest(
+          sourcePath: src,
+          plan: RenderPlan.build(stack),
+          outPath: '${dir.path}/out.jpg',
+        ),
       );
       print('저장 ${r.width}x${r.height} ${sw.elapsedMilliseconds}ms');
     });

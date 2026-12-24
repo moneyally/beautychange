@@ -42,7 +42,7 @@ final _face = FaceGeometry(
 );
 
 void main() {
-  testWidgets('얼굴 효과 22개를 가상 인물 사진에 그려 한 장으로', (tester) async {
+  testWidgets('얼굴 효과 전부를 가상 인물 사진에 그려 한 장으로', (tester) async {
     await tester.runAsync(() async {
       final data = await rootBundle.load('assets/ai_covers/studio_profile.webp');
       final codec = await ui.instantiateImageCodec(data.buffer.asUint8List(), targetWidth: 720);
@@ -60,7 +60,7 @@ void main() {
         final img = await r.endRecording().toImage(720, 1080);
         c.drawImageRect(
           img,
-          const Rect.fromLTWH(140, 120, 500, 500),
+          const Rect.fromLTWH(90, 70, 600, 600),
           Rect.fromLTWH((i % cols) * cell, (i ~/ cols) * cell, cell, cell),
           ui.Paint(),
         );

@@ -38,7 +38,7 @@ class Blush extends FacePart {
   final double alpha;
 }
 
-enum DotKind { freckle, heart, gem }
+enum DotKind { freckle, heart, gem, star }
 
 /// 볼·눈 밑·콧등(+양 볼로 퍼짐, 주근깨 자리).
 enum DotRegion { cheeks, underEye, noseBridge }
@@ -67,15 +67,60 @@ class Tears extends FacePart {
   final List<Color> colors;
 }
 
-enum LensShape { round, heart, star, wide, soft }
+/// 렌즈 모양. catEye·butterfly·aviator 는 바깥쪽(귀 쪽)이 다르게 생겨 양쪽을 거울로 그린다.
+/// shield = 두 눈을 한 장으로 덮는 고글 (코 다리 없음).
+enum LensShape {
+  round,
+  heart,
+  star,
+  wide,
+  soft,
+  catEye,
+  butterfly,
+  aviator,
+  slim,
+  square,
+  flower,
+  shield,
+}
 
-/// 안경 (테 + 렌즈 색).
+/// 안경 (테 + 렌즈 색 + 장식). [rhinestones] = 테를 따라 박은 큐빅 색, [chain] = 다리 끝에서 늘어지는 진주 줄 색.
 class Glasses extends FacePart {
-  const new(this.shape, this.frame, {this.tint, this.frameWidth = 0.05});
+  const new(
+    this.shape,
+    this.frame, {
+    this.tint,
+    this.frameWidth = 0.05,
+    this.rhinestones,
+    this.chain,
+  });
   final LensShape shape;
   final Color frame;
   final Color? tint;
   final double frameWidth;
+  final Color? rhinestones;
+  final Color? chain;
+}
+
+/// 판다 눈 무늬: 눈을 감싸는 진한 얼룩 (눈 자리는 뚫어 눈은 그대로 보인다). 바깥 아래로 처진 판다 모양.
+class EyePatches extends FacePart {
+  const new(this.color, {this.alpha = 0.85});
+  final Color color;
+  final double alpha;
+}
+
+/// 눈두덩 섀도 (피부와 곱해 섞음 — 블러셔와 같은 방식).
+class EyeShadow extends FacePart {
+  const new(this.color, {this.alpha = 0.3});
+  final Color color;
+  final double alpha;
+}
+
+/// 입술 윤기: 입술 테두리 안에만 색을 곱해 얹고 아랫입술 가운데에 빛 한 점.
+class LipShine extends FacePart {
+  const new(this.color, {this.alpha = 0.3});
+  final Color color;
+  final double alpha;
 }
 
 class Crown extends FacePart {
@@ -95,15 +140,42 @@ class HairPins extends FacePart {
 }
 
 /// 반짝이 자리. eyeCorner = 눈 앞머리 + 애교살 (요즘 유행 '눈 앞머리에 콕콕').
-enum GlitterRegion { cheeks, underEye, eyeCorner, glasses, crown, head, face, forehead }
+/// eyelids = 눈두덩, lips = 입술 테두리 안, noseBridge = 콧등·광대 위 띠, falling = 얼굴 둘레로 천천히 떨어짐.
+enum GlitterRegion {
+  cheeks,
+  underEye,
+  eyeCorner,
+  glasses,
+  crown,
+  head,
+  face,
+  forehead,
+  eyelids,
+  lips,
+  noseBridge,
+  falling,
+}
+
+/// 반짝이 알갱이 모양: 빛(네 갈래) · 작은 하트 · 작은 별.
+enum GlitterBit { spark, heart, star }
 
 /// 반짝이 가루 ([amount] 0~1). [flares] 면 큰 별빛 몇 개를 더한다.
+/// [holo] 면 알갱이마다 무지갯빛이 시각에 따라 돈다 (오로라·홀로그램 가루).
 class Glitter extends FacePart {
-  const new(this.amount, this.region, this.colors, {this.flares = false});
+  const new(
+    this.amount,
+    this.region,
+    this.colors, {
+    this.flares = false,
+    this.bit = GlitterBit.spark,
+    this.holo = false,
+  });
   final double amount;
   final GlitterRegion region;
   final List<Color> colors;
   final bool flares;
+  final GlitterBit bit;
+  final bool holo;
 }
 
 /// [faces](0~1, 바로 선 그림) 마다 [parts] 를 [size] 그림 위에 그린다. [t] 0~1 은 반짝임·날갯짓 시각(되풀이되게 한 바퀴).
@@ -158,6 +230,9 @@ class _Painter {
     Butterflies() => _butterflies(p),
     HairPins() => _pins(p),
     Glitter() => _glitter(p),
+    EyePatches() => _patches(p),
+    EyeShadow() => _shadow(p),
+    LipShine() => _lipShine(p),
   };
 
   Paint fill(Color color) => Paint()
@@ -370,6 +445,8 @@ class _Painter {
               _heart(p, 0.21 * k, color, rot: (rnd.nextDouble() - 0.5) * 0.6);
             case DotKind.gem:
               _gem(p, 0.065 * k, color);
+            case DotKind.star:
+              _star(p, 0.1 * k, color, rot: (rnd.nextDouble() - 0.5) * 0.8);
           }
         }
       }, sx: sx);
@@ -424,6 +501,23 @@ class _Painter {
     ..cubicTo(-0.6 * w, -0.05 * w, -0.32 * w, -0.58 * w, 0, -0.24 * w)
     ..cubicTo(0.32 * w, -0.58 * w, 0.6 * w, -0.05 * w, 0, 0.38 * w)
     ..close();
+
+  /// 작은 별 스티커 (지금 좌표계 안, 반지름 [r]).
+  void _star(Offset p, double r, Color color, {double rot = 0, double alpha = 1}) {
+    c
+      ..save()
+      ..translate(p.dx, p.dy)
+      ..rotate(rot);
+    final path = _starPath(Offset.zero, r, r * 0.45);
+    c
+      ..drawPath(path, shade(color.withValues(alpha: color.a * alpha), path.getBounds()))
+      ..drawCircle(
+        Offset(-r * 0.15, -r * 0.2),
+        r * 0.14,
+        fill(const Color(0xFFFFFFFF).withValues(alpha: 0.75 * alpha)),
+      )
+      ..restore();
+  }
 
   void _gem(Offset p, double r, Color color) {
     final path = Path()
@@ -495,13 +589,107 @@ class _Painter {
     }
   }
 
+  // ── 판다 눈 무늬·섀도·입술 ───────────────────────────
+  void _patches(EyePatches e) {
+    for (final left in const [true, false]) {
+      final side = left ? -1.0 : 1.0;
+      at(
+        left ? f.eyeL : f.eyeR,
+        () {
+          // 피부와 곱해 섞는 고리 모양: 눈 자리(가운데)는 거의 그대로, 둘레가 진하고, 바깥 끝은 부드럽게 사라진다.
+          // 무늬 가운데는 눈보다 바깥·아래 — 판다처럼 아래로 처져 보이게.
+          const c0 = Offset(0.07, 0.1);
+          final center = Offset(side * c0.dx, c0.dy);
+          final m = Float64List.fromList([1, 0, 0, 0, 0, 0.74, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+          c.drawOval(
+            Rect.fromCenter(center: center, width: 0.9, height: 0.68),
+            Paint()
+              ..blendMode = BlendMode.multiply
+              ..shader = Gradient.radial(
+                center,
+                0.45,
+                [
+                  e.color.withValues(alpha: 0),
+                  e.color.withValues(alpha: 0),
+                  e.color.withValues(alpha: e.alpha),
+                  e.color.withValues(alpha: e.alpha * 0.9),
+                  e.color.withValues(alpha: 0),
+                ],
+                const [0, 0.36, 0.56, 0.8, 1],
+                TileMode.clamp,
+                m,
+              ),
+          );
+        },
+        sx: left ? f.sideL : f.sideR,
+        rot: side * 0.38,
+      );
+    }
+  }
+
+  void _shadow(EyeShadow e) {
+    for (final left in const [true, false]) {
+      at(f.eyelid(left), () {
+        final m = Float64List.fromList([1, 0, 0, 0, 0, 0.42, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+        c.drawOval(
+          Rect.fromCenter(center: Offset.zero, width: 0.66, height: 0.3),
+          Paint()
+            ..blendMode = BlendMode.multiply
+            ..shader = Gradient.radial(
+              Offset.zero,
+              0.33,
+              [e.color.withValues(alpha: e.alpha), e.color.withValues(alpha: 0)],
+              null,
+              TileMode.clamp,
+              m,
+            ),
+        );
+      }, sx: left ? f.sideL : f.sideR);
+    }
+  }
+
+  Path? _lipsPath() {
+    if (f.lips.length < 4) return null;
+    final p = Path()..moveTo(f.lips.first.dx, f.lips.first.dy);
+    for (final q in f.lips.skip(1)) {
+      p.lineTo(q.dx, q.dy);
+    }
+    return p..close();
+  }
+
+  void _lipShine(LipShine l) {
+    final path = _lipsPath();
+    if (path == null) return;
+    c.drawPath(path, fill(l.color.withValues(alpha: l.alpha))..blendMode = BlendMode.multiply);
+    // 아랫입술 가운데 빛 한 점 (아랫선 점들의 가운데에서 조금 위).
+    final lower = f.lips.sublist(f.lips.length ~/ 2);
+    final at0 = FaceGeometry.meanOf(lower) - f.v * (0.05 * s);
+    c
+      ..save()
+      ..translate(at0.dx, at0.dy)
+      ..rotate(f.roll)
+      ..drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 0.18 * s, height: 0.05 * s),
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = Gradient.radial(Offset.zero, 0.09 * s, [
+            const Color(0xFFFFFFFF).withValues(alpha: 0.45),
+            const Color(0x00FFFFFF),
+          ]),
+      )
+      ..restore();
+  }
+
   // ── 안경 ─────────────────────────────────────────────
   void _glasses(Glasses g) {
     at(f.mid, () {
-      final lenses = [
-        for (final x in const [-0.5, 0.5]) _lens(g.shape, Offset(x, 0.02)),
-      ];
       final frame = stroke(g.frame, g.frameWidth);
+      final shield = g.shape == LensShape.shield;
+      final lenses = shield
+          ? [_shieldPath()]
+          : [
+              for (final side in const [-1.0, 1.0]) _lens(g.shape, Offset(side * 0.5, 0.02), side),
+            ];
       for (final l in lenses) {
         if (g.tint case final tint?) {
           c.drawPath(
@@ -513,43 +701,167 @@ class _Painter {
               ]),
           );
         }
-        // 렌즈 반사 한 줄.
+        // 렌즈 반사 한 줄 (고글은 양쪽에 하나씩).
         final b = l.getBounds();
-        c
-          ..drawLine(
-            Offset(b.left + b.width * 0.28, b.top + b.height * 0.25),
-            Offset(b.left + b.width * 0.42, b.top + b.height * 0.12),
+        for (final x in shield ? const [0.18, 0.68] : const [0.28]) {
+          c.drawLine(
+            Offset(b.left + b.width * x, b.top + b.height * 0.28),
+            Offset(b.left + b.width * (x + 0.12), b.top + b.height * 0.14),
             stroke(const Color(0xFFFFFFFF).withValues(alpha: 0.5), 0.03),
-          )
-          ..drawPath(l, frame);
+          );
+        }
+        c.drawPath(l, frame);
+        if (g.rhinestones case final stone?) _rim(l, stone);
       }
-      final bridgeL = lenses[0].getBounds().centerRight;
-      final bridgeR = lenses[1].getBounds().centerLeft;
-      c
-        ..drawPath(
+      final outerL = lenses.first.getBounds().centerLeft;
+      final outerR = lenses.last.getBounds().centerRight;
+      if (!shield) {
+        final bridgeL = lenses[0].getBounds().centerRight;
+        final bridgeR = lenses[1].getBounds().centerLeft;
+        c.drawPath(
           Path()
             ..moveTo(bridgeL.dx, bridgeL.dy - 0.04)
             ..quadraticBezierTo(0, bridgeL.dy - 0.12, bridgeR.dx, bridgeR.dy - 0.04),
           frame,
-        )
-        ..drawLine(lenses[0].getBounds().centerLeft, const Offset(-1.05, -0.05), frame)
-        ..drawLine(lenses[1].getBounds().centerRight, const Offset(1.05, -0.05), frame);
+        );
+      }
+      final templeL = Offset(math.min(-1.05, outerL.dx - 0.08), -0.05);
+      final templeR = Offset(math.max(1.05, outerR.dx + 0.08), -0.05);
+      c
+        ..drawLine(outerL, templeL, frame)
+        ..drawLine(outerR, templeR, frame);
+      if (g.chain case final pearl?) {
+        for (final (temple, side) in [(templeL, -1.0), (templeR, 1.0)]) {
+          _pearls(temple, Offset(side * 1.35, 0.7), Offset(side * 1.12, 1.55), pearl);
+        }
+      }
     });
   }
 
-  Path _lens(LensShape shape, Offset o) => switch (shape) {
-    LensShape.round => Path()..addOval(Rect.fromCircle(center: o, radius: 0.36)),
-    LensShape.heart => _heartPath(0.95).shift(o + const Offset(0, 0.02)),
-    LensShape.star => _starPath(o, 0.42, 0.22),
-    LensShape.wide => Path()..addOval(Rect.fromCenter(center: o, width: 0.86, height: 0.5)),
-    LensShape.soft =>
-      Path()..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: o, width: 0.78, height: 0.58),
-          const Radius.circular(0.2),
+  /// 렌즈 하나. [side] −1 = 화면 왼쪽 렌즈 — 바깥쪽 모양(캣아이 끝 등)이 귀 쪽으로 가게 좌우를 뒤집는다.
+  Path _lens(LensShape shape, Offset o, double side) {
+    Path mirrored(Path p) => p.transform(
+      Float64List.fromList([side, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, o.dx, o.dy, 0, 1]),
+    );
+    return switch (shape) {
+      LensShape.round => Path()..addOval(Rect.fromCircle(center: o, radius: 0.36)),
+      LensShape.heart => _heartPath(0.95).shift(o + const Offset(0, 0.02)),
+      LensShape.star => _starPath(o, 0.42, 0.22),
+      LensShape.wide => Path()..addOval(Rect.fromCenter(center: o, width: 0.86, height: 0.5)),
+      LensShape.soft =>
+        Path()..addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: o, width: 0.78, height: 0.58),
+            const Radius.circular(0.2),
+          ),
         ),
+      // 바깥 위 끝이 올라간 고양이 눈.
+      LensShape.catEye => mirrored(
+        Path()
+          ..moveTo(-0.34, -0.06)
+          ..quadraticBezierTo(0.02, -0.22, 0.46, -0.3)
+          ..quadraticBezierTo(0.38, 0.06, 0.2, 0.2)
+          ..quadraticBezierTo(-0.1, 0.3, -0.3, 0.16)
+          ..quadraticBezierTo(-0.42, 0.06, -0.34, -0.06)
+          ..close(),
       ),
-  };
+      // 위가 넓게 바깥으로 펼쳐진 나비 날개.
+      LensShape.butterfly => mirrored(
+        Path()
+          ..moveTo(-0.3, -0.1)
+          ..quadraticBezierTo(-0.02, -0.5, 0.56, -0.36)
+          ..quadraticBezierTo(0.62, 0, 0.34, 0.12)
+          ..quadraticBezierTo(0.42, 0.28, 0.16, 0.32)
+          ..quadraticBezierTo(-0.12, 0.34, -0.26, 0.18)
+          ..quadraticBezierTo(-0.4, 0.04, -0.3, -0.1)
+          ..close(),
+      ),
+      // 위는 곧고 아래가 코 쪽으로 처진 물방울 (조종사 안경).
+      LensShape.aviator => mirrored(
+        Path()
+          ..moveTo(-0.38, -0.14)
+          ..quadraticBezierTo(0, -0.24, 0.4, -0.2)
+          ..quadraticBezierTo(0.5, 0.08, 0.32, 0.28)
+          ..quadraticBezierTo(0.08, 0.44, -0.18, 0.34)
+          ..quadraticBezierTo(-0.42, 0.22, -0.38, -0.14)
+          ..close(),
+      ),
+      // 90년대 가는 타원.
+      LensShape.slim => Path()..addOval(Rect.fromCenter(center: o, width: 0.84, height: 0.26)),
+      LensShape.square =>
+        Path()..addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: o, width: 0.84, height: 0.68),
+            const Radius.circular(0.08),
+          ),
+        ),
+      // 꽃잎 여섯 장.
+      LensShape.flower => () {
+        final p = Path();
+        for (var i = 0; i <= 72; i++) {
+          final a = i / 72 * 2 * math.pi;
+          // 둥근 꽃잎(코사인의 0.5제곱 — 끝은 둥글고 사이는 오목하게).
+          final r = 0.22 + 0.15 * math.pow(0.5 + 0.5 * math.cos(6 * a), 0.5);
+          final q = o + Offset(math.cos(a) * r, math.sin(a) * r);
+          i == 0 ? p.moveTo(q.dx, q.dy) : p.lineTo(q.dx, q.dy);
+        }
+        return p..close();
+      }(),
+      LensShape.shield => _shieldPath(),
+    };
+  }
+
+  /// 두 눈을 한 장으로 덮는 고글 (가운데가 코 위로 살짝 파임).
+  Path _shieldPath() => Path()
+    ..moveTo(-0.95, -0.2)
+    ..quadraticBezierTo(0, -0.34, 0.95, -0.2)
+    ..quadraticBezierTo(1.02, 0.18, 0.62, 0.32)
+    ..quadraticBezierTo(0.22, 0.38, 0.08, 0.2)
+    ..quadraticBezierTo(0, 0.13, -0.08, 0.2)
+    ..quadraticBezierTo(-0.22, 0.38, -0.62, 0.32)
+    ..quadraticBezierTo(-1.02, 0.18, -0.95, -0.2)
+    ..close();
+
+  /// 테를 따라 박은 큐빅 (같은 간격, 빛나는 점).
+  void _rim(Path lens, Color stone) {
+    for (final m in lens.computeMetrics()) {
+      final n = math.max(8, (m.length / 0.13).round());
+      for (var i = 0; i < n; i++) {
+        final pos = m.getTangentForOffset(m.length * i / n)?.position;
+        if (pos == null) continue;
+        c.drawCircle(
+          pos,
+          0.034,
+          Paint()
+            ..shader = Gradient.radial(pos - const Offset(0.01, 0.01), 0.04, [
+              const Color(0xFFFFFFFF),
+              stone,
+            ]),
+        );
+        if (i % 3 == 0) _spark(pos, 0.05, const Color(0xFFFFFFFF), _twinkle(i + 31));
+      }
+    }
+  }
+
+  /// [from] 에서 [to] 까지 늘어진 진주 줄 ([ctrl] 쪽으로 처짐).
+  void _pearls(Offset from, Offset ctrl, Offset to, Color pearl) {
+    const n = 16;
+    for (var i = 1; i <= n; i++) {
+      final k = i / n;
+      final q = from * ((1 - k) * (1 - k)) + ctrl * (2 * (1 - k) * k) + to * (k * k);
+      c.drawCircle(
+        q,
+        0.038,
+        Paint()
+          ..shader = Gradient.radial(
+            q - const Offset(0.012, 0.014),
+            0.045,
+            [const Color(0xFFFFFFFF), pearl, Color.lerp(pearl, const Color(0xFF000000), 0.18)!],
+            const [0, 0.6, 1],
+          ),
+      );
+    }
+  }
 
   Path _starPath(Offset o, double r, double inner) {
     final p = Path();
@@ -658,13 +970,32 @@ class _Painter {
 
   // ── 반짝이 ───────────────────────────────────────────
   void _glitter(Glitter g) {
-    final n = (g.amount * 70).round();
+    if (g.region == GlitterRegion.falling) return _falling(g);
+    final lips = g.region == GlitterRegion.lips ? _lipsPath() : null;
+    if (g.region == GlitterRegion.lips && lips == null) return;
+    if (lips != null) {
+      c
+        ..save()
+        ..clipPath(lips);
+    }
+    final n = (g.amount * (lips != null ? 45 : 70)).round();
     for (var i = 0; i < n; i++) {
       final p = _glitterSpot(g.region);
       // 크기는 로그 분포: 작은 가루가 대부분, 큰 별은 몇 개 (똑같은 별이 줄지으면 싸 보인다 — 조사 C).
-      final size = 0.012 * math.exp(math.pow(rnd.nextDouble(), 2.2) * math.log(5)) * s;
-      _sparkAt(p, size, g.colors[i % g.colors.length], _twinkle(i), star: size > 0.04 * s);
+      // 오로라 가루는 색이 보이게 한 단계 크게.
+      final size =
+          (g.holo ? 0.02 : 0.012) * math.exp(math.pow(rnd.nextDouble(), 2.2) * math.log(5)) * s;
+      _bitAt(
+        p,
+        size,
+        _colorOf(g, i, p),
+        _twinkle(i),
+        g.bit,
+        star: size > 0.04 * s,
+        add: !g.holo || i.isEven,
+      );
     }
+    if (lips != null) c.restore();
     if (g.flares) {
       for (var i = 0; i < 4; i++) {
         final p = _glitterSpot(g.region);
@@ -676,6 +1007,84 @@ class _Painter {
           star: true,
         );
       }
+    }
+  }
+
+  /// 얼굴 둘레로 천천히 떨어지는 가루·하트·별. 알갱이마다 시작 시각이 달라 한꺼번에 깜빡이지 않고,
+  /// 떨어지는 동안 나타났다 사라져서 한 바퀴([t] 0→1)가 끊김 없이 되풀이된다.
+  void _falling(Glitter g) {
+    final big = g.bit != GlitterBit.spark;
+    final n = (g.amount * (big ? 40 : 95)).round();
+    for (var i = 0; i < n; i++) {
+      final x = (rnd.nextDouble() * 2 - 1) * 1.55;
+      final y0 = rnd.nextDouble() * 2.9 - 1.7;
+      final phase = rnd.nextDouble();
+      final local = (t + phase) % 1;
+      final fade = math.sin(math.pi * local);
+      final sway = math.sin(2 * math.pi * (local + phase)) * 0.06;
+      final p = f.mid + f.u * ((x + sway) * s) + f.v * ((y0 + local * 0.8) * s);
+      final size = (big ? 0.09 + rnd.nextDouble() * 0.09 : 0.022 + rnd.nextDouble() * 0.05) * s;
+      _bitAt(p, size, _colorOf(g, i, p), fade * (0.55 + 0.45 * _twinkle(i)), g.bit);
+    }
+  }
+
+  /// 알갱이 색: 정해 둔 색을 돌려 쓰거나, [Glitter.holo] 면 자리·시각에 따라 도는 무지갯빛.
+  Color _colorOf(Glitter g, int i, Offset p) {
+    if (!g.holo) return g.colors[i % g.colors.length];
+    final h = (math.sin(i * 3.17) * 0.5 + 0.5 + t + (p.dx + p.dy) / (8 * s)) % 1;
+    return _hsv(h * 360, 0.75, 1);
+  }
+
+  static Color _hsv(double h, double sat, double val) {
+    final c0 = val * sat;
+    final x = c0 * (1 - ((h / 60) % 2 - 1).abs());
+    final m = val - c0;
+    final (r, g, b) = switch (h ~/ 60) {
+      0 => (c0, x, 0.0),
+      1 => (x, c0, 0.0),
+      2 => (0.0, c0, x),
+      3 => (0.0, x, c0),
+      4 => (x, 0.0, c0),
+      _ => (c0, 0.0, x),
+    };
+    return Color.from(alpha: 1, red: r + m, green: g + m, blue: b + m);
+  }
+
+  /// 그림 좌표에 알갱이 하나: 빛은 [_sparkAt], 하트·별은 작은 스티커(밝기 [k]).
+  /// [add] false 면 빛을 더하지 않고 그 색 그대로 얹는다 (밝은 피부 위에서도 무지갯빛이 보이게 — 오로라 가루).
+  void _bitAt(
+    Offset p,
+    double r,
+    Color color,
+    double k,
+    GlitterBit bit, {
+    bool star = false,
+    bool add = true,
+  }) {
+    switch (bit) {
+      case GlitterBit.spark:
+        _sparkAt(p, r, color, k, star: star, add: add);
+      case GlitterBit.heart:
+        c
+          ..save()
+          ..translate(p.dx, p.dy)
+          ..rotate(f.roll);
+        final path = _heartPath(r * 2);
+        c
+          ..drawPath(path, fill(color.withValues(alpha: color.a * k)))
+          ..drawCircle(
+            Offset(-r * 0.4, -r * 0.3),
+            r * 0.16,
+            fill(const Color(0xFFFFFFFF).withValues(alpha: 0.7 * k)),
+          )
+          ..restore();
+      case GlitterBit.star:
+        c
+          ..save()
+          ..translate(p.dx, p.dy)
+          ..rotate(f.roll);
+        _star(Offset.zero, r, color, alpha: k);
+        c.restore();
     }
   }
 
@@ -713,6 +1122,21 @@ class _Painter {
         f.headTop + f.u * (n() * 1.2 * s) - f.v * ((rnd.nextDouble() * 0.9 - 0.2) * s),
       GlitterRegion.forehead => ell(f.forehead, 0.8, 0.25),
       GlitterRegion.face => ell((f.mid + f.mouth) / 2, f.faceWidth / s * 0.45, 1),
+      GlitterRegion.eyelids => ell(f.eyelid(left), 0.3, 0.09),
+      // 입술 테두리 상자 안 아무 데나 (그리기 전에 입술로 잘라 낸다).
+      GlitterRegion.lips => () {
+        final b =
+            (_lipsPath() ?? (Path()..addOval(Rect.fromCircle(center: f.mouth, radius: s * 0.3))))
+                .getBounds();
+        return Offset(b.left + rnd.nextDouble() * b.width, b.top + rnd.nextDouble() * b.height);
+      }(),
+      // 콧등을 가로질러 광대 위로 휘는 띠 (주근깨 자리와 같은 모양).
+      GlitterRegion.noseBridge => () {
+        final x = n() * 1.05;
+        final y = n() * 0.08 + x * x * 0.18;
+        return Offset.lerp(f.mid, f.noseTip, 0.42)! + f.u * (x * s) + f.v * (y * s);
+      }(),
+      GlitterRegion.falling => ell(f.mid, 1.5, 1.6),
     };
   }
 
@@ -728,14 +1152,15 @@ class _Painter {
 
   /// 지금 좌표계(s 단위) 안의 반짝이: 네 갈래 + 가운데 점, [star] 면 가는 대각 두 갈래와 작은 빛 번짐.
   /// 빛은 더해 섞는다 (BlendMode.plus — 밝은 곳에서 하얗게 빛나게).
-  void _spark(Offset p, double r, Color color, double k, {bool star = false}) {
-    final paint = fill(color.withValues(alpha: color.a * k))..blendMode = BlendMode.plus;
+  void _spark(Offset p, double r, Color color, double k, {bool star = false, bool add = true}) {
+    final mode = add ? BlendMode.plus : BlendMode.srcOver;
+    final paint = fill(color.withValues(alpha: color.a * k))..blendMode = mode;
     if (star) {
       c.drawCircle(
         p,
         r * 0.9,
         Paint()
-          ..blendMode = BlendMode.plus
+          ..blendMode = mode
           ..shader = Gradient.radial(p, r * 0.9, [
             color.withValues(alpha: 0.45 * k),
             color.withValues(alpha: 0),
@@ -746,8 +1171,7 @@ class _Painter {
       ..drawOval(Rect.fromCenter(center: p, width: r * 0.26, height: r * 2), paint)
       ..drawOval(Rect.fromCenter(center: p, width: r * 2, height: r * 0.26), paint);
     if (star) {
-      final thin = stroke(color.withValues(alpha: color.a * k * 0.7), r * 0.06)
-        ..blendMode = BlendMode.plus;
+      final thin = stroke(color.withValues(alpha: color.a * k * 0.7), r * 0.06)..blendMode = mode;
       final d = r * 0.55;
       c
         ..drawLine(p - Offset(d, d), p + Offset(d, d), thin)
@@ -761,12 +1185,12 @@ class _Painter {
   }
 
   /// 그림 좌표의 반짝이 (얼굴 기울기만 따른다).
-  void _sparkAt(Offset p, double r, Color color, double k, {bool star = false}) {
+  void _sparkAt(Offset p, double r, Color color, double k, {bool star = false, bool add = true}) {
     c
       ..save()
       ..translate(p.dx, p.dy)
       ..rotate(f.roll);
-    _spark(Offset.zero, r, color, k, star: star);
+    _spark(Offset.zero, r, color, k, star: star, add: add);
     c.restore();
   }
 }

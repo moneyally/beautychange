@@ -28,7 +28,8 @@ class _HandFace implements FaceLocator {
       cy + ax.$2 * a * math.sin(t) + dn.$2 * b * math.cos(t),
     );
     List<ui.Offset> eye(double x, double y) => [
-      for (var i = 0; i < 16; i++) p(x + 24 * math.cos(i * math.pi / 8), y + 10 * math.sin(i * math.pi / 8)),
+      for (var i = 0; i < 16; i++)
+        p(x + 24 * math.cos(i * math.pi / 8), y + 10 * math.sin(i * math.pi / 8)),
     ];
     return [
       FaceGeometry(
@@ -50,16 +51,44 @@ void main() {
     final exporter = DartExporter(faces: FaceStore(_HandFace()));
     for (final (name, ops) in [
       ('before', <(String, Map<String, Object?>)>[]),
-      ('slim', [('face.shape.slim', <String, Object?>{'amount': 100})]),
-      ('vline', [('face.jaw.vline', <String, Object?>{'amount': 100})]),
-      ('eyes', [('face.eyes.size', <String, Object?>{'amount': 100})]),
-      ('chin', [('face.chin.length', <String, Object?>{'amount': 50})]),
-      ('small', [('face.shape.small', <String, Object?>{'amount': 100})]),
-      ('mix', [
-        ('face.shape.slim', <String, Object?>{'amount': 40}),
-        ('face.jaw.vline', <String, Object?>{'amount': 30}),
-        ('face.eyes.size', <String, Object?>{'amount': 30}),
-      ]),
+      (
+        'slim',
+        [
+          ('face.shape.slim', <String, Object?>{'amount': 100}),
+        ],
+      ),
+      (
+        'vline',
+        [
+          ('face.jaw.vline', <String, Object?>{'amount': 100}),
+        ],
+      ),
+      (
+        'eyes',
+        [
+          ('face.eyes.size', <String, Object?>{'amount': 100}),
+        ],
+      ),
+      (
+        'chin',
+        [
+          ('face.chin.length', <String, Object?>{'amount': 50}),
+        ],
+      ),
+      (
+        'small',
+        [
+          ('face.shape.small', <String, Object?>{'amount': 100}),
+        ],
+      ),
+      (
+        'mix',
+        [
+          ('face.shape.slim', <String, Object?>{'amount': 40}),
+          ('face.jaw.vline', <String, Object?>{'amount': 30}),
+          ('face.eyes.size', <String, Object?>{'amount': 30}),
+        ],
+      ),
     ]) {
       var stack = EditStack.empty;
       for (final (i, (t, p)) in ops.indexed) {

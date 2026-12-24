@@ -14,12 +14,14 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _effects = [
-  'cat',
-  'bunny',
-  'glasses_round_glitter',
-  'glitter_freckles',
-  'gem_dots',
-  'crown_glitter',
+  'panda',
+  'glasses_cat_eye',
+  'glasses_pearl_chain',
+  'glasses_shield',
+  'glitter_lips',
+  'glitter_eyelids',
+  'glitter_gold_dust',
+  'heart_rain',
 ];
 
 FaceGeometry _geom(Map<String, dynamic> g) {

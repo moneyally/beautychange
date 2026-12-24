@@ -2365,6 +2365,82 @@
   "@faceEffectHairPins": {
     "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
   },
+  "faceEffectGroupGlitter": "글리터",
+  "@faceEffectGroupGlitter": {
+    "description": "얼굴 효과 묶음 이름"
+  },
+  "faceEffectGlassesCatEye": "캣아이 안경",
+  "@faceEffectGlassesCatEye": {
+    "description": "얼굴 효과 이름 (바깥 끝이 올라간 안경)"
+  },
+  "faceEffectGlassesButterfly": "나비 안경",
+  "@faceEffectGlassesButterfly": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectGlassesAviator": "에비에이터",
+  "@faceEffectGlassesAviator": {
+    "description": "얼굴 효과 이름 (물방울 모양 선글라스)"
+  },
+  "faceEffectGlassesSlim": "슬림 선글라스",
+  "@faceEffectGlassesSlim": {
+    "description": "얼굴 효과 이름 (가는 타원 선글라스)"
+  },
+  "faceEffectGlassesFlower": "꽃 안경",
+  "@faceEffectGlassesFlower": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectGlassesSquarePink": "핑크 사각 안경",
+  "@faceEffectGlassesSquarePink": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectGlassesShield": "미래 고글",
+  "@faceEffectGlassesShield": {
+    "description": "얼굴 효과 이름 (두 눈을 한 장으로 덮는 고글)"
+  },
+  "faceEffectGlassesCrystal": "큐빅 안경",
+  "@faceEffectGlassesCrystal": {
+    "description": "얼굴 효과 이름 (테에 큐빅을 박은 안경)"
+  },
+  "faceEffectGlassesPearlChain": "진주 줄 안경",
+  "@faceEffectGlassesPearlChain": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectGlitterHolo": "오로라 글리터",
+  "@faceEffectGlitterHolo": {
+    "description": "얼굴 효과 이름 (무지갯빛으로 도는 가루)"
+  },
+  "faceEffectGlitterGoldDust": "골드 가루",
+  "@faceEffectGlitterGoldDust": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectGlitterEyelids": "눈두덩 글리터",
+  "@faceEffectGlitterEyelids": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectGlitterLips": "입술 글리터",
+  "@faceEffectGlitterLips": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectGlitterRose": "로즈 글리터",
+  "@faceEffectGlitterRose": {
+    "description": "얼굴 효과 이름 (분홍빛 볼 가루)"
+  },
+  "faceEffectGlitterRain": "반짝이 비",
+  "@faceEffectGlitterRain": {
+    "description": "얼굴 효과 이름 (얼굴 둘레로 떨어지는 가루)"
+  },
+  "faceEffectGlitterSilverSnow": "은빛 눈송이",
+  "@faceEffectGlitterSilverSnow": {
+    "description": "얼굴 효과 이름 (떨어지는 은빛 별)"
+  },
+  "faceEffectHeartRain": "하트 비",
+  "@faceEffectHeartRain": {
+    "description": "얼굴 효과 이름 (떨어지는 하트)"
+  },
+  "faceEffectStarStickers": "별 스티커",
+  "@faceEffectStarStickers": {
+    "description": "얼굴 효과 이름 (눈 밑 작은 별)"
+  },
   "faceEffectTray": "얼굴 효과",
   "@faceEffectTray": {
     "description": "카메라 얼굴 효과 트레이 제목"

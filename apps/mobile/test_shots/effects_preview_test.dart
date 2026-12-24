@@ -28,7 +28,8 @@ class _HandFace implements FaceLocator {
       cy + ax.$2 * a * math.sin(t) + dn.$2 * b * math.cos(t),
     );
     List<ui.Offset> eye(double x, double y) => [
-      for (var i = 0; i < 16; i++) p(x + 24 * math.cos(i * math.pi / 8), y + 10 * math.sin(i * math.pi / 8)),
+      for (var i = 0; i < 16; i++)
+        p(x + 24 * math.cos(i * math.pi / 8), y + 10 * math.sin(i * math.pi / 8)),
     ];
     return [
       FaceGeometry(

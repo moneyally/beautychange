@@ -344,7 +344,8 @@ class _Space {
 }
 
 /// 화장을 [size] 칸에 그린다 (톤·필터 다음, 효과 앞). [faces] 는 원본 바로 세운 그림 기준 0~1.
-/// [toOut] 은 원본 0~1 자리 → 결과 칸 픽셀 (LiveRecipe.baseToOut). [reshape] 는 사진에 건 얼굴형.
+/// [toOut] 은 원본 0~1 자리 → 결과 칸 픽셀 (LiveRecipe.baseToOut). [reshape] 는 사진에 건 얼굴형,
+/// [after] 는 그 뒤에 더 휜 것 (손으로 다듬기).
 void paintMakeup(
   Canvas canvas,
   Size size,
@@ -354,6 +355,7 @@ void paintMakeup(
   required int baseH,
   required Offset Function(double x, double y) toOut,
   Reshape reshape = noReshape,
+  List<LocalWarp> after = const [],
 }) {
   if (m.isEmpty) return;
   canvas
@@ -361,9 +363,11 @@ void paintMakeup(
     ..clipRect(Offset.zero & size);
   for (final face in faces) {
     if (!face.usable) continue;
-    final warps = reshape == noReshape
-        ? const <LocalWarp>[]
-        : orderedWarps(faceWarps(face, reshape, Size(baseW.toDouble(), baseH.toDouble())));
+    final warps = [
+      if (reshape != noReshape)
+        ...orderedWarps(faceWarps(face, reshape, Size(baseW.toDouble(), baseH.toDouble()))),
+      ...after,
+    ];
     final s = _Space(face, baseW, baseH, toOut, warps);
     final le = s.all(face.leftEye);
     final re = s.all(face.rightEye);

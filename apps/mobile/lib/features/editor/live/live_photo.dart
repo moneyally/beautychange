@@ -12,6 +12,8 @@ import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
+import 'package:beautychange/features/editor/live/push_field.dart';
+import 'package:beautychange/features/editor/live/push_layer.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -186,12 +188,15 @@ Offset tapToBase(
   int baseW,
   int baseH,
   Size size,
-  Offset p,
-) {
+  Offset p, {
+  PushField? push,
+}) {
   final b = r.outToBase(baseW, baseH, size, p);
-  if (!hasWarp(faces, r.reshape, own: r.reshapeOwn)) return b;
+  if (push == null && !hasWarp(faces, r.reshape, own: r.reshapeOwn)) return b;
   final s = Size(baseW.toDouble(), baseH.toDouble());
   var x = Offset(b.dx * baseW, b.dy * baseH);
+  // 손으로 민 것이 맨 나중이라 거꾸로는 맨 먼저.
+  if (push != null) x = push.source(x, w: s.width, h: s.height);
   for (final f in warpFaces(faces).reversed) {
     x = warpSource(x, orderedWarps(faceWarps(f, r.reshapeOwn.of(f, r.reshape), s)));
   }
@@ -205,9 +210,11 @@ void paintRecipeMakeup(
   int baseW,
   int baseH,
   LiveRecipe r,
-  List<FaceGeometry> faces,
-) {
+  List<FaceGeometry> faces, {
+  PushField? push,
+}) {
   if (!r.hasMakeup) return;
+  final after = _pushWarps(push, baseW, baseH);
   for (final f in faces) {
     paintMakeup(
       canvas,
@@ -218,15 +225,31 @@ void paintRecipeMakeup(
       baseH: baseH,
       toOut: (x, y) => r.baseToOut(baseW, baseH, size, x, y),
       reshape: r.reshapeOwn.of(f, r.reshape),
+      after: after,
     );
   }
 }
 
+List<LocalWarp> _pushWarps(PushField? push, int w, int h) => [
+  if (push != null) FieldWarp(push, Size(w.toDouble(), h.toDouble())),
+];
+
 /// 얼굴 [f] 의 테두리를 결과 칸 [size] 의 길로 (돌리기·자르기·얼굴형까지 반영). [grow] 만큼 키운다.
-Path facePath(LiveRecipe r, FaceGeometry f, int baseW, int baseH, Size size, {double grow = 1}) {
-  final warps = orderedWarps(
-    faceWarps(f, r.reshapeOwn.of(f, r.reshape), Size(baseW.toDouble(), baseH.toDouble())),
-  );
+Path facePath(
+  LiveRecipe r,
+  FaceGeometry f,
+  int baseW,
+  int baseH,
+  Size size, {
+  double grow = 1,
+  PushField? push,
+}) {
+  final warps = [
+    ...orderedWarps(
+      faceWarps(f, r.reshapeOwn.of(f, r.reshape), Size(baseW.toDouble(), baseH.toDouble())),
+    ),
+    ..._pushWarps(push, baseW, baseH),
+  ];
   final pts = [
     for (final p in f.oval)
       if (warpForward(Offset(p.dx * baseW, p.dy * baseH), warps) case final w)
@@ -252,6 +275,7 @@ void paintRecipeTone(
   required int baseH,
   ui.Image? curve,
   List<FaceGeometry> faces = const [],
+  PushField? push,
 }) {
   void tone(Skin skin) => paintTone(
     canvas,
@@ -271,7 +295,7 @@ void paintRecipeTone(
   for (final f in faces) {
     final mine = r.skinOwn.of(f, r.skin);
     if (!f.usable || mine == r.skin) continue;
-    final path = facePath(r, f, baseW, baseH, size, grow: 1.08);
+    final path = facePath(r, f, baseW, baseH, size, grow: 1.08, push: push);
     final soft = path.getBounds().width * 0.06;
     final area = path.getBounds().inflate(soft * 3).intersect(Offset.zero & size);
     if (area.isEmpty) continue;
@@ -458,6 +482,7 @@ class LivePhoto extends StatefulWidget {
     this.faces = const [],
     this.onTapBase,
     this.ring,
+    this.brush,
   });
 
   final String sourcePath;
@@ -478,6 +503,9 @@ class LivePhoto extends StatefulWidget {
 
   /// 테두리로 잠깐 보여 줄 얼굴 (여러 명 중 방금 고른 사람, ADR 0037). null 이면 없음.
   final FaceGeometry? ring;
+
+  /// 손으로 다듬는 붓 (push_layer.dart). null 이면 손가락을 받지 않는다.
+  final PushBrush? brush;
 
   /// 미리보기 긴 변 상한. 폰 화면 사진 칸(긴 변 ~1300 물리 픽셀)보다 조금 크게 — 필터를 바꿀 때 굽는 시간이 픽셀 수에 비례한다.
   static const previewLongEdge = 1400;
@@ -509,6 +537,13 @@ class _LivePhotoState extends State<LivePhoto> {
   // 얼굴형으로 휜 그림 (원본·필터 각각, 같은 입력이면 다시 안 만든다).
   _Warped? _warpBase;
   _Warped? _warpFiltered;
+
+  // 손으로 다듬은 그물과, 그 그물로 옮긴 그림 (원본·필터 각각).
+  final _field = PushFieldCache();
+  final _pushed = <int, _Pushed>{};
+
+  /// 지금 긋고 있는 획 (손을 떼면 편집 기록으로).
+  PushStroke? _stroke;
 
   // 톤 단계 입력 (레시피가 같으면 다시 안 만든다).
   LiveRecipe? _toneFor;
@@ -601,6 +636,9 @@ class _LivePhotoState extends State<LivePhoto> {
     for (final h in _heals.values) {
       h.dispose();
     }
+    for (final p in _pushed.values) {
+      p.dispose();
+    }
     super.dispose();
   }
 
@@ -682,6 +720,29 @@ class _LivePhotoState extends State<LivePhoto> {
     return made.image;
   }
 
+  /// 손으로 다듬은 그림. 민 게 없으면 [image] 그대로. 획이 늘 때만 다시 만든다.
+  ui.Image _push(ui.Image image, PushField? field, int slot) {
+    final old = _pushed[slot];
+    if (field == null) {
+      if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      _pushed.remove(slot);
+      return image;
+    }
+    if (old != null &&
+        identical(old.source, image) &&
+        identical(old.field, field) &&
+        old.version == field.version) {
+      return old.image;
+    }
+    if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    return (_pushed[slot] = _Pushed(
+      image,
+      field,
+      field.version,
+      pushImageSync(image, field),
+    )).image;
+  }
+
   /// 톤이 있으면 셰이더 입력 그림을 바로(sync) 만든다. 톤 값만 바뀌면 만든 그림을 다시 쓰고 셰이더만 다시 돈다.
   /// [source] 는 이미 얼굴형까지 휜 그림 (막대를 끄는 동안엔 작은 그림).
   (ui.Image, ui.Image)? _tone(ui.Image source, ui.Image? filtered, LiveRecipe r) {
@@ -707,6 +768,8 @@ class _LivePhotoState extends State<LivePhoto> {
   @override
   void didUpdateWidget(LivePhoto old) {
     super.didUpdateWidget(old);
+    // 긋는 중에 다른 손가락으로 도구를 바꿨다 → 끝내지 못한 획은 버린다 (기록에 없는 획이 화면에만 남지 않게).
+    if (widget.brush == null) _stroke = null;
     if (old.sourcePath != widget.sourcePath) {
       unawaited(_load());
     } else {
@@ -783,14 +846,16 @@ class _LivePhotoState extends State<LivePhoto> {
     // 잡티 → 얼굴형 → 톤 순서 (저장기와 같은 순서). 막대를 끄는 동안은 작은 그림으로 — 손 떼면 선명한 그림.
     final job = r.heal.jobFor(widget.faces);
     final small = _quickTone ? _small : null;
-    final source = _warped(
+    final field = _field.of([...r.push, ?_stroke], base.width, base.height);
+    final warped = _warped(
       small != null ? _healed(small, job, 1) : _healed(base, job, 0),
       r.reshape,
       r.reshapeOwn,
       () => _warpBase,
       (w) => _warpBase = w,
     );
-    final filtered = rawFiltered == null
+    final source = _push(warped, field, 0);
+    final warpedFilter = rawFiltered == null
         ? null
         : _warped(
             _healed(rawFiltered, job, 2),
@@ -799,6 +864,7 @@ class _LivePhotoState extends State<LivePhoto> {
             () => _warpFiltered,
             (w) => _warpFiltered = w,
           );
+    final filtered = warpedFilter == null ? null : _push(warpedFilter, field, 1);
     final tone = _tone(source, filtered, r);
     final program = _program;
     final effects = hasEffects(r.effects);
@@ -824,6 +890,7 @@ class _LivePhotoState extends State<LivePhoto> {
                       faces: widget.faces,
                       baseW: base.width,
                       baseH: base.height,
+                      push: field,
                     )
                   : _RecipePainter(source, filtered, r),
               foregroundPainter: effects || makeup
@@ -834,6 +901,7 @@ class _LivePhotoState extends State<LivePhoto> {
                       _grain,
                       faces: makeup ? widget.faces : const [],
                       effects: effects,
+                      push: field,
                     )
                   : null,
             ),
@@ -852,6 +920,20 @@ class _LivePhotoState extends State<LivePhoto> {
                 baseW: base.width,
                 baseH: base.height,
               ),
+            if (widget.brush case final brush?)
+              PushLayer(
+                key: const ValueKey('editor.live.push'),
+                brush: brush,
+                recipe: r,
+                baseW: base.width,
+                baseH: base.height,
+                onChanged: (s) => setState(() => _stroke = s),
+                onDone: (s) {
+                  // 편집 기록에 들어간 계획이 같은 프레임에 내려온다 — 그림이 번쩍이지 않는다.
+                  setState(() => _stroke = null);
+                  brush.onStroke(s);
+                },
+              ),
             if (widget.overlay case final overlay?) Builder(builder: overlay),
             if (widget.onTapBase case final onTap?)
               LayoutBuilder(
@@ -866,6 +948,7 @@ class _LivePhotoState extends State<LivePhoto> {
                       base.height,
                       box.biggest,
                       d.localPosition,
+                      push: field,
                     ),
                   ),
                 ),
@@ -883,6 +966,20 @@ class _Healed {
 
   final ui.Image source;
   final RestoreJob job;
+  final ui.Image image;
+
+  void dispose() {
+    if (!identical(image, source)) image.dispose();
+  }
+}
+
+/// 손으로 다듬은 그림 하나와 무엇으로 만들었는지.
+class _Pushed {
+  new(this.source, this.field, this.version, this.image);
+
+  final ui.Image source;
+  final PushField field;
+  final int version;
   final ui.Image image;
 
   void dispose() {
@@ -967,6 +1064,7 @@ class _EffectsPainter extends CustomPainter {
     this.grain, {
     this.faces = const [],
     this.effects = true,
+    this.push,
   });
 
   final ui.Image base;
@@ -975,10 +1073,11 @@ class _EffectsPainter extends CustomPainter {
   final ui.Image? grain;
   final List<FaceGeometry> faces;
   final bool effects;
+  final PushField? push;
 
   @override
   void paint(Canvas canvas, Size size) {
-    paintRecipeMakeup(canvas, size, base.width, base.height, recipe, faces);
+    paintRecipeMakeup(canvas, size, base.width, base.height, recipe, faces, push: push);
     if (effects) paintRecipeEffects(canvas, size, base, recipe, sparkles: sparkles, grain: grain);
   }
 
@@ -1005,6 +1104,7 @@ class _TonePainter extends CustomPainter {
     required this.faces,
     required this.baseW,
     required this.baseH,
+    this.push,
   });
 
   final ui.FragmentProgram program;
@@ -1015,6 +1115,7 @@ class _TonePainter extends CustomPainter {
   final List<FaceGeometry> faces;
   final int baseW;
   final int baseH;
+  final PushField? push;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1033,6 +1134,7 @@ class _TonePainter extends CustomPainter {
       faces: faces,
       baseW: baseW,
       baseH: baseH,
+      push: push,
     );
     canvas.restore();
   }

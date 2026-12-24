@@ -9,6 +9,7 @@ import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
@@ -77,12 +78,16 @@ void main() {
     ('face.eyes.size', {'amount': 100}),
   ]);
 
-  Future<img.Image> export(WidgetTester tester, String path, RenderPlan p, FaceLocator faces) async {
+  Future<img.Image> export(
+    WidgetTester tester,
+    String path,
+    RenderPlan p,
+    FaceLocator faces,
+  ) async {
     final out = '${dir.path}/out.png';
     await tester.runAsync(
-      () => DartExporter(faces: FaceStore(faces)).export(
-        ExportRequest(sourcePath: path, plan: p, outPath: out, format: ImageFormat.png),
-      ),
+      () => DartExporter(faces: FaceStore(faces))
+          .export(ExportRequest(sourcePath: path, plan: p, outPath: out, format: ImageFormat.png)),
     );
     return img.decodePng(File(out).readAsBytesSync())!;
   }
@@ -200,9 +205,10 @@ void main() {
     });
     // 비공개 그리기 객체가 받은 그림 폭만 본다.
     int width() =>
-        ((tester.widget<CustomPaint>(find.byKey(const ValueKey('editor.live'))).painter! as dynamic).base
-                as dynamic)
-            .width
+        ((tester.widget<CustomPaint>(find.byKey(const ValueKey('editor.live'))).painter! as dynamic)
+                        .base
+                    as dynamic)
+                .width
             as int;
 
     await show(slim(30));
@@ -220,13 +226,26 @@ void main() {
     final t = DateTime(2026, 12, 21);
     // 얼굴 찾기는 실제 사진 파일을 풀어서 넘긴다 → 진짜 파일.
     List<Project> projects() => [
-      Project(id: 'p1', sourcePath: coordPhoto(), stack: EditStack.empty, createdAt: t, updatedAt: t),
+      Project(
+        id: 'p1',
+        sourcePath: coordPhoto(),
+        stack: EditStack.empty,
+        createdAt: t,
+        updatedAt: t,
+      ),
     ];
     const args = EditorArgs(projectId: 'p1', category: ToolCategory.reshape);
 
     testWidgets('얼굴을 찾은 사진엔 얼굴형 묶음과 도구가 보인다', (tester) async {
-      final app = TestApp(fullEngine: false, faceLocator: FakeFaces([testFace()]), projects: projects());
-      await app.pump(tester, location: Routes.editorWith(project: 'p1', category: ToolCategory.reshape));
+      final app = TestApp(
+        fullEngine: false,
+        faceLocator: FakeFaces([testFace()]),
+        projects: projects(),
+      );
+      await app.pump(
+        tester,
+        location: Routes.editorWith(project: 'p1', category: ToolCategory.reshape),
+      );
       await settleFaces(tester, app);
       await tester.pumpAndSettle();
       final c = app.container.read(editorControllerProvider(args).notifier);
@@ -235,24 +254,36 @@ void main() {
       expect(c.toolsIn(ToolCategory.reshape).map((t) => t.id).toSet(), {
         ...reshapeTools,
         'face.eyes.aegyo',
+        pushTool,
       });
       expect(find.text(en.editorNoFaceToast), findsNothing);
     });
 
     testWidgets('부위 탭: 고른 부위 도구만 보이고, 앞 부위에서 바꾼 값은 남는다', (tester) async {
-      final app = TestApp(fullEngine: false, faceLocator: FakeFaces([testFace()]), projects: projects());
-      await app.pump(tester, location: Routes.editorWith(project: 'p1', category: ToolCategory.reshape));
+      final app = TestApp(
+        fullEngine: false,
+        faceLocator: FakeFaces([testFace()]),
+        projects: projects(),
+      );
+      await app.pump(
+        tester,
+        location: Routes.editorWith(project: 'p1', category: ToolCategory.reshape),
+      );
       await settleFaces(tester, app);
       await tester.pumpAndSettle();
       final c = app.container.read(editorControllerProvider(args).notifier);
       EditorState st() => app.container.read(editorControllerProvider(args));
       expect(c.partsIn(ToolCategory.reshape), ToolPart.values);
       expect(c.partsIn(ToolCategory.beauty), isEmpty, reason: '피부는 안 나눈다');
-      expect({
-        for (final p in c.partsIn(ToolCategory.reshape))
-          for (final t in c.toolsIn(ToolCategory.reshape))
-            if (t.part == p) t.id,
-      }, c.toolsIn(ToolCategory.reshape).map((t) => t.id).toSet(), reason: '탭 어디에도 없는 도구가 없다');
+      expect(
+        {
+          for (final p in c.partsIn(ToolCategory.reshape))
+            for (final t in c.toolsIn(ToolCategory.reshape))
+              if (t.part == p) t.id,
+        },
+        c.toolsIn(ToolCategory.reshape).map((t) => t.id).toSet(),
+        reason: '탭 어디에도 없는 도구가 없다',
+      );
 
       c
         ..openTool(ToolRegistry.builtIn['face.midface.length']!)
@@ -275,18 +306,28 @@ void main() {
       expect(st().stack.active, hasLength(1));
     });
 
-    testWidgets('얼굴을 못 찾으면 얼굴형 묶음을 숨기고 한 번 알린다', (tester) async {
-      final app = TestApp(fullEngine: false, faceLocator: FakeFaces(const []), projects: projects());
-      await app.pump(tester, location: Routes.editorWith(project: 'p1', category: ToolCategory.reshape));
+    testWidgets('얼굴을 못 찾으면 얼굴 도구는 숨기고 한 번 알린다 (손으로 밀기는 남는다)', (tester) async {
+      final app = TestApp(
+        fullEngine: false,
+        faceLocator: FakeFaces(const []),
+        projects: projects(),
+      );
+      await app.pump(
+        tester,
+        location: Routes.editorWith(project: 'p1', category: ToolCategory.reshape),
+      );
       await settleFaces(tester, app);
       await tester.pump();
       final c = app.container.read(editorControllerProvider(args).notifier);
-      expect(c.categories, isNot(contains(ToolCategory.reshape)));
+      expect(c.toolsIn(ToolCategory.reshape).map((t) => t.id), [pushTool]);
       expect(find.text(en.editorNoFaceToast), findsOneWidget);
     });
 
     test('홈은 얼굴형 칸을 보인다 (사진을 고른 뒤 얼굴을 찾는다)', () {
-      expect(HomePage.shownCategories(ToolRegistry.builtIn, full: false), contains(ToolCategory.reshape));
+      expect(
+        HomePage.shownCategories(ToolRegistry.builtIn, full: false),
+        contains(ToolCategory.reshape),
+      );
     });
   });
 }

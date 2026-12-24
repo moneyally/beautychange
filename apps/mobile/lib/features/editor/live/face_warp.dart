@@ -274,7 +274,7 @@ Reshape reshapeOf(RenderPlan plan, {int? face}) {
 /// 원 가장자리 얇은 띠에서 한꺼번에 변해 그림이 접힌다 (실제 사진으로 재 봄: 하나만 걸어도 접힘, ADR 0018).
 /// 세기·자리는 GPUPixel `face_reshape_filter.cc`·CainCamera `fragment_face_reshape.glsl` (둘 다 Apache-2.0) 수치를
 /// 참고했다 (코드는 옮기지 않음): 옮기는 양 얼굴 폭의 2~5%, 반경 0.25~0.35 폭.
-sealed class LocalWarp {
+abstract class LocalWarp {
   const new();
 
   /// 결과 픽셀 [x] 가 가져올 원본 위치.

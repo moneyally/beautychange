@@ -4,6 +4,7 @@
 // 'MEASURE:' 줄은 잰 값이다. 흉내 기계의 속도는 진짜 폰 속도가 아니라 참고용.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show FrameTiming;
 
 import 'package:beautychange/app/app.dart';
@@ -12,6 +13,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:beautychange/features/id_photo/id_photo_maker.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
@@ -184,6 +186,8 @@ void main() {
     for (final (tool, params) in [
       ('face.shape.slim', {'amount': 60}),
       ('face.eyes.size', {'amount': 40}),
+      ('face.midface.length', {'amount': -60}),
+      ('face.eyes.aegyo', {'amount': 60}),
       ('makeup.look', {'look': 'glam', 'amount': 80}),
     ]) {
       c.openTool(ToolRegistry.builtIn[tool]!);
@@ -192,6 +196,36 @@ void main() {
       await c.applyTool();
     }
     await shot(tester, '13_shape_makeup');
+    expect(tester.takeException(), isNull);
+
+    // 손으로 밀기: 진짜로 사진을 손가락으로 민다. 그물(drawVertices)이 이 기기 그래픽에서 그려지는지는 여기서만 확인된다.
+    c.openTool(ToolRegistry.builtIn[pushTool]!);
+    await until(
+      tester,
+      '미는 붓',
+      () => find.byKey(const ValueKey('editor.live.push')).evaluate().isNotEmpty,
+    );
+    final pushArea = tester.getRect(find.byKey(const ValueKey('editor.live.push')));
+    // 어깨 살을 흰 옷 쪽으로 — 색이 뚜렷이 바뀌고, 얼굴 확인(입술 색)과 겹치지 않는다.
+    final from = pushArea.topLeft + Offset(pushArea.width * 0.2, pushArea.height * 0.8);
+    final pushFrames = <int>[];
+    void onPush(List<FrameTiming> ts) =>
+        pushFrames.addAll([for (final t in ts) t.totalSpan.inMicroseconds]);
+    binding.addTimingsCallback(onPush);
+    await tester.timedDragFrom(
+      from,
+      Offset(pushArea.width * 0.2, 0),
+      const Duration(milliseconds: 900),
+    );
+    await wait(tester, 800);
+    binding.removeTimingsCallback(onPush);
+    pushFrames.sort();
+    if (pushFrames.isNotEmpty) {
+      _say('MEASURE: 밀기 ${pushFrames.length}장, 가운데 ${pushFrames[pushFrames.length ~/ 2] / 1000}ms');
+    }
+    expect(state().draft!.params['strokes'], hasLength(1), reason: '한 번 밀면 한 획');
+    await shot(tester, '13b_push');
+    await c.applyTool();
     expect(tester.takeException(), isNull);
 
     // 저장: 앱 저장 길 그대로 (사진 보관함 창은 띄우지 않게 앱 안에만).
@@ -216,6 +250,17 @@ void main() {
 
     _say('MEASURE: 입술 붉은 기 원본 ${red(before)} → 저장 ${red(out)}');
     expect(red(out), greaterThan(red(before)), reason: '화장이 저장 사진에 들어갔다');
+    // 민 자리가 저장 사진에서도 달라졌나 (그물이 비거나 원본 그대로면 0 에 가깝다).
+    var most = 0.0;
+    for (var i = 0; i < 60; i++) {
+      final x = (before.width * (0.2 + 0.004 * i)).round();
+      final y = (before.height * 0.8).round();
+      final p = before.getPixel(x, y);
+      final q = out.getPixel(x, y);
+      most = math.max(most, ((p.r - q.r).abs() + (p.g - q.g).abs() + (p.b - q.b).abs()) / 3);
+    }
+    _say('MEASURE: 민 자리 가장 큰 색 차이 ${most.toStringAsFixed(1)} (0~255)');
+    expect(most, greaterThan(25), reason: '민 것이 저장 사진에 들어갔다');
     _say('RESULT_FILE:${result.path}');
 
     // 두 명 사진: 얼굴마다 윤곽이 오는지, 한 사람만 골라지는지 (ADR 0037).

@@ -12,7 +12,7 @@ tools:
   free: [
     beauty.auto, skin.smooth, skin.blemish.auto, skin.blemish.manual, skin.darkcircle, skin.tone, skin.shine,
     skin.teeth, skin.detail, face.shape.slim, face.shape.small, face.chin.length, face.jaw.vline, face.width,
-    face.eyes.size, face.eyes.aegyo, face.midface.length, face.nose.size, face.mouth.size, makeup.look, makeup.lip, makeup.blush, makeup.eyeshadow, makeup.lens, makeup.brow,
+    body.liquify, face.eyes.size, face.eyes.aegyo, face.midface.length, face.nose.size, face.mouth.size, makeup.look, makeup.lip, makeup.blush, makeup.eyeshadow, makeup.lens, makeup.brow,
     adjust.auto, adjust.basic, filter.lut, effect.grain, effect.vignette, effect.sparkle, effect.flash,
     effect.bloom, edit.rotate, overlay.datestamp, edit.crop
   ]

@@ -52,6 +52,7 @@ parts:
   - {id: nose,  label: toolPartNose}
   - {id: mouth, label: toolPartMouth}
   - {id: brows, label: toolPartBrows}
+  - {id: hand,  label: toolPartHand}
 
 stages:
   - geometry     # ① 회전·원근
@@ -224,6 +225,8 @@ tools:
   - {id: face.brows.height,     category: reshape, part: brows, stage: warp, sub: 51, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolBrowHeight,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.brows.tilt,       category: reshape, part: brows, stage: warp, sub: 52, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolBrowTilt,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: face.brows.thickness,  category: reshape, part: brows, stage: warp, sub: 50, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolBrowThickness, params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  # 손으로 다듬기: 얼굴이 없는 사진에서도 된다 (옷·머리·소품). 만 14세 미만에게는 숨긴다 — 상한을 걸 수 없는 도구라서.
+  - {id: body.liquify, category: reshape, part: hand, stage: warp, sub: 70, engine: warp, tier: free, scope: region, accumulate: true, presetable: false, minor_hidden: true, label: toolLiquify, params: {strokes: {type: strokes}, mode: {type: enum, values: [push, bloat, pinch, restore], default: push}, size: {type: int, min: 10, max: 100, default: 40}, strength: {type: int, min: 0, max: 100, default: 50}}}
 
   # ───────────── 몸매 (WARP, 만 14세 미만 숨김) ─────────────
   - {id: body.auto,     category: body, stage: warp, sub: 60, engine: warp, tier: pro,  scope: body,   presetable: false, minor_hidden: true, label: toolBodyAuto,    params: {amount: {type: int, min: 0, max: 100, default: 30}}}
@@ -231,7 +234,6 @@ tools:
   - {id: body.waist,    category: body, stage: warp, sub: 62, engine: warp, tier: pro,  scope: body,   presetable: false, minor_hidden: true, label: toolBodyWaist,   params: {amount: {type: int, min: 0, max: 100, default: 20}}}
   - {id: body.head,     category: body, stage: warp, sub: 63, engine: warp, tier: pro,  scope: body,   presetable: false, minor_hidden: true, label: toolBodyHead,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: body.shoulder, category: body, stage: warp, sub: 64, engine: warp, tier: pro,  scope: body,   presetable: false, minor_hidden: true, label: toolBodyShoulder, params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: body.liquify,  category: body, stage: warp, sub: 70, engine: warp, tier: free, scope: region, accumulate: true, presetable: false, minor_hidden: true, label: toolLiquify, params: {strokes: {type: strokes}, mode: {type: enum, values: [push, bloat, pinch, restore], default: push}, size: {type: int, min: 10, max: 100, default: 40}, strength: {type: int, min: 0, max: 100, default: 50}}}
 
   # ───────────── 메이크업 ─────────────
   - {id: makeup.look,      category: makeup, stage: makeup, sub: 1,  engine: mask, tier: free, scope: face, presetable: true, camera: q2, label: toolMakeupLook, params: {look: {type: enum, values: [daily, coral, rosy, mlbb, glam], default: daily}, amount: {type: int, min: 0, max: 100, default: 60}}}

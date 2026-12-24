@@ -15,6 +15,7 @@ import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
+import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:edit_core/edit_core.dart';
@@ -223,7 +224,8 @@ class SaveFailed extends SaveOutcome {
 const editorMacros = {'adjust.auto'};
 
 /// 사진을 눌러 자리를 찍는 도구 (strokes 값). 누를 때마다 자리가 늘고, 완료하면 op 하나로 쌓인다(accumulate).
-const brushTools = {'skin.blemish.manual'};
+const Set<String> brushTools = {blemishBrush, pushTool};
+const blemishBrush = 'skin.blemish.manual';
 
 bool editorSupports(ToolDef tool) {
   if (tool.isCloud || tool.release == ReleaseScope.later) return false;
@@ -671,7 +673,7 @@ class EditorController extends Notifier<EditorState> {
   /// 붓: 원본 0~1 자리 [base] 를 지금 도구의 자리 목록에 더한다 (그림 밖·상한 넘으면 무시).
   void addSpot(Offset base) {
     final d = state.draft;
-    if (d == null || !brushTools.contains(d.tool.id)) return;
+    if (d == null || d.tool.id != blemishBrush) return;
     if (base.dx < 0 || base.dx > 1 || base.dy < 0 || base.dy > 1) return;
     final spots = [...?(d.params['spots'] as List?)];
     if (spots.length >= maxManualSpots) return;
@@ -684,6 +686,23 @@ class EditorController extends Notifier<EditorState> {
     final spots = d?.params['spots'];
     if (d == null || spots is! List || spots.isEmpty) return;
     setParam('spots', spots.sublist(0, spots.length - 1));
+  }
+
+  /// 손으로 다듬기: 한 획을 더한다.
+  void addStroke(PushStroke stroke) {
+    final d = state.draft;
+    if (d == null || d.tool.id != pushTool || !stroke.draws) return;
+    final strokes = [...?(d.params['strokes'] as List?)];
+    if (strokes.length >= maxPushStrokes) return;
+    setParam('strokes', [...strokes, stroke.toJson()]);
+  }
+
+  /// 손으로 다듬기: 마지막 한 획을 뺀다.
+  void undoStroke() {
+    final d = state.draft;
+    final strokes = d?.params['strokes'];
+    if (d == null || strokes is! List || strokes.isEmpty) return;
+    setParam('strokes', strokes.sublist(0, strokes.length - 1));
   }
 
   /// 지금 고치는 도구를 처음 값으로 (자르기: 자유 비율·전체 그림).
@@ -715,7 +734,12 @@ class EditorController extends Notifier<EditorState> {
   }
 
   /// 세기 막대가 0 이라 그릴 게 없는 값인가 (그대로 ✓ 하면 빈 기록을 남기지 않는다).
-  bool _blank(ToolDraft d) => d.params['amount'] == 0;
+  bool _blank(ToolDraft d) => d.params['amount'] == 0 || _emptyBrush(d);
+
+  /// 붓을 열어만 보고 아무 데도 안 댔다 (붓 크기만 바꿨어도) — 기록을 남기지 않는다.
+  bool _emptyBrush(ToolDraft d) =>
+      brushTools.contains(d.tool.id) &&
+      (d.params[d.tool.id == pushTool ? 'strokes' : 'spots'] as List? ?? const []).isEmpty;
 
   /// 묶음 화면 아래 탭으로 다른 묶음에: 바꾼 값은 확정하고, 새 묶음의 첫 도구를 연다.
   /// ✕ 는 새 묶음에서 한 것만 되돌린다 (앞 묶음에서 끝낸 일까지 사라지지 않게).
@@ -754,6 +778,7 @@ class EditorController extends Notifier<EditorState> {
   }
 
   void _applyDraft(ToolDraft d) {
+    if (_emptyBrush(d)) return;
     final op = _opOf(d, id: _newId(), at: DateTime.now());
     final amount = d.params['amount'];
     _analytics.toolApply(

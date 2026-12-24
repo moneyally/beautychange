@@ -13,6 +13,7 @@ import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/photo_exif.dart';
+import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:image/image.dart' as img;
@@ -70,6 +71,18 @@ class DartExporter {
         }
       }
     }
+    // 손으로 다듬기: 얼굴형 다음, 톤 앞 (미리보기와 같은 그물).
+    final field = PushFieldCache().of(r.push, base.width, base.height);
+    if (field != null) {
+      final pushed = await pushImage(base, field);
+      if (!identical(pushed, base)) base.dispose();
+      base = pushed;
+      if (filtered != null) {
+        final pf = await pushImage(filtered, field);
+        if (!identical(pf, filtered)) filtered.dispose();
+        filtered = pf;
+      }
+    }
     final (:w, :h) = r.outputSize(base.width, base.height);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
@@ -93,6 +106,7 @@ class DartExporter {
         faces: r.skinOwn.isEmpty ? const [] : await faces.facesFor(request.sourcePath),
         baseW: base.width,
         baseH: base.height,
+        push: field,
       );
     } else {
       paintRecipe(canvas, Size(w.toDouble(), h.toDouble()), base, filtered, r);
@@ -107,6 +121,7 @@ class DartExporter {
         base.height,
         r,
         found,
+        push: field,
       );
     }
     if (hasEffects(r.effects)) {

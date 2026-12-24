@@ -9,6 +9,7 @@ import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
+import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
@@ -339,6 +340,7 @@ double _curveAt(Uint8List t, int ch, double v) {
 /// 실시간 렌더러가 그릴 수 있는 도구와 값.
 const Set<String> liveTools = {
   ...reshapeTools,
+  pushTool,
   'beauty.auto',
   'adjust.auto',
   'adjust.basic',
@@ -478,6 +480,7 @@ class LiveRecipe {
     this.skinOwn = const Own(),
     this.reshapeOwn = const Own(),
     this.makeupOwn = const Own(),
+    this.push = const [],
   });
 
   /// [crop] 이 false 면 자르기를 빼고 만든다 (자르기 틀을 고르는 동안 전체 그림을 보여 줄 때).
@@ -583,6 +586,7 @@ class LiveRecipe {
       skinOwn: Own.read(plan, skin, (id) => skinOfPlan(plan, face: id)),
       reshapeOwn: Own.read(plan, reshape, (id) => reshapeOf(plan, face: id)),
       makeupOwn: Own.read(plan, makeup, (id) => makeupOf(plan, face: id)),
+      push: pushStrokesOf(plan),
     );
   }
 
@@ -660,6 +664,9 @@ class LiveRecipe {
   final Own<Skin> skinOwn;
   final Own<Reshape> reshapeOwn;
   final Own<MakeupRecipe> makeupOwn;
+
+  /// 손으로 다듬은 획들 (push_field.dart). 얼굴형 다음, 톤 앞.
+  final List<PushStroke> push;
 
   bool get _hasSkin => skin != noSkin || !skinOwn.isEmpty;
 

@@ -29,6 +29,7 @@ const Map<String, void Function(FaceGlyphPen)> faceGlyphs = {
   'face.brows.height': _browHeight,
   'face.brows.tilt': _browTilt,
   'face.brows.thickness': _browThickness,
+  'body.liquify': _hand,
 };
 
 /// [faceGlyphs] 하나를 그리는 위젯.
@@ -354,3 +355,17 @@ void _browTilt(FaceGlyphPen p) {
 void _browThickness(FaceGlyphPen p) => p
   ..brow(dy: -2)
   ..brow(dy: 8, thick: 4.2);
+
+void _hand(FaceGlyphPen p) => p
+  // 손가락 끝이 밀고 가는 자국.
+  ..path(
+    [3, 8],
+    [
+      [8, 8, 9, 4, 13, 4],
+      [18, 4, 18, 12, 13, 12],
+      [9, 12, 8, 8.5, 3, 8.5],
+    ],
+    paint: p.faint,
+  )
+  ..canvas.drawCircle(const Offset(13, 8), 2.2, p.fill)
+  ..arrow(5, 18, 20, 18);

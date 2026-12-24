@@ -218,4 +218,46 @@ void main() {
     await settle();
     await snap('p4_manage');
   });
+
+  testWidgets('손으로 다듬기', skip: path == null, (tester) async {
+    final app = await open(tester);
+    const args = EditorArgs(projectId: 'p1', category: ToolCategory.beauty);
+    Future<void> settle([int n = 12]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Future<void> snap(String name) =>
+        expectLater(find.byType(MaterialApp), matchesGoldenFile('out/ed_$name.png'));
+    await settle(40);
+    final c = app.container.read(editorControllerProvider(args).notifier)
+      ..openTool(ToolRegistry.builtIn['makeup.lip']!)
+      ..setParam('color', '#B0233F');
+    await tester.runAsync(() => c.switchCategory(ToolCategory.reshape));
+    await tester.runAsync(() => c.switchPart(ToolPart.hand));
+    await settle();
+    await snap('h0_open');
+    final box = tester.getRect(find.byKey(const ValueKey('editor.live.push')));
+    Offset at(double x, double y) => box.topLeft + Offset(box.width * x, box.height * y);
+    // 어깨를 안으로, 머리를 위로, 입꼬리를 위로.
+    for (final (a, b) in [
+      (at(0.03, 0.62), at(0.12, 0.64)),
+      (at(0.04, 0.70), at(0.13, 0.71)),
+      (at(0.55, 0.06), at(0.55, 0)),
+      (at(0.62, 0.52), at(0.63, 0.49)),
+    ]) {
+      final g = await tester.startGesture(a);
+      for (var i = 1; i <= 12; i++) {
+        await g.moveTo(Offset.lerp(a, b, i / 12)!);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      if (a == at(0.04, 0.70)) await snap('h1_drag');
+      await g.up();
+      await settle(3);
+    }
+    await settle();
+    await snap('h2_done');
+  });
 }

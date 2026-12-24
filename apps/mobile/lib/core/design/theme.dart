@@ -111,9 +111,16 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     chipTheme: ChipThemeData(
       backgroundColor: p.surface,
-      selectedColor: p.surfaceRaised,
-      side: BorderSide(color: p.border),
-      labelStyle: text.labelMedium,
+      // 고른 칩은 한눈에: 옅은 포인트 바탕 + 포인트 테두리 (흰색 대 연회색은 뭘 골랐는지 안 보였다).
+      selectedColor: p.accentSoft,
+      side: WidgetStateBorderSide.resolveWith(
+        (s) => BorderSide(color: s.contains(WidgetState.selected) ? p.accent : p.border),
+      ),
+      labelStyle: text.labelMedium?.copyWith(
+        color: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.onAccentSoft : p.textPrimary,
+        ),
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BcRadius.pill)),
     ),
     snackBarTheme: SnackBarThemeData(

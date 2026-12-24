@@ -20,9 +20,12 @@ import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/face_picker.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/push_field.dart';
+import 'package:beautychange/features/editor/live/push_layer.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
 import 'package:beautychange/features/editor/tool_icons.dart';
+import 'package:beautychange/features/editor/zoom_stage.dart';
 import 'package:beautychange/features/presets/preset_bar.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -372,6 +375,7 @@ class _PreviewArea extends StatelessWidget {
         ),
       );
     }
+    final pushing = draft?.tool.id == pushTool;
     final Widget image;
     if (preview != null) {
       image = AspectRatio(
@@ -381,18 +385,33 @@ class _PreviewArea extends StatelessWidget {
     } else if (project != null && controller.liveOnly) {
       // 네이티브 엔진이 없으면 Flutter 안에서 같은 계획을 바로 그린다 (ADR 0016). 비교 중이면 원본.
       // 잡티 붓을 열어 두면 사진을 누른 자리를 지운다.
-      final brush = draft != null && brushTools.contains(draft.tool.id) && !state.comparing;
-      image = LivePhoto(
-        sourcePath: project.sourcePath,
-        plan: state.comparing ? controller.originalPlan : controller.previewPlan,
-        luts: controller.luts,
-        faces: state.faces ?? const [],
-        onTapBase: brush
-            ? controller.addSpot
-            : controller.canPickFace && !state.comparing
-            ? controller.pickFaceAt
-            : null,
-        ring: controller.canPickFace && !state.comparing ? state.pickedFace : null,
+      final spots = draft != null && draft.tool.id == blemishBrush && !state.comparing;
+      final push = draft != null && draft.tool.id == pushTool && !state.comparing;
+      double unit(String name) => ((draft!.params[name] as num?) ?? 0) / 100;
+      image = ZoomStage(
+        // 사진이 바뀌면 확대도 처음부터.
+        key: ValueKey('editor.zoom.${project.id}'),
+        builder: (context, zoom) => LivePhoto(
+          sourcePath: project.sourcePath,
+          plan: state.comparing ? controller.originalPlan : controller.previewPlan,
+          luts: controller.luts,
+          faces: state.faces ?? const [],
+          onTapBase: spots
+              ? controller.addSpot
+              : controller.canPickFace && !state.comparing
+              ? controller.pickFaceAt
+              : null,
+          ring: controller.canPickFace && !state.comparing ? state.pickedFace : null,
+          brush: push
+              ? PushBrush(
+                  mode: PushMode.of(draft.params['mode']),
+                  size: unit('size'),
+                  strength: unit('strength'),
+                  zoom: zoom,
+                  onStroke: controller.addStroke,
+                )
+              : null,
+        ),
       );
     } else if (project != null) {
       image = Image.file(
@@ -407,9 +426,10 @@ class _PreviewArea extends StatelessWidget {
       label: l.editorCompare,
       hint: l.onboardingCompareHint,
       child: GestureDetector(
-        onLongPressStart: (_) => controller.setComparing(on: true),
-        onLongPressEnd: (_) => controller.setComparing(on: false),
-        onLongPressCancel: () => controller.setComparing(on: false),
+        // 손으로 다듬는 중엔 누르고 있는 것도 붓질이다 — 비교는 오른쪽 아래 버튼으로.
+        onLongPressStart: pushing ? null : (_) => controller.setComparing(on: true),
+        onLongPressEnd: pushing ? null : (_) => controller.setComparing(on: false),
+        onLongPressCancel: pushing ? null : () => controller.setComparing(on: false),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -739,14 +759,16 @@ class _DeckPanel extends StatelessWidget {
               selected: draft.tool.part?.name,
               onSelect: (id) => unawaited(controller.switchPart(ToolPart.values.byName(id))),
             ),
-          _ToolRow(
-            // 부위를 바꾸면 새 줄이다.
-            key: ValueKey(['deck.tools', ?draft.tool.part?.name].join('.')),
-            tools: tools,
-            selected: draft.tool.id,
-            isApplied: (id) => applied.contains(id) || (id == draft.tool.id && draft.changed),
-            onTap: (tool) => unawaited(controller.switchTool(tool)),
-          ),
+          // 도구가 하나뿐인 부위(손으로)는 줄을 접는다 — 탭 이름이 곧 도구 이름이고, 사진이 그만큼 커진다.
+          if (tools.length > 1)
+            _ToolRow(
+              // 부위를 바꾸면 새 줄이다.
+              key: ValueKey(['deck.tools', ?draft.tool.part?.name].join('.')),
+              tools: tools,
+              selected: draft.tool.id,
+              isApplied: (id) => applied.contains(id) || (id == draft.tool.id && draft.changed),
+              onTap: (tool) => unawaited(controller.switchTool(tool)),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm),
             child: Row(
@@ -1053,6 +1075,32 @@ class _ParamControl extends StatelessWidget {
           selected: c.nothingChosen ? null : value as String?,
           onSelect: (id) => id == null ? c.setParam('amount', 0) : c.setParam(param.name, id),
         );
+      case ParamType.enumeration when draft.tool.id == pushTool:
+        // 붓 방식은 이름만 봐도 안다 → 앞 이름 없이 한 줄에. 좁은 화면·큰 글씨에선 옆으로 넘긴다.
+        return SizedBox(
+          height: BcSize.touchTarget,
+          child: Center(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: BcSpace.sm,
+                children: [
+                  for (final option in param.values)
+                    ChoiceChip(
+                      key: ValueKey('push.mode.$option'),
+                      label: Text(
+                        paramValueLabel(l, option),
+                        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                      ),
+                      selected: option == value,
+                      showCheckmark: false,
+                      onSelected: (_) => c.setParam(param.name, option),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
       case ParamType.enumeration:
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: BcSpace.xs),
@@ -1097,7 +1145,30 @@ class _ParamControl extends StatelessWidget {
           selected: c.nothingChosen ? null : value as String?,
           onSelect: (hex) => c.setParam(param.name, hex),
         );
-      case ParamType.strokes when brushTools.contains(draft.tool.id):
+      case ParamType.strokes when draft.tool.id == pushTool:
+        return Row(
+          children: [
+            Expanded(
+              child: Text(
+                switch (PushMode.of(draft.params['mode'])) {
+                  PushMode.push => l.pushHintPush,
+                  PushMode.bloat => l.pushHintBloat,
+                  PushMode.pinch => l.pushHintPinch,
+                  PushMode.restore => l.pushHintRestore,
+                },
+                key: const ValueKey('push.hint'),
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('push.undo'),
+              tooltip: l.pushUndoStroke,
+              onPressed: value is List && value.isNotEmpty ? c.undoStroke : null,
+              icon: const Icon(Icons.undo),
+            ),
+          ],
+        );
+      case ParamType.strokes when draft.tool.id == blemishBrush:
         // 붓: 사진을 눌러 찍는다. 여기는 안내 한 줄 + 방금 찍은 자리 되돌리기.
         final count = value is List ? value.length : 0;
         return Row(

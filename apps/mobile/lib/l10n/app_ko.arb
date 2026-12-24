@@ -1888,6 +1888,30 @@
   "@paywallPurchaseFailed": {
     "description": "결제 실패"
   },
+  "toolPartHand": "손으로",
+  "@toolPartHand": {
+    "description": "얼굴형 묶음의 작은 탭: 손가락으로 밀기"
+  },
+  "pushHintPush": "고치고 싶은 곳을 손가락으로 밀어요. 두 손가락으로 확대돼요.",
+  "@pushHintPush": {
+    "description": "손으로 다듬기 안내: 밀기"
+  },
+  "pushHintBloat": "누르고 있으면 점점 커져요.",
+  "@pushHintBloat": {
+    "description": "손으로 다듬기 안내: 키우기"
+  },
+  "pushHintPinch": "누르고 있으면 점점 작아져요.",
+  "@pushHintPinch": {
+    "description": "손으로 다듬기 안내: 줄이기"
+  },
+  "pushHintRestore": "문지른 곳만 원래대로 돌아와요.",
+  "@pushHintRestore": {
+    "description": "손으로 다듬기 안내: 되살리기"
+  },
+  "pushUndoStroke": "마지막 손질 되돌리기",
+  "@pushUndoStroke": {
+    "description": "손으로 다듬기: 마지막 한 획 빼기 버튼"
+  },
   "presetSaveButton": "내 보정 저장",
   "@presetSaveButton": {
     "description": "편집기 버튼: 지금 보정값을 저장"
@@ -2917,7 +2941,7 @@
   "@paramValuePush": {
     "description": "선택형 값 이름 (tools.yaml enum push)"
   },
-  "paramValueBloat": "부풀리기",
+  "paramValueBloat": "키우기",
   "@paramValueBloat": {
     "description": "선택형 값 이름 (tools.yaml enum bloat)"
   },
@@ -2925,7 +2949,7 @@
   "@paramValuePinch": {
     "description": "선택형 값 이름 (tools.yaml enum pinch)"
   },
-  "paramValueRestore": "되돌리기",
+  "paramValueRestore": "되살리기",
   "@paramValueRestore": {
     "description": "선택형 값 이름 (tools.yaml enum restore)"
   },

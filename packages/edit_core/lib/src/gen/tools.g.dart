@@ -29,7 +29,8 @@ enum ToolPart {
   eyes('toolPartEyes'),
   nose('toolPartNose'),
   mouth('toolPartMouth'),
-  brows('toolPartBrows');
+  brows('toolPartBrows'),
+  hand('toolPartHand');
 
   const ToolPart(this.label);
 
@@ -668,6 +669,33 @@ const builtInTools = <ToolDef>[
     params: [ParamDef(name: 'amount', type: ParamType.int, min: -50, max: 50, defaultValue: 0)],
   ),
   ToolDef(
+    id: 'body.liquify',
+    category: ToolCategory.reshape,
+    stage: RenderStage.warp,
+    sub: 70,
+    engine: EngineKind.warp,
+    tier: ToolTier.free,
+    scope: ToolScope.region,
+    accumulate: true,
+    presetable: false,
+    minorHidden: true,
+    macro: false,
+    release: ReleaseScope.must,
+    label: 'toolLiquify',
+    part: ToolPart.hand,
+    params: [
+      ParamDef(name: 'strokes', type: ParamType.strokes),
+      ParamDef(
+        name: 'mode',
+        type: ParamType.enumeration,
+        defaultValue: 'push',
+        values: ['push', 'bloat', 'pinch', 'restore'],
+      ),
+      ParamDef(name: 'size', type: ParamType.int, min: 10, max: 100, defaultValue: 40),
+      ParamDef(name: 'strength', type: ParamType.int, min: 0, max: 100, defaultValue: 50),
+    ],
+  ),
+  ToolDef(
     id: 'body.auto',
     category: ToolCategory.body,
     stage: RenderStage.warp,
@@ -749,32 +777,6 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolBodyShoulder',
     params: [ParamDef(name: 'amount', type: ParamType.int, min: -50, max: 50, defaultValue: 0)],
-  ),
-  ToolDef(
-    id: 'body.liquify',
-    category: ToolCategory.body,
-    stage: RenderStage.warp,
-    sub: 70,
-    engine: EngineKind.warp,
-    tier: ToolTier.free,
-    scope: ToolScope.region,
-    accumulate: true,
-    presetable: false,
-    minorHidden: true,
-    macro: false,
-    release: ReleaseScope.must,
-    label: 'toolLiquify',
-    params: [
-      ParamDef(name: 'strokes', type: ParamType.strokes),
-      ParamDef(
-        name: 'mode',
-        type: ParamType.enumeration,
-        defaultValue: 'push',
-        values: ['push', 'bloat', 'pinch', 'restore'],
-      ),
-      ParamDef(name: 'size', type: ParamType.int, min: 10, max: 100, defaultValue: 40),
-      ParamDef(name: 'strength', type: ParamType.int, min: 0, max: 100, defaultValue: 50),
-    ],
   ),
   ToolDef(
     id: 'makeup.look',

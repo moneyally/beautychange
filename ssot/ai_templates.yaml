@@ -70,6 +70,23 @@ templates:
       look: clean high-end photo studio profile, natural skin texture, true-to-life color
       camera: 85mm lens, eye-level, shallow depth of field
 
+  # 이력서·프로필용. 여권·신분증에는 못 쓴다 (외교부: AI 가공·합성 사진 불가) — 증명사진 화면도 제출용에는 안 보여 준다.
+  - id: id_photo_studio
+    category: profile
+    label: aiTplIdPhotoStudio
+    desc: aiTplIdPhotoStudioDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: true
+    scene:
+      subject: a front-facing head-and-shoulders resume photo of the person in image 1, eyes level, shoulders square to the camera, mouth closed in a light natural smile, hair neatly tidied without changing its length or color
+      place: a seamless plain light-gray studio backdrop
+      light: even soft studio light from both sides, no shadow on the backdrop
+      look: clean honest Korean studio ID photo, realistic skin texture kept
+      camera: 85mm lens at eye level, full head with some space above and both shoulders visible, centered
+      wardrobe: a well-fitted dark navy suit jacket over a plain white shirt or blouse
+
   - id: yearbook_y2k
     category: profile
     label: aiTplYearbookY2k

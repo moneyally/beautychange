@@ -50,6 +50,7 @@ final _shots = <(String, String, bool)>[
   ('10_ai_history', Routes.aiHistory, false),
   ('11_onboarding', Routes.onboarding, true),
   ('12_ai_erase', Routes.aiEraseWith('/fake/sample.jpg'), false),
+  ('13_id_photo', Routes.idPhoto, false),
 ];
 
 void main() {

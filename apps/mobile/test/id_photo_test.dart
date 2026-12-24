@@ -1,0 +1,467 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:beauty_engine/testing.dart';
+import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/editor/live/face_locator.dart';
+import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/id_photo/id_photo_edit_page.dart';
+import 'package:beautychange/features/id_photo/id_photo_maker.dart';
+import 'package:beautychange/features/id_photo/id_photo_page.dart';
+import 'package:beautychange/features/id_photo/id_photo_pixels.dart';
+import 'package:beautychange/features/id_photo/person_mask.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
+
+import 'support/fake_ai_api.dart';
+import 'support/test_app.dart';
+
+/// 그림: 회녹색 벽 앞의 사람(살색 타원 머리 + 남색 몸). 벽에는 busy 면 무늬.
+const _w = 600;
+const _h = 800;
+bool _isHead(num x, num y) => math.pow((x - 300) / 110, 2) + math.pow((y - 300) / 150, 2) <= 1;
+bool _isPerson(num x, num y) =>
+    _isHead(x, y) || (y > 430 && (x - 300).abs() < 90 + (y - 430) * 0.6);
+
+Uint8List _photo({(int, int, int) wall = (150, 160, 150), bool busy = false}) {
+  final im = img.Image(width: _w, height: _h);
+  for (final p in im) {
+    final (r, g, b) = _isHead(p.x, p.y)
+        ? (225, 185, 165)
+        : _isPerson(p.x, p.y)
+        ? (40, 45, 80)
+        : busy && (p.x ~/ 8 + p.y ~/ 8).isEven
+        ? (250, 200, 220)
+        : wall;
+    p.setRgb(r, g, b);
+  }
+  return img.encodePng(im);
+}
+
+PersonMask _mask() {
+  const n = 128;
+  final v = Uint8List(n * n);
+  for (var y = 0; y < n; y++) {
+    for (var x = 0; x < n; x++) {
+      v[y * n + x] = _isPerson((x + 0.5) / n * _w, (y + 0.5) / n * _h) ? 255 : 0;
+    }
+  }
+  return PersonMask(n, n, v);
+}
+
+class _Segmenter implements PersonSegmenter {
+  new(this.mask);
+  final PersonMask? mask;
+  int calls = 0;
+  @override
+  Future<PersonMask?> segment(ui.Image upright) async {
+    calls++;
+    return mask;
+  }
+}
+
+/// 머리 타원에 맞춘 얼굴 점. 턱 = 450, 눈 = 300 (정수리 어림 = 150 = 타원 꼭대기).
+class _Face implements FaceLocator {
+  const new({this.nose = 300});
+  final double nose;
+  @override
+  Future<List<FaceGeometry>> locate(ui.Image upright) async {
+    Offset p(double x, double y) => Offset(x / _w, y / _h);
+    List<Offset> eye(double cx) => [
+      for (var i = 0; i < 16; i++)
+        p(cx + 20 * math.cos(i / 16 * 2 * math.pi), 300 + 7 * math.sin(i / 16 * 2 * math.pi)),
+    ];
+    return [
+      FaceGeometry(
+        oval: [
+          for (var i = 0; i < 36; i++)
+            p(
+              300 + 95 * math.cos(i / 36 * 2 * math.pi),
+              330 + 120 * math.sin(i / 36 * 2 * math.pi),
+            ),
+        ],
+        leftEye: eye(255),
+        rightEye: eye(345),
+        mouth: [p(275, 400), p(300, 405), p(325, 400)],
+        upperLip: [p(275, 392), p(300, 388), p(325, 392)],
+        leftBrow: [p(235, 280), p(255, 275), p(275, 280)],
+        rightBrow: [p(325, 280), p(345, 275), p(365, 280)],
+        noseBottom: [p(nose - 10, 355), p(nose, 358), p(nose + 10, 355)],
+        leftCheek: [p(230, 350)],
+        rightCheek: [p(370, 350)],
+      ),
+    ];
+  }
+}
+
+IdPhotoSpec _spec(String id) => builtInIdPhotos.firstWhere((s) => s.id == id);
+
+void main() {
+  late Directory dir;
+  late String file;
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('idphoto');
+    file = '${dir.path}/a.png';
+    File(file).writeAsBytesSync(_photo());
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  IdPhotoMaker maker({
+    PersonMask? mask,
+    FakeMediaLibrary? media,
+    FaceLocator face = const _Face(),
+  }) => IdPhotoMaker(
+    faces: FaceStore(face),
+    segmenter: _Segmenter(mask),
+    export: (r) async => File(r.sourcePath).copySync(r.outPath),
+    media: media ?? FakeMediaLibrary(),
+    dirs: () async => AppDirs(dir),
+  );
+
+  group('규격표', () {
+    test('제출용은 전부 자르기만 (외교부: 보정·합성·AI 불가), AI 결과는 자유 용도로만 간다', () {
+      for (final s in builtInIdPhotos.where((s) => s.section == 'official')) {
+        expect(s.edit, IdPhotoEdit.cropOnly, reason: s.id);
+      }
+      expect(_spec(idPhotoAiSpec).edit, IdPhotoEdit.full);
+      expect(builtInAiTemplates.map((t) => t.id), contains(idPhotoAiTemplate));
+    });
+  });
+
+  group('픽셀', () {
+    test('상자 평균은 하나씩 더한 것과 같다', () {
+      final rnd = math.Random(3);
+      const w = 9;
+      const h = 7;
+      const r = 2;
+      final src = Float32List.fromList([for (var i = 0; i < w * h; i++) rnd.nextDouble()]);
+      final got = boxMean(src, w, h, r);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          var sum = 0.0;
+          var n = 0;
+          for (var j = math.max(0, y - r); j <= math.min(h - 1, y + r); j++) {
+            for (var i = math.max(0, x - r); i <= math.min(w - 1, x + r); i++) {
+              sum += src[j * w + i];
+              n++;
+            }
+          }
+          expect(got[y * w + x], closeTo(sum / n, 1e-5));
+        }
+      }
+    });
+
+    test('배경만 새 색이 되고 사람은 그대로, 둘레에 옛 벽 색이 안 남는다', () {
+      for (final busy in [false, true]) {
+        final im = img.decodePng(_photo(busy: busy))!.convert(numChannels: 4);
+        final rgba = im.toUint8List();
+        final alpha = refineMask(_mask(), rgba, _w, _h);
+        final out = replaceBackground(rgba, _w, _h, alpha, 0xFFFFFF);
+        (int, int, int) at(int x, int y) {
+          final i = (y * _w + x) * 4;
+          return (out[i], out[i + 1], out[i + 2]);
+        }
+
+        expect(at(20, 20), (255, 255, 255));
+        expect(at(300, 300), (225, 185, 165), reason: '얼굴 색은 1도 안 바뀐다');
+        expect(at(300, 700), (40, 45, 80));
+        // 어수선한 벽이면 둘레를 더 조인다: 머리 옆 3~10px 띠에 옛 무늬가 얼룩으로 남지 않는다.
+        var dirty = 0;
+        for (var a = 0; a < 360; a += 2) {
+          for (var d = 3; d <= 10; d++) {
+            final x = (300 + (110 + d) * math.cos(a * math.pi / 180)).round();
+            final y = (300 + (150 + d) * math.sin(a * math.pi / 180)).round();
+            if (_isPerson(x, y) || y > 380) continue;
+            final (r, g, b) = at(x, y);
+            if (math.min(r, math.min(g, b)) < 225) dirty++;
+          }
+        }
+        printOnFailure('busy=$busy dirty=$dirty');
+        expect(dirty, lessThan(60), reason: 'busy=$busy');
+        // 머리에서 12px 밖이면 이미 새 배경 (옛 벽·무늬 띠가 없다).
+        for (final x in [300 - 110 - 12, 300 + 110 + 12]) {
+          final (r, g, b) = at(x, 300);
+          expect(math.min(r, math.min(g, b)), greaterThan(235), reason: 'busy=$busy x=$x');
+        }
+      }
+    });
+
+    test('JPEG 에 화질(DPI)이 적히고, 용량 상한 안에서 가장 좋은 화질을 고른다', () {
+      final rnd = math.Random(1);
+      final rgba = Uint8List.fromList([
+        for (var i = 0; i < 354 * 472; i++) ...[
+          rnd.nextInt(256),
+          rnd.nextInt(256),
+          rnd.nextInt(256),
+          255,
+        ],
+      ]);
+      final free = encodeIdJpeg(rgba, 354, 472, dpi: 300)!;
+      expect(free.sublist(6, 10), 'JFIF'.codeUnits);
+      expect(free[13], 1, reason: '단위 = 인치');
+      expect((free[14] << 8 | free[15], free[16] << 8 | free[17]), (300, 300));
+      expect(img.decodeJpg(free)!.width, 354);
+      final small = encodeIdJpeg(rgba, 354, 472, dpi: 600, maxKb: 200)!;
+      expect(small.length, lessThanOrEqualTo(200 * 1024));
+      expect(small.length, greaterThan(170 * 1024), reason: '괜히 더 낮추지 않는다');
+      expect(encodeIdJpeg(rgba, 354, 472, dpi: 300, maxKb: 5), isNull);
+    });
+
+    test('인화용: 눕혀 놓아도 그림이 뒤집히지 않는다', () {
+      const sheet = IdSheet(
+        width: 5,
+        height: 4,
+        cellWidth: 3,
+        cellHeight: 2,
+        turned: true,
+        cells: [(left: 1, top: 1)],
+      );
+      // 2×3 그림: 0 1 / 2 3 / 4 5
+      final src = Uint8List.fromList([
+        for (var i = 0; i < 6; i++) ...[i, i, i, 255],
+      ]);
+      final out = printSheet(sheet, src, 2, 3);
+      int at(int x, int y) => out.rgba[(y * 5 + x) * 4];
+      // 시계 방향으로 눕히면 4 2 0 / 5 3 1
+      expect([for (var x = 1; x < 4; x++) at(x, 1)], [4, 2, 0]);
+      expect([for (var x = 1; x < 4; x++) at(x, 2)], [5, 3, 1]);
+      expect(at(0, 0), 255, reason: '나머지는 흰 종이');
+    });
+  });
+
+  group('만들기', () {
+    testWidgets('얼굴·머리 자리를 찾는다: 턱·정수리·정면', (tester) async {
+      await tester.runAsync(() async {
+        final s = (await maker(mask: _mask()).open(file))!;
+        expect(s.head.chinY, closeTo(450, 2));
+        expect(s.head.crownY, closeTo(150, 5));
+        expect(s.head.centerX, closeTo(300, 1));
+        expect(s.turn, lessThan(2));
+        expect(s.cutAtTop, isFalse);
+        final turned = (await maker(mask: _mask(), face: const _Face(nose: 335)).open(file))!;
+        expect(turned.turn, greaterThan(maxYaw), reason: '코가 옆으로 쏠리면 돌아간 고개');
+      });
+    });
+
+    testWidgets('이력서: 규격 픽셀 그대로, 고른 배경색, 머리 길이 25mm', (tester) async {
+      await tester.runAsync(() async {
+        final media = FakeMediaLibrary();
+        final m = maker(mask: _mask(), media: media);
+        final s = (await m.open(file))!;
+        final spec = _spec('resume_3x4');
+        final crop = s.autoCrop(spec, IdBackdrop.sky);
+        expect(crop.headMm(s.head, spec), closeTo(25, 0.2));
+        final r = await m.save(
+          s,
+          spec,
+          crop,
+          backdrop: IdBackdrop.sky,
+          dpi: 300,
+          maxKb: 0,
+          retouch: 0,
+          sheet: false,
+          toLibrary: true,
+          album: 'a',
+        ) as IdSaved;
+        expect(r.inLibrary, isTrue);
+        final out = img.decodeJpg(File(r.path).readAsBytesSync())!;
+        expect((out.width, out.height), (354, 472));
+        final c = out.getPixel(8, 8);
+        expect((c.r - 0xCF).abs() + (c.g - 0xE3).abs() + (c.b - 0xF5).abs(), lessThan(9));
+        expect(media.saved.single, r.path);
+      });
+    });
+
+    testWidgets('여권: 배경·보정을 골라 뒀어도 손대지 않는다', (tester) async {
+      await tester.runAsync(() async {
+        final m = maker(mask: _mask());
+        final s = (await m.open(file))!;
+        final spec = _spec('passport');
+        final crop = s.autoCrop(spec, IdBackdrop.white);
+        final r = await m.save(
+          s,
+          spec,
+          crop,
+          backdrop: IdBackdrop.white,
+          dpi: 300,
+          maxKb: 0,
+          retouch: 60,
+          sheet: false,
+          toLibrary: false,
+          album: 'a',
+        ) as IdSaved;
+        final out = img.decodeJpg(File(r.path).readAsBytesSync())!;
+        expect((out.width, out.height), (413, 531));
+        final c = out.getPixel(6, 6);
+        expect((c.r - 150).abs() + (c.g - 160).abs() + (c.b - 150).abs(), lessThan(9));
+        expect(dir.listSync(recursive: true).where((f) => f.path.contains('retouch')), isEmpty);
+        // 회녹색 벽은 흰 배경이 아니라고 알린다.
+        final bg = await m.background(s, crop);
+        expect(
+          checkIdPhoto(spec, crop: crop, head: s.head, dpi: 300, background: bg),
+          contains(IdPhotoIssue.backgroundNotWhite),
+        );
+      });
+    });
+
+    testWidgets('머리가 사진 위에서 잘렸으면 위를 채우지 않는다', (tester) async {
+      await tester.runAsync(() async {
+        final full = Uint8List(64 * 64)..fillRange(0, 64 * 64, 255);
+        final s = (await maker(mask: PersonMask(64, 64, full)).open(file))!;
+        expect(s.cutAtTop, isTrue);
+        // 정수리가 사진 끝에 닿은 사람: 안 잘렸으면 위를 채우고, 잘렸으면 사진 안에서만.
+        IdSubject near({required bool cut}) => IdSubject(
+          path: file,
+          width: 1600,
+          height: 1400,
+          head: const IdHead(crownY: 5, chinY: 505, centerX: 800),
+          turn: 0,
+          mask: _mask(),
+          cutAtTop: cut,
+        );
+        final spec = _spec('resume_3x4');
+        expect(near(cut: false).autoCrop(spec, IdBackdrop.white).top, lessThan(0));
+        expect(near(cut: true).autoCrop(spec, IdBackdrop.white).top, greaterThanOrEqualTo(0));
+        expect(near(cut: false).autoCrop(spec, IdBackdrop.original).top, greaterThanOrEqualTo(0));
+      });
+    });
+
+    testWidgets('사람을 못 가르는 기기: 배경은 그대로 두고 사진 안에서만 자른다', (tester) async {
+      await tester.runAsync(() async {
+        final s = (await maker().open(file))!;
+        final c = s.autoCrop(_spec('resume_3x4'), IdBackdrop.white);
+        expect(c.inside(_w.toDouble(), _h.toDouble()), isTrue);
+      });
+    });
+  });
+
+  group('화면', () {
+    TestApp app({PersonMask? mask, List<AiHistoryEntry> history = const [], FakeAiApi? ai}) =>
+        TestApp(
+          faceLocator: const _Face(),
+          aiApi: ai,
+          history: history,
+          extraPrefs: {galleryPromptedKey: true},
+          extraOverrides: [
+            personSegmenterProvider.overrideWithValue(_Segmenter(mask)),
+            idPhotoMakerProvider.overrideWith((ref) => maker(mask: mask)),
+          ],
+        )..systemPickResult = file;
+
+    /// 파일·Isolate 일이 끝날 때까지 진짜 시간을 흘린다.
+    Future<void> work(WidgetTester tester, bool Function() done) async {
+      for (var i = 0; i < 100 && !done(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    /// 기다리는 동안 동그라미가 계속 돌아서 홈을 먼저 띄우고 옮겨 간다.
+    Future<void> openEdit(WidgetTester tester, TestApp a, String spec) async {
+      await a.pump(tester);
+      a.router.go(Routes.idPhotoWith(spec: spec, source: file));
+      await tester.pump();
+    }
+
+    bool ready() => find.byKey(const ValueKey('idPhoto.preview')).evaluate().isNotEmpty;
+
+    testWidgets('홈 → 증명사진 → 용도 → 사진 고르기 → 맞추기', (tester) async {
+      await app(mask: _mask()).pump(tester);
+      await tester.tap(find.byKey(const ValueKey('home.go.idPhoto')));
+      await tester.pumpAndSettle();
+      expect(find.byType(IdPhotoPage), findsOneWidget);
+      expect(find.byKey(const ValueKey('idPhoto.ai')), findsNothing, reason: 'AI 서버 없는 빌드');
+      await tester.tap(find.byKey(const ValueKey('idPhoto.spec.resume_3x4')));
+      await tester.pump();
+      await work(tester, ready);
+      expect(find.byKey(const ValueKey('idPhoto.backdrop.sky')), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('idPhoto.swatch.sky'))).width,
+        greaterThan(12),
+        reason: '배경색 동그라미가 보인다',
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('여권에는 배경·보정이 아예 없고, 규격 검사와 이유가 보인다', (tester) async {
+      // 목록 아래까지 한 번에 다 만들어지게 긴 화면으로.
+      final a = app(mask: _mask());
+      await openEdit(tester, a, 'passport');
+      await tester.binding.setSurfaceSize(const Size(400, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await work(tester, ready);
+      await work(tester, () => find.text(en.idPhotoIssueBackground).evaluate().isNotEmpty);
+      expect(find.byKey(const ValueKey('idPhoto.kb.0')), findsOneWidget, reason: '맨 아래 줄까지 보임');
+      expect(find.byKey(const ValueKey('idPhoto.backdrop.white')), findsNothing);
+      expect(find.byKey(const ValueKey('idPhoto.retouch.30')), findsNothing);
+      expect(find.text(en.idPhotoOkHead), findsOneWidget);
+      expect(find.text(en.idPhotoOkFacing), findsOneWidget);
+    });
+
+    testWidgets('원본이 작으면 고화질을 못 고른다', (tester) async {
+      await openEdit(tester, app(mask: _mask()), 'resume_3x4');
+      await work(tester, ready);
+      final high = find.byKey(const ValueKey('idPhoto.dpi.600'));
+      await tester.scrollUntilVisible(high, 200, scrollable: find.byType(Scrollable).first);
+      expect(tester.widget<ChoiceChip>(high).onSelected, isNull);
+    });
+
+    testWidgets('저장하면 크기를 알려 준다', (tester) async {
+      await openEdit(tester, app(mask: _mask()), 'resume_3x4');
+      await work(tester, ready);
+      await tester.tap(find.byKey(const ValueKey('idPhoto.save')));
+      await tester.pump();
+      await work(tester, () => find.byType(SnackBar).evaluate().isNotEmpty);
+      expect(find.textContaining('KB'), findsWidgets);
+      final saved = dir.listSync(recursive: true).where((f) => f.path.endsWith('.jpg'));
+      expect(saved, hasLength(1));
+    });
+
+    testWidgets('얼굴이 없으면 이유와 다른 사진 버튼', (tester) async {
+      await openEdit(tester, TestApp(extraPrefs: {galleryPromptedKey: true}), 'resume_3x4');
+      await work(tester, () => find.text(en.idPhotoNoFace).evaluate().isNotEmpty);
+      expect(find.text(en.idPhotoPickAnother), findsOneWidget);
+    });
+
+    testWidgets('AI 서버가 있으면 AI 스튜디오 카드가 이력서 묶음에만 있다', (tester) async {
+      await app(ai: FakeAiApi()).pump(tester, location: Routes.idPhoto);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('idPhoto.ai')), findsOneWidget);
+      final ai = tester.getTopLeft(find.byKey(const ValueKey('idPhoto.ai')));
+      final official = find.text(en.idPhotoOfficialTitle);
+      await tester.scrollUntilVisible(official, 100, scrollable: find.byType(Scrollable).first);
+      expect(ai.dy, lessThan(tester.getTopLeft(official).dy + 400));
+    });
+
+    testWidgets('AI 정장 결과에서 증명사진 크기로 바로 간다 (다른 템플릿엔 버튼 없음)', (tester) async {
+      AiHistoryEntry entry(String id, String t) => AiHistoryEntry(
+        jobId: id,
+        template: t,
+        createdAt: DateTime.utc(2026),
+        paths: [file],
+        status: 'done',
+      );
+      final a = app(
+        mask: _mask(),
+        ai: FakeAiApi(),
+        history: [entry('j1', idPhotoAiTemplate), entry('j2', 'studio_profile')],
+      );
+      await a.pump(tester, location: Routes.aiResultWith('j2'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai.toIdPhoto')), findsNothing);
+      a.router.go(Routes.aiResultWith('j1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ai.toIdPhoto')));
+      await tester.pump();
+      await work(tester, () => find.byType(IdPhotoEditPage).evaluate().isNotEmpty);
+    });
+  });
+}

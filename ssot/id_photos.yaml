@@ -1,0 +1,25 @@
+# 증명사진 규격 — SSOT (설계 docs/design/ID_PHOTO_PLAN.md)
+#
+# 생성물 (직접 수정 금지):
+#   packages/edit_core/lib/src/gen/id_photos.g.dart
+#   apps/mobile/lib/core/l10n/id_photo_labels.g.dart
+#
+# 필드
+#   id        소문자_밑줄
+#   section   official (접수처에 내는 것) | free (이력서·프로필)
+#   label     ARB 키 (idPhoto…)
+#   size_mm   [가로, 세로]
+#   head_mm   [최소, 최대] 정수리~턱. 정해진 기준이 없으면 관행 값이고 source 에 '관행'이라고 적는다
+#   edit      crop_only = 자르기만 (배경 바꾸기·보정·AI 금지) | full
+#   source    근거. 공식 문서를 직접 읽은 것만 official 에 넣는다 (블로그 숫자 금지)
+
+dpis: [300, 600]
+file_kb: [0, 500, 200, 100]          # 저장 용량 상한 고르기. 0 = 제한 없음
+
+specs:
+  - {id: passport,     section: official, label: idPhotoPassport,    size_mm: [35, 45], head_mm: [32, 36], edit: crop_only, source: "https://www.passport.go.kr/home/kor/contents.do?menuPos=32 (2026-12-25 읽음)"}
+  - {id: license,      section: official, label: idPhotoLicense,     size_mm: [35, 45], head_mm: [32, 36], edit: crop_only, source: "https://www.korea.kr/news/policyNewsView.do?newsId=148968168 여권용 규격·과도한 보정 불가 (2026-12-25 읽음)"}
+  - {id: foreigner,    section: official, label: idPhotoForeigner,   size_mm: [35, 45], head_mm: [25, 35], edit: crop_only, source: "https://www.immigration.go.kr/sites/immigration/file/photo-size.html (2026-12-25 읽음)"}
+  - {id: resume_3x4,   section: free,     label: idPhotoResume,      size_mm: [30, 40], head_mm: [23, 27], edit: full, source: 관행 (회사 공고가 먼저)}
+  - {id: resume_35x45, section: free,     label: idPhotoResumeLarge, size_mm: [35, 45], head_mm: [27, 31], edit: full, source: 관행 (회사 공고가 먼저)}
+  - {id: profile,      section: free,     label: idPhotoProfile,     size_mm: [50, 50], head_mm: [26, 30], edit: full, source: 관행 (정사각 프로필)}

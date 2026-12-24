@@ -143,12 +143,18 @@ class HomePage extends ConsumerWidget {
                         label: toolCategoryLabel(l, c),
                         onTap: () => _edit(context, ref, category: c),
                       ),
-                    // 도구 칸 뒤에 바로 가는 칸: 카메라 · AI 탭(서버 있을 때) · 나의 작업.
+                    // 도구 칸 뒤에 바로 가는 칸: 카메라 · 증명사진 · AI 탭(서버 있을 때) · 나의 작업.
                     _ToolCell(
                       key: const ValueKey('home.go.camera'),
                       icon: Icons.photo_camera_outlined,
                       label: l.tabCamera,
                       onTap: () => context.push(Routes.camera),
+                    ),
+                    _ToolCell(
+                      key: const ValueKey('home.go.idPhoto'),
+                      icon: Icons.badge_outlined,
+                      label: l.idPhotoTitle,
+                      onTap: () => context.push(Routes.idPhoto),
                     ),
                     if (ai)
                       _ToolCell(

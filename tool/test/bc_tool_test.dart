@@ -534,6 +534,29 @@ void main() {
     });
   });
 
+  group('증명사진 규격', () {
+    List<String> errorsOf(String row) {
+      final errors = <String>[];
+      IdPhotosSpec.parse(loadYamlMap('dpis: [300]\nfile_kb: [0]\nspecs:\n  - {$row}\n'), errors);
+      return errors;
+    }
+
+    const ok =
+        'id: passport, section: official, label: idPhotoPassport, size_mm: [35, 45], '
+        'head_mm: [32, 36], edit: crop_only, source: "https://www.passport.go.kr/"';
+
+    test('제출용은 자르기만 되고 공식 문서 주소가 있어야 한다', () {
+      expect(errorsOf(ok), isEmpty);
+      expect(errorsOf(ok.replaceAll('crop_only', 'full')).join(), contains('crop_only'));
+      expect(
+        errorsOf(ok.replaceAll('https://www.passport.go.kr/', '어느 블로그')).join(),
+        contains('공식 문서'),
+      );
+      expect(errorsOf(ok.replaceAll('[32, 36]', '[36, 32]')).join(), contains('head_mm'));
+      expect(errorsOf(ok.replaceAll('[32, 36]', '[32, 50]')).join(), contains('head_mm'));
+    });
+  });
+
   group('AI 템플릿', () {
     final s = Ssot.load(Repo.find());
     final spec = s.aiTemplates;

@@ -23,9 +23,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
-import 'support/fake_ai_api.dart';
-import 'support/fake_temp_files.dart';
-import 'support/test_app.dart';
+import 'fake_ai_api.dart';
+import 'fake_temp_files.dart';
+import 'test_app.dart';
 
 /// SSOT 의 최대 글자 크기 배율.
 final double maxFontScale = () {
@@ -112,6 +112,13 @@ final List<SweepScreen> screens = [
   (name: '카메라', location: Routes.camera, onboarding: false, live: false),
   (name: '편집', location: Routes.editorWith(project: 'p1'), onboarding: false, live: false),
   (name: '결제', location: Routes.paywall, onboarding: false, live: false),
+  (name: '증명사진', location: Routes.idPhoto, onboarding: false, live: false),
+  (
+    name: '증명사진 얼굴 없음',
+    location: Routes.idPhotoWith(spec: 'passport', source: '/fake/p.jpg'),
+    onboarding: false,
+    live: false,
+  ),
   (
     name: 'AI 한 명',
     location: Routes.aiTemplateWith('studio_profile'),
@@ -223,8 +230,13 @@ class _Run {
   }
 }
 
-void main() {
-  for (final device in devices) {
+/// 기기를 [sweepParts] 조각으로 나눠 part 번째만 돌린다 (파일 하나에 다 두면 한 줄로 20분 넘게 돈다).
+/// 시험 파일은 `test/screen_sweep_<n>_test.dart`.
+const sweepParts = 4;
+
+void sweep(int part) {
+  for (final (i, device) in devices.indexed) {
+    if (i % sweepParts != part) continue;
     for (final screen in screens) {
       testWidgets('${device.name} — ${screen.name}: 열고 모든 버튼을 눌러도 오류 화면이 없다', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = device.text;

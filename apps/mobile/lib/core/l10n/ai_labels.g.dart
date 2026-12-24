@@ -6,6 +6,7 @@ import 'package:beautychange/l10n/gen/app_localizations.dart';
 
 String aiTemplateLabel(AppLocalizations l, String id) => switch (id) {
   'studio_profile' => l.aiTplStudioProfile,
+  'id_photo_studio' => l.aiTplIdPhotoStudio,
   'yearbook_y2k' => l.aiTplYearbookY2k,
   'cinematic_night' => l.aiTplCinematicNight,
   'cafe_snap' => l.aiTplCafeSnap,
@@ -54,6 +55,7 @@ String aiTemplateLabel(AppLocalizations l, String id) => switch (id) {
 
 String aiTemplateDesc(AppLocalizations l, String id) => switch (id) {
   'studio_profile' => l.aiTplStudioProfileDesc,
+  'id_photo_studio' => l.aiTplIdPhotoStudioDesc,
   'yearbook_y2k' => l.aiTplYearbookY2kDesc,
   'cinematic_night' => l.aiTplCinematicNightDesc,
   'cafe_snap' => l.aiTplCafeSnapDesc,

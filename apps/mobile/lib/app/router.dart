@@ -15,6 +15,8 @@ import 'package:beautychange/features/ai/ai_template_page.dart';
 import 'package:beautychange/features/camera/camera_page.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
 import 'package:beautychange/features/home/home_page.dart';
+import 'package:beautychange/features/id_photo/id_photo_edit_page.dart';
+import 'package:beautychange/features/id_photo/id_photo_page.dart';
 import 'package:beautychange/features/my/account_delete_page.dart';
 import 'package:beautychange/features/my/account_page.dart';
 import 'package:beautychange/features/my/email_login_page.dart';
@@ -53,6 +55,8 @@ abstract final class Routes {
   static const passwordReset = '/my/login/reset';
   static const editor = '/editor';
   static const paywall = '/paywall';
+  static const idPhoto = '/id-photo';
+  static const idPhotoEdit = '/id-photo/edit';
   static const aiTemplate = '/ai/template';
   static const aiJob = '/ai/job';
   static const aiResult = '/ai/result';
@@ -92,6 +96,9 @@ abstract final class Routes {
       if (filterId != null && filterAmount != null) 'amount': '$filterAmount',
     },
   ).toString();
+
+  static String idPhotoWith({required String spec, required String source}) =>
+      Uri(path: idPhotoEdit, queryParameters: {'spec': spec, 'src': source}).toString();
 
   static String aiTemplateWith(String id) =>
       Uri(path: aiTemplate, queryParameters: {'id': id}).toString();
@@ -217,6 +224,22 @@ final routerProvider = Provider<GoRouter>((ref) {
           filterId: state.uri.queryParameters['filter'],
           filterAmount: int.tryParse(state.uri.queryParameters['amount'] ?? ''),
         ),
+      ),
+      GoRoute(
+        path: Routes.idPhoto,
+        builder: (_, _) => const PageWidth(child: IdPhotoPage()),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            builder: (_, state) => PageWidth(
+              child: IdPhotoEditPage(
+                key: state.pageKey,
+                specId: state.uri.queryParameters['spec'] ?? '',
+                sourcePath: state.uri.queryParameters['src'] ?? '',
+              ),
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: Routes.aiTemplate,

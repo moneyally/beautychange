@@ -190,6 +190,9 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
   for (final c in s.aiTemplates.categories) {
     need('ai_templates.yaml.categories[${c.id}]', c.label);
   }
+  for (final r in s.idPhotos.specs) {
+    need('id_photos.yaml[${r.id}]', r.label);
+  }
   for (final k in s.permissions.kinds) {
     need('permissions.yaml.kinds[${k.id}]', permissionKindLabelKey(k.id));
     for (final key in [...?k.rationale?.values, ?k.deniedBody]) {

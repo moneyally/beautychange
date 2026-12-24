@@ -12,9 +12,11 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_report_sheet.dart';
+import 'package:beautychange/features/id_photo/id_photo_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 공유 바로가기 앱 이름 (ARB share* 키 — 상표 예외).
@@ -235,6 +237,14 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
                         ),
                       ],
                     ),
+                    if (entry?.template == idPhotoAiTemplate)
+                      TextButton.icon(
+                        key: const ValueKey('ai.toIdPhoto'),
+                        onPressed: () =>
+                            context.push(Routes.idPhotoWith(spec: idPhotoAiSpec, source: current)),
+                        icon: const Icon(Icons.badge_outlined),
+                        label: Text(l.idPhotoFromAi),
+                      ),
                     TextButton(onPressed: () => context.popOrHome(), child: Text(l.aiRegenerate)),
                   ],
                 ),

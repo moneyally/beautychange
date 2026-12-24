@@ -3083,6 +3083,14 @@
   "@aiTplStudioProfileDesc": {
     "description": "AI 템플릿 설명"
   },
+  "aiTplIdPhotoStudio": "정장 증명사진",
+  "@aiTplIdPhotoStudio": {
+    "description": "AI 템플릿 이름 (id_photo_studio)"
+  },
+  "aiTplIdPhotoStudioDesc": "정장을 입고 스튜디오에서 찍은 이력서 사진",
+  "@aiTplIdPhotoStudioDesc": {
+    "description": "AI 템플릿 설명 (id_photo_studio)"
+  },
   "aiTplYearbookY2k": "2000년대 졸업 앨범",
   "@aiTplYearbookY2k": {
     "description": "AI 템플릿 이름"
@@ -4192,5 +4200,219 @@
   "blemishUndoSpot": "마지막 곳 되돌리기",
   "@blemishUndoSpot": {
     "description": "잡티 붓 되돌리기 아이콘 버튼의 접근성 라벨 (방금 찍은 자리 하나 빼기)."
+  },
+  "idPhotoTitle": "증명사진",
+  "@idPhotoTitle": {
+    "description": "증명사진 화면 제목·홈 칸"
+  },
+  "idPhotoFreeTitle": "이력서·프로필",
+  "@idPhotoFreeTitle": {
+    "description": "증명사진: 자유 묶음 제목"
+  },
+  "idPhotoFreeBody": "배경색과 피부 보정을 고를 수 있어요",
+  "@idPhotoFreeBody": {
+    "description": "증명사진: 자유 묶음 설명"
+  },
+  "idPhotoOfficialTitle": "여권·신분증",
+  "@idPhotoOfficialTitle": {
+    "description": "증명사진: 제출용 묶음 제목"
+  },
+  "idPhotoOfficialBody": "보정하거나 배경을 바꾼 사진은 반려돼요. 그래서 크기만 정확히 맞춰요",
+  "@idPhotoOfficialBody": {
+    "description": "증명사진: 제출용 묶음 설명 (외교부 여권안내 근거)"
+  },
+  "idPhotoPassport": "여권",
+  "@idPhotoPassport": {
+    "description": "증명사진 규격 이름"
+  },
+  "idPhotoLicense": "운전면허증",
+  "@idPhotoLicense": {
+    "description": "증명사진 규격 이름"
+  },
+  "idPhotoForeigner": "외국인등록증",
+  "@idPhotoForeigner": {
+    "description": "증명사진 규격 이름"
+  },
+  "idPhotoResume": "이력서 3×4",
+  "@idPhotoResume": {
+    "description": "증명사진 규격 이름 (3×4cm)"
+  },
+  "idPhotoResumeLarge": "이력서 3.5×4.5",
+  "@idPhotoResumeLarge": {
+    "description": "증명사진 규격 이름 (3.5×4.5cm)"
+  },
+  "idPhotoProfile": "정사각 프로필",
+  "@idPhotoProfile": {
+    "description": "증명사진 규격 이름"
+  },
+  "idPhotoFromAi": "증명사진 크기로 맞추기",
+  "@idPhotoFromAi": {
+    "description": "AI 정장 증명사진 결과 화면 버튼: 규격 맞추기로 간다"
+  },
+  "idPhotoAiCard": "AI 스튜디오",
+  "@idPhotoAiCard": {
+    "description": "AI 로 정장·배경까지 만드는 증명사진 카드"
+  },
+  "idPhotoFinding": "얼굴 자리를 맞추고 있어요",
+  "@idPhotoFinding": {
+    "description": "사진을 연 뒤 기다리는 동안"
+  },
+  "idPhotoNoFace": "얼굴을 찾지 못했어요. 앞을 보고 찍은 사진으로 골라 주세요",
+  "@idPhotoNoFace": {
+    "description": "얼굴이 없는 사진을 골랐을 때"
+  },
+  "idPhotoPickAnother": "다른 사진",
+  "@idPhotoPickAnother": {
+    "description": "얼굴을 못 찾았을 때 버튼"
+  },
+  "idPhotoMoveHint": "끌어서 옮기고, 두 번 누르면 제자리로 와요",
+  "@idPhotoMoveHint": {
+    "description": "증명사진 미리보기 아래 한 줄"
+  },
+  "idPhotoPreview": "증명사진 미리보기",
+  "@idPhotoPreview": {
+    "description": "화면 읽기: 미리보기"
+  },
+  "idPhotoSize": "크기",
+  "@idPhotoSize": {
+    "description": "고르기 줄 제목"
+  },
+  "idPhotoBackdrop": "배경",
+  "@idPhotoBackdrop": {
+    "description": "고르기 줄 제목"
+  },
+  "idPhotoBackdropWhite": "흰색",
+  "@idPhotoBackdropWhite": {
+    "description": "배경색"
+  },
+  "idPhotoBackdropGray": "연회색",
+  "@idPhotoBackdropGray": {
+    "description": "배경색"
+  },
+  "idPhotoBackdropSky": "하늘색",
+  "@idPhotoBackdropSky": {
+    "description": "배경색"
+  },
+  "idPhotoBackdropPink": "연분홍",
+  "@idPhotoBackdropPink": {
+    "description": "배경색"
+  },
+  "idPhotoBackdropOriginal": "찍은 그대로",
+  "@idPhotoBackdropOriginal": {
+    "description": "배경을 안 바꿈"
+  },
+  "idPhotoRetouch": "피부 보정",
+  "@idPhotoRetouch": {
+    "description": "고르기 줄 제목"
+  },
+  "idPhotoRetouchNone": "안 함",
+  "@idPhotoRetouchNone": {
+    "description": "보정 세기"
+  },
+  "idPhotoRetouchLight": "은은하게",
+  "@idPhotoRetouchLight": {
+    "description": "보정 세기"
+  },
+  "idPhotoRetouchMore": "조금 더",
+  "@idPhotoRetouchMore": {
+    "description": "보정 세기"
+  },
+  "idPhotoQuality": "화질",
+  "@idPhotoQuality": {
+    "description": "고르기 줄 제목"
+  },
+  "idPhotoQualityNormal": "보통",
+  "@idPhotoQualityNormal": {
+    "description": "화질 (300dpi). 뒤에 픽셀 수가 붙는다"
+  },
+  "idPhotoQualityHigh": "고화질",
+  "@idPhotoQualityHigh": {
+    "description": "화질 (600dpi). 뒤에 픽셀 수가 붙는다"
+  },
+  "idPhotoFileSize": "파일 용량",
+  "@idPhotoFileSize": {
+    "description": "고르기 줄 제목"
+  },
+  "idPhotoFileSizeAny": "제한 없음",
+  "@idPhotoFileSizeAny": {
+    "description": "파일 용량"
+  },
+  "idPhotoFileSizeMax": "{kb}KB 이하",
+  "@idPhotoFileSizeMax": {
+    "description": "파일 용량 상한",
+    "placeholders": {
+      "kb": {
+        "type": "int"
+      }
+    }
+  },
+  "idPhotoSheetButton": "인화용 저장",
+  "@idPhotoSheetButton": {
+    "description": "4×6 인화지에 여러 장 놓아 저장"
+  },
+  "idPhotoSaveButton": "사진 저장",
+  "@idPhotoSaveButton": {
+    "description": "증명사진 한 장 저장"
+  },
+  "idPhotoSavedToast": "저장했어요 ({kb}KB)",
+  "@idPhotoSavedToast": {
+    "description": "저장 완료. 접수 화면 용량 제한 때문에 크기를 알려 준다",
+    "placeholders": {
+      "kb": {
+        "type": "int"
+      }
+    }
+  },
+  "idPhotoSaveFailed": "사진첩에 넣지 못했어요. 권한을 확인해 주세요",
+  "@idPhotoSaveFailed": {
+    "description": "저장 실패"
+  },
+  "idPhotoTooBig": "이 용량에는 담을 수 없어요. 더 큰 용량을 골라 주세요",
+  "@idPhotoTooBig": {
+    "description": "용량 안에 못 넣음"
+  },
+  "idPhotoOkHead": "머리 크기가 규격에 맞아요",
+  "@idPhotoOkHead": {
+    "description": "규격 검사 통과"
+  },
+  "idPhotoIssueHeadBig": "머리가 커요. 조금 더 멀리서 찍은 사진이 좋아요",
+  "@idPhotoIssueHeadBig": {
+    "description": "규격 검사: 머리가 큼"
+  },
+  "idPhotoIssueHeadSmall": "머리가 작아요. 두 손가락으로 키워 주세요",
+  "@idPhotoIssueHeadSmall": {
+    "description": "규격 검사: 머리가 작음"
+  },
+  "idPhotoOkBackground": "배경이 희고 고르게 나왔어요",
+  "@idPhotoOkBackground": {
+    "description": "규격 검사 통과"
+  },
+  "idPhotoIssueBackground": "배경이 흰색이 아니에요. 흰 벽 앞에서 찍어 주세요",
+  "@idPhotoIssueBackground": {
+    "description": "규격 검사: 배경색"
+  },
+  "idPhotoIssueShadow": "배경에 그림자나 무늬가 있어요. 벽에서 한 걸음 떨어져 주세요",
+  "@idPhotoIssueShadow": {
+    "description": "규격 검사: 배경 고르지 않음"
+  },
+  "idPhotoOkFacing": "앞을 보고 있어요",
+  "@idPhotoOkFacing": {
+    "description": "규격 검사 통과"
+  },
+  "idPhotoIssueTurned": "고개가 돌아가 있어요. 앞을 보고 찍어 주세요",
+  "@idPhotoIssueTurned": {
+    "description": "규격 검사: 고개"
+  },
+  "idPhotoOkDetail": "화질이 넉넉해요",
+  "@idPhotoOkDetail": {
+    "description": "규격 검사 통과"
+  },
+  "idPhotoIssueDetail": "사진이 작아 흐릴 수 있어요. 더 크게 찍은 사진이 좋아요",
+  "@idPhotoIssueDetail": {
+    "description": "규격 검사: 화질"
+  },
+  "idPhotoOfficialNote": "최근 6개월 안에 찍은 사진만 쓸 수 있어요. 마지막 확인은 접수처에서 해요",
+  "@idPhotoOfficialNote": {
+    "description": "제출용 안내"
   }
 }

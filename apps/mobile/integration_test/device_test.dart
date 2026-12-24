@@ -13,6 +13,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
+import 'package:beautychange/features/id_photo/id_photo_maker.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -216,6 +217,39 @@ void main() {
     _say('MEASURE: 입술 붉은 기 원본 ${red(before)} → 저장 ${red(out)}');
     expect(red(out), greaterThan(red(before)), reason: '화장이 저장 사진에 들어갔다');
     _say('RESULT_FILE:${result.path}');
+
+    // 증명사진: 진짜 ML Kit 로 사람과 배경을 가른다.
+    final maker = container.read(idPhotoMakerProvider);
+    final idWatch = Stopwatch()..start();
+    final subject = await maker.open(src.path);
+    expect(subject, isNotNull);
+    final mask = subject!.mask;
+    _say(
+      'MEASURE: 증명사진 열기 ${idWatch.elapsedMilliseconds}ms, 사람 지도 ${mask?.width}×${mask?.height}, '
+      '머리 ${subject.head.crownY.round()}~${subject.head.chinY.round()} / ${subject.height}, '
+      '고개 ${subject.turn.toStringAsFixed(1)}도',
+    );
+    expect(mask, isNotNull, reason: '사람·배경 가르기');
+    // 얼굴 가운데는 사람, 왼쪽 위 구석은 배경.
+    expect(mask!.at(f.center.dx, f.center.dy), greaterThan(0.8));
+    expect(mask.at(0.03, 0.03), lessThan(0.2));
+    router.go(Routes.idPhoto);
+    await shot(tester, '15_id_photo');
+    router.go(Routes.idPhotoWith(spec: 'resume_3x4', source: src.path));
+    await until(
+      tester,
+      '증명사진 맞추기',
+      () => find.byKey(const ValueKey('idPhoto.preview')).evaluate().isNotEmpty,
+    );
+    await shot(tester, '16_id_photo_resume');
+    router.go(Routes.idPhotoWith(spec: 'passport', source: src.path));
+    await wait(tester, 1000);
+    await until(
+      tester,
+      '여권 맞추기',
+      () => find.byKey(const ValueKey('idPhoto.preview')).evaluate().isNotEmpty,
+    );
+    await shot(tester, '17_id_photo_passport');
 
     // 어두운 화면.
     container

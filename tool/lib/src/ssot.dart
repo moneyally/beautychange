@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:bc_tool/src/ai_templates.dart';
+import 'package:bc_tool/src/id_photos.dart';
 
 import 'package:bc_tool/src/repo.dart';
 import 'package:bc_tool/src/yaml_util.dart';
@@ -44,6 +45,9 @@ class Ssot {
     s.aiTemplates = repo.exists('ssot/ai_templates.yaml')
         ? AiTemplatesSpec.parse(yaml('ssot/ai_templates.yaml'), s.schemaErrors)
         : AiTemplatesSpec.empty();
+    s.idPhotos = repo.exists('ssot/id_photos.yaml')
+        ? IdPhotosSpec.parse(yaml('ssot/id_photos.yaml'), s.schemaErrors)
+        : IdPhotosSpec.empty();
     return s;
   }
 
@@ -59,6 +63,7 @@ class Ssot {
   late FaceEffectsSpec faceEffects;
   late TokensSpec tokens;
   late AiTemplatesSpec aiTemplates;
+  late IdPhotosSpec idPhotos;
   late Map<String, Object?> gates;
 }
 

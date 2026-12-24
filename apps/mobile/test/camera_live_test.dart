@@ -1363,6 +1363,7 @@ void main() {
       expect(LiveCameraEngine.drawsTool(tool('face.shape.slim')), isFalse);
       expect(LiveCameraEngine.drawsTool(tool('skin.detail')), isFalse, reason: '카메라 셰이더엔 선명하게가 없다');
       expect(LiveCameraEngine.drawsTool(tool('skin.wrinkle')), isFalse, reason: '주름 완화는 편집기만');
+      expect(LiveCameraEngine.drawsTool(tool('beauty.auto')), isFalse, reason: '원탭 보정은 편집기만');
     });
 
     test('보정 계획에서 피부 값만 미리보기에 넘기고, 찍으면 필터 사진·입히기 전 사진 둘 다 같은 피부 보정', () async {

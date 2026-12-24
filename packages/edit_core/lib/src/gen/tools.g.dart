@@ -49,7 +49,7 @@ const builtInTools = <ToolDef>[
     accumulate: false,
     presetable: false,
     minorHidden: false,
-    macro: true,
+    macro: false,
     release: ReleaseScope.must,
     label: 'toolBeautyAuto',
     params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 30)],

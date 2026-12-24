@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 
@@ -248,6 +249,11 @@ MakeupRecipe makeupOf(RenderPlan plan) {
         brow = part(s.params);
       case 'makeup.lens':
         lens = part(s.params);
+      case 'beauty.auto':
+        // 원탭 보정 묶음(live_heal.dart beautyAuto). 단계 안 순서상 원탭(0)이 눈 밑(20)·치아(60)보다 먼저 — 따로 고치면 그 값.
+        final k = unit(s.params['amount']);
+        dark = beautyAuto.darkCircle * k;
+        teeth = beautyAuto.teeth * k;
       case 'skin.darkcircle':
         dark = unit(s.params['amount']);
       case 'skin.teeth':

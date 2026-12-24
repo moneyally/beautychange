@@ -338,6 +338,7 @@ double _curveAt(Uint8List t, int ch, double v) {
 /// 실시간 렌더러가 그릴 수 있는 도구와 값.
 const Set<String> liveTools = {
   ...reshapeTools,
+  'beauty.auto',
   'adjust.auto',
   'adjust.basic',
   'adjust.curve',
@@ -518,6 +519,17 @@ class LiveRecipe {
           angle = (((s.params['angle'] as num?) ?? 0).round() % 360 + 360) % 360;
           flipH = s.params['flipH'] == true;
           flipV = s.params['flipV'] == true;
+        case 'beauty.auto':
+          // 원탭 보정 = 피부 값 묶음 × 세기 (live_heal.dart beautyAuto). 단계 안 순서상 먼저라 부위 도구가 덮어쓴다.
+          final k = _unit(s.params['amount']);
+          skin = (
+            smooth: beautyAuto.smooth * k,
+            texture: beautyAuto.texture,
+            warmth: 0,
+            brightness: beautyAuto.brightness * k,
+            shine: beautyAuto.shine * k,
+            detail: beautyAuto.detail * k,
+          );
         case 'skin.smooth':
           skin = (
             smooth: _unit(s.params['amount']),

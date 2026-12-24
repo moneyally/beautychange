@@ -43,10 +43,12 @@ void main() {
     return app;
   }
 
-  test('자동 보정은 편집기가 여는 macro 도구이고, 얼굴 한 번에 보정(macro)은 아직 숨긴다', () {
+  test('자동 보정은 편집기가 여는 macro 도구이고, 원탭 보정·메이크업 룩은 값 묶음으로 바로 그린다', () {
     expect(editorSupports(ToolRegistry.builtIn['adjust.auto']!), isTrue);
     expect(liveSupportsTool(ToolRegistry.builtIn['adjust.auto']!), isTrue);
-    expect(editorSupports(ToolRegistry.builtIn['beauty.auto']!), isFalse, reason: '얼굴 한 번에 보정은 아직');
+    // 원탭 보정도 macro 를 빼고 피부 값 묶음으로 바로 그린다 (ADR 0035 보탬 3).
+    expect(ToolRegistry.builtIn['beauty.auto']!.macro, isFalse);
+    expect(editorSupports(ToolRegistry.builtIn['beauty.auto']!), isTrue);
     // 메이크업 룩은 macro 를 빼고 부위 묶음으로 바로 그린다 (ADR 0035 보탬 1).
     expect(ToolRegistry.builtIn['makeup.look']!.macro, isFalse);
     expect(editorSupports(ToolRegistry.builtIn['makeup.look']!), isTrue);

@@ -51,7 +51,7 @@ void main() {
     });
 
     test('매크로·모르는 도구·끈 op 는 그리지 않는다', () {
-      final macro = op('beauty.auto');
+      final macro = op('adjust.auto');
       final unknown = op('future.tool');
       final off = op('adjust.basic', {'brightness': 10});
       final s = stackOf([macro, unknown, off]).toggle(off.id);

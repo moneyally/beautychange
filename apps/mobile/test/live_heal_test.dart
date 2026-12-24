@@ -433,6 +433,43 @@ void main() {
     });
   });
 
+  group('원탭 보정', () {
+    test('세기 하나로 매끈·밝기·광·선명하게·잡티·눈 밑·치아를 같이, 부위를 따로 고치면 그 값', () {
+      final all = LiveRecipe.from(
+        _plan([
+          ('beauty.auto', {'amount': 100}),
+        ]),
+      );
+      expect(all.skin.smooth, beautyAuto.smooth);
+      expect(all.skin.brightness, beautyAuto.brightness);
+      expect(all.skin.shine, beautyAuto.shine);
+      expect(all.skin.detail, beautyAuto.detail);
+      expect(all.heal.auto, beautyAuto.blemish);
+      expect(all.makeup.darkCircle, beautyAuto.darkCircle);
+      expect(all.makeup.teeth, beautyAuto.teeth);
+      final half = LiveRecipe.from(
+        _plan([
+          ('beauty.auto', {'amount': 50}),
+        ]),
+      );
+      expect(half.skin.smooth, beautyAuto.smooth * 0.5);
+      // 부위 도구가 이긴다 — 잡티(①)는 단계 순서상 원탭(⑤)보다 먼저 읽혀도 마찬가지.
+      final mixed = LiveRecipe.from(
+        _plan([
+          ('beauty.auto', {'amount': 100}),
+          ('skin.smooth', {'amount': 20, 'texture': 35}),
+          ('skin.blemish.auto', {'amount': 10}),
+          ('skin.darkcircle', {'amount': 0}),
+        ]),
+      );
+      expect(mixed.skin.smooth, 0.2);
+      expect(mixed.skin.brightness, beautyAuto.brightness, reason: '안 고친 값은 원탭 그대로');
+      expect(mixed.heal.auto, 0.1);
+      expect(mixed.makeup.darkCircle, 0);
+      expect(liveTools, contains('beauty.auto'));
+    });
+  });
+
   group('편집기 (엔진 없는 빌드)', () {
     final t = DateTime(2026, 12, 24);
     const args = EditorArgs(projectId: 'p1', category: ToolCategory.beauty);
@@ -464,6 +501,7 @@ void main() {
       final c = await open(tester, _pixels());
       expect(c.hasBlemishes, isTrue);
       expect(c.toolsIn(ToolCategory.beauty).map((t) => t.id), contains('skin.blemish.auto'));
+      expect(c.toolsIn(ToolCategory.beauty).first.id, 'beauty.auto', reason: '원탭 보정이 맨 앞');
       expect(tester.takeException(), isNull);
     });
 
@@ -554,6 +592,7 @@ void main() {
       }
       final c = app.container.read(editorControllerProvider(args).notifier);
       expect(c.toolsIn(ToolCategory.beauty).map((t) => t.id), isNot(contains('skin.wrinkle')));
+      expect(c.toolsIn(ToolCategory.beauty).map((t) => t.id), isNot(contains('beauty.auto')));
       expect(c.toolsIn(ToolCategory.beauty).map((t) => t.id), contains('skin.detail'));
     });
 

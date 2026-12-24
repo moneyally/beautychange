@@ -94,14 +94,42 @@ double blemishThreshold(double amount) => _lerp(0.11, 0.03, amount.clamp(0.0, 1.
 /// 붓 반지름 값(tools.yaml radius 4~64) → 짧은 변 비율. 1000 픽셀 짧은 변 사진에서 그 픽셀 수.
 double manualRadius(Object? v) => (((v as num?) ?? 16).clamp(4, 64)) / 1000;
 
+/// 원탭 보정(beauty.auto) 묶음: 세기 1 일 때 각 피부 값. 세기만큼 곱한다 (부위 도구를 따로 쓰면 그 값이 이긴다).
+/// 얼굴을 본 결과도 쓴다 — 잡티는 찾은 자리만, 치아는 이가 보일 때만 칠해진다.
+const ({
+  double smooth,
+  double texture,
+  double brightness,
+  double shine,
+  double detail,
+  double blemish,
+  double darkCircle,
+  double teeth,
+})
+beautyAuto = (
+  smooth: 0.6,
+  texture: 0.45,
+  brightness: 0.3,
+  shine: 0.4,
+  detail: 0.2,
+  blemish: 0.7,
+  darkCircle: 0.5,
+  teeth: 0.35,
+);
+
 /// 계획에서 잡티 값만. 붓 자리는 op 마다 쌓인다 (tools.yaml accumulate).
 Heal healOf(RenderPlan plan) {
   var auto = 0.0;
   var wrinkle = 0.0;
+  // 잡티 자동을 직접 정했으면 원탭 보정보다 그 값 (단계 순서상 잡티(①)가 원탭(⑤)보다 먼저 읽힌다).
+  var explicit = false;
   final manual = <HealSpot>[];
   for (final s in plan.steps) {
     switch (s.tool.id) {
+      case 'beauty.auto' when !explicit:
+        auto = (((s.params['amount'] as num?) ?? 0) / 100).clamp(0.0, 1.0) * beautyAuto.blemish;
       case 'skin.blemish.auto':
+        explicit = true;
         auto = (((s.params['amount'] as num?) ?? 0) / 100).clamp(0.0, 1.0);
       case 'skin.wrinkle':
         wrinkle = (((s.params['amount'] as num?) ?? 0) / 100).clamp(0.0, 1.0);

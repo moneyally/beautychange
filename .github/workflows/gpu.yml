@@ -1,0 +1,53 @@
+# 저장·미리보기 그리기 코드가 진짜 애플 그래픽(Metal)에서 제대로 그려지는지 두 종류 맥에서 견준다. 비밀값은 쓰지 않는다.
+name: gpu
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/gpu.yml
+      - tool/device/gpu_probe/**
+      - apps/mobile/integration_test/gpu_probe_test.dart
+      - apps/mobile/shaders/**
+      - apps/mobile/lib/features/editor/live/**
+permissions:
+  contents: read
+env:
+  FLUTTER_VERSION: 3.50.3
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          uname -m; system_profiler SPDisplaysDataType || true
+      - name: 아이폰 켜기
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(r,x['name'],x['udid']) for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')]
+          print(c[-1][2])")
+          echo "DEVICE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+      - run: tool/device/gpu_probe/make.sh "$RUNNER_TEMP/probe"
+      - name: 돌리기
+        run: |
+          mkdir -p out && here=$PWD && cd "$RUNNER_TEMP/probe"
+          set -o pipefail
+          flutter test integration_test/gpu_probe_test.dart -d "$DEVICE" --reporter expanded 2>&1 | tee "$here/out/log.txt"
+          grep -o 'PROBE: FILE .*' "$here/out/log.txt" | sed 's/PROBE: FILE //' | tr -d '\r' | while IFS= read -r f; do cp "$f" "$here/out/"; done
+          grep -q 'PROBE: 끝' "$here/out/log.txt"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ${{ matrix.runner }}
+          path: out

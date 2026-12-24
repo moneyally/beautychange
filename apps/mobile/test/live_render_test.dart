@@ -571,11 +571,9 @@ void main() {
       final names = c.paramsOf(ToolRegistry.builtIn['adjust.basic']!).map((p) => p.name).toSet();
       expect(names, liveAdjustParams);
       expect(c.categories, contains(ToolCategory.beauty));
-      expect(
-        c.categories,
-        isNot(contains(ToolCategory.reshape)),
-        reason: '얼굴을 못 찾은 사진엔 얼굴형 묶음이 없다',
-      );
+      expect(c.toolsIn(ToolCategory.reshape).map((t) => t.id), [
+        'body.liquify',
+      ], reason: '얼굴을 못 찾은 사진엔 손으로 밀기만');
       expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), [
         'adjust.basic',
         'adjust.curve',

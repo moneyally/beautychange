@@ -1,5 +1,17 @@
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// 맨 위 시계·배터리 글자 색: 밝은 화면엔 어두운 글자, 어두운 화면엔 흰 글자.
+/// 제목 줄(AppBar)이 있는 화면은 제목 줄이 스스로 정한다 — 이건 제목 줄이 없는 화면(홈·AI·작업)이 앞 화면 색을 물려받지 않게.
+SystemUiOverlayStyle statusBarOn(Brightness background) {
+  final ink = background == Brightness.dark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: const Color(0x00000000),
+    statusBarBrightness: background,
+    statusBarIconBrightness: ink,
+  );
+}
 
 /// 디자인 토큰(ssot/design_tokens.json)에서 테마를 만든다. 화면 코드는 색·크기 숫자를 직접 쓰지 않는다.
 ThemeData buildTheme(Brightness brightness) {

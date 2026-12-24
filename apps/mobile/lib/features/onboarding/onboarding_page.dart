@@ -10,6 +10,7 @@ import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,50 +82,53 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       child: Theme(
         data: buildTheme(Brightness.dark),
         child: Builder(
-          builder: (context) => Scaffold(
-            body: Stack(
-              children: [
-                const Positioned.fill(child: OnboardingGlow()),
-                SafeArea(
-                  child: AnimatedSwitcher(
-                    duration: BcMotion.baseValue,
-                    child: KeyedSubtree(
-                      key: ValueKey(_step),
-                      child: switch (_step) {
-                        _Step.value => _ValueStep(onStart: () => _go(_Step.goal)),
-                        _Step.goal => _GoalStep(
-                          onPicked: (goal) {
-                            if (goal != null) {
-                              ref
-                                  .read(appSettingsProvider.notifier)
-                                  .update((s) => s.copyWith(goal: goal));
-                            }
-                            _go(_Step.age);
-                          },
-                        ),
-                        _Step.age => _AgeStep(
-                          year: _year,
-                          onChanged: (y) => _year = y,
-                          onConfirm: _confirmAge,
-                        ),
-                        _Step.guardian => _StepScaffold(
-                          title: l.guardianTitle,
-                          body: l.guardianBody,
-                          primary: l.commonContinue,
-                          onPrimary: () => _go(_Step.pick),
-                        ),
-                        _Step.pick => _StepScaffold(
-                          title: l.onboardingPickTitle,
-                          primary: l.onboardingPickButton,
-                          onPrimary: _pick,
-                          secondary: l.onboardingSkip,
-                          onSecondary: _finishWithoutPhoto,
-                        ),
-                      },
+          builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: statusBarOn(Brightness.dark),
+            child: Scaffold(
+              body: Stack(
+                children: [
+                  const Positioned.fill(child: OnboardingGlow()),
+                  SafeArea(
+                    child: AnimatedSwitcher(
+                      duration: BcMotion.baseValue,
+                      child: KeyedSubtree(
+                        key: ValueKey(_step),
+                        child: switch (_step) {
+                          _Step.value => _ValueStep(onStart: () => _go(_Step.goal)),
+                          _Step.goal => _GoalStep(
+                            onPicked: (goal) {
+                              if (goal != null) {
+                                ref
+                                    .read(appSettingsProvider.notifier)
+                                    .update((s) => s.copyWith(goal: goal));
+                              }
+                              _go(_Step.age);
+                            },
+                          ),
+                          _Step.age => _AgeStep(
+                            year: _year,
+                            onChanged: (y) => _year = y,
+                            onConfirm: _confirmAge,
+                          ),
+                          _Step.guardian => _StepScaffold(
+                            title: l.guardianTitle,
+                            body: l.guardianBody,
+                            primary: l.commonContinue,
+                            onPrimary: () => _go(_Step.pick),
+                          ),
+                          _Step.pick => _StepScaffold(
+                            title: l.onboardingPickTitle,
+                            primary: l.onboardingPickButton,
+                            onPrimary: _pick,
+                            secondary: l.onboardingSkip,
+                            onSecondary: _finishWithoutPhoto,
+                          ),
+                        },
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

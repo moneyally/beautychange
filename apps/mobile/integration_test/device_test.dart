@@ -40,11 +40,16 @@ void main() {
     await tester.pump();
   }
 
-  /// 화면이 자리 잡은 뒤 바깥 스크립트에 찍어 달라고 하고, 찍을 시간을 준다.
+  /// 화면이 자리 잡은 뒤 바깥 스크립트에 찍어 달라고 하고, 찍었다는 표시(shot_<이름> 파일)가 올 때까지 그 화면에 머문다.
   Future<void> shot(WidgetTester tester, String name) async {
     await wait(tester, 1200);
+    final done = File('${(await getTemporaryDirectory()).path}/shot_$name');
     _say('SHOT:$name');
-    await wait(tester, 3500);
+    final end = DateTime.now().add(const Duration(seconds: 40));
+    while (!done.existsSync() && DateTime.now().isBefore(end)) {
+      await wait(tester, 200);
+    }
+    if (!done.existsSync()) _say('SHOT_LATE:$name');
   }
 
   Future<void> until(WidgetTester tester, String what, bool Function() ok, {int sec = 60}) async {
@@ -250,6 +255,19 @@ void main() {
 
     _say('MEASURE: 입술 붉은 기 원본 ${red(before)} → 저장 ${red(out)}');
     expect(red(out), greaterThan(red(before)), reason: '화장이 저장 사진에 들어갔다');
+    // 그림이 통째로 제대로 나왔나: 거의 흰 가로줄이 새로 생기면 그래픽이 덜 그린 것 (2026-12-24 아이폰 흉내 폰에서 실제).
+    // 이 사진엔 원래 그런 줄이 하나도 없다.
+    final blank = [
+      for (var y = 0; y < out.height; y++)
+        if ([
+              for (var x = 0; x < out.width; x += 4)
+                if (out.getPixel(x, y) case final p when math.min(p.r, math.min(p.g, p.b)) > 247) x,
+            ].length >
+            out.width / 4 * 0.6)
+          y,
+    ];
+    _say('MEASURE: 저장 사진의 빈 줄 ${blank.length}');
+    expect(blank, isEmpty, reason: '저장 사진에 덜 그려진 줄');
     // 민 자리가 저장 사진에서도 달라졌나 (그물이 비거나 원본 그대로면 0 에 가깝다).
     var most = 0.0;
     for (var i = 0; i < 60; i++) {
@@ -343,5 +361,5 @@ void main() {
     await shot(tester, '21_my_dark');
     expect(tester.takeException(), isNull);
     _say('DEVICE_TEST_DONE');
-  }, timeout: const Timeout(Duration(minutes: 12)));
+  }, timeout: const Timeout(Duration(minutes: 20)));
 }

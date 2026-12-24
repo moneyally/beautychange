@@ -4,6 +4,7 @@ import 'package:beautychange/core/analytics/session_tracker.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,6 +34,10 @@ class BeautychangeApp extends ConsumerWidget {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: statusBarOn(Theme.of(context).brightness),
+        child: child!,
+      ),
     );
   }
 }

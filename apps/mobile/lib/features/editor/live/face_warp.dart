@@ -5,6 +5,32 @@ import 'dart:ui' show Offset, Rect, Size;
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 
+/// 사진에서 찾은 잡티 하나 (바로 세운 그림 0~1). [r] 은 그림 짧은 변에 대한 반지름 비율,
+/// [score] 는 둘레보다 얼마나 진·붉은가 (0~1, 클수록 또렷한 잡티).
+/// [dirs] 는 덮을 피부를 가져올 방향 (여덟 방향 중 맨 피부인 쪽, 비트 i = 오른쪽부터 시계 방향 45°×i). 0 이면 네 대각선.
+@immutable
+class Blemish {
+  const new(this.x, this.y, this.r, this.score, {this.dirs = 0});
+
+  final double x;
+  final double y;
+  final double r;
+  final double score;
+  final int dirs;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Blemish &&
+      other.x == x &&
+      other.y == y &&
+      other.r == r &&
+      other.score == score &&
+      other.dirs == dirs;
+
+  @override
+  int get hashCode => Object.hash(x, y, r, score, dirs);
+}
+
 /// 사진 속 얼굴 하나의 윤곽 (바로 세운 사진 기준 0~1). ML Kit 얼굴 윤곽(face·leftEye·rightEye)에서 온다.
 @immutable
 class FaceGeometry {
@@ -25,6 +51,7 @@ class FaceGeometry {
     this.rightBrowBottom = const [],
     this.lipsCovered = false,
     this.teeth,
+    this.blemishes = const [],
   });
 
   /// 얼굴 테두리 점들 (순서는 쓰지 않는다 — 각도로 고른다).
@@ -56,27 +83,32 @@ class FaceGeometry {
   /// 사진에서 보이는 치아 자리 (치아 미백이 칠할 곳). 입을 다물었거나 치아가 안 보이면 null → 치아 미백 숨김.
   final TeethMask? teeth;
 
+  /// 사진에서 찾은 잡티 자리 (잡티 자동 지우기가 쓴다, live_heal.dart blemishesIn). 얼굴을 찾을 때 한 번.
+  final List<Blemish> blemishes;
+
   FaceGeometry withLipsCovered(bool covered) => withMarks(lipsCovered: covered);
 
   /// 사진 색으로 잰 표시를 붙인 것 (얼굴을 찾을 때 한 번, FaceStore).
-  FaceGeometry withMarks({bool? lipsCovered, TeethMask? teeth}) => FaceGeometry(
-    oval: oval,
-    leftEye: leftEye,
-    rightEye: rightEye,
-    mouth: mouth,
-    upperLip: upperLip,
-    leftBrow: leftBrow,
-    rightBrow: rightBrow,
-    noseBottom: noseBottom,
-    leftCheek: leftCheek,
-    rightCheek: rightCheek,
-    innerUpperLip: innerUpperLip,
-    innerLowerLip: innerLowerLip,
-    leftBrowBottom: leftBrowBottom,
-    rightBrowBottom: rightBrowBottom,
-    lipsCovered: lipsCovered ?? this.lipsCovered,
-    teeth: teeth ?? this.teeth,
-  );
+  FaceGeometry withMarks({bool? lipsCovered, TeethMask? teeth, List<Blemish>? blemishes}) =>
+      FaceGeometry(
+        oval: oval,
+        leftEye: leftEye,
+        rightEye: rightEye,
+        mouth: mouth,
+        upperLip: upperLip,
+        leftBrow: leftBrow,
+        rightBrow: rightBrow,
+        noseBottom: noseBottom,
+        leftCheek: leftCheek,
+        rightCheek: rightCheek,
+        innerUpperLip: innerUpperLip,
+        innerLowerLip: innerLowerLip,
+        leftBrowBottom: leftBrowBottom,
+        rightBrowBottom: rightBrowBottom,
+        lipsCovered: lipsCovered ?? this.lipsCovered,
+        teeth: teeth ?? this.teeth,
+        blemishes: blemishes ?? this.blemishes,
+      );
 
   bool get usable => oval.length >= 8 && leftEye.length >= 3 && rightEye.length >= 3;
 
@@ -115,7 +147,8 @@ class FaceGeometry {
       _listEq(other.leftBrowBottom, leftBrowBottom) &&
       _listEq(other.rightBrowBottom, rightBrowBottom) &&
       other.lipsCovered == lipsCovered &&
-      other.teeth == teeth;
+      other.teeth == teeth &&
+      listEquals(other.blemishes, blemishes);
 
   @override
   int get hashCode => Object.hash(
@@ -135,6 +168,7 @@ class FaceGeometry {
       ...leftBrowBottom,
       ...rightBrowBottom,
     ]),
+    Object.hashAll(blemishes),
   );
 
   static bool _listEq(List<Offset> a, List<Offset> b) {

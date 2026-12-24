@@ -4103,5 +4103,18 @@
   "paramValueGlam": "또렷하게",
   "@paramValueGlam": {
     "description": "메이크업 룩: 진한 립·아이라인·속눈썹"
+  },
+  "blemishTapHint": "지울 곳을 사진에서 눌러요",
+  "@blemishTapHint": {
+    "description": "잡티 붓을 열었을 때 조절판 안내. 사진을 누르면 그 자리를 지운다."
+  },
+  "blemishSpotCount": "{count}곳을 지웠어요",
+  "@blemishSpotCount": {
+    "description": "잡티 붓으로 지운 자리 수.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "blemishUndoSpot": "마지막 곳 되돌리기",
+  "@blemishUndoSpot": {
+    "description": "잡티 붓 되돌리기 아이콘 버튼의 접근성 라벨 (방금 찍은 자리 하나 빼기)."
   }
 }

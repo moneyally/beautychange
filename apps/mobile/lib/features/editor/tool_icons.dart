@@ -6,6 +6,7 @@ const Map<String, IconData> toolItemIcons = {
   'beauty.auto': Icons.auto_fix_high,
   'skin.smooth': Icons.blur_on,
   'skin.blemish.auto': Icons.healing,
+  'skin.blemish.manual': Icons.touch_app,
   'skin.darkcircle': Icons.dark_mode,
   'skin.tone': Icons.wb_sunny,
   'skin.shine': Icons.water_drop,

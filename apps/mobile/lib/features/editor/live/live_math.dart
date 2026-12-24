@@ -5,6 +5,7 @@ import 'dart:ui' show Offset, Size;
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
+import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:edit_core/edit_core.dart';
@@ -334,6 +335,8 @@ const Set<String> liveTools = {
   'skin.smooth',
   'skin.tone',
   'skin.shine',
+  'skin.blemish.auto',
+  'skin.blemish.manual',
   'effect.grain',
   'effect.vignette',
   'effect.sparkle',
@@ -454,6 +457,7 @@ class LiveRecipe {
     this.finish = noFinish,
     this.stamp,
     this.makeup = MakeupRecipe.none,
+    this.heal = Heal.none,
   });
 
   /// [crop] 이 false 면 자르기를 빼고 만든다 (자르기 틀을 고르는 동안 전체 그림을 보여 줄 때).
@@ -577,6 +581,7 @@ class LiveRecipe {
       finish: Finish(curve: curve, hsl: hsl),
       stamp: stamp,
       makeup: makeupOf(plan),
+      heal: healOf(plan),
     );
   }
 
@@ -647,6 +652,9 @@ class LiveRecipe {
   /// 화장 단계 (ADR 0035). 얼굴을 못 찾은 사진이면 그리지 않는다.
   final MakeupRecipe makeup;
 
+  /// 잡티 지우기 (원본 단계, live_heal.dart). 필터·얼굴형보다 먼저 원본에서 지운다.
+  final Heal heal;
+
   /// 셰이더 단계(피부·톤·곡선·색상별)가 있는가.
   bool get hasTone => tone != noTone || skin != noSkin || finish.active;
 
@@ -683,6 +691,26 @@ class LiveRecipe {
     final rx = px * math.cos(rad) - py * math.sin(rad);
     final ry = px * math.sin(rad) + py * math.cos(rad);
     return Offset(rx + fullW / 2 - crop.x * fullW, ry + fullH / 2 - crop.y * fullH);
+  }
+
+  /// [baseToOut] 의 거꾸로: 결과 칸 [out] 의 자리 → 원본 그림 0~1 자리 (붓으로 누른 곳을 원본에 적을 때).
+  Offset outToBase(int baseW, int baseH, Size out, Offset p) {
+    final rot = rotatedSize(baseW, baseH);
+    final crop = cropFor(rot.w, rot.h);
+    final fullW = out.width / crop.w;
+    final fullH = out.height / crop.h;
+    final w = swapsSides ? fullH : fullW;
+    final h = swapsSides ? fullW : fullH;
+    final rad0 = (angle % 90) * math.pi / 180;
+    final cover = angle % 90 == 0 ? 1.0 : math.cos(rad0) + math.sin(rad0) * math.max(w / h, h / w);
+    final rx = p.dx - fullW / 2 + crop.x * fullW;
+    final ry = p.dy - fullH / 2 + crop.y * fullH;
+    final rad = angle * math.pi / 180;
+    var px = rx * math.cos(rad) + ry * math.sin(rad);
+    var py = -rx * math.sin(rad) + ry * math.cos(rad);
+    if (flipH) px = -px;
+    if (flipV) py = -py;
+    return Offset(px / (w * cover) + 0.5, py / (h * cover) + 0.5);
   }
 
   /// 90°·270° 면 가로세로가 바뀐다.

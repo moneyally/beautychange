@@ -375,11 +375,14 @@ class _PreviewArea extends StatelessWidget {
       );
     } else if (project != null && controller.liveOnly) {
       // 네이티브 엔진이 없으면 Flutter 안에서 같은 계획을 바로 그린다 (ADR 0016). 비교 중이면 원본.
+      // 잡티 붓을 열어 두면 사진을 누른 자리를 지운다.
+      final brush = draft != null && brushTools.contains(draft.tool.id) && !state.comparing;
       image = LivePhoto(
         sourcePath: project.sourcePath,
         plan: state.comparing ? controller.originalPlan : controller.previewPlan,
         luts: controller.luts,
         faces: state.faces ?? const [],
+        onTapBase: brush ? controller.addSpot : null,
       );
     } else if (project != null) {
       image = Image.file(
@@ -891,6 +894,26 @@ class _ParamControl extends StatelessWidget {
           colors: param.values,
           selected: value as String?,
           onSelect: (hex) => c.setParam(param.name, hex),
+        );
+      case ParamType.strokes when brushTools.contains(draft.tool.id):
+        // 붓: 사진을 눌러 찍는다. 여기는 안내 한 줄 + 방금 찍은 자리 되돌리기.
+        final count = value is List ? value.length : 0;
+        return Row(
+          children: [
+            Expanded(
+              child: Text(
+                count == 0 ? l.blemishTapHint : l.blemishSpotCount(count),
+                key: const ValueKey('editor.spots.hint'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('editor.spots.undo'),
+              tooltip: l.blemishUndoSpot,
+              onPressed: count == 0 ? null : c.undoSpot,
+              icon: const Icon(Icons.undo),
+            ),
+          ],
         );
       case ParamType.asset:
       case ParamType.color:

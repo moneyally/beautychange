@@ -985,5 +985,8 @@
   "paramValueCoral": "Coral",
   "paramValueRosy": "Rosy",
   "paramValueMlbb": "My lips",
-  "paramValueGlam": "Bold"
+  "paramValueGlam": "Bold",
+  "blemishTapHint": "Tap the photo where you want to clear",
+  "blemishSpotCount": "Cleared {count, plural, =1{1 spot} other{{count} spots}}",
+  "blemishUndoSpot": "Undo last spot"
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' show Offset;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
@@ -9,6 +10,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
@@ -204,6 +206,9 @@ class SaveFailed extends SaveOutcome {
 /// 편집기가 여는 macro 도구 (분석해서 다른 도구 값을 만든다). 나머지 macro(화장 한 번에 등)는 아직 숨긴다.
 const editorMacros = {'adjust.auto'};
 
+/// 사진을 눌러 자리를 찍는 도구 (strokes 값). 누를 때마다 자리가 늘고, 완료하면 op 하나로 쌓인다(accumulate).
+const brushTools = {'skin.blemish.manual'};
+
 bool editorSupports(ToolDef tool) {
   if (tool.isCloud || tool.release == ReleaseScope.later) return false;
   if (tool.macro && !editorMacros.contains(tool.id)) return false;
@@ -230,6 +235,9 @@ bool editorSupports(ToolDef tool) {
         if (p.values.isNotEmpty) continue;
         return false;
       case ParamType.strokes:
+        // 붓 자리는 사진을 눌러 찍는다 (편집기 미리보기 위 누르기, editor_page _PreviewArea).
+        if (brushTools.contains(tool.id)) continue;
+        return false;
       case ParamType.text:
         return false;
     }
@@ -382,6 +390,10 @@ class EditorController extends Notifier<EditorState> {
   /// 찾은 얼굴 중에 이가 보이는 얼굴이 있나 (치아 미백 보이기).
   bool get hasTeeth => state.faces?.any((f) => f.usable && f.teeth != null) ?? false;
 
+  /// 찾은 얼굴에 지울 만한 잡티가 하나라도 있나 (가장 세게 했을 때 기준 — 잡티 자동 보이기).
+  bool get hasBlemishes =>
+      state.faces?.any((f) => f.blemishes.any((b) => b.score >= blemishThreshold(1))) ?? false;
+
   PolicyContext get _policy => ref.read(policyContextProvider);
 
   /// 화면에 보이는 계획: 적용한 스택 + 열어 둔 도구 값.
@@ -453,6 +465,10 @@ class EditorController extends Notifier<EditorState> {
             (!live || !(reshapeTools.contains(t.id) || makeupTools.contains(t.id)) || hasFace) &&
             // 치아 미백은 사진에 이가 보일 때만 (입을 다문 사진엔 누를 게 없다).
             (!live || t.id != 'skin.teeth' || hasTeeth) &&
+            // 붓은 실시간 미리보기 위를 눌러 찍는다 — 네이티브 미리보기(Texture)엔 누를 자리가 아직 없다.
+            (live || !brushTools.contains(t.id)) &&
+            // 잡티 자동은 지울 잡티를 찾은 사진에서만 (깨끗한 얼굴엔 막대를 움직여도 바뀌는 게 없다).
+            (!live || t.id != 'skin.blemish.auto' || hasBlemishes) &&
             // 자동 보정은 이 사진을 분석해 둔 뒤에만.
             (!t.macro || state.autoTone != null) &&
             gate.toolAccess(t, e, policy: _policy) is! ToolHidden)
@@ -484,7 +500,10 @@ class EditorController extends Notifier<EditorState> {
 
   /// 이미 적용한 값이 있으면 그 값에서 시작한다.
   void openTool(ToolDef tool) {
-    final existing = state.stack.active.where((op) => op.type == tool.id && op.enabled).lastOrNull;
+    // 쌓이는 도구(붓)는 매번 빈 값에서 — 지난번 자리를 다시 넣으면 같은 곳이 두 번 들어간다.
+    final existing = tool.accumulate
+        ? null
+        : state.stack.active.where((op) => op.type == tool.id && op.enabled).lastOrNull;
     final params = {...tool.defaults, ...?existing?.params};
     final deck = deckCategories.contains(tool.category);
     state = state.copyWith(
@@ -508,6 +527,24 @@ class EditorController extends Notifier<EditorState> {
     if (d.tool.stage == RenderStage.crop && name == 'aspect') next = next.withParam('rect', null);
     state = state.copyWith(draft: () => next);
     unawaited(_pushPreview());
+  }
+
+  /// 붓: 원본 0~1 자리 [base] 를 지금 도구의 자리 목록에 더한다 (그림 밖·상한 넘으면 무시).
+  void addSpot(Offset base) {
+    final d = state.draft;
+    if (d == null || !brushTools.contains(d.tool.id)) return;
+    if (base.dx < 0 || base.dx > 1 || base.dy < 0 || base.dy > 1) return;
+    final spots = [...?(d.params['spots'] as List?)];
+    if (spots.length >= maxManualSpots) return;
+    setParam('spots', [...spots, healSpotValue(base.dx, base.dy)]);
+  }
+
+  /// 붓: 마지막으로 찍은 자리 하나를 뺀다.
+  void undoSpot() {
+    final d = state.draft;
+    final spots = d?.params['spots'];
+    if (d == null || spots is! List || spots.isEmpty) return;
+    setParam('spots', spots.sublist(0, spots.length - 1));
   }
 
   /// 지금 고치는 도구를 처음 값으로 (자르기: 자유 비율·전체 그림).

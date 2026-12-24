@@ -6,11 +6,13 @@ import 'dart:ui' as ui;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
+import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -173,6 +175,26 @@ void withRecipeSpace(
   canvas
     ..restore()
     ..restore();
+}
+
+/// 결과 칸 [size] 의 자리 → 원본 0~1: 돌리기·자르기를 거꾸로, 얼굴형으로 휜 것도 거꾸로
+/// (휘기는 결과 → 원본 식이라 그대로 쓴다 — 큰 얼굴부터 휘었으니 거꾸로는 작은 얼굴부터).
+Offset tapToBase(
+  LiveRecipe r,
+  List<FaceGeometry> faces,
+  int baseW,
+  int baseH,
+  Size size,
+  Offset p,
+) {
+  final b = r.outToBase(baseW, baseH, size, p);
+  if (!hasWarp(faces, r.reshape)) return b;
+  final s = Size(baseW.toDouble(), baseH.toDouble());
+  var x = Offset(b.dx * baseW, b.dy * baseH);
+  for (final f in warpFaces(faces).reversed) {
+    x = warpSource(x, orderedWarps(faceWarps(f, r.reshape, s)));
+  }
+  return Offset(x.dx / baseW, x.dy / baseH);
 }
 
 /// 화장 단계를 [size] 칸에 그린다 (미리보기·저장 공통, 톤·필터 다음·효과 앞). [baseW]×[baseH] 는 원본(바로 세운) 크기.
@@ -360,6 +382,7 @@ class LivePhoto extends StatefulWidget {
     this.applyCrop = true,
     this.overlay,
     this.faces = const [],
+    this.onTapBase,
   });
 
   final String sourcePath;
@@ -374,6 +397,9 @@ class LivePhoto extends StatefulWidget {
 
   /// 이 사진에서 찾은 얼굴 (0~1). 비어 있으면 얼굴형은 그리지 않는다.
   final List<FaceGeometry> faces;
+
+  /// 사진을 누르면 그 자리를 원본 0~1 로 알려 준다 (잡티 붓). null 이면 누르기를 받지 않는다.
+  final ValueChanged<Offset>? onTapBase;
 
   /// 미리보기 긴 변 상한. 폰 화면 사진 칸(긴 변 ~1300 물리 픽셀)보다 조금 크게 — 필터를 바꿀 때 굽는 시간이 픽셀 수에 비례한다.
   static const previewLongEdge = 1400;
@@ -398,6 +424,9 @@ class _LivePhotoState extends State<LivePhoto> {
   int _gen = 0;
   ui.FragmentProgram? _program;
   ui.FragmentProgram? _warpProgram;
+
+  // 잡티를 지운 그림 (원본·작은 그림·필터 각각, 같은 그림·같은 자리면 다시 안 만든다).
+  final _heals = <int, _Healed>{};
 
   // 얼굴형으로 휜 그림 (원본·필터 각각, 같은 입력이면 다시 안 만든다).
   _Warped? _warpBase;
@@ -424,7 +453,7 @@ class _LivePhotoState extends State<LivePhoto> {
   String? _curveKey;
 
   // 톤·얼굴형 막대를 끄는 중이면 작은 그림으로 (손을 떼고 [LivePhoto.toneSettle] 뒤 선명하게).
-  (Tone, Skin, Reshape)? _lastTone;
+  (Tone, Skin, Reshape, Heal)? _lastTone;
   bool _quickTone = false;
   Timer? _settle;
 
@@ -491,10 +520,13 @@ class _LivePhotoState extends State<LivePhoto> {
     _dropTone();
     _warpBase?.dispose();
     _warpFiltered?.dispose();
+    for (final h in _heals.values) {
+      h.dispose();
+    }
     super.dispose();
   }
 
-  void _noteTone((Tone, Skin, Reshape) tone) {
+  void _noteTone((Tone, Skin, Reshape, Heal) tone) {
     if (_lastTone != null && tone != _lastTone) {
       _quickTone = true;
       _settle?.cancel();
@@ -514,6 +546,29 @@ class _LivePhotoState extends State<LivePhoto> {
     _toneImages = null;
     _toneFor = null;
   }
+
+  /// 잡티를 지운 그림. 지울 게 없으면 [image] 그대로. [slot] 마다(원본·작은 그림·필터) 하나씩 기억한다.
+  /// 필터 그림도 같은 자리를 지운다 — 지우기는 둘레 피부 평균이라 필터 앞·뒤 차이가 눈에 안 띈다 (저장은 원본에서 지우고 굽는다).
+  ui.Image _healed(ui.Image image, List<HealSpot> spots, int slot) {
+    final old = _heals[slot];
+    if (spots.isEmpty) {
+      if (old != null) {
+        _drop(old);
+        _heals.remove(slot);
+      }
+      return image;
+    }
+    if (old != null && identical(old.source, image) && listEquals(old.spots, spots)) {
+      return old.image;
+    }
+    if (old != null) _drop(old);
+    final made = _Healed(image, spots, healImageSync(image, spots));
+    _heals[slot] = made;
+    return made.image;
+  }
+
+  /// 옛 그림은 다음 화면이 그려진 뒤에 놓는다 (그리던 그림이 놓인 그림을 읽지 않게).
+  void _drop(_Healed h) => WidgetsBinding.instance.addPostFrameCallback((_) => h.dispose());
 
   /// 얼굴형으로 휜 그림. 휠 게 없으면 [image] 그대로. 같은 그림·같은 값·같은 얼굴이면 만든 걸 다시 쓴다.
   ui.Image _warped(
@@ -638,17 +693,24 @@ class _LivePhotoState extends State<LivePhoto> {
     final out = r.outputSize(base.width, base.height);
     final aspect = out.w / out.h;
     final rawFiltered = r.filterId == _filteredFor ? _filtered : null;
-    _noteTone((r.tone, r.skin, r.reshape));
-    // 막대를 끄는 동안은 작은 그림으로 (휘기·톤 둘 다) — 손 떼면 선명한 그림.
+    _noteTone((r.tone, r.skin, r.reshape, r.heal));
+    // 잡티 → 얼굴형 → 톤 순서 (저장기와 같은 순서). 막대를 끄는 동안은 작은 그림으로 — 손 떼면 선명한 그림.
+    final spots = r.heal.spotsFor(widget.faces);
+    final small = _quickTone ? _small : null;
     final source = _warped(
-      _quickTone ? (_small ?? base) : base,
+      small != null ? _healed(small, spots, 1) : _healed(base, spots, 0),
       r.reshape,
       () => _warpBase,
       (w) => _warpBase = w,
     );
     final filtered = rawFiltered == null
         ? null
-        : _warped(rawFiltered, r.reshape, () => _warpFiltered, (w) => _warpFiltered = w);
+        : _warped(
+            _healed(rawFiltered, spots, 2),
+            r.reshape,
+            () => _warpFiltered,
+            (w) => _warpFiltered = w,
+          );
     final tone = _tone(source, filtered, r);
     final program = _program;
     final effects = hasEffects(r.effects);
@@ -694,10 +756,40 @@ class _LivePhotoState extends State<LivePhoto> {
                 ),
               ),
             if (widget.overlay case final overlay?) Builder(builder: overlay),
+            if (widget.onTapBase case final onTap?)
+              LayoutBuilder(
+                builder: (context, box) => GestureDetector(
+                  key: const ValueKey('editor.live.tap'),
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) => onTap(
+                    tapToBase(
+                      r,
+                      widget.faces,
+                      base.width,
+                      base.height,
+                      box.biggest,
+                      d.localPosition,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// 잡티를 지운 그림 하나와 무엇으로 만들었는지.
+class _Healed {
+  new(this.source, this.spots, this.image);
+
+  final ui.Image source;
+  final List<HealSpot> spots;
+  final ui.Image image;
+
+  void dispose() {
+    if (!identical(image, source)) image.dispose();
   }
 }
 

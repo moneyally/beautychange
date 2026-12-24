@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 
@@ -63,8 +64,12 @@ class FaceStore {
   });
 }
 
-/// 사진 색으로 재는 표시: 입술이 가려졌나, 이가 보이나. 입술이 가려졌으면(손) 치아도 찾지 않는다 — 손이 이처럼 보인다.
+/// 사진 색으로 재는 표시: 입술이 가려졌나, 이가 보이나, 잡티는 어디인가. 입술이 가려졌으면(손) 치아도 찾지 않는다 — 손이 이처럼 보인다.
 FaceGeometry _marked(FaceGeometry f, Uint8List rgba, int w, int h) {
   final covered = lipsCoveredIn(rgba, w, h, f);
-  return f.withMarks(lipsCovered: covered, teeth: covered ? null : teethMaskIn(rgba, w, h, f));
+  return f.withMarks(
+    lipsCovered: covered,
+    teeth: covered ? null : teethMaskIn(rgba, w, h, f),
+    blemishes: blemishesIn(rgba, w, h, f),
+  );
 }

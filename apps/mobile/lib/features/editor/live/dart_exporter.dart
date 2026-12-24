@@ -8,6 +8,7 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
+import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
@@ -43,6 +44,13 @@ class DartExporter {
         : maxLongEdge;
     var base = await decodePhoto(request.sourcePath, maxLongEdge: limit);
     final r = LiveRecipe.from(request.plan);
+    if (!r.heal.isEmpty) {
+      // 잡티는 원본에서 먼저 지운다 (미리보기와 같은 자리 — 얼굴은 같은 기억). 필터는 지운 그림에 굽는다.
+      final spots = r.heal.spotsFor(await faces.facesFor(request.sourcePath));
+      final healed = await healImage(base, spots);
+      if (!identical(healed, base)) base.dispose();
+      base = healed;
+    }
     ui.Image? filtered;
     if (r.filterId case final id?) {
       filtered = await bakeLut(base, await luts.table(id, lens: lens));

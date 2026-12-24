@@ -30,7 +30,13 @@ void main() {
     final tools = ToolRegistry.builtIn.all.where(editorSupports).toList();
     expect(tools, isNotEmpty);
     expect(tools.any((t) => t.isCloud), isFalse);
-    expect(tools.any((t) => t.params.any((p) => p.type == ParamType.strokes)), isFalse);
+    // 붓 자리(strokes)는 사진을 눌러 찍는 도구(잡티 붓)만 — 그 밖의 붓·영역 도구는 아직 숨긴다.
+    expect(
+      tools
+          .where((t) => t.params.any((p) => p.type == ParamType.strokes))
+          .every((t) => brushTools.contains(t.id)),
+      isTrue,
+    );
     expect(tools.any((t) => t.id == 'filter.lut'), isTrue);
   });
 

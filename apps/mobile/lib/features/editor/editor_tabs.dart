@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +31,10 @@ class EditorTabs extends StatefulWidget {
 }
 
 class _EditorTabsState extends State<EditorTabs> {
+  /// 고른 탭 밑줄 두께, 글자 아래 칸(틈 + 밑줄).
+  static const double _bar = 2;
+  static const double _under = BcSpace.xxs + _bar;
+
   final _keys = <String, GlobalKey>{};
 
   @override
@@ -62,8 +68,12 @@ class _EditorTabsState extends State<EditorTabs> {
     final p = BcTheme.of(context);
     final theme = Theme.of(context).textTheme;
     final style = widget.small ? theme.labelMedium : theme.labelLarge;
+    // 글자 + 줄: 기기 글자 크기만큼 늘어난다 (큰 글씨에서 넘치지 않게).
+    final line =
+        MediaQuery.textScalerOf(context).scale(style?.fontSize ?? BcType.caption.size) *
+        (style?.height ?? 1.4);
     return SizedBox(
-      height: BcSize.touchTarget,
+      height: math.max(BcSize.touchTarget, line.ceilToDouble() + _under + BcSpace.xs),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm),
@@ -97,11 +107,11 @@ class _EditorTabsState extends State<EditorTabs> {
                               color: id == widget.selected ? p.accentText : p.textSecondary,
                             ),
                           ),
-                          const SizedBox(height: BcSpace.xxs),
+                          const SizedBox(height: _under - _bar),
                           AnimatedContainer(
                             duration: BcMotion.fast,
                             width: id == widget.selected ? BcSpace.lg : 0,
-                            height: 2,
+                            height: _bar,
                             decoration: BoxDecoration(
                               color: p.accentText,
                               borderRadius: BorderRadius.circular(BcRadius.pill),

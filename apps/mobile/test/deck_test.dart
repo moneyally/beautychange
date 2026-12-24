@@ -128,6 +128,18 @@ void main() {
     expect(st(app).draft, isNull);
   });
 
+  testWidgets('기기 글자를 아주 크게 해도 도구 목록·묶음 판이 넘치지 않는다', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final (_, c) = await open(tester);
+    expect(tester.takeException(), isNull, reason: '도구 목록');
+    for (final id in ['skin.smooth', 'filter.lut', 'adjust.curve', 'adjust.basic']) {
+      c.openTool(ToolRegistry.builtIn[id]!);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: id);
+    }
+  });
+
   testWidgets('묶음만 둘러보면 아무 기록도 안 남는다', (tester) async {
     final (app, c) = await open(tester);
     c.openTool(ToolRegistry.builtIn['skin.smooth']!);

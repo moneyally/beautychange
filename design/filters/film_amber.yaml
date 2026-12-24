@@ -1,0 +1,11 @@
+# 필터 레시피 — film_amber (호박빛 필름)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_amber` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 근거: Nostalgic Neg 계열 (fujixweekly 2026 순위 16위): 밝은 곳 호박색, 그림자 진한 색
+desc: "그림자까지 갈색으로 진하고 밝은 곳은 호박색인 70년대 필름"
+ops:
+  - {white_balance: {temperature: 0.09, tint: 0.01}}
+  - {contrast: 0.04}
+  - {fade: 0.05}
+  - {highlights: -0.22}
+  - {split_tone: {shadow_hue: 22, shadow_sat: 0.06, highlight_hue: 38, highlight_sat: 0.11}}
+  - {hsl: [{hue: 210, width: 60, hue_shift: -10, sat: -0.2}]}

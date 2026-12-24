@@ -1,0 +1,11 @@
+# 필터 레시피 — film_gray (회색 필름)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_gray` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 근거: 그림자 끝을 띄우면 어두운 곳이 회색으로 올라온다 + 입자 (캐논코리아 https://kr.canon/magazine/detail/7945), Muted Color 계열 레시피는 색 -4 (fujixweekly Eterna Bleach Bypass)
+desc: "색을 많이 빼고 검정은 회색으로 띄운 차분한 필름"
+ops:
+  - {white_balance: {temperature: -0.03, tint: 0.01}}
+  - {saturation: -0.42}
+  - {contrast: -0.02}
+  - {fade: 0.09}
+  - {highlights: -0.18}
+  - {split_tone: {shadow_hue: 215, shadow_sat: 0.03, highlight_hue: 210, highlight_sat: 0.01}}

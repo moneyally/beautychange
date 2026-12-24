@@ -1,0 +1,11 @@
+# 필터 레시피 — film_quiet (잔잔한 필름)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_quiet` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 근거: 폰 사진 스타일 가운데 조용한 계열: 바랜 연주황·낮은 채도 (docs/research/film_trends_2026-12-23.md 2장)
+desc: "바랜 연주황이 얇게 깔린 조용한 폰 필름"
+ops:
+  - {white_balance: {temperature: 0.05, tint: 0.03}}
+  - {contrast: -0.12}
+  - {fade: 0.06}
+  - {highlights: -0.12}
+  - {saturation: -0.24}
+  - {split_tone: {shadow_hue: 340, shadow_sat: 0.025, highlight_hue: 25, highlight_sat: 0.05}}

@@ -1,0 +1,10 @@
+# 필터 레시피 — film_green (초록 필름)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_green` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 근거: 시원한 일상 필름: 녹·파 강조, 그림자 녹색, 밝은 곳 붉은 기 (docs/research/film_trends_2026-12-23.md 1장 8번)
+desc: "초록은 청록으로 깊게, 그림자는 녹색이 도는 동네 필름"
+ops:
+  - {white_balance: {temperature: -0.03, tint: -0.03}}
+  - {contrast: 0.1}
+  - {fade: 0.03}
+  - {hsl: [{hue: 115, width: 70, hue_shift: 18, sat: 0.12, light: -0.05}, {hue: 215, width: 50, hue_shift: -8, sat: 0.05}]}
+  - {split_tone: {shadow_hue: 150, shadow_sat: 0.05, highlight_hue: 10, highlight_sat: 0.025}}

@@ -1,0 +1,9 @@
+# 필터 레시피 — film_achroma (무채색 필름)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_achroma` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 근거: 아이폰 무채색 보정: 휘도 -20 대비 +60 하이라이트 -40 채도 -80 (https://v.daum.net/v/UjIUJlLKfb). 흑백 필터와 겹치지 않게 색을 조금 남김
+desc: "색이 거의 없고 대비가 또렷한 필름"
+ops:
+  - {saturation: -0.6}
+  - {contrast: 0.2}
+  - {highlights: -0.25}
+  - {fade: 0.02}

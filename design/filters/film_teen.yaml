@@ -1,0 +1,12 @@
+# 필터 레시피 — film_teen (하이틴 필름)
+# `dart run tool/bin/bc_tool.dart lut bake --id film_teen` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 근거: 아이폰 하이틴 무드: 노출 -30 휘도 +15 대비 -30 하이라이트 -50 밝기 -20 그림자 +30 채도 +20 따뜻함 -50 (https://v.daum.net/v/UjIUJlLKfb)
+desc: "대비를 풀고 차갑게 식힌 하이틴 영화"
+ops:
+  - {exposure: -0.12}
+  - {white_balance: {temperature: -0.13, tint: 0.05}}
+  - {contrast: -0.1}
+  - {highlights: -0.3}
+  - {shadows: 0.16}
+  - {saturation: 0.1}
+  - {split_tone: {shadow_hue: 260, shadow_sat: 0.05, highlight_hue: 330, highlight_sat: 0.02}}

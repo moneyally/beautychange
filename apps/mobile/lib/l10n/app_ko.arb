@@ -1351,6 +1351,46 @@
   "@filterFilmPastel": {
     "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
   },
+  "filterFilmGray": "회색 필름",
+  "@filterFilmGray": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmGreige": "그레이지 필름",
+  "@filterFilmGreige": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmAchroma": "무채색 필름",
+  "@filterFilmAchroma": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmClear": "맑은 필름",
+  "@filterFilmClear": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmQuiet": "잔잔한 필름",
+  "@filterFilmQuiet": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmAiry": "새벽 필름",
+  "@filterFilmAiry": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmTeen": "하이틴 필름",
+  "@filterFilmTeen": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmMagazine": "잡지 필름",
+  "@filterFilmMagazine": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmGreen": "초록 필름",
+  "@filterFilmGreen": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterFilmAmber": "호박빛 필름",
+  "@filterFilmAmber": {
+    "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
   "filterDigicamThrowback": "그 시절",
   "@filterDigicamThrowback": {
     "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"

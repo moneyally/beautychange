@@ -236,6 +236,8 @@
     "shutter": 76,
     "toolIcon": 24,
     "faceChip": 36,
+    "valuePill": 36,
+    "deckIcon": 32,
     "filterThumbW": 96,
     "filterThumbH": 128,
     "edgeGestureInset": 24,

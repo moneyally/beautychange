@@ -12,6 +12,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/test_app.dart';
 
+/// 막대가 지금 무슨 값인지 (화면 읽기 문구 '이름 값' 의 이름).
+String sliderName(WidgetTester tester) => tester
+    .widget<Slider>(find.byKey(const ValueKey('deck.slider')))
+    .semanticFormatterCallback!(0)
+    .replaceFirst(RegExp(r' 0$'), '');
+
 /// 조절판: 아이콘 줄 + 큰 막대 하나 (오너 2026-12-21).
 void main() {
   test('모든 도구의 조절 값(int·각도)에 아이콘이 있다 (새 값을 넣으면 여기서 알려 준다)', () {
@@ -68,7 +74,7 @@ void main() {
     }
     expect(find.byType(Slider), findsOneWidget);
     expect(
-      tester.widget<Text>(find.byKey(const ValueKey('deck.label'))).data,
+      sliderName(tester),
       paramLabel(en, names.first),
       reason: '처음엔 첫 값',
     );
@@ -84,7 +90,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('deck.item.contrast')));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<Text>(find.byKey(const ValueKey('deck.label'))).data,
+      sliderName(tester),
       paramLabel(en, 'contrast'),
     );
     expect(find.byKey(const ValueKey('deck.item.contrast.changed')), findsNothing);
@@ -187,6 +193,65 @@ void main() {
     await tester.drag(find.byKey(const ValueKey('deck.slider')), const Offset(2000, 0));
     await tester.pumpAndSettle();
     expect(v, 60);
+  });
+
+  testWidgets('0 이 가운데인 막대는 0 부터 칠한다 (0 이면 안 칠해지고, 왼쪽 값이면 왼쪽으로)', (tester) async {
+    Future<(double, double)> painted(int min, int value) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: SliderDeck(
+              items: [
+                DeckItem(
+                  id: 'a',
+                  label: 'A',
+                  icon: Icons.tune,
+                  min: min,
+                  max: 50,
+                  defaultValue: 0,
+                  value: value,
+                ),
+              ],
+              onChanged: (_, _) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final slider = find.byKey(const ValueKey('deck.slider'));
+      final accent = SliderTheme.of(tester.element(slider)).activeTrackColor!;
+      final rects = <Rect>[];
+      final box = tester.renderObject(
+        find.descendant(
+          of: slider,
+          matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_SliderRenderObjectWidget'),
+        ),
+      );
+      expect(
+        box,
+        paints
+          ..everything((method, args) {
+            if (method == #drawRRect && (args[1] as Paint).color.toARGB32() == accent.toARGB32()) {
+              rects.add((args[0] as RRect).outerRect);
+            }
+            return true;
+          }),
+      );
+      final all = (box as RenderBox).size.width;
+      final r = rects.single;
+      return (r.left / all, r.right / all);
+    }
+
+    final (l0, r0) = await painted(-50, 0);
+    expect(r0 - l0, lessThan(0.02), reason: '0 이면 안 칠한다');
+    final (l1, r1) = await painted(-50, -25);
+    expect(r1, closeTo(0.5, 0.03));
+    expect(l1, lessThan(0.32));
+    final (l2, r2) = await painted(0, 25);
+    expect(l2, lessThan(0.1), reason: '0 이 왼쪽 끝이면 보통 막대');
+    expect(r2, closeTo(0.5, 0.05));
   });
 
   testWidgets('고르는 값(종류·켜고 끄기)은 아이콘 줄과 따로 그대로 보인다', (tester) async {

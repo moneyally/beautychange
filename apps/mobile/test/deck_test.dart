@@ -11,7 +11,13 @@ import 'support/test_app.dart';
 /// 묶음 화면 (피부·얼굴형): 아이콘 줄 + 막대 하나, ✕ · 묶음 이름 · ✓ (오너 2026-12-21, 참고 앱 피부 화면).
 void main() {
   final t = DateTime(2026, 12, 21);
-  Project project() => Project(id: 'p1', sourcePath: '/fake/p1.jpg', stack: EditStack.empty, createdAt: t, updatedAt: t);
+  Project project() => Project(
+    id: 'p1',
+    sourcePath: '/fake/p1.jpg',
+    stack: EditStack.empty,
+    createdAt: t,
+    updatedAt: t,
+  );
   const args = EditorArgs(projectId: 'p1');
 
   Future<(TestApp, EditorController)> open(WidgetTester tester) async {
@@ -91,17 +97,60 @@ void main() {
     expect(st(app).stack.active, hasLength(1), reason: '같은 값 다시 확정은 기록 안 늘림');
   });
 
-  testWidgets('조정·필터 같은 다른 묶음은 예전 판 그대로 (취소·완료 글자 버튼)', (tester) async {
+  testWidgets('자르기·돌리기(편집)만 따로 판 (취소·완료 글자 버튼)', (tester) async {
     final (_, c) = await open(tester);
-    c.openTool(ToolRegistry.builtIn['adjust.basic']!);
+    c.openTool(ToolRegistry.builtIn['edit.rotate']!);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('deck.tools')), findsNothing);
     expect(find.text(en.commonCancel), findsOneWidget);
     expect(c.inDeck, isFalse);
   });
 
+  testWidgets('아래 탭으로 묶음을 오간다: 바꾼 값은 남고, ✕ 는 지금 묶음에서 한 것만 되돌린다', (tester) async {
+    final (app, c) = await open(tester);
+    c
+      ..openTool(ToolRegistry.builtIn['skin.shine']!)
+      ..setParam('amount', 70);
+    await tester.pumpAndSettle();
+    final filterTab = find.byKey(const ValueKey('deck.category.filter'));
+    await tester.ensureVisible(filterTab);
+    await tester.pumpAndSettle();
+    await tester.tap(filterTab);
+    await tester.pumpAndSettle();
+    expect(st(app).draft!.tool.category, ToolCategory.filter);
+    expect(st(app).category, ToolCategory.filter);
+    expect(st(app).stack.active.single.type, 'skin.shine');
+    c.setParam('filter', 'film_gray');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('editor.tool.cancel')));
+    await tester.pumpAndSettle();
+    expect(st(app).stack.active.single.type, 'skin.shine', reason: '앞 묶음에서 한 일은 남는다');
+    expect(st(app).draft, isNull);
+  });
+
+  testWidgets('묶음만 둘러보면 아무 기록도 안 남는다', (tester) async {
+    final (app, c) = await open(tester);
+    c.openTool(ToolRegistry.builtIn['skin.smooth']!);
+    await tester.pumpAndSettle();
+    for (final to in [ToolCategory.filter, ToolCategory.adjust, ToolCategory.beauty]) {
+      await tester.runAsync(() => c.switchCategory(to));
+      await tester.pumpAndSettle();
+    }
+    expect(st(app).stack.active, isEmpty);
+    await tester.runAsync(() => c.switchCategory(ToolCategory.edit));
+    await tester.pumpAndSettle();
+    expect(st(app).draft, isNull, reason: '편집 묶음은 도구 목록으로');
+    expect(find.byKey(const ValueKey('editor.tool.edit.rotate')), findsOneWidget);
+  });
+
   test('얼굴형은 0 에서 시작한다 (리뷰: 0 으로 놔도 과하다), 피부 매끈은 살짝', () {
-    for (final id in ['face.shape.slim', 'face.shape.small', 'face.jaw.vline', 'face.eyes.size', 'face.eyes.aegyo']) {
+    for (final id in [
+      'face.shape.slim',
+      'face.shape.small',
+      'face.jaw.vline',
+      'face.eyes.size',
+      'face.eyes.aegyo',
+    ]) {
       expect(ToolRegistry.builtIn[id]!.defaults['amount'], 0, reason: id);
     }
     expect(ToolRegistry.builtIn['skin.smooth']!.defaults['amount'], lessThanOrEqualTo(30));

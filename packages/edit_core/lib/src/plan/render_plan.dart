@@ -179,7 +179,7 @@ class RenderPlan {
   /// 한 얼굴에만 건 단계가 있는 얼굴들 (`OpTarget.faceId`, ADR 0037).
   Set<int> get faceIds => {
     for (final s in steps)
-      if (s.op.target.faceId case final id?) id,
+      ?s.op.target.faceId,
   };
 
   /// 이 얼굴에 보이는 단계: 모두에게 건 것 + 이 얼굴에만 건 것. [faceId] 가 null 이면 모두에게 건 것만.

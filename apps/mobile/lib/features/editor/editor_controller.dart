@@ -400,6 +400,27 @@ class EditorController extends Notifier<EditorState> {
     state = state.copyWith(faces: faces);
   }
 
+  /// 고르기 그림에 쓸 사진.
+  String? get sourcePath => state.project?.sourcePath;
+
+  /// 고르기 그림에 넣을 얼굴: 고른 사람, 아니면 가장 큰 얼굴.
+  FaceGeometry? get focusFace {
+    if (state.pickedFace case final f?) return f;
+    FaceGeometry? best;
+    var size = 0.0;
+    for (final f in state.people) {
+      final box = faceBox(f);
+      if (box.width * box.height > size) {
+        size = box.width * box.height;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  /// 비교할 게 있나 (건 보정이 하나라도 있고, 자르기 틀을 고르는 중이 아님).
+  bool get canCompare => !cropping && previewPlan.steps.isNotEmpty;
+
   /// 얼굴형을 그릴 얼굴이 있는가.
   bool get hasFace => state.faces?.any((f) => f.usable) ?? false;
 
@@ -559,7 +580,28 @@ class EditorController extends Notifier<EditorState> {
   void selectCategory(ToolCategory c) => state = state.copyWith(category: c);
 
   /// 아이콘 줄 + 막대 하나로 여러 도구를 오가는 묶음 (참고 앱 피부 화면, 오너 2026-12-21).
-  static const Set<ToolCategory> deckCategories = {ToolCategory.beauty, ToolCategory.reshape};
+  /// 자르기·돌리기·날짜(편집)만 따로다 — 사진 위 틀·처음 값 버튼이 필요하다.
+  static const Set<ToolCategory> deckCategories = {
+    ToolCategory.beauty,
+    ToolCategory.reshape,
+    ToolCategory.makeup,
+    ToolCategory.filter,
+    ToolCategory.adjust,
+  };
+
+  /// 고르기 전엔 '없음'인 도구: 화장은 색·모양·룩을 골라야 칠해진다. 열기만 해도 칠해지면 부위를 둘러보는 동안
+  /// 얼굴이 계속 바뀐다. 윤곽(makeup.contour)은 고를 게 없어 처음 값을 보여 준다.
+  static bool _choiceFirst(ToolDef t) =>
+      t.category == ToolCategory.makeup && t.params.any(_isChoice);
+
+  static bool _isChoice(ParamDef p) =>
+      p.type == ParamType.enumeration || (p.type == ParamType.color && p.values.isNotEmpty);
+
+  /// 지금 도구에서 아무것도 안 골랐나 (화장 '없음').
+  bool get nothingChosen {
+    final d = state.draft;
+    return d != null && _choiceFirst(d.tool) && ((d.params['amount'] as num?) ?? 0) <= 0;
+  }
 
   /// 지금 묶음 화면인가.
   bool get inDeck => state.draft != null && deckCategories.contains(state.draft!.tool.category);
@@ -573,7 +615,7 @@ class EditorController extends Notifier<EditorState> {
               // 고른 사람에게 지금 보이는 값 = 모두에게 건 것 + 그 사람에게만 건 것 중 나중 것.
               .where((op) => op.type == tool.id && op.enabled && _reaches(op, tool))
               .lastOrNull;
-    final params = {...tool.defaults, ...?existing?.params};
+    final params = {...tool.defaults, if (_choiceFirst(tool)) 'amount': 0, ...?existing?.params};
     final deck = deckCategories.contains(tool.category);
     state = state.copyWith(
       draft: () => ToolDraft(
@@ -597,6 +639,10 @@ class EditorController extends Notifier<EditorState> {
     final d = state.draft;
     if (d == null) return;
     var next = d.withParam(name, value);
+    // 화장: '없음'에서 색·모양을 고르면 처음 세기로 칠한다.
+    if (nothingChosen && _isChoice(d.tool.params.firstWhere((p) => p.name == name))) {
+      next = next.withParam('amount', d.tool.defaults['amount']);
+    }
     // 자르기 비율을 바꾸면 그 비율로 가운데에서 가장 크게 다시 잡는다 (옮겨 둔 틀은 버린다).
     if (d.tool.stage == RenderStage.crop && name == 'aspect') next = next.withParam('rect', null);
     state = state.copyWith(draft: () => next);
@@ -649,6 +695,28 @@ class EditorController extends Notifier<EditorState> {
     await _persist();
   }
 
+  /// 세기 막대가 0 이라 그릴 게 없는 값인가 (그대로 ✓ 하면 빈 기록을 남기지 않는다).
+  bool _blank(ToolDraft d) => d.params['amount'] == 0;
+
+  /// 묶음 화면 아래 탭으로 다른 묶음에: 바꾼 값은 확정하고, 새 묶음의 첫 도구를 연다.
+  /// ✕ 는 새 묶음에서 한 것만 되돌린다 (앞 묶음에서 끝낸 일까지 사라지지 않게).
+  Future<void> switchCategory(ToolCategory category) async {
+    final d = state.draft;
+    if (d == null || d.tool.category == category) return;
+    if (d.changed) _applyDraft(d);
+    final face = state.faceId;
+    state = state.copyWith(draft: () => null, deckBase: () => null, category: category);
+    final tools = toolsIn(category);
+    if (deckCategories.contains(category) && tools.isNotEmpty) {
+      state = state.copyWith(faceId: () => face);
+      openTool(tools.first);
+    } else {
+      state = state.copyWith(faceId: () => null);
+      await _pushPreview();
+    }
+    await _persist();
+  }
+
   /// ✕: 묶음 화면이면 들어올 때로 되돌린다. 아니면 열어 둔 값만 버린다.
   void cancelTool() {
     final d = state.draft;
@@ -681,7 +749,7 @@ class EditorController extends Notifier<EditorState> {
   Future<void> applyTool() async {
     final d = state.draft;
     if (d == null) return;
-    if (!d.applied || d.changed) _applyDraft(d);
+    if (d.changed || (!d.applied && !_blank(d))) _applyDraft(d);
     // 다음 도구는 다시 모두에게서 시작한다 (고른 사람을 잊고 다른 도구를 한 사람에게만 거는 일이 없게).
     state = state.copyWith(draft: () => null, deckBase: () => null, faceId: () => null);
     await _pushPreview();

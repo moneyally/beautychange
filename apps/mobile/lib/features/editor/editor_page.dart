@@ -16,9 +16,11 @@ import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/editor/color_panels.dart';
 import 'package:beautychange/features/editor/crop_frame.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/face_picker.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
+import 'package:beautychange/features/editor/photo_choices.dart';
 import 'package:beautychange/features/editor/tool_icons.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -409,8 +411,10 @@ class _PreviewArea extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Center(
-              child: Padding(padding: const EdgeInsets.all(BcSpace.lg), child: image),
+            // 사진은 화면 폭을 꽉 채운다 (여백은 위아래만).
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: BcSpace.sm),
+              child: Center(child: image),
             ),
             Positioned(
               top: BcSpace.lg,
@@ -425,7 +429,52 @@ class _PreviewArea extends StatelessWidget {
                     : const SizedBox.shrink(),
               ),
             ),
+            if (project != null && controller.canCompare)
+              Positioned(
+                right: BcSpace.md,
+                bottom: BcSpace.lg,
+                child: _CompareButton(controller: controller),
+              ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 누르고 있는 동안 원본 (사진을 길게 누르는 것과 같은 일 — 눈에 보이는 버튼으로도).
+class _CompareButton extends StatelessWidget {
+  const new({required this.controller});
+
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    void show(bool on) => controller.setComparing(on: on);
+    return Tooltip(
+      message: AppLocalizations.of(context).editorCompare,
+      triggerMode: TooltipTriggerMode.manual,
+      child: GestureDetector(
+        key: const ValueKey('editor.compare'),
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => show(true),
+        onTapUp: (_) => show(false),
+        onTapCancel: () => show(false),
+        // 길게 눌러도 놓을 때까지 (바깥 길게 누르기가 가져가지 않게).
+        onLongPressStart: (_) => show(true),
+        onLongPressEnd: (_) => show(false),
+        child: SizedBox.square(
+          dimension: BcSize.touchTarget,
+          child: Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: p.scrim, shape: BoxShape.circle),
+              child: Padding(
+                padding: const EdgeInsets.all(BcSpace.sm),
+                child: Icon(Icons.compare, size: BcSize.toolIcon, color: p.onCamera),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -470,7 +519,14 @@ class _Notices extends ConsumerWidget {
       _ when !state.engineAvailable && !controller.liveOnly => l.errorEngineUnavailable,
       _ when controller.hasLockedPro => l.editorProPreview,
       _ when policy.isUnder14 && draft?.tool.category == ToolCategory.reshape => l.editorMinorCap,
-      _ when draft == null && state.stack.active.isEmpty => l.onboardingFirstEditHint,
+      // 막대가 보일 때만 (없는 막대를 찾게 하지 않는다).
+      _
+          when draft != null &&
+              !draft.changed &&
+              state.stack.active.isEmpty &&
+              !controller.nothingChosen &&
+              _sliders(controller.paramsOf(draft.tool)).isNotEmpty =>
+        l.onboardingFirstEditHint,
       _ => null,
     };
     if (text == null) return const SizedBox(height: BcSpace.sm);
@@ -503,7 +559,7 @@ class _ToolPicker extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            height: 96,
+            height: _toolRowHeight(context),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
@@ -516,24 +572,11 @@ class _ToolPicker extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(
-            height: BcSize.touchTarget,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
-              children: [
-                for (final c in categories)
-                  Padding(
-                    padding: const EdgeInsets.only(right: BcSpace.sm),
-                    child: ChoiceChip(
-                      label: Text(toolCategoryLabel(l, c)),
-                      selected: c == category,
-                      showCheckmark: false,
-                      onSelected: (_) => controller.selectCategory(c),
-                    ),
-                  ),
-              ],
-            ),
+          EditorTabs(
+            keyPrefix: 'editor.category',
+            labels: [for (final c in categories) (c.name, toolCategoryLabel(l, c))],
+            selected: category.name,
+            onSelect: (id) => controller.selectCategory(ToolCategory.values.byName(id)),
           ),
           const SizedBox(height: BcSpace.sm),
         ],
@@ -568,6 +611,7 @@ class _ToolButton extends StatelessWidget {
       button: true,
       label: [toolLabel(l, tool.id), if (pro) 'PRO'].join(', '),
       excludeSemantics: true,
+      selected: selected,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(BcRadius.md),
@@ -576,40 +620,50 @@ class _ToolButton extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: BcSize.touchTarget,
-                    height: BcSize.touchTarget,
-                    decoration: BoxDecoration(
-                      color: selected ? p.accent : p.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: applied || selected ? p.accent : p.border),
-                    ),
-                    child: Icon(
+              SizedBox(
+                height: BcSize.homeToolIcon + BcSpace.xs,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    Icon(
                       toolItemIcon(tool.id, fallback: _icon(tool.category)),
-                      size: BcSize.toolIcon,
-                      color: selected ? p.onAccent : null,
+                      size: BcSize.toolIcon + BcSpace.xxs,
+                      color: selected ? p.accentText : p.textPrimary,
                     ),
-                  ),
-                  if (pro)
-                    Positioned(
-                      right: -BcSpace.xs,
-                      top: -BcSpace.xxs,
-                      child: Text(
-                        'PRO',
-                        style: theme.textTheme.bodySmall?.copyWith(color: p.accentText),
+                    if (pro)
+                      Positioned(
+                        left: BcSize.toolIcon,
+                        top: -BcSpace.xs,
+                        child: Text(
+                          'PRO',
+                          textScaler: TextScaler.noScaling,
+                          style: theme.textTheme.labelSmall?.copyWith(color: p.accentText),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: BcSpace.xs),
               Text(
                 toolLabel(l, tool.id),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: selected ? p.accentText : p.textSecondary,
+                ),
+              ),
+              const SizedBox(height: BcSpace.xs),
+              // 이미 건 도구엔 점 하나.
+              AnimatedOpacity(
+                opacity: applied ? 1 : 0,
+                duration: BcMotion.fast,
+                child: Container(
+                  key: applied ? ValueKey('editor.applied.${tool.id}') : null,
+                  width: BcSpace.xs,
+                  height: BcSpace.xs,
+                  decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
+                ),
               ),
             ],
           ),
@@ -630,8 +684,17 @@ class _ToolButton extends StatelessWidget {
   };
 }
 
-/// 묶음 화면 (피부·얼굴형, 참고 앱 피부 화면 모양): 위 = 고른 도구의 막대, 가운데 = 도구 아이콘 줄,
-/// 아래 = ✕ · 묶음 이름 · ✓. 아이콘을 바꿔도 앞 도구 값은 남고, ✕ 는 묶음에 들어올 때로 되돌린다.
+/// 도구 줄 높이: 아이콘 + 이름 한 줄(기기 글자 크기만큼 늘어난다) + 점.
+double _toolRowHeight(BuildContext context) {
+  final style = Theme.of(context).textTheme.labelMedium;
+  final line =
+      MediaQuery.textScalerOf(context).scale(style?.fontSize ?? BcType.caption.size) *
+      (style?.height ?? 1.4);
+  return BcSize.homeToolIcon + line + BcSpace.xs * 4 + BcSpace.md;
+}
+
+/// 묶음 화면 (자르기·돌리기 말고 전부): 위 = 고른 도구의 막대·고르기, 가운데 = 도구 아이콘 줄,
+/// 아래 = ✕ · 묶음 탭 · ✓. 아이콘을 바꿔도 앞 도구 값은 남고, ✕ 는 묶음에 들어올 때로 되돌린다.
 class _DeckPanel extends StatelessWidget {
   const new({required this.state, required this.draft, required this.controller});
 
@@ -642,7 +705,6 @@ class _DeckPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final tools = controller.toolsIn(draft.tool.category);
     final applied = {
       for (final op in state.stack.active)
@@ -660,7 +722,7 @@ class _DeckPanel extends StatelessWidget {
             child: _ParamArea(draft: draft, controller: controller),
           ),
           SizedBox(
-            height: 96,
+            height: _toolRowHeight(context),
             child: ListView.separated(
               key: const ValueKey('deck.tools'),
               scrollDirection: Axis.horizontal,
@@ -689,10 +751,14 @@ class _DeckPanel extends StatelessWidget {
                   icon: const Icon(Icons.close),
                 ),
                 Expanded(
-                  child: Text(
-                    toolCategoryLabel(l, draft.tool.category),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
+                  child: EditorTabs(
+                    keyPrefix: 'deck.category',
+                    labels: [
+                      for (final c in controller.categories) (c.name, toolCategoryLabel(l, c)),
+                    ],
+                    selected: draft.tool.category.name,
+                    onSelect: (id) =>
+                        unawaited(controller.switchCategory(ToolCategory.values.byName(id))),
                   ),
                 ),
                 IconButton(
@@ -885,6 +951,16 @@ class _ParamControl extends StatelessWidget {
           value: (value as bool?) ?? false,
           onChanged: (x) => c.setParam(param.name, x),
         );
+      case ParamType.enumeration when draft.tool.id == 'makeup.look':
+        final path = c.sourcePath;
+        if (path == null) return const SizedBox.shrink();
+        return LookChoices(
+          sourcePath: path,
+          face: c.focusFace,
+          looks: param.values,
+          selected: c.nothingChosen ? null : value as String?,
+          onSelect: (id) => id == null ? c.setParam('amount', 0) : c.setParam(param.name, id),
+        );
       case ParamType.enumeration:
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: BcSpace.xs),
@@ -899,7 +975,7 @@ class _ParamControl extends StatelessWidget {
                     for (final option in param.values)
                       ChoiceChip(
                         label: Text(paramValueLabel(l, option)),
-                        selected: option == value,
+                        selected: option == value && !c.nothingChosen,
                         showCheckmark: false,
                         onSelected: (_) => c.setParam(param.name, option),
                       ),
@@ -910,7 +986,12 @@ class _ParamControl extends StatelessWidget {
           ),
         );
       case ParamType.asset when param.assetKind == 'filter':
-        return _FilterStrip(
+        final path = c.sourcePath;
+        if (path == null) return const SizedBox.shrink();
+        return FilterChoices(
+          sourcePath: path,
+          face: c.focusFace,
+          luts: c.luts,
           selected: value as String?,
           onSelect: (id) => c.setParam(param.name, id),
         );
@@ -921,7 +1002,7 @@ class _ParamControl extends StatelessWidget {
       case ParamType.color when param.values.isNotEmpty:
         return _SwatchRow(
           colors: param.values,
-          selected: value as String?,
+          selected: c.nothingChosen ? null : value as String?,
           onSelect: (hex) => c.setParam(param.name, hex),
         );
       case ParamType.strokes when brushTools.contains(draft.tool.id):
@@ -1009,39 +1090,6 @@ class _SwatchRow extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _FilterStrip extends StatelessWidget {
-  const new({required this.selected, required this.onSelect});
-
-  final String? selected;
-  final ValueChanged<String?> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final order = FilterOrder.build(filters: builtInFilters, categories: builtInFilterCategories);
-    return SizedBox(
-      height: BcSize.touchTarget,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          for (final slot in order.slots)
-            Padding(
-              padding: const EdgeInsets.only(right: BcSpace.sm),
-              child: ChoiceChip(
-                label: Text(
-                  [filterLabel(l, slot.id), if (slot.filter?.isPro ?? false) 'PRO'].join(' · '),
-                ),
-                selected: slot.id == selected,
-                showCheckmark: false,
-                onSelected: (_) => onSelect(slot.id),
-              ),
-            ),
-        ],
       ),
     );
   }

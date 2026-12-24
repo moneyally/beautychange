@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
@@ -135,6 +136,8 @@ class _SliderDeckState extends State<SliderDeck> {
     final p = BcTheme.of(context);
     final fg = widget.onCamera ? p.onCamera : p.textPrimary;
     final muted = widget.onCamera ? p.onCameraMuted : p.textSecondary;
+    // 카메라 위(검은 바탕)에선 포인트 글자색이 어두워 안 보인다 → 흰색.
+    final picked = widget.onCamera ? p.onCamera : p.accentText;
     final l = AppLocalizations.of(context);
     final c = _current;
     final (lo, hi) = _range(c);
@@ -154,52 +157,77 @@ class _SliderDeckState extends State<SliderDeck> {
       children: [
         Row(
           children: [
-            Expanded(
-              child: Text(
-                c.label,
-                key: const ValueKey('deck.label'),
-                style: theme.textTheme.labelLarge?.copyWith(color: fg),
+            // 값 알약 = 지금 값 + '세밀하게' 켜고 끄기: 막대가 지금 값 ±10 만 보여 줘서 1 단위로 맞춘다
+            // (오너 2026-12-21 '10단위 말고 1단위처럼').
+            Tooltip(
+              message: l.deckFineMode,
+              child: Semantics(
+                button: true,
+                selected: _fine,
+                label: '${c.label} ${c.value}, ${l.deckFineMode}',
+                excludeSemantics: true,
+                child: InkResponse(
+                  key: const ValueKey('deck.fine'),
+                  radius: BcSize.touchTarget / 2,
+                  onTap: () => setState(() {
+                    _fine = !_fine;
+                    _fineCenter = c.value;
+                  }),
+                  child: SizedBox(
+                    width: BcSize.touchTarget,
+                    height: BcSize.touchTarget,
+                    child: Center(
+                      child: AnimatedContainer(
+                        duration: BcMotion.fast,
+                        constraints: const BoxConstraints(minWidth: BcSize.valuePill),
+                        padding: const EdgeInsets.symmetric(vertical: BcSpace.xs),
+                        decoration: BoxDecoration(
+                          color: _fine ? p.accentSoft : Colors.transparent,
+                          border: Border.all(
+                            color: _fine ? p.accent : muted.withValues(alpha: 0.4),
+                          ),
+                          borderRadius: BorderRadius.circular(BcRadius.pill),
+                        ),
+                        child: Text(
+                          '${c.value}',
+                          key: const ValueKey('deck.value'),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: _fine ? p.onAccentSoft : fg,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-            // 세밀하게: 막대가 지금 값 ±10 만 보여 줘서 1 단위로 맞춘다 (오너 2026-12-21 '10단위 말고 1단위처럼').
-            FilterChip(
-              key: const ValueKey('deck.fine'),
-              label: Text(l.deckFineMode),
-              selected: _fine,
-              showCheckmark: false,
-              visualDensity: VisualDensity.compact,
-              onSelected: (on) => setState(() {
-                _fine = on;
-                _fineCenter = c.value;
-              }),
-            ),
-            const SizedBox(width: BcSpace.sm),
-            Text(
-              '${c.value}',
-              key: const ValueKey('deck.value'),
-              style: theme.textTheme.labelLarge?.copyWith(color: fg),
-            ),
-          ],
-        ),
-        Row(
-          children: [
             stepper(-1, Icons.remove, l.deckStepDown, 'deck.minus'),
             Expanded(
               child: GestureDetector(
                 onDoubleTap: () => _set(c.defaultValue),
-                child: Slider(
-                  key: const ValueKey('deck.slider'),
-                  value: c.value.clamp(lo, hi).toDouble(),
-                  min: lo.toDouble(),
-                  max: hi.toDouble(),
-                  // 1 단위로 멈춘다 (범위가 100 이면 칸 100개).
-                  divisions: hi > lo ? hi - lo : null,
-                  semanticFormatterCallback: (x) => '${c.label} ${x.round()}',
-                  onChanged: (x) => _set(x.round()),
-                  onChangeEnd: (_) {
-                    if (_fine) setState(() => _fineCenter = _current.value);
-                    widget.onChangeEnd?.call(c.id);
-                  },
+                child: SliderTheme(
+                  // 0 이 가운데인 값(밝기 −50~50)은 0 부터 칠한다 — 왼쪽 끝부터 칠하면 0 인데도 반이 차 보인다.
+                  data: SliderTheme.of(context).copyWith(
+                    trackShape: _FromZeroTrack(((0.0 - lo) / math.max(1, hi - lo)).clamp(0.0, 1.0)),
+                    tickMarkShape: SliderTickMarkShape.noTickMark,
+                  ),
+                  child: Slider(
+                    key: const ValueKey('deck.slider'),
+                    value: c.value.clamp(lo, hi).toDouble(),
+                    min: lo.toDouble(),
+                    max: hi.toDouble(),
+                    // 1 단위로 멈춘다 (범위가 100 이면 칸 100개).
+                    divisions: hi > lo ? hi - lo : null,
+                    semanticFormatterCallback: (x) => '${c.label} ${x.round()}',
+                    onChanged: (x) => _set(x.round()),
+                    onChangeEnd: (_) {
+                      if (_fine) setState(() => _fineCenter = _current.value);
+                      widget.onChangeEnd?.call(c.id);
+                    },
+                  ),
                 ),
               ),
             ),
@@ -208,8 +236,11 @@ class _SliderDeckState extends State<SliderDeck> {
         ),
         if (widget.items.length > 1)
           SizedBox(
-            // 동그라미 + 이름 한 줄 (기기 글자 크기만큼 늘어난다 — 큰 글씨에서 넘치지 않게).
-            height: BcSize.touchTarget + BcSpace.xxs + _labelLine(context) + BcSpace.xs,
+            // 아이콘 + 이름 한 줄 (기기 글자 크기만큼 늘어난다 — 큰 글씨에서 넘치지 않게).
+            height: math.max(
+              BcSize.touchTarget,
+              BcSize.deckIcon + BcSpace.xxs + _labelLine(context) + BcSpace.xs,
+            ),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: widget.items.length,
@@ -233,19 +264,12 @@ class _SliderDeckState extends State<SliderDeck> {
                       width: BcSize.touchTarget + BcSpace.md,
                       child: Column(
                         children: [
-                          AnimatedContainer(
-                            duration: BcMotion.fast,
-                            width: BcSize.touchTarget,
-                            height: BcSize.touchTarget,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: selected ? p.accentSoft : Colors.transparent,
-                              border: Border.all(color: selected ? p.accent : muted),
-                            ),
+                          SizedBox.square(
+                            dimension: BcSize.deckIcon,
                             child: Icon(
                               item.icon,
                               size: BcSize.toolIcon,
-                              color: selected ? p.onAccentSoft : fg,
+                              color: selected ? picked : fg,
                             ),
                           ),
                           const SizedBox(height: BcSpace.xxs),
@@ -269,7 +293,7 @@ class _SliderDeckState extends State<SliderDeck> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.labelSmall?.copyWith(
-                                    color: selected ? fg : muted,
+                                    color: selected ? picked : muted,
                                   ),
                                 ),
                               ),
@@ -285,6 +309,60 @@ class _SliderDeckState extends State<SliderDeck> {
           ),
       ],
     );
+  }
+}
+
+/// 막대를 0 자리([zero], 0~1)부터 손잡이까지만 칠한다. 0 이 왼쪽 끝이면 보통 막대와 같다.
+class _FromZeroTrack extends SliderTrackShape with BaseSliderTrackShape {
+  const new(this.zero);
+
+  final double zero;
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required Offset thumbCenter,
+    required TextDirection textDirection,
+    Offset? secondaryOffset,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+  }) {
+    final track = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    if (track.isEmpty) return;
+    final r = Radius.circular(track.height / 2);
+    final at = textDirection == TextDirection.rtl ? 1 - zero : zero;
+    final from = track.left + track.width * at;
+    final canvas = context.canvas
+      ..drawRRect(
+        RRect.fromRectAndRadius(track, r),
+        Paint()..color = sliderTheme.inactiveTrackColor ?? const Color(0x00000000),
+      );
+    final active = Paint()..color = sliderTheme.activeTrackColor ?? const Color(0x00000000);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(
+          math.min(from, thumbCenter.dx),
+          track.top,
+          math.max(from, thumbCenter.dx),
+          track.bottom,
+        ),
+        r,
+      ),
+      active,
+    );
+    if (zero > 0 && zero < 1) {
+      canvas.drawCircle(Offset(from, track.center.dy), track.height, active);
+    }
   }
 }
 

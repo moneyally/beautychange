@@ -1069,6 +1069,7 @@
   "idPhotoOkDetail": "Sharp enough",
   "idPhotoIssueDetail": "Photo is small and may look soft. Use a larger one",
   "idPhotoOfficialNote": "Use a photo from the last 6 months. The office makes the final call",
+  "editorLookNone": "None",
   "editorFaceAll": "All",
   "editorFaceNumber": "Face {number}"
 }

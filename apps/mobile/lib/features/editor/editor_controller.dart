@@ -462,7 +462,11 @@ class EditorController extends Notifier<EditorState> {
         if (editorSupports(t) &&
             (!live || liveSupportsTool(t)) &&
             // 실시간 렌더러의 얼굴형·화장은 얼굴 윤곽이 있어야 그린다 — 얼굴을 못 찾은 사진엔 도구를 숨긴다.
-            (!live || !(reshapeTools.contains(t.id) || makeupTools.contains(t.id)) || hasFace) &&
+            (!live ||
+                !(reshapeTools.contains(t.id) ||
+                    makeupTools.contains(t.id) ||
+                    t.id == 'skin.wrinkle') ||
+                hasFace) &&
             // 치아 미백은 사진에 이가 보일 때만 (입을 다문 사진엔 누를 게 없다).
             (!live || t.id != 'skin.teeth' || hasTeeth) &&
             // 붓은 실시간 미리보기 위를 눌러 찍는다 — 네이티브 미리보기(Texture)엔 누를 자리가 아직 없다.

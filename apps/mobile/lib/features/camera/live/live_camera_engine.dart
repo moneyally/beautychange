@@ -214,9 +214,15 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   /// ([drawsFaceEffects], ADR 0034).
   static const drawsReshape = false;
 
-  /// 카메라 보정 판에 올릴 수 있는 도구: 피부 단계(매끈·톤·번들거림)만. 얼굴형·화장은 안 그린다.
+  /// 카메라 보정 판에 올릴 수 있는 도구: 피부 단계(매끈·톤·번들거림)만. 얼굴형·화장·편집기 전용 피부(선명하게·주름 완화)는 안 그린다.
   static bool drawsTool(ToolDef t) =>
-      t.stage == RenderStage.skin && liveSupportsTool(t) && !makeupTools.contains(t.id);
+      t.stage == RenderStage.skin &&
+      liveSupportsTool(t) &&
+      !makeupTools.contains(t.id) &&
+      !editorOnlySkinTools.contains(t.id);
+
+  /// 카메라 셰이더(live_camera.frag)엔 없는 피부 도구.
+  static const editorOnlySkinTools = {'skin.detail', 'skin.wrinkle'};
 
   bool get drawsFaceEffects => faces != null;
 

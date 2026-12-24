@@ -12,7 +12,6 @@ import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -342,11 +341,12 @@ void paintTone(
     ..setFloat(8, skin.warmth)
     ..setFloat(9, skin.brightness)
     ..setFloat(10, skin.shine)
-    ..setFloat(11, useCurve ? 1 : 0)
-    ..setFloat(12, hsl != null ? 1 : 0);
+    ..setFloat(11, skin.detail)
+    ..setFloat(12, useCurve ? 1 : 0)
+    ..setFloat(13, hsl != null ? 1 : 0);
   // 색상 8 · 채도 8 · 밝기 8 → uHue0·uHue1·uSat0·uSat1·uLum0·uLum1 (각 vec4).
   for (var i = 0; i < 24; i++) {
-    shader.setFloat(13 + i, hsl?[i] ?? 0);
+    shader.setFloat(14 + i, hsl?[i] ?? 0);
   }
   shader
     ..setImageSampler(0, mid)
@@ -547,22 +547,22 @@ class _LivePhotoState extends State<LivePhoto> {
     _toneFor = null;
   }
 
-  /// 잡티를 지운 그림. 지울 게 없으면 [image] 그대로. [slot] 마다(원본·작은 그림·필터) 하나씩 기억한다.
+  /// 잡티·주름을 고친 그림. 할 게 없으면 [image] 그대로. [slot] 마다(원본·작은 그림·필터) 하나씩 기억한다.
   /// 필터 그림도 같은 자리를 지운다 — 지우기는 둘레 피부 평균이라 필터 앞·뒤 차이가 눈에 안 띈다 (저장은 원본에서 지우고 굽는다).
-  ui.Image _healed(ui.Image image, List<HealSpot> spots, int slot) {
+  ui.Image _healed(ui.Image image, RestoreJob job, int slot) {
     final old = _heals[slot];
-    if (spots.isEmpty) {
+    if (job.isEmpty) {
       if (old != null) {
         _drop(old);
         _heals.remove(slot);
       }
       return image;
     }
-    if (old != null && identical(old.source, image) && listEquals(old.spots, spots)) {
+    if (old != null && identical(old.source, image) && old.job == job) {
       return old.image;
     }
     if (old != null) _drop(old);
-    final made = _Healed(image, spots, healImageSync(image, spots));
+    final made = _Healed(image, job, healImageSync(image, job));
     _heals[slot] = made;
     return made.image;
   }
@@ -695,10 +695,10 @@ class _LivePhotoState extends State<LivePhoto> {
     final rawFiltered = r.filterId == _filteredFor ? _filtered : null;
     _noteTone((r.tone, r.skin, r.reshape, r.heal));
     // 잡티 → 얼굴형 → 톤 순서 (저장기와 같은 순서). 막대를 끄는 동안은 작은 그림으로 — 손 떼면 선명한 그림.
-    final spots = r.heal.spotsFor(widget.faces);
+    final job = r.heal.jobFor(widget.faces);
     final small = _quickTone ? _small : null;
     final source = _warped(
-      small != null ? _healed(small, spots, 1) : _healed(base, spots, 0),
+      small != null ? _healed(small, job, 1) : _healed(base, job, 0),
       r.reshape,
       () => _warpBase,
       (w) => _warpBase = w,
@@ -706,7 +706,7 @@ class _LivePhotoState extends State<LivePhoto> {
     final filtered = rawFiltered == null
         ? null
         : _warped(
-            _healed(rawFiltered, spots, 2),
+            _healed(rawFiltered, job, 2),
             r.reshape,
             () => _warpFiltered,
             (w) => _warpFiltered = w,
@@ -782,10 +782,10 @@ class _LivePhotoState extends State<LivePhoto> {
 
 /// 잡티를 지운 그림 하나와 무엇으로 만들었는지.
 class _Healed {
-  new(this.source, this.spots, this.image);
+  new(this.source, this.job, this.image);
 
   final ui.Image source;
-  final List<HealSpot> spots;
+  final RestoreJob job;
   final ui.Image image;
 
   void dispose() {

@@ -181,10 +181,17 @@ typedef Tone = ({double highlights, double shadows, double vibrance, double clar
 
 const Tone noTone = (highlights: 0, shadows: 0, vibrance: 0, clarity: 0);
 
-/// 피부 보정 값 (skin.smooth·skin.tone·skin.shine). smooth·texture·shine 0~1, warmth·brightness -1~1.
-typedef Skin = ({double smooth, double texture, double warmth, double brightness, double shine});
+/// 피부 보정 값 (skin.smooth·skin.tone·skin.shine·skin.detail). smooth·texture·shine·detail 0~1, warmth·brightness -1~1.
+typedef Skin = ({
+  double smooth,
+  double texture,
+  double warmth,
+  double brightness,
+  double shine,
+  double detail,
+});
 
-const Skin noSkin = (smooth: 0, texture: 0, warmth: 0, brightness: 0, shine: 0);
+const Skin noSkin = (smooth: 0, texture: 0, warmth: 0, brightness: 0, shine: 0, detail: 0);
 
 /// 피부 보정 계산 (셰이더 live_tone.frag 와 같은 식, 0~1 sRGB). 톤보다 먼저.
 ///
@@ -204,8 +211,11 @@ const Skin noSkin = (smooth: 0, texture: 0, warmth: 0, brightness: 0, shine: 0);
   if (w <= 0) return (r: r, g: g, b: b);
   double luma(double r, double g, double b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
   final d = (luma(r, g, b) - luma(blur.r, blur.g, blur.b)) / skinEdge;
-  final k = s.smooth * w * math.exp(-d * d);
-  double smooth(double c, double bc) => c + (bc + (c - bc) * s.texture - c) * k;
+  final edge = math.exp(-d * d);
+  final k = s.smooth * w * edge;
+  // 선명하게(결 살리기): 원래 잔결(원본 − 흐린 그림)을 피부에만 더 넣는다. 경계(눈썹·눈)는 덜 — 테두리 번쩍임 없게.
+  final kd = s.detail * skinDetail * w * edge;
+  double smooth(double c, double bc) => c + (bc + (c - bc) * s.texture - c) * k + (c - bc) * kd;
   var cr = smooth(r, blur.r);
   var cg = smooth(g, blur.g);
   var cb = smooth(b, blur.b);
@@ -228,6 +238,9 @@ const skinEdge = 0.12;
 const skinWarmth = 0.05;
 const skinBrightness = 0.08;
 const skinShine = 0.18;
+
+/// 선명하게 1 일 때 잔결을 더 넣는 비율 (1 = 잔결 두 배).
+const skinDetail = 0.8;
 
 /// 곡선·색상별 조정 (adjust.curve · adjust.hsl) — 톤 셰이더 맨 끝 단계.
 ///
@@ -335,8 +348,10 @@ const Set<String> liveTools = {
   'skin.smooth',
   'skin.tone',
   'skin.shine',
+  'skin.detail',
   'skin.blemish.auto',
   'skin.blemish.manual',
+  'skin.wrinkle',
   'effect.grain',
   'effect.vignette',
   'effect.sparkle',
@@ -510,6 +525,7 @@ class LiveRecipe {
             warmth: skin.warmth,
             brightness: skin.brightness,
             shine: skin.shine,
+            detail: skin.detail,
           );
         case 'skin.tone':
           skin = (
@@ -518,6 +534,7 @@ class LiveRecipe {
             warmth: _half(s.params['warmth']),
             brightness: _half(s.params['brightness']),
             shine: skin.shine,
+            detail: skin.detail,
           );
         case 'skin.shine':
           skin = (
@@ -526,6 +543,16 @@ class LiveRecipe {
             warmth: skin.warmth,
             brightness: skin.brightness,
             shine: _unit(s.params['amount']),
+            detail: skin.detail,
+          );
+        case 'skin.detail':
+          skin = (
+            smooth: skin.smooth,
+            texture: skin.texture,
+            warmth: skin.warmth,
+            brightness: skin.brightness,
+            shine: skin.shine,
+            detail: _unit(s.params['amount']),
           );
         case 'adjust.curve':
           curve = Finish.curveBytes(s.params['curve']);

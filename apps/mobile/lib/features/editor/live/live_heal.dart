@@ -24,14 +24,21 @@ typedef HealSpot = ({double x, double y, double r, int dirs});
 /// 잡티 지우기 값. [auto] 0~1 = 자동 세기, [manual] = 붓으로 누른 자리.
 @immutable
 class Heal {
-  const new({this.auto = 0, this.manual = const []});
+  const new({this.auto = 0, this.manual = const [], this.wrinkle = 0});
 
   static const none = Heal();
 
   final double auto;
   final List<HealSpot> manual;
 
-  bool get isEmpty => auto <= 0 && manual.isEmpty;
+  /// 주름 완화 세기 0~1 (skin.wrinkle) — 눈 밑·눈꼬리·팔자 자리만 부드럽게, 원본 단계에서.
+  final double wrinkle;
+
+  bool get isEmpty => auto <= 0 && manual.isEmpty && wrinkle <= 0;
+
+  /// 이 얼굴들에서 원본에 할 일 (잡티 자리 + 주름 완화).
+  RestoreJob jobFor(List<FaceGeometry> faces) =>
+      RestoreJob(spots: spotsFor(faces), faces: wrinkle > 0 ? faces : const [], wrinkle: wrinkle);
 
   /// 실제로 지울 자리: 자동(세기만큼 또렷한 잡티부터) + 붓.
   List<HealSpot> spotsFor(List<FaceGeometry> faces) {
@@ -50,10 +57,35 @@ class Heal {
 
   @override
   bool operator ==(Object other) =>
-      other is Heal && other.auto == auto && listEquals(other.manual, manual);
+      other is Heal &&
+      other.auto == auto &&
+      other.wrinkle == wrinkle &&
+      listEquals(other.manual, manual);
 
   @override
-  int get hashCode => Object.hash(auto, Object.hashAll(manual));
+  int get hashCode => Object.hash(auto, wrinkle, Object.hashAll(manual));
+}
+
+/// 원본 단계에서 할 일 하나: 지울 잡티 자리와 주름 완화(얼굴·세기).
+@immutable
+class RestoreJob {
+  const new({this.spots = const [], this.faces = const [], this.wrinkle = 0});
+
+  final List<HealSpot> spots;
+  final List<FaceGeometry> faces;
+  final double wrinkle;
+
+  bool get isEmpty => spots.isEmpty && (wrinkle <= 0 || !faces.any((f) => f.usable));
+
+  @override
+  bool operator ==(Object other) =>
+      other is RestoreJob &&
+      other.wrinkle == wrinkle &&
+      identical(other.faces, faces) &&
+      listEquals(other.spots, spots);
+
+  @override
+  int get hashCode => Object.hash(wrinkle, identityHashCode(faces), Object.hashAll(spots));
 }
 
 /// 자동 세기 → 고를 잡티의 최소 또렷함. 세기를 올리면 옅은 잡티까지 지운다.
@@ -65,17 +97,20 @@ double manualRadius(Object? v) => (((v as num?) ?? 16).clamp(4, 64)) / 1000;
 /// 계획에서 잡티 값만. 붓 자리는 op 마다 쌓인다 (tools.yaml accumulate).
 Heal healOf(RenderPlan plan) {
   var auto = 0.0;
+  var wrinkle = 0.0;
   final manual = <HealSpot>[];
   for (final s in plan.steps) {
     switch (s.tool.id) {
       case 'skin.blemish.auto':
         auto = (((s.params['amount'] as num?) ?? 0) / 100).clamp(0.0, 1.0);
+      case 'skin.wrinkle':
+        wrinkle = (((s.params['amount'] as num?) ?? 0) / 100).clamp(0.0, 1.0);
       case 'skin.blemish.manual':
         final r = manualRadius(s.params['radius']);
         manual.addAll(healSpotsOf(s.params['spots'], r));
     }
   }
-  return Heal(auto: auto, manual: List.unmodifiable(manual));
+  return Heal(auto: auto, manual: List.unmodifiable(manual), wrinkle: wrinkle);
 }
 
 /// 붓 자리 저장 값 `[[x, y], …]` (0~1) → 자리. 틀린 값·그림 밖은 버린다, 한 op 최대 [maxManualSpots].
@@ -103,11 +138,11 @@ List<double> healSpotValue(double x, double y) => [
   (y.clamp(0.0, 1.0) * 10000).round() / 10000,
 ];
 
-/// [image] 에서 [spots] 를 지운 새 그림 (미리보기 — 그래픽 칩에서 바로). 지울 게 없으면 [image] 그대로.
-ui.Image healImageSync(ui.Image image, List<HealSpot> spots) {
-  if (spots.isEmpty) return image;
+/// [image] 에 원본 단계 일([job])을 한 새 그림 (미리보기 — 그래픽 칩에서 바로). 할 게 없으면 [image] 그대로.
+ui.Image healImageSync(ui.Image image, RestoreJob job) {
+  if (job.isEmpty) return image;
   final rec = ui.PictureRecorder();
-  paintHealed(Canvas(rec), image, spots);
+  paintRestored(Canvas(rec), image, job);
   final pic = rec.endRecording();
   final out = pic.toImageSync(image.width, image.height);
   pic.dispose();
@@ -115,15 +150,135 @@ ui.Image healImageSync(ui.Image image, List<HealSpot> spots) {
 }
 
 /// 저장용: 다 그려질 때까지 기다린다.
-Future<ui.Image> healImage(ui.Image image, List<HealSpot> spots) async {
-  if (spots.isEmpty) return image;
+Future<ui.Image> healImage(ui.Image image, RestoreJob job) async {
+  if (job.isEmpty) return image;
   final rec = ui.PictureRecorder();
-  paintHealed(Canvas(rec), image, spots);
+  paintRestored(Canvas(rec), image, job);
   final pic = rec.endRecording();
   final out = await pic.toImage(image.width, image.height);
   pic.dispose();
   return out;
 }
+
+/// 원본 단계: 잡티를 둘레 피부로 덮고 → 주름 자리를 부드럽게.
+void paintRestored(Canvas canvas, ui.Image image, RestoreJob job) {
+  paintHealed(canvas, image, job.spots);
+  if (job.wrinkle > 0) {
+    for (final f in job.faces) {
+      if (f.usable) _wrinkles(canvas, image, f, job.wrinkle);
+    }
+  }
+}
+
+/// 주름 완화 자리 ([w]×[h] 픽셀): 눈 밑·눈꼬리·팔자 모양과 다시 뺄 눈 모양, 얼굴 폭.
+/// 주름 완화: 얼굴 점으로 눈 밑·눈꼬리·팔자(코 옆 → 입꼬리) 자리를 잡아, 그 자리만 흐린 그림을 부드러운 경계로 섞는다.
+/// 눈 자체(속눈썹·눈동자)는 다시 빼서 그대로 둔다. 이마는 앞머리가 덮는 일이 많아 넣지 않는다(흐리면 머리카락이 번진다).
+/// 흐림은 얼굴 폭의 1.6% — 가는 주름 선은 사라지고 볼의 큰 그늘(입체)은 남는 크기.
+({Path zones, Path eyes, double faceW}) wrinkleZones(FaceGeometry f, double w, double h) {
+  Offset px(Offset p) => Offset(p.dx * w, p.dy * h);
+  Rect boxOf(List<Offset> ps) {
+    var l = double.infinity;
+    var t = double.infinity;
+    var r = -double.infinity;
+    var b = -double.infinity;
+    for (final p in ps) {
+      final q = px(p);
+      l = math.min(l, q.dx);
+      r = math.max(r, q.dx);
+      t = math.min(t, q.dy);
+      b = math.max(b, q.dy);
+    }
+    return Rect.fromLTRB(l, t, r, b);
+  }
+
+  final face = boxOf(f.oval);
+  final fw = face.width;
+  final mid = face.center.dx;
+  final zones = Path();
+  final eyes = Path();
+  for (final eye in [f.leftEye, f.rightEye]) {
+    final e = boxOf(eye);
+    final ew = math.max(e.width, fw * 0.08);
+    final eh = math.max(e.height, ew * 0.3);
+    final side = e.center.dx < mid ? -1.0 : 1.0;
+    // 눈 밑: 아래 눈꺼풀 바로 아래 반달.
+    zones.addOval(
+      Rect.fromCenter(
+        center: Offset(e.center.dx, e.bottom + eh * 1.2),
+        width: ew * 1.25,
+        height: eh * 2.4,
+      ),
+    );
+    // 눈꼬리: 바깥 눈가.
+    final corner = Offset(side < 0 ? e.left : e.right, e.center.dy);
+    zones.addOval(
+      Rect.fromCenter(
+        center: corner + Offset(side * ew * 0.32, eh * 0.15),
+        width: ew * 0.6,
+        height: eh * 2.4,
+      ),
+    );
+    eyes.addOval(e.inflate(eh * 0.25));
+  }
+  // 팔자: 콧볼 옆 → 입꼬리 바깥.
+  final nose = f.noseBottom;
+  final lips = [...f.upperLip, ...f.mouth];
+  if (nose.length >= 2 && lips.length >= 2) {
+    final nb = boxOf(nose);
+    final lb = boxOf(lips);
+    for (final side in const [-1.0, 1.0]) {
+      final from =
+          Offset(side < 0 ? nb.left : nb.right, nb.center.dy) + Offset(side * fw * 0.025, 0);
+      final to = Offset(side < 0 ? lb.left : lb.right, lb.center.dy) + Offset(side * fw * 0.04, 0);
+      final along = to - from;
+      final n = Offset(-along.dy, along.dx) / math.max(along.distance, 1) * (fw * 0.05);
+      // 선 양 끝이 남지 않게 앞뒤로 조금 더 늘린다.
+      final a = from - along * 0.15;
+      final b = to + along * 0.15;
+      zones.addPolygon([a + n, b + n * 0.8, b - n * 0.8, a - n], true);
+    }
+  }
+  return (zones: zones, eyes: eyes, faceW: fw);
+}
+
+void _wrinkles(Canvas canvas, ui.Image image, FaceGeometry f, double amount) {
+  final (:zones, :eyes, faceW: fw) = wrinkleZones(
+    f,
+    image.width.toDouble(),
+    image.height.toDouble(),
+  );
+  final sigma = math.max(1, fw * 0.016).toDouble();
+  final bounds = zones.getBounds().inflate(sigma * 4);
+  final alpha = (amount * wrinkleStrength).clamp(0.0, 1.0);
+  canvas
+    // 층 전체 세기 = 주름 완화 세기.
+    ..saveLayer(bounds, Paint()..color = Color.fromRGBO(0, 0, 0, alpha))
+    // ① 자리 모양 (경계를 넓게 번지게) ② 눈은 뺀다 ③ 그 안에만 흐린 그림.
+    ..drawPath(
+      zones,
+      Paint()
+        ..color = const Color(0xFFFFFFFF)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, fw * 0.012),
+    )
+    ..drawPath(
+      eyes,
+      Paint()
+        ..blendMode = BlendMode.dstOut
+        ..color = const Color(0xFFFFFFFF)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, fw * 0.006),
+    )
+    ..drawImage(
+      image,
+      Offset.zero,
+      Paint()
+        ..blendMode = BlendMode.srcIn
+        ..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.clamp),
+    )
+    ..restore();
+}
+
+/// 주름 완화 1 일 때 흐린 그림을 섞는 비율 (1 이면 결까지 다 사라져 플라스틱 — 결이 조금 남게).
+const wrinkleStrength = 0.85;
 
 /// 원을 채울 피부를 가져오는 거리 (반지름 배). 잡티 가장자리 번짐을 넘어 맨 피부에 닿게.
 const healReach = 2.1;

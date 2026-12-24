@@ -45,9 +45,9 @@ class DartExporter {
     var base = await decodePhoto(request.sourcePath, maxLongEdge: limit);
     final r = LiveRecipe.from(request.plan);
     if (!r.heal.isEmpty) {
-      // 잡티는 원본에서 먼저 지운다 (미리보기와 같은 자리 — 얼굴은 같은 기억). 필터는 지운 그림에 굽는다.
-      final spots = r.heal.spotsFor(await faces.facesFor(request.sourcePath));
-      final healed = await healImage(base, spots);
+      // 잡티·주름은 원본에서 먼저 고친다 (미리보기와 같은 자리 — 얼굴은 같은 기억). 필터는 지운 그림에 굽는다.
+      final job = r.heal.jobFor(await faces.facesFor(request.sourcePath));
+      final healed = await healImage(base, job);
       if (!identical(healed, base)) base.dispose();
       base = healed;
     }

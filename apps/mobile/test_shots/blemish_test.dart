@@ -121,7 +121,7 @@ void main() {
         final clean = await find(src);
         final found = await find(dotted);
         final spots = const Heal(auto: 0.6).spotsFor([f.withMarks(blemishes: found)]);
-        final healed = await healImage(dotted, spots);
+        final healed = await healImage(dotted, RestoreJob(spots: spots));
         Future<ui.Image> marked(ui.Image im, List<Blemish> bs) => _draw(w, h, (cc) {
           cc.drawImage(im, Offset.zero, Paint());
           for (final b in bs) {

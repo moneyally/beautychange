@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/app/router.dart';
@@ -151,6 +152,43 @@ void main() {
     expect(ripple(keep), greaterThan(before * 0.8), reason: '결 남기기 100 = 결 그대로');
   });
 
+  testWidgets('선명하게: 피부 잔결이 또렷해지고, 매끈과 같이 써도 결이 남는다', (tester) async {
+    final src = textured();
+    final before = ripple(src);
+    final sharp = await export(
+      tester,
+      src,
+      plan([
+        ('skin.detail', {'amount': 100}),
+      ]),
+    );
+    final both = await export(
+      tester,
+      src,
+      plan([
+        ('skin.smooth', {'amount': 100, 'texture': 0}),
+        ('skin.detail', {'amount': 100}),
+      ]),
+    );
+    final smoothOnly = await export(
+      tester,
+      src,
+      plan([
+        ('skin.smooth', {'amount': 100, 'texture': 0}),
+      ]),
+    );
+    expect(ripple(sharp), greaterThan(before * 1.3), reason: '잔결이 또렷하게');
+    expect(ripple(both), greaterThan(ripple(smoothOnly) * 2), reason: '매끈을 올려도 결이 남는다');
+    final px = sharp.getPixel(150, 20);
+    expect(px.r, greaterThan(src.getPixel(150, 20).r - 1), reason: '밝은 칸은 더 밝게(또는 그대로)');
+    expect(sharp.getPixel(302, 20).r, lessThan(60), reason: '머리카락은 그대로');
+    var halo = 0;
+    for (var x = 288; x < 300; x++) {
+      halo = math.max(halo, (sharp.getPixel(x, 20).r - src.getPixel(x, 20).r).toInt());
+    }
+    expect(halo, lessThan(20), reason: '머리카락 경계 앞 피부가 번쩍이지 않는다 (경계는 덜 넣는다)');
+  });
+
   testWidgets('매끈: 피부와 머리카락 경계는 무너지지 않는다', (tester) async {
     final o = await export(
       tester,
@@ -218,9 +256,17 @@ void main() {
         ('skin.smooth', {'amount': 60, 'texture': 30}),
         ('skin.tone', {'warmth': -25, 'brightness': 50}),
         ('skin.shine', {'amount': 40}),
+        ('skin.detail', {'amount': 25}),
       ]),
     );
-    expect(r.skin, (smooth: 0.6, texture: 0.3, warmth: -0.5, brightness: 1.0, shine: 0.4));
+    expect(r.skin, (
+      smooth: 0.6,
+      texture: 0.3,
+      warmth: -0.5,
+      brightness: 1.0,
+      shine: 0.4,
+      detail: 0.25,
+    ));
     expect(r.hasTone, isTrue);
     expect(r.needsBlur, isTrue);
     expect(

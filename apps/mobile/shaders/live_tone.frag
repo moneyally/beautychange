@@ -11,6 +11,8 @@ uniform vec4 uTone;
 uniform vec4 uSkin;
 // 번들거림 줄이기 0~1.
 uniform float uShine;
+// 선명하게(결 살리기) 0~1.
+uniform float uDetail;
 // 곡선을 쓰면 1 (uCurve 를 읽는다), 색상별 조정을 쓰면 1.
 uniform float uUseCurve;
 uniform float uUseHsl;
@@ -141,13 +143,15 @@ void main() {
   vec3 c = src.a > 0.0 ? src.rgb / src.a : src.rgb;
   vec4 bl = texture(uBlur, uv);
   vec3 blur = bl.a > 0.0 ? bl.rgb / bl.a : bl.rgb;
-  // 피부 (live_math.dart skinOf 와 같은 식, 상수 skinEdge 0.12 · skinWarmth 0.05 · skinBrightness 0.08 · skinShine 0.18).
+  // 피부 (live_math.dart skinOf 와 같은 식, 상수 skinEdge 0.12 · skinWarmth 0.05 · skinBrightness 0.08 · skinShine 0.18 · skinDetail 0.8).
   // 피부 판단은 흐린 그림으로 (픽셀마다 하면 얼룩이 진다).
   float w = skinWeight(blur);
   if (w > 0.0) {
     float e = (luma(c) - luma(blur)) / 0.12;
-    float k = uSkin.x * w * exp(-e * e);
-    c = c + (blur + (c - blur) * uSkin.y - c) * k;
+    float edge = exp(-e * e);
+    float k = uSkin.x * w * edge;
+    float kd = uDetail * 0.8 * w * edge;
+    c = c + (blur + (c - blur) * uSkin.y - c) * k + (c - blur) * kd;
     c += vec3(uSkin.z * 0.05 + uSkin.w * 0.08, uSkin.w * 0.08, -uSkin.z * 0.05 + uSkin.w * 0.08) * w;
     float hi = smoothstep(0.72, 0.95, luma(c));
     c *= 1.0 - uShine * w * hi * 0.18;

@@ -216,7 +216,7 @@ void main() {
         pixelFormat: ui.PixelFormat.rgba8888,
       );
       final frame = await (await desc.instantiateCodec()).getNextFrame();
-      final out = await healImage(frame.image, spots);
+      final out = await healImage(frame.image, RestoreJob(spots: spots));
       return (await out.toByteData())!.buffer.asUint8List();
     }
 
@@ -338,6 +338,101 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('주름 완화', () {
+    // 피부 바탕 + 눈 밑 가는 선 · 이마 가는 선 · 진한 눈.
+    Uint8List lined() {
+      final px = _pixels(acne: false, mole: false, line: false, eyeSpot: false, freckle: false);
+      void put(int x, int y, (int, int, int) c) {
+        final i = (y * _size + x) * 4;
+        px[i] = c.$1;
+        px[i + 1] = c.$2;
+        px[i + 2] = c.$3;
+      }
+
+      for (var x = (0.37 * _size).round(); x < (0.43 * _size).round(); x++) {
+        for (var y = 0; y < 2; y++) {
+          put(x, (0.49 * _size).round() + y, (150, 110, 95));
+          put(x + 20, (0.33 * _size).round() + y, (150, 110, 95));
+        }
+      }
+      for (var y = 0; y < _size; y++) {
+        for (var x = 0; x < _size; x++) {
+          final d = Offset((x / _size - 0.4) / 0.035, (y / _size - 0.45) / 0.012).distance;
+          if (d < 1) put(x, y, (40, 30, 30));
+        }
+      }
+      return px;
+    }
+
+    Future<Uint8List> run(Uint8List px, RestoreJob job) async {
+      final buf = await ui.ImmutableBuffer.fromUint8List(px);
+      final desc = ui.ImageDescriptor.raw(
+        buf,
+        width: _size,
+        height: _size,
+        pixelFormat: ui.PixelFormat.rgba8888,
+      );
+      final frame = await (await desc.instantiateCodec()).getNextFrame();
+      final out = await healImage(frame.image, job);
+      return (await out.toByteData())!.buffer.asUint8List();
+    }
+
+    int g(Uint8List px, double u, double v) =>
+        px[((v * _size).round() * _size + (u * _size).round()) * 4 + 1];
+
+    testWidgets('눈 밑 주름 선은 흐려지고, 눈과 이마(앞머리가 덮는 곳)는 그대로다', (tester) async {
+      final px = lined();
+      final out = (await tester.runAsync(
+        () => run(px, RestoreJob(faces: [testFace()], wrinkle: 1)),
+      ))!;
+      final before = _skin.$2 - g(px, 0.4, 0.49);
+      final after = _skin.$2 - g(out, 0.4, 0.49);
+      expect(after, lessThan(before * 0.5), reason: '선과 피부의 차이가 반 이하로');
+      expect(g(out, 0.4, 0.45), closeTo(g(px, 0.4, 0.45), 3), reason: '눈동자는 그대로');
+      // 눈 아래 가장자리(눈 밑 자리와 붙은 곳)도 번지지 않는다 — 속눈썹 선이 흐려지면 눈이 흐리멍덩해 보인다.
+      for (final v in [0.458, 0.46]) {
+        expect(g(out, 0.4, v), closeTo(g(px, 0.4, v), 6), reason: '눈 아래 가장자리 $v');
+      }
+      expect(g(out, 0.42, 0.33), g(px, 0.42, 0.33), reason: '이마는 건드리지 않는다');
+      expect(g(out, 0.3, 0.75), g(px, 0.3, 0.75), reason: '자리 밖 피부는 그대로');
+    });
+
+    test('계획에서 읽고, 세기 0 이면 할 일이 없다', () {
+      final h = healOf(
+        _plan([
+          ('skin.wrinkle', {'amount': 40}),
+        ]),
+      );
+      expect(h.wrinkle, 0.4);
+      expect(h.isEmpty, isFalse);
+      final faces = [testFace()];
+      expect(h.jobFor(faces).isEmpty, isFalse);
+      expect(Heal.none.jobFor(faces).isEmpty, isTrue);
+      expect(const Heal(wrinkle: 0.5).jobFor(const []).isEmpty, isTrue, reason: '얼굴이 없으면 할 일 없음');
+      expect(liveTools, contains('skin.wrinkle'));
+    });
+
+    testWidgets('저장에도 주름 완화가 들어간다', (tester) async {
+      final path = _write(dir, lined());
+      final out = '${dir.path}/out.png';
+      await tester.runAsync(
+        () => DartExporter(faces: FaceStore(_Faces([testFace()]))).export(
+          ExportRequest(
+            sourcePath: path,
+            plan: _plan([
+              ('skin.wrinkle', {'amount': 100}),
+            ]),
+            outPath: out,
+            format: ImageFormat.png,
+          ),
+        ),
+      );
+      final im = img.decodePng(File(out).readAsBytesSync())!;
+      final lineG = im.getPixel((0.4 * _size).round(), (0.49 * _size).round()).g.toInt();
+      expect(_skin.$2 - lineG, lessThan((_skin.$2 - 110) * 0.5));
+    });
+  });
+
   group('편집기 (엔진 없는 빌드)', () {
     final t = DateTime(2026, 12, 24);
     const args = EditorArgs(projectId: 'p1', category: ToolCategory.beauty);
@@ -437,6 +532,29 @@ void main() {
         c.toolsIn(ToolCategory.beauty).map((t) => t.id),
         isNot(contains('skin.blemish.manual')),
       );
+    });
+
+    testWidgets('얼굴을 못 찾은 사진엔 주름 완화가 없다', (tester) async {
+      final path = _write(dir, _pixels());
+      final app = TestApp(
+        fullEngine: false,
+        faceLocator: _Faces(const []),
+        projects: [
+          Project(id: 'p1', sourcePath: path, stack: EditStack.empty, createdAt: t, updatedAt: t),
+        ],
+      );
+      await app.pump(
+        tester,
+        location: Routes.editorWith(project: 'p1', category: ToolCategory.beauty),
+      );
+      for (var i = 0; i < 40; i++) {
+        if (app.container.read(editorControllerProvider(args)).faces != null) break;
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+      final c = app.container.read(editorControllerProvider(args).notifier);
+      expect(c.toolsIn(ToolCategory.beauty).map((t) => t.id), isNot(contains('skin.wrinkle')));
+      expect(c.toolsIn(ToolCategory.beauty).map((t) => t.id), contains('skin.detail'));
     });
 
     testWidgets('깨끗한 사진엔 잡티 자동을 숨긴다 (움직여도 바뀌는 게 없는 막대)', (tester) async {

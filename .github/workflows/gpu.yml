@@ -43,8 +43,15 @@ jobs:
         run: |
           mkdir -p out && here=$PWD && cd "$RUNNER_TEMP/probe"
           set -o pipefail
-          flutter test integration_test/gpu_probe_test.dart -d "$DEVICE" --reporter expanded 2>&1 | tee "$here/out/log.txt"
-          grep -o 'PROBE: FILE .*' "$here/out/log.txt" | sed 's/PROBE: FILE //' | tr -d '\r' | while IFS= read -r f; do cp "$f" "$here/out/"; done
+          flutter test integration_test/gpu_probe_test.dart -d "$DEVICE" --reporter expanded 2>&1 |
+            while IFS= read -r line; do
+              printf '%s\n' "$line" | tee -a "$here/out/log.txt"
+              case $line in *'PROBE: FILE '*)
+                f=$(printf '%s' "${line##*PROBE: FILE }" | tr -d '\r'); cp "$f" "$here/out/" && touch "$f.copied" ;;
+              esac
+            done
+          # 한 장이라도 덜 그려졌으면 실패.
+          grep -q '깨짐 모두 0번' "$here/out/log.txt"
           grep -q 'PROBE: 끝' "$here/out/log.txt"
       - uses: actions/upload-artifact@v6
         if: always()

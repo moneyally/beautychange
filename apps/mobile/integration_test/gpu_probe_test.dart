@@ -142,6 +142,14 @@ void main() {
           return img.decodePng(File(out).readAsBytesSync())!.getBytes(order: img.ChannelOrder.rgba);
         });
         say('FILE $out');
+        // 시험이 끝나면 앱과 함께 지워진다 → 바깥에서 가져갈 때까지 잠깐 기다린다.
+        for (
+          var i = 0;
+          i < 120 && File(out).existsSync() && !File('$out.copied').existsSync();
+          i++
+        ) {
+          await Future<void>.delayed(Duration(milliseconds: Platform.isIOS ? 500 : 0));
+        }
       }
       say('끝 (깨짐 모두 $broken번)');
     });

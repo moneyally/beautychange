@@ -1,6 +1,6 @@
 // 화장 눈 확인 (전체 시험에 안 들어감). 얼굴 점은 face_fx_side_test 와 같은 MediaPipe → ML Kit 윤곽 모양 JSON.
 //   FACES_JSON=/path/faces2.json flutter test test_shots/makeup_preview_test.dart → test_shots/out/makeup.png
-// 칸: 원본 · 립(매트) · 립(촉촉) · 립(그라데이션) · 블러셔 · 섀도+눈썹 · 렌즈 · 전부
+// 칸: 원본 · 립(매트) · 립(촉촉) · 립(그라데이션) · 블러셔 · 섀도+눈썹 · 렌즈 · 눈 밑 · 치아 · 컨투어 · 전부
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -44,6 +44,13 @@ final _looks = <MakeupRecipe>[
   const MakeupRecipe(blush: MakeupPart(Color(0xFFF08C8C), 0.6)),
   const MakeupRecipe(shadow: MakeupPart(Color(0xFFB07A68), 0.7), brow: MakeupPart(Color(0xFF4A3A32), 0.6)),
   const MakeupRecipe(lens: MakeupPart(Color(0xFF8A6A4A), 0.7)),
+  const MakeupRecipe(darkCircle: 1),
+  const MakeupRecipe(teeth: 1),
+  const MakeupRecipe(contourShade: 1, contourHighlight: 1),
+  const MakeupRecipe(eyeliner: MakeupStyle('wing', 1), lashes: MakeupStyle('volume', 1)),
+  const MakeupRecipe(eyeliner: MakeupStyle('puppy', 0.8), lashes: MakeupStyle('lower', 0.8)),
+  const MakeupRecipe(glitter: GlitterLook('eyelid', Color(0xFFF2D4A8), 0.8, 0.4)),
+  const MakeupRecipe(glitter: GlitterLook('under_eye', Color(0xFFF7B6C8), 0.7, 0.3)),
   const MakeupRecipe(
     lip: MakeupPart(_rose, 0.6),
     lipFinish: LipFinish.glossy,
@@ -80,10 +87,14 @@ void main() {
               // 눈 확인 도구라 판정을 터미널에 찍는다.
               // ignore: avoid_print
               print('${(shot['file'] as String).split('/').last} 입술 가림 $covered');
-              return g.withLipsCovered(covered);
+              final teeth = covered ? null : teethMaskIn(px, src.width, src.height, g);
+              // 눈 확인 도구라 판정을 터미널에 찍는다.
+              // ignore: avoid_print
+              print('  치아 ${teeth == null ? '안 보임' : '보임'}');
+              return g.withMarks(lipsCovered: covered, teeth: teeth);
             }(),
         ];
-        final f = faces.first;
+        final f = faces[int.parse(Platform.environment['FACE'] ?? '0').clamp(0, faces.length - 1)];
         final xs = f.oval.map((p) => p.dx * size.width);
         final ys = f.oval.map((p) => p.dy * size.height);
         final box = Rect.fromLTRB(

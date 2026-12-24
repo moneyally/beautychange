@@ -278,8 +278,8 @@ void main() {
       );
       expect(
         liveSupportsTool(ToolRegistry.builtIn['skin.darkcircle']!),
-        isFalse,
-        reason: '눈 위치가 필요',
+        isTrue,
+        reason: '눈 밑 그늘은 얼굴 점 위에 그린다 (ADR 0035 보탬 1) — 얼굴을 못 찾으면 편집기가 숨긴다',
       );
     });
   });

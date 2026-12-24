@@ -975,5 +975,15 @@
   "creditBuyPendingToast": "Paid. Credits arrive shortly",
   "creditBuyDoneToast": "Credits added",
   "creditBuyFailedToast": "Couldn't pay. Try again",
-  "makeupSwatch": "Color {n}"
+  "makeupSwatch": "Color {n}",
+  "paramValueNatural": "Natural",
+  "paramValueWing": "Winged",
+  "paramValuePuppy": "Puppy",
+  "paramValueVolume": "Volume",
+  "paramValueLower": "Lower too",
+  "paramValueDaily": "Daily",
+  "paramValueCoral": "Coral",
+  "paramValueRosy": "Rosy",
+  "paramValueMlbb": "My lips",
+  "paramValueGlam": "Bold"
 }

@@ -4063,5 +4063,45 @@
   "@makeupSwatch": {
     "description": "화장 색 동그라미의 접근성 라벨 (화면엔 안 보임, 몇 번째 색인지)",
     "placeholders": {"n": {"type": "int"}}
+  },
+  "paramValueNatural": "자연스럽게",
+  "@paramValueNatural": {
+    "description": "아이라인·속눈썹 모양: 눈 모양을 따라 얇게"
+  },
+  "paramValueWing": "올린 꼬리",
+  "@paramValueWing": {
+    "description": "아이라인 모양: 눈꼬리를 위로 빼기"
+  },
+  "paramValuePuppy": "처진 꼬리",
+  "@paramValuePuppy": {
+    "description": "아이라인 모양: 눈꼬리를 아래로 살짝 빼기 (순한 눈매)"
+  },
+  "paramValueVolume": "풍성하게",
+  "@paramValueVolume": {
+    "description": "속눈썹 모양: 길고 촘촘하게"
+  },
+  "paramValueLower": "아래까지",
+  "@paramValueLower": {
+    "description": "속눈썹 모양: 아래 속눈썹도 같이"
+  },
+  "paramValueDaily": "데일리",
+  "@paramValueDaily": {
+    "description": "메이크업 룩: 티 안 나는 매일 화장"
+  },
+  "paramValueCoral": "코랄",
+  "@paramValueCoral": {
+    "description": "메이크업 룩: 코랄 립·피치 블러셔"
+  },
+  "paramValueRosy": "로지",
+  "@paramValueRosy": {
+    "description": "메이크업 룩: 장밋빛 립·핑크 블러셔"
+  },
+  "paramValueMlbb": "내 입술색",
+  "@paramValueMlbb": {
+    "description": "메이크업 룩: 원래 입술색 같은 은은한 화장"
+  },
+  "paramValueGlam": "또렷하게",
+  "@paramValueGlam": {
+    "description": "메이크업 룩: 진한 립·아이라인·속눈썹"
   }
 }

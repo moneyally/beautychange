@@ -302,6 +302,221 @@ void main() {
     });
   });
 
+  group('얼굴 부위 보정 (눈 밑·치아·컨투어)', () {
+    // 입을 벌리고 웃는 얼굴: 입술 띠 0.60~0.70, 안쪽(이) 0.625~0.675.
+    FaceGeometry smile() {
+      final base = testFace();
+      return FaceGeometry(
+        oval: base.oval,
+        leftEye: base.leftEye,
+        rightEye: base.rightEye,
+        leftCheek: base.leftCheek,
+        rightCheek: base.rightCheek,
+        upperLip: const [Offset(0.42, 0.60), Offset(0.5, 0.595), Offset(0.58, 0.60)],
+        mouth: const [Offset(0.42, 0.70), Offset(0.5, 0.705), Offset(0.58, 0.70)],
+        innerUpperLip: const [Offset(0.44, 0.625), Offset(0.5, 0.625), Offset(0.56, 0.625)],
+        innerLowerLip: const [Offset(0.44, 0.675), Offset(0.5, 0.675), Offset(0.56, 0.675)],
+      );
+    }
+
+    const yellowTeeth = (226, 214, 170);
+    String smilePhoto({bool teeth = true}) {
+      final im = img.Image(width: 256, height: 256);
+      for (final p in im) {
+        final x = p.x / 256;
+        final y = p.y / 256;
+        final inMouth = x > 0.43 && x < 0.57 && y > 0.6 && y < 0.7;
+        final inTeeth = x > 0.45 && x < 0.55 && y > 0.63 && y < 0.67;
+        final (r, g, b) = inTeeth
+            ? (teeth ? yellowTeeth : (60, 30, 35))
+            : (inMouth ? _lipPx : _skin);
+        p
+          ..r = r
+          ..g = g
+          ..b = b;
+      }
+      final path = '${dir.path}/smile_$teeth.png';
+      File(path).writeAsBytesSync(img.encodePng(im));
+      return path;
+    }
+
+    test('계획에서 눈 밑·치아·컨투어 값을 읽는다', () {
+      final m = makeupOf(
+        _plan([
+          ('skin.darkcircle', {'amount': 40}),
+          ('skin.teeth', {'amount': 80}),
+          ('makeup.contour', {'shade': 30, 'highlight': 50}),
+        ]),
+      );
+      expect((m.darkCircle, m.teeth, m.contourShade, m.contourHighlight), (0.4, 0.8, 0.3, 0.5));
+      expect(m.isEmpty, isFalse);
+    });
+
+    test('이가 보이면 이 자리만 찾고, 입 속이 어둡거나 입을 다물면 없다', () {
+      final f = smile();
+      final mask = teethMaskIn(_rgba(smilePhoto()), 256, 256, f);
+      expect(mask, isNotNull);
+      expect(
+        teethMaskIn(_rgba(smilePhoto(teeth: false)), 256, 256, f),
+        isNull,
+        reason: '입 속 어둠은 이가 아니다',
+      );
+      expect(teethMaskIn(_rgba(_photo(dir)), 256, 256, testFace()), isNull, reason: '다문 입');
+    });
+
+    testWidgets('치아 미백은 이만 덜 누렇게 밝히고 입술·피부는 그대로', (tester) async {
+      final path = smilePhoto();
+      final o = await export(
+        tester,
+        path,
+        _plan([
+          ('skin.teeth', {'amount': 100}),
+        ]),
+        [smile()],
+      );
+      final t = o.getPixel(128, 166);
+      final yellow0 = (yellowTeeth.$1 + yellowTeeth.$2) / 2 - yellowTeeth.$3;
+      final yellow1 = (t.r + t.g) / 2 - t.b;
+      expect(yellow1, lessThan(yellow0 * 0.5), reason: '노란 기가 반 넘게 빠진다');
+      final lip = o.getPixel(128, 156);
+      expect((lip.r.toInt(), lip.g.toInt(), lip.b.toInt()), _lipPx, reason: '입술');
+      final skin = o.getPixel(128, 80);
+      expect((skin.r.toInt(), skin.g.toInt(), skin.b.toInt()), _skin);
+    });
+
+    testWidgets('눈 밑만 밝아지고, 컨투어는 볼 아래를 어둡게·콧대를 밝게 한다', (tester) async {
+      final path = _photo(dir, lips: false);
+      final o = await export(
+        tester,
+        path,
+        _plan([
+          ('skin.darkcircle', {'amount': 100}),
+          ('makeup.contour', {'shade': 100, 'highlight': 100}),
+        ]),
+        [testFace()],
+      );
+      int lum(int x, int y) {
+        final p = o.getPixel(x, y);
+        return (p.r + p.g + p.b).toInt();
+      }
+
+      const skinLum = 205 + 170 + 150;
+      // testFace: 눈 (0.4, 0.45)·(0.6, 0.45), 두 눈 사이 0.2.
+      expect(lum(102, 124), greaterThan(skinLum + 4), reason: '왼눈 밑');
+      expect(lum(128, 30), skinLum, reason: '이마 위는 그대로');
+      expect(lum(10, 128), skinLum, reason: '배경');
+    });
+  });
+
+  group('아이라인·속눈썹·글리터·룩', () {
+    test('룩은 고른 묶음 × 세기이고, 부위를 따로 고치면 그 부위만 덮어쓴다', () {
+      final look = makeupOf(
+        _plan([
+          ('makeup.look', {'look': 'glam', 'amount': 50}),
+          ('makeup.lip', {'color': '#F08C9A', 'finish': 'matte', 'amount': 40}),
+        ]),
+      );
+      final glam = makeupLooks['glam']!;
+      expect(look.lip, const MakeupPart(Color(0xFFF08C9A), 0.4), reason: '직접 고친 립이 이긴다');
+      expect(look.shadow!.amount, closeTo(glam.shadow!.amount * 0.5, 1e-9));
+      expect(look.eyeliner, MakeupStyle('wing', glam.eyeliner!.amount * 0.5));
+      expect(
+        makeupOf(
+          _plan([
+            ('makeup.look', {'look': 'daily', 'amount': 0}),
+          ]),
+        ).isEmpty,
+        isTrue,
+      );
+    });
+
+    test('룩 선택지(tools.yaml)마다 묶음이 있다', () {
+      final p = ToolRegistry.builtIn['makeup.look']!.params.firstWhere((p) => p.name == 'look');
+      expect(p.values.toSet(), makeupLooks.keys.toSet());
+    });
+
+    testWidgets('아이라인·속눈썹은 눈 위만, 글리터는 고른 부위만 바꾼다', (tester) async {
+      final path = _photo(dir, lips: false);
+      int diffAt(img.Image o, int x, int y) {
+        final p = o.getPixel(x, y);
+        return (p.r - _skin.$1).abs().toInt() +
+            (p.g - _skin.$2).abs().toInt() +
+            (p.b - _skin.$3).abs().toInt();
+      }
+
+      int changedIn(img.Image o, Rect r) {
+        var n = 0;
+        for (var y = r.top.toInt(); y < r.bottom; y++) {
+          for (var x = r.left.toInt(); x < r.right; x++) {
+            if (diffAt(o, x, y) > 6) n++;
+          }
+        }
+        return n;
+      }
+
+      // testFace 눈: 가운데 (0.4, 0.45)·(0.6, 0.45), 폭 ±0.035, 높이 ±0.012 → 위 눈꺼풀 y≈0.438 (112px).
+      const eyes = Rect.fromLTRB(85, 95, 171, 118);
+      const chin = Rect.fromLTRB(100, 190, 156, 215);
+      final liner = await export(
+        tester,
+        path,
+        _plan([
+          ('makeup.eyeliner', {'style': 'wing', 'amount': 100}),
+          ('makeup.lashes', {'style': 'volume', 'amount': 100}),
+        ]),
+        [testFace()],
+      );
+      expect(changedIn(liner, eyes), greaterThan(40));
+      expect(changedIn(liner, chin), 0);
+      final lineOnly = await export(
+        tester,
+        path,
+        _plan([
+          ('makeup.eyeliner', {'style': 'wing', 'amount': 100}),
+        ]),
+        [testFace()],
+      );
+      expect(changedIn(lineOnly, eyes), greaterThan(15), reason: '아이라인만으로도 눈 위가 바뀐다');
+      final glitter = await export(
+        tester,
+        path,
+        _plan([
+          ('makeup.glitter', {'area': 'cheek', 'color': '#F5F5F5', 'amount': 100, 'size': 60}),
+        ]),
+        [testFace()],
+      );
+      expect(changedIn(glitter, const Rect.fromLTRB(80, 120, 176, 160)), greaterThan(10), reason: '볼');
+      expect(changedIn(glitter, const Rect.fromLTRB(100, 20, 156, 60)), 0, reason: '이마');
+    });
+
+    test('눈 윤곽 점이 적으면 아이라인을 그리지 않는다 (엉뚱한 꺾임 방지)', () async {
+      final base = testFace();
+      final thin = FaceGeometry(
+        oval: base.oval,
+        leftEye: base.leftEye.take(5).toList(),
+        rightEye: base.rightEye.take(5).toList(),
+      );
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec)..drawColor(const Color(0xFFCDAA96), BlendMode.src);
+      paintMakeup(
+        c,
+        const Size(256, 256),
+        const MakeupRecipe(eyeliner: MakeupStyle('wing', 1)),
+        [thin],
+        baseW: 256,
+        baseH: 256,
+        toOut: (x, y) => Offset(x * 256, y * 256),
+      );
+      final im = await rec.endRecording().toImage(256, 256);
+      final px = (await im.toByteData())!.buffer.asUint8List();
+      var changed = 0;
+      for (var i = 0; i < px.length; i += 4) {
+        if (px[i] != 0xCD || px[i + 1] != 0xAA) changed++;
+      }
+      expect(changed, 0);
+    });
+  });
+
   group('편집기 메이크업 묶음 (엔진 없는 빌드)', () {
     final t = DateTime(2026, 12, 24);
     const args = EditorArgs(projectId: 'p1', category: ToolCategory.makeup);
@@ -338,7 +553,10 @@ void main() {
       await settleFaces(tester, app);
       await tester.pumpAndSettle();
       final c = app.container.read(editorControllerProvider(args).notifier);
-      expect(c.toolsIn(ToolCategory.makeup).map((t) => t.id).toSet(), makeupTools);
+      expect(
+        c.toolsIn(ToolCategory.makeup).map((t) => t.id).toSet(),
+        makeupTools.where((id) => id.startsWith('makeup.')).toSet(),
+      );
 
       await tester.tap(find.text(toolLabel(en, 'makeup.lip')).first);
       await tester.pumpAndSettle();
@@ -359,6 +577,25 @@ void main() {
       expect(saved.single.type, 'makeup.lip');
       expect(saved.single.params['color'], '#B0233F');
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('입을 다문 사진엔 치아 미백이 없고, 눈 밑 그늘은 있다', (tester) async {
+      final app = TestApp(
+        fullEngine: false,
+        faceLocator: _Faces([testFace()]),
+        projects: projects(),
+      );
+      await app.pump(
+        tester,
+        location: Routes.editorWith(project: 'p1', category: ToolCategory.makeup),
+      );
+      await settleFaces(tester, app);
+      await tester.pumpAndSettle();
+      final c = app.container.read(editorControllerProvider(args).notifier);
+      final beauty = c.toolsIn(ToolCategory.beauty).map((t) => t.id);
+      expect(beauty, contains('skin.darkcircle'));
+      expect(beauty, isNot(contains('skin.teeth')));
+      expect(c.toolsIn(ToolCategory.makeup).map((t) => t.id), contains('makeup.contour'));
     });
 
     testWidgets('얼굴을 못 찾으면 메이크업 묶음을 숨기고 한 번 알린다', (tester) async {

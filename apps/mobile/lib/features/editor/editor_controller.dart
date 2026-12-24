@@ -379,6 +379,9 @@ class EditorController extends Notifier<EditorState> {
   /// 얼굴형을 그릴 얼굴이 있는가.
   bool get hasFace => state.faces?.any((f) => f.usable) ?? false;
 
+  /// 찾은 얼굴 중에 이가 보이는 얼굴이 있나 (치아 미백 보이기).
+  bool get hasTeeth => state.faces?.any((f) => f.usable && f.teeth != null) ?? false;
+
   PolicyContext get _policy => ref.read(policyContextProvider);
 
   /// 화면에 보이는 계획: 적용한 스택 + 열어 둔 도구 값.
@@ -448,6 +451,8 @@ class EditorController extends Notifier<EditorState> {
             (!live || liveSupportsTool(t)) &&
             // 실시간 렌더러의 얼굴형·화장은 얼굴 윤곽이 있어야 그린다 — 얼굴을 못 찾은 사진엔 도구를 숨긴다.
             (!live || !(reshapeTools.contains(t.id) || makeupTools.contains(t.id)) || hasFace) &&
+            // 치아 미백은 사진에 이가 보일 때만 (입을 다문 사진엔 누를 게 없다).
+            (!live || t.id != 'skin.teeth' || hasTeeth) &&
             // 자동 보정은 이 사진을 분석해 둔 뒤에만.
             (!t.macro || state.autoTone != null) &&
             gate.toolAccess(t, e, policy: _policy) is! ToolHidden)

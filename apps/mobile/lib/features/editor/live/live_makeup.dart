@@ -36,6 +36,44 @@ class MakeupPart {
   int get hashCode => Object.hash(color, amount);
 }
 
+/// 모양을 고르는 부위 (아이라인·속눈썹): 모양 이름 + 세기 0~1.
+@immutable
+class MakeupStyle {
+  const new(this.style, this.amount);
+
+  final String style;
+  final double amount;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MakeupStyle && other.style == style && other.amount == amount;
+
+  @override
+  int get hashCode => Object.hash(style, amount);
+}
+
+/// 글리터 메이크업: 부위(eyelid·under_eye·cheek·lip) · 색 · 양 0~1 · 알갱이 크기 0~1.
+@immutable
+class GlitterLook {
+  const new(this.area, this.color, this.amount, this.size);
+
+  final String area;
+  final Color color;
+  final double amount;
+  final double size;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GlitterLook &&
+      other.area == area &&
+      other.color == color &&
+      other.amount == amount &&
+      other.size == size;
+
+  @override
+  int get hashCode => Object.hash(area, color, amount, size);
+}
+
 @immutable
 class MakeupRecipe {
   const new({
@@ -45,6 +83,13 @@ class MakeupRecipe {
     this.shadow,
     this.brow,
     this.lens,
+    this.darkCircle = 0,
+    this.teeth = 0,
+    this.contourShade = 0,
+    this.contourHighlight = 0,
+    this.eyeliner,
+    this.lashes,
+    this.glitter,
   });
 
   static const none = MakeupRecipe();
@@ -56,17 +101,83 @@ class MakeupRecipe {
   final MakeupPart? brow;
   final MakeupPart? lens;
 
-  List<MakeupPart?> get _parts => [lip, blush, shadow, brow, lens];
+  /// 얼굴 부위 보정 0~1 (화장과 같은 층에 그린다): 눈 밑 그늘 밝히기 · 치아 미백 · 컨투어(그늘·하이라이트).
+  final double darkCircle;
+  final double teeth;
+  final double contourShade;
+  final double contourHighlight;
+  final MakeupStyle? eyeliner;
+  final MakeupStyle? lashes;
+  final GlitterLook? glitter;
 
-  bool get isEmpty => _parts.every((p) => p == null || p.amount <= 0);
+  List<MakeupPart?> get _parts => [lip, blush, shadow, brow, lens];
+  List<double> get _amounts => [darkCircle, teeth, contourShade, contourHighlight];
+
+  bool get isEmpty =>
+      _parts.every((p) => p == null || p.amount <= 0) &&
+      _amounts.every((a) => a <= 0) &&
+      (eyeliner?.amount ?? 0) <= 0 &&
+      (lashes?.amount ?? 0) <= 0 &&
+      (glitter?.amount ?? 0) <= 0;
 
   @override
   bool operator ==(Object other) =>
-      other is MakeupRecipe && other.lipFinish == lipFinish && listEquals(other._parts, _parts);
+      other is MakeupRecipe &&
+      other.lipFinish == lipFinish &&
+      listEquals(other._parts, _parts) &&
+      listEquals(other._amounts, _amounts) &&
+      other.eyeliner == eyeliner &&
+      other.lashes == lashes &&
+      other.glitter == glitter;
 
   @override
-  int get hashCode => Object.hash(lipFinish, Object.hashAll(_parts));
+  int get hashCode => Object.hash(
+    lipFinish,
+    Object.hashAll(_parts),
+    Object.hashAll(_amounts),
+    eyeliner,
+    lashes,
+    glitter,
+  );
 }
+
+/// 메이크업 룩 (tools.yaml makeup.look 의 선택지마다): 부위 값 묶음. 세기 막대가 전부를 같이 줄이고 키운다.
+/// 기본은 '티 안 나게' — 각 부위 세기를 낮게 (조사 retouch_women_apps 5장 1번).
+const Map<String, MakeupRecipe> makeupLooks = {
+  'daily': MakeupRecipe(
+    lip: MakeupPart(Color(0xFFD9707F), 0.45),
+    blush: MakeupPart(Color(0xFFF4A3A8), 0.35),
+    shadow: MakeupPart(Color(0xFFD1A58C), 0.35),
+    brow: MakeupPart(Color(0xFF5E4636), 0.3),
+  ),
+  'coral': MakeupRecipe(
+    lip: MakeupPart(Color(0xFFE8846E), 0.6),
+    lipFinish: LipFinish.glossy,
+    blush: MakeupPart(Color(0xFFF29E7E), 0.45),
+    shadow: MakeupPart(Color(0xFFC78A7A), 0.4),
+    brow: MakeupPart(Color(0xFF5E4636), 0.3),
+  ),
+  'rosy': MakeupRecipe(
+    lip: MakeupPart(Color(0xFFC8506A), 0.6),
+    lipFinish: LipFinish.gradient,
+    blush: MakeupPart(Color(0xFFE8858F), 0.45),
+    shadow: MakeupPart(Color(0xFF8F5E58), 0.4),
+    brow: MakeupPart(Color(0xFF4A3A32), 0.35),
+  ),
+  'mlbb': MakeupRecipe(
+    lip: MakeupPart(Color(0xFFC2675A), 0.35),
+    blush: MakeupPart(Color(0xFFF2B5A0), 0.25),
+    shadow: MakeupPart(Color(0xFFC99A82), 0.25),
+  ),
+  'glam': MakeupRecipe(
+    lip: MakeupPart(Color(0xFFB0233F), 0.75),
+    blush: MakeupPart(Color(0xFFD8848F), 0.35),
+    shadow: MakeupPart(Color(0xFF6E4A3E), 0.55),
+    brow: MakeupPart(Color(0xFF2E2622), 0.45),
+    eyeliner: MakeupStyle('wing', 0.8),
+    lashes: MakeupStyle('volume', 0.7),
+  ),
+};
 
 /// 이 렌더러가 그리는 화장 도구.
 const makeupTools = {
@@ -75,6 +186,13 @@ const makeupTools = {
   'makeup.eyeshadow',
   'makeup.brow',
   'makeup.lens',
+  'makeup.contour',
+  'skin.darkcircle',
+  'skin.teeth',
+  'makeup.eyeliner',
+  'makeup.lashes',
+  'makeup.glitter',
+  'makeup.look',
 };
 
 /// "#RRGGBB" → 색. 모르는 값이면 null (그 부위를 그리지 않는다).
@@ -93,6 +211,20 @@ MakeupRecipe makeupOf(RenderPlan plan) {
   MakeupPart? shadow;
   MakeupPart? brow;
   MakeupPart? lens;
+  var dark = 0.0;
+  var teeth = 0.0;
+  var shade = 0.0;
+  var highlight = 0.0;
+  double unit(Object? v) => (((v as num?) ?? 0) / 100).clamp(0.0, 1.0);
+  MakeupStyle? liner;
+  MakeupStyle? lashes;
+  GlitterLook? glitter;
+  MakeupStyle? styled(Map<String, Object?> p, String fallback) {
+    final a = unit(p['amount']);
+    final st = p['style'];
+    return a <= 0 ? null : MakeupStyle(st is String ? st : fallback, a);
+  }
+
   MakeupPart? part(Map<String, Object?> p) {
     final c = parseHexColor(p['color']);
     final a = (((p['amount'] as num?) ?? 0) / 100).clamp(0.0, 1.0);
@@ -116,6 +248,38 @@ MakeupRecipe makeupOf(RenderPlan plan) {
         brow = part(s.params);
       case 'makeup.lens':
         lens = part(s.params);
+      case 'skin.darkcircle':
+        dark = unit(s.params['amount']);
+      case 'skin.teeth':
+        teeth = unit(s.params['amount']);
+      case 'makeup.look':
+        // 룩 = 부위 값 묶음 × 세기. 계획은 단계 안 순서(sub)대로라 룩(1)이 부위(10~)보다 먼저 —
+        // 부위를 따로 고치면 그 부위만 덮어쓴다.
+        final look = makeupLooks[s.params['look']] ?? makeupLooks['daily']!;
+        final k = unit(s.params['amount']);
+        MakeupPart? scaled(MakeupPart? p) =>
+            p == null || k <= 0 ? null : MakeupPart(p.color, p.amount * k);
+        lip = scaled(look.lip);
+        finish = look.lipFinish;
+        blush = scaled(look.blush);
+        shadow = scaled(look.shadow);
+        brow = scaled(look.brow);
+        if (look.eyeliner case final e? when k > 0) liner = MakeupStyle(e.style, e.amount * k);
+        if (look.lashes case final e? when k > 0) lashes = MakeupStyle(e.style, e.amount * k);
+      case 'makeup.eyeliner':
+        liner = styled(s.params, 'natural');
+      case 'makeup.lashes':
+        lashes = styled(s.params, 'natural');
+      case 'makeup.glitter':
+        final c = parseHexColor(s.params['color']);
+        final a = unit(s.params['amount']);
+        final area = s.params['area'];
+        glitter = c == null || a <= 0
+            ? null
+            : GlitterLook(area is String ? area : 'eyelid', c, a, unit(s.params['size']));
+      case 'makeup.contour':
+        shade = unit(s.params['shade']);
+        highlight = unit(s.params['highlight']);
     }
   }
   return MakeupRecipe(
@@ -125,6 +289,13 @@ MakeupRecipe makeupOf(RenderPlan plan) {
     shadow: shadow,
     brow: brow,
     lens: lens,
+    darkCircle: dark,
+    teeth: teeth,
+    contourShade: shade,
+    contourHighlight: highlight,
+    eyeliner: liner,
+    lashes: lashes,
+    glitter: glitter,
   );
 }
 
@@ -192,6 +363,15 @@ void paintMakeup(
     final ovalC = FaceGeometry.meanOf(s.all(face.oval));
     if (_dot(ovalC - (lc + rc) / 2, v) < 0) v = -v;
     final g = _Geo(unit, u, v);
+    // 얼굴 부위 보정 먼저 (피부 단계), 그 위에 화장.
+    if (m.teeth > 0 && face.teeth != null) _teeth(canvas, s, g, face.teeth!, m.teeth);
+    if (m.darkCircle > 0) {
+      _underEye(canvas, g, le, lc, m.darkCircle);
+      _underEye(canvas, g, re, rc, m.darkCircle);
+    }
+    if (m.contourShade > 0 || m.contourHighlight > 0) {
+      _contour(canvas, s, g, lc, rc, m.contourShade, m.contourHighlight);
+    }
     if (m.blush case final p?) _blush(canvas, s, g, p, lc, rc);
     if (m.shadow case final p?) {
       _shadow(canvas, g, p, le, lc, s.all(face.leftBrowBottom), s.all(face.leftBrow), -1);
@@ -201,11 +381,20 @@ void paintMakeup(
       _brow(canvas, g, p, s.all(face.leftBrow), s.all(face.leftBrowBottom), le);
       _brow(canvas, g, p, s.all(face.rightBrow), s.all(face.rightBrowBottom), re);
     }
+    if (m.eyeliner case final p?) {
+      _liner(canvas, g, p, le, lc, -1);
+      _liner(canvas, g, p, re, rc, 1);
+    }
+    if (m.lashes case final p?) {
+      _lashes(canvas, g, p, le, lc, -1);
+      _lashes(canvas, g, p, re, rc, 1);
+    }
     if (m.lens case final p?) {
       _lens(canvas, g, p, le, lc);
       _lens(canvas, g, p, re, rc);
     }
     if (m.lip case final p?) _lip(canvas, s, g, p, m.lipFinish);
+    if (m.glitter case final p?) _glitter(canvas, s, g, p, le, lc, re, rc);
   }
   canvas.restore();
 }
@@ -514,4 +703,438 @@ bool _inside(Offset p, List<Offset> poly) {
     }
   }
   return inside;
+}
+
+/// 눈 밑 그늘: 아래 눈꺼풀 밑 반달을 따뜻한 빛으로 살짝 밝힌다 (스크린 섞기 — 어두운 곳일수록 더 밝아지고 밝은 곳은 거의 그대로).
+/// 눈 뜬 자리는 뺀다. 크게 흐려 경계가 안 보이게.
+void _underEye(Canvas canvas, _Geo g, List<Offset> eye, Offset ec, double a) {
+  if (eye.length < 3) return;
+  final eyeShape = _smoothClosed(_ordered(eye));
+  final b = eyeShape.getBounds();
+  final eyeW = math.max(b.width, b.height).clamp(g.unit * 0.25, g.unit);
+  final c = ec + g.v * (eyeW * 0.4);
+  final angle = math.atan2(g.u.dy, g.u.dx);
+  final moon = Path()
+    ..addOval(Rect.fromCenter(center: Offset.zero, width: eyeW * 1.1, height: eyeW * 0.42));
+  final shape = Path.combine(
+    PathOperation.difference,
+    moon.transform(_rotateAt(c, angle)),
+    eyeShape.transform(_scaleAt(ec, 1.15)),
+  );
+  final bounds = shape.getBounds().inflate(g.unit * 0.2);
+  canvas
+    ..saveLayer(bounds, Paint()..blendMode = BlendMode.screen)
+    ..drawPath(shape, g.blur(0.05)..color = Color.fromRGBO(255, 222, 200, 0.32 * a))
+    ..restore();
+}
+
+Float64List _scaleAt(Offset c, double k) => Float64List.fromList([
+  k,
+  0,
+  0,
+  0,
+  0,
+  k,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  c.dx * (1 - k),
+  c.dy * (1 - k),
+  0,
+  1,
+]);
+
+/// 치아 미백: 사진에서 이로 보인 칸만(얼굴 찾을 때 잰 격자) 노란 기를 빼고(색 바꾸기 = 무채색) 조금 밝힌다.
+/// 잇몸·입술·혀는 격자에 안 들어가서 그대로.
+void _teeth(Canvas canvas, _Space s, _Geo g, TeethMask m, double a) {
+  final cw = m.box.width / m.cols;
+  final ch = m.box.height / m.rows;
+  final cells = <(Path, double)>[];
+  for (var j = 0; j < m.rows; j++) {
+    for (var i = 0; i < m.cols; i++) {
+      final v = m.alpha[j * m.cols + i];
+      if (v == 0) continue;
+      final x = m.box.left + i * cw;
+      final y = m.box.top + j * ch;
+      final quad = Path()
+        ..addPolygon([
+          s.at(Offset(x, y)),
+          s.at(Offset(x + cw, y)),
+          s.at(Offset(x + cw, y + ch)),
+          s.at(Offset(x, y + ch)),
+        ], true);
+      cells.add((quad, v / 255));
+    }
+  }
+  if (cells.isEmpty) return;
+  var bounds = cells.first.$1.getBounds();
+  for (final (p, _) in cells) {
+    bounds = bounds.expandToInclude(p.getBounds());
+  }
+  bounds = bounds.inflate(g.unit * 0.05);
+  void layer(BlendMode mode, Color color, double k) {
+    canvas.saveLayer(bounds, Paint()..blendMode = mode);
+    for (final (p, v) in cells) {
+      canvas.drawPath(
+        p,
+        g.blur(0.006)..color = color.withValues(alpha: (v * a * k).clamp(0.0, 1.0)),
+      );
+    }
+    canvas.restore();
+  }
+
+  layer(BlendMode.color, const Color(0xFFF2F2F0), 0.85);
+  layer(BlendMode.screen, const Color(0xFFFFFFFF), 0.22);
+}
+
+/// 컨투어: 광대 아래·콧볼 옆은 회갈색으로 곱하기(그늘), 콧대·광대 위는 스크린(빛). 크게 흐린다 (두 눈 사이 8~10%).
+/// 처음 값(그늘 0.4·흐림 0.07)은 가상 얼굴에서 볼에 얼룩처럼 보여 옅고 넓게 (2026-12-24 눈 확인).
+void _contour(
+  Canvas canvas,
+  _Space s,
+  _Geo g,
+  Offset lc,
+  Offset rc,
+  double shade,
+  double highlight,
+) {
+  final oval = _smoothClosed(_ordered(s.all(s.face.oval)));
+  final mid = (lc + rc) / 2;
+  final angle = math.atan2(g.u.dy, g.u.dx);
+  Path ellipse(Offset c, double w, double h, double turn) =>
+      (Path()..addOval(Rect.fromCenter(center: Offset.zero, width: w, height: h))).transform(
+        _rotateAt(c, angle + turn),
+      );
+  canvas
+    ..save()
+    ..clipPath(oval);
+  if (shade > 0) {
+    final shadow = Path();
+    for (final side in [-1.0, 1.0]) {
+      final eye = side < 0 ? lc : rc;
+      // 광대 아래: 귀 앞에서 입꼬리 쪽으로 비스듬히.
+      shadow
+        ..addPath(
+          ellipse(
+            eye + g.u * (side * g.unit * 0.32) + g.v * (g.unit * 0.62),
+            g.unit * 0.55,
+            g.unit * 0.16,
+            side * 0.55,
+          ),
+          Offset.zero,
+        )
+        // 콧볼 옆 (가는 세로 그늘).
+        ..addPath(
+          ellipse(
+            mid + g.u * (side * g.unit * 0.12) + g.v * (g.unit * 0.42),
+            g.unit * 0.06,
+            g.unit * 0.4,
+            0,
+          ),
+          Offset.zero,
+        );
+    }
+    final bounds = shadow.getBounds().inflate(g.unit * 0.3);
+    canvas
+      ..saveLayer(bounds, Paint()..blendMode = BlendMode.multiply)
+      ..drawPath(shadow, g.blur(0.1)..color = Color.fromRGBO(150, 112, 96, 0.26 * shade))
+      ..restore();
+  }
+  if (highlight > 0) {
+    final light = Path()
+      ..addPath(ellipse(mid + g.v * (g.unit * 0.3), g.unit * 0.09, g.unit * 0.5, 0), Offset.zero);
+    for (final side in [-1.0, 1.0]) {
+      final eye = side < 0 ? lc : rc;
+      light.addPath(
+        ellipse(
+          eye + g.u * (side * g.unit * 0.12) + g.v * (g.unit * 0.36),
+          g.unit * 0.34,
+          g.unit * 0.12,
+          -side * 0.2,
+        ),
+        Offset.zero,
+      );
+    }
+    final bounds = light.getBounds().inflate(g.unit * 0.3);
+    canvas
+      ..saveLayer(bounds, Paint()..blendMode = BlendMode.screen)
+      ..drawPath(light, g.blur(0.08)..color = Color.fromRGBO(255, 246, 236, 0.24 * highlight))
+      ..restore();
+  }
+  canvas.restore();
+}
+
+/// 치아 자리 찾기: 안쪽 입술 두 선 사이에서 밝고 덜 붉은 칸(이)만. 입을 다물었거나 이가 거의 안 보이면 null.
+TeethMask? teethMaskIn(Uint8List rgba, int w, int h, FaceGeometry f) {
+  if (f.innerUpperLip.length < 2 || f.innerLowerLip.length < 2 || w <= 0 || h <= 0) return null;
+  List<Offset> byX(List<Offset> ps, {bool down = false}) =>
+      [...ps]..sort((a, b) => down ? b.dx.compareTo(a.dx) : a.dx.compareTo(b.dx));
+  final inner = [...byX(f.innerUpperLip), ...byX(f.innerLowerLip, down: true)];
+  var l = 1.0;
+  var t = 1.0;
+  var r = 0.0;
+  var b = 0.0;
+  for (final p in inner) {
+    l = math.min(l, p.dx);
+    r = math.max(r, p.dx);
+    t = math.min(t, p.dy);
+    b = math.max(b, p.dy);
+  }
+  // 입이 벌어진 높이가 입 폭의 6% 안이면 다문 것.
+  if (r <= l || (b - t) < (r - l) * 0.06) return null;
+  const cols = 24;
+  const rows = 10;
+  final alpha = Uint8List(cols * rows);
+  var teethCells = 0.0;
+  for (var j = 0; j < rows; j++) {
+    for (var i = 0; i < cols; i++) {
+      var hit = 0;
+      var n = 0;
+      for (var sy = 0; sy < 3; sy++) {
+        for (var sx = 0; sx < 3; sx++) {
+          final p = Offset(
+            l + (r - l) * (i + (sx + 0.5) / 3) / cols,
+            t + (b - t) * (j + (sy + 0.5) / 3) / rows,
+          );
+          if (!_inside(p, inner)) continue;
+          n++;
+          final px = (p.dx * w).round().clamp(0, w - 1);
+          final py = (p.dy * h).round().clamp(0, h - 1);
+          final k = (py * w + px) * 4;
+          final cr = rgba[k] / 255;
+          final cg = rgba[k + 1] / 255;
+          final cb = rgba[k + 2] / 255;
+          final lum = 0.299 * cr + 0.587 * cg + 0.114 * cb;
+          final mx = math.max(cr, math.max(cg, cb));
+          final mn = math.min(cr, math.min(cg, cb));
+          final sat = mx <= 0 ? 0.0 : (mx - mn) / mx;
+          final red = (cr - cg) / (cr + cg + cb + 1e-6);
+          // 이: 밝고(잇몸·혀·입 속 어둠 빼기) 채도 낮고 붉지 않다 (누런 이도 들어오게 채도 0.45 까지).
+          if (lum > 0.42 && sat < 0.45 && red < 0.12) hit++;
+        }
+      }
+      if (n == 0) continue;
+      final v = hit / 9;
+      alpha[j * cols + i] = (v * 255).round();
+      teethCells += v;
+    }
+  }
+  return teethCells < 6 ? null : TeethMask(Rect.fromLTRB(l, t, r, b), cols, rows, alpha);
+}
+
+/// 눈 윤곽의 위 눈꺼풀 선 (눈 안쪽 → 바깥쪽 순). [side] −1 = 왼눈(화면 왼쪽), 1 = 오른눈.
+List<Offset> _upperLid(_Geo g, List<Offset> eye, Offset ec, double side) {
+  // 안쪽(코 쪽)에서 바깥쪽으로: 왼눈은 u 가 커지는 쪽이 안쪽.
+  return [
+    for (final p in eye)
+      if (g.down(p) <= g.down(ec)) p,
+  ]..sort((a, b) => (side * g.along(a)).compareTo(side * g.along(b)));
+}
+
+List<Offset> _lowerLid(_Geo g, List<Offset> eye, Offset ec, double side) {
+  return [
+    for (final p in eye)
+      if (g.down(p) > g.down(ec)) p,
+  ]..sort((a, b) => (side * g.along(a)).compareTo(side * g.along(b)));
+}
+
+/// 아이라인: 위 눈꺼풀 선을 따라 안쪽은 가늘고 바깥으로 갈수록 두껍게, 눈꼬리에서 뾰족한 꼬리.
+/// 꼬리 = 올린 꼬리(위·바깥) · 처진 꼬리(살짝 아래·바깥) · 자연스럽게(짧게). 진한 갈흑색을 곱하기로.
+/// 처음엔 꼬리 끝 두께를 0 으로 띠에 이어 붙여 꼬리가 안 보이거나 안쪽으로 꺾인 삼각형이 됐다(눈 확인 2026-12-24) →
+/// 띠 바깥 끝은 두께를 남기고, 꼬리는 그 두께를 밑변으로 한 뾰족한 삼각형으로 따로 잇는다.
+void _liner(Canvas canvas, _Geo g, MakeupStyle p, List<Offset> eye, Offset ec, double side) {
+  final lid = _upperLid(g, eye, ec, side);
+  // 위 눈꺼풀 점이 너무 적으면(윤곽이 덜 잡힌 눈) 선이 엉뚱한 데로 간다 — 그리지 않는다. ML Kit 은 눈 하나에 16점.
+  if (lid.length < 5) return;
+  final eyeW = (g.along(lid.last) - g.along(lid.first)).abs().clamp(g.unit * 0.2, g.unit);
+  final out = g.u * side;
+  final thick = eyeW * (p.style == 'natural' ? 0.03 : 0.045);
+  final top = <Offset>[];
+  for (var i = 0; i < lid.length; i++) {
+    final t = i / (lid.length - 1);
+    // 안쪽 끝만 가늘게 시작해서 바깥으로 두꺼워진다.
+    final w = thick * (0.25 + 0.75 * t) * math.min(1, t * 4 + 0.15);
+    top.add(lid[i] - g.v * w);
+  }
+  final corner = lid.last;
+  final apex = switch (p.style) {
+    'wing' => corner + out * (eyeW * 0.24) - g.v * (eyeW * 0.11),
+    'puppy' => corner + out * (eyeW * 0.2) + g.v * (eyeW * 0.03),
+    _ => corner + out * (eyeW * 0.06) - g.v * (eyeW * 0.01),
+  };
+  final shape = Path()..moveTo(lid.first.dx, lid.first.dy);
+  for (final q in lid.skip(1)) {
+    shape.lineTo(q.dx, q.dy);
+  }
+  shape.lineTo(apex.dx, apex.dy);
+  for (final q in top.reversed) {
+    shape.lineTo(q.dx, q.dy);
+  }
+  shape.close();
+  final bounds = shape.getBounds().inflate(g.unit * 0.05);
+  canvas
+    ..saveLayer(bounds, Paint()..blendMode = BlendMode.multiply)
+    ..drawPath(shape, g.blur(0.003)..color = Color.fromRGBO(38, 26, 22, 0.9 * p.amount))
+    ..restore();
+}
+
+/// 속눈썹: 위 눈꺼풀을 따라 눈 바깥 방향으로 뻗다가 위로 말려 올라간 털. 안쪽은 짧고 바깥으로 갈수록 길고 바깥으로 눕는다.
+/// 풍성하게 = 길고 촘촘하고 굵게, 아래까지 = 아래 눈꺼풀에도 짧게. 털마다 길이·각도를 고정 난수로 조금씩 달리해 빗살처럼 안 보이게.
+void _lashes(Canvas canvas, _Geo g, MakeupStyle p, List<Offset> eye, Offset ec, double side) {
+  final lid = _upperLid(g, eye, ec, side);
+  // 위 눈꺼풀 점이 너무 적으면(윤곽이 덜 잡힌 눈) 선이 엉뚱한 데로 간다 — 그리지 않는다. ML Kit 은 눈 하나에 16점.
+  if (lid.length < 5) return;
+  final eyeW = (g.along(lid.last) - g.along(lid.first)).abs().clamp(g.unit * 0.2, g.unit);
+  final volume = p.style == 'volume';
+  final rnd = math.Random(side < 0 ? 11 : 13);
+  final width = math.max(0.6, eyeW * (volume ? 0.011 : 0.008));
+  final path = Path();
+  void strands(List<Offset> line, int count, double length, double dir) {
+    final metric = (Path()..addPolygon(line, false)).computeMetrics().firstOrNull;
+    if (metric == null) return;
+    for (var i = 0; i < count; i++) {
+      final t = (i + 0.3 + 0.4 * rnd.nextDouble()) / count;
+      final at = metric.getTangentForOffset(metric.length * t);
+      if (at == null) continue;
+      final base = at.position;
+      // 눈 가운데에서 바깥으로 뻗는 방향 + 위로 (아래 속눈썹은 아래로).
+      var radial = base - ec;
+      radial = radial / math.max(1e-6, radial.distance);
+      final up = -g.v * dir;
+      final lean = g.u * side * (0.1 + 0.7 * t * t);
+      var d = radial * 0.45 + up * 0.75 + lean;
+      d = d / math.max(1e-6, d.distance);
+      final l =
+          length *
+          (0.45 + 0.55 * math.sin(math.pi * (0.15 + 0.75 * t))) *
+          (0.85 + 0.3 * rnd.nextDouble());
+      // 위로 말림: 끝을 바깥쪽으로 조금 더 눕힌다.
+      final curl = g.u * side * (l * 0.18) + up * (l * 0.1);
+      final tip = base + d * l + curl;
+      final ctrl = base + d * (l * 0.55);
+      path
+        ..moveTo(base.dx, base.dy)
+        ..quadraticBezierTo(ctrl.dx, ctrl.dy, tip.dx, tip.dy);
+    }
+  }
+
+  strands(lid, volume ? 26 : 16, eyeW * (volume ? 0.18 : 0.14), 1);
+  if (p.style == 'lower') strands(_lowerLid(g, eye, ec, side), 10, eyeW * 0.07, -1);
+  final bounds = path.getBounds().inflate(g.unit * 0.05);
+  canvas
+    ..saveLayer(bounds, Paint()..blendMode = BlendMode.multiply)
+    ..drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = width
+        ..color = Color.fromRGBO(28, 20, 18, 0.9 * p.amount),
+    )
+    ..restore();
+}
+
+/// 글리터 메이크업: 고른 부위 안에 반짝이 알갱이를 뿌린다. 자리는 얼굴 축 기준 고정 난수라
+/// 미리보기·저장(크기가 달라도)에서 같은 자리에 같은 알갱이. 스크린 섞기 + 큰 알갱이엔 십자 빛.
+void _glitter(
+  Canvas canvas,
+  _Space s,
+  _Geo g,
+  GlitterLook p,
+  List<Offset> le,
+  Offset lc,
+  List<Offset> re,
+  Offset rc,
+) {
+  final angle = math.atan2(g.u.dy, g.u.dx);
+  final areas = <Path>[];
+  Path oval(Offset c, double w, double h, double turn) =>
+      (Path()..addOval(Rect.fromCenter(center: Offset.zero, width: w, height: h))).transform(
+        _rotateAt(c, angle + turn),
+      );
+  switch (p.area) {
+    case 'under_eye':
+      for (final (side, c) in [(-1.0, lc), (1.0, rc)]) {
+        areas.add(
+          oval(
+            c + g.v * (g.unit * 0.16) + g.u * (side * g.unit * 0.03),
+            g.unit * 0.42,
+            g.unit * 0.12,
+            0,
+          ),
+        );
+      }
+    case 'cheek':
+      for (final (side, c) in [(-1.0, lc), (1.0, rc)]) {
+        areas.add(
+          oval(
+            c + g.v * (g.unit * 0.45) + g.u * (side * g.unit * 0.06),
+            g.unit * 0.5,
+            g.unit * 0.3,
+            side * 0.25,
+          ),
+        );
+      }
+    case 'lip':
+      final top = s.all(s.face.upperLip);
+      final bottom = s.all(s.face.mouth);
+      if (s.face.lipsCovered || top.length < 2 || bottom.length < 2) return;
+      areas.add(_band(g, top, bottom));
+    default:
+      for (final (side, c) in [(-1.0, lc), (1.0, rc)]) {
+        // 눈두덩: 눈 위 ~ 눈썹 아래 가운데. 뜬 눈은 뺀다 (눈알 위에 반짝이가 얹히지 않게 — 눈 확인 2026-12-24).
+        final eye = side < 0 ? le : re;
+        final lid = oval(
+          c - g.v * (g.unit * 0.17) + g.u * (side * g.unit * 0.03),
+          g.unit * 0.46,
+          g.unit * 0.16,
+          0,
+        );
+        areas.add(
+          eye.length < 3
+              ? lid
+              : Path.combine(
+                  PathOperation.difference,
+                  lid,
+                  _smoothClosed(_ordered(eye)).transform(_scaleAt(c, 1.3)),
+                ),
+        );
+      }
+  }
+  final rnd = math.Random(7);
+  final count = (18 + 70 * p.amount).round();
+  final r0 = g.unit * (0.004 + 0.012 * p.size);
+  final dots = Paint()..color = p.color.withValues(alpha: 0.75 * (0.5 + 0.5 * p.amount));
+  final glints = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = math.max(0.5, r0 * 0.35)
+    ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.7 * p.amount);
+  var bounds = Rect.zero;
+  for (final a in areas) {
+    bounds = bounds == Rect.zero ? a.getBounds() : bounds.expandToInclude(a.getBounds());
+  }
+  canvas.saveLayer(bounds.inflate(g.unit * 0.05), Paint()..blendMode = BlendMode.screen);
+  for (final a in areas) {
+    final b = a.getBounds();
+    canvas
+      ..save()
+      ..clipPath(a);
+    for (var i = 0; i < count; i++) {
+      final q = Offset(b.left + rnd.nextDouble() * b.width, b.top + rnd.nextDouble() * b.height);
+      final r = r0 * (0.5 + rnd.nextDouble());
+      canvas.drawCircle(q, r, dots);
+      if (rnd.nextDouble() < 0.18) {
+        final l = r * 3.2;
+        canvas
+          ..drawLine(q - Offset(l, 0), q + Offset(l, 0), glints)
+          ..drawLine(q - Offset(0, l), q + Offset(0, l), glints);
+      }
+    }
+    canvas.restore();
+  }
+  canvas.restore();
 }

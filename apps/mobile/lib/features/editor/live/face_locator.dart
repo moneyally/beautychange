@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
@@ -48,10 +49,7 @@ class FaceStore {
           final px = await image.toByteData();
           if (px != null) {
             final rgba = px.buffer.asUint8List();
-            faces = [
-              for (final f in faces)
-                f.withLipsCovered(lipsCoveredIn(rgba, image.width, image.height, f)),
-            ];
+            faces = [for (final f in faces) _marked(f, rgba, image.width, image.height)];
           }
         }
       } finally {
@@ -63,4 +61,10 @@ class FaceStore {
     _done[path] = faces;
     return faces;
   });
+}
+
+/// 사진 색으로 재는 표시: 입술이 가려졌나, 이가 보이나. 입술이 가려졌으면(손) 치아도 찾지 않는다 — 손이 이처럼 보인다.
+FaceGeometry _marked(FaceGeometry f, Uint8List rgba, int w, int h) {
+  final covered = lipsCoveredIn(rgba, w, h, f);
+  return f.withMarks(lipsCovered: covered, teeth: covered ? null : teethMaskIn(rgba, w, h, f));
 }

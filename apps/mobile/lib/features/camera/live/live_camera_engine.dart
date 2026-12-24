@@ -13,6 +13,7 @@ import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
+import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:edit_core/edit_core.dart';
@@ -214,7 +215,8 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   static const drawsReshape = false;
 
   /// 카메라 보정 판에 올릴 수 있는 도구: 피부 단계(매끈·톤·번들거림)만. 얼굴형·화장은 안 그린다.
-  static bool drawsTool(ToolDef t) => t.stage == RenderStage.skin && liveSupportsTool(t);
+  static bool drawsTool(ToolDef t) =>
+      t.stage == RenderStage.skin && liveSupportsTool(t) && !makeupTools.contains(t.id);
 
   bool get drawsFaceEffects => faces != null;
 

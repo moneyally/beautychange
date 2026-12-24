@@ -1,8 +1,9 @@
 import 'dart:math' as math;
-import 'dart:ui' show Offset, Size;
+import 'dart:typed_data';
+import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:edit_core/edit_core.dart';
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/foundation.dart' show immutable, listEquals;
 
 /// 사진 속 얼굴 하나의 윤곽 (바로 세운 사진 기준 0~1). ML Kit 얼굴 윤곽(face·leftEye·rightEye)에서 온다.
 @immutable
@@ -23,6 +24,7 @@ class FaceGeometry {
     this.leftBrowBottom = const [],
     this.rightBrowBottom = const [],
     this.lipsCovered = false,
+    this.teeth,
   });
 
   /// 얼굴 테두리 점들 (순서는 쓰지 않는다 — 각도로 고른다).
@@ -51,7 +53,13 @@ class FaceGeometry {
   /// 입술이 손·물건에 가려졌나 (사진 색으로 잰 것, [withLipsCovered]). 가려졌으면 립을 그리지 않는다.
   final bool lipsCovered;
 
-  FaceGeometry withLipsCovered(bool covered) => FaceGeometry(
+  /// 사진에서 보이는 치아 자리 (치아 미백이 칠할 곳). 입을 다물었거나 치아가 안 보이면 null → 치아 미백 숨김.
+  final TeethMask? teeth;
+
+  FaceGeometry withLipsCovered(bool covered) => withMarks(lipsCovered: covered);
+
+  /// 사진 색으로 잰 표시를 붙인 것 (얼굴을 찾을 때 한 번, FaceStore).
+  FaceGeometry withMarks({bool? lipsCovered, TeethMask? teeth}) => FaceGeometry(
     oval: oval,
     leftEye: leftEye,
     rightEye: rightEye,
@@ -66,7 +74,8 @@ class FaceGeometry {
     innerLowerLip: innerLowerLip,
     leftBrowBottom: leftBrowBottom,
     rightBrowBottom: rightBrowBottom,
-    lipsCovered: covered,
+    lipsCovered: lipsCovered ?? this.lipsCovered,
+    teeth: teeth ?? this.teeth,
   );
 
   bool get usable => oval.length >= 8 && leftEye.length >= 3 && rightEye.length >= 3;
@@ -105,7 +114,8 @@ class FaceGeometry {
       _listEq(other.innerLowerLip, innerLowerLip) &&
       _listEq(other.leftBrowBottom, leftBrowBottom) &&
       _listEq(other.rightBrowBottom, rightBrowBottom) &&
-      other.lipsCovered == lipsCovered;
+      other.lipsCovered == lipsCovered &&
+      other.teeth == teeth;
 
   @override
   int get hashCode => Object.hash(
@@ -134,6 +144,28 @@ class FaceGeometry {
     }
     return true;
   }
+}
+
+/// 치아 자리 격자: [box](원본 0~1) 를 [cols]×[rows] 칸으로 나눠 칸마다 치아인 정도 0~255.
+@immutable
+class TeethMask {
+  const new(this.box, this.cols, this.rows, this.alpha);
+
+  final Rect box;
+  final int cols;
+  final int rows;
+  final Uint8List alpha;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TeethMask &&
+      other.box == box &&
+      other.cols == cols &&
+      other.rows == rows &&
+      listEquals(other.alpha, alpha);
+
+  @override
+  int get hashCode => Object.hash(box, cols, rows, Object.hashAll(alpha));
 }
 
 /// 얼굴형 값 (계획에서 읽음). slim·small·vline·eyes 0~1, chin·width -1~1.

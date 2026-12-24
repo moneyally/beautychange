@@ -145,9 +145,21 @@ void main() {
     await tester.pump();
     expect(c.state.draft!.params['look'], 'coral');
     expect(c.state.draft!.params['amount'], tool('makeup.look').defaults['amount']);
+    // 카드 그림은 룩마다 한 번만 칠한다: 막대를 끌어도 같은 그림을 그대로 보여준다 (끌 때마다 칠하면 폰이 뜨거워진다).
+    ui.Image? card(String look) => tester
+        .widgetList<RawImage>(
+          find.descendant(of: key('editor.look.$look.drawn'), matching: find.byType(RawImage)),
+        )
+        .firstOrNull
+        ?.image;
+    await settle(tester, () => card('daily') != null && card('coral') != null);
+    final before = card('coral');
+    expect(before, isNotNull);
+    expect(card('daily'), isNot(same(before)));
     // 이미 칠한 뒤 다른 룩으로 바꾸면 맞춰 둔 세기는 그대로.
     c.setParam('amount', 35);
     await tester.pump();
+    expect(card('coral'), same(before));
     await tester.tap(key('editor.look.rosy'));
     await tester.pump();
     expect(c.state.draft!.params['amount'], 35);

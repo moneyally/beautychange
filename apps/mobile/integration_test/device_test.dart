@@ -372,5 +372,5 @@ void main() {
     await shot(tester, '21_my_dark');
     expect(tester.takeException(), isNull);
     _say('DEVICE_TEST_DONE');
-  }, timeout: const Timeout(Duration(minutes: 20)));
+  }, timeout: const Timeout(Duration(minutes: 40)));
 }

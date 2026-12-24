@@ -60,7 +60,7 @@ jobs:
   ios:
     # ML Kit 은 시뮬레이터용으로 x86_64 만 준다 → 인텔 맥.
     runs-on: macos-26-intel
-    timeout-minutes: 90
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v6
       - name: Flutter
@@ -82,7 +82,10 @@ jobs:
       - name: 앱 굽기
         working-directory: apps/mobile
         run: flutter build ios --simulator --debug -t integration_test/device_test.dart
-      - run: tool/device/run.sh "$DEVICE" ios out
+      - name: 돌리기
+        # 앱 굽기가 35분, 시험이 18분쯤. 여기서 끊어야 아래에서 기록을 올릴 수 있다 (작업 전체가 시간 초과면 아무것도 안 남는다).
+        timeout-minutes: 50
+        run: tool/device/run.sh "$DEVICE" ios out
       - uses: actions/upload-artifact@v6
         if: always()
         with:

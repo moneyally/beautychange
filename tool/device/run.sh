@@ -6,12 +6,15 @@ device=$1 os=$2 out=$(mkdir -p "$3" && cd "$3" && pwd)
 app=com.beautychange.app
 cd "$(dirname "$0")/../../apps/mobile" || exit 2
 
+# 맥에는 timeout 명령이 없다. 화면 찍기가 멈춰도 시험 전체가 멈추지 않게 초를 정해 끊는다.
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
 shot() {
   if [ "$os" = android ]; then adb -s "$device" exec-out screencap -p >"$out/$1.png"
-  else xcrun simctl io "$device" screenshot "$out/$1.png" >/dev/null 2>&1; fi
+  else limit 30 xcrun simctl io "$device" screenshot "$out/$1.png" >/dev/null 2>&1; fi
   # 다 찍었다고 앱에 알린다. 글이 늦게 도착해도(아이폰은 1분도 늦는다) 앱이 그 화면에서 기다린다.
   if [ "$os" = android ]; then adb -s "$device" shell run-as $app touch "cache/shot_$1"
-  else touch "$(xcrun simctl get_app_container "$device" $app data)/Library/Caches/shot_$1"; fi
+  else touch "$(limit 30 xcrun simctl get_app_container "$device" $app data)/Library/Caches/shot_$1"; fi
 }
 
 # 흉내 폰이 느려 다른 프로그램(홈 화면)이 '응답 없음' 창을 우리 화면 위에 띄운다 → 창만 끈다.
@@ -19,7 +22,7 @@ shot() {
 
 flutter test integration_test/device_test.dart -d "$device" --reporter expanded 2>&1 |
   while IFS= read -r line; do
-    printf '%s\n' "$line" | tee -a "$out/log.txt"
+    printf '%s %s\n' "$(date +%T)" "$line" | tee -a "$out/log.txt"
     case $line in
       *SHOT:*) shot "$(printf '%s' "${line##*SHOT:}" | tr -cd 'a-z0-9_')" </dev/null ;;
       *RESULT_FILE:*)

@@ -417,9 +417,8 @@ class _LookChoicesState extends State<LookChoices> {
   static const double _w = 68;
   static const double _h = 86;
 
-  ui.Image? _base;
-  Rect _crop = const Rect.fromLTWH(0, 0, 1, 1);
-  Size _photo = const Size(1, 1);
+  /// 룩마다 한 번 칠해 둔 그림. 카드에서 바로 칠하면 화면이 바뀔 때마다(막대 끌기) 모든 카드의 번짐을 다시 칠한다.
+  final Map<String, ui.Image> _cards = {};
   int _gen = 0;
 
   @override
@@ -437,30 +436,41 @@ class _LookChoicesState extends State<LookChoices> {
   @override
   void dispose() {
     _gen++;
-    _base?.dispose();
+    _drop();
     super.dispose();
+  }
+
+  void _drop() {
+    for (final i in _cards.values) {
+      i.dispose();
+    }
+    _cards.clear();
   }
 
   Future<void> _load() async {
     final gen = ++_gen;
+    final face = widget.face;
+    ui.Image? base;
     try {
       final photo = await decodePhoto(widget.sourcePath, maxLongEdge: 2 * LivePhoto.quickLongEdge);
       final size = Size(photo.width.toDouble(), photo.height.toDouble());
       final crop = choiceCrop(size, widget.face, aspect: _w / _h, room: 1.2);
-      final base = await _cut(photo, crop, _lookPixels);
+      base = await _cut(photo, crop, _lookPixels);
       photo.dispose();
-      if (!mounted || gen != _gen) {
-        base.dispose();
-        return;
+      if (!mounted || gen != _gen) return;
+      setState(_drop); // 사진·얼굴이 바뀌었으면 옛 그림은 안 보여준다.
+      for (final look in widget.looks) {
+        final card = await _paintLook(base, makeupLooks[look], face, crop, size);
+        if (!mounted || gen != _gen) {
+          card.dispose();
+          return;
+        }
+        setState(() => _cards[look] = card);
       }
-      setState(() {
-        _base?.dispose();
-        _base = base;
-        _crop = crop;
-        _photo = size;
-      });
     } on Object {
-      return;
+      return; // 못 풀면 이름만 보인다.
+    } finally {
+      base?.dispose();
     }
   }
 
@@ -468,8 +478,6 @@ class _LookChoicesState extends State<LookChoices> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
-    final base = _base;
-    final face = widget.face;
     return SizedBox(
       height: _h + _nameLine(context),
       child: ListView.separated(
@@ -486,14 +494,14 @@ class _LookChoicesState extends State<LookChoices> {
             width: _w,
             height: _h,
             onTap: () => widget.onSelect(look),
-            child: look == null
-                ? Icon(Icons.block, color: p.textSecondary)
-                : base == null
-                ? const SizedBox.expand()
-                : CustomPaint(
-                    key: ValueKey('editor.look.$look.drawn'),
-                    painter: _LookPainter(base, makeupLooks[look], face, _crop, _photo),
-                  ),
+            child: switch ((look, _cards[look])) {
+              (null, _) => Icon(Icons.block, color: p.textSecondary),
+              (_, null) => const SizedBox.expand(),
+              (_, final card?) => KeyedSubtree(
+                key: ValueKey('editor.look.$look.drawn'),
+                child: _Fit(card),
+              ),
+            },
           );
         },
       ),
@@ -501,40 +509,35 @@ class _LookChoicesState extends State<LookChoices> {
   }
 }
 
-class _LookPainter extends CustomPainter {
-  new(this.base, this.look, this.face, this.crop, this.photo);
-
-  final ui.Image base;
-  final MakeupRecipe? look;
-  final FaceGeometry? face;
-  final Rect crop;
-  final Size photo;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawImageRect(
-      base,
-      Rect.fromLTWH(0, 0, base.width.toDouble(), base.height.toDouble()),
-      Offset.zero & size,
-      Paint()..filterQuality = FilterQuality.medium,
+/// 자른 사진 [base] 에 룩 [look] 을 칠한 카드 그림 (미리보기·저장과 같은 화장 코드).
+Future<ui.Image> _paintLook(
+  ui.Image base,
+  MakeupRecipe? look,
+  FaceGeometry? face,
+  Rect crop,
+  Size photo,
+) async {
+  final size = Size(base.width.toDouble(), base.height.toDouble());
+  final rec = ui.PictureRecorder();
+  final canvas = Canvas(rec)..drawImage(base, Offset.zero, Paint());
+  if ((look, face) case (final m?, final f?)) {
+    paintMakeup(
+      canvas,
+      size,
+      m,
+      [f],
+      baseW: photo.width.round(),
+      baseH: photo.height.round(),
+      toOut: (x, y) => Offset(
+        (x - crop.left) / crop.width * size.width,
+        (y - crop.top) / crop.height * size.height,
+      ),
     );
-    if ((look, face) case (final m?, final f?)) {
-      paintMakeup(
-        canvas,
-        size,
-        m,
-        [f],
-        baseW: photo.width.round(),
-        baseH: photo.height.round(),
-        toOut: (x, y) => Offset(
-          (x - crop.left) / crop.width * size.width,
-          (y - crop.top) / crop.height * size.height,
-        ),
-      );
-    }
   }
-
-  @override
-  bool shouldRepaint(_LookPainter old) =>
-      old.base != base || old.look != look || old.face != face || old.crop != crop;
+  final pic = rec.endRecording();
+  try {
+    return await pic.toImage(base.width, base.height);
+  } finally {
+    pic.dispose();
+  }
 }

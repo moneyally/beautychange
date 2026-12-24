@@ -10,6 +10,7 @@ import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/solid_render.dart';
 import 'package:beautychange/features/id_photo/id_photo_edit_page.dart';
 import 'package:beautychange/features/id_photo/id_photo_maker.dart';
 import 'package:beautychange/features/id_photo/id_photo_page.dart';
@@ -277,6 +278,32 @@ void main() {
         expect((c.r - 0xCF).abs() + (c.g - 0xE3).abs() + (c.b - 0xF5).abs(), lessThan(9));
         expect(media.saved.single, r.path);
       });
+    });
+
+    test('저장용은 바탕을 안 깔아 덜 그려진 칸이 드러난다, 미리보기는 깐다', () async {
+      const head = IdHead(crownY: 40, chinY: 100, centerX: 100);
+      const s = IdSubject(path: 'x', width: 200, height: 200, head: head, turn: 0, mask: null);
+      Future<bool> holes({required bool fill}) async {
+        // 아무것도 안 그려진 사진.
+        final blank = ui.PictureRecorder();
+        ui.Canvas(blank);
+        final empty = await blank.endRecording().toImage(200, 200);
+        final rec = ui.PictureRecorder();
+        paintIdPhoto(
+          ui.Canvas(rec),
+          const ui.Size(100, 100),
+          empty,
+          s,
+          const IdCrop(50, 50, 100, 100),
+          IdBackdrop.white,
+          fill: fill,
+        );
+        final out = await rec.endRecording().toImage(100, 100);
+        return hasHoles((await out.toByteData())!.buffer.asUint8List());
+      }
+
+      expect(await holes(fill: false), isTrue);
+      expect(await holes(fill: true), isFalse);
     });
 
     testWidgets('여권: 배경·보정을 골라 뒀어도 손대지 않는다', (tester) async {

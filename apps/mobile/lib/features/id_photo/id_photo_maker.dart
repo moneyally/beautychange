@@ -11,6 +11,7 @@ import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/solid_render.dart';
 import 'package:beautychange/features/id_photo/id_photo_pixels.dart';
 import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:edit_core/edit_core.dart';
@@ -278,6 +279,12 @@ class IdPhotoMaker {
         s,
         crop,
         backdrop,
+        // 칸이 사진 안에 다 들어 있으면 바탕을 안 깐다 — 덜 그려진 칸이 흰 바탕에 묻혀 '정상'으로 보이지 않게.
+        fill:
+            crop.left < 1 ||
+            crop.top < 1 ||
+            crop.left + crop.width > s.width - 1 ||
+            crop.top + crop.height > s.height - 1,
       );
       final out = await rec.endRecording().toImage(px.width, px.height);
       final data = await out.toByteData();
@@ -287,6 +294,20 @@ class IdPhotoMaker {
       whole.dispose();
     }
   }
+
+  /// 보낼 수 있는 값만 받는 함수에서 Isolate 를 연다 (저장 함수 안에서 열면 이 객체까지 딸려 가 막힌다).
+  static Future<Uint8List?> _encode(
+    Uint8List rgba,
+    ({int width, int height}) px,
+    IdPhotoSpec spec, {
+    required int dpi,
+    required int maxKb,
+    required bool sheet,
+  }) => Isolate.run(() {
+    if (!sheet) return encodeIdJpeg(rgba, px.width, px.height, dpi: dpi, maxKb: maxKb);
+    final page = printSheet(idPhotoSheet(spec, dpi: dpi), rgba, px.width, px.height);
+    return encodeIdJpeg(page.rgba, page.width, page.height, dpi: dpi);
+  });
 
   /// 저장. [sheet] 면 4×6인치 인화용 한 장.
   Future<IdSave> save(
@@ -303,14 +324,11 @@ class IdPhotoMaker {
   }) async {
     try {
       final px = spec.pixels(dpi);
-      final rgba = await _crop(s, spec, crop, backdrop, dpi, retouch: retouch);
-      final bytes = await Isolate.run(() {
-        if (!sheet) {
-          return encodeIdJpeg(rgba, px.width, px.height, dpi: dpi, maxKb: maxKb);
-        }
-        final page = printSheet(idPhotoSheet(spec, dpi: dpi), rgba, px.width, px.height);
-        return encodeIdJpeg(page.rgba, page.width, page.height, dpi: dpi);
-      });
+      final rgba = await solidPixels(
+        () => _crop(s, spec, crop, backdrop, dpi, retouch: retouch),
+        source: s.path,
+      );
+      final bytes = await _encode(rgba, px, spec, dpi: dpi, maxKb: maxKb, sheet: sheet);
       if (bytes == null) return const IdTooBig();
       final dir = await (await dirs()).exports;
       final name = 'id_${spec.id}_${DateTime.now().microsecondsSinceEpoch}.jpg';
@@ -332,19 +350,24 @@ class IdPhotoMaker {
 }
 
 /// 자를 칸 [crop] 을 [size] 에 그린다 (미리보기·저장 공통). [whole] 은 크기만 다른 같은 사진.
+/// [fill] 을 끄면 사진 밖을 배경색으로 채우지 않는다 (저장할 때 덜 그려진 칸을 알아보려고).
 void paintIdPhoto(
   ui.Canvas canvas,
   ui.Size size,
   ui.Image whole,
   IdSubject s,
   IdCrop crop,
-  IdBackdrop backdrop,
-) {
+  IdBackdrop backdrop, {
+  bool fill = true,
+}) {
   final k = size.height / crop.height;
   canvas
     ..save()
-    ..clipRect(ui.Offset.zero & size)
-    ..drawColor(ui.Color(0xFF000000 | (backdrop.color ?? 0xFFFFFF)), ui.BlendMode.src)
+    ..clipRect(ui.Offset.zero & size);
+  if (fill) {
+    canvas.drawColor(ui.Color(0xFF000000 | (backdrop.color ?? 0xFFFFFF)), ui.BlendMode.src);
+  }
+  canvas
     ..drawImageRect(
       whole,
       ui.Rect.fromLTWH(0, 0, whole.width.toDouble(), whole.height.toDouble()),

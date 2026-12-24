@@ -14,6 +14,7 @@ import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/photo_exif.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
+import 'package:beautychange/features/editor/live/solid_render.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:image/image.dart' as img;
@@ -38,6 +39,27 @@ class DartExporter {
   Future<ExportResult> export(
     ExportRequest request, {
     CameraLens lens = CameraLens.rear,
+    void Function(Canvas canvas, Size size)? overlay,
+  }) async {
+    var (w, h) = (0, 0);
+    // 그래픽이 덜 그린 채 돌려준 그림은 저장하지 않고 다시 그린다 (solid_render.dart).
+    final rgba = await solidPixels(source: request.sourcePath, () async {
+      final Uint8List px;
+      (px, w, h) = await render(request, lens: lens, overlay: overlay);
+      return px;
+    });
+    final png = request.format == ImageFormat.png;
+    var bytes = await _encodeInIsolate(rgba, w, h, quality: request.quality, png: png);
+    if (!png) bytes = await _withMeta(bytes, request);
+    await File(request.outPath).writeAsBytes(bytes, flush: true);
+    return ExportResult(path: request.outPath, width: w, height: h, renderHash: request.plan.hash);
+  }
+
+  /// 결과 픽셀 (rgba) 과 크기.
+  @visibleForTesting
+  Future<(Uint8List, int, int)> render(
+    ExportRequest request, {
+    required CameraLens lens,
     void Function(Canvas canvas, Size size)? overlay,
   }) async {
     final limit = request.maxLongEdge > 0
@@ -171,13 +193,7 @@ class DartExporter {
       if (!identical(tone.$1, tone.$2)) tone.$2.dispose();
     }
     if (data == null) throw const EngineException(EngineErrorCode.unknown, 'no pixels');
-    final rgba = data.buffer.asUint8List();
-    final quality = request.quality;
-    final png = request.format == ImageFormat.png;
-    var bytes = await _encodeInIsolate(rgba, w, h, quality: quality, png: png);
-    if (!png) bytes = await _withMeta(bytes, request);
-    await File(request.outPath).writeAsBytes(bytes, flush: true);
-    return ExportResult(path: request.outPath, width: w, height: h, renderHash: request.plan.hash);
+    return (data.buffer.asUint8List(), w, h);
   }
 
   /// 다시 구운 사진엔 원래 사진 정보가 없다 → 위치는 '위치 정보 남기기'를 켰을 때만 원본에서 옮기고,

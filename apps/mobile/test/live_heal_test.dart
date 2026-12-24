@@ -624,7 +624,7 @@ void main() {
 
   test('얼굴형으로 휜 사진에서도 누른 자리가 원본 잡티 자리로 간다', () {
     final face = testFace();
-    const r = LiveRecipe(reshape: (slim: 0.8, small: 0.4, chin: 0, vline: 0, width: 0, eyes: 0));
+    const r = LiveRecipe(reshape: Reshape({'face.shape.slim': 0.8, 'face.shape.small': 0.4}));
     const size = Size(512, 512);
     final warps = orderedWarps(faceWarps(face, r.reshape, size));
     // 원본 잡티 자리가 휜 그림에서 간 곳을 눌렀다고 치면, 다시 원본 자리가 나와야 한다.

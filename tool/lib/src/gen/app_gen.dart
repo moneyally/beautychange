@@ -75,6 +75,14 @@ String labelsDart(Ssot s) {
   b
     ..writeln('};')
     ..writeln()
+    ..writeln('/// 묶음 안 작은 탭 이름.')
+    ..writeln('String toolPartLabel(AppLocalizations l, ToolPart p) => switch (p) {');
+  for (final p in s.tools.parts) {
+    b.writeln('  ToolPart.${safeIdent(p.id)} => l.${p.label},');
+  }
+  b
+    ..writeln('};')
+    ..writeln()
     ..writeln('/// 필터 이름. null 은 원본.')
     ..writeln('String filterLabel(AppLocalizations l, String? filterId) => switch (filterId) {')
     ..writeln('  null => l.filterOriginal,');

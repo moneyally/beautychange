@@ -272,9 +272,9 @@ void main() {
         );
       }
       expect(
-        liveSupportsTool(ToolRegistry.builtIn['face.nose.size']!),
+        liveSupportsTool(ToolRegistry.builtIn['body.waist']!),
         isFalse,
-        reason: '코는 아직 (윤곽 점 더 필요)',
+        reason: '몸매는 아직 (몸 점이 없다)',
       );
       expect(
         liveSupportsTool(ToolRegistry.builtIn['skin.darkcircle']!),

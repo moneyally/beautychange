@@ -136,10 +136,14 @@ class ToolSpec {
     required this.params,
     required this.camera,
     required this.credits,
+    this.part,
   });
 
   final String id;
   final String category;
+
+  /// 묶음 안 작은 탭 (얼굴형: 얼굴·눈·코·입·눈썹). 없으면 나누지 않는 묶음.
+  final String? part;
   final String stage;
   final int sub;
   final String engine;
@@ -157,11 +161,11 @@ class ToolSpec {
 }
 
 class ToolsSpec {
-  new(this.policy, this.categories, this.stages, this.tools);
+  new(this.policy, this.categories, this.stages, this.tools, {this.parts = const []});
 
   factory parse(Map<String, Object?> y, List<String> errors) {
     final root = Fields('tools.yaml', y, errors)
-      ..onlyKeys({'policy', 'categories', 'stages', 'tools'});
+      ..onlyKeys({'policy', 'categories', 'parts', 'stages', 'tools'});
     final policyMap = root.obj('policy');
     final pf = Fields('tools.yaml.policy', policyMap, errors)
       ..onlyKeys({'minor_reshape_cap', 'glasses_eye_cap'});
@@ -178,6 +182,11 @@ class ToolsSpec {
     if (catIds.join(',') != toolCategories.join(',')) {
       errors.add('tools.yaml.categories: ${toolCategories.join(', ')} 를 이 순서로 모두 둬야 해요');
     }
+    final parts = <CategorySpec>[];
+    for (final c in root.objects('parts', optional: true)) {
+      final f = Fields('tools.yaml.parts', c, errors)..onlyKeys({'id', 'label'});
+      parts.add(CategorySpec(f.str('id', pattern: RegExp(r'^[a-z]+$')), f.str('label', pattern: _arbKey)));
+    }
     final stages = root.strings('stages');
     final tools = <ToolSpec>[];
     final seen = <String>{};
@@ -187,6 +196,7 @@ class ToolsSpec {
         ..onlyKeys({
           'id',
           'category',
+          'part',
           'stage',
           'sub',
           'engine',
@@ -251,10 +261,23 @@ class ToolsSpec {
           params: params,
           camera: camera,
           credits: credits,
+          part: f.map['part'] == null ? null : f.oneOf('part', [for (final p in parts) p.id]),
         ),
       );
     }
-    return ToolsSpec(policy, categories, stages, tools);
+    // 한 묶음에서 어떤 도구는 작은 탭에 있고 어떤 도구는 없으면 그 도구가 화면에서 사라진다.
+    for (final c in toolCategories) {
+      final here = [
+        for (final t in tools)
+          if (t.category == c) t,
+      ];
+      if (here.any((t) => t.part != null)) {
+        for (final t in here) {
+          if (t.part == null) errors.add('tools.yaml[${t.id}]: $c 묶음은 part 가 필요해요');
+        }
+      }
+    }
+    return ToolsSpec(policy, categories, stages, tools, parts: parts);
   }
 
   static ParamSpec _param(String toolId, String name, Map<String, Object?> m, List<String> errors) {
@@ -306,6 +329,7 @@ class ToolsSpec {
   final Map<String, int> policy;
   final List<CategorySpec> categories;
   final List<String> stages;
+  final List<CategorySpec> parts;
   final List<ToolSpec> tools;
 }
 

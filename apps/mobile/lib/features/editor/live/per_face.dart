@@ -9,6 +9,7 @@ bool isPerFaceTool(String toolId) => perFaceTools.contains(toolId);
 
 const Set<String> perFaceTools = {
   ...reshapeTools,
+  'face.eyes.aegyo',
   'beauty.auto',
   'skin.smooth',
   'skin.tone',

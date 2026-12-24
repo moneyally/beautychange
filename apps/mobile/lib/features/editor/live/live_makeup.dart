@@ -85,6 +85,7 @@ class MakeupRecipe {
     this.brow,
     this.lens,
     this.darkCircle = 0,
+    this.aegyo = 0,
     this.teeth = 0,
     this.contourShade = 0,
     this.contourHighlight = 0,
@@ -104,6 +105,9 @@ class MakeupRecipe {
 
   /// 얼굴 부위 보정 0~1 (화장과 같은 층에 그린다): 눈 밑 그늘 밝히기 · 치아 미백 · 컨투어(그늘·하이라이트).
   final double darkCircle;
+
+  /// 애교살: 아래 눈꺼풀 바로 밑을 도톰하게 (밝은 살 + 그 아래 옅은 그늘).
+  final double aegyo;
   final double teeth;
   final double contourShade;
   final double contourHighlight;
@@ -112,7 +116,7 @@ class MakeupRecipe {
   final GlitterLook? glitter;
 
   List<MakeupPart?> get _parts => [lip, blush, shadow, brow, lens];
-  List<double> get _amounts => [darkCircle, teeth, contourShade, contourHighlight];
+  List<double> get _amounts => [darkCircle, aegyo, teeth, contourShade, contourHighlight];
 
   bool get isEmpty =>
       _parts.every((p) => p == null || p.amount <= 0) &&
@@ -189,6 +193,7 @@ const makeupTools = {
   'makeup.lens',
   'makeup.contour',
   'skin.darkcircle',
+  'face.eyes.aegyo',
   'skin.teeth',
   'makeup.eyeliner',
   'makeup.lashes',
@@ -213,6 +218,7 @@ MakeupRecipe makeupOf(RenderPlan plan, {int? face}) {
   MakeupPart? brow;
   MakeupPart? lens;
   var dark = 0.0;
+  var aegyo = 0.0;
   var teeth = 0.0;
   var shade = 0.0;
   var highlight = 0.0;
@@ -256,6 +262,8 @@ MakeupRecipe makeupOf(RenderPlan plan, {int? face}) {
         teeth = beautyAuto.teeth * k;
       case 'skin.darkcircle':
         dark = unit(s.params['amount']);
+      case 'face.eyes.aegyo':
+        aegyo = unit(s.params['amount']);
       case 'skin.teeth':
         teeth = unit(s.params['amount']);
       case 'makeup.look':
@@ -296,6 +304,7 @@ MakeupRecipe makeupOf(RenderPlan plan, {int? face}) {
     brow: brow,
     lens: lens,
     darkCircle: dark,
+    aegyo: aegyo,
     teeth: teeth,
     contourShade: shade,
     contourHighlight: highlight,
@@ -374,6 +383,10 @@ void paintMakeup(
     if (m.darkCircle > 0) {
       _underEye(canvas, g, le, lc, m.darkCircle);
       _underEye(canvas, g, re, rc, m.darkCircle);
+    }
+    if (m.aegyo > 0) {
+      _aegyo(canvas, g, le, lc, -1, m.aegyo);
+      _aegyo(canvas, g, re, rc, 1, m.aegyo);
     }
     if (m.contourShade > 0 || m.contourHighlight > 0) {
       _contour(canvas, s, g, lc, rc, m.contourShade, m.contourHighlight);
@@ -731,6 +744,37 @@ void _underEye(Canvas canvas, _Geo g, List<Offset> eye, Offset ec, double a) {
   canvas
     ..saveLayer(bounds, Paint()..blendMode = BlendMode.screen)
     ..drawPath(shape, g.blur(0.05)..color = Color.fromRGBO(255, 222, 200, 0.32 * a))
+    ..restore();
+}
+
+/// 애교살: 아래 눈꺼풀을 따라 도톰한 살(밝게) 한 줄, 그 아래 경계에 옅은 그늘 한 줄. 양 끝은 가늘게 사라진다.
+/// 눈 밑 그늘 밝히기(_underEye)보다 좁고 눈에 붙어 있다 — 넓게 밝히면 부은 눈처럼 보인다.
+void _aegyo(Canvas canvas, _Geo g, List<Offset> eye, Offset ec, double side, double a) {
+  final lid = _lowerLid(g, eye, ec, side);
+  if (lid.length < 4) return;
+  final xs = [for (final p in eye) g.along(p)];
+  final eyeW = (xs.reduce(math.max) - xs.reduce(math.min)).clamp(g.unit * 0.2, g.unit);
+  // 눈꺼풀을 [k] × 눈 폭만큼 내린 선. 양 끝(t=0·1)은 덜 내려와 눈꼬리로 모인다.
+  List<Offset> under(double k) => [
+    for (final (i, p) in lid.indexed)
+      p + g.v * (eyeW * k * (0.35 + 0.65 * math.sin(math.pi * (i + 0.5) / lid.length))),
+  ];
+  final pad = _band(g, under(0.05), under(0.2));
+  final crease = Path()..addPolygon(under(0.24), false);
+  final bounds = pad.getBounds().inflate(g.unit * 0.12);
+  canvas
+    ..saveLayer(bounds, Paint()..blendMode = BlendMode.multiply)
+    ..drawPath(
+      crease,
+      g.blur(0.012)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = eyeW * 0.045
+        ..color = Color.fromRGBO(150, 96, 84, 0.42 * a),
+    )
+    ..restore()
+    ..saveLayer(bounds, Paint()..blendMode = BlendMode.softLight)
+    ..drawPath(pad, g.blur(0.016)..color = Color.fromRGBO(255, 240, 230, 0.62 * a))
     ..restore();
 }
 

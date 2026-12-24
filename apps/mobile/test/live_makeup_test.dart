@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -126,7 +127,7 @@ void main() {
     final face = testFace();
     const size = Size(256, 256);
     final ws = orderedWarps(
-      faceWarps(face, (slim: 0.8, small: 0, chin: 0, vline: 0, width: 0, eyes: 1), size),
+      faceWarps(face, const Reshape({'face.shape.slim': 0.8, 'face.eyes.size': 1}), size),
     );
     expect(ws, isNotEmpty);
     var moved = 0;
@@ -382,6 +383,32 @@ void main() {
       expect((lip.r.toInt(), lip.g.toInt(), lip.b.toInt()), _lipPx, reason: '입술');
       final skin = o.getPixel(128, 80);
       expect((skin.r.toInt(), skin.g.toInt(), skin.b.toInt()), _skin);
+    });
+
+    testWidgets('애교살: 눈 바로 밑은 도톰하게 밝고 그 아래 경계는 옅게 어둡다, 나머지는 그대로', (tester) async {
+      final path = _photo(dir, lips: false);
+      final o = await export(
+        tester,
+        path,
+        _plan([
+          ('face.eyes.aegyo', {'amount': 100}),
+        ]),
+        [testFace()],
+      );
+      num lum(int x, int y) {
+        final p = o.getPixel(x, y);
+        return (p.r + p.g + p.b) / 3;
+      }
+
+      final skin = (_skin.$1 + _skin.$2 + _skin.$3) / 3;
+      // testFace 눈: 가운데 (0.4, 0.45), 반지름 0.035×0.012 → 아래 눈꺼풀 y ≈ 118.
+      for (final x in [102, 154]) {
+        expect([for (var y = 118; y <= 122; y++) lum(x, y)].reduce(math.max), greaterThan(skin + 3));
+        expect([for (var y = 120; y <= 126; y++) lum(x, y)].reduce(math.min), lessThan(skin - 2));
+      }
+      for (final (x, y) in [(128, 150), (102, 140), (60, 118), (128, 118)]) {
+        expect(lum(x, y), closeTo(skin, 1), reason: '($x, $y) 는 그대로');
+      }
     });
 
     testWidgets('눈 밑만 밝아지고, 컨투어는 볼 아래를 어둡게·콧대를 밝게 한다', (tester) async {

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/face_glyphs.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
@@ -91,7 +92,7 @@ void main() {
         for (final d in ToolRegistry.builtIn.byCategory(cat))
           if (editorSupports(d) && liveSupportsTool(d)) d.id,
       ];
-      final icons = [for (final id in ids) toolItemIcons[id]];
+      final icons = [for (final id in ids) faceGlyphs[id] ?? toolItemIcons[id]];
       expect(icons, everyElement(isNotNull), reason: '$cat $ids');
       expect(icons.toSet(), hasLength(ids.length), reason: '$cat');
     }

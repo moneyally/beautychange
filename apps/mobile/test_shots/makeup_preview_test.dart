@@ -42,7 +42,10 @@ final _looks = <MakeupRecipe>[
   const MakeupRecipe(lip: MakeupPart(_coral, 0.7), lipFinish: LipFinish.glossy),
   const MakeupRecipe(lip: MakeupPart(_cherry, 0.8), lipFinish: LipFinish.gradient),
   const MakeupRecipe(blush: MakeupPart(Color(0xFFF08C8C), 0.6)),
-  const MakeupRecipe(shadow: MakeupPart(Color(0xFFB07A68), 0.7), brow: MakeupPart(Color(0xFF4A3A32), 0.6)),
+  const MakeupRecipe(
+    shadow: MakeupPart(Color(0xFFB07A68), 0.7),
+    brow: MakeupPart(Color(0xFF4A3A32), 0.6),
+  ),
   const MakeupRecipe(lens: MakeupPart(Color(0xFF8A6A4A), 0.7)),
   const MakeupRecipe(darkCircle: 1),
   const MakeupRecipe(teeth: 1),

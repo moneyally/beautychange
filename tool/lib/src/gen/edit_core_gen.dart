@@ -39,6 +39,19 @@ String toolsDart(ToolsSpec t) {
     ..writeln('  final String label;')
     ..writeln('}')
     ..writeln()
+    ..writeln('/// 묶음 안 작은 탭 (얼굴형을 부위로 나눈다, 이 순서대로). [label] 은 ARB 키.')
+    ..writeln('enum ToolPart {');
+  for (final p in t.parts) {
+    b.writeln('  ${safeIdent(p.id)}(${dartStr(p.label)}),');
+  }
+  b
+    ..writeln('  ;')
+    ..writeln()
+    ..writeln('  const ToolPart(this.label);')
+    ..writeln()
+    ..writeln('  final String label;')
+    ..writeln('}')
+    ..writeln()
     ..writeln('/// 도구 정책 상한 (%).')
     ..writeln('final class ToolPolicy {')
     ..writeln('  const ToolPolicy._();')
@@ -70,6 +83,7 @@ String toolsDart(ToolsSpec t) {
       ..writeln('    macro: ${tool.macro},')
       ..writeln('    release: ReleaseScope.${tool.release},')
       ..writeln('    label: ${dartStr(tool.label)},');
+    if (tool.part != null) b.writeln('    part: ToolPart.${safeIdent(tool.part!)},');
     if (tool.camera != null) b.writeln('    cameraTier: QualityTier.${tool.camera},');
     if (tool.credits > 0) b.writeln('    credits: ${tool.credits},');
     b.writeln('    params: [');

@@ -309,6 +309,46 @@ void main() {
       expect(errors.join('\n'), allOf(contains('cloud 엔진'), contains('프리셋'), contains('양방향')));
     });
 
+    test('작은 탭(part)은 목록에 있는 것만, 한 묶음에서 쓰면 그 묶음 모두에', () {
+      List<String> parse(String? a, String? b) {
+        final errors = <String>[];
+        ToolsSpec.parse({
+          'policy': {'minor_reshape_cap': 50, 'glasses_eye_cap': 40},
+          'categories': [
+            for (final c in toolCategories) {'id': c, 'label': 'category$c'},
+          ],
+          'parts': [
+            {'id': 'eyes', 'label': 'toolPartEyes'},
+          ],
+          'stages': ['warp'],
+          'tools': [
+            for (final (id, part) in [('face.a', a), ('face.b', b)])
+              {
+                'id': id,
+                'category': 'reshape',
+                'part': ?part,
+                'stage': 'warp',
+                'engine': 'warp',
+                'tier': 'free',
+                'scope': 'face',
+                'presetable': true,
+                'label': 'toolX',
+                'params': <String, Object?>{},
+              },
+          ],
+        }, errors);
+        return [
+          for (final e in errors)
+            if (e.contains('part')) e,
+        ];
+      }
+
+      expect(parse('eyes', 'eyes'), isEmpty);
+      expect(parse(null, null), isEmpty);
+      expect(parse('eyes', null).single, contains('face.b'));
+      expect(parse('eyes', 'ears'), isNotEmpty);
+    });
+
     test('화장 색 동그라미(values)는 #RRGGBB 만, 겹치지 않게, 기본색이 들어 있어야 한다', () {
       List<String> errorsOf(List<String> values, String def) {
         final errors = <String>[];

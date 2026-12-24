@@ -7,6 +7,7 @@
 # 필드
 #   id            카테고리.부위.도구 (EditOp.type 과 같음, 바꾸면 마이그레이션 필요)
 #   category      beauty | reshape | body | makeup | filter | adjust | edit | ai
+#   part          묶음 안 작은 탭 (parts 중 하나, 생략 가능)
 #   stage         렌더 단계. stages 목록 순서대로 그린다 (사용자 적용 순서와 무관)
 #   sub           같은 단계 안에서의 순서 (작을수록 먼저). 생략하면 0
 #   engine        gpu | warp | mask | cloud
@@ -43,6 +44,14 @@ categories:
   - {id: adjust,  label: categoryAdjust}
   - {id: edit,    label: categoryEdit}
   - {id: ai,      label: categoryAi}
+
+parts:
+  # 묶음 안 작은 탭 (순서대로). 한 묶음에서 쓰면 그 묶음 도구 모두에 part 를 적는다.
+  - {id: face,  label: toolPartFace}
+  - {id: eyes,  label: toolPartEyes}
+  - {id: nose,  label: toolPartNose}
+  - {id: mouth, label: toolPartMouth}
+  - {id: brows, label: toolPartBrows}
 
 stages:
   - geometry     # ① 회전·원근
@@ -189,29 +198,31 @@ tools:
   - {id: hair.hairline, category: beauty, stage: restore, sub: 50, engine: mask, tier: pro, scope: face,  presetable: false, release: should, label: toolHairline, params: {amount: {type: int, min: 0, max: 100, default: 40}}}
 
   # ───────────── 얼굴형 (WARP) ─────────────
-  - {id: face.shape.slim,       category: reshape, stage: warp, sub: 10, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolFaceSlim,      params: {amount: {type: int, min: 0, max: 100, default: 0}}}
-  - {id: face.shape.small,      category: reshape, stage: warp, sub: 11, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolFaceSmall,     params: {amount: {type: int, min: 0, max: 100, default: 0}}}
-  - {id: face.chin.length,      category: reshape, stage: warp, sub: 12, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolChinLength,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.jaw.vline,        category: reshape, stage: warp, sub: 13, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolJawVline,      params: {amount: {type: int, min: 0, max: 100, default: 0}}}
-  - {id: face.cheekbone,        category: reshape, stage: warp, sub: 14, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolCheekbone,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.forehead.height,  category: reshape, stage: warp, sub: 15, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolForehead,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.width,            category: reshape, stage: warp, sub: 16, engine: warp, tier: free, scope: face, presetable: true,             label: toolFaceWidth,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.eyes.size,        category: reshape, stage: warp, sub: 20, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolEyeSize,       params: {amount: {type: int, min: 0, max: 100, default: 0}}}
-  - {id: face.eyes.distance,    category: reshape, stage: warp, sub: 21, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeDistance,   params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.eyes.tilt,        category: reshape, stage: warp, sub: 22, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeTilt,       params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.eyes.height,      category: reshape, stage: warp, sub: 23, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeHeight,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.eyes.aegyo,       category: reshape, stage: makeup, sub: 5, engine: mask, tier: free, scope: face, presetable: true,             label: toolAegyo,         params: {amount: {type: int, min: 0, max: 100, default: 0}}}
-  - {id: face.nose.size,        category: reshape, stage: warp, sub: 30, engine: warp, tier: free, scope: face, presetable: true,             label: toolNoseSize,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.nose.wing,        category: reshape, stage: warp, sub: 31, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolNoseWing,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.nose.bridge,      category: reshape, stage: warp, sub: 32, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolNoseBridge,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.nose.tip,         category: reshape, stage: warp, sub: 33, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolNoseTip,       params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.mouth.size,       category: reshape, stage: warp, sub: 40, engine: warp, tier: free, scope: face, presetable: true,             label: toolMouthSize,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.lips.thickness,   category: reshape, stage: warp, sub: 41, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolLipThickness,  params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.mouth.smile,      category: reshape, stage: warp, sub: 42, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolSmile,         params: {amount: {type: int, min: 0, max: 100, default: 0}}}
-  - {id: face.philtrum,         category: reshape, stage: warp, sub: 43, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolPhiltrum,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.brows.thickness,  category: reshape, stage: warp, sub: 50, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolBrowThickness, params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.brows.height,     category: reshape, stage: warp, sub: 51, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolBrowHeight,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}
-  - {id: face.brows.tilt,       category: reshape, stage: warp, sub: 52, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolBrowTilt,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  # 줄 순서 = 화면 순서: 많이 찾는 것(중안부·애교살)을 앞에, 무료를 PRO 보다 앞에.
+  - {id: face.shape.slim,       category: reshape, part: face, stage: warp, sub: 10, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolFaceSlim,      params: {amount: {type: int, min: 0, max: 100, default: 0}}}
+  - {id: face.shape.small,      category: reshape, part: face, stage: warp, sub: 11, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolFaceSmall,     params: {amount: {type: int, min: 0, max: 100, default: 0}}}
+  - {id: face.midface.length,   category: reshape, part: face, stage: warp, sub: 17, engine: warp, tier: free, scope: face, presetable: true,             label: toolMidface,       params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.jaw.vline,        category: reshape, part: face, stage: warp, sub: 13, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolJawVline,      params: {amount: {type: int, min: 0, max: 100, default: 0}}}
+  - {id: face.chin.length,      category: reshape, part: face, stage: warp, sub: 12, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolChinLength,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.width,            category: reshape, part: face, stage: warp, sub: 16, engine: warp, tier: free, scope: face, presetable: true,             label: toolFaceWidth,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.cheekbone,        category: reshape, part: face, stage: warp, sub: 14, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolCheekbone,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.forehead.height,  category: reshape, part: face, stage: warp, sub: 15, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolForehead,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.eyes.size,        category: reshape, part: eyes, stage: warp, sub: 20, engine: warp, tier: free, scope: face, presetable: true, camera: q2, label: toolEyeSize,       params: {amount: {type: int, min: 0, max: 100, default: 0}}}
+  - {id: face.eyes.aegyo,       category: reshape, part: eyes, stage: makeup, sub: 5, engine: mask, tier: free, scope: face, presetable: true,             label: toolAegyo,         params: {amount: {type: int, min: 0, max: 100, default: 0}}}
+  - {id: face.eyes.height,      category: reshape, part: eyes, stage: warp, sub: 23, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeHeight,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.eyes.distance,    category: reshape, part: eyes, stage: warp, sub: 21, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeDistance,   params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.eyes.tilt,        category: reshape, part: eyes, stage: warp, sub: 22, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolEyeTilt,       params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.nose.size,        category: reshape, part: nose, stage: warp, sub: 30, engine: warp, tier: free, scope: face, presetable: true,             label: toolNoseSize,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.nose.wing,        category: reshape, part: nose, stage: warp, sub: 31, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolNoseWing,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.nose.bridge,      category: reshape, part: nose, stage: warp, sub: 32, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolNoseBridge,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.nose.tip,         category: reshape, part: nose, stage: warp, sub: 33, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolNoseTip,       params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.mouth.size,       category: reshape, part: mouth, stage: warp, sub: 40, engine: warp, tier: free, scope: face, presetable: true,             label: toolMouthSize,     params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.lips.thickness,   category: reshape, part: mouth, stage: warp, sub: 41, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolLipThickness,  params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.mouth.smile,      category: reshape, part: mouth, stage: warp, sub: 42, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolSmile,         params: {amount: {type: int, min: 0, max: 100, default: 0}}}
+  - {id: face.philtrum,         category: reshape, part: mouth, stage: warp, sub: 43, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolPhiltrum,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.brows.height,     category: reshape, part: brows, stage: warp, sub: 51, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolBrowHeight,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.brows.tilt,       category: reshape, part: brows, stage: warp, sub: 52, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolBrowTilt,      params: {amount: {type: int, min: -50, max: 50, default: 0}}}
+  - {id: face.brows.thickness,  category: reshape, part: brows, stage: warp, sub: 50, engine: warp, tier: pro,  scope: face, presetable: true,             label: toolBrowThickness, params: {amount: {type: int, min: -50, max: 50, default: 0}}}
 
   # ───────────── 몸매 (WARP, 만 14세 미만 숨김) ─────────────
   - {id: body.auto,     category: body, stage: warp, sub: 60, engine: warp, tier: pro,  scope: body,   presetable: false, minor_hidden: true, label: toolBodyAuto,    params: {amount: {type: int, min: 0, max: 100, default: 30}}}

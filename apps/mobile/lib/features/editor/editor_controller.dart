@@ -563,6 +563,25 @@ class EditorController extends Notifier<EditorState> {
     ];
   }
 
+  /// 묶음 안 작은 탭 (얼굴형: 얼굴·눈·코·입·눈썹). 보일 도구가 있는 것만, 나누지 않는 묶음이면 빈 목록.
+  List<ToolPart> partsIn(ToolCategory category) {
+    final here = {for (final t in toolsIn(category)) ?t.part};
+    return here.length < 2
+        ? const []
+        : [
+            for (final p in ToolPart.values)
+              if (here.contains(p)) p,
+          ];
+  }
+
+  /// 작은 탭: 그 부위의 첫 도구를 연다. 앞 도구 값은 [switchTool] 처럼 남는다.
+  Future<void> switchPart(ToolPart part) async {
+    final d = state.draft;
+    if (d == null || d.tool.part == part) return;
+    final first = toolsIn(d.tool.category).where((t) => t.part == part).firstOrNull;
+    if (first != null) await switchTool(first);
+  }
+
   /// 네이티브 엔진이 없는 빌드: 실시간 렌더러(ADR 0016)가 그리는 도구·값만.
   bool get liveOnly => !ref.read(fullEngineProvider);
 

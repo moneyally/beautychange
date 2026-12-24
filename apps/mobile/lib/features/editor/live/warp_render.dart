@@ -21,8 +21,8 @@ List<double> warpUniforms(Size size, FaceWarps w) {
       out.addAll([0, 0, 0, 0]);
     }
   }
-  // 반경 12개 = vec4 세 개.
-  for (var i = 0; i < 12; i++) {
+  // 반경 16개 = vec4 네 개.
+  for (var i = 0; i < maxTranslateWarps; i++) {
     out.add(i < w.moves.length ? w.moves[i].r : 0);
   }
   for (var i = 0; i < maxScaleWarps; i++) {
@@ -54,17 +54,35 @@ List<double> warpUniforms(Size size, FaceWarps w) {
       0,
     ]);
   }
-  // 턱.
-  final c = w.chin;
-  if (c == null) {
-    out.addAll(List.filled(16, 0));
-  } else {
-    final f = c.frame;
+  // 세로 띠 (턱·중안부·인중·이마).
+  for (var i = 0; i < maxBandWarps; i++) {
+    if (i >= w.bands.length) {
+      out.addAll(List.filled(16, 0));
+      continue;
+    }
+    final b = w.bands[i];
+    final f = b.frame;
     out.addAll([
       f.c.dx, f.c.dy, f.ax.dx, f.ax.dy, //
-      f.down.dx, f.down.dy, c.lipY, c.chinY,
-      c.d, c.x0, c.x1, c.tail0,
-      c.tail1, 1, 0, 0,
+      f.down.dx, f.down.dy, b.from, b.to,
+      b.d, b.x0, b.x1, b.tail0,
+      b.tail1, 1, 0, 0,
+    ]);
+  }
+  // 부위 (코·입·눈·눈썹).
+  for (var i = 0; i < maxPatchWarps; i++) {
+    if (i >= w.patches.length) {
+      out.addAll(List.filled(12, 0));
+      continue;
+    }
+    final q = w.patches[i];
+    final f = q.frame;
+    // 아래 축은 가로 축에 수직이라 방향(±1)만 보낸다.
+    final flip = f.ax.dx * f.down.dy - f.ax.dy * f.down.dx >= 0 ? 1.0 : -1.0;
+    out.addAll([
+      f.c.dx, f.c.dy, q.rx, q.ry, //
+      q.d.dx, q.d.dy, q.sx, q.sy,
+      q.turn, f.ax.dx, f.ax.dy, flip,
     ]);
   }
   return out;

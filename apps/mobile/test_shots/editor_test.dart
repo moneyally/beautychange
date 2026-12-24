@@ -134,6 +134,14 @@ void main() {
     c.setParam('amount', 40);
     await settle();
     await snap('2_reshape');
+    await tester.runAsync(() => c.switchTool(tool('face.midface.length')));
+    c.setParam('amount', -35);
+    await settle();
+    await snap('2b_midface');
+    await tester.runAsync(() => c.switchPart(ToolPart.nose));
+    c.setParam('amount', -30);
+    await settle();
+    await snap('2c_nose');
     await tester.runAsync(() => c.switchCategory(ToolCategory.makeup));
     await settle(20);
     c.setParam('look', 'coral');

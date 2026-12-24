@@ -162,6 +162,9 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
   for (final c in s.tools.categories) {
     need('tools.yaml.categories[${c.id}]', c.label);
   }
+  for (final p in s.tools.parts) {
+    need('tools.yaml.parts[${p.id}]', p.label);
+  }
   for (final f in s.filters.filters) {
     need('filters.yaml[${f.id}]', f.label);
   }
@@ -201,7 +204,10 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
       need('permissions.yaml.kinds[${k.id}]', key);
     }
   }
-  final toolLabels = {for (final t in s.tools.tools) t.label};
+  final toolLabels = {
+    for (final t in s.tools.tools) t.label,
+    for (final p in s.tools.parts) p.label,
+  };
   for (final k in arb.values.keys) {
     if (k.startsWith('tool') && !toolLabels.contains(k)) {
       issues.warn('app_${arb.locale}.arb', '$k 를 쓰는 도구가 없어요');

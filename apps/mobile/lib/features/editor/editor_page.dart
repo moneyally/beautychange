@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/app/router.dart';
@@ -594,6 +595,8 @@ class _ToolButton extends StatelessWidget {
     String keyPrefix = 'editor.tool',
   }) : super(key: ValueKey('$keyPrefix.${tool.id}'));
 
+  static const double width = 72;
+
   final ToolDef tool;
   final bool applied;
   final VoidCallback onTap;
@@ -616,7 +619,7 @@ class _ToolButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(BcRadius.md),
         child: SizedBox(
-          width: 72,
+          width: width,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -626,8 +629,9 @@ class _ToolButton extends StatelessWidget {
                   clipBehavior: Clip.none,
                   alignment: Alignment.center,
                   children: [
-                    Icon(
-                      toolItemIcon(tool.id, fallback: _icon(tool.category)),
+                    ToolIcon(
+                      tool.id,
+                      fallback: _icon(tool.category),
                       size: BcSize.toolIcon + BcSpace.xxs,
                       color: selected ? p.accentText : p.textPrimary,
                     ),
@@ -705,7 +709,11 @@ class _DeckPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final tools = controller.toolsIn(draft.tool.category);
+    final parts = controller.partsIn(draft.tool.category);
+    final tools = [
+      for (final t in controller.toolsIn(draft.tool.category))
+        if (parts.isEmpty || t.part == draft.tool.part) t,
+    ];
     final applied = {
       for (final op in state.stack.active)
         if (op.enabled) op.type,
@@ -721,24 +729,21 @@ class _DeckPanel extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
             child: _ParamArea(draft: draft, controller: controller),
           ),
-          SizedBox(
-            height: _toolRowHeight(context),
-            child: ListView.separated(
-              key: const ValueKey('deck.tools'),
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
-              itemCount: tools.length,
-              separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
-              itemBuilder: (context, i) => _ToolButton(
-                keyPrefix: 'deck.tool',
-                tool: tools[i],
-                selected: tools[i].id == draft.tool.id,
-                applied:
-                    applied.contains(tools[i].id) ||
-                    (tools[i].id == draft.tool.id && draft.changed),
-                onTap: () => unawaited(controller.switchTool(tools[i])),
-              ),
+          if (parts.isNotEmpty)
+            EditorTabs(
+              keyPrefix: 'deck.part',
+              small: true,
+              labels: [for (final p in parts) (p.name, toolPartLabel(l, p))],
+              selected: draft.tool.part?.name,
+              onSelect: (id) => unawaited(controller.switchPart(ToolPart.values.byName(id))),
             ),
+          _ToolRow(
+            // 부위를 바꾸면 새 줄이다.
+            key: ValueKey(['deck.tools', ?draft.tool.part?.name].join('.')),
+            tools: tools,
+            selected: draft.tool.id,
+            isApplied: (id) => applied.contains(id) || (id == draft.tool.id && draft.changed),
+            onTap: (tool) => unawaited(controller.switchTool(tool)),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm),
@@ -774,6 +779,91 @@ class _DeckPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 묶음 화면의 도구 줄. 고른 도구가 늘 보이게 스스로 넘긴다 (먼 도구를 열었는데 줄이 처음에 머물면 뭘 고치는지 모른다).
+class _ToolRow extends StatefulWidget {
+  const new({
+    super.key,
+    required this.tools,
+    required this.selected,
+    required this.isApplied,
+    required this.onTap,
+  });
+
+  final List<ToolDef> tools;
+  final String selected;
+  final bool Function(String toolId) isApplied;
+  final ValueChanged<ToolDef> onTap;
+
+  @override
+  State<_ToolRow> createState() => _ToolRowState();
+}
+
+class _ToolRowState extends State<_ToolRow> {
+  static const double _step = _ToolButton.width + BcSpace.sm;
+
+  ScrollController? _scroll;
+  double _width = 0;
+
+  int get _index => widget.tools.indexWhere((t) => t.id == widget.selected);
+
+  /// 고른 도구가 가운데에 오는 자리.
+  double _centered() =>
+      math.max(0, BcSpace.lg + _index * _step + _ToolButton.width / 2 - _width / 2);
+
+  @override
+  void didUpdateWidget(_ToolRow old) {
+    super.didUpdateWidget(old);
+    final scroll = _scroll;
+    if (old.selected == widget.selected || _index < 0 || scroll == null || !scroll.hasClients) {
+      return;
+    }
+    final left = BcSpace.lg + _index * _step;
+    final at = scroll.position;
+    // 이미 다 보이면 가만히 둔다 (누를 때마다 줄이 움직이면 어지럽다).
+    if (left >= at.pixels && left + _ToolButton.width <= at.pixels + at.viewportDimension) return;
+    final to = _centered().clamp(0.0, at.maxScrollExtent);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      scroll.jumpTo(to);
+    } else {
+      scroll.animateTo(to, duration: BcMotion.sheet, curve: Curves.easeOut);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: _toolRowHeight(context),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        _width = box.maxWidth;
+        final all = BcSpace.lg * 2 + widget.tools.length * _step - BcSpace.sm;
+        final scroll = _scroll ??= ScrollController(
+          initialScrollOffset: _centered().clamp(0.0, math.max(0, all - _width)),
+        );
+        return ListView.separated(
+          controller: scroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+          itemCount: widget.tools.length,
+          separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+          itemBuilder: (context, i) => _ToolButton(
+            keyPrefix: 'deck.tool',
+            tool: widget.tools[i],
+            selected: widget.tools[i].id == widget.selected,
+            applied: widget.isApplied(widget.tools[i].id),
+            onTap: () => widget.onTap(widget.tools[i]),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// 고칠 사람 고르는 줄 (얼굴이 둘 이상인 사진에서 얼굴 도구를 열었을 때만, ADR 0037).

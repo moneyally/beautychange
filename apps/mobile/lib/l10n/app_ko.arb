@@ -583,6 +583,26 @@
   "@categoryAi": {
     "description": "에디터 도구 카테고리"
   },
+  "toolPartFace": "얼굴",
+  "@toolPartFace": {
+    "description": "얼굴형 도구를 부위로 나눈 작은 탭"
+  },
+  "toolPartEyes": "눈",
+  "@toolPartEyes": {
+    "description": "얼굴형 도구를 부위로 나눈 작은 탭"
+  },
+  "toolPartNose": "코",
+  "@toolPartNose": {
+    "description": "얼굴형 도구를 부위로 나눈 작은 탭"
+  },
+  "toolPartMouth": "입",
+  "@toolPartMouth": {
+    "description": "얼굴형 도구를 부위로 나눈 작은 탭"
+  },
+  "toolPartBrows": "눈썹",
+  "@toolPartBrows": {
+    "description": "얼굴형 도구를 부위로 나눈 작은 탭"
+  },
   "toolBeautyAuto": "원탭 보정",
   "@toolBeautyAuto": {
     "description": "도구 이름 (ssot/tools.yaml label)"
@@ -659,6 +679,10 @@
   "@toolFaceWidth": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
+  "toolMidface": "중안부",
+  "@toolMidface": {
+    "description": "얼굴형 도구: 눈 밑에서 코 밑까지 길이 (줄이기·늘이기)"
+  },
   "toolEyeSize": "눈 크기",
   "@toolEyeSize": {
     "description": "도구 이름 (ssot/tools.yaml label)"
@@ -671,7 +695,7 @@
   "@toolEyeTilt": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
-  "toolEyeHeight": "눈 높이",
+  "toolEyeHeight": "눈 세로",
   "@toolEyeHeight": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },

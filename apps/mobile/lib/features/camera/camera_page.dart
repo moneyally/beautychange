@@ -24,7 +24,6 @@ import 'package:beautychange/features/camera/live_thumbs.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
     show SaveAlreadySaved, SaveDone, SaveFailed, SaveNeedsPro;
 import 'package:beautychange/features/editor/param_deck.dart';
-import 'package:beautychange/features/editor/tool_icons.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -1228,7 +1227,7 @@ class _BeautyPanel extends ConsumerWidget {
                   DeckItem(
                     id: t.id,
                     label: toolLabel(l, t.id),
-                    icon: toolItemIcon(t.id),
+                    toolId: t.id,
                     min: CameraController.mainParam(t)!.min ?? 0,
                     max: CameraController.mainParam(t)!.max ?? 100,
                     defaultValue: (CameraController.mainParam(t)!.defaultValue as int?) ?? 0,

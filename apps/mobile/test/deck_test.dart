@@ -45,6 +45,25 @@ void main() {
     expect(st(app).deckBase, isNotNull);
   });
 
+  testWidgets('먼 도구를 열어도 도구 줄에서 고른 것이 화면 안에 보인다', (tester) async {
+    final (_, c) = await open(tester);
+    final tools = c.toolsIn(ToolCategory.beauty);
+    bool inside(ToolDef t) {
+      final f = find.byKey(ValueKey('deck.tool.${t.id}'));
+      if (f.evaluate().isEmpty) return false;
+      final r = tester.getRect(f);
+      return r.left >= 0 &&
+          r.right <= tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    }
+
+    c.openTool(tools.last);
+    await tester.pumpAndSettle();
+    expect(inside(tools.last), isTrue, reason: '처음 열 때');
+    await c.switchTool(tools.first);
+    await tester.pumpAndSettle();
+    expect(inside(tools.first), isTrue, reason: '묶음 안에서 바꿀 때');
+  });
+
   testWidgets('아이콘을 바꾸면 앞 도구에서 바꾼 값은 남고, 다른 도구로 넘어간다', (tester) async {
     final (app, c) = await open(tester);
     c

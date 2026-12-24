@@ -64,9 +64,9 @@ void main() {
 
   group('얼굴형 값', () {
     test('계획에서 읽는다 (0~100 → 0~1, -50~50 → -1~1)', () {
-      expect(reshapeOf(plan('face.shape.slim', 60)).slim, 0.6);
-      expect(reshapeOf(plan('face.chin.length', -25)).chin, -0.5);
-      expect(reshapeOf(plan('face.eyes.size', 100)).eyes, 1.0);
+      expect(reshapeOf(plan('face.shape.slim', 60))['face.shape.slim'], 0.6);
+      expect(reshapeOf(plan('face.chin.length', -25))['face.chin.length'], -0.5);
+      expect(reshapeOf(plan('face.eyes.size', 100))['face.eyes.size'], 1.0);
       expect(reshapeOf(RenderPlan.build(EditStack.empty)), noReshape);
     });
 
@@ -82,7 +82,7 @@ void main() {
         ),
         policy: const PolicyContext(ageBand: AgeBand.under14),
       );
-      expect(reshapeOf(minor).slim, lessThan(1.0));
+      expect(reshapeOf(minor)['face.shape.slim'], lessThan(1.0));
     });
 
     test('값이 모두 0 이면 휘기가 없다', () {
@@ -172,11 +172,11 @@ void main() {
       // 실제 사진에서 옛 옮기기 식(Gustafsson 4.4.1)이 접혀 턱선이 깨졌다 — 접힘 = 야코비안 행렬식 ≤ 0.
       final face = roundFace();
       for (final v in <Reshape>[
-        (slim: 1, small: 0, chin: 0, vline: 0, width: 0, eyes: 0),
-        (slim: 0, small: 0, chin: 1, vline: 0, width: 0, eyes: 0),
-        (slim: 0, small: 0, chin: -1, vline: 0, width: 0, eyes: 0),
-        (slim: 0, small: 0, chin: 0, vline: 1, width: -1, eyes: 0),
-        (slim: 1, small: 1, chin: 1, vline: 1, width: 1, eyes: 1),
+        const Reshape({'face.shape.slim': 1}),
+        const Reshape({'face.chin.length': 1}),
+        const Reshape({'face.chin.length': -1}),
+        const Reshape({'face.jaw.vline': 1, 'face.width': -1}),
+        const Reshape({'face.shape.slim': 1, 'face.shape.small': 1, 'face.chin.length': 1, 'face.jaw.vline': 1, 'face.width': 1, 'face.eyes.size': 1}),
       ]) {
         final ws = orderedWarps(faceWarps(face, v, size));
         var minDet = double.infinity;
@@ -193,7 +193,7 @@ void main() {
     });
 
     test('옮기는 양은 반경의 절반을 넘지 않는다 (넘으면 접힐 수 있다)', () {
-      final w = faceWarps(roundFace(), (slim: 1, small: 0, chin: 1, vline: 1, width: 1, eyes: 0), size);
+      final w = faceWarps(roundFace(), const Reshape({'face.shape.slim': 1, 'face.chin.length': 1, 'face.jaw.vline': 1, 'face.width': 1}), size);
       for (final m in w.moves) {
         expect(m.d.distance, lessThanOrEqualTo(m.r * maxMoveRatio + 1e-9));
       }
@@ -231,11 +231,11 @@ void main() {
     });
 
     test('세기는 얼굴 폭의 몇 % 안 (오픈소스 기준 2~5%) — 끝까지 올려도', () {
-      final w = faceWarps(roundFace(), (slim: 1, small: 0, chin: 1, vline: 1, width: 1, eyes: 0), size);
+      final w = faceWarps(roundFace(), const Reshape({'face.shape.slim': 1, 'face.chin.length': 1, 'face.jaw.vline': 1, 'face.width': 1}), size);
       for (final m in w.moves) {
         expect(m.d.distance, lessThanOrEqualTo(400 * 0.036), reason: '얼굴 폭 400 의 3.6% 안');
       }
-      expect(w.chin!.d.abs(), lessThanOrEqualTo(400 * 0.05 + 1e-9));
+      expect(w.bands.single.d.abs(), lessThanOrEqualTo(400 * 0.05 + 1e-9));
     });
 
     test('윤곽이 모자라는 얼굴은 건드리지 않는다', () {

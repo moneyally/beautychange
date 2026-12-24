@@ -5,6 +5,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/features/editor/param_icons.dart';
+import 'package:beautychange/features/editor/tool_icons.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -16,16 +17,20 @@ class DeckItem {
   const new({
     required this.id,
     required this.label,
-    required this.icon,
     required this.min,
     required this.max,
     required this.defaultValue,
     required this.value,
+    this.icon,
+    this.toolId,
   });
 
   final String id;
   final String label;
-  final IconData icon;
+
+  /// 값 하나의 아이콘. 도구 하나짜리 칸이면 [toolId] 의 그림을 쓴다 (편집기와 같은 그림).
+  final IconData? icon;
+  final String? toolId;
   final int min;
   final int max;
   final int defaultValue;
@@ -266,11 +271,18 @@ class _SliderDeckState extends State<SliderDeck> {
                         children: [
                           SizedBox.square(
                             dimension: BcSize.deckIcon,
-                            child: Icon(
-                              item.icon,
-                              size: BcSize.toolIcon,
-                              color: selected ? picked : fg,
-                            ),
+                            child: switch (item.toolId) {
+                              final id? => ToolIcon(
+                                id,
+                                size: BcSize.toolIcon,
+                                color: selected ? picked : fg,
+                              ),
+                              null => Icon(
+                                item.icon,
+                                size: BcSize.toolIcon,
+                                color: selected ? picked : fg,
+                              ),
+                            },
                           ),
                           const SizedBox(height: BcSpace.xxs),
                           Row(

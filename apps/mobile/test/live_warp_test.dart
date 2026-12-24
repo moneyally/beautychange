@@ -7,6 +7,8 @@ import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/face_fixture.dart';
+
 /// 얼굴형 휘기 셰이더 (shaders/live_warp.frag) = Dart 식 (face_warp.dart). ADR 0018.
 void main() {
   const n = 256;
@@ -39,7 +41,7 @@ void main() {
     rightEye: const [Offset(0.54, 0.42), Offset(0.58, 0.41), Offset(0.62, 0.42), Offset(0.58, 0.43)],
   );
 
-  Reshape all() => (slim: 1, small: 0.6, chin: 0.8, vline: 1, width: -0.5, eyes: 1);
+  Reshape all() => const Reshape({'face.shape.slim': 1, 'face.shape.small': 0.6, 'face.chin.length': 0.8, 'face.jaw.vline': 1, 'face.width': -0.5, 'face.eyes.size': 1});
 
   Future<Uint8List> warped(WidgetTester tester, List<FaceGeometry> faces, Reshape v) async {
     late Uint8List out;
@@ -99,7 +101,7 @@ void main() {
     ScaleWarp(Offset(125, 140), 0.6, 60),
   ];
 
-  testWidgets('셰이더 칸 15개가 모두 쓰이고 순서도 Dart 와 같다 (크게 겹친 휘기)', (tester) async {
+  testWidgets('셰이더 칸 19개가 모두 쓰이고 순서도 Dart 와 같다 (크게 겹친 휘기)', (tester) async {
     await sameAsDart(tester, FaceWarps(moves: bigMoves(), scales: bigScales));
   });
 
@@ -108,17 +110,63 @@ void main() {
     final ax = Offset(math.cos(t), math.sin(t));
     final down = Offset(-math.sin(t), math.cos(t));
     final mask = OvalMask(FaceFrame(const Offset(128, 120), ax, down), 55, 70, 0.4);
-    final chin = ChinWarp(
+    final chin = BandWarp(
       FaceFrame(const Offset(130, 125), ax, down),
-      lipY: 20,
-      chinY: 70,
+      from: 20,
+      to: 70,
       d: 9,
       x0: 18,
       x1: 40,
       tail0: 80,
       tail1: 110,
     );
-    await sameAsDart(tester, FaceWarps(moves: bigMoves(mask: mask), chin: chin, scales: bigScales));
+    await sameAsDart(tester, FaceWarps(moves: bigMoves(mask: mask), bands: [chin], scales: bigScales));
+  });
+
+  testWidgets('부위 14칸·세로 띠 4칸이 모두 쓰이고 순서도 Dart 와 같다 (기울어진 축, 뒤집은 띠)', (tester) async {
+    const t = -0.35;
+    final ax = Offset(math.cos(t), math.sin(t));
+    final down = Offset(-math.sin(t), math.cos(t));
+    final patches = [
+      for (var i = 0; i < maxPatchWarps; i++)
+        PatchWarp(
+          FaceFrame(Offset(70.0 + (i % 5) * 28, 90.0 + (i ~/ 5) * 34), ax, down),
+          rx: 30.0 + i,
+          ry: 44.0 - i,
+          d: Offset(i.isEven ? 5 : -4, i % 3 - 1.0),
+          sx: i.isEven ? 0.4 : -0.3,
+          sy: i % 3 == 0 ? -0.35 : 0.25,
+          turn: i.isEven ? 0.2 : -0.15,
+        ),
+    ];
+    final bands = [
+      for (var i = 0; i < maxBandWarps; i++)
+        BandWarp(
+          FaceFrame(Offset(120.0 + i * 4, 120), ax, i == 3 ? -down : down),
+          from: -10.0 + i * 6,
+          to: 30.0 + i * 6,
+          d: i.isEven ? 7 : -8,
+          x0: 40.0 + i * 5,
+          x1: 80.0 + i * 5,
+          tail0: 45.0 + i * 6,
+          tail1: 90.0 + i * 6,
+        ),
+    ];
+    await sameAsDart(tester, FaceWarps(patches: patches, moves: bigMoves(), bands: bands, scales: bigScales));
+  });
+
+  testWidgets('얼굴 도구 전부를 진짜 얼굴에 걸어도 셰이더 = Dart', (tester) async {
+    final f = testFace();
+    final v = Reshape({for (final id in reshapeTools) id: 0.6});
+    final out = await warped(tester, [f], v);
+    final ws = orderedWarps(faceWarps(f, v, const Size(256, 256)));
+    for (var y = 8; y < n - 8; y += 4) {
+      for (var x = 8; x < n - 8; x += 4) {
+        final want = warpSource(Offset(x + 0.5, y + 0.5), ws);
+        final i = (y * n + x) * 4;
+        expect((Offset(out[i] + 0.5, out[i + 1] + 0.5) - want).distance, lessThan(1.6), reason: '($x, $y)');
+      }
+    }
   });
 
   testWidgets('값이 모두 0 이면 그림을 새로 만들지 않는다', (tester) async {
@@ -130,9 +178,9 @@ void main() {
     });
   });
 
-  test('셰이더 값 칸 수 = 셰이더 선언 (크기 2 + 옮기기 48 + 반경 12 + 키우기 12 + 윤곽 12 + 턱 16)', () {
+  test('셰이더 값 칸 수 = 셰이더 선언 (크기 2 + 옮기기 64 + 반경 16 + 키우기 12 + 윤곽 12 + 세로 띠 64 + 부위 168)', () {
     final u = warpUniforms(const Size(10, 10), FaceWarps.none);
-    expect(u.length, 102);
+    expect(u.length, 338);
   });
 
   test('큰 얼굴부터 상한(maxWarpFaces)까지만 휜다', () {

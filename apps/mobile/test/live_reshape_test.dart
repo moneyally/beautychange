@@ -232,8 +232,47 @@ void main() {
       final c = app.container.read(editorControllerProvider(args).notifier);
       expect(c.hasFace, isTrue);
       expect(c.categories, contains(ToolCategory.reshape));
-      expect(c.toolsIn(ToolCategory.reshape).map((t) => t.id).toSet(), reshapeTools);
+      expect(c.toolsIn(ToolCategory.reshape).map((t) => t.id).toSet(), {
+        ...reshapeTools,
+        'face.eyes.aegyo',
+      });
       expect(find.text(en.editorNoFaceToast), findsNothing);
+    });
+
+    testWidgets('부위 탭: 고른 부위 도구만 보이고, 앞 부위에서 바꾼 값은 남는다', (tester) async {
+      final app = TestApp(fullEngine: false, faceLocator: FakeFaces([testFace()]), projects: projects());
+      await app.pump(tester, location: Routes.editorWith(project: 'p1', category: ToolCategory.reshape));
+      await settleFaces(tester, app);
+      await tester.pumpAndSettle();
+      final c = app.container.read(editorControllerProvider(args).notifier);
+      EditorState st() => app.container.read(editorControllerProvider(args));
+      expect(c.partsIn(ToolCategory.reshape), ToolPart.values);
+      expect(c.partsIn(ToolCategory.beauty), isEmpty, reason: '피부는 안 나눈다');
+      expect({
+        for (final p in c.partsIn(ToolCategory.reshape))
+          for (final t in c.toolsIn(ToolCategory.reshape))
+            if (t.part == p) t.id,
+      }, c.toolsIn(ToolCategory.reshape).map((t) => t.id).toSet(), reason: '탭 어디에도 없는 도구가 없다');
+
+      c
+        ..openTool(ToolRegistry.builtIn['face.midface.length']!)
+        ..setParam('amount', -30);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('deck.tool.face.nose.wing')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('deck.part.nose')));
+      await tester.pumpAndSettle();
+      expect(st().draft!.tool.id, 'face.nose.size', reason: '그 부위 첫 도구가 열린다');
+      expect(st().stack.active.single.type, 'face.midface.length', reason: '앞 부위 값은 남는다');
+      expect(find.byKey(const ValueKey('deck.tool.face.nose.wing')), findsOneWidget);
+      expect(find.byKey(const ValueKey('deck.tool.face.midface.length')), findsNothing);
+
+      // 아무것도 안 바꾸고 둘러보면 기록이 안 는다. 같은 탭을 다시 눌러도 그대로.
+      await tester.tap(find.byKey(const ValueKey('deck.part.brows')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('deck.part.brows')));
+      await tester.pumpAndSettle();
+      expect(st().draft!.tool.part, ToolPart.brows);
+      expect(st().stack.active, hasLength(1));
     });
 
     testWidgets('얼굴을 못 찾으면 얼굴형 묶음을 숨기고 한 번 알린다', (tester) async {

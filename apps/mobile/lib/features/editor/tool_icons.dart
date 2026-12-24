@@ -1,3 +1,4 @@
+import 'package:beautychange/features/editor/face_glyphs.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 편집기 도구 아이콘 (도구마다 다른 모양 — 같은 붓이 열 개면 미완성처럼 보인다). 이름은 전부 Flutter `icons.dart` 에 있는 것만 (2026-12-21 확인).
@@ -15,29 +16,6 @@ const Map<String, IconData> toolItemIcons = {
   'skin.detail': Icons.grain,
   'hair.flyaway': Icons.spa,
   'hair.hairline': Icons.height,
-  'face.shape.slim': Icons.compress,
-  'face.shape.small': Icons.close_fullscreen,
-  'face.chin.length': Icons.vertical_align_bottom,
-  'face.jaw.vline': Icons.expand_more,
-  'face.cheekbone': Icons.unfold_less,
-  'face.forehead.height': Icons.expand_less,
-  'face.width': Icons.swap_horiz,
-  'face.eyes.size': Icons.remove_red_eye,
-  'face.eyes.distance': Icons.open_in_full,
-  'face.eyes.tilt': Icons.straighten,
-  'face.eyes.height': Icons.swap_vert,
-  'face.eyes.aegyo': Icons.visibility,
-  'face.nose.size': Icons.zoom_in_map,
-  'face.nose.wing': Icons.density_small,
-  'face.nose.bridge': Icons.format_size,
-  'face.nose.tip': Icons.tag_faces,
-  'face.mouth.size': Icons.emoji_emotions,
-  'face.lips.thickness': Icons.brush,
-  'face.mouth.smile': Icons.mood,
-  'face.philtrum': Icons.align_vertical_bottom,
-  'face.brows.thickness': Icons.gradient,
-  'face.brows.height': Icons.zoom_out_map,
-  'face.brows.tilt': Icons.flare,
   'makeup.look': Icons.face_retouching_natural,
   'makeup.lip': Icons.favorite_border,
   'makeup.blush': Icons.spa_outlined,
@@ -64,5 +42,23 @@ const Map<String, IconData> toolItemIcons = {
   'overlay.datestamp': Icons.calendar_today_outlined,
 };
 
-IconData toolItemIcon(String id, {IconData fallback = Icons.face_retouching_natural}) =>
-    toolItemIcons[id] ?? fallback;
+/// 도구 그림: 얼굴 부위 도구는 직접 그린 것([faceGlyphs]), 나머지는 아이콘.
+class ToolIcon extends StatelessWidget {
+  const new(
+    this.toolId, {
+    super.key,
+    required this.size,
+    required this.color,
+    this.fallback = Icons.face_retouching_natural,
+  });
+
+  final String toolId;
+  final double size;
+  final Color color;
+  final IconData fallback;
+
+  @override
+  Widget build(BuildContext context) => faceGlyphs.containsKey(toolId)
+      ? FaceGlyph(toolId, size: size, color: color)
+      : Icon(toolItemIcons[toolId] ?? fallback, size: size, color: color);
+}

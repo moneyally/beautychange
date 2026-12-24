@@ -21,16 +21,17 @@ String toolLabel(AppLocalizations l, String toolId) => switch (toolId) {
   'hair.hairline' => l.toolHairline,
   'face.shape.slim' => l.toolFaceSlim,
   'face.shape.small' => l.toolFaceSmall,
-  'face.chin.length' => l.toolChinLength,
+  'face.midface.length' => l.toolMidface,
   'face.jaw.vline' => l.toolJawVline,
+  'face.chin.length' => l.toolChinLength,
+  'face.width' => l.toolFaceWidth,
   'face.cheekbone' => l.toolCheekbone,
   'face.forehead.height' => l.toolForehead,
-  'face.width' => l.toolFaceWidth,
   'face.eyes.size' => l.toolEyeSize,
+  'face.eyes.aegyo' => l.toolAegyo,
+  'face.eyes.height' => l.toolEyeHeight,
   'face.eyes.distance' => l.toolEyeDistance,
   'face.eyes.tilt' => l.toolEyeTilt,
-  'face.eyes.height' => l.toolEyeHeight,
-  'face.eyes.aegyo' => l.toolAegyo,
   'face.nose.size' => l.toolNoseSize,
   'face.nose.wing' => l.toolNoseWing,
   'face.nose.bridge' => l.toolNoseBridge,
@@ -39,9 +40,9 @@ String toolLabel(AppLocalizations l, String toolId) => switch (toolId) {
   'face.lips.thickness' => l.toolLipThickness,
   'face.mouth.smile' => l.toolSmile,
   'face.philtrum' => l.toolPhiltrum,
-  'face.brows.thickness' => l.toolBrowThickness,
   'face.brows.height' => l.toolBrowHeight,
   'face.brows.tilt' => l.toolBrowTilt,
+  'face.brows.thickness' => l.toolBrowThickness,
   'body.auto' => l.toolBodyAuto,
   'body.legs' => l.toolBodyLegs,
   'body.waist' => l.toolBodyWaist,
@@ -105,6 +106,15 @@ String toolCategoryLabel(AppLocalizations l, ToolCategory c) => switch (c) {
   ToolCategory.adjust => l.categoryAdjust,
   ToolCategory.edit => l.categoryEdit,
   ToolCategory.ai => l.categoryAi,
+};
+
+/// 묶음 안 작은 탭 이름.
+String toolPartLabel(AppLocalizations l, ToolPart p) => switch (p) {
+  ToolPart.face => l.toolPartFace,
+  ToolPart.eyes => l.toolPartEyes,
+  ToolPart.nose => l.toolPartNose,
+  ToolPart.mouth => l.toolPartMouth,
+  ToolPart.brows => l.toolPartBrows,
 };
 
 /// 필터 이름. null 은 원본.

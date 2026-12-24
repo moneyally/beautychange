@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:edit_core/edit_core.dart';
-import 'package:flutter/foundation.dart' show immutable, listEquals;
+import 'package:flutter/foundation.dart' show immutable, listEquals, mapEquals;
 
 /// 사진에서 찾은 잡티 하나 (바로 세운 그림 0~1). [r] 은 그림 짧은 변에 대한 반지름 비율,
 /// [score] 는 둘레보다 얼마나 진·붉은가 (0~1, 클수록 또렷한 잡티).
@@ -202,88 +202,70 @@ class TeethMask {
   int get hashCode => Object.hash(box, cols, rows, Object.hashAll(alpha));
 }
 
-/// 얼굴형 값 (계획에서 읽음). slim·small·vline·eyes 0~1, chin·width -1~1.
-typedef Reshape = ({
-  double slim,
-  double small,
-  double chin,
-  double vline,
-  double width,
-  double eyes,
-});
+/// 얼굴형 값 (계획에서 읽음): 도구 id → 세기. 한쪽 막대는 0~1, 양쪽 막대는 -1~1. 0 인 도구는 담지 않는다.
+@immutable
+class Reshape {
+  const new([this.by = const {}]);
 
-const Reshape noReshape = (slim: 0, small: 0, chin: 0, vline: 0, width: 0, eyes: 0);
+  final Map<String, double> by;
 
-/// 실시간 렌더러가 그리는 얼굴형 도구.
+  double operator [](String toolId) => by[toolId] ?? 0;
+
+  @override
+  bool operator ==(Object other) => other is Reshape && mapEquals(other.by, by);
+
+  @override
+  int get hashCode =>
+      Object.hashAllUnordered([for (final e in by.entries) Object.hash(e.key, e.value)]);
+
+  @override
+  String toString() => 'Reshape($by)';
+}
+
+const Reshape noReshape = Reshape();
+
+/// 실시간 렌더러가 그리는 얼굴형 도구 (화면 순서는 tools.yaml).
 const reshapeTools = {
   'face.shape.slim',
   'face.shape.small',
   'face.chin.length',
   'face.jaw.vline',
   'face.width',
+  'face.midface.length',
+  'face.cheekbone',
+  'face.forehead.height',
   'face.eyes.size',
+  'face.eyes.height',
+  'face.eyes.distance',
+  'face.eyes.tilt',
+  'face.nose.size',
+  'face.nose.wing',
+  'face.nose.bridge',
+  'face.nose.tip',
+  'face.philtrum',
+  'face.mouth.size',
+  'face.lips.thickness',
+  'face.mouth.smile',
+  'face.brows.height',
+  'face.brows.tilt',
+  'face.brows.thickness',
 };
 
 /// 계획에서 얼굴형 값. [face] 면 그 얼굴에 보이는 값 (모두 + 그 얼굴에만 건 것, ADR 0037).
 Reshape reshapeOf(RenderPlan plan, {int? face}) {
-  var r = noReshape;
-  double unit(Object? v) => (((v as num?) ?? 0) / 100).clamp(0.0, 1.0);
-  double half(Object? v) => (((v as num?) ?? 0) / 50).clamp(-1.0, 1.0);
+  final by = <String, double>{};
   for (final s in plan.stepsFor(face)) {
-    final a = s.params['amount'];
-    r = switch (s.tool.id) {
-      'face.shape.slim' => (
-        slim: unit(a),
-        small: r.small,
-        chin: r.chin,
-        vline: r.vline,
-        width: r.width,
-        eyes: r.eyes,
-      ),
-      'face.shape.small' => (
-        slim: r.slim,
-        small: unit(a),
-        chin: r.chin,
-        vline: r.vline,
-        width: r.width,
-        eyes: r.eyes,
-      ),
-      'face.chin.length' => (
-        slim: r.slim,
-        small: r.small,
-        chin: half(a),
-        vline: r.vline,
-        width: r.width,
-        eyes: r.eyes,
-      ),
-      'face.jaw.vline' => (
-        slim: r.slim,
-        small: r.small,
-        chin: r.chin,
-        vline: unit(a),
-        width: r.width,
-        eyes: r.eyes,
-      ),
-      'face.width' => (
-        slim: r.slim,
-        small: r.small,
-        chin: r.chin,
-        vline: r.vline,
-        width: half(a),
-        eyes: r.eyes,
-      ),
-      'face.eyes.size' => (
-        slim: r.slim,
-        small: r.small,
-        chin: r.chin,
-        vline: r.vline,
-        width: r.width,
-        eyes: unit(a),
-      ),
-      _ => r,
-    };
+    if (!reshapeTools.contains(s.tool.id)) continue;
+    final max = s.tool.params.firstWhere((p) => p.name == 'amount').max ?? 100;
+    final v = (((s.params['amount'] as num?) ?? 0) / max).clamp(-1.0, 1.0);
+    // 나중에 건 0 은 앞의 값을 지운다.
+    if (v == 0) {
+      by.remove(s.tool.id);
+    } else {
+      by[s.tool.id] = v;
+    }
   }
-  return r;
+  return by.isEmpty ? noReshape : Reshape(by);
 }
 
 /// 국소 휘기 하나 (픽셀 좌표). 결과 픽셀이 가져올 원본 위치를 거꾸로 구한다 (역방향 사상).
@@ -359,13 +341,14 @@ final class TranslateWarp extends LocalWarp {
   }
 }
 
-/// 턱 길이: 아랫입술 아래부터 턱 끝까지만 세로(얼굴 아래 방향)로 늘이거나 줄인다. 입술 위는 0 이라 입이 안 움직인다.
-/// 가로는 턱 가운데 [x0] 안 1 → [x1] 밖 0, 턱 아래는 [tail0]~[tail1] 에서 다시 0 (목이 통째로 밀리지 않게).
-final class ChinWarp extends LocalWarp {
+/// 세로 띠: [from] 위는 0, [to] 부터는 [d] 만큼 통째로, [tail0]~[tail1] 에서 다시 0 (목·머리가 통째로 밀리지 않게).
+/// 사이가 늘어나거나 줄어든다 — 턱 길이(아랫입술~턱 끝)·중안부(눈 밑~코 밑)·인중(코 밑~윗입술)·이마(눈썹~이마 끝)가 같은 식이다.
+/// 가로는 얼굴 가운데 [x0] 안 1 → [x1] 밖 0. 위로 가는 띠(이마)는 [frame] 의 아래 축을 뒤집어 쓴다.
+final class BandWarp extends LocalWarp {
   const new(
     this.frame, {
-    required this.lipY,
-    required this.chinY,
+    required this.from,
+    required this.to,
     required this.d,
     required this.x0,
     required this.x1,
@@ -374,10 +357,10 @@ final class ChinWarp extends LocalWarp {
   });
 
   final FaceFrame frame;
-  final double lipY;
-  final double chinY;
+  final double from;
+  final double to;
 
-  /// 아래쪽 + (픽셀).
+  /// 축 방향 + (픽셀).
   final double d;
   final double x0;
   final double x1;
@@ -389,11 +372,53 @@ final class ChinWarp extends LocalWarp {
     final lx = frame.x(x).abs();
     final ly = frame.y(x);
     final w =
-        smoothStep(lipY, chinY, ly) *
+        smoothStep(from, to, ly) *
         (1 - smoothStep(tail0, tail1, ly)) *
         (1 - smoothStep(x0, x1, lx));
     if (w == 0) return x;
     return x - frame.down * (d * w);
+  }
+}
+
+/// 얼굴 부위 하나 (타원 자리): 옮기기 [d] + 가로·세로 늘이기 [sx]·[sy] + 돌리기 [turn] 을 한 식으로.
+/// u = x − w·(d + A·v), A = [[sx, −turn], [turn, sy]], w = (1 − q)², q = 타원으로 잰 거리² — 타원 밖은 그대로.
+/// 코·입·눈·눈썹이 전부 이 부품에 값만 다르게 넣은 것이다.
+/// 가운데 배율 = 1/(1 − s). |s| ≤ [maxPatchStretch] 면 접히지 않는다 (줄이는 쪽 한계 1.25, 키우는 쪽 1).
+final class PatchWarp extends LocalWarp {
+  const new(
+    this.frame, {
+    required this.rx,
+    required this.ry,
+    this.d = Offset.zero,
+    this.sx = 0,
+    this.sy = 0,
+    this.turn = 0,
+  });
+
+  /// c = 자리 가운데, ax·down = 얼굴 축.
+  final FaceFrame frame;
+  final double rx;
+  final double ry;
+
+  /// 얼굴 축으로 (가로, 아래) 픽셀.
+  final Offset d;
+  final double sx;
+  final double sy;
+
+  /// 라디안 (작은 각).
+  final double turn;
+
+  @override
+  Offset source(Offset x) {
+    if (rx <= 0 || ry <= 0) return x;
+    final lx = frame.x(x);
+    final ly = frame.y(x);
+    final q = (lx * lx) / (rx * rx) + (ly * ly) / (ry * ry);
+    if (q >= 1) return x;
+    final w = (1 - q) * (1 - q);
+    return x -
+        frame.ax * (w * (d.dx + sx * lx - turn * ly)) -
+        frame.down * (w * (d.dy + turn * lx + sy * ly));
   }
 }
 
@@ -425,8 +450,13 @@ Offset warpSource(Offset x, List<LocalWarp> warps) {
 }
 
 /// 한 얼굴에 쓸 휘기 최대 개수 (셰이더 칸 수와 같다).
-const maxTranslateWarps = 12;
+const maxTranslateWarps = 16;
 const maxScaleWarps = 3;
+const maxBandWarps = 4;
+const maxPatchWarps = 14;
+
+/// 부위를 늘이고 줄이는 세기 상한.
+const maxPatchStretch = 0.6;
 
 /// 옮기는 양 상한 (반경 대비). 0.65 를 넘으면 접힌다 — 여유를 두고 0.5.
 const maxMoveRatio = 0.5;
@@ -437,24 +467,31 @@ const maxScaleAmount = 0.9;
 /// 윤곽 밖 감쇠 폭 (얼굴 폭 대비). 좁으면 배경이 덜 끌리지만 기울기가 커진다 — 0.1 폭.
 const ovalMaskMargin = 0.1;
 
-/// 한 얼굴의 휘기 묶음. 그리는 순서 = 옮기기 → 턱 → 키우기·줄이기.
+/// 한 얼굴의 휘기 묶음. 그리는 순서 = 부위 → 옮기기 → 세로 띠 → 키우기·줄이기.
+/// 부위가 먼저다: 부위 자리는 원래 얼굴 점에서 재므로 얼굴이 아직 안 움직였을 때 걸어야 제자리다.
 @immutable
 class FaceWarps {
-  const new({this.moves = const [], this.chin, this.scales = const []});
+  const new({
+    this.patches = const [],
+    this.moves = const [],
+    this.bands = const [],
+    this.scales = const [],
+  });
 
   static const none = FaceWarps();
 
+  final List<PatchWarp> patches;
   final List<TranslateWarp> moves;
-  final ChinWarp? chin;
+  final List<BandWarp> bands;
   final List<ScaleWarp> scales;
 
-  bool get isEmpty => moves.isEmpty && chin == null && scales.isEmpty;
+  bool get isEmpty => patches.isEmpty && moves.isEmpty && bands.isEmpty && scales.isEmpty;
 
   /// 옮기기들이 같이 쓰는 윤곽 감쇠 (셰이더는 하나만 받는다).
   OvalMask? get mask => moves.isEmpty ? null : moves.first.mask;
 
   /// 그릴 순서대로.
-  List<LocalWarp> get ordered => [...moves, ?chin, ...scales];
+  List<LocalWarp> get ordered => [...patches, ...moves, ...bands, ...scales];
 }
 
 /// 얼굴 하나 + 값 → 휘기들 (픽셀 좌표, [size] = 그릴 그림 크기).
@@ -548,82 +585,402 @@ FaceWarps faceWarps(FaceGeometry face, Reshape v, Size size) {
   Offset inward(Offset p) => f.x(p) >= 0 ? -ax : ax;
 
   // 갸름하게: 볼선 세 점(±75·58·40°)을 가로로만 안쪽으로. 최대 얼굴 폭 3.5%.
-  if (v.slim > 0) {
+  final slim = v['face.shape.slim'];
+  if (slim > 0) {
     for (final (deg, k) in [(75.0, 0.8), (58.0, 1.0), (40.0, 0.8)]) {
       for (final s in [1.0, -1.0]) {
         final p = at(deg * s);
-        move(p, inward(p) * (w * 0.035 * k * v.slim), w * 0.32);
+        move(p, inward(p) * (w * 0.035 * k * slim), w * 0.32);
       }
     }
   }
   // V라인: 턱 옆(±30·18°)을 입 아래 턱 가운데 쪽으로. 최대 3%.
-  if (v.vline > 0) {
+  final vline = v['face.jaw.vline'];
+  if (vline > 0) {
     final target = c + down * (maxY - 0.1 * w);
     for (final deg in [30.0, 18.0]) {
       for (final s in [1.0, -1.0]) {
         final p = at(deg * s);
         final dir = target - p;
         if (dir.distance == 0) continue;
-        move(p, dir / dir.distance * (w * 0.03 * v.vline), w * 0.25);
+        move(p, dir / dir.distance * (w * 0.03 * vline), w * 0.25);
       }
     }
   }
   // 얼굴 폭: 광대 높이(±85°)를 가로로 안(−)·밖(+). 최대 3%.
-  if (v.width != 0) {
+  final width = v['face.width'];
+  if (width != 0) {
     for (final s in [1.0, -1.0]) {
       final p = at(85 * s);
-      move(p, -inward(p) * (w * 0.03 * v.width), w * 0.35);
+      move(p, -inward(p) * (w * 0.03 * width), w * 0.35);
     }
   }
-  // 턱 길이: 아랫입술 아래 ~ 턱 끝만 세로로. 최대 5%.
-  ChinWarp? chin;
-  if (v.chin != 0) {
-    final chinY = f.y(at(0));
-    var lipY = chinY - 0.2 * h;
-    if (face.mouth.isNotEmpty) {
-      lipY = -double.infinity;
-      for (final q in face.mouth) {
-        lipY = math.max(lipY, f.y(px(q)));
-      }
-      lipY = math.min(lipY, chinY - 0.05 * h);
+
+  final m = _Marks.of(face, px, f, w: w, h: h, chinY: f.y(at(0)), topY: f.y(at(180)));
+
+  // 광대: 눈 밑 높이의 옆선만 안(−)·밖(+). 최대 2.5%, 얼굴 폭보다 좁은 자리.
+  final cheekbone = v['face.cheekbone'];
+  if (cheekbone != 0) {
+    for (final side in [1.0, -1.0]) {
+      final deg = math.atan2((side > 0 ? maxX : minX), m.eyeBottom + 0.05 * w) * 180 / math.pi;
+      final p = at(deg);
+      move(p, -inward(p) * (w * 0.025 * cheekbone), w * 0.24);
     }
-    chin = ChinWarp(
-      f,
-      lipY: lipY,
-      chinY: chinY,
-      d: w * 0.05 * v.chin,
-      x0: 0.2 * w,
-      x1: 0.35 * w,
-      tail0: chinY + 0.1 * w,
-      tail1: chinY + 0.35 * w,
+  }
+
+  final patches = <PatchWarp>[];
+  // 부위 하나: 가운데(얼굴 축 px)와 타원, 값들. 옮기는 양·늘이기는 접히지 않는 한도로 자른다.
+  void patch(
+    Offset at, {
+    required double rx,
+    required double ry,
+    Offset d = Offset.zero,
+    double sx = 0,
+    double sy = 0,
+    double turn = 0,
+  }) {
+    if (rx <= 0 || ry <= 0 || patches.length >= maxPatchWarps) return;
+    if (d == Offset.zero && sx == 0 && sy == 0 && turn == 0) return;
+    double cap(double x, double limit) => x.clamp(-limit, limit);
+    patches.add(
+      PatchWarp(
+        FaceFrame(c + ax * at.dx + down * at.dy, ax, down),
+        rx: rx,
+        ry: ry,
+        d: Offset(cap(d.dx, rx * maxMoveRatio), cap(d.dy, ry * maxMoveRatio)),
+        sx: cap(sx, maxPatchStretch),
+        sy: cap(sy, maxPatchStretch),
+        turn: turn,
+      ),
     );
   }
+
+  // 코: 눈 사이 ~ 코 밑 길이(noseLen) 기준 자리. 입술·눈까지 안 닿는 타원.
+  final nose = m.noseLen;
+  Offset onNose(double t) => Offset.lerp(m.eyesMid, m.noseBase, t)!;
+  patch(
+    onNose(0.72),
+    rx: 0.24 * w,
+    ry: 0.6 * nose,
+    sx: 0.3 * v['face.nose.size'],
+    sy: 0.18 * v['face.nose.size'],
+  );
+  patch(onNose(0.86), rx: 0.22 * w, ry: 0.36 * nose, sx: 0.34 * v['face.nose.wing']);
+  patch(onNose(0.45), rx: 0.13 * w, ry: 0.5 * nose, sx: 0.45 * v['face.nose.bridge']);
+  patch(onNose(0.9), rx: 0.2 * w, ry: 0.42 * nose, d: Offset(0, 0.024 * w * v['face.nose.tip']));
+
+  // 입: 크기·두께는 입 자리에서 늘이기, 미소는 양 끝만 위·바깥으로.
+  final mouthW = m.mouthRight.dx - m.mouthLeft.dx;
+  final mouthC = Offset((m.mouthLeft.dx + m.mouthRight.dx) / 2, (m.lipTop + m.lipBottom) / 2);
+  final mouthS = 0.28 * v['face.mouth.size'];
+  patch(
+    mouthC,
+    rx: 0.95 * mouthW,
+    ry: math.min(0.62 * mouthW, math.max(mouthC.dy - m.noseBase.dy, 0.3 * mouthW)),
+    sx: mouthS,
+    sy: mouthS,
+  );
+  patch(
+    mouthC,
+    rx: 0.75 * mouthW,
+    ry: 1.15 * (m.lipBottom - m.lipTop),
+    sy: 0.33 * v['face.lips.thickness'],
+  );
+  final smile = v['face.mouth.smile'];
+  for (final (corner, side) in [(m.mouthLeft, -1.0), (m.mouthRight, 1.0)]) {
+    patch(
+      corner,
+      rx: 0.48 * mouthW,
+      ry: 0.4 * mouthW,
+      d: Offset(side * 0.016 * w * smile, -0.027 * w * smile),
+    );
+  }
+
+  // 눈: 사이(바깥으로 +)·눈꼬리(올리기 +)·세로 크기를 눈마다 한 자리에서.
+  final apart = 0.03 * w * v['face.eyes.distance'];
+  for (final e in m.eyes) {
+    patch(
+      e.at,
+      rx: 0.95 * e.width,
+      ry: 0.75 * e.width,
+      d: Offset(e.side * apart, 0),
+      sy: 0.32 * v['face.eyes.height'],
+      turn: -e.side * 0.17 * v['face.eyes.tilt'],
+    );
+  }
+
+  // 눈썹: 높이(올리기 +)·각도(꼬리 올리기 +)는 넓은 자리, 두께는 눈썹에 붙은 좁은 자리.
+  for (final b in m.brows) {
+    patch(
+      b.at,
+      rx: 0.8 * b.width,
+      ry: math.min(0.13 * w, 0.8 * b.toEye),
+      d: Offset(0, -0.03 * w * v['face.brows.height']),
+      turn: -b.side * 0.15 * v['face.brows.tilt'],
+    );
+    patch(
+      b.at,
+      rx: 0.7 * b.width,
+      ry: math.min(math.max(1.8 * b.height, 0.05 * w), 0.6 * b.toEye),
+      sy: 0.45 * v['face.brows.thickness'],
+    );
+  }
+
+  final bands = <BandWarp>[];
+  // 세로 띠: 늘이는 사이(from~to)가 접히지 않게 옮기는 양을 그 길이의 45% 로 막는다 (smoothstep 기울기 최대 1.5).
+  // 띠 자리는 결과 그림 기준이라, 끝점이 [d] 만큼 제대로 옮겨 가려면 위로 옮길 때 끝을 그만큼 당겨 둔다.
+  double fit(double d, double from, double to) {
+    final cap = 0.45 * (to - from);
+    return d.clamp(-cap, cap);
+  }
+
+  // 인중: 코 밑~윗입술 사이. 입만 움직이고 턱은 그대로 — 가로 가운데는 입이다 (고개를 돌린 얼굴은 입이 얼굴
+  // 가운데에 없어, 얼굴 가운데로 재면 턱선이 같이 끌려 꺾인다. 그림으로 확인).
+  final philtrum = v['face.philtrum'];
+  if (philtrum != 0 && m.lipTop - m.noseBase.dy > 1) {
+    final d = fit(0.034 * w * philtrum, m.noseBase.dy, m.lipTop);
+    bands.add(
+      BandWarp(
+        FaceFrame(c + ax * mouthC.dx, ax, down),
+        from: m.noseBase.dy,
+        to: m.lipTop + math.min(d, 0),
+        d: d,
+        x0: 0.55 * mouthW,
+        x1: 0.95 * mouthW,
+        tail0: m.lipBottom + math.max(d, 0),
+        tail1: m.lipBottom + 0.8 * (m.chinY - m.lipBottom),
+      ),
+    );
+  }
+  // 중안부: 눈 밑~코 밑 사이를 줄이고(−) 늘린다(+). 코 밑·입·턱은 모양 그대로 같이 오르내린다.
+  var lower = 0.0;
+  final midface = v['face.midface.length'];
+  if (midface != 0) {
+    final from = m.eyeBottom + 0.02 * w;
+    lower = fit(0.055 * w * midface, from, m.noseBase.dy);
+    bands.add(
+      BandWarp(
+        f,
+        from: from,
+        to: m.noseBase.dy + math.min(lower, 0),
+        d: lower,
+        x0: 0.5 * w,
+        x1: 0.75 * w,
+        tail0: m.chinY + 0.1 * w,
+        tail1: m.chinY + 0.45 * w,
+      ),
+    );
+  }
+  // 턱 길이: 아랫입술 아래 ~ 턱 끝만 세로로. 최대 5%. 중안부가 얼굴 아래를 옮겼으면 그만큼 따라간다.
+  final chin = v['face.chin.length'];
+  if (chin != 0) {
+    final chinY = m.chinY + lower;
+    bands.add(
+      BandWarp(
+        f,
+        from: math.min(m.lipBottom + lower, chinY - 0.05 * h),
+        to: chinY,
+        d: w * 0.05 * chin,
+        x0: 0.2 * w,
+        x1: 0.35 * w,
+        tail0: chinY + 0.1 * w,
+        tail1: chinY + 0.35 * w,
+      ),
+    );
+  }
+  // 이마: 눈썹 위 ~ 이마 끝을 위로 늘리고(+) 줄인다(−). 아래 축을 뒤집은 띠.
+  final forehead = v['face.forehead.height'];
+  if (forehead != 0) {
+    final from = -m.browTop + 0.02 * w;
+    final to = -m.topY;
+    if (to - from > 1) {
+      final d = fit(0.05 * w * forehead, from, to);
+      bands.add(
+        BandWarp(
+          FaceFrame(c, ax, -down),
+          from: from,
+          to: to + math.min(d, 0),
+          d: d,
+          x0: 0.35 * w,
+          x1: 0.62 * w,
+          tail0: to + 0.08 * w,
+          tail1: to + 0.4 * w,
+        ),
+      );
+    }
+  }
+
   final scales = <ScaleWarp>[];
   // 얼굴 작게: 얼굴 가운데로 조금 (가운데 쪽 최대 12%, 바깥으로 갈수록 0).
-  if (v.small > 0) {
+  final small = v['face.shape.small'];
+  if (small > 0) {
     scales.add(
-      ScaleWarp(c, (-0.12 * v.small).clamp(-maxScaleAmount, maxScaleAmount), math.max(w, h) * 0.75),
+      ScaleWarp(c, (-0.12 * small).clamp(-maxScaleAmount, maxScaleAmount), math.max(w, h) * 0.75),
     );
   }
   // 눈 크게: 눈마다 키운다. 반경 = 눈 폭 × 0.8 (두 눈 사이의 절반을 넘지 않게), 가운데 최대 1.33배.
-  if (v.eyes > 0) {
+  final eyes = v['face.eyes.size'];
+  if (eyes > 0) {
     final ipd = (eyeR - eyeL).distance;
-    for (final eye in [face.leftEye, face.rightEye]) {
-      final center = px(FaceGeometry._mean(eye));
-      var e0 = double.infinity;
-      var e1 = -double.infinity;
-      for (final q in eye) {
-        e0 = math.min(e0, f.x(px(q)));
-        e1 = math.max(e1, f.x(px(q)));
-      }
-      final r = math.max(math.min((e1 - e0) * 0.8, ipd * 0.5), 1).toDouble();
-      if (scales.length < maxScaleWarps) {
-        scales.add(ScaleWarp(center, (0.25 * v.eyes).clamp(-maxScaleAmount, maxScaleAmount), r));
-      }
+    for (final e in m.eyes) {
+      scales.add(
+        ScaleWarp(
+          // 눈 사이를 벌렸으면 옮겨 간 자리에서 키운다.
+          c + ax * (e.at.dx + e.side * apart) + down * e.at.dy,
+          (0.25 * eyes).clamp(-maxScaleAmount, maxScaleAmount),
+          math.max(math.min(e.width * 0.8, ipd * 0.5), 1).toDouble(),
+        ),
+      );
     }
   }
-  return FaceWarps(moves: moves, chin: chin, scales: scales);
+  return FaceWarps(patches: patches, moves: moves, bands: bands, scales: scales);
 }
 
-/// 그릴 순서대로 (옮기기 → 턱 → 키우기·줄이기).
+/// 부위 자리 (얼굴 축 px: dx = 가로, dy = 아래). 윤곽이 없는 부위는 얼굴 비율로 짐작한다.
+typedef _Eye = ({Offset at, double width, double side});
+typedef _Brow = ({Offset at, double width, double height, double side, double toEye});
+
+class _Marks {
+  new({
+    required this.eyes,
+    required this.eyesMid,
+    required this.eyeBottom,
+    required this.brows,
+    required this.browTop,
+    required this.noseBase,
+    required this.mouthLeft,
+    required this.mouthRight,
+    required this.lipTop,
+    required this.lipBottom,
+    required this.chinY,
+    required this.topY,
+  });
+
+  factory of(
+    FaceGeometry face,
+    Offset Function(Offset) px,
+    FaceFrame f, {
+    required double w,
+    required double h,
+    required double chinY,
+    required double topY,
+  }) {
+    List<Offset> local(List<Offset> ps) => [
+      for (final p in ps)
+        if (px(p) case final q) Offset(f.x(q), f.y(q)),
+    ];
+    Rect box(List<Offset> ps) {
+      var r = Rect.fromLTRB(ps.first.dx, ps.first.dy, ps.first.dx, ps.first.dy);
+      for (final p in ps.skip(1)) {
+        r = Rect.fromLTRB(
+          math.min(r.left, p.dx),
+          math.min(r.top, p.dy),
+          math.max(r.right, p.dx),
+          math.max(r.bottom, p.dy),
+        );
+      }
+      return r;
+    }
+
+    final eyePts = [local(face.leftEye), local(face.rightEye)];
+    final eyeMeans = [for (final e in eyePts) FaceGeometry._mean(e)];
+    final eyesMid = (eyeMeans[0] + eyeMeans[1]) / 2;
+    double sideOf(Offset p) => p.dx >= eyesMid.dx ? 1 : -1;
+    final eyes = <_Eye>[
+      for (final (i, e) in eyePts.indexed)
+        (at: eyeMeans[i], width: box(e).width, side: sideOf(eyeMeans[i])),
+    ];
+    final eyeBottom = math.max(box(eyePts[0]).bottom, box(eyePts[1]).bottom);
+
+    // 눈썹: 위·아래 선. 없으면 눈 위 얼굴 폭 0.16 자리에 눈보다 조금 넓게.
+    _Brow brow(int i, List<Offset> line) {
+      if (line.length < 2) {
+        return (
+          at: eyes[i].at - Offset(0, 0.16 * w),
+          width: 1.3 * eyes[i].width,
+          height: 0.04 * w,
+          side: eyes[i].side,
+          toEye: 0.16 * w,
+        );
+      }
+      final r = box(local(line));
+      // 눈·눈썹의 왼쪽·오른쪽 이름을 믿지 않는다 — 가까운 눈이 제 눈이다.
+      final eye = eyes.reduce(
+        (a, b) => (b.at - r.center).distance < (a.at - r.center).distance ? b : a,
+      );
+      return (
+        at: r.center,
+        width: math.max(r.width, eye.width),
+        height: r.height,
+        side: eye.side,
+        toEye: math.max(eye.at.dy - r.center.dy, 0.08 * w),
+      );
+    }
+
+    final brows = [
+      brow(0, [...face.leftBrow, ...face.leftBrowBottom]),
+      brow(1, [...face.rightBrow, ...face.rightBrowBottom]),
+    ];
+    final browTop = math.min(
+      eyesMid.dy - 0.12 * w,
+      [for (final b in brows) b.at.dy - b.height / 2].fold(double.infinity, math.min),
+    );
+
+    // 아래쪽: 눈~턱을 나눈 비율로 짐작한 뒤 윤곽이 있으면 그걸 쓴다.
+    final low = chinY - eyesMid.dy;
+    final noseBase = face.noseBottom.isNotEmpty
+        ? FaceGeometry._mean(local(face.noseBottom))
+        : Offset(eyesMid.dx, eyesMid.dy + 0.42 * low);
+    final lips = local([...face.upperLip, ...face.mouth]);
+    final hasLips = face.upperLip.isNotEmpty && face.mouth.length >= 2;
+    final lipBox = hasLips ? box(lips) : null;
+    // 아랫입술 선만 있어도 턱 길이는 그 아래만 움직인다.
+    var lipBottom = face.mouth.isNotEmpty ? box(local(face.mouth)).bottom : chinY - 0.2 * h;
+    lipBottom = math.min(lipBottom, chinY - 0.05 * h);
+    final lipTop = math.min(lipBox?.top ?? lipBottom - 0.1 * low, lipBottom - 0.02 * w);
+    final half = (lipBox?.width ?? 0.36 * w) / 2;
+    final mx = lipBox?.center.dx ?? noseBase.dx;
+    // 입꼬리 높이 = 가장 왼쪽·오른쪽 입술 점들의 가운데 (비스듬한 입도 제자리).
+    double cornerY(double side) {
+      if (lipBox == null) return (lipTop + lipBottom) / 2;
+      final edge = side < 0 ? lipBox.left : lipBox.right;
+      return FaceGeometry._mean([
+        for (final p in lips)
+          if ((p.dx - edge).abs() <= 0.06 * lipBox.width) p,
+      ]).dy;
+    }
+
+    return _Marks(
+      eyes: eyes,
+      eyesMid: eyesMid,
+      eyeBottom: eyeBottom,
+      brows: brows,
+      browTop: browTop,
+      noseBase: noseBase,
+      mouthLeft: Offset(mx - half, cornerY(-1)),
+      mouthRight: Offset(mx + half, cornerY(1)),
+      lipTop: lipTop,
+      lipBottom: lipBottom,
+      chinY: chinY,
+      topY: topY,
+    );
+  }
+
+  final List<_Eye> eyes;
+  final Offset eyesMid;
+  final double eyeBottom;
+  final List<_Brow> brows;
+  final double browTop;
+  final Offset noseBase;
+  final Offset mouthLeft;
+  final Offset mouthRight;
+  final double lipTop;
+  final double lipBottom;
+  final double chinY;
+  final double topY;
+
+  double get noseLen => math.max(noseBase.dy - eyesMid.dy, 1);
+}
+
+/// 그릴 순서대로 (부위 → 옮기기 → 세로 띠 → 키우기·줄이기).
 List<LocalWarp> orderedWarps(FaceWarps w) => w.ordered;

@@ -136,9 +136,9 @@ void main() {
           ('skin.smooth', {'amount': 50, 'texture': 40}, _rightId),
         ]),
       );
-      expect(r.reshape.slim, 0.2);
-      expect(r.reshapeOwn.of(_left, r.reshape).slim, 0.8);
-      expect(r.reshapeOwn.of(_right, r.reshape).slim, 0.2);
+      expect(r.reshape['face.shape.slim'], 0.2);
+      expect(r.reshapeOwn.of(_left, r.reshape)['face.shape.slim'], 0.8);
+      expect(r.reshapeOwn.of(_right, r.reshape)['face.shape.slim'], 0.2);
       expect(r.makeup.isEmpty, isTrue);
       expect(r.makeupOwn.of(_left, r.makeup).isEmpty, isTrue);
       expect(r.makeupOwn.of(_right, r.makeup).lip?.amount, 0.6);
@@ -156,7 +156,7 @@ void main() {
           ('face.shape.slim', {'amount': 30}, null),
         ]),
       );
-      expect(r.reshape.slim, 0.3);
+      expect(r.reshape['face.shape.slim'], 0.3);
       expect(r.reshapeOwn.isEmpty, isTrue);
     });
 
@@ -168,7 +168,7 @@ void main() {
         ]),
       );
       expect(r.reshapeOwn.of(_left, r.reshape), noReshape);
-      expect(r.reshapeOwn.of(_right, r.reshape).slim, 0.6);
+      expect(r.reshapeOwn.of(_right, r.reshape)['face.shape.slim'], 0.6);
     });
 
     test('잡티 자동·주름은 고른 얼굴의 자리만', () {

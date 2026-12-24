@@ -108,12 +108,16 @@ class ToolDef {
     required this.release,
     required this.label,
     required this.params,
+    this.part,
     this.cameraTier,
     this.credits = 0,
   });
 
   final String id;
   final ToolCategory category;
+
+  /// 묶음 안 작은 탭 (얼굴형: 얼굴·눈·코·입·눈썹). null 이면 나누지 않는다.
+  final ToolPart? part;
   final RenderStage stage;
   final int sub;
   final EngineKind engine;

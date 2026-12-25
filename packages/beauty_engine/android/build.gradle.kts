@@ -44,5 +44,7 @@ dependencies {
     implementation("androidx.media3:media3-common:1.11.1")
     implementation("androidx.media3:media3-effect:1.11.1")
     implementation("androidx.media3:media3-transformer:1.11.1")
+    // 내 사진 스티커: 눈에 띄는 것 통째로 찾기 (ADR 0055). 앱은 200KB 만 늘고 모델은 Play 서비스가 받는다.
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     testImplementation("junit:junit:4.13.2")
 }

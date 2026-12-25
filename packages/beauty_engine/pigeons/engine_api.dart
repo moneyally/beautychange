@@ -5,7 +5,8 @@
 //   ios/beauty_engine/Sources/beauty_engine/gen/EngineApi.g.swift
 //
 // 규칙: 픽셀은 채널로 넘기지 않는다. 텍스처 id·파일 경로·JSON 렌더 계획만 오간다.
-// 예외 하나: 동영상 굽기의 겹침 그림(색표·알갱이·날짜·얼굴 효과, ADR 0048) — 영상 프레임 자체는 넘기지 않는다.
+// 예외 둘: 동영상 굽기의 겹침 그림(색표·알갱이·날짜·얼굴 효과, ADR 0048) — 영상 프레임 자체는 넘기지 않는다.
+//   피사체 지도(한 장에 한 번, 1.2MB 안쪽, ADR 0055).
 import 'package:pigeon/pigeon.dart';
 
 @ConfigurePigeon(
@@ -402,6 +403,26 @@ abstract class ShareHostApi {
   /// [target] 이 null 이면 시스템 공유 창. 창을 열었으면 true.
   @async
   bool share(String path, String mime, String? target);
+}
+
+// ───────────────────────── 피사체 ─────────────────────────
+
+/// 고른 것일 가능성 지도 (0~255, 위에서 아래로 한 줄씩).
+class SubjectMaskMsg {
+  SubjectMaskMsg({required this.width, required this.height, required this.values});
+
+  int width;
+  int height;
+  Uint8List values;
+}
+
+/// 사진에서 눈에 띄는 것(사람·반려동물·음식·손에 든 것까지) 통째로 찾기. 기기 안에서만 (ADR 0055).
+/// iOS = Vision 전경 따기, Android = ML Kit subject segmentation(시험판, 모델은 Play 서비스가 받는다).
+/// 없거나 아직 못 하면 null — 부르는 쪽이 사람 지도로 대신한다.
+@HostApi()
+abstract class SubjectHostApi {
+  @async
+  SubjectMaskMsg? find(String path);
 }
 
 // ───────────────────────── 동영상 ─────────────────────────

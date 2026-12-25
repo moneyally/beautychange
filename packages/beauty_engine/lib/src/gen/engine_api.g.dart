@@ -1233,6 +1233,62 @@ class PhotoAssetMsg {
   }
 }
 
+/// 고른 것일 가능성 지도 (0~255, 위에서 아래로 한 줄씩).
+class SubjectMaskMsg {
+  SubjectMaskMsg({
+    required this.width,
+    required this.height,
+    required this.values,
+  });
+
+  int width;
+
+  int height;
+
+  Uint8List values;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      width,
+      height,
+      values,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static SubjectMaskMsg decode(Object result) {
+    result as List<Object?>;
+    return SubjectMaskMsg(
+      width: result[0]! as int,
+      height: result[1]! as int,
+      values: result[2]! as Uint8List,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! SubjectMaskMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(values, other.values);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'SubjectMaskMsg(width: $width, height: $height, values: $values)';
+  }
+}
+
 /// RGBA 8888 그림 한 장 (위에서 아래로, 줄 사이 빈칸 없음).
 class PixelsMsg {
   PixelsMsg({
@@ -1549,14 +1605,17 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is PhotoAssetMsg) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    }    else if (value is PixelsMsg) {
+    }    else if (value is SubjectMaskMsg) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    }    else if (value is VideoRenderMsg) {
+    }    else if (value is PixelsMsg) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    }    else if (value is VideoResultMsg) {
+    }    else if (value is VideoRenderMsg) {
       buffer.putUint8(150);
+      writeValue(buffer, value.encode());
+    }    else if (value is VideoResultMsg) {
+      buffer.putUint8(151);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1610,10 +1669,12 @@ class _PigeonCodec extends StandardMessageCodec {
       case 147:
         return PhotoAssetMsg.decode(readValue(buffer)!);
       case 148:
-        return PixelsMsg.decode(readValue(buffer)!);
+        return SubjectMaskMsg.decode(readValue(buffer)!);
       case 149:
-        return VideoRenderMsg.decode(readValue(buffer)!);
+        return PixelsMsg.decode(readValue(buffer)!);
       case 150:
+        return VideoRenderMsg.decode(readValue(buffer)!);
+      case 151:
         return VideoResultMsg.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -2189,6 +2250,45 @@ class ShareHostApi {
     )
     ;
     return pigeonVar_replyValue! as bool;
+  }
+}
+
+/// 사진에서 눈에 띄는 것(사람·반려동물·음식·손에 든 것까지) 통째로 찾기. 기기 안에서만 (ADR 0055).
+/// iOS = Vision 전경 따기, Android = ML Kit subject segmentation(시험판, 모델은 Play 서비스가 받는다).
+/// 없거나 아직 못 하면 null — 부르는 쪽이 사람 지도로 대신한다.
+class SubjectHostApi {
+  /// Constructor for [SubjectHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  SubjectHostApi({
+      BinaryMessenger? binaryMessenger, 
+      String messageChannelSuffix = '', 
+      })
+      : pigeonVar_binaryMessenger = binaryMessenger,
+        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+
+  Future<SubjectMaskMsg?> find(String path) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.SubjectHostApi.find$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+    return pigeonVar_replyValue as SubjectMaskMsg?;
   }
 }
 

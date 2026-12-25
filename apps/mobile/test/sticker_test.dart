@@ -15,6 +15,7 @@ import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/sticker/cutout.dart';
 import 'package:beautychange/features/sticker/my_stickers.dart';
+import 'package:beautychange/features/sticker/subject_segmenter.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -70,6 +71,15 @@ class _Segmenter implements PersonSegmenter {
 
   @override
   Future<PersonMask?> segment(ui.Image upright) async => mask;
+}
+
+class _Finder implements SubjectFinder {
+  const new(this.map);
+
+  final SubjectMap? map;
+
+  @override
+  Future<SubjectMap?> find(String path) async => File(path).existsSync() ? map : null;
 }
 
 void main() {
@@ -339,6 +349,34 @@ void main() {
       unawaited(a.router.push(Routes.stickerWith('${dir.path}/none.png')));
       await settle(tester, () => key('sticker.failed').evaluate().isNotEmpty);
       await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('무엇을 오릴지 찾기', () {
+    SubjectMap map(int on) => (
+      width: 100,
+      height: 100,
+      values: Uint8List.fromList(List.generate(10000, (i) => i < on ? 255 : 0)),
+    );
+    final person = PersonMask(1, 1, Uint8List.fromList([9]));
+
+    Future<PersonMask?> found(SubjectMap? m) async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawPaint(Paint());
+      final image = await recorder.endRecording().toImage(8, 8);
+      return await SubjectSegmenter(_Finder(m), _Segmenter(person)).segment(image);
+    }
+
+    test('통째로 찾은 것이 먼저, 없거나 온 사진이면 사람으로', () async {
+      expect((await found(map(4000)))!.width, 100);
+      for (final none in [null, map(0), map(10), map(9900)]) {
+        expect((await found(none))!.values, [9]);
+      }
+    });
+
+    test('기기 기능이 없는 곳에서는 오류 없이 null', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      expect(await PigeonSubjectFinder().find('/x.png'), isNull);
     });
   });
 

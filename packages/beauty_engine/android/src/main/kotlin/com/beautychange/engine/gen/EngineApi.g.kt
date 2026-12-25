@@ -1231,6 +1231,55 @@ data class PhotoAssetMsg (
 }
 
 /**
+ * 고른 것일 가능성 지도 (0~255, 위에서 아래로 한 줄씩).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class SubjectMaskMsg (
+  val width: Long,
+  val height: Long,
+  val values: ByteArray
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): SubjectMaskMsg {
+      val width = pigeonVar_list[0] as Long
+      val height = pigeonVar_list[1] as Long
+      val values = pigeonVar_list[2] as ByteArray
+      return SubjectMaskMsg(width, height, values)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      width,
+      height,
+      values,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as SubjectMaskMsg
+    return EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.values, other.values)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.values)
+    return result
+  }
+  override fun toString(): String {
+    return "SubjectMaskMsg(width=$width, height=$height, values=${values.contentToString()})"
+  }
+}
+
+/**
  * RGBA 8888 그림 한 장 (위에서 아래로, 줄 사이 빈칸 없음).
  *
  * Generated class from Pigeon that represents data sent in messages.
@@ -1541,15 +1590,20 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       148.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PixelsMsg.fromList(it)
+          SubjectMaskMsg.fromList(it)
         }
       }
       149.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          VideoRenderMsg.fromList(it)
+          PixelsMsg.fromList(it)
         }
       }
       150.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          VideoRenderMsg.fromList(it)
+        }
+      }
+      151.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           VideoResultMsg.fromList(it)
         }
@@ -1635,16 +1689,20 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
         stream.write(147)
         writeValue(stream, value.toList())
       }
-      is PixelsMsg -> {
+      is SubjectMaskMsg -> {
         stream.write(148)
         writeValue(stream, value.toList())
       }
-      is VideoRenderMsg -> {
+      is PixelsMsg -> {
         stream.write(149)
         writeValue(stream, value.toList())
       }
-      is VideoResultMsg -> {
+      is VideoRenderMsg -> {
         stream.write(150)
+        writeValue(stream, value.toList())
+      }
+      is VideoResultMsg -> {
+        stream.write(151)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -2246,6 +2304,47 @@ interface ShareHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.share(pathArg, mimeArg, targetArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/**
+ * 사진에서 눈에 띄는 것(사람·반려동물·음식·손에 든 것까지) 통째로 찾기. 기기 안에서만 (ADR 0055).
+ * iOS = Vision 전경 따기, Android = ML Kit subject segmentation(시험판, 모델은 Play 서비스가 받는다).
+ * 없거나 아직 못 하면 null — 부르는 쪽이 사람 지도로 대신한다.
+ *
+ * Generated interface from Pigeon that represents a handler of messages from Flutter.
+ */
+interface SubjectHostApi {
+  suspend fun find(path: String): SubjectMaskMsg?
+
+  companion object {
+    /** The codec used by SubjectHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      EngineApiPigeonCodec()
+    }
+    /** Sets up an instance of `SubjectHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: SubjectHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.SubjectHostApi.find$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val pathArg = args[0] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.find(pathArg))
               } catch (exception: Throwable) {
                 EngineApiPigeonUtils.wrapError(exception)
               }

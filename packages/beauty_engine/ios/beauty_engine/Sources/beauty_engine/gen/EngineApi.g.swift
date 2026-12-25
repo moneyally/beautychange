@@ -1270,6 +1270,53 @@ struct PhotoAssetMsg: Hashable, CustomStringConvertible {
   }
 }
 
+/// 고른 것일 가능성 지도 (0~255, 위에서 아래로 한 줄씩).
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct SubjectMaskMsg: Hashable, CustomStringConvertible {
+  var width: Int64
+  var height: Int64
+  var values: FlutterStandardTypedData
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> SubjectMaskMsg? {
+    let width = pigeonVar_list[0] as! Int64
+    let height = pigeonVar_list[1] as! Int64
+    let values = pigeonVar_list[2] as! FlutterStandardTypedData
+
+    return SubjectMaskMsg(
+      width: width,
+      height: height,
+      values: values
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      width,
+      height,
+      values,
+    ]
+  }
+  static func == (lhs: SubjectMaskMsg, rhs: SubjectMaskMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height) && EngineApiPigeonInternal.deepEquals(lhs.values, rhs.values)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("SubjectMaskMsg")
+    EngineApiPigeonInternal.deepHash(value: width, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: height, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: values, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "SubjectMaskMsg(width: \(String(describing: width)), height: \(String(describing: height)), values: \(String(describing: values)))"
+  }
+}
+
 /// RGBA 8888 그림 한 장 (위에서 아래로, 줄 사이 빈칸 없음).
 ///
 /// Generated class from Pigeon that represents data sent in messages.
@@ -1555,10 +1602,12 @@ private class EngineApiPigeonCodecReader: FlutterStandardReader {
     case 147:
       return PhotoAssetMsg.fromList(self.readValue() as! [Any?])
     case 148:
-      return PixelsMsg.fromList(self.readValue() as! [Any?])
+      return SubjectMaskMsg.fromList(self.readValue() as! [Any?])
     case 149:
-      return VideoRenderMsg.fromList(self.readValue() as! [Any?])
+      return PixelsMsg.fromList(self.readValue() as! [Any?])
     case 150:
+      return VideoRenderMsg.fromList(self.readValue() as! [Any?])
+    case 151:
       return VideoResultMsg.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1625,14 +1674,17 @@ private class EngineApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PhotoAssetMsg {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PixelsMsg {
+    } else if let value = value as? SubjectMaskMsg {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? VideoRenderMsg {
+    } else if let value = value as? PixelsMsg {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? VideoResultMsg {
+    } else if let value = value as? VideoRenderMsg {
       super.writeByte(150)
+      super.writeValue(value.toList())
+    } else if let value = value as? VideoResultMsg {
+      super.writeByte(151)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2190,6 +2242,40 @@ class ShareHostApiSetup {
       }
     } else {
       shareChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// 사진에서 눈에 띄는 것(사람·반려동물·음식·손에 든 것까지) 통째로 찾기. 기기 안에서만 (ADR 0055).
+/// iOS = Vision 전경 따기, Android = ML Kit subject segmentation(시험판, 모델은 Play 서비스가 받는다).
+/// 없거나 아직 못 하면 null — 부르는 쪽이 사람 지도로 대신한다.
+///
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol SubjectHostApi {
+  func find(path: String) async throws -> SubjectMaskMsg?
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class SubjectHostApiSetup {
+  static var codec: FlutterStandardMessageCodec { EngineApiPigeonCodec.shared }
+  /// Sets up an instance of `SubjectHostApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: SubjectHostApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let findChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.SubjectHostApi.find\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      findChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let pathArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.find(path: pathArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      findChannel.setMessageHandler(nil)
     }
   }
 }

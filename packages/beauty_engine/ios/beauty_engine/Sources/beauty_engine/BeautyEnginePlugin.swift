@@ -12,6 +12,7 @@ public final class BeautyEnginePlugin: NSObject, FlutterPlugin {
   private let gallery = GalleryHost()
   private let share = ShareHost()
   private let device = DeviceHost()
+  private let subject = SubjectHost()
   private var video: VideoHost?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
@@ -24,6 +25,7 @@ public final class BeautyEnginePlugin: NSObject, FlutterPlugin {
     GalleryHostApiSetup.setUp(binaryMessenger: messenger, api: plugin.gallery)
     ShareHostApiSetup.setUp(binaryMessenger: messenger, api: plugin.share)
     DeviceHostApiSetup.setUp(binaryMessenger: messenger, api: plugin.device)
+    SubjectHostApiSetup.setUp(binaryMessenger: messenger, api: plugin.subject)
     let video = VideoHost(flutter: VideoFlutterApi(binaryMessenger: messenger))
     plugin.video = video
     VideoHostApiSetup.setUp(binaryMessenger: messenger, api: video)

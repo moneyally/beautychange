@@ -11,5 +11,9 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/bc_share_paths" />
         </provider>
+        <!-- 피사체 찾기 모델을 앱을 깔 때 미리 받아 둔다 (SubjectHost, ADR 0055). -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="subject_segment" />
     </application>
 </manifest>

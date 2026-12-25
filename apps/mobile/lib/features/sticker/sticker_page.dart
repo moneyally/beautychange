@@ -16,6 +16,7 @@ import 'package:beautychange/features/editor/zoom_stage.dart';
 import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:beautychange/features/sticker/cutout.dart';
 import 'package:beautychange/features/sticker/my_stickers.dart';
+import 'package:beautychange/features/sticker/subject_segmenter.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -44,7 +45,7 @@ class _StickerPageState extends ConsumerState<StickerPage> {
   Uint8List? _rgba;
   (int, int) _size = (0, 0);
 
-  /// 기기가 찾은 사람 (못 찾으면 null — 칠해서 고른다).
+  /// 기기가 찾은 것 (못 찾으면 null — 칠해서 고른다).
   PersonMask? _mask;
 
   /// 고르지 않은 곳을 어둡게 덮는 그림 (붓 화면).
@@ -78,7 +79,7 @@ class _StickerPageState extends ConsumerState<StickerPage> {
         _size = (photo.width, photo.height);
         _rgba = (await photo.toByteData())!.buffer.asUint8List();
         _photo = (await photo.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
-        _mask = await ref.read(personSegmenterProvider).segment(photo);
+        _mask = await ref.read(stickerSegmenterProvider).segment(photo);
       } finally {
         photo.dispose();
       }

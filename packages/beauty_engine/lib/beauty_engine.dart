@@ -11,4 +11,5 @@ export 'src/media.dart';
 export 'src/permissions.dart';
 export 'src/render.dart';
 export 'src/share.dart';
+export 'src/subject.dart';
 export 'src/video.dart';

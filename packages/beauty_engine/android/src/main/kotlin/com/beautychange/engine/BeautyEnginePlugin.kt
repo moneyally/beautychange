@@ -7,6 +7,7 @@ import com.beautychange.engine.gen.MediaHostApi
 import com.beautychange.engine.gen.PermissionHostApi
 import com.beautychange.engine.gen.RenderHostApi
 import com.beautychange.engine.gen.ShareHostApi
+import com.beautychange.engine.gen.SubjectHostApi
 import com.beautychange.engine.gen.VideoFlutterApi
 import com.beautychange.engine.gen.VideoHostApi
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -33,6 +34,7 @@ class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
         GalleryHostApi.setUp(binding.binaryMessenger, GalleryHost(binding.applicationContext))
         ShareHostApi.setUp(binding.binaryMessenger, ShareHost(binding.applicationContext))
         DeviceHostApi.setUp(binding.binaryMessenger, DeviceHost(binding.applicationContext))
+        SubjectHostApi.setUp(binding.binaryMessenger, SubjectHost())
         val videoHost = VideoHost(binding.applicationContext, VideoFlutterApi(binding.binaryMessenger))
         video = videoHost
         VideoHostApi.setUp(binding.binaryMessenger, videoHost)
@@ -46,6 +48,7 @@ class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
         GalleryHostApi.setUp(binding.binaryMessenger, null)
         ShareHostApi.setUp(binding.binaryMessenger, null)
         DeviceHostApi.setUp(binding.binaryMessenger, null)
+        SubjectHostApi.setUp(binding.binaryMessenger, null)
         VideoHostApi.setUp(binding.binaryMessenger, null)
         video?.cancel()
         video = null

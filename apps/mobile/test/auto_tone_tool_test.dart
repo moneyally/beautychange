@@ -39,7 +39,7 @@ void main() {
       tester,
       location: Routes.editorWith(project: 'p1', category: ToolCategory.adjust),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
     return app;
   }
 
@@ -79,14 +79,14 @@ void main() {
     final c = app.container.read(editorControllerProvider(args).notifier)
       ..openTool(ToolRegistry.builtIn['adjust.auto']!)
       ..setParam('amount', 50);
-    await tester.pumpAndSettle();
+    await _settle(tester);
     // 고치는 동안 미리보기도 기본 조정 한 줄만 (앞 줄과 겹쳐 두 번 그리지 않는다).
     final steps = c.previewPlan.steps.where((s) => s.tool.id == 'adjust.basic').toList();
     expect(steps, hasLength(1));
     expect(steps.single.params['exposure'], 10);
 
     await c.applyTool();
-    await tester.pumpAndSettle();
+    await _settle(tester);
     final ops = app.container.read(editorControllerProvider(args)).stack.active;
     expect(ops.where((o) => o.type == 'adjust.auto'), isEmpty, reason: '자동 보정 자체는 기록에 안 남는다');
     final last = ops.last;
@@ -118,6 +118,13 @@ void main() {
     expect(result!['exposure'], greaterThan(10));
     expect(await tester.runAsync(() => sampler.analyze('${dir.path}/none.jpg')), isNull);
   });
+}
+
+/// 여기 사진은 없는 파일이라 끝까지 안 열려 도는 표시가 계속 돈다 → 멈추길 기다리지 않고 움직임이 끝날 만큼만 넘긴다.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
 }
 
 class _FixedSampler extends AutoToneSampler {

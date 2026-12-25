@@ -401,8 +401,8 @@ void paintMakeup(
       _shadow(canvas, g, p, re, rc, s.all(face.rightBrowBottom), s.all(face.rightBrow), 1);
     }
     if (m.brow case final p?) {
-      _brow(canvas, g, p, s.all(face.leftBrow), s.all(face.leftBrowBottom), le);
-      _brow(canvas, g, p, s.all(face.rightBrow), s.all(face.rightBrowBottom), re);
+      _brow(canvas, g, p, s.all(face.leftBrow), s.all(face.leftBrowBottom), -1);
+      _brow(canvas, g, p, s.all(face.rightBrow), s.all(face.rightBrowBottom), 1);
     }
     if (m.eyeliner case final p?) {
       _liner(canvas, g, p, le, lc, -1);
@@ -514,9 +514,9 @@ void _lip(Canvas canvas, _Space s, _Geo g, MakeupPart p, LipFinish finish) {
   final a = p.amount;
   switch (finish) {
     case LipFinish.matte:
-      _colorize(canvas, shape, g, 0.012, p.color, a * 0.9, depth: 0.45);
+      _stain(canvas, g, shape, top, bottom, p.color, a);
     case LipFinish.glossy:
-      _colorize(canvas, shape, g, 0.012, p.color, a * 0.8, depth: 0.3);
+      _stain(canvas, g, shape, top, bottom, p.color, a * 0.85);
       // 아랫입술 가운데 위쪽에 광택 한 덩어리 (원래 빛을 키운다 — 더하기).
       final bc = FaceGeometry.meanOf(bottom);
       final mid = inner == null
@@ -549,6 +549,40 @@ void _lip(Canvas canvas, _Space s, _Geo g, MakeupPart p, LipFinish finish) {
       _colorize(canvas, core, g, 0.06, p.color, a, depth: 0.45);
       canvas.restore();
   }
+}
+
+/// 입술 물들이기: 전체는 옅게, 두 입술이 맞닿는 안쪽으로 갈수록 진하게. 한 색으로 꽉 채우면 원래 있던 명암·혈색이
+/// 사라져 스티커처럼 뜬다 (오너 2026-12-25). 가장자리는 넉넉히 흐려 입술선 밖으로 띠가 생기지 않게.
+void _stain(
+  Canvas canvas,
+  _Geo g,
+  Path shape,
+  List<Offset> top,
+  List<Offset> bottom,
+  Color color,
+  double a,
+) {
+  _colorize(canvas, shape, g, 0.02, color, a * 0.6, depth: 0.3);
+  final c = FaceGeometry.meanOf([...top, ...bottom]);
+  // 입술 모양 그대로 세로로만 줄인 안쪽 칸 (입꼬리까지 따라간다).
+  Offset inward(Offset p) {
+    final d = p - c;
+    return c + g.u * (_dot(d, g.u) * 0.86) + g.v * (_dot(d, g.v) * 0.42);
+  }
+
+  canvas
+    ..save()
+    ..clipPath(shape);
+  _colorize(
+    canvas,
+    _band(g, [for (final p in top) inward(p)], [for (final p in bottom) inward(p)]),
+    g,
+    0.04,
+    color,
+    a * 0.55,
+    depth: 0.6,
+  );
+  canvas.restore();
 }
 
 void _blush(Canvas canvas, _Space s, _Geo g, MakeupPart p, Offset lc, Offset rc) {
@@ -616,13 +650,16 @@ void _shadow(
   _colorize(canvas, shape, g, 0.06, p.color, p.amount * 0.6, depth: 0.5);
 }
 
+/// 눈썹: 있는 털을 살려 진하게 한다. 앞머리는 옅고 산·꼬리로 갈수록 진하게, 그 위에 가는 털을 결대로 얹는다.
+/// 예전엔 칸 전체를 곱하기로 칠해 털 사이 살까지 똑같이 어두워져 회색 띠가 됐다 (오너 2026-12-25).
+/// 오버레이는 어두운 털은 크게, 밝은 살은 조금만 어둡게 해서 결이 또렷해진다.
 void _brow(
   Canvas canvas,
   _Geo g,
   MakeupPart p,
   List<Offset> top,
   List<Offset> bottom,
-  List<Offset> eye,
+  double side,
 ) {
   if (top.length < 2) return;
   var low = bottom;
@@ -630,10 +667,91 @@ void _brow(
     // 아랫선이 없으면 윗선을 눈썹 두께(눈 사이 거리의 6%)만큼 아래로.
     low = [for (final q in top) q + g.v * (g.unit * 0.06)];
   }
-  final shape = _band(g, top, low);
-  // 눈썹은 대개 피부보다 조금 어두운 정도라 '색만 바꾸기'를 세게 쓰면 밝기는 그대로라 탁한 회색이 된다
-  // (가상 얼굴 눈 확인 2026-12-24). 곱하기로 어둡게 물들이는 게 주, 색 바꾸기는 살짝.
-  _colorize(canvas, shape, g, 0.02, p.color, p.amount * 0.7, depth: 0.9, hue: 0.2);
+  // 안쪽(코 쪽) → 바깥쪽.
+  List<Offset> outward(List<Offset> ps) =>
+      [...ps]..sort((a, b) => (side * g.along(a)).compareTo(side * g.along(b)));
+  final up = outward(top);
+  final down = outward(low);
+  final shape = _band(g, up, down);
+  final front = (up.first + down.first) / 2;
+  final tail = (up.last + down.last) / 2;
+  final bounds = shape.getBounds().inflate(g.unit * 0.12);
+  // 오버레이는 살의 붉은 기까지 키워 주황 눈썹이 된다 → 진하기는 무채색으로 올리고, 고른 색은 따로 옅게 입힌다.
+  final l = p.color.computeLuminance();
+  final gray = (255 * math.pow(l, 1 / 2.2)).round().clamp(0, 255);
+  final dark = Color.lerp(p.color, Color.fromARGB(255, gray, gray, gray), 0.6)!;
+  for (final (mode, color, k) in [
+    (BlendMode.overlay, dark, 0.8),
+    (BlendMode.softLight, dark, 0.5),
+    (BlendMode.color, p.color, 0.35),
+  ]) {
+    final alpha = p.amount * k;
+    canvas
+      ..saveLayer(bounds, Paint()..blendMode = mode)
+      ..drawPath(
+        shape,
+        g.blur(0.022)
+          ..shader = Gradient.linear(
+            front,
+            tail,
+            [
+              for (final f in [0.15, 0.8, 1.0]) color.withValues(alpha: alpha * f),
+            ],
+            [0, 0.4, 1],
+          ),
+      )
+      ..restore();
+  }
+  // 털: 앞은 위로 서고 꼬리로 갈수록 눕는다. 자리·길이·각도는 고정 난수 (미리보기와 저장이 같게).
+  final upLine = (Path()..addPolygon(up, false)).computeMetrics().firstOrNull;
+  final downLine = (Path()..addPolygon(down, false)).computeMetrics().firstOrNull;
+  if (upLine == null || downLine == null) return;
+  final rnd = math.Random(side < 0 ? 5 : 9);
+  final hairs = Path();
+  const count = 42;
+  for (var i = 0; i < count; i++) {
+    final t = 0.06 + 0.9 * (i + rnd.nextDouble()) / count;
+    final a = upLine.getTangentForOffset(upLine.length * t)?.position;
+    final b = downLine.getTangentForOffset(downLine.length * t)?.position;
+    if (a == null || b == null) continue;
+    final along = (tail - front) / math.max(1, (tail - front).distance);
+    final thick = (a - b).distance;
+    // 아랫선 쪽에서 돋아 위·바깥으로. 뒤쪽 절반은 윗선에서 아래로 내려오는 털도 섞는다.
+    final fall = t > 0.45 && rnd.nextBool();
+    final root = Offset.lerp(b, a, fall ? 0.75 : 0.1 + 0.4 * rnd.nextDouble())!;
+    final lean = 0.5 + 0.9 * t + 0.25 * (rnd.nextDouble() - 0.5);
+    final dir = along * math.sin(lean) - g.v * ((fall ? -0.5 : 1) * math.cos(lean));
+    final l = math.max(thick, g.unit * 0.04) * (0.55 + 0.35 * rnd.nextDouble());
+    _hair(
+      hairs,
+      root,
+      root + dir * (l * 0.55) + along * (l * 0.04),
+      root + dir * l,
+      g.unit * 0.0055,
+    );
+  }
+  canvas
+    ..saveLayer(bounds, Paint()..blendMode = BlendMode.multiply)
+    ..drawPath(hairs, g.blur(0.0016)..color = p.color.withValues(alpha: 0.42 * p.amount))
+    ..restore();
+}
+
+/// 털 한 올: 뿌리는 [width], 끝은 뾰족한 곡선 모양을 [out] 에 더한다.
+void _hair(Path out, Offset root, Offset ctrl, Offset tip, double width) {
+  const steps = 6;
+  final left = <Offset>[];
+  final right = <Offset>[];
+  for (var i = 0; i <= steps; i++) {
+    final t = i / steps;
+    final m = 1 - t;
+    final at = root * (m * m) + ctrl * (2 * m * t) + tip * (t * t);
+    final d = (ctrl - root) * m + (tip - ctrl) * t;
+    final n = Offset(-d.dy, d.dx) / math.max(1e-6, d.distance);
+    final w = width / 2 * math.pow(m, 0.8);
+    left.add(at + n * w);
+    right.add(at - n * w);
+  }
+  out.addPolygon([...left, ...right.reversed], true);
 }
 
 void _lens(Canvas canvas, _Geo g, MakeupPart p, List<Offset> eye, Offset ec) {
@@ -764,17 +882,17 @@ void _aegyo(Canvas canvas, _Geo g, List<Offset> eye, Offset ec, double side, dou
       p + g.v * (eyeW * k * (0.35 + 0.65 * math.sin(math.pi * (i + 0.5) / lid.length))),
   ];
   final pad = _band(g, under(0.05), under(0.2));
-  final crease = Path()..addPolygon(under(0.24), false);
+  final crease = Path()..addPolygon(under(0.22), false);
   final bounds = pad.getBounds().inflate(g.unit * 0.12);
   canvas
     ..saveLayer(bounds, Paint()..blendMode = BlendMode.multiply)
     ..drawPath(
       crease,
-      g.blur(0.012)
+      g.blur(0.022)
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = eyeW * 0.045
-        ..color = Color.fromRGBO(150, 96, 84, 0.42 * a),
+        ..strokeWidth = eyeW * 0.05
+        ..color = Color.fromRGBO(196, 140, 124, 0.38 * a),
     )
     ..restore()
     ..saveLayer(bounds, Paint()..blendMode = BlendMode.softLight)
@@ -1035,8 +1153,9 @@ void _liner(Canvas canvas, _Geo g, MakeupStyle p, List<Offset> eye, Offset ec, d
     ..restore();
 }
 
-/// 속눈썹: 위 눈꺼풀을 따라 눈 바깥 방향으로 뻗다가 위로 말려 올라간 털. 안쪽은 짧고 바깥으로 갈수록 길고 바깥으로 눕는다.
-/// 풍성하게 = 길고 촘촘하고 굵게, 아래까지 = 아래 눈꺼풀에도 짧게. 털마다 길이·각도를 고정 난수로 조금씩 달리해 빗살처럼 안 보이게.
+/// 속눈썹: 뿌리는 굵고 끝은 뾰족한 털을 몇 올씩 뭉쳐 심는다. 눈머리는 거의 서 있고 눈꼬리로 갈수록 길고 바깥으로 눕는다.
+/// 예전엔 같은 굵기 선을 고르게 세워 빗살처럼 보였다 (오너 2026-12-25).
+/// 풍성하게 = 길고 촘촘하게, 아래까지 = 아래 눈꺼풀에도 짧고 성기게.
 void _lashes(Canvas canvas, _Geo g, MakeupStyle p, List<Offset> eye, Offset ec, double side) {
   final lid = _upperLid(g, eye, ec, side);
   // 위 눈꺼풀 점이 너무 적으면(윤곽이 덜 잡힌 눈) 선이 엉뚱한 데로 간다 — 그리지 않는다. ML Kit 은 눈 하나에 16점.
@@ -1044,50 +1163,54 @@ void _lashes(Canvas canvas, _Geo g, MakeupStyle p, List<Offset> eye, Offset ec, 
   final eyeW = (g.along(lid.last) - g.along(lid.first)).abs().clamp(g.unit * 0.2, g.unit);
   final volume = p.style == 'volume';
   final rnd = math.Random(side < 0 ? 11 : 13);
-  final width = math.max(0.6, eyeW * (volume ? 0.011 : 0.008));
+  final out = g.u * side;
   final path = Path();
-  void strands(List<Offset> line, int count, double length, double dir) {
+  void clumps(List<Offset> line, int count, double length, double width, {bool lower = false}) {
     final metric = (Path()..addPolygon(line, false)).computeMetrics().firstOrNull;
     if (metric == null) return;
+    final up = lower ? g.v : -g.v;
     for (var i = 0; i < count; i++) {
-      final t = (i + 0.3 + 0.4 * rnd.nextDouble()) / count;
-      final at = metric.getTangentForOffset(metric.length * t);
+      final t = (0.1 + 0.88 * (i + 0.2 + 0.6 * rnd.nextDouble()) / count).clamp(0.0, 1.0);
+      final at = metric.getTangentForOffset(metric.length * t)?.position;
       if (at == null) continue;
-      final base = at.position;
-      // 눈 가운데에서 바깥으로 뻗는 방향 + 위로 (아래 속눈썹은 아래로).
-      var radial = base - ec;
-      radial = radial / math.max(1e-6, radial.distance);
-      final up = -g.v * dir;
-      final lean = g.u * side * (0.1 + 0.7 * t * t);
-      var d = radial * 0.45 + up * 0.75 + lean;
-      d = d / math.max(1e-6, d.distance);
-      final l =
-          length *
-          (0.45 + 0.55 * math.sin(math.pi * (0.15 + 0.75 * t))) *
-          (0.85 + 0.3 * rnd.nextDouble());
-      // 위로 말림: 끝을 바깥쪽으로 조금 더 눕힌다.
-      final curl = g.u * side * (l * 0.18) + up * (l * 0.1);
-      final tip = base + d * l + curl;
-      final ctrl = base + d * (l * 0.55);
-      path
-        ..moveTo(base.dx, base.dy)
-        ..quadraticBezierTo(ctrl.dx, ctrl.dy, tip.dx, tip.dy);
+      // 눈머리 −15° → 눈꼬리 +58°.
+      final turn = -0.26 + 1.28 * math.pow(t, 1.25) + 0.14 * (rnd.nextDouble() - 0.5);
+      final dir = up * math.cos(turn) + out * math.sin(turn);
+      final l = length * (0.42 + 0.58 * math.pow(t, 0.8)) * (0.78 + 0.4 * rnd.nextDouble());
+      final tip = at + dir * l;
+      final hairs = 1 + rnd.nextInt(lower ? 2 : 3);
+      for (var k = 0; k < hairs; k++) {
+        // 뿌리는 벌어지고 끝은 모인다.
+        final spread = (k - (hairs - 1) / 2) * eyeW * 0.022;
+        final root = at + out * spread;
+        final end = tip + out * (spread * 0.3) - dir * (l * 0.22 * k * rnd.nextDouble());
+        // 처음엔 바깥으로 눕다가 위로 말려 올라간다.
+        final ctrl = root + dir * (l * 0.5) + out * (l * 0.13) - up * (l * 0.06);
+        _hair(path, root, ctrl, end, width * (0.8 + 0.4 * rnd.nextDouble()));
+      }
     }
   }
 
-  strands(lid, volume ? 26 : 16, eyeW * (volume ? 0.18 : 0.14), 1);
-  if (p.style == 'lower') strands(_lowerLid(g, eye, ec, side), 10, eyeW * 0.07, -1);
+  clumps(lid, volume ? 17 : 12, eyeW * (volume ? 0.17 : 0.12), eyeW * (volume ? 0.013 : 0.01));
+  if (p.style == 'lower') {
+    clumps(_lowerLid(g, eye, ec, side), 9, eyeW * 0.06, eyeW * 0.007, lower: true);
+  }
   final bounds = path.getBounds().inflate(g.unit * 0.05);
+  const ink = Color(0xFF2A1D19);
   canvas
     ..saveLayer(bounds, Paint()..blendMode = BlendMode.multiply)
+    // 뿌리 쪽 옅은 그늘 — 털이 눈꺼풀에서 떠 보이지 않게.
     ..drawPath(
-      path,
-      Paint()
+      Path()..addPolygon([
+        for (final (i, q) in lid.indexed)
+          if (i > 0) q,
+      ], false),
+      g.blur(0.006)
         ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = width
-        ..color = Color.fromRGBO(28, 20, 18, 0.9 * p.amount),
+        ..strokeWidth = eyeW * 0.02
+        ..color = ink.withValues(alpha: 0.35 * p.amount),
     )
+    ..drawPath(path, g.blur(0.0012)..color = ink.withValues(alpha: 0.85 * p.amount))
     ..restore();
 }
 

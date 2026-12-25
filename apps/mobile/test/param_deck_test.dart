@@ -53,7 +53,7 @@ void main() {
       location: Routes.editorWith(project: 'p1', category: category),
     );
     await tester.tap(find.byKey(ValueKey('editor.tool.$tool')));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     return (app, EditorArgs(projectId: 'p1', category: category));
   }
 
@@ -73,11 +73,7 @@ void main() {
       expect(find.byKey(ValueKey('deck.item.$n')), findsOneWidget, reason: n);
     }
     expect(find.byType(Slider), findsOneWidget);
-    expect(
-      sliderName(tester),
-      paramLabel(en, names.first),
-      reason: '처음엔 첫 값',
-    );
+    expect(sliderName(tester), paramLabel(en, names.first), reason: '처음엔 첫 값');
   });
 
   testWidgets('아이콘을 누르면 그 값만 막대로 바뀌고, 손댄 값엔 점이 찍힌다', (tester) async {
@@ -88,16 +84,13 @@ void main() {
       tool: 'adjust.basic',
     );
     await tester.tap(find.byKey(const ValueKey('deck.item.contrast')));
-    await tester.pumpAndSettle();
-    expect(
-      sliderName(tester),
-      paramLabel(en, 'contrast'),
-    );
+    await _settle(tester);
+    expect(sliderName(tester), paramLabel(en, 'contrast'));
     expect(find.byKey(const ValueKey('deck.item.contrast.changed')), findsNothing);
 
     // 막대를 오른쪽으로 끌면 값이 올라간다.
     await tester.drag(find.byKey(const ValueKey('deck.slider')), const Offset(80, 0));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     final d = app.container.read(editorControllerProvider(args)).draft!;
     expect(d.params['contrast'], isA<int>());
     expect(d.params['contrast']! as int, greaterThan(0));
@@ -119,14 +112,14 @@ void main() {
     final c = app.container.read(editorControllerProvider(args).notifier)
       ..setParam('brightness', 20)
       ..setParam('contrast', 30);
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('deck.item.contrast')));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     final slider = find.byKey(const ValueKey('deck.slider'));
     await tester.tap(slider);
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(slider);
-    await tester.pumpAndSettle();
+    await _settle(tester);
     final d = app.container.read(editorControllerProvider(args)).draft!;
     expect(d.params['contrast'], 0);
     expect(d.params['brightness'], 20);
@@ -150,7 +143,17 @@ void main() {
         home: Scaffold(
           body: StatefulBuilder(
             builder: (context, set) => SliderDeck(
-              items: [DeckItem(id: 'a', label: 'A', icon: Icons.tune, min: 0, max: 100, defaultValue: 0, value: v)],
+              items: [
+                DeckItem(
+                  id: 'a',
+                  label: 'A',
+                  icon: Icons.tune,
+                  min: 0,
+                  max: 100,
+                  defaultValue: 0,
+                  value: v,
+                ),
+              ],
               onChanged: (_, x) => set(() => v = x),
             ),
           ),
@@ -177,7 +180,17 @@ void main() {
         home: Scaffold(
           body: StatefulBuilder(
             builder: (context, set) => SliderDeck(
-              items: [DeckItem(id: 'a', label: 'A', icon: Icons.tune, min: 0, max: 100, defaultValue: 0, value: v)],
+              items: [
+                DeckItem(
+                  id: 'a',
+                  label: 'A',
+                  icon: Icons.tune,
+                  min: 0,
+                  max: 100,
+                  defaultValue: 0,
+                  value: v,
+                ),
+              ],
               onChanged: (_, x) => set(() => v = x),
             ),
           ),
@@ -191,7 +204,7 @@ void main() {
     expect((slider().min, slider().max), (40.0, 60.0));
     expect(slider().divisions, 20, reason: '1 단위로 멈춘다');
     await tester.drag(find.byKey(const ValueKey('deck.slider')), const Offset(2000, 0));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(v, 60);
   });
 
@@ -219,25 +232,26 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await _settle(tester);
       final slider = find.byKey(const ValueKey('deck.slider'));
       final accent = SliderTheme.of(tester.element(slider)).activeTrackColor!;
       final rects = <Rect>[];
       final box = tester.renderObject(
         find.descendant(
           of: slider,
-          matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_SliderRenderObjectWidget'),
+          matching: find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_SliderRenderObjectWidget',
+          ),
         ),
       );
       expect(
         box,
-        paints
-          ..everything((method, args) {
-            if (method == #drawRRect && (args[1] as Paint).color.toARGB32() == accent.toARGB32()) {
-              rects.add((args[0] as RRect).outerRect);
-            }
-            return true;
-          }),
+        paints..everything((method, args) {
+          if (method == #drawRRect && (args[1] as Paint).color.toARGB32() == accent.toARGB32()) {
+            rects.add((args[0] as RRect).outerRect);
+          }
+          return true;
+        }),
       );
       final all = (box as RenderBox).size.width;
       final r = rects.single;
@@ -262,4 +276,11 @@ void main() {
     expect(find.text(paramValueLabel(en, 'heart')), findsOneWidget);
     expect(find.byType(SwitchListTile), findsOneWidget);
   });
+}
+
+/// 여기 사진은 없는 파일이라 끝까지 안 열려 도는 표시가 계속 돈다 → 멈추길 기다리지 않고 움직임이 끝날 만큼만 넘긴다.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
 }

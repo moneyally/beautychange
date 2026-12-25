@@ -178,7 +178,10 @@ void main() {
       }
       await wait(tester, 1500);
     });
-    await shot(tester, '11_beauty_auto_100');
+    // 화면 사진은 사람이 쓰는 세기로 남긴다 — 끝까지 올린 사진으로는 자연스러운지 볼 수 없다 (오너 2026-12-25).
+    c.setParam('amount', 60);
+    await wait(tester);
+    await shot(tester, '11_beauty_auto');
     await c.applyTool();
     await wait(tester);
 
@@ -203,11 +206,11 @@ void main() {
 
     // 얼굴형·화장까지 겹쳐 본다.
     for (final (tool, params) in [
-      ('face.shape.slim', {'amount': 60}),
-      ('face.eyes.size', {'amount': 40}),
-      ('face.midface.length', {'amount': -60}),
-      ('face.eyes.aegyo', {'amount': 60}),
-      ('makeup.look', {'look': 'glam', 'amount': 80}),
+      ('face.shape.slim', {'amount': 30}),
+      ('face.eyes.size', {'amount': 25}),
+      ('face.midface.length', {'amount': -30}),
+      ('face.eyes.aegyo', {'amount': 40}),
+      ('makeup.look', {'look': 'glam', 'amount': 60}),
     ]) {
       c.openTool(ToolRegistry.builtIn[tool]!);
       params.forEach(c.setParam);
@@ -338,7 +341,7 @@ void main() {
     await wait(tester, 300);
     pc
       ..setParam('look', 'glam')
-      ..setParam('amount', 100);
+      ..setParam('amount', 60);
     await wait(tester, 1500);
     // 다른 사람을 고르면 테두리가 잠깐 뜬다. 그동안 사진(피부·화장)을 다시 그리지 않아야 한다 —
     // 여기서 그래픽 시간 초과로 앱이 꺼진 적이 있다. 이 사람에겐 아무것도 안 건다.

@@ -342,6 +342,9 @@ class _Failed extends StatelessWidget {
   }
 }
 
+Widget _photoFailed(BuildContext context, VoidCallback retry) =>
+    _Failed(error: EngineErrorCode.decode, onRetry: retry);
+
 class _PreviewArea extends StatelessWidget {
   const new({required this.state, required this.controller});
 
@@ -366,6 +369,7 @@ class _PreviewArea extends StatelessWidget {
             luts: controller.luts,
             faces: state.faces ?? const [],
             applyCrop: false,
+            failed: _photoFailed,
             overlay: (_) => CropFrame(
               rect: draft.params['rect'],
               aspect: aspect is String ? aspect : null,
@@ -401,6 +405,7 @@ class _PreviewArea extends StatelessWidget {
               : controller.canPickFace && !state.comparing
               ? controller.pickFaceAt
               : null,
+          failed: _photoFailed,
           ring: controller.canPickFace && !state.comparing ? state.pickedFace : null,
           brush: push
               ? PushBrush(

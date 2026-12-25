@@ -315,9 +315,10 @@ List<SparklePoint> _interleave(List<SparklePoint> a, List<SparklePoint> b) {
 
 /// 사진을 [sparkleSearchLongEdge] 로 풀어 RGBA 로 (미리보기·저장 공통 입력).
 Future<(Uint8List, int, int)?> sparkleSearchPixels(ui.Image small) async {
+  // 기다리는 사이에 사진이 바뀌어 그림이 놓일 수 있다 → 크기를 먼저 읽는다.
+  final (w, h) = (small.width, small.height);
   final data = await small.toByteData();
-  if (data == null) return null;
-  return (data.buffer.asUint8List(), small.width, small.height);
+  return data == null ? null : (data.buffer.asUint8List(), w, h);
 }
 
 /// 그레인 무늬 (256×256 회색 잡음, 늘 같은 무늬). 한 번만 만든다.

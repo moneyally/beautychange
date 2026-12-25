@@ -316,6 +316,16 @@ void main() {
       '${people.map((p) => '${p.oval.length}점 (${p.center.dx.toStringAsFixed(2)}, ${p.center.dy.toStringAsFixed(2)}) 입 가림 ${p.lipsCovered}').join(' / ')}',
     );
     expect(people, hasLength(2), reason: '두 사람 다 윤곽까지');
+    // 빈 화면을 놓고 '빠르다·안 꺼진다'고 읽지 않게, 사진이 정말 보인 다음에만 잰다 (2026-12-25 아이폰에서 실제로 비어 있었다).
+    await until(
+      tester,
+      '두 명 사진이 그려짐',
+      () =>
+          find.byKey(const ValueKey('editor.live')).evaluate().isNotEmpty ||
+          find.byKey(const ValueKey('live.failed')).evaluate().isNotEmpty,
+    );
+    _say('MEASURE: 두 명 사진이 보이기까지 ${pairWatch.elapsedMilliseconds}ms');
+    expect(find.byKey(const ValueKey('live.failed')), findsNothing, reason: '사진을 풀지 못함');
     final pc = container.read(editorControllerProvider(pairArgs).notifier)
       ..openTool(ToolRegistry.builtIn['makeup.look']!);
     await until(

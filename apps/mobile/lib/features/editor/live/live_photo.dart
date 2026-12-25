@@ -12,6 +12,7 @@ import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
+import 'package:beautychange/features/editor/live/open_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/push_layer.dart';
@@ -75,15 +76,22 @@ Future<ui.Image> decodePhoto(String path, {required int maxLongEdge}) async {
   final desc = await ui.ImageDescriptor.encoded(buffer);
   final long = math.max(desc.width, desc.height);
   final scale = maxLongEdge > 0 && long > maxLongEdge ? maxLongEdge / long : 1.0;
-  final codec = await desc.instantiateCodec(
-    targetWidth: (desc.width * scale).round(),
-    targetHeight: (desc.height * scale).round(),
-  );
-  final frame = await codec.getNextFrame();
-  codec.dispose();
-  desc.dispose();
-  buffer.dispose();
-  return frame.image;
+  try {
+    return await withRetries(() async {
+      final codec = await desc.instantiateCodec(
+        targetWidth: (desc.width * scale).round(),
+        targetHeight: (desc.height * scale).round(),
+      );
+      try {
+        return (await codec.getNextFrame()).image;
+      } finally {
+        codec.dispose();
+      }
+    });
+  } finally {
+    desc.dispose();
+    buffer.dispose();
+  }
 }
 
 /// 사진의 바로 세운 크기 (풀지 않고 머리만 읽는다 — [decodePhoto] 와 같은 기준). 못 읽으면 null.
@@ -102,6 +110,7 @@ Future<Size?> photoSize(String path) async {
 
 /// ui.Image 에 LUT 를 끝까지(강도 1) 씌운 새 그림. 무거운 일은 Isolate 에서.
 Future<ui.Image> bakeLut(ui.Image source, LutTable lut, {double amount = 1}) async {
+  final (width, height) = (source.width, source.height);
   final data = await source.toByteData();
   if (data == null) throw StateError('픽셀을 읽지 못했어요');
   final rgba = data.buffer.asUint8List();
@@ -110,8 +119,8 @@ Future<ui.Image> bakeLut(ui.Image source, LutTable lut, {double amount = 1}) asy
   final buffer = await ui.ImmutableBuffer.fromUint8List(out);
   final desc = ui.ImageDescriptor.raw(
     buffer,
-    width: source.width,
-    height: source.height,
+    width: width,
+    height: height,
     pixelFormat: ui.PixelFormat.rgba8888,
   );
   final codec = await desc.instantiateCodec();
@@ -484,6 +493,7 @@ class LivePhoto extends StatefulWidget {
     this.onTapBase,
     this.ring,
     this.brush,
+    this.failed,
   });
 
   final String sourcePath;
@@ -508,6 +518,9 @@ class LivePhoto extends StatefulWidget {
   /// 손으로 다듬는 붓 (push_layer.dart). null 이면 손가락을 받지 않는다.
   final PushBrush? brush;
 
+  /// 사진을 끝내 못 풀었을 때 보일 것 (받은 함수를 부르면 다시 푼다). null 이면 빈 자리.
+  final Widget Function(BuildContext context, VoidCallback retry)? failed;
+
   /// 미리보기 긴 변 상한. 폰 화면 사진 칸(긴 변 ~1300 물리 픽셀)보다 조금 크게 — 필터를 바꿀 때 굽는 시간이 픽셀 수에 비례한다.
   static const previewLongEdge = 1400;
 
@@ -517,6 +530,9 @@ class LivePhoto extends StatefulWidget {
 
   /// 톤·얼굴형 막대가 멈추고 이만큼 지나면 선명한 그림으로 다시 그린다.
   static const toneSettle = Duration(milliseconds: 200);
+
+  /// 사진을 푸는 데 이만큼 넘게 걸리면 도는 표시를 보인다 (보통은 그 전에 뜬다).
+  static const slowOpen = Duration(milliseconds: 700);
 
   @override
   State<LivePhoto> createState() => _LivePhotoState();
@@ -528,6 +544,9 @@ class _LivePhotoState extends State<LivePhoto> {
   ui.Image? _filtered;
   String? _filteredFor;
   bool _failed = false;
+  bool _slow = false;
+  Timer? _slowTimer;
+  VoidCallback? _letGo;
   int _gen = 0;
   ui.FragmentProgram? _program;
   ui.FragmentProgram? _warpProgram;
@@ -644,7 +663,11 @@ class _LivePhotoState extends State<LivePhoto> {
   void dispose() {
     _life.dispose();
     _settle?.cancel();
+    _slowTimer?.cancel();
+    _letGo?.call();
     _forget();
+    _base?.dispose();
+    _small?.dispose();
     super.dispose();
   }
 
@@ -806,21 +829,47 @@ class _LivePhotoState extends State<LivePhoto> {
 
   Future<void> _load() async {
     final gen = ++_gen;
+    final path = widget.sourcePath;
+    _letGo?.call();
+    _letGo = openPhotos.keep(path);
+    _failed = false;
+    _slow = false;
+    // 앞 사진은 바로 치운다 — 새 사진이 늦거나 안 열려도 다른 사진을 보여 주지 않는다.
+    _swap(() => _base, (i) => _base = i, null);
+    _swap(() => _small, (i) => _small = i, null);
+    _filtered = null;
+    _filteredFor = null;
+    _slowTimer?.cancel();
+    _slowTimer = Timer(LivePhoto.slowOpen, () {
+      if (mounted && gen == _gen) setState(() => _slow = true);
+    });
     try {
-      final image = await decodePhoto(widget.sourcePath, maxLongEdge: LivePhoto.previewLongEdge);
-      final small = await decodePhoto(widget.sourcePath, maxLongEdge: LivePhoto.quickLongEdge);
-      if (!mounted || gen != _gen) return;
-      setState(() {
-        _base = image;
-        _small = small;
-        _filtered = null;
-        _filteredFor = null;
-      });
-      await _ensureFilter();
-      unawaited(_prefetch(gen));
+      final image = await openPhotos.take(path);
+      if (!mounted || gen != _gen) return image.dispose();
+      _slowTimer?.cancel();
+      setState(() => _base = image);
     } on Object {
-      if (mounted) setState(() => _failed = true);
+      if (!mounted || gen != _gen) return;
+      _slowTimer?.cancel();
+      return setState(() => _failed = true);
     }
+    // 작은 그림은 막대를 끄는 동안만 쓴다. 사진부터 보여 준다.
+    try {
+      final small = await decodePhoto(path, maxLongEdge: LivePhoto.quickLongEdge);
+      if (!mounted || gen != _gen) return small.dispose();
+      setState(() => _small = small);
+    } on Object {
+      if (!mounted || gen != _gen) return; // 없으면 선명한 그림으로만 그린다.
+    }
+    await _ensureFilter();
+    unawaited(_prefetch(gen));
+  }
+
+  /// 옛 그림은 다음 화면이 그려진 뒤에 놓는다 (그리던 그림이 놓인 그림을 읽지 않게).
+  void _swap(ui.Image? Function() get, void Function(ui.Image?) set, ui.Image? next) {
+    final old = get();
+    if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    set(next);
   }
 
   /// 사진이 뜬 뒤 필터 표를 하나씩 미리 읽어 둔다 — 처음 고르는 필터도 표 읽는 시간(~0.1초) 없이 바로.
@@ -861,9 +910,16 @@ class _LivePhotoState extends State<LivePhoto> {
   @override
   Widget build(BuildContext context) {
     final base = _base;
-    // 사진을 푸는 동안·못 풀었을 때는 빈 자리 (빙글 도는 표시 없이 — 큰 사진도 보통 한순간이다).
+    // 사진을 푸는 동안은 빈 자리 (보통 한순간이다). 오래 걸리면 도는 표시, 못 풀었으면 [LivePhoto.failed].
     if (base == null) {
-      return SizedBox.expand(key: ValueKey(_failed ? 'live.failed' : 'live.loading'));
+      return SizedBox.expand(
+        key: ValueKey(_failed ? 'live.failed' : 'live.loading'),
+        child: _failed
+            ? widget.failed?.call(context, () => setState(() => unawaited(_load())))
+            : _slow
+            ? const Center(child: CircularProgressIndicator())
+            : null,
+      );
     }
     final r = LiveRecipe.from(widget.plan, crop: widget.applyCrop);
     final out = r.outputSize(base.width, base.height);

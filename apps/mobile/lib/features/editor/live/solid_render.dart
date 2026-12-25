@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
-import 'package:flutter/widgets.dart';
+import 'package:beautychange/features/editor/live/open_photo.dart';
 
 /// 저장할 그림이 온전히 그려졌는지 보고, 아니면 다시 그린다.
 /// 그래픽 장치는 덜 그린 그림도 오류 없이 돌려줄 때가 있다: 아이폰은 앱이 뒤로 가면 그리기를 거절하고,
@@ -40,23 +40,7 @@ Future<Uint8List> solidPixels(Future<Uint8List> Function() draw, {required Strin
     if (!hasHoles(rgba)) return rgba;
     if (await isSeeThrough(source)) return rgba;
     if (i == solidTries) throw const EngineException(EngineErrorCode.gpuLost, 'holes');
-    await _onScreen();
+    await untilOnScreen();
     await Future<void>.delayed(Duration(milliseconds: 150 * i));
   }
-}
-
-/// 앱이 뒤로 가 있으면 돌아올 때까지 기다린다 (그동안은 그려도 비어 나온다).
-Future<void> _onScreen() {
-  bool away(AppLifecycleState? s) => s == AppLifecycleState.paused || s == AppLifecycleState.hidden;
-  if (!away(WidgetsBinding.instance.lifecycleState)) return Future.value();
-  final back = Completer<void>();
-  late final AppLifecycleListener listener;
-  listener = AppLifecycleListener(
-    onStateChange: (s) {
-      if (away(s) || back.isCompleted) return;
-      listener.dispose();
-      back.complete();
-    },
-  );
-  return back.future;
 }

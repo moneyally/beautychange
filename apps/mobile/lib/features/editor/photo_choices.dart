@@ -10,6 +10,7 @@ import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/open_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -254,7 +255,7 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
   Future<void> _load() async {
     final gen = ++_gen;
     try {
-      final photo = await decodePhoto(widget.sourcePath, maxLongEdge: LivePhoto.quickLongEdge);
+      final photo = await openPhotos.take(widget.sourcePath);
       final crop = choiceCrop(Size(photo.width.toDouble(), photo.height.toDouble()), widget.face);
       final base = await _cut(photo, crop, _filterPixels);
       photo.dispose();
@@ -452,7 +453,7 @@ class _LookChoicesState extends State<LookChoices> {
     final face = widget.face;
     ui.Image? base;
     try {
-      final photo = await decodePhoto(widget.sourcePath, maxLongEdge: 2 * LivePhoto.quickLongEdge);
+      final photo = await openPhotos.take(widget.sourcePath);
       final size = Size(photo.width.toDouble(), photo.height.toDouble());
       final crop = choiceCrop(size, widget.face, aspect: _w / _h, room: 1.2);
       base = await _cut(photo, crop, _lookPixels);

@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
-import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/open_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +52,7 @@ class _FacePickerState extends State<FacePicker> {
   Future<void> _load() async {
     final path = widget.sourcePath;
     try {
-      final image = await decodePhoto(path, maxLongEdge: LivePhoto.previewLongEdge);
+      final image = await openPhotos.take(path);
       if (!mounted || path != widget.sourcePath) {
         image.dispose();
         return;

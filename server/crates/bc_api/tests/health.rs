@@ -19,6 +19,7 @@ async fn health_는_db_가_살아_있으면_ok_와_스키마_번호를_준다() 
         admin_token_hash: None,
         revenuecat: None,
         accounts: None,
+        media: common::media(),
         mailer: None,
     });
     let res = app
@@ -48,6 +49,7 @@ async fn health_는_db_가_죽으면_503_과_내부_내용_없는_오류를_준�
         admin_token_hash: None,
         revenuecat: None,
         accounts: None,
+        media: common::media(),
         mailer: None,
     });
     let res = app

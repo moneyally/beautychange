@@ -6,7 +6,7 @@
 //! - Transient: 429·5xx·시간 초과 → 작업 줄이 나중에 다시.
 //! - Fatal: 키·모델 문제 → 다시 해도 안 됨 (운영자가 봐야 함), 크레딧은 돌려준다.
 
-use crate::ai::BoxFut;
+use crate::storage::BoxFut;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use std::time::Duration;
 

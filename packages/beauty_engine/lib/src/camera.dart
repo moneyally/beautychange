@@ -64,7 +64,28 @@ class FilterLayer {
     this.effects = const {},
     this.sparkleStyle,
     this.sparkleSource,
+    this.ops = const {},
   });
+
+  /// 카메라 묶음 한 벌 (ADR 0045): 필터 한 장 + 나머지 도구 값 그대로.
+  factory camera(
+    CameraDef camera,
+    FilterDef filter,
+    CameraLens lens, {
+    int strength = 50,
+    int grain = 50,
+  }) {
+    final values = camera.values(strength: strength, grain: grain);
+    return FilterLayer(
+      lutAsset: filter.lutAsset(lens),
+      intensity: values['filter.lut']!['amount']! as int,
+      skinProtect: filter.skinProtect,
+      effects: filter.effects,
+      sparkleStyle: filter.sparkleStyle,
+      sparkleSource: filter.sparkleSource,
+      ops: {...values}..remove('filter.lut'),
+    );
+  }
 
   factory of(FilterDef? filter, CameraLens lens, int intensity) => filter == null
       ? original
@@ -86,6 +107,9 @@ class FilterLayer {
   final String? sparkleStyle;
   final String? sparkleSource;
 
+  /// 필터 말고 같이 거는 도구 값 (도구 id → 값). 편집 기록에 그대로 한 줄씩 들어간다.
+  final Map<String, Map<String, Object>> ops;
+
   String get effectsJson =>
       jsonEncode({...effects, 'sparkle_style': ?sparkleStyle, 'sparkle_source': ?sparkleSource});
 }
@@ -101,6 +125,7 @@ class CaptureResult {
     this.rawPath,
     this.filterId,
     this.filterAmount = 0,
+    this.ops = const {},
   });
 
   /// 필터·효과까지 입힌 사진.
@@ -118,6 +143,9 @@ class CaptureResult {
   /// 엔진이 모르면 null — 앱이 찍는 순간의 카메라 상태로 채운다.
   final String? filterId;
   final int filterAmount;
+
+  /// 필터 말고 같이 입힌 도구 값 (카메라 묶음). 편집기·저장이 필터 뒤에 이어 넣는다.
+  final Map<String, Map<String, Object>> ops;
 }
 
 @immutable

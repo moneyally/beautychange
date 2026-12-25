@@ -50,7 +50,7 @@ Future<ui.Image?> lutStripImage(String asset, {AssetBundle? bundle}) =>
 
 class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTickerProviderStateMixin {
   ui.FragmentProgram? _prog;
-  ui.Image? _grain;
+  GrainTiles _grain = noGrain;
   ui.Image? _blank;
   late final AnimationController _twinkle = AnimationController(
     vsync: this,
@@ -67,7 +67,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
 
   Future<void> _load() async {
     final prog = ui.ImageFilter.isShaderFilterSupported ? await liveCameraProgram() : null;
-    final grain = await grainTile();
+    final grain = await grainFor(allGrain);
     final blank = await _onePixel();
     if (!mounted) return;
     setState(() {
@@ -204,6 +204,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
         final tone = (
           grain: fx.grain,
           grainSize: fx.grainSize,
+          grainColor: fx.grainColor,
           vignette: fx.vignette,
           halation: 0.0,
           sparkle: 0.0,
@@ -216,6 +217,9 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
           bloom: 0.0,
           bloomSize: fx.bloomSize,
           flash: fx.flash,
+          // 살짝 흐리게도 저장 그림에서만 (카메라 그림을 두 번 그려야 한다).
+          soft: 0.0,
+          softSize: fx.softSize,
         );
         return Stack(
           fit: StackFit.expand,
@@ -241,6 +245,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                           (
                             grain: 0.0,
                             grainSize: 0.0,
+                            grainColor: 0.0,
                             vignette: 0.0,
                             halation: 0.0,
                             sparkle: fx.sparkle,
@@ -252,6 +257,8 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                             bloom: 0.0,
                             bloomSize: 0.5,
                             flash: 0.0,
+                            soft: 0.0,
+                            softSize: 0.3,
                           ),
                           points,
                           _twinkle.isAnimating ? _twinkle.value : null,
@@ -304,10 +311,10 @@ class _FaceFxPainter extends CustomPainter {
 }
 
 class _EffectsPainter extends CustomPainter {
-  const new(this.effects, {this.grain});
+  const new(this.effects, {this.grain = noGrain});
 
   final Effects effects;
-  final ui.Image? grain;
+  final GrainTiles grain;
 
   @override
   void paint(Canvas canvas, Size size) => paintEffects(

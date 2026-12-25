@@ -1,0 +1,12 @@
+# 필터 레시피 — digicam_hazy (흐린 디카)
+# `dart run tool/bin/bc_tool.dart lut bake --id digicam_hazy` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 카메라 묶음용 (ssot/cameras.yaml). 근거: docs/research/korean_feed_looks_2026-12-25.md
+desc: "얼굴은 희고 배경은 회색빛, 물러진 디카"
+ops:
+  - {white_balance: {temperature: -0.05, tint: 0.05}}
+  - {exposure: 0.12}
+  - {contrast: 0.06}
+  - {highlights: -0.14}
+  - {saturation: -0.32}
+  - {fade: 0.025}
+  - {split_tone: {shadow_hue: 230, shadow_sat: 0.03, highlight_hue: 60, highlight_sat: 0.015}}

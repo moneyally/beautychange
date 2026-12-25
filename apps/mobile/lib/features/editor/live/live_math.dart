@@ -364,6 +364,7 @@ const Set<String> liveTools = {
   'effect.film',
   'effect.bloom',
   'effect.flash',
+  'effect.soft',
   'overlay.datestamp',
   textTool,
   stickerTool,
@@ -510,6 +511,7 @@ class LiveRecipe {
     Map<String, Object?>? filmOp;
     Map<String, Object?>? bloomOp;
     Map<String, Object?>? flashOp;
+    Map<String, Object?>? softOp;
     Uint8List? curve;
     List<double>? hsl;
     Stamp? stamp;
@@ -550,6 +552,8 @@ class LiveRecipe {
           bloomOp = s.params;
         case 'effect.flash':
           flashOp = s.params;
+        case 'effect.soft':
+          softOp = s.params;
         case 'overlay.datestamp':
           final style = s.params['style'];
           final corner = s.params['corner'];
@@ -587,6 +591,7 @@ class LiveRecipe {
         filmOp,
         bloomOp,
         flashOp,
+        softOp,
       ),
       finish: Finish(curve: curve, hsl: hsl),
       stamp: stamp,
@@ -605,7 +610,7 @@ class LiveRecipe {
 
   /// 필터 하나만 건 효과 단계 값 (카메라 실시간 — 효과 도구 없이 필터 기본 효과만).
   static Effects effectsForFilter(String? filterId, double amount) =>
-      _effectsOf(filterId, amount, null, null, null, null, null, null);
+      _effectsOf(filterId, amount, null, null, null, null, null, null, null);
 
   /// 효과 단계 값: 필터가 정해 둔 기본 효과(filters.yaml effects)를 필터 강도에 맞춰 키우고 줄인다
   /// (기본 강도에서 정해 둔 값 그대로). 효과 도구를 쓰면 그 도구 값이 이긴다.
@@ -618,6 +623,7 @@ class LiveRecipe {
     Map<String, Object?>? filmOp,
     Map<String, Object?>? bloomOp,
     Map<String, Object?>? flashOp,
+    Map<String, Object?>? softOp,
   ) {
     FilterDef? def;
     if (filterId != null) {
@@ -632,6 +638,7 @@ class LiveRecipe {
     return (
       grain: grainOp != null ? p(grainOp, 'amount', 0) / 100 : fx('grain'),
       grainSize: grainOp != null ? p(grainOp, 'size', 30) / 100 : 0.3,
+      grainColor: grainOp != null ? p(grainOp, 'chroma', 0) / 100 : fx('chroma'),
       vignette: vignetteOp != null ? p(vignetteOp, 'amount', 0) / 50 : fx('vignette'),
       halation: filmOp != null ? p(filmOp, 'halation', 0) / 100 : fx('halation'),
       sparkle: sparkleOp != null ? p(sparkleOp, 'amount', 45) / 100 : fx('sparkle'),
@@ -643,6 +650,8 @@ class LiveRecipe {
       bloom: bloomOp != null ? p(bloomOp, 'amount', 40) / 100 : fx('bloom'),
       bloomSize: bloomOp != null ? p(bloomOp, 'size', 50) / 100 : 0.5,
       flash: flashOp != null ? p(flashOp, 'amount', 60) / 100 : fx('flash'),
+      soft: softOp != null ? p(softOp, 'amount', 40) / 100 : fx('soft'),
+      softSize: softOp != null ? p(softOp, 'size', 30) / 100 : 0.3,
     );
   }
 

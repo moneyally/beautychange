@@ -24,6 +24,7 @@ async fn env() -> Env {
         admin_token_hash: Some(admin_hash(ADMIN)),
         revenuecat: None,
         accounts: None,
+        media: common::media(),
         mailer: None,
     });
     Env { app, db }

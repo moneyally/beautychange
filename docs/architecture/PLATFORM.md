@@ -16,16 +16,16 @@
  플랫폼 얇은 층 (Kotlin / Swift) ── 카메라 프레임 · 권한 · 사진 보관함 · 얼굴 인식 모델 실행
 
 [서버]  (같은 저장소 안 server/, 한 프로그램 안 모듈)
- CDN ── 콘텐츠 팩(필터·스티커·템플릿·모델 파일, 서명)
  bc_api (Rust: axum + sqlx + tokio)
-   ├ account   계정 (애플·구글 로그인), 나이·보호자 동의
+   ├ account   계정 (애플·구글 로그인), 나이
    ├ billing   PRO 상태 (RevenueCat 웹훅이 원본)
    ├ credits   크레딧 원장
    ├ jobs      AI 작업 접수·상태 (PostgreSQL 작업 줄)
-   ├ content   콘텐츠 팩 목록·버전
+   ├ samples   견본 사진 목록·파일 (ADR 0043)
    └ config    원격 설정·실험
  bc_worker (Python, GPU) ── AI 지우개·배경·화질 (2단계 이후, 처음엔 외부 API)
- PostgreSQL 18 · 오브젝트 저장소(S3 방식) · (나중) NATS · ClickHouse
+ PostgreSQL 18 · 서버 디스크 폴더(ai/ 암호화 24시간, media/ 공개 견본) · (나중) NATS · ClickHouse
+ 바깥 저장 서비스(S3 등)는 쓰지 않는다. 폰에만 있는 것·서버에 있는 것 표 = ADR 0043
 ```
 
 ## 2. 층마다 하는 일과 하지 않는 일
@@ -35,7 +35,7 @@
 | Flutter 앱 | 화면, 상태(Riverpod), 결제 화면, 문구 | 픽셀 처리, 해시 계산(엔진이 함) |
 | bc_engine (Rust) | 편집 계획 실행, GPU 렌더, 내보내기, 계획 해시, LUT 해독 | 카메라 열기, 권한, 네트워크 |
 | 플랫폼 층 | 카메라 프레임을 엔진 텍스처로 넘김, 권한, 보관함 저장, 얼굴 점 모델 실행 | 필터 수식 (엔진 한 곳에만) |
-| bc_api | 돈·상태·작업·콘텐츠 목록 | 사진 저장(저장소로 직접 올림), 얼굴 데이터 보관 |
+| bc_api | 돈·상태·작업, AI 사진 24시간 임시 보관(암호화), 견본 사진 | 사용자 사진 모아 두기, 얼굴 데이터 보관 |
 | bc_worker | 무거운 AI 한 가지씩 | DB 직접 쓰기 (결과는 API 로 보고) |
 
 **필터 수식·피부 보호·계획 해시는 bc_engine 한 곳에만 있다.** 지금 `tool/lut`(Dart)·`filter.frag`(GLSL) 두 곳에 있는 수식은
@@ -49,21 +49,21 @@
 - **돈·크레딧 = 정수**(원·크레딧 단위), **원장**: 잔액 칸을 고치지 않고 기록을 한 줄씩 쌓는다. 잔액 = 합계(필요하면 캐시 칸을 같은 트랜잭션에서).
 - **삭제 = `deleted_at` 표시.** 계정 삭제 요청만 30일 뒤 진짜로 지운다(개인정보).
 - **구조 변경 = 마이그레이션 파일만**(`server/migrations/`, sqlx migrate). 손으로 DB 를 고치지 않는다. 되돌릴 수 없는 변경은 두 번에 나눈다(칸 추가 → 코드 전환 → 옛 칸 삭제).
-- **사진·얼굴 데이터는 DB 에 넣지 않는다.** 사진은 저장소 열쇠(key)만, AI 작업 입력·결과는 24시간 뒤 자동 삭제(저장소 수명 규칙).
+- **사진·얼굴 데이터는 DB 에 넣지 않는다.** 사진은 서버 디스크 파일의 열쇠(key)만, AI 작업 입력·결과는 24시간 뒤 서버가 지운다(`AiService::sweep`).
 
 ### 3.1 첫 표 (v0, 실제 SQL 은 server/migrations/0001 에서)
 
 ```sql
 users          (id uuid pk default uuidv7(), apple_sub text unique, google_sub text unique,
-                birth_year int, guardian_consent_at timestamptz, created_at, updated_at, deleted_at)
+                birth_year int, created_at, updated_at, deleted_at)
 entitlements   (user_id uuid, product text, status text, expires_at timestamptz,
                 source text default 'revenuecat', raw jsonb, updated_at, primary key (user_id, product))
 credit_ledger  (id uuid pk, user_id uuid, delta bigint, reason text, job_id uuid null,
                 idem_key text unique, created_at)                 -- 같은 결제·환불 두 번 방지
 ai_jobs        (id uuid pk, user_id uuid, kind text, status text, input_key text, output_key text,
                 credits bigint, lease_until timestamptz, attempts int, error text, expires_at, created_at, updated_at)
-content_packs  (id uuid pk, kind text, slug text, version int, sha256 text, url text,
-                min_app text, published_at, unique (kind, slug, version))
+samples        (id text pk, sha256 text, width int, height int, tags text[], filters text[], person text,
+                license text, source_url text, author text, sort int, updated_at)   -- 공개 견본 사진
 remote_config  (key text pk, value jsonb, updated_at)
 outbox         (id uuid pk, topic text, payload jsonb, created_at, sent_at)   -- 밖으로 보낼 일
 events         (user_id uuid, name text, props jsonb, ts timestamptz) partition by range (ts)
@@ -88,14 +88,14 @@ events         (user_id uuid, name text, props jsonb, ts timestamptz) partition 
 
 ## 6. 보안·개인정보
 
-- 서버로 가는 사진은 AI 기능 동의 뒤에만, 1회용 업로드 주소로 저장소에 바로, 24시간 뒤 삭제.
-- 14세 미만: 분석·마케팅·AI 업로드 끔, 보호자 동의 기록 없으면 결제 막음.
+- 서버로 가는 사진은 AI 기능 동의 뒤에만, 우리 서버로 바로(TLS), 암호화해 두고 24시간 뒤 삭제.
+- 올해 15살이 되는 해부터 쓴다 (ADR 0044). 그 아래는 처음 화면에서 막고 출생연도도 저장하지 않는다.
 - 비밀값은 저장소에 넣지 않는다. 서버는 환경 변수, 앱은 `--dart-define`.
 - 서버 지역은 한국 사용자 기준 한국(서울) 우선. 해외에 두면 개인정보처리방침에 국외 이전을 적는다.
 
 ## 7. 성능 목표 (출시 기준, `quality_gates.yaml`에 옮길 것)
 
-- 앱 설치 크기 80MB 이하(필터는 콘텐츠 팩으로 빼서 앱엔 기본 몇 개만).
+- 앱 설치 크기 80MB 이하.
 - 편집 미리보기 슬라이더 반응 16ms 안(60fps), 중간급 안드로이드(메모리 4GB)에서 30fps 이상.
 - 12MP 사진 내보내기 2초 안, 48MP 는 타일로 메모리 400MB 이하.
 - API p95 200ms 안(AI 작업 제외).

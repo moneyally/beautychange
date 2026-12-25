@@ -55,7 +55,6 @@ class AiTemplateDef {
     required this.credits,
     required this.size,
     required this.customPrompt,
-    required this.minorHidden,
     this.promptRequired = false,
     this.listed = true,
     this.mask = false,
@@ -81,9 +80,6 @@ class AiTemplateDef {
 
   /// 템플릿 목록에 보이는지. false 면 AI 탭 같은 다른 화면에서만 쓴다.
   final bool listed;
-
-  /// 옷을 바꾸는 템플릿 → 만 14세 미만에게 숨김.
-  final bool minorHidden;
 
   /// 붓으로 칠한 곳만 고친다 (지우기). 마스크가 꼭 있어야 하고 사진 칸은 하나.
   final bool mask;

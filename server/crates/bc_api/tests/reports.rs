@@ -2,14 +2,14 @@
 mod common;
 
 use axum::{Router, body::Body, http::Request};
+use bc_api::storage::{BoxFut, LocalStorage, Storage};
 use bc_api::{
     AppState,
     ai::{
-        AiService, BoxFut,
+        AiService,
         crypto::EncryptedStorage,
         openai::{EditError, EditRequest, ImageEditor},
         reports::admin_hash,
-        storage::{LocalStorage, Storage},
     },
     router,
 };
@@ -56,6 +56,7 @@ async fn env(admin: bool) -> Env {
         admin_token_hash: admin.then(|| admin_hash(ADMIN)),
         revenuecat: None,
         accounts: None,
+        media: common::media(),
         mailer: None,
     });
     Env { app, svc, db }

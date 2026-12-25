@@ -14,10 +14,12 @@ Map<String, TierTable> tiersNow(Ssot s) => {
   // 꾸미기 글꼴·스티커도 같다: 전부 무료.
   'decor_fonts': {for (final f in s.decor.fonts) f.id: 'free'},
   'stickers': {for (final k in s.decor.stickers) k.id: 'free'},
+  // 카메라는 전부 무료 (오너 2026-12-25). 무료 도구·필터만 담는 것은 cameraErrors 가 본다.
+  'cameras': {for (final c in s.cameras) c.id: 'free'},
 };
 
 /// 도구는 화면에 내보낸 것만 약속한다 (숨겨 둔 도구는 앱 시험이 내보낼 때 적게 한다).
-const _mustList = {'filters', 'face_effects', 'id_photos', 'decor_fonts', 'stickers'};
+const _mustList = {'filters', 'face_effects', 'id_photos', 'decor_fonts', 'stickers', 'cameras'};
 
 /// 약속(ssot/promises.yaml)과 지금 등급을 맞춰 본다. 돌려주는 것 = 깨진 약속들 (ADR 0038).
 List<String> brokenPromises(Map<String, Object?> promises, Map<String, TierTable> now) {

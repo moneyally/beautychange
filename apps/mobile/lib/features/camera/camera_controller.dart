@@ -60,8 +60,26 @@ class CameraViewState {
 
   FilterSlot get slot => order.slots[index];
   FilterDef? get filter => slot.filter;
-  int get intensity => filter == null ? 0 : intensities.intensityOf(filter!, lens);
+  CameraDef? get camera => slot.camera;
+
+  /// 세기 막대 값: 카메라면 묶음 전체의 진하기, 필터면 그 필터 세기.
+  int get intensity => switch ((camera, filter)) {
+    (final c?, _) => intensities.cameraOf(c).strength,
+    (_, final f?) => intensities.intensityOf(f, lens),
+    _ => 0,
+  };
   bool get anyFaceWearsGlasses => faces.any((f) => f.wearsGlasses);
+
+  /// [index] 칸을 지금 렌즈·기억한 세기로 입힌 모양 (미리보기·띠·고르는 판·찍기가 같은 것을 쓴다).
+  FilterLayer layerAt(int index) {
+    final slot = order.slots[index];
+    final f = slot.filter;
+    if ((slot.camera, f) case (final c?, final f?)) {
+      final v = intensities.cameraOf(c);
+      return FilterLayer.camera(c, f, lens, strength: v.strength, grain: v.grain);
+    }
+    return FilterLayer.of(f, lens, f == null ? 0 : intensities.intensityOf(f, lens));
+  }
 
   CameraViewState copyWith({
     CameraStatus? status,
@@ -127,6 +145,7 @@ class CameraController extends Notifier<CameraViewState> {
     filters: builtInFilters,
     categories: builtInFilterCategories,
     favorites: favorites,
+    cameras: builtInCameras,
   );
 
   /// 여는 중에 [pause] 가 불렸으면 true — 다 열리자마자 다시 닫는다 (앱이 뒤로 간 사이 카메라를 쥐고 있지 않게).
@@ -194,23 +213,14 @@ class CameraController extends Notifier<CameraViewState> {
     }
   }
 
-  FilterLayer layerAt(int index) {
-    final f = state.order.slots[index].filter;
-    return FilterLayer.of(
-      f,
-      state.lens,
-      f == null ? 0 : state.intensities.intensityOf(f, state.lens),
-    );
-  }
-
   /// 스와이프 중 한 프레임. 엔진에는 두 필터와 경계만 보낸다.
   void previewSplit(SplitFrame frame) {
     if (state.status != CameraStatus.ready) return;
     unawaited(
       _engine
           .setFilter(
-            layerAt(frame.leftIndex),
-            right: frame.isSingle ? null : layerAt(frame.rightIndex),
+            state.layerAt(frame.leftIndex),
+            right: frame.isSingle ? null : state.layerAt(frame.rightIndex),
             split: frame.isSingle ? 1 : frame.split,
           )
           .catchError((Object _) {}),
@@ -218,12 +228,12 @@ class CameraController extends Notifier<CameraViewState> {
   }
 
   Future<void> selectIndex(int index, {double velocity = 0, bool committed = true}) async {
-    final from = state.filter?.id ?? 'original';
+    final from = state.slot.id ?? 'original';
     final clamped = index.clamp(0, state.order.length - 1);
     state = state.copyWith(index: clamped);
     _analytics.filterSwipe(
       from: from,
-      to: state.filter?.id ?? 'original',
+      to: state.slot.id ?? 'original',
       committed: committed,
       velocityBucket: velocity.abs() < 300
           ? EvVelocityBucket.slow
@@ -237,7 +247,20 @@ class CameraController extends Notifier<CameraViewState> {
   Future<void> setIntensity(int value) async {
     final f = state.filter;
     if (f == null) return;
-    state = state.copyWith(intensities: state.intensities.set(f, state.lens, value));
+    final c = state.camera;
+    state = state.copyWith(
+      intensities: c == null
+          ? state.intensities.set(f, state.lens, value)
+          : state.intensities.setCamera(c, strength: value),
+    );
+    await _pushFilter();
+  }
+
+  /// 카메라 묶음의 입자 (0~100, 50 = 정해 둔 만큼).
+  Future<void> setCameraGrain(int value) async {
+    final c = state.camera;
+    if (c == null) return;
+    state = state.copyWith(intensities: state.intensities.setCamera(c, grain: value));
     await _pushFilter();
   }
 
@@ -249,7 +272,7 @@ class CameraController extends Notifier<CameraViewState> {
         .read(appSettingsProvider.notifier)
         .update((s) => s.copyWith(intensities: state.intensities.toJson()));
     _analytics.filterIntensityChange(
-      filterId: f.id,
+      filterId: state.slot.id ?? f.id,
       lens: EvFilterIntensityChangeLens.values.byName(state.lens.name),
     );
   }
@@ -257,14 +280,19 @@ class CameraController extends Notifier<CameraViewState> {
   Future<void> resetIntensity() async {
     final f = state.filter;
     if (f == null) return;
-    state = state.copyWith(intensities: state.intensities.reset(f, state.lens));
+    final c = state.camera;
+    state = state.copyWith(
+      intensities: c == null
+          ? state.intensities.reset(f, state.lens)
+          : state.intensities.resetCamera(c),
+    );
     commitIntensity();
     await _pushFilter();
   }
 
   void toggleFavorite() {
     final f = state.filter;
-    if (f == null) return;
+    if (f == null || state.camera != null) return;
     ref.read(appSettingsProvider.notifier).toggleFavorite(f.id);
     final favorites = ref.read(appSettingsProvider).favoriteFilters;
     _analytics.filterFavorite(filterId: f.id, onValue: favorites.contains(f.id));
@@ -284,7 +312,8 @@ class CameraController extends Notifier<CameraViewState> {
     state = state.copyWith(capturing: true);
     try {
       final f = state.filter;
-      final amount = state.intensity;
+      final layer = state.layerAt(state.index);
+      final amount = layer.intensity;
       var r = await _engine.capture();
       // 엔진이 어떤 필터를 입혔는지 모르면(원본을 못 남기는 엔진) 찍는 순간의 카메라 필터로 채운다 →
       // 저장 판정(PRO 필터)이 빠지지 않게.
@@ -298,6 +327,7 @@ class CameraController extends Notifier<CameraViewState> {
           rawPath: r.rawPath,
           filterId: f.id,
           filterAmount: amount,
+          ops: layer.ops,
         );
       }
       _analytics.cameraCapture(
@@ -305,7 +335,7 @@ class CameraController extends Notifier<CameraViewState> {
         lens: EvCameraCaptureLens.values.byName(r.lens.name),
         // 설정 스위치가 아니라 실제로 엔진에 건 보정이 있었나 (막대가 다 0 이면 켜져 있어도 보정 없음).
         beautyOn: _beautyApplied,
-        filterId: state.filter?.id ?? 'original',
+        filterId: state.slot.id ?? 'original',
       );
       final fx = state.faces.isEmpty ? null : state.faceEffect;
       state = state.copyWith(capturing: false, lastCapture: () => r, capturedFaceEffect: () => fx);
@@ -355,7 +385,12 @@ class CameraController extends Notifier<CameraViewState> {
     final id = withoutPro ? null : shot.filterId;
     // 판정은 들어간 필터로 한다. 원본이 있으면 그 필터를 원본 위에 다시 입혀 저장(미리보기와 같은 계산).
     final plan = RenderPlan.build(
-      _captureStack(turns: turns, filterId: id, amount: shot.filterAmount),
+      _captureStack(
+        turns: turns,
+        filterId: id,
+        amount: shot.filterAmount,
+        ops: withoutPro ? const {} : shot.ops,
+      ),
     );
     final decision = ref.read(paywallGateProvider).export(plan, ref.read(entitlementsProvider));
     if (!decision.allowed) {
@@ -389,8 +424,13 @@ class CameraController extends Notifier<CameraViewState> {
     }
   }
 
-  /// 찍은 사진 저장 계획: 확인 화면에서 돌린 방향(편집기로 넘길 때와 같은 회전 한 줄) + 필터 한 줄.
-  static EditStack _captureStack({required int turns, String? filterId, int amount = 0}) {
+  /// 찍은 사진 저장 계획: 확인 화면에서 돌린 방향(편집기로 넘길 때와 같은 회전 한 줄) + 필터·카메라 묶음.
+  static EditStack _captureStack({
+    required int turns,
+    String? filterId,
+    int amount = 0,
+    Map<String, Map<String, Object>> ops = const {},
+  }) {
     var stack = EditStack.empty;
     final q = turns % 4;
     if (q != 0) {
@@ -404,14 +444,9 @@ class CameraController extends Notifier<CameraViewState> {
       );
     }
     if (filterId != null) {
-      stack = stack.apply(
-        EditOp(
-          id: 'cam.filter',
-          type: 'filter.lut',
-          params: {'filter': filterId, 'amount': amount},
-          createdAt: DateTime.utc(2026),
-        ),
-      );
+      for (final op in lookOps(filterId, amount, ops, at: DateTime.utc(2026))) {
+        stack = stack.apply(op);
+      }
     }
     return stack;
   }
@@ -537,7 +572,7 @@ class CameraController extends Notifier<CameraViewState> {
 
   Future<void> _pushFilter() async {
     if (state.status != CameraStatus.ready) return;
-    await _engine.setFilter(layerAt(state.index)).catchError((Object _) {});
+    await _engine.setFilter(state.layerAt(state.index)).catchError((Object _) {});
   }
 
   void _onEvent(EngineEvent e) {

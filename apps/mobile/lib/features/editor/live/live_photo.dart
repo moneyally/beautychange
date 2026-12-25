@@ -337,7 +337,8 @@ void paintRecipeEffects(
   ui.Image base,
   LiveRecipe r, {
   List<SparklePoint> sparkles = const [],
-  ui.Image? grain,
+  GrainTiles grain = noGrain,
+  void Function(Canvas canvas)? result,
 }) {
   paintEffects(
     canvas,
@@ -357,6 +358,7 @@ void paintRecipeEffects(
     }),
     sparkles: sparkles,
     grain: grain,
+    result: result,
   );
 }
 
@@ -695,7 +697,7 @@ class _LivePhotoState extends State<LivePhoto> {
   // 날짜 도장에 찍을 촬영일 (사진마다 한 번 읽는다).
   DateTime? _date;
   String? _dateFor;
-  ui.Image? _grain;
+  GrainTiles _grain = noGrain;
 
   // 모자이크 칸 그림 (보정이 바뀌거나 새 칸 크기가 나오면 다시).
   MosaicTiles _tiles = const {};
@@ -739,7 +741,7 @@ class _LivePhotoState extends State<LivePhoto> {
       }),
     );
     unawaited(
-      grainTile().then((g) {
+      grainFor(allGrain).then((g) {
         if (mounted) setState(() => _grain = g);
       }),
     );
@@ -1156,6 +1158,19 @@ class _LivePhotoState extends State<LivePhoto> {
     if (r.decor.isNotEmpty) unawaited(_ensureStickers(r.decor));
     final tiles = _mosaic(source, filtered, r, field, hidden);
     final date = _dateFor == widget.sourcePath ? _date : null;
+    final under = tone != null && program != null
+        ? _TonePainter(
+                        program,
+                        tone.$1,
+                        tone.$2,
+                        r,
+                        _curve(r.finish),
+                        faces: widget.faces,
+                        baseW: base.width,
+                        baseH: base.height,
+                        push: field,
+                      )
+                    : _RecipePainter(source, filtered, r);
     final content = Stack(
       fit: StackFit.expand,
       children: [
@@ -1167,19 +1182,7 @@ class _LivePhotoState extends State<LivePhoto> {
             children: [
               CustomPaint(
                 key: const ValueKey('editor.live'),
-                painter: tone != null && program != null
-                    ? _TonePainter(
-                        program,
-                        tone.$1,
-                        tone.$2,
-                        r,
-                        _curve(r.finish),
-                        faces: widget.faces,
-                        baseW: base.width,
-                        baseH: base.height,
-                        push: field,
-                      )
-                    : _RecipePainter(source, filtered, r),
+                painter: under,
                 foregroundPainter: effects || makeup
                     ? _EffectsPainter(
                         source,
@@ -1189,6 +1192,7 @@ class _LivePhotoState extends State<LivePhoto> {
                         faces: makeup ? widget.faces : const [],
                         effects: effects,
                         push: field,
+                        under: under,
                       )
                     : null,
               ),
@@ -1488,20 +1492,38 @@ class _EffectsPainter extends CustomPainter {
     this.faces = const [],
     this.effects = true,
     this.push,
+    this.under,
   });
 
   final ui.Image base;
   final LiveRecipe recipe;
   final List<SparklePoint> sparkles;
-  final ui.Image? grain;
+  final GrainTiles grain;
   final List<FaceGeometry> faces;
   final bool effects;
   final PushField? push;
 
+  /// 이 효과 아래에 깔린 사진 (색·톤까지 끝난 것). '살짝 흐리게'가 한 번 더 그린다.
+  final CustomPainter? under;
+
   @override
   void paint(Canvas canvas, Size size) {
-    paintRecipeMakeup(canvas, size, base.width, base.height, recipe, faces, push: push);
-    if (effects) paintRecipeEffects(canvas, size, base, recipe, sparkles: sparkles, grain: grain);
+    void makeup(Canvas c) =>
+        paintRecipeMakeup(c, size, base.width, base.height, recipe, faces, push: push);
+    makeup(canvas);
+    if (!effects) return;
+    paintRecipeEffects(
+      canvas,
+      size,
+      base,
+      recipe,
+      sparkles: sparkles,
+      grain: grain,
+      result: (c) {
+        under?.paint(c, size);
+        makeup(c);
+      },
+    );
   }
 
   @override
@@ -1514,7 +1536,14 @@ class _EffectsPainter extends CustomPainter {
       old.effects != effects ||
       !_RecipePainter.sameBase(old.recipe, recipe) ||
       !identical(old.sparkles, sparkles) ||
-      old.grain != grain;
+      old.grain != grain ||
+      (recipe.effects.soft > 0 && _underChanged(old.under));
+
+  bool _underChanged(CustomPainter? old) {
+    final now = under;
+    if (now == null || old == null) return !identical(now, old);
+    return now.runtimeType != old.runtimeType || now.shouldRepaint(old);
+  }
 }
 
 class _TonePainter extends CustomPainter {

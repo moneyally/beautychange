@@ -1,0 +1,12 @@
+# 필터 레시피 — digicam_blush (옛폰 발그레)
+# `dart run tool/bin/bc_tool.dart lut bake --id digicam_blush` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 카메라 묶음용 (ssot/cameras.yaml). 근거: docs/research/korean_feed_looks_2026-12-25.md
+desc: "살짝 밝게 넘치고 분홍이 도는 옛날 폰"
+ops:
+  - {white_balance: {temperature: 0.0, tint: 0.3}}
+  - {exposure: 0.24}
+  - {highlights: -0.3}
+  - {shadows: 0.12}
+  - {saturation: -0.12}
+  - {fade: 0.02}
+  - {split_tone: {shadow_hue: 320, shadow_sat: 0.08, highlight_hue: 340, highlight_sat: 0.08}}

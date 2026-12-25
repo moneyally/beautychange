@@ -21,6 +21,7 @@ import 'package:beautychange/features/camera/focus_point.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/live_thumbs.dart';
+import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
     show SaveAlreadySaved, SaveDone, SaveFailed, SaveNeedsPro;
 import 'package:beautychange/features/editor/param_deck.dart';
@@ -220,6 +221,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
     int turns = 0,
     String? filterId,
     int? filterAmount,
+    Map<String, Map<String, Object>> ops = const {},
   }) async {
     ref.read(analyticsProvider).firstEditStart(source: source);
     _cancelCountdown();
@@ -236,6 +238,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
           rotateTurns: turns,
           filterId: filterId,
           filterAmount: filterAmount,
+          ops: ops,
         ),
       );
     } finally {
@@ -718,6 +721,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                       turns: _turns,
                       filterId: raw == null ? null : shot.filterId,
                       filterAmount: raw == null ? null : shot.filterAmount,
+                      ops: raw == null ? const {} : shot.ops,
                     ),
                   );
                 },
@@ -1100,7 +1104,7 @@ class _FilterNameToast extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                filterLabel(l, f?.id),
+                slotLabel(l, state.slot),
                 style: theme.textTheme.titleLarge?.copyWith(
                   color: Colors.white,
                   shadows: const [Shadow(blurRadius: 8)],
@@ -1412,7 +1416,7 @@ class _BottomBar extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    if (ready && f != null)
+                    if (ready && f != null && state.camera == null)
                       IconButton(
                         tooltip: state.slot.favorite ? l.filterFavoriteRemove : l.filterFavoriteAdd,
                         onPressed: camera.toggleFavorite,
@@ -1422,7 +1426,7 @@ class _BottomBar extends ConsumerWidget {
                       const SizedBox(width: BcSize.touchTarget),
                     Expanded(
                       child: Text(
-                        ready ? filterLabel(l, f?.id) : '',
+                        ready ? slotLabel(l, state.slot) : '',
                         key: const ValueKey('camera.filterName'),
                         textAlign: TextAlign.center,
                         maxLines: 1,
@@ -1574,13 +1578,10 @@ class _FilterCarouselState extends State<FilterCarousel> {
                       },
                       itemBuilder: (_, i) => Center(
                         child: _FilterDot(
-                          filter: s.order.slots[i].filter,
-                          amount: switch (s.order.slots[i].filter) {
-                            final f? => s.intensities.intensityOf(f, s.lens) / 100,
-                            null => 0,
-                          },
+                          slot: s.order.slots[i],
+                          layer: s.layerAt(i),
                           live: widget.liveThumbs,
-                          label: filterLabel(l, s.order.slots[i].filter?.id),
+                          label: slotLabel(l, s.order.slots[i]),
                           selected: i == s.index,
                           // 가운데 동그라미 = 셔터 자리. 누르면 찍는다.
                           onTap: i == s.index
@@ -1644,18 +1645,18 @@ class _FilterCarouselState extends State<FilterCarousel> {
 /// 실시간 프레임이 없으면 견본 사진(템플릿 필터 카드와 같은 그림). 원본은 그림 없이 하얀 동그라미, 그림이 아직이면 이름 글자.
 class _FilterDot extends ConsumerStatefulWidget {
   const new({
-    required this.filter,
-    required this.amount,
+    required this.slot,
+    required this.layer,
     required this.live,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
-  final FilterDef? filter;
+  final FilterSlot slot;
 
-  /// 그 필터를 입힐 세기 0~1 (이 렌즈의 기억한 세기 — 찍었을 때와 같은 색).
-  final double amount;
+  /// 입힐 모양 (이 렌즈의 기억한 세기 — 찍었을 때와 같은 색).
+  final FilterLayer layer;
 
   /// 실시간 카메라면 지금 비친 모습에 입힌 그림. null 이면 견본 사진(템플릿 필터 카드와 같은 그림).
   final LiveThumbs? live;
@@ -1681,26 +1682,30 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
   @override
   void didUpdateWidget(_FilterDot old) {
     super.didUpdateWidget(old);
-    if (old.filter?.id != widget.filter?.id) {
+    if (old.slot != widget.slot) {
       _image = null;
       _load();
     }
   }
 
   void _load() {
-    final f = widget.filter;
+    final slot = widget.slot;
+    final f = slot.filter;
     // 원본은 그림 없이 하얀 동그라미 (기본 셔터 모양).
     if (f == null) return;
     final thumbs = ref.read(filterThumbsProvider);
-    final hit = thumbs.cached(f.id);
+    final hit = thumbs.cached(slot.id!);
     if (hit != null) {
       _image = hit;
       return;
     }
-    final id = f.id;
+    final baking = switch (slot.camera) {
+      final c? => thumbs.ofCamera(c),
+      null => thumbs.of(f),
+    };
     unawaited(
-      thumbs.of(f).then((img) {
-        if (mounted && widget.filter?.id == id && img != null) setState(() => _image = img);
+      baking.then((img) {
+        if (mounted && widget.slot == slot && img != null) setState(() => _image = img);
       }, onError: (Object _) {}),
     );
   }
@@ -1708,12 +1713,11 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
   @override
   Widget build(BuildContext context) {
     final live = widget.live;
-    final f = widget.filter;
-    if (live == null || f == null) return _dot(context, _image);
+    if (live == null || widget.slot.isOriginal) return _dot(context, _image);
     // 지금 비친 모습에 입힌 그림 (굽기 전엔 견본 그림 → 이름 글자).
     return ListenableBuilder(
       listenable: live,
-      builder: (context, _) => _dot(context, live.imageFor(f, widget.amount) ?? _image),
+      builder: (context, _) => _dot(context, live.imageFor(widget.slot, widget.layer) ?? _image),
     );
   }
 
@@ -1721,7 +1725,7 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
     final p = BcTheme.of(context);
     final selected = widget.selected;
     // 원본 = 하얀 동그라미. 가운데(셔터 고리 안)에 오면 흔한 카메라 앱의 기본 셔터 모양이 된다.
-    final original = widget.filter == null;
+    final original = widget.slot.isOriginal;
     return Semantics(
       button: widget.onTap != null,
       selected: selected,

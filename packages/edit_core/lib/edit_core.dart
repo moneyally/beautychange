@@ -6,7 +6,9 @@ library;
 
 export 'src/camera/filter_order.dart';
 export 'src/camera/filter_swipe.dart';
+export 'src/camera/look_ops.dart';
 export 'src/catalog/ai_template_def.dart';
+export 'src/catalog/camera_def.dart';
 export 'src/catalog/face_effect_def.dart';
 export 'src/catalog/filter_def.dart';
 export 'src/color/auto_tone.dart';
@@ -15,6 +17,7 @@ export 'src/decor/decor.dart';
 export 'src/gate/entitlement.dart';
 export 'src/gate/paywall_gate.dart';
 export 'src/gen/ai_templates.g.dart';
+export 'src/gen/cameras.g.dart';
 export 'src/gen/decor.g.dart';
 export 'src/gen/face_effects.g.dart';
 export 'src/gen/filters.g.dart';

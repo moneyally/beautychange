@@ -39,7 +39,6 @@ class AiTemplateSpec {
     this.cover,
     this.listed = true,
     this.promptRequired = false,
-    this.minorOnly = false,
     this.mask = false,
     this.options = const [],
   });
@@ -63,16 +62,10 @@ class AiTemplateSpec {
   /// true 면 '더 적기' 말이 꼭 있어야 한다 (말로 고치기 — 말이 없으면 할 일이 없다).
   final bool promptRequired;
 
-  /// yaml 의 minor_hidden: 옷 부품이 없어도 만 14세 미만에게 숨긴다 (자유롭게 적는 고치기 등).
-  final bool minorOnly;
-
   /// true 면 붓으로 칠한 마스크(PNG, 알파 0 = 고칠 곳)가 꼭 있어야 한다 (지우기). 사진 칸은 하나만.
   final bool mask;
 
   final List<AiOptionSpec> options;
-
-  /// 옷을 바꾸는 템플릿은 만 14세 미만에게 숨긴다 (AI 기능 이용 정책 제2조).
-  bool get minorHidden => minorOnly || scene.containsKey('wardrobe');
 }
 
 class AiTemplatesSpec {
@@ -146,7 +139,6 @@ class AiTemplatesSpec {
           'cover',
           'listed',
           'prompt_required',
-          'minor_hidden',
           'mask',
           'options',
         })
@@ -241,7 +233,6 @@ class AiTemplatesSpec {
           cover: _cover(w, id, m['cover'], errors),
           listed: f.flag('listed', fallback: true),
           promptRequired: promptRequired,
-          minorOnly: f.flag('minor_hidden', fallback: false),
           mask: mask,
           options: options,
         ),
@@ -363,7 +354,6 @@ String _dart(AiTemplatesSpec s) {
       ..writeln('    customPrompt: ${t.customPrompt},')
       ..writeln('    promptRequired: ${t.promptRequired},')
       ..writeln('    listed: ${t.listed},')
-      ..writeln('    minorHidden: ${t.minorHidden},')
       ..writeln('    mask: ${t.mask},');
     if (t.options.isNotEmpty) {
       b.writeln('    options: [');
@@ -452,7 +442,6 @@ String serverJson(AiTemplatesSpec s) {
           'size': s.sizes[t.size] ?? t.size,
           'custom_prompt': t.customPrompt,
           'prompt_required': t.promptRequired,
-          'minor_hidden': t.minorHidden,
           'mask': t.mask,
           'options': t.options.isNotEmpty,
           'prompt': s.promptOf(t),

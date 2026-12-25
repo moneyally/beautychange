@@ -114,6 +114,7 @@ class LiveLook extends ChangeNotifier {
 Effects effectsOfLayer(FilterLayer layer) {
   final id = filterIdOfAsset(layer.lutAsset);
   if (id == null) return noEffects;
+  if (layer.ops.isNotEmpty) return LiveRecipe.from(capturePlan(layer)).effects;
   return LiveRecipe.effectsForFilter(id, layer.intensity / 100);
 }
 
@@ -530,7 +531,8 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     final out = '${dir.path}/capture_$stamp.jpg';
     final layer = _look.left;
     final plan = capturePlan(layer, beauty: _beauty, aspect: aspect);
-    final filterId = filterIdOfAsset(layer.lutAsset) == null || layer.intensity <= 0
+    final filterId =
+        filterIdOfAsset(layer.lutAsset) == null || (layer.intensity <= 0 && layer.ops.isEmpty)
         ? null
         : filterIdOfAsset(layer.lutAsset);
     // 필터를 입히면 입히기 전 사진도 남긴다 → 편집기에서 필터를 바꾸거나 빼고, 저장 때 PRO 필터를 뺄 수 있다
@@ -571,6 +573,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
       rawPath: keep,
       filterId: filterId,
       filterAmount: filterId == null ? 0 : layer.intensity,
+      ops: filterId == null ? const {} : layer.ops,
     );
   }
 
@@ -620,15 +623,10 @@ RenderPlan capturePlan(FilterLayer layer, {List<RenderStep> beauty = const [], S
       ),
     );
   }
-  if (id != null && layer.intensity > 0) {
-    stack = stack.apply(
-      EditOp(
-        id: 'cam.filter',
-        type: 'filter.lut',
-        params: {'filter': id, 'amount': layer.intensity},
-        createdAt: DateTime.utc(2026),
-      ),
-    );
+  if (id != null) {
+    for (final op in lookOps(id, layer.intensity, layer.ops, at: DateTime.utc(2026))) {
+      stack = stack.apply(op);
+    }
   }
   return RenderPlan.build(stack);
 }

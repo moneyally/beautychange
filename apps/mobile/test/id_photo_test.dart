@@ -616,7 +616,6 @@ void main() {
 
     for (final (name, spec, birth, ai) in [
       ('여권 (접수처가 AI 사진을 안 받는다)', 'passport', 1998, true),
-      ('만 14세 미만 (옷을 바꾸는 AI)', 'resume_3x4', DateTime.now().year - 10, true),
       ('AI 서버 없는 빌드', 'resume_3x4', 1998, false),
     ]) {
       testWidgets('이미지 생성하기가 없다: $name', (tester) async {

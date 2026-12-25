@@ -1,8 +1,10 @@
 // 인스타 카메라 배치: 왼쪽 세로 도구 줄, 셔터 둘레 필터 띠, 두 손가락 확대, 탭 초점, 구도 선.
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/l10n/camera_labels.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
@@ -79,6 +81,17 @@ void main() {
       expect(find.byTooltip(en.cameraFilterOriginal), findsNothing);
       await tester.drag(strip, const Offset(-FilterCarousel.item * 2, 0));
       await settle(tester);
+      // 앞쪽 칸은 카메라 묶음: 이름은 카메라 이름, ☆ 는 없다 (즐겨찾기는 필터만).
+      final cam = app.container.read(cameraControllerProvider).camera!;
+      expect(name(), cameraLabel(en, cam.id));
+      expect(find.byTooltip(en.filterFavoriteAdd), findsNothing);
+      final order = app.container.read(cameraControllerProvider).order;
+      unawaited(
+        app.container
+            .read(cameraControllerProvider.notifier)
+            .selectIndex(order.firstIndexOfCategory('film')),
+      );
+      await settle(tester);
       final s = app.container.read(cameraControllerProvider);
       expect(name(), filterName(s.filter!.id));
       expect(find.byTooltip(en.filterFavoriteAdd), findsOneWidget);
@@ -90,7 +103,13 @@ void main() {
 
     testWidgets('☆ 를 누르면 지금 필터가 즐겨찾기에 들어간다', (tester) async {
       final app = await openCamera(tester);
-      await tester.drag(strip, const Offset(-FilterCarousel.item, 0));
+      // 카메라 묶음엔 ☆ 가 없다 (필터만 즐겨찾기) → 그다음 첫 필터로.
+      final order = app.container.read(cameraControllerProvider).order;
+      unawaited(
+        app.container
+            .read(cameraControllerProvider.notifier)
+            .selectIndex(order.slots.indexWhere((s) => s.camera == null && !s.isOriginal)),
+      );
       await settle(tester);
       final id = app.container.read(cameraControllerProvider).filter!.id;
       await tester.tap(find.byTooltip(en.filterFavoriteAdd));
@@ -102,22 +121,22 @@ void main() {
   });
 
   group('띠 동그라미 그림', () {
-    testWidgets('실시간 미리보기가 없으면 동그라미는 템플릿 필터 카드와 같은 그림이고, 원본은 하얀 동그라미다', (tester) async {
+    testWidgets('실시간 미리보기가 없으면 동그라미는 카메라 카드와 같은 그림이고, 원본은 하얀 동그라미다', (tester) async {
       // 굽기는 진짜 시간에 끝난다 → 카메라를 열기 전에 미리 구워 둔다 (열면 구운 것을 바로 쓴다).
       final thumbs = FilterThumbs(luts: LutCache());
       final app = TestApp(extraOverrides: [filterThumbsProvider.overrideWithValue(thumbs)]);
-      final order = FilterOrder.build(filters: builtInFilters, categories: builtInFilterCategories);
+
       final cards = <ui.Image>[];
       await tester.runAsync(() async {
         for (var i = 1; i <= 3; i++) {
-          cards.add((await thumbs.of(order.slots[i].filter!))!);
+          cards.add((await thumbs.ofCamera(builtInCameras[i - 1]))!);
         }
       });
       await app.pump(tester, location: Routes.camera);
       await settle(tester);
       final shown = tester.widgetList<RawImage>(find.byType(RawImage)).map((r) => r.image).toSet();
       for (final c in cards) {
-        expect(shown, contains(c), reason: '1~3번 칸 = 그 필터의 카드 그림');
+        expect(shown, contains(c), reason: '1~3번 칸 = 그 카메라의 카드 그림');
       }
       // 원본(0번 칸)은 그림 없이 하얀 동그라미.
       final original = find.bySemanticsLabel(RegExp('^${RegExp.escape(en.filterOriginal)}\$'));

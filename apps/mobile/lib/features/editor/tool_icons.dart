@@ -30,6 +30,7 @@ const Map<String, IconData> toolItemIcons = {
   'effect.sparkle': Icons.auto_awesome_outlined,
   'effect.flash': Icons.flash_on_outlined,
   'effect.bloom': Icons.blur_circular,
+  'effect.soft': Icons.blur_on,
   'effect.film': Icons.camera_roll_outlined,
   'effect.grain': Icons.grain,
   'effect.vignette': Icons.vignette_outlined,

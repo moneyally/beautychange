@@ -5,7 +5,6 @@ import 'package:beautychange/l10n/gen/app_localizations.dart';
 String aiProblemText(AppLocalizations l, AiProblem p) => switch (p) {
   AiProblem.network => l.aiErrorNetwork,
   AiProblem.credits => l.aiOutOfCredits,
-  AiProblem.guardian => l.aiErrorGuardian,
   AiProblem.minor => l.aiErrorMinor,
   AiProblem.unavailable => l.aiErrorUnavailable,
   AiProblem.photo => l.aiErrorPhoto,

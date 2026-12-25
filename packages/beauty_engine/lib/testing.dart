@@ -129,6 +129,9 @@ class FakeCameraEngine implements CameraEngine {
   String? rawFilterId;
   int rawFilterAmount = 0;
 
+  /// 카메라 묶음으로 찍은 흉내 ([CaptureResult.ops]).
+  Map<String, Map<String, Object>> rawOps = const {};
+
   @override
   Future<CaptureResult> capture() async {
     captures++;
@@ -142,6 +145,7 @@ class FakeCameraEngine implements CameraEngine {
       rawPath: keepRaw ? '/fake/capture_${captures}_raw.jpg' : null,
       filterId: filter,
       filterAmount: filter == null ? 0 : rawFilterAmount,
+      ops: filter == null ? const {} : rawOps,
     );
   }
 

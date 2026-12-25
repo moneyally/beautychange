@@ -260,6 +260,7 @@ async fn env_full(google: bool, apple: bool, signup_credits: i64) -> Env {
         admin_token_hash: None,
         revenuecat: None,
         accounts: (google || apple).then(|| accounts.clone()),
+        media: common::media(),
         mailer: google.then(|| {
             Arc::new(Mailer {
                 api_key: "re_test".into(),

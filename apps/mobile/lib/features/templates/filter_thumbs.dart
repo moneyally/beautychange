@@ -1,21 +1,24 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/samples/sample.dart';
+import 'package:beautychange/features/samples/sample_store.dart';
+import 'package:beautychange/features/samples/samples.g.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 필터 카드 미리보기: 견본 사진에 그 필터를 실제로 입힌 그림.
-/// 견본은 필터마다 `assets/samples/<필터 id>.webp` 가 있으면 그것(음식·풍경·밤·계절 — 출처 `docs/assets/sample_photos.md`),
-/// 없으면 가상 인물 여러 장(`assets/samples/people_NN.webp`)을 필터 차례대로 돌려 쓴다 — 옆 카드끼리 같은 얼굴이 안 나오게.
-/// 인물 사진을 늘리려면 파일만 더 넣으면 된다. 하나도 없으면 [sampleAsset].
+/// 어느 필터에 어느 견본인지는 [assignSamples] 가 정한다 (서버에서 받아 둔 것 → 앱 안에 든 것, ADR 0043).
 /// 편집기·저장과 같은 LUT 계산(bakeLut)이라 카드에 보이는 색 = 찍었을 때 색. 기본 강도(후면)로 입힌다.
 ///
 /// 한 번에 하나씩만 굽고(스크롤로 여러 장이 한꺼번에 보여도 기기가 버벅이지 않게), 구운 것은 [maxCached] 장까지 기억한다.
 class FilterThumbs {
-  new({required this.luts, AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
+  new({required this.luts, this.store, AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
 
   static const sampleAsset = 'assets/brand/filter_sample.webp';
   static const sampleDir = 'assets/samples/';
@@ -23,42 +26,53 @@ class FilterThumbs {
 
   final LutCache luts;
   final AssetBundle _bundle;
+
+  /// 서버에서 받아 둔 견본. 없으면 앱 안에 든 견본만 쓴다.
+  final Future<SampleStore> Function()? store;
   final _samples = <String, Future<ui.Image>>{};
-  Future<Set<String>>? _assets;
+  Future<({Map<String, Sample> of, SampleStore? store})>? _plan;
   final _done = <String, ui.Image>{};
   final _pending = <String, Future<ui.Image?>>{};
 
   /// 굽기 줄. 처음 쓸 때 만든다 (만든 곳의 시간 흐름에 묶이지 않게).
   Future<void>? _queue;
 
-  static const peoplePrefix = '${sampleDir}people_';
-
-  /// [filterId] 의 견본 자산. 같은 필터는 언제나 같은 사진.
-  static String sampleAssetFor(String filterId, Set<String> assets) {
-    final own = '$sampleDir$filterId.webp';
-    if (assets.contains(own)) return own;
-    final people = assets.where((a) => a.startsWith(peoplePrefix)).toList()..sort();
-    final at = builtInFilters.indexWhere((f) => f.id == filterId);
-    return people.isEmpty || at < 0 ? sampleAsset : people[at % people.length];
-  }
+  /// 받아 둔 견본은 켤 때 한 번만 읽는다 — 보고 있는 동안 카드 사진이 바뀌지 않게.
+  Future<({Map<String, Sample> of, SampleStore? store})> _planOnce() => _plan ??= () async {
+    SampleStore? kept;
+    var server = const <Sample>[];
+    try {
+      kept = await store?.call();
+      server = await kept?.load() ?? const [];
+    } on Object {
+      // 앱 폴더를 못 읽으면 앱 안에 든 견본만.
+    }
+    return (
+      of: assignSamples(builtInFilters, bundled: bundledSamples, server: server),
+      store: kept,
+    );
+  }();
 
   /// 견본 원본 (◐ 누르는 동안 보여 준다). [f] 를 주면 그 필터의 견본.
   Future<ui.Image> sample([FilterDef? f]) async {
-    final asset = f == null ? sampleAsset : sampleAssetFor(f.id, await _assetList());
-    return await (_samples[asset] ??= _decode(asset));
+    if (f == null) return await _asset(sampleAsset);
+    final plan = await _planOnce();
+    final s = plan.of[f.id];
+    if (s == null) return await _asset(sampleAsset);
+    if (s.sha256 == null) return await _asset('$sampleDir${s.id}.webp');
+    try {
+      return await (_samples[s.sha256!] ??= plan.store!.file(s).readAsBytes().then(_decode));
+    } on Object {
+      return await _asset(sampleAsset); // 쓰는 중에 앱 캐시를 지운 경우.
+    }
   }
 
-  Future<Set<String>> _assetList() => _assets ??= () async {
-    try {
-      return (await AssetManifest.loadFromAssetBundle(_bundle)).listAssets().toSet();
-    } on Object {
-      return const <String>{}; // 목록을 못 읽으면 모두 기본 견본
-    }
-  }();
+  Future<ui.Image> _asset(String path) => _samples[path] ??= _bundle
+      .load(path)
+      .then((d) => _decode(d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes)));
 
-  Future<ui.Image> _decode(String asset) async {
-    final data = await _bundle.load(asset);
-    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+  Future<ui.Image> _decode(Uint8List bytes) async {
+    final codec = await ui.instantiateImageCodec(bytes);
     final frame = await codec.getNextFrame();
     codec.dispose();
     return frame.image;
@@ -82,6 +96,32 @@ class FilterThumbs {
     });
   }
 
+  /// 카메라 묶음 카드: 기본 견본에 그 묶음을 통째로 (색·빛·입자·날짜·종이). 같은 사람이라 카메라끼리 견줘 볼 수 있다.
+  Future<ui.Image?> ofCamera(CameraDef c) {
+    final key = FilterSlot.cameraSlotId(c.id);
+    final hit = _done[key];
+    if (hit != null) return Future.syncValue(hit);
+    return _pending.putIfAbsent(key, () {
+      final job = (_queue ?? Future<void>.value()).then((_) async {
+        try {
+          final f = builtInFilters.firstWhere((f) => f.id == c.filterId);
+          return _done[key] = await bakeLook(
+            await _asset(sampleAsset),
+            FilterLayer.camera(c, f, CameraLens.rear),
+            luts,
+            bundle: _bundle,
+          );
+        } on Object {
+          return null;
+        }
+      });
+      _queue = job.then((_) {}, onError: (Object _) {});
+      return job.whenComplete(() {
+        unawaited(_pending.remove(key));
+      });
+    });
+  }
+
   Future<ui.Image?> _bake(FilterDef f) async {
     try {
       final base = await sample(f);
@@ -97,5 +137,8 @@ class FilterThumbs {
 }
 
 final filterThumbsProvider = Provider<FilterThumbs>(
-  (ref) => FilterThumbs(luts: ref.watch(lutCacheProvider)),
+  (ref) => FilterThumbs(
+    luts: ref.watch(lutCacheProvider),
+    store: () => ref.read(sampleStoreProvider.future),
+  ),
 );

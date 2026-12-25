@@ -5,6 +5,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
@@ -23,15 +24,21 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AI 사진 전송 동의를 처음 한 번 묻는다 (AI 기능 이용 정책 제1조). 동의했으면 바로 true.
+/// 만 18세 미만일 수 있으면 단추 자체가 '보호자 동의 받았어요' 다 (ADR 0044, OpenAI 약관 3.3(c)).
 Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref, String templateId) async {
   if (ref.read(aiConsentProvider)) return true;
   final l = AppLocalizations.of(context);
   ref.read(analyticsProvider).aiConsentView(tool: templateId);
+  final teen = ref.read(appSettingsProvider).ageBand(DateTime.now()) == AgeBand.age14to17;
   final ok = await showBcSheet(
     context,
     title: l.aiConsentTitle,
-    body: '${l.aiConsentBody}\n${l.aiConsentProcessor('OpenAI')}',
-    primary: l.aiConsentAccept,
+    body: [
+      l.aiConsentBody,
+      l.aiConsentProcessor('OpenAI'),
+      if (teen) l.aiConsentGuardian,
+    ].join('\n'),
+    primary: teen ? l.aiConsentGuardianAccept : l.aiConsentAccept,
     secondary: l.commonLater,
   );
   if (ok != true) return false;

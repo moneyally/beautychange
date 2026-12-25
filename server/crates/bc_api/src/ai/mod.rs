@@ -15,23 +15,20 @@ pub mod http;
 pub mod openai;
 pub mod popular;
 pub mod reports;
-pub mod storage;
 pub mod templates;
 
 use crate::{
     credits,
     error::ApiError,
     jobs::{Job, PgQueue, Queue},
+    storage::{ImageKind, Storage},
 };
 use chrono::{Datelike, Utc};
 use openai::{EditError, EditRequest, ImageEditor};
 use serde_json::json;
 use sqlx::PgPool;
-use std::{future::Future, pin::Pin, sync::Arc, time::Duration};
-use storage::{ImageKind, Storage};
+use std::{sync::Arc, time::Duration};
 use uuid::Uuid;
-
-pub type BoxFut<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 pub const JOB_KIND: &str = "ai.template";
 /// 일꾼 임대 시간. OpenAI 요청 시간 상한(170초)보다 길게.
@@ -97,9 +94,10 @@ fn prefix(job: Uuid) -> String {
     format!("ai/{}", job.simple())
 }
 
-/// 앱과 같은 셈: 출생연도로 가장 어린 나이를 잡아 14 미만이면 미성년 보호.
-pub fn is_under14(birth_year: Option<i32>, year: i32) -> bool {
-    birth_year.is_some_and(|y| year - y - 1 < 14)
+/// 올해 15살이 되는 해부터 쓴다 (ADR 0044). 그 해면 생일 전이어도 만 14세라, 개인정보보호법의
+/// '만 14세 미만 법정대리인 동의'(22조의2) 대상이 우리 서버에 들어오지 않는다. 앱도 처음 화면에서 막는다.
+pub fn too_young(birth_year: Option<i32>, year: i32) -> bool {
+    birth_year.is_some_and(|y| year - y < 15)
 }
 
 impl AiService {
@@ -163,18 +161,13 @@ impl AiService {
             .filter(|k| !k.is_empty() && k.len() <= 64)
             .map(str::to_string);
 
-        let (birth_year, guardian): (Option<i32>, Option<chrono::DateTime<Utc>>) =
-            sqlx::query_as("SELECT birth_year, guardian_consent_at FROM users WHERE id = $1")
+        let birth_year: Option<i32> =
+            sqlx::query_scalar("SELECT birth_year FROM users WHERE id = $1")
                 .bind(user)
                 .fetch_one(&self.db)
                 .await?;
-        if is_under14(birth_year, Utc::now().year()) {
-            if guardian.is_none() {
-                return Err(ApiError::Forbidden("guardian_required"));
-            }
-            if t.minor_hidden {
-                return Err(ApiError::Forbidden("minor_restricted"));
-            }
+        if too_young(birth_year, Utc::now().year()) {
+            return Err(ApiError::Forbidden("minor_restricted"));
         }
 
         if let Some(k) = &client_key

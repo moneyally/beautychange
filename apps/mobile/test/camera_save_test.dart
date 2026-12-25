@@ -28,6 +28,7 @@ Future<TestApp> shoot(
   WidgetTester tester, {
   required FilterDef filter,
   bool keepRaw = true,
+  Map<String, Map<String, Object>> ops = const {},
   bool pro = false,
   FakeMediaLibrary? media,
   FakePermissionGateway? permissions,
@@ -36,6 +37,7 @@ Future<TestApp> shoot(
   app.camera
     ..keepRaw = keepRaw
     ..rawFilterId = filter.id
+    ..rawOps = ops
     ..rawFilterAmount = 70;
   await app.pump(tester, location: Routes.cameraWith(filterId: filter.id));
   await settle(tester);
@@ -88,6 +90,54 @@ void main() {
     final r = app.render.exports.single;
     expect(angleOf(r), 90);
     expect(filtersOf(r), isEmpty);
+  });
+
+  testWidgets('카메라 묶음으로 찍으면 필터·빛·입자·날짜가 저장에 다 들어가고, 편집기에선 한 번에 되돌려진다', (tester) async {
+    final camera = builtInCameras.firstWhere((c) => c.id == 'digicam');
+    final app = TestApp();
+    app.camera
+      ..keepRaw = true
+      ..rawFilterId = camera.filterId
+      ..rawFilterAmount = 100
+      ..rawOps = ({...camera.ops}..remove('filter.lut'));
+    await app.pump(tester, location: Routes.cameraWith(filterId: 'camera:digicam'));
+    await settle(tester);
+    expect(app.camera.left?.ops.keys, camera.ops.keys.where((k) => k != 'filter.lut'));
+    await tester.tap(find.bySemanticsLabel(en.cameraShutter));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('camera.review.edit')));
+    await settle(tester);
+    final page = tester.widget<EditorPage>(find.byType(EditorPage));
+    final editor = editorControllerProvider(
+      EditorArgs(
+        sourcePath: page.sourcePath,
+        projectId: page.projectId,
+        category: page.category,
+        rotateTurns: page.rotateTurns,
+        filterId: page.filterId,
+        filterAmount: page.filterAmount,
+        opsJson: page.opsJson,
+      ),
+    );
+    final ops = app.container.read(editor).stack.active;
+    expect({for (final o in ops) o.type: o.params}, camera.ops);
+    await app.container.read(editor.notifier).undo();
+    expect(app.container.read(editor).stack.active, isEmpty);
+  });
+
+  testWidgets('카메라 묶음 그대로 [저장]: 저장 계획에도 같은 값이 든다', (tester) async {
+    final camera = builtInCameras.firstWhere((c) => c.id == 'night_flash');
+    final app = await shoot(
+      tester,
+      filter: builtInFilters.firstWhere((f) => f.id == camera.filterId),
+      ops: {...camera.ops}..remove('filter.lut'),
+    );
+    await tapSave(tester);
+    final steps = {
+      for (final s in app.render.exports.single.plan.steps) s.tool.id: s.params['amount'],
+    };
+    expect(steps['effect.flash'], camera.ops['effect.flash']!['amount']);
+    expect(steps['effect.grain'], camera.ops['effect.grain']!['amount']);
   });
 
   testWidgets('돌리지 않았으면 회전 줄이 없다', (tester) async {

@@ -7,7 +7,8 @@ Future<void> main(List<String> args) async {
   final runner = CommandRunner<int>('bc_tool', '뷰티체인지 SSOT 생성·검사·LUT 도구')
     ..addCommand(GenCommand())
     ..addCommand(CheckCommand())
-    ..addCommand(LutCommand());
+    ..addCommand(LutCommand())
+    ..addCommand(SamplesCommand());
   try {
     exitCode = await runner.run(args) ?? 0;
   } on UsageException catch (e) {
@@ -198,6 +199,54 @@ class _LutIdentity extends Command<int> {
   @override
   int run() {
     writeIdentity(Repo.find(), argResults!.option('out')!, int.parse(argResults!.option('size')!));
+    return 0;
+  }
+}
+
+class SamplesCommand extends Command<int> {
+  new() {
+    addSubcommand(_SamplesPush());
+  }
+
+  @override
+  String get name => 'samples';
+
+  @override
+  String get description => '견본 사진 (ssot/samples.yaml)';
+}
+
+class _SamplesPush extends Command<int> {
+  new() {
+    argParser.addOption('server', mandatory: true, help: '서버 주소, 예: https://api.example.com');
+  }
+
+  @override
+  String get name => 'push';
+
+  @override
+  String get description => '견본을 우리 서버에 맞춘다. 운영자 토큰은 환경 변수 BC_ADMIN_TOKEN';
+
+  @override
+  Future<int> run() async {
+    final token = Platform.environment['BC_ADMIN_TOKEN'] ?? '';
+    if (token.isEmpty) {
+      stderr.writeln('BC_ADMIN_TOKEN 이 없어요');
+      return 64;
+    }
+    final server = Uri.parse(argResults!.option('server')!);
+    final local = const {'localhost', '127.0.0.1'}.contains(server.host);
+    if (server.scheme != 'https' && !local) {
+      stderr.writeln('토큰이 새지 않게 https 주소만 받아요');
+      return 64;
+    }
+    final s = Ssot.load(Repo.find());
+    final r = await pushSamples(
+      samples: s.samples,
+      repo: s.repo,
+      server: server,
+      adminToken: token,
+    );
+    stdout.writeln('올림 ${r.put} · 그대로 ${r.same} · 지움 ${r.removed}');
     return 0;
   }
 }

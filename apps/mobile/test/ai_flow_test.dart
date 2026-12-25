@@ -3,7 +3,6 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
-import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
@@ -66,20 +65,6 @@ void main() {
       expect(couple, greaterThan(0));
       expect(find.text(en.aiTplStudioProfile), findsNothing);
       expect(others, isNotEmpty);
-    });
-
-    testWidgets('만 14세 미만에게는 옷을 바꾸는 템플릿이 목록에서 빠진다', (tester) async {
-      final kid = DateTime.now().year - 10;
-      final app = TestApp(
-        aiApi: FakeAiApi(),
-        settings: AppSettings(onboardingDone: true, birthYear: kid),
-      );
-      await app.pump(tester);
-      final shown = app.container.read(aiTemplatesProvider);
-      expect(builtInAiTemplates.any((t) => t.minorHidden), isTrue);
-      expect(shown.any((t) => t.minorHidden), isFalse);
-      expect(shown.length, builtInAiTemplates.where((t) => t.listed && !t.minorHidden).length);
-      expect(app.container.read(aiFreeEditProvider), isNull, reason: '말로 고치기는 옷도 바꿀 수 있어 숨김');
     });
 
     testWidgets('어른에게는 템플릿이 모두 보인다', (tester) async {

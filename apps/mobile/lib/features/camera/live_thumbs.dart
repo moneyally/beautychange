@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
@@ -32,9 +34,14 @@ class LiveThumbs extends ChangeNotifier {
   /// 지금 프레임 번호 (아직 없으면 -1).
   int get gen => _gen;
 
-  /// [f] 를 세기 [amount](0~1)로 입힌 그림. 아직이면 앞 프레임 그림, 그것도 없으면 null. 지금 프레임으로 굽기를 건다.
-  ui.Image? imageFor(FilterDef f, double amount) {
-    final key = '${f.id}@${amount.toStringAsFixed(2)}';
+  /// 칸 [slot] 의 모양([layer] = 지금 렌즈·세기)을 입힌 그림. 아직이면 앞 프레임 그림, 그것도 없으면 null.
+  /// 지금 프레임으로 굽기를 건다. 필터는 색만, 카메라 묶음은 빛·흐림까지 입힌다 (그게 그 카메라의 얼굴이라).
+  ui.Image? imageFor(FilterSlot slot, FilterLayer layer) {
+    final f = slot.filter;
+    if (f == null) return null;
+    final amount = layer.intensity / 100;
+    // 렌즈마다 색표가 달라도 열쇠엔 안 넣는다: 렌즈를 바꾸면 새 프레임이 와서 다시 굽는다.
+    final key = '${slot.id}@${layer.intensity}@${layer.effectsJson}@${layer.ops}';
     final hit = _done[key];
     // 굽는 중 표시는 프레임마다 따로: 앞 프레임 굽기가 밀려 있어도 새 프레임 굽기를 건다 (앞 것은 건너뛴다).
     final job = '$key#$_gen';
@@ -45,8 +52,9 @@ class LiveThumbs extends ChangeNotifier {
       final run = (_queue ?? Future<void>.value()).then((_) async {
         if (_disposed || gen != _gen) return; // 그 사이 새 프레임이 왔으면 새 걸로 다시 부른다
         try {
-          final table = await luts.table(f.id, lens: lens);
-          final out = await bakeLut(frame, table, amount: amount);
+          final out = slot.camera == null
+              ? await bakeLut(frame, await luts.table(f.id, lens: lens), amount: amount)
+              : await bakeLook(frame, layer, luts, lens: lens, paper: false);
           if (_disposed) return;
           _done[key] = (gen, out);
           notifyListeners();

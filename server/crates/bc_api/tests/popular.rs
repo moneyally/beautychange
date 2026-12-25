@@ -2,13 +2,13 @@
 mod common;
 
 use axum::{Router, body::Body, http::Request};
+use bc_api::storage::{BoxFut, LocalStorage, Storage};
 use bc_api::{
     AppState,
     ai::{
-        AiService, BoxFut,
+        AiService,
         crypto::EncryptedStorage,
         openai::{EditError, EditRequest, ImageEditor},
-        storage::{LocalStorage, Storage},
     },
     router,
 };
@@ -46,6 +46,7 @@ async fn env(with_ai: bool) -> (Router, sqlx::PgPool) {
         admin_token_hash: None,
         revenuecat: None,
         accounts: None,
+        media: common::media(),
         mailer: None,
     });
     (app, db)

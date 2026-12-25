@@ -15,6 +15,7 @@ const Map<String, IconData> paramIcons = {
   'fade': Icons.gradient,
   'glitter': Icons.auto_awesome,
   'halation': Icons.flare,
+  'chroma': Icons.gradient,
   'highlight': Icons.highlight_outlined,
   'highlights': Icons.wb_sunny_outlined,
   'horizontal': Icons.swap_horiz,

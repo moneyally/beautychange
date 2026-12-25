@@ -9,7 +9,7 @@
 use crate::{
     AppState,
     account::{Provider, insert_identity, link, me_json, merge_anonymous},
-    ai::is_under14,
+    ai::too_young,
     auth::AuthDevice,
     error::ApiError,
 };
@@ -216,8 +216,8 @@ pub async fn signup(
             .fetch_one(&mut *tx)
             .await?;
     let birth = birth.or(body.birth_year);
-    // 만 14세 미만은 보호자 동의 절차가 없어 가입을 받지 않는다 (개인정보보호법 22조의2). 출생연도를 모르면 받지 않는다.
-    if birth.is_none() || is_under14(birth, chrono::Utc::now().year()) {
+    // 올해 15살이 안 되면 가입을 받지 않는다 (ADR 0044). 출생연도를 모르면 받지 않는다.
+    if birth.is_none() || too_young(birth, chrono::Utc::now().year()) {
         return Err(ApiError::Forbidden("minor_restricted"));
     }
     let user = match signup_tx(

@@ -1,0 +1,12 @@
+# 필터 레시피 — digicam_ice (옛폰 차갑게)
+# `dart run tool/bin/bc_tool.dart lut bake --id digicam_ice` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 카메라 묶음용 (ssot/cameras.yaml). 근거: docs/research/korean_feed_looks_2026-12-25.md
+desc: "작은 센서 옛날 폰: 하늘은 하얗게 날아가고 물 빠진 차가운 색"
+ops:
+  - {white_balance: {temperature: -0.24, tint: 0.0}}
+  - {exposure: 0.14}
+  - {highlights: -0.16}
+  - {contrast: 0.16}
+  - {shadows: -0.12}
+  - {saturation: -0.32}
+  - {split_tone: {shadow_hue: 215, shadow_sat: 0.08, highlight_hue: 195, highlight_sat: 0.05}}

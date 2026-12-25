@@ -37,6 +37,69 @@ paths:
                 required: [values]
                 properties:
                   values: { type: object, additionalProperties: true }
+  /samples:
+    get:
+      operationId: listSamples
+      summary: 필터·카메라 카드의 공개 견본 사진 (ADR 0043). 기기 출입증 없이
+      description: ETag 를 주고, 안 바뀌었으면 304. 앱은 켤 때 받아 두고 다음 실행부터 보여 준다.
+      responses:
+        "200":
+          description: 보여 줄 차례대로
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Sample" } }
+        "304": { description: 그대로 }
+  /media/{file}:
+    get:
+      operationId: getSampleImage
+      summary: 견본 사진 파일. 이름이 내용의 sha256 이라 영원히 안 바뀐다
+      parameters:
+        - { name: file, in: path, required: true, schema: { type: string, pattern: "^[0-9a-f]{64}\\.webp$" } }
+      responses:
+        "200":
+          description: WebP
+          content: { image/webp: { schema: { type: string, format: binary } } }
+        "304": { description: 그대로 }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/samples/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9_]{1,60}$" } }
+    put:
+      operationId: adminPutSample
+      summary: 견본 넣기·바꾸기 (운영자). WebP, 300KB 까지, 촬영 정보(EXIF·XMP)가 든 파일은 거절
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [image, license]
+              properties:
+                image: { type: string, contentEncoding: base64 }
+                tags: { type: array, items: { type: string } }
+                filters: { type: array, items: { type: string } }
+                person: { type: [string, "null"] }
+                license: { type: string, enum: [cc0, own] }
+                source_url: { type: [string, "null"], description: own 이 아니면 필수, https }
+                author: { type: [string, "null"] }
+                sort: { type: integer }
+      responses:
+        "200": { description: 저장한 파일의 sha256 }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: adminDeleteSample
+      summary: 견본 지우기 (운영자). 다른 견본이 안 쓰는 파일은 디스크에서도 지운다
+      responses:
+        "204": { description: 지움 (없던 것이어도) }
+        "401": { $ref: "#/components/responses/Error" }
   /devices:
     post:
       operationId: createDevice
@@ -180,7 +243,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
         "400": { $ref: "#/components/responses/Error", description: "bad_email, password_too_short, password_too_long, password_too_common" }
-        "403": { $ref: "#/components/responses/Error", description: "minor_restricted (만 14세 미만 또는 출생연도 모름)" }
+        "403": { $ref: "#/components/responses/Error", description: "minor_restricted (올해 15살이 안 되거나 출생연도 모름)" }
         "409": { $ref: "#/components/responses/Error", description: email_taken }
   /auth/password/login:
     post:
@@ -497,6 +560,17 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    Sample:
+      type: object
+      required: [id, sha256, width, height, tags, filters, person]
+      properties:
+        id: { type: string }
+        sha256: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        tags: { type: array, items: { type: string }, description: 어울리는 필터 분류 }
+        filters: { type: array, items: { type: string }, description: 이 필터엔 꼭 이 사진 }
+        person: { type: [string, "null"], description: 같은 사람이면 같은 값 }
     Me:
       type: object
       required: [user_id, credits, account]

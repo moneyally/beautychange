@@ -15,7 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum _Step { value, goal, age, guardian, pick }
+enum _Step { value, goal, age, tooYoung, pick }
 
 /// 첫 실행 온보딩 (설계서 3장). 권한은 묻지 않는다: 사진은 시스템 선택기, 카메라는 카메라 탭에서.
 class OnboardingPage extends ConsumerStatefulWidget {
@@ -35,11 +35,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     ref.read(analyticsProvider).onboardingStepView(step: 0);
   }
 
-  /// 한 단계 뒤로. 보호자 안내·사진 고르기에서는 나이로, 나이에서는 목표로.
+  /// 한 단계 뒤로. 나이 안내·사진 고르기에서는 나이로, 나이에서는 목표로.
   void _back() => _go(switch (_step) {
     _Step.value || _Step.goal => _Step.value,
     _Step.age => _Step.goal,
-    _Step.guardian || _Step.pick => _Step.age,
+    _Step.tooYoung || _Step.pick => _Step.age,
   });
 
   void _go(_Step next) {
@@ -48,9 +48,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   }
 
   void _confirmAge() {
+    final settings = AppSettings(birthYear: _year);
+    // 올해 15살이 안 되면 시작하지 않는다 (ADR 0044). 고른 해도 저장하지 않는다 — 잘못 골랐으면 다시 고른다.
+    if (settings.ageBand(DateTime.now()) == AgeBand.under14) return _go(_Step.tooYoung);
     ref.read(appSettingsProvider.notifier).update((s) => s.copyWith(birthYear: _year));
-    final band = ref.read(appSettingsProvider).ageBand(DateTime.now());
-    _go(band == AgeBand.under14 ? _Step.guardian : _Step.pick);
+    _go(_Step.pick);
   }
 
   Future<void> _pick() async {
@@ -110,11 +112,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                             onChanged: (y) => _year = y,
                             onConfirm: _confirmAge,
                           ),
-                          _Step.guardian => _StepScaffold(
-                            title: l.guardianTitle,
-                            body: l.guardianBody,
-                            primary: l.commonContinue,
-                            onPrimary: () => _go(_Step.pick),
+                          _Step.tooYoung => _StepScaffold(
+                            title: l.onboardingTooYoungTitle,
+                            body: l.onboardingTooYoungBody,
+                            primary: l.onboardingTooYoungButton,
+                            onPrimary: _back,
                           ),
                           _Step.pick => _StepScaffold(
                             title: l.onboardingPickTitle,

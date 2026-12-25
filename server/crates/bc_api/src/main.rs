@@ -1,8 +1,9 @@
 use bc_api::{
     AppState,
-    ai::{AiService, crypto::EncryptedStorage, openai::OpenAiImages, storage::LocalStorage},
+    ai::{AiService, crypto::EncryptedStorage, openai::OpenAiImages},
     config::Config,
     db, router,
+    storage::LocalStorage,
 };
 use std::{sync::Arc, time::Duration};
 use tracing_subscriber::EnvFilter;
@@ -118,6 +119,7 @@ async fn main() -> anyhow::Result<()> {
         }),
         accounts,
         mailer: build_mailer(&cfg)?,
+        media: Arc::new(LocalStorage::new(&cfg.storage_dir)),
     };
     let listener = tokio::net::TcpListener::bind(cfg.listen).await?;
     tracing::info!(listen = %cfg.listen, "bc_api 시작");

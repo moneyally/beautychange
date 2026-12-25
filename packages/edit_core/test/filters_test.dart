@@ -46,6 +46,27 @@ void main() {
       expect(order.length, builtInFilters.length + 1);
     });
 
+    test('카메라 묶음은 원본 바로 다음, 필터는 하나도 안 빠진다', () {
+      final all = FilterOrder.build(
+        filters: builtInFilters,
+        categories: builtInFilterCategories,
+        cameras: builtInCameras,
+        favorites: const ['film_warm'],
+      );
+      final n = builtInCameras.length;
+      expect(
+        [for (final s in all.slots.skip(1).take(n)) s.camera?.id],
+        [for (final c in builtInCameras) c.id],
+      );
+      expect(all[n + 1].id, 'film_warm');
+      expect(all.length, 1 + n + builtInFilters.length);
+      // 카메라가 쓰는 색 필터도 필터 칸으로 따로 남아 있다 (이름이 겹치지 않는다).
+      final digicam = builtInCameras.firstWhere((c) => c.id == 'digicam');
+      expect(all.indexOf('camera:digicam'), lessThan(all.indexOf(digicam.filterId)));
+      expect(all[all.indexOf(digicam.filterId)].camera, isNull);
+      expect(all[all.firstIndexOfCategory('digicam')].camera, isNull);
+    });
+
     test('끝에서 순환하지 않는다', () {
       expect(order.hasPrevious(0), isFalse);
       expect(order.hasNext(order.length - 1), isFalse);
@@ -57,6 +78,47 @@ void main() {
       expect(order[i].favorite, isFalse);
       expect(order.indexOf(null), 0);
       expect(order.indexOf('없는필터'), 0);
+    });
+  });
+
+  group('카메라 묶음', () {
+    final c = builtInCameras.firstWhere((c) => c.id == 'digicam');
+
+    test('50 이 정해 둔 값 그대로, 진하기·입자가 각각 제 것만 움직인다', () {
+      expect(c.values(), c.ops);
+      int amount(Map<String, Map<String, Object>> v, String id) => v[id]!['amount']! as int;
+      final soft = amount(c.ops, 'effect.soft');
+      final grain = amount(c.ops, 'effect.grain');
+      final weak = c.values(strength: 25);
+      expect(amount(weak, 'filter.lut'), 50);
+      expect(amount(weak, 'effect.soft'), soft ~/ 2);
+      expect(amount(weak, 'effect.grain'), grain);
+      final rough = c.values(grain: 100);
+      expect(amount(rough, 'effect.grain'), grain * 2);
+      expect(rough['effect.grain']!['chroma'], c.ops['effect.grain']!['chroma']);
+      expect(amount(rough, 'effect.soft'), soft);
+      expect(amount(c.values(strength: 100), 'filter.lut'), 100, reason: '필터 색은 100 이 끝');
+      expect(c.values(strength: 0)['overlay.datestamp'], c.ops['overlay.datestamp']);
+    });
+
+    test('진하기·입자는 카메라마다 기억하고, 저장했다 읽어도 그대로다', () {
+      var s = FilterIntensityStore();
+      expect(s.cameraOf(c), (strength: 50, grain: 50));
+      s = s.setCamera(c, strength: 80).setCamera(c, grain: 120);
+      expect(FilterIntensityStore.fromJson(s.toJson()).cameraOf(c), (strength: 80, grain: 100));
+      final other = builtInCameras.firstWhere((o) => o.id != c.id);
+      expect(s.cameraOf(other), (strength: 50, grain: 50));
+      expect(s.resetCamera(c).cameraOf(c), (strength: 50, grain: 50));
+    });
+
+    test('풀어 넣은 묶음은 되돌리기 한 번에 통째로 풀린다', () {
+      final now = DateTime.utc(2026);
+      var stack = EditStack.empty;
+      for (final op in lookOps(c.filterId, 100, {...c.ops}..remove('filter.lut'), at: now)) {
+        stack = stack.apply(op);
+      }
+      expect(stack.active.map((o) => o.type).toSet(), c.ops.keys.toSet());
+      expect(stack.undo().active, isEmpty);
     });
   });
 

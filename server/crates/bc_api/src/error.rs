@@ -32,7 +32,7 @@ pub enum ApiError {
     TooLarge,
     #[error("insufficient credits")]
     InsufficientCredits,
-    /// 코드: guardian_required, minor_restricted
+    /// 코드: minor_restricted
     #[error("forbidden: {0}")]
     Forbidden(&'static str),
     /// 결과 사진이 24시간이 지나 지워짐.

@@ -4,9 +4,10 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 
-/// 필터 뒤 효과 단계 (실시간 렌더러, ADR 0016): 플래시 → 빛번짐 → 뽀샤시 → 빛 샘 → 비네트 → 그레인 → 먼지 → 반짝이.
+/// 필터 뒤 효과 단계 (실시간 렌더러, ADR 0016): 살짝 흐리게 → 플래시 → 빛번짐 → 뽀샤시 → 빛 샘 → 비네트 → 그레인 → 먼지 → 반짝이.
 ///
 /// 필터마다 정해 둔 기본 효과(ssot/filters.yaml `effects`)와 효과 도구(effect.grain·vignette·sparkle·film)를
 /// 미리보기·저장이 같은 식으로 그린다. 반짝이 자리는 사진에서 한 번 찾아 두고(밝은 곳·얼굴 둘레·눈가),
@@ -18,6 +19,7 @@ import 'package:flutter/painting.dart';
 typedef Effects = ({
   double grain,
   double grainSize,
+  double grainColor,
   double vignette,
   double halation,
   double sparkle,
@@ -29,11 +31,14 @@ typedef Effects = ({
   double bloom,
   double bloomSize,
   double flash,
+  double soft,
+  double softSize,
 });
 
 const Effects noEffects = (
   grain: 0,
   grainSize: 0.3,
+  grainColor: 0,
   vignette: 0,
   halation: 0,
   sparkle: 0,
@@ -45,6 +50,8 @@ const Effects noEffects = (
   bloom: 0,
   bloomSize: 0.5,
   flash: 0,
+  soft: 0,
+  softSize: 0.3,
 );
 
 bool hasEffects(Effects e) =>
@@ -55,6 +62,7 @@ bool hasEffects(Effects e) =>
     leakLooks.containsKey(e.leak) ||
     e.bloom > 0 ||
     e.flash > 0 ||
+    e.soft > 0 ||
     e.dust > 0;
 
 /// 빛 샘 모양 하나: 결과 칸 가장자리 바깥쪽 두 곳에서 번지는 빛. 자리는 칸 0~1 (밖으로 나가도 된다),
@@ -322,10 +330,49 @@ Future<(Uint8List, int, int)?> sparkleSearchPixels(ui.Image small) async {
 }
 
 /// 그레인 무늬 (256×256 회색 잡음, 늘 같은 무늬). 한 번만 만든다.
-Future<ui.Image> grainTile() => _grain ??= _makeGrain();
+/// [color] 면 칸마다 빨강·초록·파랑이 따로 노는 색 알갱이 (작은 센서의 어두운 곳 노이즈).
+Future<ui.Image> grainTile({bool color = false}) =>
+    color ? _colorGrain ??= _makeGrain(color: true) : _grain ??= _makeGrain();
 Future<ui.Image>? _grain;
+Future<ui.Image>? _colorGrain;
 
-Future<ui.Image> _makeGrain() {
+/// 시험마다 시간 흐름(가짜 시계)이 달라 앞 시험이 만들다 만 무늬를 물려받으면 영영 기다린다 → 시험 앞에서 비운다.
+@visibleForTesting
+void resetGrainTiles() => _grain = _colorGrain = null;
+
+/// 효과가 쓰는 알갱이 무늬 (없으면 null).
+Future<GrainTiles> grainFor(Effects e) async => (
+  gray: e.grain > 0 ? await grainTile() : null,
+  color: e.grain > 0 && e.grainColor > 0 ? await grainTile(color: true) : null,
+);
+
+/// 두 무늬를 다 준비할 때 (미리보기는 막대를 움직이는 중에 기다리지 않게 미리 만들어 둔다).
+final Effects allGrain = grainOnly(1, color: 1);
+
+Effects grainOnly(double amount, {double color = 0}) => (
+  grain: amount,
+  grainSize: noEffects.grainSize,
+  grainColor: color,
+  vignette: 0,
+  halation: 0,
+  sparkle: 0,
+  sparkleSize: noEffects.sparkleSize,
+  sparkleStyle: noEffects.sparkleStyle,
+  sparkleSource: noEffects.sparkleSource,
+  leak: 'none',
+  dust: 0,
+  bloom: 0,
+  bloomSize: noEffects.bloomSize,
+  flash: 0,
+  soft: 0,
+  softSize: noEffects.softSize,
+);
+
+/// 알갱이 무늬 두 장: 밝기만 흔들리는 것, 색까지 흔들리는 것.
+typedef GrainTiles = ({ui.Image? gray, ui.Image? color});
+const GrainTiles noGrain = (gray: null, color: null);
+
+Future<ui.Image> _makeGrain({bool color = false}) {
   const n = 256;
   final px = Uint8List(n * n * 4);
   // 늘 같은 무늬 (선형 합동 난수, 균등 셋의 합 ≈ 가우스).
@@ -336,11 +383,15 @@ Future<ui.Image> _makeGrain() {
   }
 
   for (var i = 0; i < n * n; i++) {
-    final g = ((next() + next() + next()) / 3 - 0.5) * 2; // -1~1, 가운데로 몰림
-    final v = (128 + g * 110).round().clamp(0, 255);
+    int speck() {
+      final g = ((next() + next() + next()) / 3 - 0.5) * 2; // -1~1, 가운데로 몰림
+      return (128 + g * 110).round().clamp(0, 255);
+    }
+
+    final v = speck();
     px[i * 4] = v;
-    px[i * 4 + 1] = v;
-    px[i * 4 + 2] = v;
+    px[i * 4 + 1] = color ? speck() : v;
+    px[i * 4 + 2] = color ? speck() : v;
     px[i * 4 + 3] = 255;
   }
   final done = Completer<ui.Image>();
@@ -350,6 +401,7 @@ Future<ui.Image> _makeGrain() {
 
 /// 효과를 [out] 칸에 그린다 (색·톤 단계를 그린 다음 위에). [twinkle] 은 0~1 반짝임 박자 (카메라만). [toOut] 은 원본 그림 0~1 좌표를 결과 칸 좌표로 옮긴다.
 /// [withBase] 는 원본 그림을 레시피와 같은 자리에 그리는 함수 (빛번짐용, 층 칠하기 · 그림 칠하기).
+/// [result] 는 이 단계 앞까지 끝난 사진(색·톤·화장)을 다시 그리는 함수 — '살짝 흐리게'가 그 위에 흐린 겹을 얹는다.
 void paintEffects(
   Canvas canvas,
   Size out,
@@ -357,18 +409,32 @@ void paintEffects(
   required Offset? Function(double x, double y) toOut,
   required void Function(Canvas canvas, Paint layer, Paint image) withBase,
   List<SparklePoint> sparkles = const [],
-  ui.Image? grain,
+  GrainTiles grain = noGrain,
   double? twinkle,
+  void Function(Canvas canvas)? result,
 }) {
   final long = math.max(out.width, out.height);
   final area = Offset.zero & out;
   canvas
     ..save()
     ..clipRect(area);
+  if (e.soft > 0 && result != null) {
+    // 살짝 흐리게: 끝난 사진 위에 흐린 겹을 반투명으로. 또렷한 결은 남고 경계만 물러진다
+    // (전부 흐리면 초점 나간 사진이 된다). 크기는 긴 변 비율이라 미리보기와 저장이 같다.
+    final sigma = long / 1000 * (1 + e.softSize * 7);
+    canvas.saveLayer(
+      area,
+      Paint()
+        ..color = Color.fromRGBO(0, 0, 0, (e.soft * 0.85).clamp(0, 1))
+        ..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.clamp),
+    );
+    result(canvas);
+    canvas.restore();
+  }
   if (e.flash > 0) _paintFlash(canvas, area, long, e.flash);
   if (e.halation > 0) {
     // 아주 밝은 곳(밝기 0.75↑)만 남겨 빨강~주황으로 물들이고 흐려서 화면 섞기.
-    final sigma = long / 150;
+    // 필름처럼 불빛 바로 둘레는 진하게, 그 바깥은 넓고 옅게 두 겹.
     final extract = ColorFilter.matrix([
       for (final k in [1.0, 0.35, 0.08]) ...[
         4 * 0.2126 * k,
@@ -383,16 +449,19 @@ void paintEffects(
       1,
       0,
     ]);
-    withBase(
-      canvas,
-      Paint()
-        ..blendMode = BlendMode.screen
-        ..color = Color.fromRGBO(0, 0, 0, (e.halation * 0.9).clamp(0, 1))
-        ..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-      Paint()
-        ..filterQuality = FilterQuality.medium
-        ..colorFilter = extract,
-    );
+    for (final (div, a) in [(150.0, 0.9), (42.0, 0.55)]) {
+      final sigma = long / div;
+      withBase(
+        canvas,
+        Paint()
+          ..blendMode = BlendMode.screen
+          ..color = Color.fromRGBO(0, 0, 0, (e.halation * a).clamp(0, 1))
+          ..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = extract,
+      );
+    }
   }
   if (e.bloom > 0) {
     // 뽀샤시 (안개 필터 느낌): 밝은 곳(밝기 0.6↑)만 거의 흰빛으로 뽑아 작은·큰 흐림 두 겹을 화면 섞기.
@@ -463,21 +532,24 @@ void paintEffects(
         ..shader = ui.Gradient.radial(area.center, long * 0.75, colors, const [0, 0.55, 1]),
     );
   }
-  if (e.grain > 0 && grain != null) {
+  if (e.grain > 0) {
     // 무늬 한 칸 크기를 긴 변 비율로 — 미리보기(작은 칸)와 저장(큰 그림)이 같은 결로 보인다.
     final scale = long / 1400 * (0.6 + e.grainSize * 1.4);
-    canvas.drawRect(
+    for (final (tile, share) in [(grain.gray, 1 - e.grainColor), (grain.color, e.grainColor)]) {
+      if (tile == null || share <= 0) continue;
+      canvas.drawRect(
       area,
       Paint()
         ..blendMode = BlendMode.overlay
-        ..color = Color.fromRGBO(0, 0, 0, (e.grain * 0.55).clamp(0, 1))
+        ..color = Color.fromRGBO(0, 0, 0, (e.grain * 0.55 * share).clamp(0, 1))
         ..shader = ImageShader(
-          grain,
+          tile,
           TileMode.repeated,
           TileMode.repeated,
           Float64List.fromList([scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
         ),
     );
+    }
   }
   if (e.dust > 0) _paintDust(canvas, out, long, e.dust);
   if (e.sparkle > 0 && sparkles.isNotEmpty) {
@@ -501,37 +573,48 @@ void paintEffects(
   canvas.restore();
 }
 
-/// 정면 플래시 (디카·일회용 느낌): 카메라에 붙은 플래시는 렌즈 축에서 비추니 칸 가운데(조금 위)가 밝고
-/// 멀어질수록 빛이 모자라 어두워진다. 가운데는 흰빛 화면 섞기, 가장자리는 곱하기로 빛 떨어짐.
+/// 정면 플래시 (디카·일회용 느낌): 빛이 렌즈 바로 옆에서 나와 가까운 가운데만 환하고, 멀어질수록 급히 어두워진다.
+/// 가운데는 빛을 **곱해서** 밝힌다(닷지) — 흰빛을 더하면 검은 머리·동공까지 뿌옇게 떠서 안개처럼 보인다.
+/// 흰 옷·이마처럼 원래 밝은 곳은 하얗게 날아가는데, 그게 플래시 사진이다.
 void _paintFlash(Canvas canvas, Rect area, double long, double amount) {
   final a = amount.clamp(0.0, 1.0);
   final c = Offset(area.width * 0.5, area.height * 0.42);
-  final edge = (255 * (1 - 0.5 * a)).round();
+  int gray(double v) => (255 * v).round().clamp(0, 255);
+  final edge = gray(1 - 0.78 * a);
+  final mid = gray(1 - 0.3 * a);
+  // 닷지 s → 밝기 1/(1-s) 배. 0.36 이면 가운데 약 1.56배.
+  final hot = gray(0.36 * a);
+  final warm = gray(0.17 * a);
   canvas
+    ..drawRect(
+      area,
+      Paint()
+        ..blendMode = BlendMode.colorDodge
+        ..shader = ui.Gradient.radial(
+          c,
+          long * 0.46,
+          [
+            Color.fromRGBO(hot, hot, hot, 1),
+            Color.fromRGBO(warm, warm, warm, 1),
+            const Color(0xFF000000),
+          ],
+          const [0, 0.55, 1],
+        ),
+    )
     ..drawRect(
       area,
       Paint()
         ..blendMode = BlendMode.multiply
         ..shader = ui.Gradient.radial(
           c,
-          long * 0.85,
-          [const Color(0xFFFFFFFF), const Color(0xFFFFFFFF), Color.fromRGBO(edge, edge, edge, 1)],
-          const [0, 0.3, 1],
-        ),
-    )
-    ..drawRect(
-      area,
-      Paint()
-        ..blendMode = BlendMode.screen
-        ..shader = ui.Gradient.radial(
-          c,
-          long * 0.42,
+          long * 0.72,
           [
-            Color.fromRGBO(255, 252, 246, 0.42 * a),
-            Color.fromRGBO(255, 252, 246, 0.16 * a),
-            const Color(0x00FFFFFF),
+            const Color(0xFFFFFFFF),
+            const Color(0xFFFFFFFF),
+            Color.fromRGBO(mid, mid, mid, 1),
+            Color.fromRGBO(edge, edge, edge, 1),
           ],
-          const [0, 0.5, 1],
+          const [0, 0.34, 0.64, 1],
         ),
     );
 }

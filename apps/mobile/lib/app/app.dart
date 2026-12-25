@@ -3,6 +3,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/session_tracker.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/samples/sample_store.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +15,10 @@ class BeautychangeApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // 켤 때 한 번 원격 설정을 받아 둔다 (적용은 다음 실행).
-    ref.listen(remoteConfigSyncProvider, (_, _) {});
+    // 견본 사진도 서버 것으로 맞춰 둔다 (보이는 것은 다음 실행부터).
+    ref
+      ..listen(remoteConfigSyncProvider, (_, _) {})
+      ..listen(sampleSyncProvider, (_, _) {});
     final mode = ref.watch(appSettingsProvider.select((s) => s.themeMode));
     final language = ref.watch(appSettingsProvider.select((s) => s.language));
     // 세션 시작·기기 등급 분석 (앱을 켤 때, 30분 넘게 비웠다 돌아올 때).

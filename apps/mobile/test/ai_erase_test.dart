@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:beautychange/app/router.dart';
-import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -133,16 +132,6 @@ void main() {
             .first,
       );
       expect(find.text(en.aiTplErase), findsOneWidget);
-    });
-
-    testWidgets('만 14세 미만에게는 지우기가 없다', (tester) async {
-      final kid = DateTime.now().year - 10;
-      final app = TestApp(
-        aiApi: FakeAiApi(),
-        settings: AppSettings(onboardingDone: true, birthYear: kid),
-      );
-      await app.pump(tester);
-      expect(app.container.read(aiEraseProvider), isNull);
     });
   });
 }

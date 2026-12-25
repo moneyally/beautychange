@@ -1,9 +1,7 @@
 import 'dart:io';
 
 import 'package:beautychange/app/router.dart';
-import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
-import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -130,20 +128,6 @@ void main() {
       expect(req.variants, 1);
       expect(req.images, hasLength(1));
       expect(app.router.state.matchedLocation, Routes.aiJob);
-    });
-
-    testWidgets('만 14세 미만: 말로 고치기 입력줄·예시 없이 템플릿만', (tester) async {
-      final kid = DateTime.now().year - 10;
-      final app = TestApp(
-        aiApi: FakeAiApi(),
-        settings: AppSettings(onboardingDone: true, birthYear: kid),
-      );
-      await app.pump(tester, location: Routes.ai);
-      final l = _l(tester);
-      expect(find.byKey(const ValueKey('ai.tab.input')), findsNothing);
-      expect(find.byKey(const ValueKey('ai.tab.example.0')), findsNothing);
-      expect(find.text(l.aiTabTitleTemplates), findsOneWidget);
-      expect(app.container.read(aiTemplatesProvider), isNotEmpty);
     });
 
     testWidgets('보관함에서 다시 연 말로 고치기는 말을 적어야 만들기가 눌린다', (tester) async {

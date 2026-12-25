@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:beautychange/features/samples/sample.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -147,6 +148,12 @@ abstract interface class AiApi {
 
   /// 원격 설정 (운영자가 바꾼 값만, 출입증 없이). 키 → 값.
   Future<Map<String, Object?>> remoteConfig();
+
+  /// 필터·카메라 카드에 쓰는 공개 견본 목록 (ADR 0043, 출입증 없이).
+  Future<List<Sample>> samples();
+
+  /// 견본 사진 한 장 (WebP). 이름이 곧 내용 확인값이다.
+  Future<Uint8List> sampleImage(String sha256);
 
   /// 템플릿별 인기 수 (최근 14일 끝까지 만든 수, 출입증 없이). 적게 쓰였으면 빈 값 (ADR 0029).
   Future<Map<String, int>> popularTemplates();
@@ -304,6 +311,19 @@ class HttpAiApi implements AiApi {
     if (body case {'values': final Map<String, Object?> values}) return values;
     throw const FormatException('config: values 가 없어요');
   }
+
+  @override
+  Future<List<Sample>> samples() async {
+    final body = jsonDecode(utf8.decode(await _send('GET', '/v1/samples', auth: false)));
+    if (body case {'items': final List<Object?> items}) {
+      return [for (final j in items) ?Sample.fromJson(j)];
+    }
+    throw const FormatException('samples: items 가 없어요');
+  }
+
+  @override
+  Future<Uint8List> sampleImage(String sha256) =>
+      _send('GET', '/v1/media/$sha256.webp', auth: false);
 
   @override
   Future<AiMe> passwordSignup({

@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:bc_tool/src/ai_templates.dart';
+import 'package:bc_tool/src/cameras.dart';
 import 'package:bc_tool/src/decor.dart';
 import 'package:bc_tool/src/id_photos.dart';
 
 import 'package:bc_tool/src/repo.dart';
+import 'package:bc_tool/src/samples.dart';
 import 'package:bc_tool/src/yaml_util.dart';
 
 /// ssot/ 폴더 전체를 읽고 스키마를 검사한 결과.
@@ -52,6 +54,12 @@ class Ssot {
     s.decor = repo.exists('ssot/decor.yaml')
         ? DecorSpec.parse(yaml('ssot/decor.yaml'), s.schemaErrors)
         : DecorSpec.empty();
+    s.samples = repo.exists('ssot/samples.yaml')
+        ? parseSamples(yaml('ssot/samples.yaml'), s.schemaErrors)
+        : const [];
+    s.cameras = repo.exists('ssot/cameras.yaml')
+        ? parseCameras(yaml('ssot/cameras.yaml'), s.schemaErrors)
+        : const [];
     s.promises = yaml('ssot/promises.yaml');
     return s;
   }
@@ -70,6 +78,12 @@ class Ssot {
   late AiTemplatesSpec aiTemplates;
   late IdPhotosSpec idPhotos;
   late DecorSpec decor;
+
+  /// 견본 사진 (ADR 0043).
+  late List<SampleSpec> samples;
+
+  /// 카메라 묶음 (ADR 0045).
+  late List<CameraSpec> cameras;
 
   /// 사용자에게 한 약속 (promises.dart brokenPromises 가 본다).
   late Map<String, Object?> promises;
@@ -353,7 +367,7 @@ class ToolsSpec {
 
 // ───────────────────────── filters.yaml ─────────────────────────
 
-const filterEffects = ['grain', 'vignette', 'halation', 'dust', 'sparkle', 'bloom', 'flash'];
+const filterEffects = ['grain', 'vignette', 'halation', 'dust', 'sparkle', 'bloom', 'flash', 'soft', 'chroma'];
 const sparkleStyles = ['star', 'cross', 'heart', 'snow', 'rainbow', 'gold'];
 const sparkleSources = ['highlights', 'glasses', 'face', 'all'];
 const filterExemptions = ['gray_ramp'];
@@ -369,7 +383,6 @@ class FilterSpec {
     required this.front,
     required this.frontLut,
     required this.effects,
-    required this.lowres,
     required this.tonal,
     required this.exempt,
     required this.sha256,
@@ -388,7 +401,6 @@ class FilterSpec {
   final int? front;
   final String? frontLut;
   final Map<String, int> effects;
-  final bool lowres;
   final bool tonal;
   final List<String> exempt;
   final String? sha256;
@@ -481,7 +493,6 @@ class FiltersSpec {
         }
       }
       final pass = f.optStr('pass');
-      if (pass != null && pass != 'lowres') errors.add('filters.yaml[$id].pass: lowres 만 쓸 수 있어요');
       if ((m['sparkle_style'] != null || m['sparkle_source'] != null) &&
           effects['sparkle'] == null) {
         errors.add('filters.yaml[$id]: sparkle_style / sparkle_source 는 effects.sparkle 과 함께 써요');
@@ -504,7 +515,6 @@ class FiltersSpec {
           front: intensity.optInt('front', min: 0, max: 100),
           frontLut: variants.optStr('front_lut', pattern: RegExp(r'^[a-z0-9_]+$')),
           effects: effects,
-          lowres: pass == 'lowres',
           tonal: tonal,
           skinProtect: skin,
           exempt: exempt,

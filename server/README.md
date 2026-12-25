@@ -1,6 +1,6 @@
 # server — bc_api
 
-구조·결정: `../docs/architecture/PLATFORM.md`, ADR 0008~0012. 지금(S1)은 상태 확인과 작업 줄만.
+구조·결정: `../docs/architecture/PLATFORM.md`, ADR 0008~0012·0043. 상태 확인·AI 만들기·크레딧·결제 웹훅·로그인·원격 설정·견본 사진.
 
 ## 로컬
 
@@ -26,7 +26,7 @@ compose: `.env` 에 `BC_DB_PASSWORD=…` 를 넣고 `docker compose up --build`.
 |---|---|
 | `OPENAI_API_KEY` | 없으면 AI 경로가 503 `ai_unavailable` (소담 서버와 같은 키를 써도 됨) |
 | `BC_STORAGE_KEY` | 사진 암호화 키, `openssl rand -base64 32`. AI 를 켜면 필수. 잃으면 남은 사진을 못 연다(24시간 뒤 어차피 지워짐) |
-| `BC_STORAGE_DIR` | 암호화된 사진 폴더 |
+| `BC_STORAGE_DIR` | 서버 디스크 폴더 (ADR 0043). `ai/` = 암호화된 AI 사진(24시간), `media/` = 공개 견본. 바깥 저장 서비스는 쓰지 않는다. **백업에서 `ai/` 는 뺀다** |
 | `BC_AI_RETENTION_HOURS` | 서버 보관 시간, 기본 24. **바꾸면 개인정보 처리방침 제4조도 같이 고친다** |
 | `BC_FREE_CREDITS` | 새 기기 무료 크레딧, 기본 0 — **0 권장** (앱을 지웠다 깔 때마다 또 받는 구멍) |
 | `BC_SIGNUP_CREDITS` | Apple·Google·카카오 첫 가입 혜택 크레딧, 기본 0 — **2 권장**. 같은 로그인은 계정을 지웠다 다시 가입해도 한 번만 (원장의 '한 번만' 키 = 로그인 식별값 sha256). 이메일 가입은 없음 |
@@ -46,6 +46,12 @@ compose: `.env` 에 `BC_DB_PASSWORD=…` 를 넣고 `docker compose up --build`.
        -d '{"value":"b"}' https://서버/v1/admin/config/paywall_variant      # 바꾸기 (모르는 키 404, 형식 틀리면 400)
   curl -X DELETE -H "Authorization: Bearer $BC_ADMIN_TOKEN" https://서버/v1/admin/config/paywall_variant   # 기본값으로
   curl https://서버/v1/config                                                   # 앱이 받는 것
+  ```
+
+- 견본 사진 (ADR 0043): 원본은 `ssot/samples.yaml` + `apps/mobile/assets/samples`. cc0·own 만 올라간다.
+  ```bash
+  BC_ADMIN_TOKEN=… dart run tool/bin/bc_tool.dart samples push --server https://서버   # 바뀐 것만 올리고, 목록에 없는 것은 지움
+  curl https://서버/v1/samples                                                          # 앱이 받는 목록
   ```
 
 ## 로그인 설정 (ADR 0026)

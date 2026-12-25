@@ -6,8 +6,11 @@ RUN cargo build --release --locked -p bc_api
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
- && useradd --system --uid 10001 bc
+ && useradd --system --uid 10001 bc \
+ && install -d -o bc -g bc -m 700 /data/storage
 COPY --from=build /src/target/release/bc_api /usr/local/bin/bc_api
+# 새 볼륨은 이 폴더의 주인(bc)을 이어받는다 — 없으면 root 것이 되어 사진을 못 쓴다.
+VOLUME /data/storage
 USER bc
 ENV BC_LISTEN=0.0.0.0:8080
 EXPOSE 8080

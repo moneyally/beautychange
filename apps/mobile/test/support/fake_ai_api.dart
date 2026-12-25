@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/samples/sample.dart';
 
 /// 서버 없이 정해진 대답만 하는 AI.
 class FakeAiApi implements AiApi {
@@ -88,6 +89,20 @@ class FakeAiApi implements AiApi {
   /// 서버 원격 설정 (운영자가 바꾼 값). null 이면 받기 실패.
   Map<String, Object?>? config = {};
   int configFetches = 0;
+
+  /// 서버 견본: 목록과 그 파일들 (없으면 서버에 못 닿은 것).
+  List<Sample>? serverSamples;
+  final Map<String, Uint8List> sampleFiles = {};
+  final List<String> sampleFetches = [];
+
+  @override
+  Future<List<Sample>> samples() async => serverSamples ?? (throw const AiApiException('network'));
+
+  @override
+  Future<Uint8List> sampleImage(String sha256) async {
+    sampleFetches.add(sha256);
+    return sampleFiles[sha256] ?? (throw const AiApiException('not_found', 404));
+  }
 
   @override
   Future<Map<String, Object?>> remoteConfig() async {

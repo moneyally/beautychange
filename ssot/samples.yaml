@@ -1,0 +1,94 @@
+# 견본 사진 (ADR 0043). 필터·카메라 카드에 그 색을 입혀 보여 주는 공개 사진. 사용자 사진은 여기 없다.
+# 파일 = apps/mobile/assets/samples/<id>.webp (360 정사각, 촬영 정보 없음). 앱엔 인터넷이 없을 때 쓸 것으로 들어 있고,
+# `dart run tool/bin/bc_tool.dart samples push --server 주소` 가 cc0·own 만 우리 서버에 올린다 → 앱 업데이트 없이 바뀐다.
+#
+# license: cc0 = 저작권 포기(상업용·나눠 주기 자유) / own = 우리가 만든 것(가상 인물) /
+#          pexels = 앱 안에서만. 약관이 자르기·색만 바꾼 사진을 따로 나눠 주는 것을 금해서 서버에 올리지 않는다.
+# tags = 어울리는 필터 분류, filters = 이 필터엔 꼭 이 사진, person = 같은 사람 표시(한 화면에 두 번 안 나오게).
+# 얼굴이 알아보이는 남의 사진은 넣지 않는다 (저작권과 따로 초상권이 있다).
+samples:
+  - {id: people_01, license: own, tags: [portrait, sparkle], person: people_01, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_02, license: own, tags: [portrait, sparkle], person: people_02, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_03, license: own, tags: [portrait, sparkle], person: people_03, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_04, license: own, tags: [portrait, sparkle], person: people_04, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_05, license: own, tags: [portrait, sparkle], person: people_05, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_06, license: own, tags: [portrait, sparkle], person: people_06, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_07, license: own, tags: [portrait, sparkle], person: people_07, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_08, license: own, tags: [portrait, sparkle], person: people_08, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_09, license: own, tags: [portrait, sparkle], person: people_09, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_10, license: own, tags: [portrait, sparkle], person: people_10, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_11, license: own, tags: [portrait, sparkle], person: people_11, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_12, license: own, tags: [portrait, sparkle], person: people_12, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_13, license: own, tags: [portrait, sparkle], person: people_13, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: people_14, license: own, tags: [portrait, sparkle], person: people_14, note: 가상 인물 (오너가 만든 AI 사진)}
+  - {id: food_night, license: pexels, filters: [food_night], source: "https://www.pexels.com/photo/authentic-korean-bbq-grill-with-meat-and-kimchi-39968239/", author: "sora-kim-kim", note: "불판 위 삼겹살·김치·감자"}
+  - {id: food_grill, license: pexels, filters: [food_grill], source: "https://www.pexels.com/photo/cooking-meat-on-stove-18936010/", author: "pincalo", note: "한국식 숯불 석쇠 위 소고기 + 반찬"}
+  - {id: scenery_clear, license: pexels, filters: [scenery_clear], source: "https://www.pexels.com/photo/landscape-photography-of-trees-on-shoreline-457882/", author: "asadphoto", note: "몰디브 흰 모래·투명 바다(수평선 작은 배)"}
+  - {id: night_moon, license: pexels, filters: [night_moon], source: "https://www.pexels.com/photo/full-moon-in-dark-night-sky-11709620/", author: "saakshi-yadav", note: "주황빛 달 + 흐린 나무"}
+  - {id: night_lamp, license: pexels, filters: [night_lamp], source: "https://www.pexels.com/photo/low-angle-shot-of-street-light-on-snowy-night-6348032/", author: "jeniyao", note: "눈 내리는 밤 옛날식 가로등"}
+  - {id: night_tungsten, license: pexels, filters: [night_tungsten], source: "https://www.pexels.com/photo/light-shining-in-the-fog-14815375/", author: "Erhan Anbar", note: "안개 속 주황 가로등"}
+  - {id: season_winter, license: pexels, filters: [season_winter], source: "https://www.pexels.com/photo/winter-wonderland-in-a-snow-covered-forest-35563138/", author: "adempercem", note: "눈 쌓인 전나무 설원"}
+  - {id: wheel_white, license: cc0, tags: [film, tone], source: "https://commons.wikimedia.org/wiki/File:Amusement_park_atCleveland_in_summer_(Unsplash).jpg", author: "Hannah Morgan", note: "하얀 하늘 관람차"}
+  - {id: wheel_sky, license: cc0, filters: [scenery_sky], source: "https://commons.wikimedia.org/wiki/File:Ferris_wheel_at_a_fairground_(Unsplash).jpg", author: "301+ Kim", note: "파란 하늘 관람차"}
+  - {id: prints_hand, license: cc0, tags: [film], source: "https://commons.wikimedia.org/wiki/File:Polaroids_at_Mount_Hood_(Unsplash).jpg", author: "Cole Keister", note: "손에 든 즉석 사진 석 장"}
+  - {id: plane_window, license: cc0, tags: [film, bw], source: "https://commons.wikimedia.org/wiki/File:Airplane_window_sunset_(Unsplash).jpg", author: "Morre Christophe", note: "비행기 창가 옆모습 그림자"}
+  - {id: bike_flowers, license: cc0, tags: [film, daily], source: "https://commons.wikimedia.org/wiki/File:Bicycle_with_a_flower_box_(Unsplash).jpg", author: "ORNELLA BINNI", note: "꽃바구니 자전거와 노란 벽"}
+  - {id: bike_alley, license: cc0, tags: [film, digicam], filters: [scenery_city], source: "https://commons.wikimedia.org/wiki/File:Flower_basket_on_a_bike_(Unsplash).jpg", author: "Josh Wilburne", note: "골목에 세운 자전거"}
+  - {id: rose_hands, license: cc0, tags: [film, mood], source: "https://commons.wikimedia.org/wiki/File:Pink_peony_in_a_woman%27s_hands_(Unsplash).jpg", author: "Ian Schneider", note: "장미 한 송이 든 손"}
+  - {id: bouquet_face, license: cc0, tags: [film, digicam], source: "https://commons.wikimedia.org/wiki/File:Flower_Girl_by_Big_Ben_(Unsplash).jpg", author: "Clem Onojeghuo", note: "꽃다발로 얼굴을 가린 사람"}
+  - {id: train_back, license: cc0, tags: [film, mood], source: "https://commons.wikimedia.org/wiki/File:At_the_back_of_a_train_(Unsplash).jpg", author: "Vincent Guth", note: "기차 좌석 뒷모습"}
+  - {id: icecream_dusk, license: cc0, tags: [film, digicam], source: "https://commons.wikimedia.org/wiki/File:Ice_Cream_Dessert_(Unsplash).jpg", author: "Alex Jones", note: "해 질 녘 아이스크림 콘"}
+  - {id: balloon_chair, license: cc0, tags: [tone, film], source: "https://commons.wikimedia.org/wiki/File:Pink_balloon_on_a_white_chair.jpg", author: "Florian Klauer", note: "분홍 풍선과 흰 의자"}
+  - {id: sparkler_hands, license: cc0, tags: [mood, digicam, sparkle], source: "https://commons.wikimedia.org/wiki/File:Sparklers_after_Sunset_(Unsplash).jpg", author: "Jamie Street", note: "불꽃막대 든 손"}
+  - {id: sparkler_purple, license: cc0, tags: [mood, sparkle, digicam], source: "https://commons.wikimedia.org/wiki/File:Woman_holding_sparkler_(Unsplash).jpg", author: "Dawid Zawiła", note: "보랏빛 불꽃막대"}
+  - {id: sparkler_red, license: cc0, tags: [sparkle, digicam], filters: [season_holiday], source: "https://commons.wikimedia.org/wiki/File:Sparkler_at_night_(Unsplash).jpg", author: "Karina Carvalho", note: "붉은 불꽃막대"}
+  - {id: petals_hands, license: cc0, tags: [mood], source: "https://commons.wikimedia.org/wiki/File:Cherry_blossoms_(Unsplash).jpg", author: "Chungkuk Bae", note: "꽃잎 가득 담은 손"}
+  - {id: rain_window, license: cc0, tags: [mood, film], source: "https://commons.wikimedia.org/wiki/File:Rain_on_window_(Unsplash).jpg", author: "Francesco Gallarotti", note: "비 온 창문"}
+  - {id: tulip_shadow, license: cc0, tags: [mood], source: "https://commons.wikimedia.org/wiki/File:Tulip_on_a_windowsill_(Unsplash).jpg", author: "Kari Shea", note: "창가 튤립"}
+  - {id: concert, license: cc0, tags: [digicam, mood], source: "https://commons.wikimedia.org/wiki/File:Audience_enjoying_a_concert_(Unsplash).jpg", author: "Yvette de Wit", note: "공연장 조명"}
+  - {id: disco_ball, license: cc0, tags: [digicam, sparkle], source: "https://commons.wikimedia.org/wiki/File:Disco_Ball_(Unsplash).jpg", author: "Greyson Joralemon", note: "미러볼"}
+  - {id: sunset_two, license: cc0, tags: [mood, bw], source: "https://commons.wikimedia.org/wiki/File:Pink_sunset_couple_(Unsplash).jpg", author: "Harli Marten", note: "노을 앞 두 사람 그림자"}
+  - {id: dusk_couple, license: cc0, tags: [mood, bw], source: "https://commons.wikimedia.org/wiki/File:Sunset_beach_couple_(Unsplash).jpg", author: "Caleb Ekeroth", note: "해 질 녘 손잡은 두 사람 그림자"}
+  - {id: cat_nap, license: cc0, tags: [digicam, daily], source: "https://commons.wikimedia.org/wiki/File:Cat_dozing_off_on_a_blanket_(Unsplash).jpg", author: "Erik-Jan Leusink", note: "이불 위 고양이"}
+  - {id: cat_arm, license: cc0, tags: [digicam, daily], source: "https://commons.wikimedia.org/wiki/File:Morning_snuggles_(Unsplash).jpg", author: "Chris Abney", note: "품에 안긴 고양이"}
+  - {id: balloons, license: cc0, tags: [tone, digicam], source: "https://commons.wikimedia.org/wiki/File:Balloons_on_a_string_(Unsplash).jpg", author: "Andreas Weiland", note: "하늘과 풍선"}
+  - {id: tea_blue, license: cc0, tags: [tone], source: "https://commons.wikimedia.org/wiki/File:Iced_tea_(Unsplash).jpg", author: "Julia D'Alkmin", note: "파란 바탕 레몬 아이스티"}
+  - {id: popsicle, license: cc0, tags: [tone, daily], source: "https://commons.wikimedia.org/wiki/File:Ice_Cream_Treat_(Unsplash).jpg", author: "Joseph Gonzalez", note: "딸기 아이스바"}
+  - {id: cat_window, license: cc0, tags: [tone], source: "https://commons.wikimedia.org/wiki/File:Cat_napping_by_the_window_(Unsplash).jpg", author: "Yanko Peyankov", note: "창가 고양이"}
+  - {id: almond, license: cc0, tags: [tone], filters: [season_spring], source: "https://commons.wikimedia.org/wiki/File:Almond_Blossom_(Unsplash).jpg", author: "Dulcineia Dias", note: "파란 하늘 흰 꽃"}
+  - {id: cafe_lamps, license: cc0, tags: [bw], source: "https://commons.wikimedia.org/wiki/File:Cafe_with_light_bulbs_hanging_(Unsplash).jpg", author: "PICSELI", note: "카페 둥근 등"}
+  - {id: coffee_top, license: cc0, tags: [bw, daily], source: "https://commons.wikimedia.org/wiki/File:Morning_joe_from_above_(Unsplash).jpg", author: "Mikesh Kaos", note: "나무 탁자 커피"}
+  - {id: icecream_green, license: cc0, tags: [film, tone], source: "https://commons.wikimedia.org/wiki/File:Ice_cream_in_the_forest_(Unsplash).jpg", author: "Jarosław Ceborski", note: "풀숲 앞 아이스크림"}
+  - {id: watermelon, license: cc0, filters: [food_fresh], source: "https://commons.wikimedia.org/wiki/File:Beach_Picnic_(Unsplash).jpg", author: "Scott Webb", note: "줄무늬 천 위 수박"}
+  - {id: table_friends, license: cc0, tags: [digicam], filters: [food_warm], source: "https://commons.wikimedia.org/wiki/File:Friends_eating_lunch_in_diner_(Unsplash).jpg", author: "Dan Gold", note: "여럿이 먹는 식탁(위에서)"}
+  - {id: macarons, license: cc0, filters: [food_dessert], source: "https://commons.wikimedia.org/wiki/File:Pink_Macarons_(Unsplash).jpg", author: "Karlis Dambrans", note: "마카롱"}
+  - {id: strawberries, license: cc0, filters: [food_bright], source: "https://commons.wikimedia.org/wiki/File:Strawberries_(Unsplash).jpg", author: "Hans Vivek", note: "하늘색 그릇 딸기"}
+  - {id: night_market, license: cc0, tags: [digicam], source: "https://commons.wikimedia.org/wiki/File:Night_shopping_(Unsplash).jpg", author: "Pete Owen", note: "밤 시장"}
+  - {id: toast, license: cc0, filters: [food_brunch], source: "https://commons.wikimedia.org/wiki/File:Avocado_Rose_Toast_(Unsplash).jpg", author: "Brenda Godinez", note: "아보카도 토스트"}
+  - {id: iced_coffee, license: cc0, filters: [food_iced], source: "https://commons.wikimedia.org/wiki/File:Iced_Coffee_(Unsplash).jpg", author: "Matt Hoffman", note: "얼음 커피 병"}
+  - {id: dune, license: cc0, filters: [scenery_golden], source: "https://commons.wikimedia.org/wiki/File:Sunset_from_a_plane_(Unsplash).jpg", author: "Paul-Vincent Roll", note: "노을빛 모래언덕"}
+  - {id: sea_above, license: cc0, filters: [scenery_sea], source: "https://commons.wikimedia.org/wiki/File:Friends_on_a_quiet_beach_(Unsplash).jpg", author: "Richard Nolan", note: "위에서 본 바닷가"}
+  - {id: forest_light, license: cc0, filters: [scenery_forest], source: "https://commons.wikimedia.org/wiki/File:Morning_Warmth_(Unsplash).jpg", author: "Liam Pozz", note: "볕 드는 숲"}
+  - {id: tulips, license: cc0, filters: [scenery_flower], source: "https://commons.wikimedia.org/wiki/File:Tulip-bouquet-vienna_(Unsplash).jpg", author: "Gábor Juhász", note: "튤립 다발"}
+  - {id: bridge_lights, license: cc0, filters: [scenery_bluehour], source: "https://commons.wikimedia.org/wiki/File:Night_road_(Unsplash).jpg", author: "Vladlane Vadek", note: "밤 다리 불빛"}
+  - {id: city_above, license: cc0, filters: [night_city], source: "https://commons.wikimedia.org/wiki/File:Neon_streets_(Unsplash).jpg", author: "JINDONG H", note: "위에서 본 밤 도시"}
+  - {id: neon_sign, license: cc0, filters: [night_neon], source: "https://commons.wikimedia.org/wiki/File:Neon_Lights_(Unsplash).jpg", author: "Christy Ash", note: "붉은 네온 간판 일부"}
+  - {id: fair_trails, license: cc0, tags: [digicam, sparkle], source: "https://commons.wikimedia.org/wiki/File:Neon_light_trails_at_fairground_(Unsplash).jpg", author: "Freddy Marschall", note: "놀이기구 빛 자국"}
+  - {id: cave_teal, license: cc0, filters: [night_deepsea], source: "https://commons.wikimedia.org/wiki/File:Another_cold_night_selfie_(Unsplash).jpg", author: "Jonatan Pie", note: "청록빛 동굴"}
+  - {id: fair_tower, license: cc0, filters: [night_plum], source: "https://commons.wikimedia.org/wiki/File:Night_wheel_(Unsplash).jpg", author: "Vl Iv", note: "밤 관람차 옆모습"}
+  - {id: path_back, license: cc0, tags: [film, mood], source: "https://commons.wikimedia.org/wiki/File:Woman_walking_down_path_(Unsplash).jpg", author: "Biel Morro", note: "나무 길 뒷모습"}
+  - {id: beach_back, license: cc0, tags: [film], filters: [season_summer], source: "https://commons.wikimedia.org/wiki/File:Woman_walking_on_a_sand_beach_(Unsplash).jpg", author: "Nadia Jamnik", note: "바닷가 뒷모습"}
+  - {id: beach_dusk, license: cc0, tags: [mood], source: "https://commons.wikimedia.org/wiki/File:Woman_walking_on_sand_beach_(Unsplash).jpg", author: "Jeremy Bishop", note: "해 진 바닷가 사람 그림자"}
+  - {id: stairs_dark, license: cc0, tags: [bw], source: "https://commons.wikimedia.org/wiki/File:Woman_Staircase_Silhouette_(Unsplash).jpg", author: "Sara Aho", note: "계단 그림자"}
+  - {id: tunnel_dark, license: cc0, tags: [bw], source: "https://commons.wikimedia.org/wiki/File:Woman_in_dadar_tunnel_(Unsplash).jpg", author: "Himanshu Singh Gurjar", note: "터널 끝 사람 그림자"}
+  - {id: tree_walk, license: cc0, tags: [tone, film], source: "https://commons.wikimedia.org/wiki/File:A_woman_walking_(Unsplash).jpg", author: "Kevin Young", note: "큰 나무 아래 걷는 사람"}
+  - {id: cup_blouse, license: cc0, tags: [film, mood], source: "https://commons.wikimedia.org/wiki/File:Coffee_break_(Unsplash).jpg", author: "Jarosław Ceborski", note: "커피 든 블라우스"}
+  - {id: cup_street, license: cc0, tags: [film, daily], source: "https://commons.wikimedia.org/wiki/File:Coffee_cup_in_woman%27s_hands_(Unsplash).jpg", author: "Pete Bellis", note: "거리에서 든 커피"}
+  - {id: tea_marble, license: cc0, tags: [daily, tone], source: "https://commons.wikimedia.org/wiki/File:Coffee_foam_bubbles_(Unsplash).jpg", author: "Patrick Tomasso", note: "대리석 위 밀크티"}
+  - {id: cup_leaves, license: cc0, tags: [digicam], filters: [season_autumn], source: "https://commons.wikimedia.org/wiki/File:Coffee_in_autumn_(Unsplash).jpg", author: "Maria Shanina", note: "낙엽 위 커피"}
+  - {id: cup_knit, license: cc0, tags: [bw, mood], source: "https://commons.wikimedia.org/wiki/File:Hot_coffee_on_a_cold_day_(Unsplash).jpg", author: "PICSELI", note: "니트 장갑과 찻잔"}
+  - {id: cup_scarf, license: cc0, tags: [film, digicam], source: "https://commons.wikimedia.org/wiki/File:Person_holding_to-go_coffee_(Unsplash).jpg", author: "Karen Cantú Q", note: "목도리와 커피"}
+  - {id: latte_hands, license: cc0, tags: [daily], filters: [food_espresso], source: "https://commons.wikimedia.org/wiki/File:Nathan_Dumlao_2017-05-26_(Unsplash).jpg", author: "Nathan Dumlao", note: "라떼 든 손"}
+  - {id: latte_top, license: cc0, tags: [daily, tone], source: "https://commons.wikimedia.org/wiki/File:Two_Hands_Cafe_latte_art_(Unsplash).jpg", author: "Drew Coffman", note: "위에서 본 라떼"}
+  - {id: hills_mist, license: cc0, filters: [scenery_mist], source: "https://commons.wikimedia.org/wiki/File:Alone_in_the_unspoilt_wilderness_(Unsplash).jpg", author: "David Marcu", note: "안개 낀 언덕"}
+  - {id: golden_grass, license: cc0, filters: [season_barley], source: "https://commons.wikimedia.org/wiki/File:Sunset_behind_golden_grass_(Unsplash).jpg", author: "Rose Erkul", note: "노을 풀밭"}

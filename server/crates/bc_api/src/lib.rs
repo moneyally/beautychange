@@ -4,7 +4,7 @@
 //! 남의 표를 직접 조회하지 않는다 (나중에 모듈을 서버로 떼어 낼 수 있게).
 //! 지금: 상태 확인, 작업 줄, 기기 토큰, 크레딧 원장, AI 템플릿(ADR 0014), AI 결과 신고(ADR 0022),
 //! RevenueCat 웹훅(크레딧 구매·환불·PRO 상태, ADR 0025), 계정(Apple·Google 로그인·계정 삭제, ADR 0026),
-//! 원격 설정(설계서 11.3).
+//! 원격 설정(설계서 11.3), 견본 사진(ADR 0043).
 
 pub mod account;
 pub mod ai;
@@ -19,6 +19,8 @@ pub mod password;
 pub mod pro_credits;
 pub mod remote_config;
 pub mod revenuecat;
+pub mod samples;
+pub mod storage;
 
 use axum::{
     Router,
@@ -45,6 +47,8 @@ pub struct AppState {
     pub accounts: Option<Arc<account::Accounts>>,
     /// 비밀번호 찾기 메일. 없으면 찾기를 끈다.
     pub mailer: Option<Arc<password::Mailer>>,
+    /// 서버 디스크 폴더 (ADR 0043). 여기로는 공개 견본(`media/…`)만 읽고 쓴다 — AI 사진은 `ai` 가 암호화해서.
+    pub media: Arc<dyn storage::Storage>,
 }
 
 /// 모든 경로. 버전은 경로에 (`/v1/…`, ADR 0010).
@@ -57,6 +61,12 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/v1/admin/config/{key}",
             put(remote_config::admin_set).delete(remote_config::admin_reset),
+        )
+        .route("/v1/samples", get(samples::list))
+        .route("/v1/media/{file}", get(samples::file))
+        .route(
+            "/v1/admin/samples/{id}",
+            put(samples::admin_put).delete(samples::admin_delete),
         )
         .route("/v1/devices", post(ai::http::create_device))
         .route("/v1/me", get(account::me).delete(account::delete_me))

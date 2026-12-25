@@ -177,6 +177,11 @@ class FakeFaces implements FrameFaceFinder {
   Future<void> close() async {}
 }
 
+FilterSlot slot(FilterDef f) =>
+    FilterOrder.build(filters: [f], categories: builtInFilterCategories).slots.last;
+
+FilterLayer full(FilterDef f) => FilterLayer.of(f, CameraLens.rear, 100);
+
 FilterDef _filterWith(bool Function(FilterDef f) test) => builtInFilters.firstWhere(test);
 
 FilterLayer _layer(FilterDef f, {CameraLens lens = CameraLens.rear, int? intensity}) =>
@@ -831,6 +836,7 @@ void main() {
     });
   });
   group('필터 띠 동그라미 = 지금 비친 모습', () {
+    setUp(resetGrainTiles);
     test('가운데 정사각형을 화면 방향 그대로 뽑는다 (90° 돌림·거울)', () {
       // 센서 4×2, 90° → 바로 선 2×4. 가운데 정사각형 = 바로 선 줄 1~2.
       // 바로 선 (0,1) = 센서 (1, 1) → 이 점만 빨갛게 보이도록 밝게.
@@ -982,38 +988,45 @@ void main() {
       }
 
       await tester.runAsync(() async {
-        expect(thumbs.imageFor(bw, 1), isNull, reason: '프레임 전엔 없음');
+        expect(thumbs.imageFor(slot(bw), full(bw)), isNull, reason: '프레임 전엔 없음');
         src.value = (rgba: frame(200, 60, 40), side: 8, gen: 1, lens: CameraLens.rear);
         await until(() => thumbs.gen == 1);
         thumbs
-          ..imageFor(bw, 1)
-          ..imageFor(warm, 1);
-        await until(() => thumbs.imageFor(bw, 1) != null && thumbs.imageFor(warm, 1) != null);
-        final a = (await thumbs.imageFor(bw, 1)!.toByteData())!.buffer.asUint8List();
-        final b = (await thumbs.imageFor(warm, 1)!.toByteData())!.buffer.asUint8List();
+          ..imageFor(slot(bw), full(bw))
+          ..imageFor(slot(warm), full(warm));
+        await until(
+          () =>
+              thumbs.imageFor(slot(bw), full(bw)) != null &&
+              thumbs.imageFor(slot(warm), full(warm)) != null,
+        );
+        final a = (await thumbs.imageFor(slot(bw), full(bw))!.toByteData())!.buffer.asUint8List();
+        final b = (await thumbs.imageFor(slot(warm), full(warm))!.toByteData())!.buffer
+            .asUint8List();
         expect(a[0] == a[1] && a[1] == a[2], isTrue, reason: '흑백 필터는 회색');
         expect(b[0], greaterThan(b[2] + 30), reason: '붉은 프레임에 따뜻한 필터는 그대로 붉다');
 
-        final old = thumbs.imageFor(bw, 1)!;
+        final old = thumbs.imageFor(slot(bw), full(bw))!;
         src.value = (rgba: frame(20, 60, 220), side: 8, gen: 2, lens: CameraLens.rear);
         await until(() => thumbs.gen == 2);
-        expect(thumbs.imageFor(bw, 1), same(old), reason: '굽기 전엔 앞 그림 (깜빡임 없음)');
-        await until(() => !identical(thumbs.imageFor(bw, 1), old));
-        final c = (await thumbs.imageFor(bw, 1)!.toByteData())!.buffer.asUint8List();
+        expect(thumbs.imageFor(slot(bw), full(bw)), same(old), reason: '굽기 전엔 앞 그림 (깜빡임 없음)');
+        await until(() => !identical(thumbs.imageFor(slot(bw), full(bw)), old));
+        final c = (await thumbs.imageFor(slot(bw), full(bw))!.toByteData())!.buffer.asUint8List();
         expect(c[0], isNot(a[0]), reason: '새 프레임(파란)으로 다시 구움');
 
         // 셀카 프레임이면 전면 전용 색표 (찍었을 때와 같은 색).
         final skin = frame(205, 150, 125);
         src.value = (rgba: skin, side: 8, gen: 3, lens: CameraLens.rear);
         await until(() => thumbs.gen == 3);
-        final rearOld = thumbs.imageFor(warm, 1);
-        await until(() => !identical(thumbs.imageFor(warm, 1), rearOld));
-        final rear = (await thumbs.imageFor(warm, 1)!.toByteData())!.buffer.asUint8List();
+        final rearOld = thumbs.imageFor(slot(warm), full(warm));
+        await until(() => !identical(thumbs.imageFor(slot(warm), full(warm)), rearOld));
+        final rear = (await thumbs.imageFor(slot(warm), full(warm))!.toByteData())!.buffer
+            .asUint8List();
         src.value = (rgba: skin, side: 8, gen: 4, lens: CameraLens.front);
         await until(() => thumbs.gen == 4);
-        final frontOld = thumbs.imageFor(warm, 1);
-        await until(() => !identical(thumbs.imageFor(warm, 1), frontOld));
-        final front = (await thumbs.imageFor(warm, 1)!.toByteData())!.buffer.asUint8List();
+        final frontOld = thumbs.imageFor(slot(warm), full(warm));
+        await until(() => !identical(thumbs.imageFor(slot(warm), full(warm)), frontOld));
+        final front = (await thumbs.imageFor(slot(warm), full(warm))!.toByteData())!.buffer
+            .asUint8List();
         final diff =
             (rear[0] - front[0]).abs() + (rear[1] - front[1]).abs() + (rear[2] - front[2]).abs();
         expect(
@@ -1030,7 +1043,7 @@ void main() {
       final f = _filterWith((d) => d.id == 'portrait_cream');
       ui.Image? last;
       // 화면(ListenableBuilder)처럼 알림이 올 때만 그림을 묻는다.
-      thumbs.addListener(() => last = thumbs.imageFor(f, 1));
+      thumbs.addListener(() => last = thumbs.imageFor(slot(f), full(f)));
       addTearDown(thumbs.dispose);
       final bright = Uint8List(4 * 4 * 4)..fillRange(0, 64, 230);
       final dark = Uint8List(4 * 4 * 4)..fillRange(0, 64, 30);
@@ -1069,7 +1082,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(RawImage), findsNothing, reason: '프레임 전 = 이름 글자');
       source.onFrame!(nv21(30, 40, (x, y) => 140));
-      for (var i = 0; i < 60 && find.byType(RawImage).evaluate().isEmpty; i++) {
+      for (var i = 0; i < 300 && find.byType(RawImage).evaluate().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump();
       }

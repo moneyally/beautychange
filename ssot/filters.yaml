@@ -12,10 +12,9 @@
 #   tier       free | pro
 #   intensity  기본 강도 0~100. front 는 생략하면 rear × front_scale
 #   variants   front_lut: 전면 전용 LUT 를 따로 둘 때만 (피부가 민감한 룩)
-#   effects    LUT 뒤에 기본으로 켜는 효과 0~100 (grain, vignette, halation, dust, sparkle, bloom, flash)
+#   effects    LUT 뒤에 기본으로 켜는 효과 0~100 (grain, chroma(색 알갱이 몫), vignette, halation, dust, sparkle, bloom, flash, soft)
 #   sparkle_style   반짝이 모양 star | cross | heart | snow | rainbow | gold (effects.sparkle 이 있을 때)
 #   sparkle_source  반짝이가 생기는 곳 highlights(기본) | glasses | face | all (effect.sparkle 의 source)
-#   pass       lowres = 저해상도 패스 (옛날 폰 느낌)
 #   tonal      흑백 계열. 피부 색상 기준과 회색 램프 기준을 보지 않는다
 #   exempt     [gray_ramp] = 의도한 색조라 회색 램프 기준에서 뺀다 (설계서 19.4 '예외로 기록')
 #   skin_protect  0~100. 엔진이 피부 마스크 위에서 필터가 피부 색상·채도를 바꾸는 양에 상한을 거는 정도 (ADR 0021).
@@ -86,7 +85,7 @@ filters:
   - {id: film_clear, version: "1.0", category: film, label: filterFilmClear, tier: free, intensity: {rear: 80}, effects: {grain: 8}, skin_protect: 90, sha256: de25070e4657f319a7ea8cdce61416b16eeb40c17361d5eae4749ee6276582fc}
   - {id: film_quiet, version: "1.0", category: film, label: filterFilmQuiet, tier: free, intensity: {rear: 80}, effects: {grain: 10}, exempt: [gray_ramp], skin_protect: 100, sha256: 939ac0501d0f0b098bcc1205aea893898cfa23f306a6ae534de42296229283b2}
   - {id: film_cool, version: "1.0", category: film, label: filterFilmCool, tier: pro, intensity: {rear: 80}, effects: {grain: 18}, exempt: [gray_ramp], skin_protect: 100, sha256: 846aeae22d1d910466b316c6ca60ef844b19554193f636f5a4ac7bbcce7e8be9}
-  - {id: film_disposable, version: "1.0", category: film, label: filterFilmDisposable, tier: pro, intensity: {rear: 85}, effects: {grain: 30, vignette: 12}, sha256: 1a41b23a1ae3c0e7315684befa1849a240af0d7b44961910895cb4bee58b77b6}
+  - {id: film_disposable, version: "1.0", category: film, label: filterFilmDisposable, tier: free, intensity: {rear: 85}, effects: {grain: 30, vignette: 12}, sha256: 1a41b23a1ae3c0e7315684befa1849a240af0d7b44961910895cb4bee58b77b6}
   - {id: film_portrait, version: "1.0", category: film, label: filterFilmPortrait, tier: pro, intensity: {rear: 80}, effects: {grain: 14}, exempt: [gray_ramp], skin_protect: 100, sha256: 93ae8746d5f2f5603e2beb6fee2417bf250ec0a211fc44061e11d61003a7e820}
   - {id: film_expired, version: "1.0", category: film, label: filterFilmExpired, tier: pro, intensity: {rear: 80}, effects: {grain: 26, dust: 10}, exempt: [gray_ramp], skin_protect: 100, sha256: b447fca17880143ff627665e418faa36d381cf0ec36800ee8ff8adfe89c366ef}
   - {id: film_slide, version: "1.0", category: film, label: filterFilmSlide, tier: pro, intensity: {rear: 80}, effects: {grain: 12}, sha256: b57cb3f87578414da55df5f27af02b2e1fc252276488ef00056443b7f9a033f4}
@@ -96,8 +95,8 @@ filters:
   - {id: film_bleach, version: "1.0", category: film, label: filterFilmBleach, tier: pro, intensity: {rear: 70}, effects: {grain: 12}, skin_protect: 100, sha256: f68eac6ece89a62f37e217eb1d5a1bf720eed6513efdf98acb94df2435338eea}
   - {id: film_coast, version: "1.0", category: film, label: filterFilmCoast, tier: pro, intensity: {rear: 75}, effects: {grain: 14}, exempt: [gray_ramp], skin_protect: 100, sha256: dd9ba811475a87a1792a2ceb76de0c1685b1758ea744ddce8d2e6f0d008f48bc}
   - {id: film_half, version: "1.0", category: film, label: filterFilmHalf, tier: pro, intensity: {rear: 80}, effects: {grain: 22, halation: 14}, exempt: [gray_ramp], skin_protect: 100, sha256: 46c4a97f90a504df6301e1d3e1c321857dea74b5f90c369826b16a6862800658}
-  - {id: film_neutral, version: "1.0", category: film, label: filterFilmNeutral, tier: pro, intensity: {rear: 80}, effects: {grain: 10}, skin_protect: 90, sha256: dbdd2bc6824e247d2ce390d5977783db51e519bfaa5988f3e7277c79ff3be47a}
-  - {id: film_instant, version: "1.0", category: film, label: filterFilmInstant, tier: pro, intensity: {rear: 80}, effects: {grain: 8, vignette: 6}, exempt: [gray_ramp], skin_protect: 100, sha256: c5ddb7d2e4b153c22f3c83d569d429b06a5ab80577893c60d9377cb32e75ef56}
+  - {id: film_neutral, version: "1.0", category: film, label: filterFilmNeutral, tier: free, intensity: {rear: 80}, effects: {grain: 10}, skin_protect: 90, sha256: dbdd2bc6824e247d2ce390d5977783db51e519bfaa5988f3e7277c79ff3be47a}
+  - {id: film_instant, version: "1.0", category: film, label: filterFilmInstant, tier: free, intensity: {rear: 80}, effects: {grain: 8, vignette: 6}, exempt: [gray_ramp], skin_protect: 100, sha256: c5ddb7d2e4b153c22f3c83d569d429b06a5ab80577893c60d9377cb32e75ef56}
   - {id: film_instant_soft, version: "1.0", category: film, label: filterFilmInstantSoft, tier: pro, intensity: {rear: 75}, effects: {grain: 6, bloom: 18}, exempt: [gray_ramp], skin_protect: 100, sha256: 8d6f232d2f1ccddaa5e07f159eccececdfcc4090d8338fff3e6f12dced71064a}
   - {id: film_pastel, version: "1.0", category: film, label: filterFilmPastel, tier: pro, intensity: {rear: 75}, effects: {grain: 10}, exempt: [gray_ramp], skin_protect: 100, sha256: 3b14ff8b60d6742c71d7e5ea85fb2fee7badcdfcf5899970f62a0f6c0dcc08dd}
   - {id: film_greige, version: "1.0", category: film, label: filterFilmGreige, tier: pro, intensity: {rear: 85}, effects: {grain: 18}, tonal: true, skin_protect: 0, sha256: 55bbedc1926f63391d21ab6057bfc098113d3b24b3cd3215b913d023a7193ee8}
@@ -109,8 +108,12 @@ filters:
   - {id: film_amber, version: "1.0", category: film, label: filterFilmAmber, tier: pro, intensity: {rear: 75}, effects: {grain: 18, vignette: 8}, exempt: [gray_ramp], skin_protect: 100, sha256: 38032c188e5d624e69312a219a7f6565ccc86e10b94c5e7104678e50cbb68306}
   # ── 디카
   - {id: digicam_ccd, version: "1.0", category: digicam, label: filterDigicamCcd, tier: free, intensity: {rear: 85}, sha256: 081e08cd71abb7ae3315bbdef051d9e76200d04253ca5efb41edf5ecb63f301e}
+  - {id: digicam_ice, version: "1.0", category: digicam, label: filterDigicamIce, tier: free, intensity: {rear: 90}, effects: {grain: 14, chroma: 40, soft: 30}, exempt: [gray_ramp], skin_protect: 100, sha256: b7cad3811218c966576685fddc73e943b802266fd1c12bc14679f8db86784178}
+  - {id: digicam_blush, version: "1.0", category: digicam, label: filterDigicamBlush, tier: free, intensity: {rear: 90}, effects: {grain: 12, chroma: 40, soft: 30}, exempt: [gray_ramp], skin_protect: 100, sha256: c7dea2b547436cb0f842eab9a03e46cb611387cb13d6b85a8b2fb7f888dce178}
+  - {id: digicam_hazy, version: "1.0", category: digicam, label: filterDigicamHazy, tier: free, intensity: {rear: 90}, effects: {grain: 16, chroma: 60, soft: 40}, exempt: [gray_ramp], skin_protect: 100, sha256: dc699b2454c063a47f97becf449a26aba3dcb314c988b6a5ca5c6a6bcc032c2e}
+  - {id: digicam_night, version: "1.0", category: digicam, label: filterDigicamNight, tier: free, intensity: {rear: 90}, effects: {flash: 70, grain: 20}, skin_protect: 100, sha256: 608fc515ae8eabf6d1d1094d9481c603222cc4a3a6c35d9af0601a4c4f81ea8c}
   - {id: digicam_flash, version: "1.0", category: digicam, label: filterDigicamFlash, tier: pro, intensity: {rear: 85}, effects: {vignette: 10, flash: 55}, skin_protect: 100, sha256: 19eb5170f637a6616ca13d56b169bc95700a9131259d2e767d3489e9690381ab}
-  - {id: digicam_oldphone, version: "1.0", category: digicam, label: filterDigicamOldphone, tier: pro, intensity: {rear: 90}, effects: {grain: 20}, pass: lowres, sha256: b8fb038c9a6308fefe9381c95c0728a31411db153947b6af91b2c0083a5506ca}
+  - {id: digicam_oldphone, version: "1.0", category: digicam, label: filterDigicamOldphone, tier: pro, intensity: {rear: 90}, effects: {grain: 20, chroma: 40, soft: 35}, sha256: b8fb038c9a6308fefe9381c95c0728a31411db153947b6af91b2c0083a5506ca}
   - {id: digicam_camcorder, version: "1.0", category: digicam, label: filterDigicamCamcorder, tier: pro, intensity: {rear: 85}, effects: {grain: 14, vignette: 8}, sha256: 2a405fd637bc728db0f73fb8336a6ed1a62ca435d1a283521d372403f0dec2b7}
   - {id: digicam_cyber, version: "1.0", category: digicam, label: filterDigicamCyber, tier: pro, intensity: {rear: 80}, exempt: [gray_ramp], skin_protect: 100, sha256: 2b34b96d08b3235e44c75c9b98c4d629c52f7852c2194bb938128942ba267a76}
   - {id: digicam_bluish, version: "1.0", category: digicam, label: filterDigicamBluish, tier: pro, intensity: {rear: 85}, sha256: 72cd19c270e5b163be9d097d58981fec7633e254c4e2212a24c3de53551adafc}
@@ -120,6 +123,7 @@ filters:
   # ── 무드
   - {id: mood_y2k_bloom, version: "1.0", category: mood, label: filterMoodY2kBloom, tier: pro, intensity: {rear: 70}, effects: {bloom: 45, halation: 8}, exempt: [gray_ramp], skin_protect: 100, sha256: f23d51c38822319fe7d939e89f60d714a169f621864c4d9605d1cf6caac18eca}
   - {id: mood_fresh, version: "1.0", category: mood, label: filterMoodFresh, tier: free, intensity: {rear: 75}, sha256: 763cd80619fd2e1b08023ecea3250c599ec88e74b0b8d95514eb1ea51fb5fbdf}
+  - {id: mood_milky, version: "1.0", category: mood, label: filterMoodMilky, tier: free, intensity: {rear: 85}, effects: {bloom: 40, soft: 45}, exempt: [gray_ramp], skin_protect: 100, sha256: 093cac16ef61625155ab2b7382011f16dc319017002cc3515cead6339b56cd45}
   - {id: mood_sunset, version: "1.0", category: mood, label: filterMoodSunset, tier: pro, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: 1857718fc488d164dfcea6e192af3e854fd0892156cd071dc756295bc24014b1}
   - {id: mood_dreamy, version: "1.0", category: mood, label: filterMoodDreamy, tier: free, intensity: {rear: 70}, effects: {halation: 15}, exempt: [gray_ramp], skin_protect: 100, sha256: 9547900eb0bd8bffb6ef30d0b5cf872e9dd5efc0f6ebe6a0257049f859e1bdc8}
   - {id: mood_lavender, version: "1.0", category: mood, label: filterMoodLavender, tier: pro, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: 3b58461394fc1a4893cd7fa88e9caeaa9de376fc6195d6306c5d1dcab9050240}

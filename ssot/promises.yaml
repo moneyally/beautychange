@@ -14,7 +14,7 @@ tools:
     skin.teeth, skin.detail, face.shape.slim, face.shape.small, face.chin.length, face.jaw.vline, face.width,
     body.liquify, face.eyes.size, face.eyes.aegyo, face.midface.length, face.nose.size, face.mouth.size, makeup.look, makeup.lip, makeup.blush, makeup.eyeshadow, makeup.lens, makeup.brow,
     adjust.auto, adjust.basic, filter.lut, effect.grain, effect.vignette, effect.sparkle, effect.flash,
-    effect.bloom, edit.rotate, overlay.datestamp, edit.crop,
+    effect.soft, effect.bloom, edit.rotate, overlay.datestamp, edit.crop,
     overlay.text, overlay.sticker, overlay.frame, overlay.mosaic
   ]
   pro: [
@@ -31,15 +31,16 @@ filters:
     portrait_satin, portrait_sunkissed, portrait_cloud, daily_clear, daily_cool, daily_cozy, daily_rose,
     daily_oat, daily_muted, daily_picnic, tone_vivid, tone_vivid_warm, tone_vivid_cool, tone_deep,
     tone_deep_warm, tone_deep_cool, tone_natural, tone_soft, tone_matte, film_warm, film_gray, film_clear,
-    film_quiet, film_gold, digicam_ccd, digicam_throwback, mood_fresh, mood_dreamy, mood_cafe, mood_ash,
+    film_quiet, film_gold, digicam_ccd, digicam_ice, digicam_blush, digicam_hazy, digicam_night, digicam_throwback, mood_fresh, mood_milky,
+    film_disposable, film_instant, film_neutral, mood_dreamy, mood_cafe, mood_ash,
     mood_candy, sparkle_star, sparkle_glasses, sparkle_chrome, food_fresh, food_warm, food_brunch,
     food_espresso, food_iced, scenery_sky, scenery_flower, scenery_clear, night_city, bw_classic, bw_deep,
     bw_soft, bw_grit, season_spring, season_winter, season_barley
   ]
   pro: [
-    portrait_apricot, portrait_rosy, portrait_honey, portrait_glow, portrait_mocha, film_cool, film_disposable,
+    portrait_apricot, portrait_rosy, portrait_honey, portrait_glow, portrait_mocha, film_cool,
     film_portrait, film_expired, film_slide, film_cine, film_studio, film_bleach, film_coast, film_half,
-    film_neutral, film_instant, film_instant_soft, film_pastel, film_greige, film_achroma, film_airy, film_teen,
+    film_instant_soft, film_pastel, film_greige, film_achroma, film_airy, film_teen,
     film_magazine, film_green, film_amber, digicam_flash, digicam_oldphone, digicam_camcorder, digicam_cyber,
     digicam_bluish, digicam_toy, digicam_lofi, mood_y2k_bloom, mood_sunset, mood_lavender, mood_mint,
     mood_cocoa, mood_rainy, mood_cherry, mood_matcha, mood_persimmon, mood_haze, mood_river, mood_aura,
@@ -92,3 +93,7 @@ stickers:
     headphone, musical_notes, film_frames, magic_wand, christmas_tree, snowman_without_snow, hundred_points,
     ferris_wheel, airplane, speech_balloon, thought_balloon
   ]
+
+# 카메라 묶음 (ssot/cameras.yaml, ADR 0045): 전부 무료, 담긴 필터·도구도 무료.
+cameras:
+  free: [old_phone, old_phone_pink, digicam, night_flash, milky, disposable, instant, mono]

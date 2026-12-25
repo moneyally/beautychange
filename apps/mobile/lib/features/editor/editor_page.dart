@@ -52,6 +52,7 @@ class EditorPage extends ConsumerWidget {
     this.rotateTurns = 0,
     this.filterId,
     this.filterAmount,
+    this.opsJson,
   });
 
   final String? sourcePath;
@@ -60,6 +61,7 @@ class EditorPage extends ConsumerWidget {
   final int rotateTurns;
   final String? filterId;
   final int? filterAmount;
+  final String? opsJson;
 
   EditorArgs get _args => EditorArgs(
     sourcePath: sourcePath,
@@ -68,6 +70,7 @@ class EditorPage extends ConsumerWidget {
     rotateTurns: rotateTurns,
     filterId: filterId,
     filterAmount: filterAmount,
+    opsJson: opsJson,
   );
 
   @override

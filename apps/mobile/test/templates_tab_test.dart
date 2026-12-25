@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:beautychange/app/router.dart';
@@ -15,7 +14,6 @@ import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_ai_api.dart';
@@ -391,40 +389,5 @@ void main() {
 
     expect(diff(own, base), greaterThan(20), reason: '음료 필터 견본은 인물 사진이 아니다');
     expect(diff(img, own), lessThan(diff(img, base)), reason: '카드 그림은 제 견본에 입힌 것');
-  });
-
-  test('견본 사진은 필터 id 로만 있고, 음식·풍경·밤·계절 필터는 모두 제 사진이 있다 (360 정사각)', () {
-    final dir = Directory('assets/samples');
-    final names = {
-      for (final f in dir.listSync().whereType<File>())
-        f.uri.pathSegments.last.replaceAll('.webp', ''),
-    };
-    final ids = {for (final f in builtInFilters) f.id};
-    final people = names.where((n) => n.startsWith('people_')).toSet();
-    expect(people.length, greaterThanOrEqualTo(8), reason: '얼굴 하나를 돌려쓰지 않는다');
-    expect(names.difference(ids).difference(people), isEmpty, reason: '모르는 필터 이름의 사진');
-    final need = {
-      for (final f in builtInFilters)
-        if (const {'food', 'scenery', 'night', 'season'}.contains(f.category)) f.id,
-    };
-    expect(need.difference(names), isEmpty, reason: '제 사진이 없는 필터');
-    for (final n in names) {
-      final bytes = File('assets/samples/$n.webp').readAsBytesSync();
-      final im = img.decodeWebP(bytes)!;
-      expect((im.width, im.height), (360, 360), reason: n);
-    }
-    expect(
-      FilterThumbs.sampleAssetFor('food_iced', {'assets/samples/food_iced.webp'}),
-      'assets/samples/food_iced.webp',
-    );
-    expect(FilterThumbs.sampleAssetFor('portrait_cream', const {}), FilterThumbs.sampleAsset);
-    // 옆 필터끼리는 다른 사람, 같은 필터는 언제나 같은 사진.
-    final assets = {for (final n in names) 'assets/samples/$n.webp'};
-    for (final (a, b) in [('portrait_neutral', 'portrait_cream'), ('film_warm', 'film_cool')]) {
-      final one = FilterThumbs.sampleAssetFor(a, assets);
-      expect(one, isNot(FilterThumbs.sampleAssetFor(b, assets)));
-      expect(one, FilterThumbs.sampleAssetFor(a, assets));
-      expect(one, startsWith(FilterThumbs.peoplePrefix));
-    }
   });
 }

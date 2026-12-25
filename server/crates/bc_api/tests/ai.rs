@@ -1,13 +1,13 @@
 mod common;
 
 use axum::{Router, body::Body, http::Request};
+use bc_api::storage::{BoxFut, LocalStorage, Storage};
 use bc_api::{
     AppState,
     ai::{
-        AiService, BoxFut,
+        AiService,
         crypto::{EncryptedStorage, tls_client_config},
         openai::{EditError, EditRequest, ImageEditor, OpenAiImages, classify},
-        storage::{LocalStorage, Storage},
         templates,
     },
     router,
@@ -83,6 +83,7 @@ async fn env(free_credits: i64) -> Env {
         admin_token_hash: None,
         revenuecat: None,
         accounts: None,
+        media: common::media(),
         mailer: None,
     });
     Env {
@@ -593,39 +594,18 @@ async fn 요청이_틀리면_알맞은_이유로_거절한다() {
 }
 
 #[tokio::test]
-async fn 만_14세_미만은_보호자_동의가_필요하고_옷_바꾸기는_막는다() {
+async fn 올해_15살이_안_되면_ai_를_못_쓰고_15살이_되는_해부터_쓴다() {
     let env = env(0).await;
-    let kid = chrono::Datelike::year(&chrono::Utc::now()) - 10;
-    let t = device(&env, Some(kid)).await;
-    grant(&env, &t, 5).await;
-    let (s, v) = create(&env, &t, &[("template", "studio_profile")], &[PNG]).await;
-    assert_eq!(
-        (s, v["error"]["code"].as_str().unwrap()),
-        (403, "guardian_required")
-    );
-    sqlx::query("UPDATE users SET guardian_consent_at = now()")
-        .execute(&env.db)
-        .await
-        .unwrap();
-    let (s, _) = create(&env, &t, &[("template", "studio_profile")], &[PNG]).await;
-    assert_eq!(s, 202);
-    let (s, v) = create(&env, &t, &[("template", "christmas_knit")], &[PNG]).await;
-    assert_eq!(
-        (s, v["error"]["code"].as_str().unwrap()),
-        (403, "minor_restricted")
-    );
-    // 말로 고치기는 옷도 바꿔 달라고 적을 수 있어서 막는다.
-    let (s, v) = create(
-        &env,
-        &t,
-        &[("template", "free_edit"), ("prompt", "옷을 바꿔 줘")],
-        &[PNG],
-    )
-    .await;
-    assert_eq!(
-        (s, v["error"]["code"].as_str().unwrap()),
-        (403, "minor_restricted")
-    );
+    let year = chrono::Datelike::year(&chrono::Utc::now());
+    for (age, want) in [(14, 403), (15, 202)] {
+        let t = device(&env, Some(year - age)).await;
+        grant(&env, &t, 5).await;
+        let (s, v) = create(&env, &t, &[("template", "christmas_knit")], &[PNG]).await;
+        assert_eq!(s, want, "올해 {age}살");
+        if want == 403 {
+            assert_eq!(v["error"]["code"], "minor_restricted");
+        }
+    }
 }
 
 /// 가로 [w] × 세로 [h] 인 PNG 머리 (IHDR 까지만 — 서버는 크기만 읽는다).
@@ -766,6 +746,7 @@ async fn ai_키가_없는_서버는_ai_경로를_끈다() {
         admin_token_hash: None,
         revenuecat: None,
         accounts: None,
+        media: common::media(),
         mailer: None,
     });
     let (ct, body) = multipart(&[("template", "studio_profile")], &[PNG]);

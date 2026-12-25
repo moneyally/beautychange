@@ -33,7 +33,6 @@ class FilterDef {
     this.effects = const {},
     this.sparkleStyle,
     this.sparkleSource,
-    this.lowresPass = false,
     this.tonal = false,
     this.sha256,
   });
@@ -66,9 +65,6 @@ class FilterDef {
 
   /// 반짝이가 생기는 곳 (기본 highlights). effect.sparkle 의 source 값.
   final String? sparkleSource;
-
-  /// 저해상도 패스 (옛날 폰 느낌).
-  final bool lowresPass;
 
   /// 흑백 계열 (skinProtect 0).
   final bool tonal;

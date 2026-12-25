@@ -132,36 +132,39 @@ class DartExporter {
       tone = await toneInputs(base, filtered, r, w, h);
       final table = r.finish.curve;
       curve = table == null ? null : curveImage(table);
-      paintRecipeTone(
-        canvas,
-        program,
-        tone.$1,
-        tone.$2,
-        r,
-        w,
-        h,
-        curve: curve,
-        faces: r.skinOwn.isEmpty ? const [] : await faces.facesFor(request.sourcePath),
-        baseW: base.width,
-        baseH: base.height,
-        push: field,
-      );
-    } else {
-      paintRecipe(canvas, Size(w.toDouble(), h.toDouble()), base, filtered, r);
     }
-    if (r.hasMakeup) {
-      // 미리보기와 같은 화장 단계 (ADR 0035): 톤·필터 다음, 효과 앞. 얼굴은 미리보기와 같은 기억.
-      final found = await faces.facesFor(request.sourcePath);
-      paintRecipeMakeup(
-        canvas,
-        Size(w.toDouble(), h.toDouble()),
-        base.width,
-        base.height,
-        r,
-        found,
-        push: field,
-      );
+    final toneFaces = program == null || r.skinOwn.isEmpty
+        ? const <FaceGeometry>[]
+        : await faces.facesFor(request.sourcePath);
+    // 미리보기와 같은 화장 단계 (ADR 0035): 톤·필터 다음, 효과 앞. 얼굴은 미리보기와 같은 기억.
+    final makeupFaces = r.hasMakeup
+        ? await faces.facesFor(request.sourcePath)
+        : const <FaceGeometry>[];
+    // 색·톤·화장까지 끝난 사진. '살짝 흐리게'가 이걸 한 번 더 흐리게 얹는다 (미리보기와 같은 순서).
+    void result(Canvas c) {
+      if ((program, tone) case (final p?, final t?)) {
+        paintRecipeTone(
+          c,
+          p,
+          t.$1,
+          t.$2,
+          r,
+          w,
+          h,
+          curve: curve,
+          faces: toneFaces,
+          baseW: base.width,
+          baseH: base.height,
+          push: field,
+        );
+      } else {
+        paintRecipe(c, photo, base, filtered, r);
+      }
+      if (makeupFaces.isEmpty) return;
+      paintRecipeMakeup(c, photo, base.width, base.height, r, makeupFaces, push: field);
     }
+
+    result(canvas);
     if (hasEffects(r.effects)) {
       // 미리보기와 같은 효과 단계. 반짝이 자리는 미리보기와 같은 크기(480)로 풀어 같은 자리를 고른다.
       var sparkles = const <SparklePoint>[];
@@ -183,7 +186,8 @@ class DartExporter {
         base,
         r,
         sparkles: sparkles,
-        grain: r.effects.grain > 0 ? await grainTile() : null,
+        grain: await grainFor(r.effects),
+        result: result,
       );
     }
     overlay?.call(canvas, Size(w.toDouble(), h.toDouble()));

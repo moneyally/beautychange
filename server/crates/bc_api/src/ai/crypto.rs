@@ -5,7 +5,7 @@
 //! - 통신: 키 교환이 양자 공격에 약한 부분이라, aws-lc-rs 로 X25519MLKEM768(하이브리드 양자내성)을 맨 앞에 둔다.
 //!   rustls 0.23 aws-lc-rs 기본 제공자가 이 순서다 (시험이 확인).
 
-use crate::ai::{BoxFut, storage::Storage};
+use crate::storage::{BoxFut, Storage};
 use aes_gcm::{
     Aes256Gcm, KeyInit, Nonce,
     aead::{Aead, Payload},
@@ -86,6 +86,10 @@ impl Storage for EncryptedStorage {
                 None => Ok(None),
             }
         })
+    }
+
+    fn delete<'a>(&'a self, key: &'a str) -> BoxFut<'a, anyhow::Result<()>> {
+        self.inner.delete(key)
     }
 
     fn delete_prefix<'a>(&'a self, prefix: &'a str) -> BoxFut<'a, anyhow::Result<()>> {

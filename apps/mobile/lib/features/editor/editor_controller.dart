@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' show Offset;
@@ -35,6 +36,7 @@ class EditorArgs {
     this.rotateTurns = 0,
     this.filterId,
     this.filterAmount,
+    this.opsJson,
   });
 
   final String? sourcePath;
@@ -52,6 +54,9 @@ class EditorArgs {
   /// [filterId] 의 세기 (0~100, 카메라에서 맞춘 그대로). 없거나 범위 밖이면 필터의 후면 기본 세기.
   final int? filterAmount;
 
+  /// 필터와 같이 거는 도구 값들의 JSON (카메라 묶음). 모르는 도구·값은 무시한다.
+  final String? opsJson;
+
   @override
   bool operator ==(Object other) =>
       other is EditorArgs &&
@@ -60,11 +65,12 @@ class EditorArgs {
       other.category == category &&
       other.rotateTurns == rotateTurns &&
       other.filterId == filterId &&
-      other.filterAmount == filterAmount;
+      other.filterAmount == filterAmount &&
+      other.opsJson == opsJson;
 
   @override
   int get hashCode =>
-      Object.hash(sourcePath, projectId, category, rotateTurns, filterId, filterAmount);
+      Object.hash(sourcePath, projectId, category, rotateTurns, filterId, filterAmount, opsJson);
 }
 
 /// 지금 열어 둔 도구와 아직 적용하지 않은 값.
@@ -360,20 +366,37 @@ class EditorController extends Notifier<EditorState> {
     }
     final filter = builtInFilters.where((f) => f.id == args.filterId).firstOrNull;
     if (filter != null) {
-      stack = stack.apply(
-        EditOp(
-          id: _newId(),
-          type: _filterTool,
-          params: {'filter': filter.id, 'amount': _amountOf(filter)},
-          createdAt: now,
-        ),
-      );
+      final session = args.opsJson == null ? null : 'camera.${now.microsecondsSinceEpoch}';
+      for (final op in lookOps(filter.id, _amountOf(filter), _argOps(), at: now)) {
+        stack = stack.apply(
+          EditOp(
+            id: _newId(),
+            type: op.type,
+            params: op.params,
+            createdAt: now,
+            sessionId: session,
+          ),
+        );
+      }
     }
     return stack;
   }
 
+  Map<String, Map<String, Object?>> _argOps() {
+    final raw = args.opsJson;
+    if (raw == null) return const {};
+    try {
+      final registry = ref.read(toolRegistryProvider);
+      return {
+        for (final MapEntry(:key, :value) in (jsonDecode(raw) as Map<String, Object?>).entries)
+          if (registry[key] != null && value is Map<String, Object?>) key: value,
+      };
+    } on Object {
+      return const {};
+    }
+  }
+
   static const _rotateTool = 'edit.rotate';
-  static const _filterTool = 'filter.lut';
 
   /// 주소로 온 세기는 1~100 안일 때만 믿는다 (아니면 기본 세기).
   int _amountOf(FilterDef filter) {

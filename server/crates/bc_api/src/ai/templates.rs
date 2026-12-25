@@ -23,7 +23,6 @@ pub struct Template {
     /// '더 적기' 말이 꼭 있어야 한다 (말로 고치기).
     #[serde(default)]
     pub prompt_required: bool,
-    pub minor_hidden: bool,
     /// 붓으로 칠한 마스크가 꼭 있어야 한다 (지우기). 사진 칸은 하나.
     #[serde(default)]
     pub mask: bool,

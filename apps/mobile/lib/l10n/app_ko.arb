@@ -152,18 +152,6 @@
   "@onboardingCompareHint": {
     "description": "전후 비교 안내"
   },
-  "guardianTitle": "보호자 동의가 필요해요",
-  "@guardianTitle": {
-    "description": "만 14세 미만 보호자 동의 제목"
-  },
-  "guardianBody": "만 14세 미만은 보호자가 동의해야 계정과 AI 기능을 쓸 수 있어요. 동의 전에도 기본 보정과 저장은 쓸 수 있어요.",
-  "@guardianBody": {
-    "description": "보호자 동의 설명"
-  },
-  "guardianRequestButton": "보호자 동의 요청",
-  "@guardianRequestButton": {
-    "description": "보호자 동의 요청 버튼"
-  },
   "permCameraTitle": "카메라를 켤게요",
   "@permCameraTitle": {
     "description": "카메라 권한 사전 안내 제목"
@@ -855,6 +843,74 @@
   "@toolBloom": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
+  "toolSoft": "살짝 흐리게",
+  "@toolSoft": {
+    "description": "도구: 또렷한 폰 사진을 옛날 카메라처럼 살짝 무르게"
+  },
+  "cameraOldPhone": "옛날 폰",
+  "@cameraOldPhone": {
+    "description": "카메라 이름 (ssot/cameras.yaml)"
+  },
+  "cameraOldPhoneNote": "물 빠진 차가운 색, 살짝 흐릿하게",
+  "@cameraOldPhoneNote": {
+    "description": "카메라에 무엇이 들었는지 한 줄"
+  },
+  "cameraOldPhonePink": "핑크 옛폰",
+  "@cameraOldPhonePink": {
+    "description": "카메라 이름 (ssot/cameras.yaml)"
+  },
+  "cameraOldPhonePinkNote": "발그레하고 밝게 넘치는 색",
+  "@cameraOldPhonePinkNote": {
+    "description": "카메라에 무엇이 들었는지 한 줄"
+  },
+  "cameraDigicam": "디카",
+  "@cameraDigicam": {
+    "description": "카메라 이름 (ssot/cameras.yaml)"
+  },
+  "cameraDigicamNote": "약한 플래시, 색 알갱이, 노란 날짜",
+  "@cameraDigicamNote": {
+    "description": "카메라에 무엇이 들었는지 한 줄"
+  },
+  "cameraNightFlash": "밤 플래시",
+  "@cameraNightFlash": {
+    "description": "카메라 이름 (ssot/cameras.yaml)"
+  },
+  "cameraNightFlashNote": "얼굴은 환하게, 배경은 까맣게",
+  "@cameraNightFlashNote": {
+    "description": "카메라에 무엇이 들었는지 한 줄"
+  },
+  "cameraMilky": "뽀용",
+  "@cameraMilky": {
+    "description": "카메라 이름 (ssot/cameras.yaml)"
+  },
+  "cameraMilkyNote": "물 먹은 듯 뽀얗고 부드럽게",
+  "@cameraMilkyNote": {
+    "description": "카메라에 무엇이 들었는지 한 줄"
+  },
+  "cameraDisposable": "일회용 카메라",
+  "@cameraDisposable": {
+    "description": "카메라 이름 (ssot/cameras.yaml)"
+  },
+  "cameraDisposableNote": "플래시, 굵은 입자, 주황 날짜",
+  "@cameraDisposableNote": {
+    "description": "카메라에 무엇이 들었는지 한 줄"
+  },
+  "cameraInstant": "즉석 사진",
+  "@cameraInstant": {
+    "description": "카메라 이름 (ssot/cameras.yaml)"
+  },
+  "cameraInstantNote": "하얀 종이 테두리와 옅은 색",
+  "@cameraInstantNote": {
+    "description": "카메라에 무엇이 들었는지 한 줄"
+  },
+  "cameraMono": "흑백 필름",
+  "@cameraMono": {
+    "description": "카메라 이름 (ssot/cameras.yaml)"
+  },
+  "cameraMonoNote": "거친 입자, 깊은 검정",
+  "@cameraMonoNote": {
+    "description": "카메라에 무엇이 들었는지 한 줄"
+  },
   "toolFilmFx": "필름 효과",
   "@toolFilmFx": {
     "description": "도구 이름 (ssot/tools.yaml label)"
@@ -1127,6 +1183,22 @@
   "@filterDigicamCcd": {
     "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
   },
+  "filterDigicamIce": "옛폰 차갑게",
+  "@filterDigicamIce": {
+    "description": "필터 이름"
+  },
+  "filterDigicamBlush": "옛폰 발그레",
+  "@filterDigicamBlush": {
+    "description": "필터 이름"
+  },
+  "filterDigicamHazy": "흐린 디카",
+  "@filterDigicamHazy": {
+    "description": "필터 이름"
+  },
+  "filterDigicamNight": "밤 플래시",
+  "@filterDigicamNight": {
+    "description": "필터 이름"
+  },
   "filterDigicamFlash": "플래시 디카",
   "@filterDigicamFlash": {
     "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
@@ -1154,6 +1226,10 @@
   "filterMoodFresh": "청량",
   "@filterMoodFresh": {
     "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
+  },
+  "filterMoodMilky": "우윳빛",
+  "@filterMoodMilky": {
+    "description": "필터 이름"
   },
   "filterMoodSunset": "노을",
   "@filterMoodSunset": {
@@ -1640,6 +1716,14 @@
   "@aiConsentAccept": {
     "description": "AI 업로드 동의 버튼"
   },
+  "aiConsentGuardian": "만 18세 미만은 보호자에게 먼저 동의를 받아 주세요.",
+  "@aiConsentGuardian": {
+    "description": "AI 동의 창: 만 18세 미만일 수 있을 때 한 줄"
+  },
+  "aiConsentGuardianAccept": "보호자 동의 받았어요",
+  "@aiConsentGuardianAccept": {
+    "description": "AI 동의 창: 만 18세 미만일 수 있을 때 동의 버튼"
+  },
   "aiCreditCost": "{cost}크레딧을 써요 · 남은 크레딧 {left}개",
   "@aiCreditCost": {
     "description": "AI 실행 전 크레딧 표시",
@@ -1747,12 +1831,20 @@
   "paywallBenefitCreditsWeekly": "매주 AI 크레딧 {count}개",
   "@paywallBenefitCreditsWeekly": {
     "description": "PRO 혜택 — 주간 이용권을 고르면. 7일마다 들어오고 기간이 끝나면 안 쓴 것은 사라짐 (ADR 0030)",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "paywallBenefitCreditsMonthly": "매달 AI 크레딧 {count}개",
   "@paywallBenefitCreditsMonthly": {
     "description": "PRO 혜택 — 월간·연간 이용권을 고르면. 한 달마다 들어오고 이월 없음 (ADR 0030)",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "paywallTrialLine": "{days}일 무료, 이후 {price}/년",
   "@paywallTrialLine": {
@@ -2374,7 +2466,7 @@
   "@emailErrorBadEmail": {
     "description": "이메일 모양이 아님"
   },
-  "emailErrorMinor": "만 14세 미만은 이메일로 가입할 수 없어요.",
+  "emailErrorMinor": "15살이 되는 해부터 가입할 수 있어요.",
   "@emailErrorMinor": {
     "description": "만 14세 미만 (보호자 동의 절차 없음)"
   },
@@ -2681,6 +2773,18 @@
   "@onboardingAgeContinue": {
     "description": "태어난 해를 고른 뒤 누르는 버튼"
   },
+  "onboardingTooYoungTitle": "15살부터 쓸 수 있어요",
+  "@onboardingTooYoungTitle": {
+    "description": "올해 15살이 안 되는 해를 골랐을 때 제목"
+  },
+  "onboardingTooYoungBody": "올해 15살이 되는 해부터 열려요. 태어난 해를 잘못 골랐다면 다시 골라 주세요.",
+  "@onboardingTooYoungBody": {
+    "description": "나이 제한 설명"
+  },
+  "onboardingTooYoungButton": "다시 고르기",
+  "@onboardingTooYoungButton": {
+    "description": "태어난 해를 다시 고르는 버튼"
+  },
   "cameraPermissionNeeded": "카메라를 쓰려면 권한이 필요해요",
   "@cameraPermissionNeeded": {
     "description": "카메라 권한이 없을 때 프리뷰 자리에 보이는 제목"
@@ -2836,6 +2940,10 @@
   "paramHalation": "빛 번짐",
   "@paramHalation": {
     "description": "도구 값 이름 (tools.yaml params.halation)"
+  },
+  "paramChroma": "색 알갱이",
+  "@paramChroma": {
+    "description": "도구 값 이름 (tools.yaml params.chroma)"
   },
   "paramLeak": "빛 샘",
   "@paramLeak": {
@@ -3520,11 +3628,7 @@
   "@aiErrorNetwork": {
     "description": "AI 네트워크 오류"
   },
-  "aiErrorGuardian": "보호자 동의가 있어야 AI 템플릿을 쓸 수 있어요.",
-  "@aiErrorGuardian": {
-    "description": "만 14세 미만 보호자 동의 없음"
-  },
-  "aiErrorMinor": "이 템플릿은 만 14세 이상부터 쓸 수 있어요.",
+  "aiErrorMinor": "15살이 되는 해부터 쓸 수 있어요.",
   "@aiErrorMinor": {
     "description": "만 14세 미만 옷 바꾸기 템플릿"
   },
@@ -4396,7 +4500,11 @@
   "makeupSwatch": "{n}번째 색",
   "@makeupSwatch": {
     "description": "화장 색 동그라미의 접근성 라벨 (화면엔 안 보임, 몇 번째 색인지)",
-    "placeholders": {"n": {"type": "int"}}
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   },
   "paramValueNatural": "자연스럽게",
   "@paramValueNatural": {
@@ -4445,7 +4553,11 @@
   "blemishSpotCount": "{count}곳을 지웠어요",
   "@blemishSpotCount": {
     "description": "잡티 붓으로 지운 자리 수.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "blemishUndoSpot": "마지막 곳 되돌리기",
   "@blemishUndoSpot": {

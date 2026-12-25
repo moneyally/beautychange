@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:bc_tool/src/ai_templates.dart';
+import 'package:bc_tool/src/cameras.dart';
 import 'package:bc_tool/src/decor.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/gen/legal_gen.dart';
@@ -10,6 +11,7 @@ import 'package:bc_tool/src/lut/lut3d.dart';
 import 'package:bc_tool/src/lut/verify.dart';
 import 'package:bc_tool/src/promises.dart';
 import 'package:bc_tool/src/repo.dart';
+import 'package:bc_tool/src/samples.dart';
 import 'package:bc_tool/src/ssot.dart';
 import 'package:crypto/crypto.dart';
 
@@ -81,6 +83,17 @@ void runChecks(Ssot s, Issues issues, {required bool release, required List<GenF
   _checkContrast(s, issues);
   _checkFont(s, issues);
   decorAssetErrors(s.decor, s.repo).forEach((e) => issues.error('꾸미기', e));
+  cameraErrors(
+    s.cameras,
+    s.tools,
+    s.filters,
+  ).forEach((e) => issues.error('카메라', e));
+  sampleErrors(
+    s.samples,
+    s.repo,
+    filterIds: {for (final f in s.filters.filters) f.id},
+    categories: {for (final c in s.filters.categories) c.id},
+  ).forEach((e) => issues.error('견본', e));
   _checkAiCovers(s, issues, release: release);
   _checkGenerated(s, issues, generated);
   _checkFilters(s, issues, release: release);
@@ -207,6 +220,10 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
   }
   for (final f in s.decor.fonts) {
     need('decor.yaml.fonts[${f.id}]', f.label);
+  }
+  for (final c in s.cameras) {
+    need('cameras.yaml.cameras[${c.id}].label', c.label);
+    need('cameras.yaml.cameras[${c.id}].note', c.note);
   }
   for (final g in s.decor.groups) {
     need('decor.yaml.groups[${g.id}]', g.label);

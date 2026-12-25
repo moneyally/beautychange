@@ -743,7 +743,7 @@ pub async fn delete_me(
         .execute(&mut *tx)
         .await?;
     sqlx::query(
-        "UPDATE users SET birth_year = NULL, guardian_consent_at = NULL,
+        "UPDATE users SET birth_year = NULL,
                 deleted_at = now(), updated_at = now()
          WHERE id = $1",
     )

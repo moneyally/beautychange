@@ -28,3 +28,10 @@ pub async fn fresh_db() -> PgPool {
     bc_api::db::migrate(&pool).await.expect("마이그레이션");
     pool
 }
+
+/// 시험마다 새 임시 폴더를 쓰는 저장소.
+#[allow(dead_code)]
+pub fn media() -> std::sync::Arc<dyn bc_api::storage::Storage> {
+    let dir = std::env::temp_dir().join(format!("bc_media_{}", uuid::Uuid::now_v7().simple()));
+    std::sync::Arc::new(bc_api::storage::LocalStorage::new(dir))
+}

@@ -696,20 +696,6 @@ templates:
       }
     });
 
-    test('옷을 바꾸는 템플릿은 만 14세 미만에게 숨긴다', () {
-      final t = parse('''
-$base  - id: knit
-    category: profile
-    label: aiTplKnit
-    desc: aiTplKnitDesc
-    inputs: [{slot: me, label: aiTplSlotMe}]
-    credits: 1
-    size: portrait
-    scene: {subject: the person in image 1, wardrobe: a sweater}
-''').templates.single;
-      expect(t.minorHidden, isTrue);
-    });
-
     test('고르기 단추: 앱 목록·말 표·서버 표시가 같이 나오고, 잘못 적으면 막는다', () {
       String tpl(String options, {bool custom = true}) =>
           '''
@@ -750,7 +736,7 @@ $base  - id: idp
       }
     });
 
-    test('말로 고치기: 목록 밖·말 필수·사진 비율 크기·만 14세 미만 숨김이 앱·서버 목록에 그대로', () {
+    test('말로 고치기: 목록 밖·말 필수·사진 비율 크기가 앱·서버 목록에 그대로', () {
       final sp = parse('''
 $base  - id: edit
     category: profile
@@ -762,16 +748,14 @@ $base  - id: edit
     custom_prompt: true
     prompt_required: true
     listed: false
-    minor_hidden: true
     scene: {subject: the same photo as image 1}
 ''');
       final t = sp.templates.single;
-      expect((t.listed, t.promptRequired, t.minorHidden, t.size), (false, true, true, 'match'));
+      expect((t.listed, t.promptRequired, t.size), (false, true, 'match'));
       final server = jsonDecode(serverJson(sp)) as Map<String, Object?>;
       final st = (server['templates']! as Map)['edit'] as Map;
       expect(st['size'], 'match', reason: '서버가 첫 사진 비율로 크기를 정한다');
       expect(st['prompt_required'], isTrue);
-      expect(st['minor_hidden'], isTrue);
     });
 
     test('지우기(mask): 앱·서버 목록에 mask 가 실리고, 사진 칸 둘·더 적기와 같이 쓰면 막는다', () {

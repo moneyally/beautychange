@@ -143,7 +143,6 @@ String filtersDart(FiltersSpec f) {
     }
     if (x.sparkleStyle != null) b.writeln('    sparkleStyle: ${dartStr(x.sparkleStyle!)},');
     if (x.sparkleSource != null) b.writeln('    sparkleSource: ${dartStr(x.sparkleSource!)},');
-    if (x.lowres) b.writeln('    lowresPass: true,');
     if (x.tonal) b.writeln('    tonal: true,');
     if (x.sha256 != null) b.writeln('    sha256: ${dartStr(x.sha256!)},');
     b.writeln('  ),');

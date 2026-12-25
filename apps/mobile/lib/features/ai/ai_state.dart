@@ -25,34 +25,22 @@ class AiConsent extends Notifier<bool> {
 
 final aiConsentProvider = NotifierProvider<AiConsent, bool>(AiConsent.new);
 
-/// 이 사용자에게 쓸 수 있는 템플릿 전부 (목록에 안 보이는 말로 고치기 포함).
-/// 만 14세 미만에게는 옷을 바꾸거나 자유롭게 고치는 템플릿을 숨긴다 (서버도 막는다).
-final aiUsableTemplatesProvider = Provider<List<AiTemplateDef>>((ref) {
-  final minor =
-      ref.watch(appSettingsProvider.select((s) => s.ageBand(DateTime.now()))) == AgeBand.under14;
-  return [
-    for (final t in builtInAiTemplates)
-      if (!(minor && t.minorHidden)) t,
-  ];
-});
-
 /// 템플릿 목록에 보이는 것.
 final aiTemplatesProvider = Provider<List<AiTemplateDef>>(
   (ref) => [
-    for (final t in ref.watch(aiUsableTemplatesProvider))
+    for (final t in builtInAiTemplates)
       if (t.listed) t,
   ],
 );
 
-/// AI 탭의 말로 고치기 (말이 꼭 있어야 하는 목록 밖 템플릿). 쓸 수 없으면 null — 입력줄을 숨긴다.
+/// AI 탭의 말로 고치기 (말이 꼭 있어야 하는 목록 밖 템플릿). 없으면 null — 입력줄을 숨긴다.
 final aiFreeEditProvider = Provider<AiTemplateDef?>(
-  (ref) =>
-      ref.watch(aiUsableTemplatesProvider).where((t) => !t.listed && t.promptRequired).firstOrNull,
+  (ref) => builtInAiTemplates.where((t) => !t.listed && t.promptRequired).firstOrNull,
 );
 
-/// 지우기 (붓으로 칠한 곳만). 만 14세 미만·서버 없음이면 null → AI 탭에 단추가 없다.
+/// 지우기 (붓으로 칠한 곳만). 없으면 null → AI 탭에 단추가 없다.
 final aiEraseProvider = Provider<AiTemplateDef?>(
-  (ref) => ref.watch(aiUsableTemplatesProvider).where((t) => t.mask).firstOrNull,
+  (ref) => builtInAiTemplates.where((t) => t.mask).firstOrNull,
 );
 
 /// 남은 크레딧. 기기 토큰이 없으면 먼저 만든다.
@@ -116,23 +104,11 @@ Future<AiHistoryEntry?> collectAiJob(AiApi api, AiHistory history, AiJob job) as
 }
 
 /// 서버 오류 코드 → 화면 문구 고르기용 종류.
-enum AiProblem {
-  network,
-  credits,
-  guardian,
-  minor,
-  unavailable,
-  photo,
-  consent,
-  prompt,
-  mask,
-  other,
-}
+enum AiProblem { network, credits, minor, unavailable, photo, consent, prompt, mask, other }
 
 AiProblem aiProblemOf(Object e) => switch (e) {
   AiApiException(code: 'network') => AiProblem.network,
   AiApiException(code: 'insufficient_credits') => AiProblem.credits,
-  AiApiException(code: 'guardian_required') => AiProblem.guardian,
   AiApiException(code: 'minor_restricted') => AiProblem.minor,
   AiApiException(code: 'ai_unavailable') => AiProblem.unavailable,
   AiApiException(

@@ -27,6 +27,7 @@ tool/                 bc_tool — 생성기·검사기·LUT 도구 (Dart CLI)
 packages/edit_core/   순수 Dart 편집 코어: 도구 레지스트리, EditStack, RenderPlan, 정책, 필터·얼굴 효과 목록
 packages/beauty_engine/ Flutter 플러그인: Pigeon 계약, 네이티브 권한·사진 저장, 필터 셰이더, 카메라/렌더 엔진 인터페이스
 apps/mobile/          앱 (Riverpod 3, go_router 18, material_ui)
+server/               API 서버 (Rust axum + PostgreSQL 18). 사진·견본은 서버 디스크에 (ADR 0043)
 docs/adr/             되돌리기 어려운 결정 기록
 ```
 
@@ -73,6 +74,12 @@ dart run tool/bin/bc_tool.dart lut bake|verify|pack|import|identity
 | 상품·이용 권한 | `ssot/entitlements.yaml` | `products.g.dart` |
 | 색·간격·글자·모션 | `ssot/design_tokens.json` | `tokens.g.dart` |
 | 성능·필터 승인·접근성·문구 기준 | `ssot/quality_gates.yaml` | 검사기와 테스트가 읽는다 |
+| 카메라 묶음 (ADR 0045) | `ssot/cameras.yaml` | `edit_core/.../gen/cameras.g.dart`, `camera_labels.g.dart` |
+| 견본 사진·출처·허락 (ADR 0043) | `ssot/samples.yaml` | `samples.g.dart` (서버로는 `bc_tool samples push`) |
+| AI 템플릿 | `ssot/ai_templates.yaml` | `edit_core/.../gen/ai_templates.g.dart` |
+| 꾸미기 재료 (글꼴·스티커·색) | `ssot/decor.yaml` | `edit_core/.../gen/decor.g.dart` |
+| 증명사진 규격 | `ssot/id_photos.yaml` | `edit_core/.../gen/id_photos.g.dart` |
+| 화면 약속 (약관·방침과 맞는지) | `ssot/promises.yaml` | `check` 가 읽는다 |
 | 화면 문구 | `apps/mobile/lib/l10n/app_ko.arb` (템플릿) | gen-l10n |
 
 - 숫자 상수(강도 기본값, 스와이프 임계값, 화질 상한)를 코드에 다시 쓰지 않는다. 생성 상수나 원격 설정을 쓴다.
@@ -117,7 +124,7 @@ dart run tool/bin/bc_tool.dart lut bake|verify|pack|import|identity
 
 - 순수 Dart. Flutter·플랫폼 코드를 import 하지 않는다.
 - 편집은 비파괴: `EditStack`(op 목록 + cursor) → `RenderPlan.build()`가 고정 단계 순서로 정렬하고
-  정책(만 14세 미만 얼굴형 상한, 안경 착용 얼굴의 눈 크기 상한)을 적용한다.
+  정책(어린 사용자 얼굴형 상한, 안경 착용 얼굴의 눈 크기 상한)을 적용한다.
   미리보기·내보내기·해시·이용 권한 판정이 모두 **같은 계획 하나**를 본다.
 - `RenderPlan.hash`는 정규화 JSON 의 sha256 이다. 엔진이 다른 해시를 돌려주면 저장 실패로 본다.
 - 새 규칙에는 테스트를 먼저 쓴다. 테스트 이름은 한국어 문장으로 동작을 적는다.

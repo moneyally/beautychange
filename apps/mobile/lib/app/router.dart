@@ -6,6 +6,7 @@ import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/widgets/bc_pressable.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/ai_history_page.dart';
@@ -340,8 +341,8 @@ final routerProvider = Provider<GoRouter>((ref) {
 const _zoomFrom = 0.94;
 
 /// 아래 탭 4칸 [홈][템플릿][AI][나] (TABS_SPEC, 오너 2026-12-21). AI 가 없는 빌드면 3칸.
-/// 카메라는 탭이 아니라 홈의 [바로 찍기]로 전체 화면을 연다. 프로젝트는 나 → 작업.
-/// 모양은 메이투 배치 참고: 아이콘 없이 글자만, 고른 탭은 굵게 + 밑줄, 뒤가 비치는 판.
+/// 한가운데 셔터는 탭이 아니라 카메라를 전체 화면으로 연다 (오너 2026-12-25: 카메라가 주인공). 편집한 사진은 나 → 내가 만든 사진.
+/// 탭은 아이콘 없이 글자만 (무엇인지 바로 읽히게), 고른 탭은 굵게 + 밑줄, 뒤가 비치는 판.
 class _TabShell extends StatelessWidget {
   const new({required this.shell, required this.ai});
 
@@ -358,18 +359,34 @@ class _TabShell extends StatelessWidget {
         selected: shell.currentIndex,
         // 같은 탭을 다시 누르면 그 탭의 처음 화면으로.
         onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        shutterLabel: l.homeShutter,
+        onShutter: () => context.push(Routes.camera),
       ),
     );
   }
 }
 
-/// 글자만 있는 아래 탭 줄. 위 모서리가 둥근 반투명 판, 고른 탭은 굵은 글자 + 밑줄.
+/// 글자 탭 + 한가운데 셔터. 위 모서리가 둥근 반투명 판, 고른 탭은 굵은 글자 + 밑줄.
 class TextTabBar extends StatelessWidget {
-  const new({super.key, required this.labels, required this.selected, required this.onTap});
+  const new({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onTap,
+    required this.shutterLabel,
+    required this.onShutter,
+  });
 
   final List<String> labels;
   final int selected;
   final ValueChanged<int> onTap;
+
+  /// 셔터의 읽어 주기 이름.
+  final String shutterLabel;
+  final VoidCallback onShutter;
+
+  /// 셔터 동그라미.
+  static const shutterSize = 52.0;
 
   /// 밑줄 두께·너비.
   static const underlineHeight = 3.0;
@@ -382,6 +399,44 @@ class TextTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = BcTheme.of(context);
     final theme = Theme.of(context);
+    final left = (labels.length / 2).ceil();
+    Widget tab(int i) => Expanded(
+      child: Semantics(
+        button: true,
+        selected: i == selected,
+        child: InkWell(
+          onTap: () => onTap(i),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: BcSize.touchTarget + BcSpace.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  labels[i],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: i == selected ? p.textPrimary : p.textTertiary,
+                    fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: BcSpace.xs),
+                AnimatedContainer(
+                  duration: BcMotion.fast,
+                  height: underlineHeight,
+                  width: i == selected ? underlineWidth : 0,
+                  decoration: BoxDecoration(
+                    color: p.textPrimary,
+                    borderRadius: BorderRadius.circular(BcRadius.pill),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(BcRadius.xl)),
       child: BackdropFilter(
@@ -395,47 +450,51 @@ class TextTabBar extends StatelessWidget {
             top: false,
             child: Row(
               children: [
-                for (var i = 0; i < labels.length; i++)
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      selected: i == selected,
-                      child: InkWell(
-                        onTap: () => onTap(i),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: BcSize.touchTarget + BcSpace.md,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                labels[i],
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: i == selected ? p.textPrimary : p.textTertiary,
-                                  fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(height: BcSpace.xs),
-                              AnimatedContainer(
-                                duration: BcMotion.fast,
-                                height: underlineHeight,
-                                width: i == selected ? underlineWidth : 0,
-                                decoration: BoxDecoration(
-                                  color: p.textPrimary,
-                                  borderRadius: BorderRadius.circular(BcRadius.pill),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                // 셔터가 늘 한가운데 오게 양쪽을 같은 너비로 나눈다 (탭이 셋이어도).
+                Expanded(child: Row(children: [for (var i = 0; i < left; i++) tab(i)])),
+                _Shutter(label: shutterLabel, onTap: onShutter),
+                Expanded(child: Row(children: [for (var i = left; i < labels.length; i++) tab(i)])),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Shutter extends StatelessWidget {
+  const new({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: BcPressable(
+          child: GestureDetector(
+            key: const ValueKey('tab.shutter'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Container(
+              width: TextTabBar.shutterSize,
+              height: TextTabBar.shutterSize,
+              margin: const EdgeInsets.symmetric(horizontal: BcSpace.sm, vertical: BcSpace.xs),
+              padding: const EdgeInsets.all(BcSpace.xs),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: p.textPrimary, width: 2.5),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(shape: BoxShape.circle, color: p.textPrimary),
+              ),
             ),
           ),
         ),

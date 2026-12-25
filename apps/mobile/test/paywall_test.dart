@@ -9,6 +9,7 @@ import 'support/fake_ai_api.dart';
 import 'support/test_app.dart';
 
 void main() {
+  setUp(tallPhone);
   testWidgets('연간 체험을 기본으로 고르고 끝나는 날과 금액을 버튼 위에 적는다', (tester) async {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));

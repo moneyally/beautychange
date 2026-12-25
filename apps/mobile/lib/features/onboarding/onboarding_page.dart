@@ -1,23 +1,23 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' as ui;
 
-import 'package:beautychange/app/router.dart';
-import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/l10n/camera_labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
-import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum _Step { value, goal, age, tooYoung, pick }
+enum _Step { value, age, tooYoung }
 
-/// 첫 실행 온보딩 (설계서 3장). 권한은 묻지 않는다: 사진은 시스템 선택기, 카메라는 카메라 탭에서.
+/// 첫 실행 화면. 사진 한 장에 카메라를 직접 바꿔 보고, 태어난 해만 고르면 홈이다.
+/// 권한은 묻지 않는다: 사진은 고를 때, 카메라는 찍을 때 묻는다.
 class OnboardingPage extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -35,12 +35,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     ref.read(analyticsProvider).onboardingStepView(step: 0);
   }
 
-  /// 한 단계 뒤로. 나이 안내·사진 고르기에서는 나이로, 나이에서는 목표로.
-  void _back() => _go(switch (_step) {
-    _Step.value || _Step.goal => _Step.value,
-    _Step.age => _Step.goal,
-    _Step.tooYoung || _Step.pick => _Step.age,
-  });
+  void _back() => _go(_step == _Step.tooYoung ? _Step.age : _Step.value);
 
   void _go(_Step next) {
     setState(() => _step = next);
@@ -52,85 +47,42 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     // 올해 15살이 안 되면 시작하지 않는다 (ADR 0044). 고른 해도 저장하지 않는다 — 잘못 골랐으면 다시 고른다.
     if (settings.ageBand(DateTime.now()) == AgeBand.under14) return _go(_Step.tooYoung);
     ref.read(appSettingsProvider.notifier).update((s) => s.copyWith(birthYear: _year));
-    _go(_Step.pick);
-  }
-
-  Future<void> _pick() async {
-    // 앱 사진 격자(권한 안내 포함)로 — 홈·카메라·AI 와 같은 길. 권한이 없으면 시스템 선택기.
-    final path = (await pickPhotos(context, ref)).firstOrNull;
-    if (path == null || !mounted) return;
-    ref.read(analyticsProvider)
-      ..onboardingComplete()
-      ..firstEditStart(source: EvFirstEditStartSource.gallery);
-    ref.read(appSettingsProvider.notifier).completeOnboarding();
-    context.go(Routes.editorWith(source: path));
-  }
-
-  void _finishWithoutPhoto() {
     ref.read(analyticsProvider).onboardingComplete();
+    // 끝났다고 적으면 라우터가 홈으로 보낸다.
     ref.read(appSettingsProvider.notifier).completeOnboarding();
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    // 처음 화면은 어두운 판 + 위쪽 장미빛 번짐 (메이투 배치 참고, 오너 2026-12-21). 사진 없이 토큰 색으로 그린다.
     // 시스템 뒤로 = 앞 단계 (첫 단계에서만 앱을 닫는다, 설계서 1장).
     return PopScope(
       canPop: _step == _Step.value,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: Theme(
-        data: buildTheme(Brightness.dark),
-        child: Builder(
-          builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
-            value: statusBarOn(Brightness.dark),
-            child: Scaffold(
-              body: Stack(
-                children: [
-                  const Positioned.fill(child: OnboardingGlow()),
-                  SafeArea(
-                    child: AnimatedSwitcher(
-                      duration: BcMotion.baseValue,
-                      child: KeyedSubtree(
-                        key: ValueKey(_step),
-                        child: switch (_step) {
-                          _Step.value => _ValueStep(onStart: () => _go(_Step.goal)),
-                          _Step.goal => _GoalStep(
-                            onPicked: (goal) {
-                              if (goal != null) {
-                                ref
-                                    .read(appSettingsProvider.notifier)
-                                    .update((s) => s.copyWith(goal: goal));
-                              }
-                              _go(_Step.age);
-                            },
-                          ),
-                          _Step.age => _AgeStep(
-                            year: _year,
-                            onChanged: (y) => _year = y,
-                            onConfirm: _confirmAge,
-                          ),
-                          _Step.tooYoung => _StepScaffold(
-                            title: l.onboardingTooYoungTitle,
-                            body: l.onboardingTooYoungBody,
-                            primary: l.onboardingTooYoungButton,
-                            onPrimary: _back,
-                          ),
-                          _Step.pick => _StepScaffold(
-                            title: l.onboardingPickTitle,
-                            primary: l.onboardingPickButton,
-                            onPrimary: _pick,
-                            secondary: l.onboardingSkip,
-                            onSecondary: _finishWithoutPhoto,
-                          ),
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        // 첫 단계는 사진의 밝은 하늘이 시계 뒤에 온다 → 화면이 어두워도 검은 시계.
+        value: statusBarOn(_step == _Step.value ? Brightness.light : Theme.of(context).brightness),
+        child: Scaffold(
+          body: AnimatedSwitcher(
+            duration: BcMotion.baseValue,
+            child: KeyedSubtree(
+              key: ValueKey(_step),
+              child: switch (_step) {
+                _Step.value => _ValueStep(onStart: () => _go(_Step.age)),
+                _Step.age => _AgeStep(
+                  year: _year,
+                  onChanged: (y) => _year = y,
+                  onConfirm: _confirmAge,
+                ),
+                _Step.tooYoung => _StepScaffold(
+                  title: l.onboardingTooYoungTitle,
+                  body: l.onboardingTooYoungBody,
+                  primary: l.onboardingTooYoungButton,
+                  onPrimary: _back,
+                ),
+              },
             ),
           ),
         ),
@@ -142,137 +94,259 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
 class _StepScaffold extends StatelessWidget {
   const new({
     required this.title,
+    required this.body,
     required this.primary,
     required this.onPrimary,
-    this.body,
-    this.secondary,
-    this.onSecondary,
     this.child,
   });
 
   final String title;
-  final String? body;
+  final String body;
   final String primary;
   final VoidCallback onPrimary;
-  final String? secondary;
-  final VoidCallback? onSecondary;
   final Widget? child;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = Theme.of(context).textTheme;
     // 글자를 크게 키운 기기에서도 넘치지 않게: 화면에 맞으면 버튼이 아래에 붙고, 넘치면 통째로 스크롤.
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-            BcSpace.xxl,
-            OnboardingGlow.titleTop(context),
-            BcSpace.xxl,
-            0,
-          ),
-          sliver: SliverFillRemaining(
+    return SafeArea(
+      child: CustomScrollView(
+        slivers: [
+          SliverFillRemaining(
             hasScrollBody: false,
-            // 아래 여백은 안쪽에 둔다. 바깥(SliverPadding)에 두면 남은 높이에 안 쳐서 버튼이 화면 끝에 붙는다.
             child: Padding(
-              padding: const EdgeInsets.only(bottom: BcSpace.lg),
+              padding: const EdgeInsets.fromLTRB(
+                BcSpace.xxl,
+                BcSpace.huge,
+                BcSpace.xxl,
+                BcSpace.lg,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  KeepWordsText(
-                    title,
-                    style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  if (body != null) ...[
-                    const SizedBox(height: BcSpace.md),
-                    KeepWordsText(body!, style: theme.textTheme.bodyMedium),
-                  ],
+                  KeepWordsText(title, style: theme.headlineMedium),
+                  const SizedBox(height: BcSpace.sm),
+                  KeepWordsText(body, style: theme.bodyMedium),
                   const SizedBox(height: BcSpace.xxl),
                   Expanded(child: child ?? const SizedBox.shrink()),
                   FilledButton(onPressed: onPrimary, child: Text(primary)),
-                  if (secondary != null) ...[
-                    const SizedBox(height: BcSpace.xs),
-                    TextButton(onPressed: onSecondary, child: Text(secondary!)),
-                  ],
                 ],
               ),
             ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ValueStep extends StatelessWidget {
-  const new({required this.onStart});
-
-  final VoidCallback onStart;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final p = BcTheme.of(context);
-    final cards = [
-      (Icons.face_retouching_natural, l.onboardingCardSkin),
-      (Icons.straighten, l.onboardingCardShape),
-      (Icons.swipe, l.onboardingCardFilter),
-    ];
-    return _StepScaffold(
-      title: l.onboardingValueTitle,
-      body: l.onboardingValueBody,
-      primary: l.onboardingStartButton,
-      onPrimary: onStart,
-      child: Column(
-        children: [
-          for (final (icon, text) in cards)
-            Container(
-              margin: const EdgeInsets.only(bottom: BcSpace.md),
-              padding: const EdgeInsets.all(BcSpace.lg),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(BcRadius.lg),
-              ),
-              child: Row(
-                children: [
-                  Icon(icon, color: p.accentText),
-                  const SizedBox(width: BcSpace.md),
-                  Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyLarge)),
-                ],
-              ),
-            ),
         ],
       ),
     );
   }
 }
 
-class _GoalStep extends StatelessWidget {
-  const new({required this.onPicked});
+/// 소개: 말로 설명하지 않고 사진 한 장에 카메라를 바꿔 보게 한다.
+/// 이름을 누르거나 사진을 옆으로 밀면 바뀌고, 사진을 누르고 있으면 원본이다 (앱 안과 같은 손짓).
+class _ValueStep extends ConsumerStatefulWidget {
+  const new({required this.onStart});
 
-  final ValueChanged<String?> onPicked;
+  final VoidCallback onStart;
+
+  @override
+  ConsumerState<_ValueStep> createState() => _ValueStepState();
+}
+
+class _ValueStepState extends ConsumerState<_ValueStep> {
+  /// 실제 사진 (CC0, docs/assets/sample_photos.md).
+  static const _asset = 'assets/brand/first_photo.webp';
+
+  /// 화면에서 사진이 차지하는 높이. 짧은 화면에서도 얼굴이 보일 만큼은 남기고 나머지는 스크롤.
+  static const _share = 0.64;
+  static const _minPhoto = 220.0;
+
+  final _done = <int, ui.Image>{};
+  final List<GlobalKey> _names = [for (final _ in builtInCameras) GlobalKey()];
+  ui.Image? _photo;
+  int _index = 0;
+  bool _original = false;
+  Future<void> _queue = Future.syncValue(null);
+
+  @override
+  void initState() {
+    super.initState();
+    _bake(0);
+  }
+
+  @override
+  void dispose() {
+    _photo?.dispose();
+    for (final image in _done.values) {
+      image.dispose();
+    }
+    super.dispose();
+  }
+
+  /// 한 번에 하나씩 입힌다 (빨리 넘겨도 폰이 버벅이지 않게). 넘기는 사이 필요 없어진 것은 건너뛴다.
+  void _bake(int i) {
+    _queue = _queue.then((_) async {
+      if (!mounted || i != _index || _done.containsKey(i)) return;
+      final luts = ref.read(lutCacheProvider);
+      try {
+        final photo = _photo ??= await _load();
+        if (!mounted) return;
+        final c = builtInCameras[i];
+        final f = builtInFilters.firstWhere((f) => f.id == c.filterId);
+        final image = await bakeLook(photo, FilterLayer.camera(c, f, CameraLens.rear), luts);
+        if (!mounted) return image.dispose();
+        setState(() => _done[i] = image);
+      } on Object {
+        // 못 입히면 사진 그대로 보인다. 시작하기는 그대로 된다.
+      }
+    });
+  }
+
+  static Future<ui.Image> _load() async {
+    final data = await rootBundle.load(_asset);
+    final codec = await ui.instantiateImageCodec(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
+    final frame = await codec.getNextFrame();
+    codec.dispose();
+    return frame.image;
+  }
+
+  void _pick(int i) {
+    if (i < 0 || i >= builtInCameras.length || i == _index) return;
+    setState(() => _index = i);
+    _bake(i);
+    if (_names[i].currentContext case final c?) {
+      Scrollable.ensureVisible(c, alignment: 0.5, duration: BcMotion.baseValue);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final goals = [
-      ('selfie', l.onboardingGoalSelfie),
-      ('profile', l.onboardingGoalProfile),
-      ('sns', l.onboardingGoalSns),
-      ('selling', l.onboardingGoalSelling),
-    ];
-    return _StepScaffold(
-      title: l.onboardingGoalTitle,
-      primary: l.onboardingSkip,
-      onPrimary: () => onPicked(null),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (id, label) in goals)
-            Padding(
-              padding: const EdgeInsets.only(bottom: BcSpace.sm),
-              child: OutlinedButton(onPressed: () => onPicked(id), child: Text(label)),
+    final p = BcTheme.of(context);
+    final theme = Theme.of(context).textTheme;
+    final image = _original ? null : _done[_index];
+    // 종이 테두리가 있는 카메라는 테두리까지 다 보이게.
+    final framed = builtInCameras[_index].ops.containsKey('overlay.frame');
+    return LayoutBuilder(
+      builder: (context, box) => CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Semantics(
+              image: true,
+              label: cameraLabel(l, builtInCameras[_index].id),
+              child: GestureDetector(
+                key: const ValueKey('onboarding.photo'),
+                onHorizontalDragEnd: (d) {
+                  final v = d.primaryVelocity ?? 0;
+                  if (v != 0) _pick(_index + (v < 0 ? 1 : -1));
+                },
+                onLongPressStart: (_) => setState(() => _original = true),
+                onLongPressEnd: (_) => setState(() => _original = false),
+                onLongPressCancel: () => setState(() => _original = false),
+                child: ColoredBox(
+                  color: p.surface,
+                  child: SizedBox(
+                    height: (box.maxHeight * _share).clamp(_minPhoto, double.infinity),
+                    child: AnimatedSwitcher(
+                      duration: BcMotion.crossfade,
+                      child: SizedBox.expand(
+                        key: ValueKey(image),
+                        child: image == null
+                            ? Image.asset(
+                                _asset,
+                                fit: BoxFit.cover,
+                                excludeFromSemantics: true,
+                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                              )
+                            : RawImage(image: image, fit: framed ? BoxFit.contain : BoxFit.cover),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
+          ),
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: SafeArea(
+              top: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+                    child: Row(
+                      children: [
+                        for (final (i, c) in builtInCameras.indexed)
+                          Semantics(
+                            key: _names[i],
+                            selected: i == _index,
+                            button: true,
+                            child: InkWell(
+                              key: ValueKey('onboarding.camera.${c.id}'),
+                              onTap: () => _pick(i),
+                              child: Container(
+                                constraints: const BoxConstraints(minHeight: BcSize.touchTarget),
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm),
+                                child: DecoratedBox(
+                                  // 고른 이름 = 먹색 + 밑줄 (색만으로 가르지 않는다).
+                                  decoration: BoxDecoration(
+                                    border: Border(
+                                      bottom: BorderSide(
+                                        width: 2,
+                                        color: i == _index
+                                            ? p.textPrimary
+                                            : p.textPrimary.withValues(alpha: 0),
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    cameraLabel(l, c.id),
+                                    style: theme.titleSmall?.copyWith(
+                                      color: i == _index ? p.textPrimary : p.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(BcSpace.xxl, BcSpace.lg, BcSpace.xxl, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        KeepWordsText(
+                          l.onboardingValueTitle(builtInCameras.length),
+                          style: theme.headlineMedium,
+                        ),
+                        const SizedBox(height: BcSpace.xs),
+                        KeepWordsText(l.onboardingValueBody, style: theme.bodyMedium),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BcSpace.xxl,
+                      BcSpace.lg,
+                      BcSpace.xxl,
+                      BcSpace.lg,
+                    ),
+                    child: FilledButton(
+                      onPressed: widget.onStart,
+                      child: Text(l.onboardingStartButton),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -317,78 +391,6 @@ class _AgeStep extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 처음 화면 위쪽 장미빛 번짐: 흐린 색 덩어리 셋을 겹쳐 그리고 아래로 바탕색에 녹인다.
-class OnboardingGlow extends StatelessWidget {
-  const new({super.key});
-
-  /// 번짐이 차지하는 화면 높이 몫.
-  static const share = 0.42;
-
-  /// 번짐 흐림 세기.
-  static const blur = 60.0;
-
-  /// 제목이 시작하는 높이: 번짐 아랫단에 걸치게. 짧은 화면에선 줄인다.
-  static double titleTop(BuildContext context) {
-    final h = MediaQuery.sizeOf(context).height;
-    return (h * share * 0.55).clamp(BcSpace.huge, BcSpace.huge * 4);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = BcTheme.of(context);
-    return LayoutBuilder(
-      builder: (_, box) {
-        final w = box.maxWidth;
-        final h = box.maxHeight * share;
-        Widget blob(double left, double top, double bw, double bh, Color c) => Positioned(
-          left: left,
-          top: top,
-          width: bw,
-          height: bh,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(bh)),
-          ),
-        );
-        return IgnorePointer(
-          child: Stack(
-            children: [
-              SizedBox(
-                width: w,
-                height: h,
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      blob(-w * 0.2, -h * 0.35, w * 1.4, h * 0.7, p.onAccentSoft),
-                      blob(-w * 0.1, h * 0.05, w * 1.2, h * 0.55, p.accent),
-                      blob(w * 0.35, h * 0.3, w * 0.9, h * 0.4, p.accentText),
-                    ],
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: w,
-                height: h,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.35, 1],
-                      colors: [p.canvas.withValues(alpha: 0), p.canvas],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

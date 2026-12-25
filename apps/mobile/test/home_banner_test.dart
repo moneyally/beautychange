@@ -4,8 +4,8 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/camera/camera_page.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
+import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/home/home_banner.dart';
-import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:edit_core/edit_core.dart';
@@ -18,6 +18,7 @@ import 'support/test_app.dart';
 
 /// 홈 배너: 저절로·손으로 넘기기, 멈춤 규칙, 장마다 가는 곳 (오너 2026-12-25).
 void main() {
+  setUp(tallPhone);
   final banner = find.byKey(const ValueKey('home.banner'));
 
   /// 지금 보이는 장.
@@ -37,8 +38,9 @@ void main() {
       expect(File(b.asset).existsSync(), isTrue, reason: b.asset);
     }
     expect(builtInFilterCategories.map((c) => c.id), contains('film'));
-    final shownTools = HomePage.shownCategories(ToolRegistry.builtIn, full: false);
-    expect(shownTools, containsAll([ToolCategory.makeup, ToolCategory.beauty]));
+    for (final c in [ToolCategory.makeup, ToolCategory.beauty]) {
+      expect(ToolRegistry.builtIn.byCategory(c).any(liveSupportsTool), isTrue, reason: c.name);
+    }
   });
 
   testWidgets('시간이 지나면 저절로 다음 장, 끝 다음은 다시 처음', (tester) async {

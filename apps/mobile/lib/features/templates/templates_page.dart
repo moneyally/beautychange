@@ -788,14 +788,6 @@ class AiCoverCard extends StatelessWidget {
   /// 표지 사진 비율 (세로 2:3, 템플릿 결과 portrait 와 같음).
   static const double aspect = 2 / 3;
 
-  static IconData iconOf(String category) => switch (category) {
-    'profile' => Icons.portrait_outlined,
-    'couple' => Icons.favorite_border,
-    'friends' => Icons.groups_outlined,
-    'season' => Icons.local_florist_outlined,
-    _ => Icons.auto_awesome_outlined,
-  };
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -819,7 +811,6 @@ class AiCoverCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 AiCoverImage(template: t),
-                // 표지 사진이 없는 칸은 바탕이 화면 색을 따라간다 → 막 없이 화면 글자색으로.
                 if (t.cover != null)
                   DecoratedBox(
                     decoration: BoxDecoration(
@@ -831,20 +822,23 @@ class AiCoverCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                Positioned(
-                  left: BcSpace.sm,
-                  right: BcSpace.sm,
-                  bottom: BcSpace.sm,
+                Padding(
+                  padding: EdgeInsets.all(t.cover == null ? BcSpace.md : BcSpace.sm),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                    // 사진이 있으면 이름이 아래에, 없으면 이름이 곧 그림이다: 위에 크게, 크레딧은 아래에.
+                    mainAxisAlignment: t.cover == null
+                        ? MainAxisAlignment.spaceBetween
+                        : MainAxisAlignment.end,
                     children: [
-                      Text(
-                        label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: t.cover == null ? p.textPrimary : p.onCamera,
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: t.cover == null ? 4 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.cover == null
+                              ? theme.textTheme.titleLarge?.copyWith(color: p.textPrimary)
+                              : theme.textTheme.titleSmall?.copyWith(color: p.onCamera),
                         ),
                       ),
                       const SizedBox(height: BcSpace.xxs),
@@ -871,7 +865,7 @@ class AiCoverCard extends StatelessWidget {
   }
 }
 
-/// 표지 사진만 (카드·템플릿 화면이 같이 쓴다). 표지가 없으면 묶음 색 + 아이콘.
+/// 표지 사진만 (카드·템플릿 화면이 같이 쓴다). 표지가 없으면 무늬 없는 바탕.
 class AiCoverImage extends StatelessWidget {
   const new({super.key, required this.template});
 
@@ -881,19 +875,7 @@ class AiCoverImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = BcTheme.of(context);
     final cover = template.cover;
-    final fallback = DecoratedBox(
-      key: ValueKey('aiCover.fallback.${template.id}'),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [p.accentSoft, p.surfaceRaised],
-        ),
-      ),
-      child: Center(
-        child: Icon(AiCoverCard.iconOf(template.category), size: 40, color: p.onAccentSoft),
-      ),
-    );
+    final fallback = ColoredBox(key: ValueKey('aiCover.fallback.${template.id}'), color: p.surface);
     if (cover == null) return fallback;
     return LayoutBuilder(
       builder: (context, box) {

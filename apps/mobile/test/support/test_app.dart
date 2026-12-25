@@ -394,7 +394,7 @@ class TestApp {
       ],
     );
     addTearDown(container.dispose);
-    await tester.binding.setSurfaceSize(const Size(400, 860));
+    await tester.binding.setSurfaceSize(_surface);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       UncontrolledProviderScope(container: container, child: const BeautychangeApp()),
@@ -407,4 +407,20 @@ class TestApp {
   }
 
   static String _encode(AppSettings s) => jsonEncode(s.toJson());
+}
+
+const _phone = Size(400, 860);
+Size _surface = _phone;
+
+/// [TestApp.pump] 이 쓸 화면을 아래가 긴 폰으로 (홈 배너·내 필름·결제 상품이 스크롤 없이 지어지게).
+void tallPhone({double width = 400}) {
+  _surface = Size(width, 1600);
+  // MediaQuery 가 말하는 크기도 같이 (배너는 화면 안에 보일 때만 넘어간다).
+  final view = TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher.views.first
+    ..devicePixelRatio = 1
+    ..physicalSize = _surface;
+  addTearDown(() {
+    _surface = _phone;
+    view.reset();
+  });
 }

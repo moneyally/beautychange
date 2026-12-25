@@ -10,6 +10,7 @@ const builtInCameras = <CameraDef>[
     id: 'old_phone',
     label: 'cameraOldPhone',
     note: 'cameraOldPhoneNote',
+    sample: 'people_13',
     ops: {
       'filter.lut': {'filter': 'digicam_ice', 'amount': 100},
       'effect.soft': {'amount': 45, 'size': 25},
@@ -20,6 +21,7 @@ const builtInCameras = <CameraDef>[
     id: 'old_phone_pink',
     label: 'cameraOldPhonePink',
     note: 'cameraOldPhonePinkNote',
+    sample: 'people_03',
     ops: {
       'filter.lut': {'filter': 'digicam_blush', 'amount': 100},
       'effect.soft': {'amount': 45, 'size': 25},
@@ -31,6 +33,7 @@ const builtInCameras = <CameraDef>[
     id: 'digicam',
     label: 'cameraDigicam',
     note: 'cameraDigicamNote',
+    sample: 'people_10',
     ops: {
       'filter.lut': {'filter': 'digicam_hazy', 'amount': 100},
       'effect.flash': {'amount': 38},
@@ -43,6 +46,7 @@ const builtInCameras = <CameraDef>[
     id: 'night_flash',
     label: 'cameraNightFlash',
     note: 'cameraNightFlashNote',
+    sample: 'people_08',
     ops: {
       'filter.lut': {'filter': 'digicam_night', 'amount': 100},
       'effect.flash': {'amount': 78},
@@ -53,6 +57,7 @@ const builtInCameras = <CameraDef>[
     id: 'milky',
     label: 'cameraMilky',
     note: 'cameraMilkyNote',
+    sample: 'people_04',
     ops: {
       'filter.lut': {'filter': 'mood_milky', 'amount': 100},
       'effect.soft': {'amount': 50, 'size': 60},
@@ -63,6 +68,7 @@ const builtInCameras = <CameraDef>[
     id: 'disposable',
     label: 'cameraDisposable',
     note: 'cameraDisposableNote',
+    sample: 'table_friends',
     ops: {
       'filter.lut': {'filter': 'film_disposable', 'amount': 100},
       'effect.flash': {'amount': 55},
@@ -75,6 +81,7 @@ const builtInCameras = <CameraDef>[
     id: 'instant',
     label: 'cameraInstant',
     note: 'cameraInstantNote',
+    sample: 'cat_arm',
     ops: {
       'filter.lut': {'filter': 'film_instant', 'amount': 100},
       'effect.bloom': {'amount': 22, 'size': 50},
@@ -87,6 +94,7 @@ const builtInCameras = <CameraDef>[
     id: 'mono',
     label: 'cameraMono',
     note: 'cameraMonoNote',
+    sample: 'people_12',
     ops: {
       'filter.lut': {'filter': 'bw_grit', 'amount': 100},
       'effect.grain': {'amount': 48, 'size': 40},

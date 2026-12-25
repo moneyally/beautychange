@@ -87,6 +87,7 @@ void runChecks(Ssot s, Issues issues, {required bool release, required List<GenF
     s.cameras,
     s.tools,
     s.filters,
+    s.samples,
   ).forEach((e) => issues.error('카메라', e));
   sampleErrors(
     s.samples,

@@ -12,7 +12,6 @@ import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
-import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -530,14 +529,24 @@ void main() {
   });
 
   group('화면 (엔진 없는 빌드)', () {
-    test('홈 도구 칸은 실시간 렌더러가 그리는 묶음만 보인다', () {
-      final live = HomePage.shownCategories(ToolRegistry.builtIn, full: false);
-      expect(live, containsAll([ToolCategory.filter, ToolCategory.adjust, ToolCategory.edit]));
-      expect(live, contains(ToolCategory.beauty), reason: '피부 보정은 실시간으로 그린다');
-      expect(live, contains(ToolCategory.reshape), reason: '얼굴형은 사진을 고른 뒤 얼굴을 찾으면 그린다 (ADR 0018)');
+    test('실시간 렌더러가 그리는 도구가 있는 묶음: 필터·조정·편집·뷰티·얼굴형·꾸미기', () {
+      final live = [
+        for (final c in ToolCategory.values)
+          if (ToolRegistry.builtIn
+              .byCategory(c)
+              .any((t) => editorSupports(t) && liveSupportsTool(t)))
+            c,
+      ];
       expect(
-        HomePage.shownCategories(ToolRegistry.builtIn, full: true),
-        contains(ToolCategory.beauty),
+        live,
+        containsAll([
+          ToolCategory.filter,
+          ToolCategory.adjust,
+          ToolCategory.edit,
+          ToolCategory.beauty,
+          ToolCategory.reshape,
+          ToolCategory.decor,
+        ]),
       );
     });
 

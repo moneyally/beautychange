@@ -28,8 +28,8 @@ void main() {
     });
   }
 
-  testWidgets('처음 화면은 밝은 설정이어도 어두운 판이라 흰 시계', (tester) async {
-    const s = AppSettings(themeMode: AppThemeMode.light);
-    expect(await clock(tester, s, Routes.onboarding), Brightness.light);
+  testWidgets('처음 화면은 어두운 설정이어도 사진의 밝은 하늘 위라 검은 시계', (tester) async {
+    const s = AppSettings(themeMode: AppThemeMode.dark);
+    expect(await clock(tester, s, Routes.onboarding), Brightness.dark);
   });
 }

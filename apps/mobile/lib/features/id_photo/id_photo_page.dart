@@ -120,7 +120,7 @@ class IdPhotoPage extends ConsumerWidget {
                       builtInAiTemplates.firstWhere((t) => t.id == idPhotoAiTemplate).credits,
                     ),
                     aspect: 3 / 4,
-                    icon: Icons.auto_awesome_outlined,
+                    icon: Icons.photo_camera_front_outlined,
                     onTap: () => unawaited(_startAi(context, ref)),
                   )
                 : null,

@@ -52,7 +52,7 @@ void main() {
       final l = AppLocalizations.of(context);
       for (final text in [aiTemplateLabel(l, t.id), l.aiCreditBadge(t.credits)]) {
         final color = tester.widget<Text>(find.textContaining(text)).style!.color!;
-        for (final bg in [p.accentSoft, p.surfaceRaised]) {
+        for (final bg in [p.surface]) {
           expect(
             _contrast(color, Color.alphaBlend(bg, p.canvas)),
             greaterThanOrEqualTo(4.5),

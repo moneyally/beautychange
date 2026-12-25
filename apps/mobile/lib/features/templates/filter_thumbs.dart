@@ -97,8 +97,9 @@ class FilterThumbs {
   }
 
   /// 카메라 묶음 카드: 기본 견본에 그 묶음을 통째로 (색·빛·입자·날짜·종이). 같은 사람이라 카메라끼리 견줘 볼 수 있다.
-  Future<ui.Image?> ofCamera(CameraDef c) {
-    final key = FilterSlot.cameraSlotId(c.id);
+  /// [sample] 을 주면 그 견본에 (홈 카드 — 카메라마다 다른 사진).
+  Future<ui.Image?> ofCamera(CameraDef c, {String? sample}) {
+    final key = '${FilterSlot.cameraSlotId(c.id)}${sample == null ? '' : '#$sample'}';
     final hit = _done[key];
     if (hit != null) return Future.syncValue(hit);
     return _pending.putIfAbsent(key, () {
@@ -106,7 +107,7 @@ class FilterThumbs {
         try {
           final f = builtInFilters.firstWhere((f) => f.id == c.filterId);
           return _done[key] = await bakeLook(
-            await _asset(sampleAsset),
+            await _asset(sample == null ? sampleAsset : '$sampleDir$sample.webp'),
             FilterLayer.camera(c, f, CameraLens.rear),
             luts,
             bundle: _bundle,

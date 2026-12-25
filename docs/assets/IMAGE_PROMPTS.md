@@ -92,14 +92,6 @@ looking into the camera with a calm smile. Background fades smoothly into a deep
 (so white text can sit on it). Gentle blush-rose rim light on one side. No text.
 ```
 
-## 5. 결제 화면 위쪽 — `paywall_hero.png` (가로 1536×1024)
-
-```
-Landscape 1536x1024. Before-and-after feel without a split line: the same woman in her 20s photographed twice side by side,
-left slightly dull flat phone photo, right the same shot with natural retouching (even skin tone, brighter eyes, warm color) —
-still clearly the same face, no reshaping. Clean warm off-white studio. No text, no arrows, no labels.
-```
-
 ## 6. 빠른 도구 아이콘 (선택) — `tool_<이름>.png` (1024×1024, 나중에 Claude 가 단색으로 바꿈)
 
 지금은 기본 아이콘을 쓴다. 메이투처럼 우리만의 선 아이콘이 필요하면 한 번에 묶어서:

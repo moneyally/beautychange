@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -66,8 +68,21 @@ void main() {
       expect(find.text(_l(tester).projectsEmpty), findsOneWidget);
     });
 
-    testWidgets('홈의 AI 칸은 AI 탭으로, 작업 칸은 나 → 작업으로', (tester) async {
-      final app = TestApp(aiApi: FakeAiApi());
+    testWidgets('홈의 AI 칸은 AI 탭으로, [모두 보기]는 나 → 내가 만든 사진으로', (tester) async {
+      tallPhone();
+      final t = DateTime(2026, 12, 25);
+      final app = TestApp(
+        aiApi: FakeAiApi(),
+        projects: [
+          Project(
+            id: 'p',
+            sourcePath: '/fake/p.jpg',
+            stack: EditStack.empty,
+            createdAt: t,
+            updatedAt: t,
+          ),
+        ],
+      );
       await app.pump(tester);
       await tester.tap(find.byKey(const ValueKey('home.go.ai')));
       await tester.pumpAndSettle();

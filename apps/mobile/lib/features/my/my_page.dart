@@ -220,7 +220,7 @@ class _PassCard extends ConsumerWidget {
         : e.isPro
         ? () => unawaited(ref.read(billingServiceProvider).manageSubscriptions())
         : () => unawaited(context.push(Routes.paywallFor(EvTrigger.settings)));
-    final onCard = c.onAccent;
+    final onCard = c.canvas;
     return Padding(
       padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.sm, BcSpace.lg, BcSpace.lg),
       child: Material(
@@ -228,12 +228,8 @@ class _PassCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(BcRadius.lg),
         clipBehavior: Clip.antiAlias,
         child: Ink(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              // 장미빛 하나에서 밝은 쪽으로 (토큰 색만 섞는다).
-              colors: [c.accent, Color.lerp(c.accent, c.onAccent, 0.3)!],
-            ),
-          ),
+          // 홈의 PRO 알약과 같은 먹색.
+          color: c.textPrimary,
           child: InkWell(
             onTap: action,
             child: Padding(
@@ -255,8 +251,8 @@ class _PassCard extends ConsumerWidget {
                           FilledButton(
                             key: const ValueKey('my.pass.button'),
                             style: FilledButton.styleFrom(
-                              backgroundColor: c.textPrimary,
-                              foregroundColor: c.canvas,
+                              backgroundColor: c.canvas,
+                              foregroundColor: c.textPrimary,
                             ),
                             onPressed: action,
                             child: Text(e.isPro ? l.myPassManageButton : l.myPassBrowseButton),

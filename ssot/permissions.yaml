@@ -89,11 +89,11 @@ ios:
       en: Beautychange uses the microphone to record sound with your videos. You can still record videos without sound if you don't allow it.
     - key: NSPhotoLibraryUsageDescription
       kind: photosFull
-      ko: 앱 안 갤러리에서 사진을 바로 고르고 편집하려면 사진 보관함 접근이 필요해요. 예를 들어 최근 셀피 여러 장을 한 번에 골라 함께 보정할 수 있어요.
+      ko: 앱 안에서 최근 사진을 바로 고르고 편집하려면 앨범 접근이 필요해요. 예를 들어 최근 셀카 여러 장을 한 번에 골라 함께 보정할 수 있어요.
       en: Beautychange uses your photo library so you can browse and edit photos in its own gallery. For example, you can pick several recent selfies and retouch them together.
     - key: NSPhotoLibraryAddUsageDescription
       kind: photosAdd
-      ko: 보정한 사진과 영상을 사진 보관함에 저장하려면 추가 권한이 필요해요. 이 권한으로는 기존 사진을 볼 수 없어요.
+      ko: 보정한 사진을 앨범에 저장하려면 추가 권한이 필요해요. 이 권한으로는 기존 사진을 볼 수 없어요.
       en: Beautychange saves your edited photos and videos to your photo library. This permission can't read your existing photos.
     - key: NSUserTrackingUsageDescription
       kind: tracking

@@ -315,7 +315,7 @@ class _PickPhoto extends ConsumerWidget {
                     context.pushReplacement(Routes.editorWith(source: path));
                   }
                 },
-                child: Text(l.onboardingPickButton),
+                child: Text(l.editorPickButton),
               ),
             ],
           ),
@@ -783,8 +783,8 @@ class _ToolButton extends StatelessWidget {
     ToolCategory.filter => Icons.filter_vintage_outlined,
     ToolCategory.adjust => Icons.tune,
     ToolCategory.edit => Icons.crop_rotate,
-    ToolCategory.decor => Icons.auto_fix_high_outlined,
-    ToolCategory.ai => Icons.auto_awesome,
+    ToolCategory.decor => Icons.sticky_note_2_outlined,
+    ToolCategory.ai => Icons.auto_fix_high_outlined,
   };
 }
 

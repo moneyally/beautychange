@@ -214,7 +214,9 @@ void main() {
       final app = TestApp(projects: [first], thumbs: thumbs);
       await app.pump(tester, location: Routes.projects);
       await tester.pumpAndSettle();
-      expect(thumbs.asked, [('p1', _plan(first).hash)]);
+      // 홈의 내 필름과 작업 목록이 같은 계획을 부탁한다 (진짜 ProjectThumbs 는 한 번만 그린다).
+      expect(thumbs.asked.toSet(), {('p1', _plan(first).hash)});
+      final before = thumbs.asked.length;
 
       final context = tester.element(find.byKey(const ValueKey('projects.thumb.p1')));
       unawaited(GoRouter.of(context).push(Routes.editorWith(project: 'p1')));
@@ -231,7 +233,7 @@ void main() {
         45,
         reason: '카드가 바뀐 편집을 받아야 시험이 뜻이 있다',
       );
-      expect(thumbs.asked, hasLength(1), reason: '편집기 뒤에서 그리지 않는다');
+      expect(thumbs.asked, hasLength(before), reason: '편집기 뒤에서 그리지 않는다');
 
       GoRouter.of(context).pop();
       await tester.pumpAndSettle();

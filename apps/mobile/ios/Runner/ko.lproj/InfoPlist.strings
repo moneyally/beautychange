@@ -2,5 +2,5 @@
 "CFBundleDisplayName" = "뷰티체인지";
 "NSCameraUsageDescription" = "보정을 켠 채로 사진과 영상을 찍으려면 카메라 접근이 필요해요. 예를 들어 피부 보정을 미리 보면서 셀피를 찍을 수 있어요.";
 "NSMicrophoneUsageDescription" = "영상을 소리와 함께 녹화하려면 마이크 접근이 필요해요. 허용하지 않아도 소리 없는 영상은 찍을 수 있어요.";
-"NSPhotoLibraryUsageDescription" = "앱 안 갤러리에서 사진을 바로 고르고 편집하려면 사진 보관함 접근이 필요해요. 예를 들어 최근 셀피 여러 장을 한 번에 골라 함께 보정할 수 있어요.";
-"NSPhotoLibraryAddUsageDescription" = "보정한 사진과 영상을 사진 보관함에 저장하려면 추가 권한이 필요해요. 이 권한으로는 기존 사진을 볼 수 없어요.";
+"NSPhotoLibraryUsageDescription" = "앱 안에서 최근 사진을 바로 고르고 편집하려면 앨범 접근이 필요해요. 예를 들어 최근 셀카 여러 장을 한 번에 골라 함께 보정할 수 있어요.";
+"NSPhotoLibraryAddUsageDescription" = "보정한 사진을 앨범에 저장하려면 추가 권한이 필요해요. 이 권한으로는 기존 사진을 볼 수 없어요.";

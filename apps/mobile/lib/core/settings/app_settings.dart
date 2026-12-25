@@ -16,7 +16,6 @@ class AppSettings {
   const new({
     this.onboardingDone = false,
     this.birthYear,
-    this.goal,
     this.highQualityCapture = false,
     this.mirrorFront = true,
     this.saveOriginal = false,
@@ -36,7 +35,6 @@ class AppSettings {
     return AppSettings(
       onboardingDone: b('onboardingDone', false),
       birthYear: j['birthYear'] is int ? j['birthYear']! as int : null,
-      goal: j['goal'] is String ? j['goal']! as String : null,
       highQualityCapture: b('highQualityCapture', false),
       mirrorFront: b('mirrorFront', true),
       saveOriginal: b('saveOriginal', false),
@@ -65,7 +63,6 @@ class AppSettings {
 
   /// 태어난 해. 나이대 판단에만 쓰고 서버로 보내지 않는다.
   final int? birthYear;
-  final String? goal;
 
   /// false 면 무음 촬영(프리뷰 프레임 저장). 셔터음이 없는 것이 기본이다.
   final bool highQualityCapture;
@@ -114,7 +111,6 @@ class AppSettings {
   AppSettings copyWith({
     bool? onboardingDone,
     int? birthYear,
-    String? goal,
     bool? highQualityCapture,
     bool? mirrorFront,
     bool? saveOriginal,
@@ -130,7 +126,6 @@ class AppSettings {
   }) => AppSettings(
     onboardingDone: onboardingDone ?? this.onboardingDone,
     birthYear: birthYear ?? this.birthYear,
-    goal: goal ?? this.goal,
     highQualityCapture: highQualityCapture ?? this.highQualityCapture,
     mirrorFront: mirrorFront ?? this.mirrorFront,
     saveOriginal: saveOriginal ?? this.saveOriginal,
@@ -149,7 +144,6 @@ class AppSettings {
     'v': 1,
     'onboardingDone': onboardingDone,
     'birthYear': birthYear,
-    'goal': goal,
     'highQualityCapture': highQualityCapture,
     'mirrorFront': mirrorFront,
     'saveOriginal': saveOriginal,

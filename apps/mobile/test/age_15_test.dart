@@ -17,8 +17,6 @@ void main() {
     await app.pump(tester, location: Routes.onboarding);
     await tester.tap(find.text(en.onboardingStartButton));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(en.onboardingSkip));
-    await tester.pumpAndSettle();
     return app;
   }
 
@@ -34,7 +32,6 @@ void main() {
     final app = await toAge(tester);
     await pick(tester, year - 14);
     expect(find.text(en.onboardingTooYoungTitle), findsOneWidget);
-    expect(find.text(en.onboardingPickButton), findsNothing);
     final settings = app.container.read(appSettingsProvider);
     expect((settings.birthYear, settings.onboardingDone), (null, false));
 
@@ -42,8 +39,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(en.onboardingAgeTitle), findsOneWidget);
     await pick(tester, year - 15);
-    expect(find.text(en.onboardingPickTitle), findsOneWidget);
-    expect(app.container.read(appSettingsProvider).birthYear, year - 15);
+    // 고르면 바로 홈이다 (더 묻지 않는다).
+    expect(app.router.state.uri.path, Routes.home);
+    final done = app.container.read(appSettingsProvider);
+    expect((done.birthYear, done.onboardingDone), (year - 15, true));
   });
 
   for (final (name, age, guardian) in [('15살', 15, true), ('20살', 20, false)]) {

@@ -38,7 +38,7 @@ void main() {
     expect(find.byType(AiCoverCard), findsWidgets);
   });
 
-  testWidgets('표지가 없는 템플릿은 빈 칸이 아니라 묶음 색 카드로 보인다', (tester) async {
+  testWidgets('표지가 없는 템플릿은 이름을 크게 적은 칸으로 보인다', (tester) async {
     expect(noCover, isNotEmpty, reason: '모두 채워지면 이 시험은 지워도 된다');
     await openTemplates(tester);
     final key = find.byKey(ValueKey('aiCover.fallback.${noCover.first.id}'));

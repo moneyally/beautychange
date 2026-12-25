@@ -1,7 +1,6 @@
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
-import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -181,33 +180,7 @@ void main() {
     testWidgets('작업이 없을 때 [편집 시작]', (tester) async {
       final app = _app();
       await app.pump(tester, location: Routes.projects);
-      await tester.tap(find.text(en.homeEditCta));
-      await tester.pumpAndSettle();
-      await pickFirst(tester);
-      expect(app.systemPicks, 0);
-      expect(app.router.state.uri.path, Routes.editor);
-    });
-
-    testWidgets('온보딩 마지막 [사진 고르기]', (tester) async {
-      final app = TestApp(
-        settings: const AppSettings(),
-        permissions: FakePermissionGateway(
-          states: {
-            PermissionKind.camera: PermissionState.granted,
-            PermissionKind.photosAdd: PermissionState.notRequired,
-            PermissionKind.photosFull: PermissionState.granted,
-          },
-        ),
-        gallery: FakePhotoGallery(count: 5),
-      );
-      await app.pump(tester);
-      await tester.tap(find.text(en.onboardingStartButton));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(en.onboardingSkip));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(en.onboardingAgeContinue));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(en.onboardingPickButton));
+      await tester.tap(find.text(en.homeStartEditButton));
       await tester.pumpAndSettle();
       await pickFirst(tester);
       expect(app.systemPicks, 0);

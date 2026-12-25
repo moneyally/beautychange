@@ -6,7 +6,13 @@ import 'package:meta/meta.dart';
 /// 편집기에서 하나씩 다시 고칠 수 있고 이 목록이 나중에 바뀌어도 옛 작업은 그대로다.
 @immutable
 class CameraDef {
-  const new({required this.id, required this.label, required this.note, required this.ops});
+  const new({
+    required this.id,
+    required this.label,
+    required this.note,
+    required this.sample,
+    required this.ops,
+  });
 
   final String id;
 
@@ -15,6 +21,9 @@ class CameraDef {
 
   /// 무엇이 들었는지 한 줄 (ARB 키).
   final String note;
+
+  /// 홈 카드에 입혀 보여 줄 견본 id (ssot/samples.yaml).
+  final String sample;
 
   /// 도구 id → 값.
   final Map<String, Map<String, Object>> ops;

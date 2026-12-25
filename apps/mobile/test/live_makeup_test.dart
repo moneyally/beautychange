@@ -403,7 +403,10 @@ void main() {
       final skin = (_skin.$1 + _skin.$2 + _skin.$3) / 3;
       // testFace 눈: 가운데 (0.4, 0.45), 반지름 0.035×0.012 → 아래 눈꺼풀 y ≈ 118.
       for (final x in [102, 154]) {
-        expect([for (var y = 118; y <= 122; y++) lum(x, y)].reduce(math.max), greaterThan(skin + 3));
+        expect(
+          [for (var y = 118; y <= 122; y++) lum(x, y)].reduce(math.max),
+          greaterThan(skin + 3),
+        );
         expect([for (var y = 120; y <= 126; y++) lum(x, y)].reduce(math.min), lessThan(skin - 2));
       }
       for (final (x, y) in [(128, 150), (102, 140), (60, 118), (128, 118)]) {
@@ -512,7 +515,11 @@ void main() {
         ]),
         [testFace()],
       );
-      expect(changedIn(glitter, const Rect.fromLTRB(80, 120, 176, 160)), greaterThan(10), reason: '볼');
+      expect(
+        changedIn(glitter, const Rect.fromLTRB(80, 120, 176, 160)),
+        greaterThan(10),
+        reason: '볼',
+      );
       expect(changedIn(glitter, const Rect.fromLTRB(100, 20, 156, 60)), 0, reason: '이마');
     });
 

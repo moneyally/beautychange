@@ -8,10 +8,10 @@ List<String> check(Map<String, Object?> ops, {String id = 'x'}) {
   final errors = <String>[];
   final cameras = parseCameras({
     'cameras': [
-      {'id': id, 'label': 'cameraX', 'note': 'cameraXNote', 'ops': ops},
+      {'id': id, 'label': 'cameraX', 'note': 'cameraXNote', 'sample': 'cat_arm', 'ops': ops},
     ],
   }, errors);
-  return [...errors, ...cameraErrors(cameras, ssot.tools, ssot.filters)];
+  return [...errors, ...cameraErrors(cameras, ssot.tools, ssot.filters, ssot.samples)];
 }
 
 void main() {
@@ -66,9 +66,25 @@ void main() {
     expect(check({'filter.lut': lut, proTool: <String, Object?>{}}).single, contains('전부 무료'));
   });
 
+  test('홈 카드 견본이 있어야 하고, 두 카메라가 같은 사진을 쓰면 막는다', () {
+    final ssot = Ssot.load(Repo.find());
+    CameraSpec cam(String id, String sample) => CameraSpec(
+      id: id,
+      label: 'cameraA',
+      note: 'cameraANote',
+      sample: sample,
+      ops: const {'filter.lut': lut},
+    );
+    List<String> of(List<CameraSpec> c) =>
+        cameraErrors(c, ssot.tools, ssot.filters, ssot.samples);
+    expect(of([cam('a', 'cat_arm'), cam('b', 'people_01')]), isEmpty);
+    expect(of([cam('a', 'nope')]).single, contains('없는 견본'));
+    expect(of([cam('a', 'cat_arm'), cam('b', 'cat_arm')]).single, contains('이미 써요'));
+  });
+
   test('같은 id 를 두 번 쓰면 막는다', () {
     final errors = <String>[];
-    const c = {'id': 'a', 'label': 'cameraA', 'note': 'cameraANote', 'ops': <String, Object?>{}};
+    const c = {'id': 'a', 'label': 'cameraA', 'note': 'cameraANote', 'sample': 'cat_arm', 'ops': <String, Object?>{}};
     parseCameras({
       'cameras': [c, c],
     }, errors);

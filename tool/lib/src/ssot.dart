@@ -492,7 +492,6 @@ class FiltersSpec {
           effects[e.key] = v;
         }
       }
-      final pass = f.optStr('pass');
       if ((m['sparkle_style'] != null || m['sparkle_source'] != null) &&
           effects['sparkle'] == null) {
         errors.add('filters.yaml[$id]: sparkle_style / sparkle_source 는 effects.sparkle 과 함께 써요');

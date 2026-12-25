@@ -6,6 +6,7 @@
 #   id      바꾸지 않는다 (최근 쓴 카메라가 이 이름으로 남는다)
 #   label   ARB 키 (카메라 이름, 12자 안)
 #   note    ARB 키 (밑에 한 줄 — 무엇이 들었는지)
+#   sample  홈 카드에 입혀 보여 줄 견본 (samples.yaml id). 카메라마다 다른 사진 — 같은 얼굴이 줄지어 나오지 않게
 #   ops     도구 id: 값. 도구·값 이름·범위는 tools.yaml, 필터는 filters.yaml 에 있어야 한다. filter.lut 는 꼭 있어야 한다.
 #           **무료 도구·무료 필터만** (카메라는 전부 무료 — 오너 2026-12-25). bc_tool check 가 지킨다.
 #
@@ -15,6 +16,7 @@ cameras:
   - id: old_phone
     label: cameraOldPhone
     note: cameraOldPhoneNote
+    sample: people_13
     ops:
       filter.lut: {filter: digicam_ice, amount: 100}
       effect.soft: {amount: 45, size: 25}
@@ -22,6 +24,7 @@ cameras:
   - id: old_phone_pink
     label: cameraOldPhonePink
     note: cameraOldPhonePinkNote
+    sample: people_03
     ops:
       filter.lut: {filter: digicam_blush, amount: 100}
       effect.soft: {amount: 45, size: 25}
@@ -30,6 +33,7 @@ cameras:
   - id: digicam
     label: cameraDigicam
     note: cameraDigicamNote
+    sample: people_10
     ops:
       filter.lut: {filter: digicam_hazy, amount: 100}
       effect.flash: {amount: 38}
@@ -39,6 +43,7 @@ cameras:
   - id: night_flash
     label: cameraNightFlash
     note: cameraNightFlashNote
+    sample: people_08
     ops:
       filter.lut: {filter: digicam_night, amount: 100}
       effect.flash: {amount: 78}
@@ -46,6 +51,7 @@ cameras:
   - id: milky
     label: cameraMilky
     note: cameraMilkyNote
+    sample: people_04
     ops:
       filter.lut: {filter: mood_milky, amount: 100}
       effect.soft: {amount: 50, size: 60}
@@ -53,6 +59,7 @@ cameras:
   - id: disposable
     label: cameraDisposable
     note: cameraDisposableNote
+    sample: table_friends
     ops:
       filter.lut: {filter: film_disposable, amount: 100}
       effect.flash: {amount: 55}
@@ -62,6 +69,7 @@ cameras:
   - id: instant
     label: cameraInstant
     note: cameraInstantNote
+    sample: cat_arm
     ops:
       filter.lut: {filter: film_instant, amount: 100}
       effect.bloom: {amount: 22, size: 50}
@@ -71,6 +79,7 @@ cameras:
   - id: mono
     label: cameraMono
     note: cameraMonoNote
+    sample: people_12
     ops:
       filter.lut: {filter: bw_grit, amount: 100}
       effect.grain: {amount: 48, size: 40}

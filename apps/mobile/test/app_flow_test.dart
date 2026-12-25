@@ -8,21 +8,21 @@ void main() {
   testWidgets('온보딩을 마치지 않았으면 온보딩으로 보낸다', (tester) async {
     final app = TestApp(settings: const AppSettings());
     await app.pump(tester);
-    expect(find.text(en.onboardingValueTitle), findsOneWidget);
+    expect(find.text(en.onboardingStartButton), findsOneWidget);
     expect(find.text(en.tabHome), findsNothing);
   });
 
   testWidgets('온보딩을 마쳤으면 홈 탭에서 시작한다', (tester) async {
     final app = TestApp();
     await app.pump(tester);
-    expect(find.text(en.homeCameraCta), findsOneWidget);
-    expect(find.text(en.tabTemplates), findsOneWidget);
+    expect(find.text(en.homeCamerasTitle), findsOneWidget);
+    expect(find.text(en.tabTemplates), findsWidgets);
   });
 
   testWidgets('탭을 오가면 각 탭 화면이 열린다', (tester) async {
     final app = TestApp();
     await app.pump(tester);
-    await tester.tap(find.text(en.tabTemplates));
+    await tester.tap(find.text(en.tabTemplates).last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('templates.search')), findsOneWidget);
     await tester.tap(find.text(en.tabMy));

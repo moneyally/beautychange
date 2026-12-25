@@ -1,9 +1,6 @@
-import 'dart:io';
-
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
-import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
@@ -13,9 +10,9 @@ import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
-import 'package:beautychange/features/editor/editor_controller.dart';
-import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/home/home_banner.dart';
+import 'package:beautychange/features/home/home_cameras.dart';
+import 'package:beautychange/features/home/home_film.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
@@ -25,25 +22,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 홈 (설계서 5.1, 오너 2026-12-21 메이투 배치 참고). 위에서부터:
-/// 글자 로고 + PRO · 도구 묶음 4칸 2줄(선 아이콘) · 까만 '편집 시작' + '바로 찍기'(스크롤해도 위에 붙음)
-/// · 넘어가는 배너(HomeBanner) · 이어서 편집 · AI 템플릿 묶음 줄 · 필터 묶음.
+/// 홈 (설계서 5.1, docs/design/CAMERA_REMODEL_PLAN.md ⑤ — 오너 2026-12-25). 위에서부터:
+/// 제목(뭘로 찍을까요) + PRO · 카메라 카드 줄 · 큰 넷(사진 보정·꾸미기·증명사진·AI) · 내 필름
+/// · 넘어가는 배너(HomeBanner) · AI 템플릿 묶음 줄 · 필터 묶음. 찍기는 아래 탭 가운데 셔터로도.
 /// AI 배너 장·AI 줄은 서버가 있는 빌드에서만 보인다 (없는 기능을 보여주지 않는다).
 class HomePage extends ConsumerWidget {
   const new({super.key});
-
-  /// 도구 아이콘. 묶음 id 마다 하나 (선 아이콘 — 메이투처럼 가볍게).
-  static IconData toolIcon(ToolCategory c) => switch (c) {
-    ToolCategory.beauty => Icons.face_retouching_natural_outlined,
-    ToolCategory.reshape => Icons.face_outlined,
-    ToolCategory.body => Icons.accessibility_new_outlined,
-    ToolCategory.makeup => Icons.brush_outlined,
-    ToolCategory.filter => Icons.filter_vintage_outlined,
-    ToolCategory.adjust => Icons.tune_outlined,
-    ToolCategory.edit => Icons.crop_outlined,
-    ToolCategory.decor => Icons.auto_fix_high_outlined,
-    ToolCategory.ai => Icons.auto_awesome_outlined,
-  };
 
   /// 사진을 골라 편집기로. [category] 를 주면 그 도구 묶음이 펼쳐진 채 열린다.
   static Future<void> _edit(BuildContext context, WidgetRef ref, {ToolCategory? category}) async {
@@ -73,18 +57,9 @@ class HomePage extends ConsumerWidget {
     }
   }
 
-  /// 홈에 보일 도구 묶음: 편집기에서 실제로 열 수 있는 도구가 하나라도 있는 묶음만
-  /// (눌러도 빈 묶음이 열리는 칸을 만들지 않는다).
-  /// [full] = 네이티브 엔진이 붙은 빌드. 아니면 실시간 렌더러가 그리는 도구가 있는 묶음만 (ADR 0016).
-  static List<ToolCategory> shownCategories(ToolRegistry registry, {required bool full}) => [
-    for (final c in ToolCategory.values)
-      if (registry.byCategory(c).any((t) => editorSupports(t) && (full || liveSupportsTool(t)))) c,
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final p = BcTheme.of(context);
     final theme = Theme.of(context);
     final projects = ref.watch(projectsProvider).value ?? const [];
     final ai = ref.watch(aiApiProvider) != null;
@@ -98,13 +73,12 @@ class HomePage extends ConsumerWidget {
         child: CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.lg, BcSpace.sm, BcSpace.sm),
+              padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.lg, BcSpace.sm, BcSpace.lg),
               sliver: SliverToBoxAdapter(
                 child: Row(
                   children: [
                     // 글자 대신 앱 아이콘 (오너 2026-12-21). 읽어 주기는 앱 이름.
                     Semantics(
-                      header: true,
                       label: l.appName,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(BcRadius.sm),
@@ -117,76 +91,96 @@ class HomePage extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: BcSpace.md),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: KeepWordsText(l.homeCamerasTitle, style: theme.textTheme.titleLarge),
+                      ),
+                    ),
                     if (!pro)
                       _ProPill(onTap: () => context.push(Routes.paywallFor(EvTrigger.home))),
                   ],
                 ),
               ),
             ),
+            SliverToBoxAdapter(
+              child: HomeCameras(
+                projects: projects,
+                onTap: (c) =>
+                    context.push(Routes.cameraWith(filterId: FilterSlot.cameraSlotId(c.id))),
+              ),
+            ),
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm, vertical: BcSpace.sm),
-              // 폰 4칸, 넓은 화면(600dp↑) 5칸. 칸 높이는 고정 — 화면이 넓어도 칸이 커지지 않게.
-              sliver: SliverLayoutBuilder(
-                builder: (context, box) => SliverGrid(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: isWideWidth(box.crossAxisExtent) ? 5 : 4,
-                    mainAxisExtent: _ToolCell.extentOf(context),
-                  ),
-                  delegate: SliverChildListDelegate([
-                    for (final c in shownCategories(
-                      ref.watch(toolRegistryProvider),
-                      full: ref.watch(fullEngineProvider),
-                    ))
+              padding: const EdgeInsets.fromLTRB(BcSpace.sm, BcSpace.xl, BcSpace.sm, 0),
+              sliver: SliverToBoxAdapter(
+                // 큰 넷. 나머지 도구는 편집기 안 탭에 다 있다.
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final cell in [
                       _ToolCell(
-                        key: ValueKey('home.tool.${c.name}'),
-                        icon: toolIcon(c),
-                        label: toolCategoryLabel(l, c),
-                        onTap: () => _edit(context, ref, category: c),
+                        key: const ValueKey('home.go.edit'),
+                        icon: Icons.tune,
+                        label: l.homeStartEditButton,
+                        onTap: () => _edit(context, ref),
                       ),
-                    // 도구 칸 뒤에 바로 가는 칸: 카메라 · 증명사진 · AI 탭(서버 있을 때) · 나의 작업.
-                    _ToolCell(
-                      key: const ValueKey('home.go.camera'),
-                      icon: Icons.photo_camera_outlined,
-                      label: l.tabCamera,
-                      onTap: () => context.push(Routes.camera),
-                    ),
-                    _ToolCell(
-                      key: const ValueKey('home.go.idPhoto'),
-                      icon: Icons.badge_outlined,
-                      label: l.idPhotoTitle,
-                      onTap: () => context.push(Routes.idPhoto),
-                    ),
-                    if (ai)
                       _ToolCell(
-                        key: const ValueKey('home.go.ai'),
-                        icon: Icons.auto_awesome_outlined,
-                        label: l.tabAi,
-                        onTap: () => context.go(Routes.ai),
+                        key: const ValueKey('home.go.decor'),
+                        icon: Icons.draw_outlined,
+                        label: toolCategoryLabel(l, ToolCategory.decor),
+                        onTap: () => _edit(context, ref, category: ToolCategory.decor),
                       ),
-                    _ToolCell(
-                      key: const ValueKey('home.go.projects'),
-                      icon: Icons.collections_outlined,
-                      label: l.myWorks,
-                      onTap: () => context.push(Routes.projects),
-                    ),
-                  ]),
+                      _ToolCell(
+                        key: const ValueKey('home.go.idPhoto'),
+                        icon: Icons.badge_outlined,
+                        label: l.idPhotoTitle,
+                        onTap: () => context.push(Routes.idPhoto),
+                      ),
+                      if (ai)
+                        _ToolCell(
+                          key: const ValueKey('home.go.ai'),
+                          icon: Icons.add_photo_alternate_outlined,
+                          label: l.homeAiMake,
+                          onTap: () => context.go(Routes.ai),
+                        )
+                      else
+                        _ToolCell(
+                          key: const ValueKey('home.go.templates'),
+                          icon: Icons.grid_view_outlined,
+                          label: l.tabTemplates,
+                          onTap: () => context.go(Routes.templates),
+                        ),
+                    ])
+                      Expanded(child: cell),
+                  ],
                 ),
               ),
             ),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _EntryBar(
-                height: _EntryBar.heightOf(context),
-                canvas: p.canvas,
-                onEdit: () => _edit(context, ref),
-                onCamera: () => context.push(Routes.camera),
-                editLabel: l.homeStartEditButton,
-                cameraLabel: l.homeCameraCta,
+            SliverToBoxAdapter(
+              child: _SectionTitle(
+                l.homeFilmTitle,
+                action: projects.isEmpty
+                    ? null
+                    : TextButton(
+                        key: const ValueKey('home.go.projects'),
+                        onPressed: () => context.push(Routes.projects),
+                        child: Text(l.homeSeeAll),
+                      ),
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.lg, BcSpace.lg, 0),
+              padding: side,
+              sliver: SliverToBoxAdapter(
+                child: HomeFilm(
+                  projects: projects,
+                  onOpen: (x) => context.push(Routes.editorWith(project: x.id)),
+                  onStart: () => _edit(context, ref),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, 0),
               sliver: SliverToBoxAdapter(
                 child: HomeBanner(
                   slides: [
@@ -197,40 +191,6 @@ class HomePage extends ConsumerWidget {
                 ),
               ),
             ),
-            if (projects.isNotEmpty) ...[
-              SliverToBoxAdapter(child: _SectionTitle(l.homeContinueTitle)),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: BcSize.filterThumbH,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: side,
-                    itemCount: projects.length.clamp(0, 10),
-                    separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
-                    itemBuilder: (context, i) => GestureDetector(
-                      onTap: () => context.push(Routes.editorWith(project: projects[i].id)),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(BcRadius.md),
-                        child: Image.file(
-                          File(projects[i].sourcePath),
-                          width: BcSize.filterThumbW,
-                          fit: BoxFit.cover,
-                          cacheWidth: 288,
-                          errorBuilder: (_, _, _) =>
-                              Container(width: BcSize.filterThumbW, color: p.surface),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ] else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xl, BcSpace.lg, 0),
-                sliver: SliverToBoxAdapter(
-                  child: KeepWordsText(l.homeEmptyProjects, style: theme.textTheme.bodyMedium),
-                ),
-              ),
             if (aiCategories.isNotEmpty)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, 0),
@@ -279,7 +239,7 @@ class HomePage extends ConsumerWidget {
   }
 }
 
-/// 오른쪽 위 PRO 알약 (아직 PRO 가 아닐 때만). 장미색 그라데이션.
+/// 오른쪽 위 PRO 알약 (아직 PRO 가 아닐 때만). 글자색 한 가지 — 사진보다 튀지 않게.
 class _ProPill extends StatelessWidget {
   const new({required this.onTap});
 
@@ -305,7 +265,7 @@ class _ProPill extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(BcRadius.pill),
-                    gradient: LinearGradient(colors: [p.accent, p.accentText]),
+                    color: p.textPrimary,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -315,7 +275,7 @@ class _ProPill extends StatelessWidget {
                     child: Text(
                       'PRO',
                       style: Theme.of(context).textTheme.labelLarge
-                          ?.copyWith(color: p.onAccent, fontWeight: FontWeight.w700),
+                          ?.copyWith(color: p.canvas, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -336,15 +296,6 @@ class _ToolCell extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  /// 칸 높이 / 너비. 글자가 커지면 칸도 키워 두 줄까지 넣는다.
-  /// 칸 높이 (글자 배율만큼 늘어난다).
-  static double extentOf(BuildContext context) => BcSize.homeToolCell * heightFactor(context);
-
-  static double heightFactor(BuildContext context) {
-    final scale = MediaQuery.textScalerOf(context).scale(BcType.label.size) / BcType.label.size;
-    return 0.9 + 0.35 * (scale - 1).clamp(0, 2);
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = BcTheme.of(context);
@@ -353,20 +304,18 @@ class _ToolCell extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(BcRadius.md),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxs, vertical: BcSpace.xs),
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxs, vertical: BcSpace.sm),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: BcSize.homeToolIcon, color: p.textPrimary),
               const SizedBox(height: BcSpace.xs),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
+              Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelMedium,
               ),
             ],
           ),
@@ -376,115 +325,25 @@ class _ToolCell extends StatelessWidget {
   }
 }
 
-/// 까만 '편집 시작' + 밝은 '바로 찍기'. 스크롤하면 화면 위에 붙어 있다 (메이투처럼).
-class _EntryBar extends SliverPersistentHeaderDelegate {
-  new({
-    required this.height,
-    required this.canvas,
-    required this.onEdit,
-    required this.onCamera,
-    required this.editLabel,
-    required this.cameraLabel,
-  });
-
-  final double height;
-  final Color canvas;
-  final VoidCallback onEdit;
-  final VoidCallback onCamera;
-  final String editLabel;
-  final String cameraLabel;
-
-  static double heightOf(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(BcType.headline.size) * 2.2 + BcSpace.lg * 2;
-
-  @override
-  double get minExtent => height;
-
-  @override
-  double get maxExtent => height;
-
-  @override
-  bool shouldRebuild(_EntryBar old) =>
-      old.height != height ||
-      old.canvas != canvas ||
-      old.editLabel != editLabel ||
-      old.cameraLabel != cameraLabel;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    final p = BcTheme.of(context);
-    final style = Theme.of(context).textTheme.titleMedium;
-    Widget button({
-      required String label,
-      required IconData icon,
-      required Color bg,
-      required Color fg,
-      required VoidCallback onTap,
-    }) => Expanded(
-      child: BcPressable(
-        child: Material(
-          color: bg,
-          borderRadius: BorderRadius.circular(BcRadius.xl),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(BcRadius.xl),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, color: fg),
-                      const SizedBox(width: BcSpace.sm),
-                      Text(label, style: style?.copyWith(color: fg)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return ColoredBox(
-      color: canvas,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg, vertical: BcSpace.sm),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            button(
-              label: editLabel,
-              icon: Icons.photo_library_outlined,
-              bg: p.textPrimary,
-              fg: p.canvas,
-              onTap: onEdit,
-            ),
-            const SizedBox(width: BcSpace.md),
-            button(
-              label: cameraLabel,
-              icon: Icons.photo_camera_outlined,
-              bg: p.surface,
-              fg: p.textPrimary,
-              onTap: onCamera,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _SectionTitle extends StatelessWidget {
-  const new(this.text);
+  const new(this.text, {this.action});
 
   final String text;
 
+  /// 오른쪽 단추 (모두 보기).
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, BcSpace.md),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xl, BcSpace.sm, BcSpace.xs),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: BcSize.touchTarget),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
+          ?action,
+        ],
+      ),
+    ),
   );
 }

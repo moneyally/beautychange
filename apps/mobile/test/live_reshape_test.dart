@@ -10,7 +10,6 @@ import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
-import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/rendering.dart';
@@ -321,13 +320,6 @@ void main() {
       final c = app.container.read(editorControllerProvider(args).notifier);
       expect(c.toolsIn(ToolCategory.reshape).map((t) => t.id), [pushTool]);
       expect(find.text(en.editorNoFaceToast), findsOneWidget);
-    });
-
-    test('홈은 얼굴형 칸을 보인다 (사진을 고른 뒤 얼굴을 찾는다)', () {
-      expect(
-        HomePage.shownCategories(ToolRegistry.builtIn, full: false),
-        contains(ToolCategory.reshape),
-      );
     });
   });
 }

@@ -7,6 +7,8 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
+import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/paywall/paywall_page.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:edit_core/edit_core.dart';
@@ -74,6 +76,26 @@ void main() {
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetDevicePixelRatio);
       final t = DateTime(2026, 12, 20);
+      // 카드 그림은 화면을 띄우기 전에 진짜 시간으로 다 구워 둔다 (화면 안에서 시작한 굽기는 시험 시계에 묶여 안 끝난다).
+      final thumbs = FilterThumbs(luts: LutCache());
+      await tester.runAsync(() async {
+        await thumbs.sample();
+        if (name == '02_templates' || name.startsWith('06')) {
+          for (final f in builtInFilters.take(24)) {
+            await thumbs.of(f);
+          }
+        }
+        if (name == '01_home') {
+          for (final c in builtInCameras) {
+            await thumbs.ofCamera(c, sample: c.sample);
+          }
+        }
+        if (name == '07_paywall') {
+          for (final f in paywallFilters) {
+            await thumbs.of(f);
+          }
+        }
+      });
       final app = TestApp(
         settings: AppSettings(
           onboardingDone: !onboarding,
@@ -84,7 +106,8 @@ void main() {
           for (var i = 0; i < 5; i++)
             Project(
               id: 'p$i',
-              sourcePath: '/fake/p$i.jpg',
+              sourcePath:
+                  '${Directory.current.path}/assets/samples/${const ['path_back', 'cup_scarf', 'cat_nap', 'tulips', 'beach_dusk'][i]}.webp',
               stack: EditStack.empty,
               createdAt: t,
               updatedAt: t.subtract(Duration(days: i)),
@@ -95,6 +118,7 @@ void main() {
         extraPrefs: {'ai.consent.v1': true},
         // 지우기 화면엔 견본 사진(가상 인물)을 띄운다.
         extraOverrides: [
+          filterThumbsProvider.overrideWithValue(thumbs),
           aiErasePhotoLoaderProvider.overrideWithValue(
             (_) async => img.encodePng(
               img.decodeWebP(File('assets/brand/filter_sample.webp').readAsBytesSync())!,
@@ -110,17 +134,14 @@ void main() {
           ? Size(custom[0]!, custom[1]!)
           : Size(390, tall ? 2000 : 844);
       await tester.binding.setSurfaceSize(size);
-      if (name == '02_templates' || name.startsWith('06')) {
-        // 필터 카드 미리보기를 미리 구워 둔다 (카드·카메라 띠는 구운 것을 바로 쓴다).
-        final thumbs = app.container.read(filterThumbsProvider);
-        await tester.runAsync(() async {
-          await thumbs.sample();
-          for (final f in builtInFilters.take(24)) {
-            await thumbs.of(f);
-          }
-        });
-      }
       if (!onboarding) app.router.go(location);
+      if (onboarding) {
+        // 사진 풀기 → 카메라 입히기가 진짜 시간과 화면 시간을 오가며 돈다.
+        for (var i = 0; i < 40; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      }
       for (var i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }

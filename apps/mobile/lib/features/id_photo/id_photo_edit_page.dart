@@ -542,7 +542,6 @@ class _AiOffer extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
     const key = ValueKey('idPhoto.aiMake');
-    const icon = Icon(Icons.auto_awesome_outlined);
     final label = Text(l.idPhotoAiButton);
     return Padding(
       padding: const EdgeInsets.only(top: BcSpace.lg),
@@ -563,9 +562,9 @@ class _AiOffer extends StatelessWidget {
               const SizedBox(height: BcSpace.md),
               // 정면 사진이면 저장이 먼저다 → 덜 튀게.
               if (tilted)
-                FilledButton.icon(key: key, onPressed: onTap, icon: icon, label: label)
+                FilledButton(key: key, onPressed: onTap, child: label)
               else
-                OutlinedButton.icon(key: key, onPressed: onTap, icon: icon, label: label),
+                OutlinedButton(key: key, onPressed: onTap, child: label),
             ],
           ),
         ),

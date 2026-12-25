@@ -45,9 +45,12 @@ void main() {
   });
 
   testWidgets('홈 묶음 줄의 모두 보기는 템플릿 탭을 그 묶음이 골라진 채 연다', (tester) async {
+    tallPhone();
     final app = TestApp(aiApi: FakeAiApi());
     await app.pump(tester);
-    final seeAll = find.text(en.aiTplSeeAllButton).first;
+    final seeAll = find
+        .descendant(of: find.byType(AiCategoryRow), matching: find.text(en.aiTplSeeAllButton))
+        .first;
     await tester.scrollUntilVisible(seeAll, 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(seeAll);
@@ -112,9 +115,9 @@ void main() {
     await app.pump(tester);
     await tester.tap(find.text(en.onboardingStartButton));
     await tester.pumpAndSettle();
-    expect(find.text(en.onboardingGoalTitle), findsOneWidget);
+    expect(find.text(en.onboardingAgeTitle), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text(en.onboardingValueTitle), findsOneWidget);
+    expect(find.text(en.onboardingStartButton), findsOneWidget);
   });
 }

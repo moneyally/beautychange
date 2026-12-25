@@ -26,7 +26,12 @@ void main() {
       }
     }
     final buf = await ui.ImmutableBuffer.fromUint8List(px);
-    final desc = ui.ImageDescriptor.raw(buf, width: n, height: n, pixelFormat: ui.PixelFormat.rgba8888);
+    final desc = ui.ImageDescriptor.raw(
+      buf,
+      width: n,
+      height: n,
+      pixelFormat: ui.PixelFormat.rgba8888,
+    );
     final codec = await desc.instantiateCodec();
     final frame = await codec.getNextFrame();
     return frame.image;
@@ -38,10 +43,22 @@ void main() {
         Offset(0.5 + 0.25 * math.sin(i * math.pi / 18), 0.5 + 0.3 * math.cos(i * math.pi / 18)),
     ],
     leftEye: const [Offset(0.38, 0.42), Offset(0.42, 0.41), Offset(0.46, 0.42), Offset(0.42, 0.43)],
-    rightEye: const [Offset(0.54, 0.42), Offset(0.58, 0.41), Offset(0.62, 0.42), Offset(0.58, 0.43)],
+    rightEye: const [
+      Offset(0.54, 0.42),
+      Offset(0.58, 0.41),
+      Offset(0.62, 0.42),
+      Offset(0.58, 0.43),
+    ],
   );
 
-  Reshape all() => const Reshape({'face.shape.slim': 1, 'face.shape.small': 0.6, 'face.chin.length': 0.8, 'face.jaw.vline': 1, 'face.width': -0.5, 'face.eyes.size': 1});
+  Reshape all() => const Reshape({
+    'face.shape.slim': 1,
+    'face.shape.small': 0.6,
+    'face.chin.length': 0.8,
+    'face.jaw.vline': 1,
+    'face.width': -0.5,
+    'face.eyes.size': 1,
+  });
 
   Future<Uint8List> warped(WidgetTester tester, List<FaceGeometry> faces, Reshape v) async {
     late Uint8List out;
@@ -93,7 +110,12 @@ void main() {
   // 옮기기 12개를 한 줄로 겹치게, 키우기·줄이기 3개를 겹치게 — 칸이 빠지거나 순서가 바뀌면 자리가 크게 달라진다.
   List<TranslateWarp> bigMoves({OvalMask? mask}) => [
     for (var i = 0; i < maxTranslateWarps; i++)
-      TranslateWarp(Offset(60.0 + i * 12, 128), Offset(i.isEven ? 9 : -6, i * 1.5 - 6), 34.0 + i * 4, mask: mask),
+      TranslateWarp(
+        Offset(60.0 + i * 12, 128),
+        Offset(i.isEven ? 9 : -6, i * 1.5 - 6),
+        34.0 + i * 4,
+        mask: mask,
+      ),
   ];
   const bigScales = [
     ScaleWarp(Offset(110, 128), 0.8, 70),
@@ -120,7 +142,14 @@ void main() {
       tail0: 80,
       tail1: 110,
     );
-    await sameAsDart(tester, FaceWarps(moves: bigMoves(mask: mask), bands: [chin], scales: bigScales));
+    await sameAsDart(
+      tester,
+      FaceWarps(
+        moves: bigMoves(mask: mask),
+        bands: [chin],
+        scales: bigScales,
+      ),
+    );
   });
 
   testWidgets('부위 14칸·세로 띠 4칸이 모두 쓰이고 순서도 Dart 와 같다 (기울어진 축, 뒤집은 띠)', (tester) async {
@@ -152,7 +181,10 @@ void main() {
           tail1: 90.0 + i * 6,
         ),
     ];
-    await sameAsDart(tester, FaceWarps(patches: patches, moves: bigMoves(), bands: bands, scales: bigScales));
+    await sameAsDart(
+      tester,
+      FaceWarps(patches: patches, moves: bigMoves(), bands: bands, scales: bigScales),
+    );
   });
 
   testWidgets('얼굴 도구 전부를 진짜 얼굴에 걸어도 셰이더 = Dart', (tester) async {
@@ -164,7 +196,11 @@ void main() {
       for (var x = 8; x < n - 8; x += 4) {
         final want = warpSource(Offset(x + 0.5, y + 0.5), ws);
         final i = (y * n + x) * 4;
-        expect((Offset(out[i] + 0.5, out[i + 1] + 0.5) - want).distance, lessThan(1.6), reason: '($x, $y)');
+        expect(
+          (Offset(out[i] + 0.5, out[i + 1] + 0.5) - want).distance,
+          lessThan(1.6),
+          reason: '($x, $y)',
+        );
       }
     }
   });
@@ -185,7 +221,10 @@ void main() {
 
   test('큰 얼굴부터 상한(maxWarpFaces)까지만 휜다', () {
     FaceGeometry at(double cx, double s) => FaceGeometry(
-      oval: [for (var i = 0; i < 12; i++) Offset(cx + s * math.sin(i * math.pi / 6), 0.5 + s * math.cos(i * math.pi / 6))],
+      oval: [
+        for (var i = 0; i < 12; i++)
+          Offset(cx + s * math.sin(i * math.pi / 6), 0.5 + s * math.cos(i * math.pi / 6)),
+      ],
       leftEye: [Offset(cx - s / 3, 0.45), Offset(cx - s / 4, 0.44), Offset(cx - s / 5, 0.45)],
       rightEye: [Offset(cx + s / 5, 0.45), Offset(cx + s / 4, 0.44), Offset(cx + s / 3, 0.45)],
     );

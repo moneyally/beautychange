@@ -96,7 +96,10 @@ void main() {
     test('갸름하게: 아래 볼선 위 점은 얼굴 바깥에서 가져온다 (볼선이 안으로 들어옴)', () {
       final w = orderedWarps(faceWarps(roundFace(), reshapeOf(plan('face.shape.slim', 100)), size));
       // 아래 오른쪽 볼선 근처 (50°).
-      final p = Offset(500 + 200 * math.sin(50 * math.pi / 180), 500 + 200 * math.cos(50 * math.pi / 180));
+      final p = Offset(
+        500 + 200 * math.sin(50 * math.pi / 180),
+        500 + 200 * math.cos(50 * math.pi / 180),
+      );
       final inner = p + Offset(-10 * math.sin(50 * math.pi / 180), 0);
       final u = warpSource(inner, w);
       expect(u.dx, greaterThan(inner.dx), reason: '안쪽 점이 바깥 내용을 가져온다');
@@ -134,7 +137,11 @@ void main() {
       const rad = deg * math.pi / 180;
       Offset rot(Offset p, Offset o) {
         final d = p - o;
-        return o + Offset(d.dx * math.cos(rad) - d.dy * math.sin(rad), d.dx * math.sin(rad) + d.dy * math.cos(rad));
+        return o +
+            Offset(
+              d.dx * math.cos(rad) - d.dy * math.sin(rad),
+              d.dx * math.sin(rad) + d.dy * math.cos(rad),
+            );
       }
 
       final f = roundFace();
@@ -144,12 +151,24 @@ void main() {
         leftEye: [for (final p in f.leftEye) rot(p, o)],
         rightEye: [for (final p in f.rightEye) rot(p, o)],
       );
-      for (final tool in ['face.shape.slim', 'face.chin.length', 'face.jaw.vline', 'face.width', 'face.eyes.size']) {
+      for (final tool in [
+        'face.shape.slim',
+        'face.chin.length',
+        'face.jaw.vline',
+        'face.width',
+        'face.eyes.size',
+      ]) {
         final v = reshapeOf(plan(tool, 40));
         final straight = orderedWarps(faceWarps(f, v, size));
         final turned = orderedWarps(faceWarps(tilted, v, size));
         const center = Offset(500, 500);
-        for (final p in const [Offset(560, 640), Offset(440, 660), Offset(500, 700), Offset(455, 440), Offset(640, 520)]) {
+        for (final p in const [
+          Offset(560, 640),
+          Offset(440, 660),
+          Offset(500, 700),
+          Offset(455, 440),
+          Offset(640, 520),
+        ]) {
           final want = rot(warpSource(p, straight), center);
           final got = warpSource(rot(p, center), turned);
           expect((got - want).distance, lessThan(0.5), reason: '$tool $p');
@@ -176,7 +195,14 @@ void main() {
         const Reshape({'face.chin.length': 1}),
         const Reshape({'face.chin.length': -1}),
         const Reshape({'face.jaw.vline': 1, 'face.width': -1}),
-        const Reshape({'face.shape.slim': 1, 'face.shape.small': 1, 'face.chin.length': 1, 'face.jaw.vline': 1, 'face.width': 1, 'face.eyes.size': 1}),
+        const Reshape({
+          'face.shape.slim': 1,
+          'face.shape.small': 1,
+          'face.chin.length': 1,
+          'face.jaw.vline': 1,
+          'face.width': 1,
+          'face.eyes.size': 1,
+        }),
       ]) {
         final ws = orderedWarps(faceWarps(face, v, size));
         var minDet = double.infinity;
@@ -193,17 +219,30 @@ void main() {
     });
 
     test('옮기는 양은 반경의 절반을 넘지 않는다 (넘으면 접힐 수 있다)', () {
-      final w = faceWarps(roundFace(), const Reshape({'face.shape.slim': 1, 'face.chin.length': 1, 'face.jaw.vline': 1, 'face.width': 1}), size);
+      final w = faceWarps(
+        roundFace(),
+        const Reshape({
+          'face.shape.slim': 1,
+          'face.chin.length': 1,
+          'face.jaw.vline': 1,
+          'face.width': 1,
+        }),
+        size,
+      );
       for (final m in w.moves) {
         expect(m.d.distance, lessThanOrEqualTo(m.r * maxMoveRatio + 1e-9));
       }
     });
 
     test('배경 잠금: 얼굴 윤곽 밖(머리카락·배경)은 거의 안 움직이고 볼선은 움직인다', () {
-      final ws = orderedWarps(faceWarps(roundFace(), reshapeOf(plan('face.shape.slim', 100)), size));
+      final ws = orderedWarps(
+        faceWarps(roundFace(), reshapeOf(plan('face.shape.slim', 100)), size),
+      );
       // 볼선(58°) 바로 안쪽은 움직이고, 윤곽에서 얼굴 폭 12% 밖은 그대로.
-      Offset onFace(double deg, double radius) =>
-          Offset(500 + radius * math.sin(deg * math.pi / 180), 500 + radius * math.cos(deg * math.pi / 180));
+      Offset onFace(double deg, double radius) => Offset(
+        500 + radius * math.sin(deg * math.pi / 180),
+        500 + radius * math.cos(deg * math.pi / 180),
+      );
       final cheek = onFace(58, 195);
       expect((warpSource(cheek, ws) - cheek).distance, greaterThan(3));
       for (final deg in [75.0, 58.0, 40.0, -58.0]) {
@@ -221,17 +260,35 @@ void main() {
         mouth: const [Offset(0.46, 0.6), Offset(0.5, 0.61), Offset(0.54, 0.6)],
       );
       final ws = orderedWarps(faceWarps(withMouth, reshapeOf(plan('face.chin.length', 50)), size));
-      for (final p in const [Offset(500, 600), Offset(480, 590), Offset(500, 560), Offset(500, 520)]) {
+      for (final p in const [
+        Offset(500, 600),
+        Offset(480, 590),
+        Offset(500, 560),
+        Offset(500, 520),
+      ]) {
         expect(warpSource(p, ws), p, reason: '입술·위쪽 $p');
       }
       const lowChin = Offset(500, 680);
-      expect(warpSource(lowChin, ws).dy, lessThan(lowChin.dy - 3), reason: '턱 끝 근처는 위에서 가져온다 = 턱이 내려온다');
+      expect(
+        warpSource(lowChin, ws).dy,
+        lessThan(lowChin.dy - 3),
+        reason: '턱 끝 근처는 위에서 가져온다 = 턱이 내려온다',
+      );
       const neckFar = Offset(500, 900);
       expect(warpSource(neckFar, ws), neckFar, reason: '목 아래까지 통째로 밀리지 않는다');
     });
 
     test('세기는 얼굴 폭의 몇 % 안 (오픈소스 기준 2~5%) — 끝까지 올려도', () {
-      final w = faceWarps(roundFace(), const Reshape({'face.shape.slim': 1, 'face.chin.length': 1, 'face.jaw.vline': 1, 'face.width': 1}), size);
+      final w = faceWarps(
+        roundFace(),
+        const Reshape({
+          'face.shape.slim': 1,
+          'face.chin.length': 1,
+          'face.jaw.vline': 1,
+          'face.width': 1,
+        }),
+        size,
+      );
       for (final m in w.moves) {
         expect(m.d.distance, lessThanOrEqualTo(400 * 0.036), reason: '얼굴 폭 400 의 3.6% 안');
       }

@@ -28,8 +28,11 @@ final aiConsentProvider = NotifierProvider<AiConsent, bool>(AiConsent.new);
 /// 템플릿 목록에 보이는 것.
 final aiTemplatesProvider = Provider<List<AiTemplateDef>>(
   (ref) => [
+    // 표지 사진이 있는 것부터 (같은 묶음 안 차례는 그대로).
     for (final t in builtInAiTemplates)
-      if (t.listed) t,
+      if (t.listed && t.cover != null) t,
+    for (final t in builtInAiTemplates)
+      if (t.listed && t.cover == null) t,
   ],
 );
 

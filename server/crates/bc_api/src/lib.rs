@@ -16,6 +16,7 @@ pub mod error;
 pub mod events;
 pub mod health;
 pub mod jobs;
+pub mod manage;
 pub mod password;
 pub mod pro_credits;
 pub mod remote_config;
@@ -26,7 +27,7 @@ pub mod storage;
 use axum::{
     Router,
     extract::DefaultBodyLimit,
-    routing::{get, post, put},
+    routing::{delete, get, post, put},
 };
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -86,7 +87,15 @@ pub fn router(state: AppState) -> Router {
             "/v1/auth/password/reset/finish",
             post(password::reset_finish),
         )
+        .route("/v1/auth/password/change", post(password::change))
         .route("/v1/auth/logout", post(account::logout))
+        .route("/v1/account", get(manage::get))
+        .route(
+            "/v1/account/logins/{provider}",
+            post(manage::add_login).delete(manage::remove_login),
+        )
+        .route("/v1/account/devices", delete(manage::remove_other_devices))
+        .route("/v1/account/devices/{id}", delete(manage::remove_device))
         .route(
             "/v1/ai/jobs",
             post(ai::http::create_job).layer(DefaultBodyLimit::max(upload_limit)),
@@ -103,6 +112,10 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/v1/admin/ai/reports/{id}",
             post(ai::http::admin_report_status),
+        )
+        .route(
+            "/v1/admin/ai/templates/{template}/reports",
+            post(ai::http::admin_template_reports),
         )
         .route("/v1/webhooks/revenuecat", post(revenuecat::webhook))
         .with_state(state)

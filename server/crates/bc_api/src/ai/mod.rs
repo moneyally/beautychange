@@ -175,6 +175,10 @@ impl AiService {
         {
             return Ok(id);
         }
+        // 신고가 쌓여 멈춘 템플릿: 사진을 올리기 전이 아니라 돈을 빼기 전에 막는다 (앱 목록은 최대 10분 늦다).
+        if reports::paused(&self.db).await?.contains(&req.template) {
+            return Err(ApiError::Conflict("template_paused"));
+        }
 
         let id = Uuid::now_v7();
         for (i, (img, kind)) in req.images.iter().zip(&kinds).enumerate() {

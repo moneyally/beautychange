@@ -89,6 +89,8 @@ internal class VideoHost(private val context: Context, private val flutter: Vide
                 }
                 val transformer = Transformer.Builder(context)
                     .setVideoMimeType(MimeTypes.VIDEO_H264)
+                    // 느린 폰은 첫 장이 나오기까지 10초(기본값)를 넘길 수 있다. 오래 걸리면 사용자가 [그만두기]로 멈춘다.
+                    .setMaxDelayBetweenMuxerSamplesMs(MUXER_WAIT_MS)
                     .setEncoderFactory(
                         DefaultEncoderFactory.Builder(context)
                             .setRequestedVideoEncoderSettings(
@@ -209,6 +211,7 @@ internal class VideoHost(private val context: Context, private val flutter: Vide
 
     private companion object {
         const val PROGRESS_MS = 150L
+        const val MUXER_WAIT_MS = 60_000L
         const val OVERLAY_WAIT_SEC = 10L
     }
 }

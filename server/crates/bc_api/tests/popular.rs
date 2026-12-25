@@ -93,7 +93,7 @@ async fn 적게_쓰였으면_빈_목록() {
     let (s, v, cache) = popular(&app).await;
     assert_eq!(s, 200);
     assert_eq!(cache.as_deref(), Some("public, max-age=600"));
-    assert_eq!(v, json!({ "window_days": 14, "counts": {} }));
+    assert_eq!(v, json!({ "window_days": 14, "counts": {}, "paused": [] }));
 }
 
 #[tokio::test]

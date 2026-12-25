@@ -19,6 +19,7 @@ String emailErrorText(AppLocalizations l, String code) => switch (code) {
   'password_too_short' => l.emailErrorShort,
   'password_too_common' => l.emailErrorCommon,
   'password_too_long' => l.emailErrorLong,
+  'password_same' => l.passwordErrorSame,
   'bad_email' => l.emailErrorBadEmail,
   'minor_restricted' => l.emailErrorMinor,
   'bad_code' => l.resetErrorBadCode,

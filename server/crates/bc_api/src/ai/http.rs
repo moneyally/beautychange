@@ -28,6 +28,8 @@ fn ai(state: &AppState) -> Result<&Arc<AiService>, ApiError> {
 #[derive(Deserialize, Default)]
 pub struct NewDevice {
     pub birth_year: Option<i32>,
+    /// 'ios'·'android'. 기기 목록에 종류만 보여 준다 (이름·모델은 안 받는다).
+    pub platform: Option<String>,
 }
 
 /// 앱을 처음 켰을 때 한 번. 토큰 원문은 이 응답에만 나온다.
@@ -35,18 +37,22 @@ pub async fn create_device(
     State(state): State<AppState>,
     body: Option<Json<NewDevice>>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let birth_year = body
-        .and_then(|b| b.0.birth_year)
-        .filter(|y| (1900..=2100).contains(y));
+    let NewDevice {
+        birth_year,
+        platform,
+    } = body.map(|b| b.0).unwrap_or_default();
+    let birth_year = birth_year.filter(|y| (1900..=2100).contains(y));
+    let platform = platform.filter(|p| matches!(p.as_str(), "ios" | "android"));
     let token = auth::new_token()?;
     let mut tx = state.db.begin().await?;
     let user: Uuid = sqlx::query_scalar("INSERT INTO users (birth_year) VALUES ($1) RETURNING id")
         .bind(birth_year)
         .fetch_one(&mut *tx)
         .await?;
-    sqlx::query("INSERT INTO devices (token_hash, user_id) VALUES ($1, $2)")
+    sqlx::query("INSERT INTO devices (token_hash, user_id, platform) VALUES ($1, $2, $3)")
         .bind(auth::hash(&token))
         .bind(user)
+        .bind(platform)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
@@ -168,13 +174,16 @@ pub async fn report(
     Ok((StatusCode::CREATED, Json(json!({ "id": report }))))
 }
 
-/// 템플릿별 인기 수 (출입증 없이, 10분 캐시). AI 를 끈 서버는 503 ai_unavailable.
+/// 템플릿별 인기 수와 잠시 멈춘 템플릿 (출입증 없이, 10분 캐시). AI 를 끈 서버는 503 ai_unavailable.
 pub async fn popular(State(state): State<AppState>) -> Result<impl IntoResponse, ApiError> {
     ai(&state)?;
     let counts = super::popular::counts(&state.db).await?;
+    let paused = reports::paused(&state.db).await?;
     Ok((
         [(header::CACHE_CONTROL, "public, max-age=600")],
-        Json(json!({ "window_days": super::popular::WINDOW_DAYS, "counts": counts })),
+        Json(
+            json!({ "window_days": super::popular::WINDOW_DAYS, "counts": counts, "paused": paused }),
+        ),
     ))
 }
 
@@ -206,7 +215,10 @@ pub async fn admin_reports(
         .into_iter()
         .map(|(template, open)| json!({ "template": template, "open": open }))
         .collect();
-    Ok(Json(json!({ "items": items, "by_template": by_template })))
+    let paused = reports::paused(&state.db).await?;
+    Ok(Json(
+        json!({ "items": items, "by_template": by_template, "paused": paused }),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -223,4 +235,15 @@ pub async fn admin_report_status(
 ) -> Result<impl IntoResponse, ApiError> {
     reports::set_status(&state.db, id, &body.status).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// 운영자: 한 템플릿의 열린 신고를 한 번에 처리 (멈춘 템플릿을 살펴보고 다시 열 때).
+pub async fn admin_template_reports(
+    State(state): State<AppState>,
+    _: AdminAuth,
+    Path(template): Path<String>,
+    Json(body): Json<ReportStatus>,
+) -> Result<impl IntoResponse, ApiError> {
+    let n = reports::set_template_status(&state.db, &template, &body.status).await?;
+    Ok(Json(json!({ "changed": n })))
 }

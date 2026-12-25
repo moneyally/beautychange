@@ -1334,3 +1334,329 @@ async fn 이메일_가입은_혜택이_없다() {
     assert_eq!(s, 200, "{b}");
     assert_eq!(b["credits"], 0);
 }
+
+// ── 계정 돌보기 (ADR 0058) ────────────────────────────────────
+
+async fn add_google(env: &Env, t: &str, sub: &str) -> (u16, Value) {
+    let c = google_token(env, sub);
+    call(
+        env,
+        "POST",
+        "/v1/account/logins/google",
+        Some(t),
+        json!({ "credential": c }),
+    )
+    .await
+}
+
+fn providers(v: &Value) -> Vec<&str> {
+    v["logins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l["provider"].as_str().unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn 로그인_방법을_더하면_어느_쪽으로_들어와도_같은_계정이고_보이는_방식은_안_바뀐다() {
+    let env = env().await;
+    let a = adult_device(&env).await;
+    assert_eq!(
+        signup(&env, &a, "sodam@naver.com", "blue-sky-2026").await.0,
+        200
+    );
+    let (s, b) = add_google(&env, &a, "g-1").await;
+    assert_eq!(s, 200, "{b}");
+    assert_eq!(providers(&b), ["password", "google"]);
+    assert_eq!(b["logins"][0]["email"], "so***@naver.com");
+    assert!(!b.to_string().contains("g-1"), "회사 번호는 안 나간다");
+    // 두 번 눌러도 그대로.
+    assert_eq!(add_google(&env, &a, "g-1").await.0, 200);
+    let (_, me) = call(&env, "GET", "/v1/me", Some(&a), Value::Null).await;
+    assert_eq!(me["account"]["provider"], "password");
+    let b2 = device(&env).await;
+    assert_eq!(google_login(&env, &b2, "g-1").await.0, 200);
+    assert_eq!(user_of(&env, &a).await, user_of(&env, &b2).await);
+}
+
+#[tokio::test]
+async fn 다른_계정에_붙은_로그인과_같은_회사의_둘째_계정은_더하지_않는다() {
+    let env = env().await;
+    let (a, b) = (device(&env).await, device(&env).await);
+    google_login(&env, &a, "g-a").await;
+    let code = apple_code(&env, "ap-b");
+    apple_login(&env, &b, &code).await;
+    let (s, e) = add_google(&env, &b, "g-a").await;
+    assert_eq!((s, e["error"]["code"].as_str()), (409, Some("login_taken")));
+    let (s, e) = add_google(&env, &a, "g-other").await;
+    assert_eq!(
+        (s, e["error"]["code"].as_str()),
+        (409, Some("provider_linked"))
+    );
+    assert_ne!(user_of(&env, &a).await, user_of(&env, &b).await);
+}
+
+#[tokio::test]
+async fn 로그인하지_않은_기기는_더하기도_보기도_안_되고_틀린_토큰은_거절한다() {
+    let env = env().await;
+    let t = device(&env).await;
+    assert_eq!(add_google(&env, &t, "g-1").await.0, 403);
+    assert_eq!(
+        call(&env, "GET", "/v1/account", Some(&t), Value::Null)
+            .await
+            .0,
+        403
+    );
+    google_login(&env, &t, "g-1").await;
+    let bad = json!({ "credential": "x.y.z" });
+    let (s, _) = call(
+        &env,
+        "POST",
+        "/v1/account/logins/kakao",
+        Some(&t),
+        bad.clone(),
+    )
+    .await;
+    assert_eq!(s, 401);
+    let (s, _) = call(&env, "POST", "/v1/account/logins/naver", Some(&t), bad).await;
+    assert_eq!(s, 404);
+}
+
+#[tokio::test]
+async fn 마지막_로그인은_못_빼고_빼면_그_방법으로는_새_계정이_된다() {
+    let env = env().await;
+    let a = adult_device(&env).await;
+    signup(&env, &a, "sodam@naver.com", "blue-sky-2026").await;
+    let del = |p: &'static str| {
+        let (env, a) = (&env, a.clone());
+        async move {
+            call(
+                env,
+                "DELETE",
+                &format!("/v1/account/logins/{p}"),
+                Some(&a),
+                Value::Null,
+            )
+            .await
+        }
+    };
+    let (s, e) = del("password").await;
+    assert_eq!((s, e["error"]["code"].as_str()), (409, Some("last_login")));
+    add_google(&env, &a, "g-1").await;
+    let (s, b) = del("password").await;
+    assert_eq!((s, providers(&b)), (200, vec!["google"]));
+    assert_eq!(del("password").await.0, 200, "이미 없으면 그대로");
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM passwords")
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(left, 0, "비밀번호 해시도 지운다");
+    let other = device(&env).await;
+    assert_eq!(
+        pw_login(&env, &other, "sodam@naver.com", "blue-sky-2026")
+            .await
+            .0,
+        401
+    );
+    assert_eq!(del("google").await.0, 409);
+}
+
+#[tokio::test]
+async fn 두_방법을_동시에_빼도_하나는_남는다() {
+    let env = env().await;
+    let a = device(&env).await;
+    google_login(&env, &a, "g-1").await;
+    let code = apple_code(&env, "ap-1");
+    let (s, _) = call(
+        &env,
+        "POST",
+        "/v1/account/logins/apple",
+        Some(&a),
+        json!({ "credential": code }),
+    )
+    .await;
+    assert_eq!(s, 200);
+    // 다른 기기가 google 을 막 빼는 중(아직 안 끝남) → apple 빼기는 그게 끝나길 기다렸다가 거절해야 한다.
+    let user = user_of(&env, &a).await;
+    let mut tx = env.db.begin().await.unwrap();
+    for q in [
+        "SELECT 1 FROM users WHERE id = $1 FOR UPDATE",
+        "DELETE FROM identities WHERE user_id = $1 AND provider = 'google'",
+    ] {
+        sqlx::query(q).bind(user).execute(&mut *tx).await.unwrap();
+    }
+    let (res, ()) = tokio::join!(
+        call(
+            &env,
+            "DELETE",
+            "/v1/account/logins/apple",
+            Some(&a),
+            Value::Null
+        ),
+        async {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            tx.commit().await.unwrap();
+        }
+    );
+    assert_eq!(
+        (res.0, res.1["error"]["code"].as_str()),
+        (409, Some("last_login"))
+    );
+}
+
+#[tokio::test]
+async fn 애플_로그인을_빼면_애플_쪽_연결도_끊는다() {
+    let env = env().await;
+    let a = device(&env).await;
+    google_login(&env, &a, "g-1").await;
+    let code = apple_code(&env, "ap-1");
+    call(
+        &env,
+        "POST",
+        "/v1/account/logins/apple",
+        Some(&a),
+        json!({ "credential": code }),
+    )
+    .await;
+    let (s, b) = call(
+        &env,
+        "DELETE",
+        "/v1/account/logins/apple",
+        Some(&a),
+        Value::Null,
+    )
+    .await;
+    assert_eq!((s, providers(&b)), (200, vec!["google"]));
+    assert_eq!(
+        account::work_outbox(&env.db, Some(&env.accounts))
+            .await
+            .unwrap(),
+        1
+    );
+    assert_eq!(env.mock.revoked.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn 기기_목록에서_다른_기기를_끊고_남의_기기나_이_기기는_못_끊는다() {
+    let env = env().await;
+    let mut t = Vec::new();
+    for p in ["ios", "android", "toaster"] {
+        let (_, b) = call(&env, "POST", "/v1/devices", None, json!({ "platform": p })).await;
+        t.push(b["token"].as_str().unwrap().to_string());
+        google_login(&env, t.last().unwrap(), "g-1").await;
+    }
+    let stranger = device(&env).await;
+    google_login(&env, &stranger, "g-2").await;
+    let (_, b) = call(&env, "GET", "/v1/account", Some(&t[0]), Value::Null).await;
+    let d = b["devices"].as_array().unwrap().clone();
+    assert_eq!(d.len(), 3);
+    assert_eq!(
+        (&d[0]["current"], &d[0]["platform"]),
+        (&json!(true), &json!("ios"))
+    );
+    assert_eq!(d[1]["platform"], Value::Null, "모르는 종류는 비운다");
+    assert_eq!(d[2]["platform"], "android");
+    let path = |id: &Value| format!("/v1/account/devices/{}", id.as_str().unwrap());
+    // 남의 계정에서, 그리고 지금 기기 자신은 404.
+    let (s, _) = call(
+        &env,
+        "DELETE",
+        &path(&d[2]["id"]),
+        Some(&stranger),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(s, 404);
+    let (s, _) = call(&env, "DELETE", &path(&d[0]["id"]), Some(&t[0]), Value::Null).await;
+    assert_eq!(s, 404);
+    let (s, b) = call(&env, "DELETE", &path(&d[2]["id"]), Some(&t[0]), Value::Null).await;
+    assert_eq!((s, b["devices"].as_array().unwrap().len()), (200, 2));
+    let (s, _) = call(&env, "GET", "/v1/me", Some(&t[1]), Value::Null).await;
+    assert_eq!(s, 401);
+    let (s, b) = call(
+        &env,
+        "DELETE",
+        "/v1/account/devices",
+        Some(&t[0]),
+        Value::Null,
+    )
+    .await;
+    assert_eq!((s, b["devices"].as_array().unwrap().len()), (200, 1));
+    let (s, _) = call(&env, "GET", "/v1/me", Some(&t[2]), Value::Null).await;
+    assert_eq!(s, 401);
+    let (s, _) = call(&env, "GET", "/v1/me", Some(&stranger), Value::Null).await;
+    assert_eq!(s, 200);
+}
+
+async fn change(env: &Env, t: &str, old: &str, new: &str) -> (u16, Value) {
+    call(
+        env,
+        "POST",
+        "/v1/auth/password/change",
+        Some(t),
+        json!({ "current_password": old, "new_password": new }),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn 비밀번호를_바꾸면_새_것만_되고_다른_기기는_로그아웃된다() {
+    let env = env().await;
+    let a = adult_device(&env).await;
+    signup(&env, &a, "sodam@naver.com", "blue-sky-2026").await;
+    let b = device(&env).await;
+    pw_login(&env, &b, "sodam@naver.com", "blue-sky-2026").await;
+    for (old, new, status, code) in [
+        ("wrong-pass-1", "green-sea-2026", 401, "bad_login"),
+        ("blue-sky-2026", "short", 400, "password_too_short"),
+        ("blue-sky-2026", "password1", 400, "password_too_common"),
+        ("blue-sky-2026", "blue-sky-2026", 400, "password_same"),
+    ] {
+        let (s, e) = change(&env, &a, old, new).await;
+        assert_eq!((s, e["error"]["code"].as_str()), (status, Some(code)));
+    }
+    assert_eq!(
+        change(&env, &a, "blue-sky-2026", "green-sea-2026").await.0,
+        204
+    );
+    assert_eq!(
+        call(&env, "GET", "/v1/me", Some(&a), Value::Null).await.0,
+        200
+    );
+    assert_eq!(
+        call(&env, "GET", "/v1/me", Some(&b), Value::Null).await.0,
+        401
+    );
+    let c = device(&env).await;
+    assert_eq!(
+        pw_login(&env, &c, "sodam@naver.com", "blue-sky-2026")
+            .await
+            .0,
+        401
+    );
+    assert_eq!(
+        pw_login(&env, &c, "sodam@naver.com", "green-sea-2026")
+            .await
+            .0,
+        200
+    );
+}
+
+#[tokio::test]
+async fn 지금_비밀번호를_다섯_번_틀리면_잠기고_회사_로그인만_쓰면_바꿀_비밀번호가_없다() {
+    let env = env().await;
+    let a = adult_device(&env).await;
+    signup(&env, &a, "sodam@naver.com", "blue-sky-2026").await;
+    for _ in 0..5 {
+        assert_eq!(change(&env, &a, "nope-nope", "green-sea-2026").await.0, 401);
+    }
+    assert_eq!(
+        change(&env, &a, "blue-sky-2026", "green-sea-2026").await.0,
+        429
+    );
+    let g = device(&env).await;
+    google_login(&env, &g, "g-1").await;
+    let (s, e) = change(&env, &g, "x", "green-sea-2026").await;
+    assert_eq!((s, e["error"]["code"].as_str()), (409, Some("no_password")));
+}

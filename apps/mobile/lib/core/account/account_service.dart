@@ -236,12 +236,26 @@ class AccountNotifier extends Notifier<AccountState> {
   }
 
   /// 서버 상태로 맞춘다. 못 닿으면 기억한 값을 그대로 둔다.
-  Future<void> refresh() async {
+  /// 동시에 여러 번 불러도 한 번만 묻는다.
+  Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+  Future<void>? _refreshing;
+
+  Future<void> _refresh() async {
     final api = _api;
     if (api == null || state.busy) return;
     try {
-      await api.ensureDevice(birthYear: ref.read(appSettingsProvider).birthYear);
-      final me = await api.me();
+      final birthYear = ref.read(appSettingsProvider).birthYear;
+      await api.ensureDevice(birthYear: birthYear);
+      final AiMe me;
+      try {
+        me = await api.me();
+      } on AiApiException catch (e) {
+        // 다른 기기에서 이 기기를 로그아웃시켰다 (비밀번호 바꾸기·기기 목록) → 로그인 안 한 채로 다시 시작.
+        if (e.code != 'unauthorized') rethrow;
+        await _afterLeave();
+        if (ref.mounted) state = const AccountState();
+        return;
+      }
       if (!ref.mounted || state.busy) return;
       final p = LoginProvider.fromWire(me.provider);
       await _remember(p);
@@ -332,6 +346,54 @@ class AccountNotifier extends Notifier<AccountState> {
   Future<String?> resetPassword(String email, String code, String newPassword) =>
       _email((api) => api.passwordResetFinish(email: email, code: code, newPassword: newPassword));
 
+  /// 로그인한 채로 비밀번호 바꾸기 (ADR 0058). 성공이면 null, 아니면 서버 오류 코드.
+  Future<String?> changePassword(String current, String next) => _manage((api) async {
+    await api.passwordChange(current: current, next: next);
+    ref.invalidate(accountInfoProvider);
+  });
+
+  /// 로그인 방법 더하기. 성공이면 null, 창을 닫았으면 'cancelled', 아니면 서버 오류 코드.
+  Future<String?> addLogin(LoginProvider provider) => _manage((api) async {
+    final credential = await ref.read(loginProvidersProvider).credential(provider);
+    if (credential == null) throw const AiApiException('cancelled');
+    await api.addLogin(provider.wire, credential);
+    ref.invalidate(accountInfoProvider);
+  });
+
+  Future<String?> removeLogin(LoginProvider provider) => _manage((api) async {
+    final info = await api.removeLogin(provider.wire);
+    ref.invalidate(accountInfoProvider);
+    // 보이던 방식을 뺐으면 남은 것으로.
+    if (state.provider == provider) {
+      final left = LoginProvider.fromWire(info.logins.firstOrNull?.provider);
+      await _remember(left);
+      if (ref.mounted) state = AccountState(provider: left, busy: true);
+    }
+  });
+
+  /// 다른 기기 로그아웃 ([id] 가 null 이면 이 기기 말고 모두).
+  Future<String?> removeDevice([String? id]) => _manage((api) async {
+    await api.removeDevice(id);
+    ref.invalidate(accountInfoProvider);
+  });
+
+  Future<String?> _manage(Future<void> Function(AiApi api) call) async {
+    final api = _api;
+    if (api == null) return 'login_unavailable';
+    if (state.busy) return 'busy';
+    state = AccountState(provider: state.provider, busy: true);
+    try {
+      await call(api);
+      return null;
+    } on AiApiException catch (e) {
+      return e.code;
+    } on LoginFailed {
+      return 'login_failed';
+    } finally {
+      if (ref.mounted) state = AccountState(provider: state.provider);
+    }
+  }
+
   /// 이 기기만 로그아웃. 서버에 못 닿아도 기기는 로그아웃한다.
   Future<void> signOut() async {
     final api = _api;
@@ -379,6 +441,23 @@ class AccountNotifier extends Notifier<AccountState> {
 }
 
 final accountProvider = NotifierProvider<AccountNotifier, AccountState>(AccountNotifier.new);
+
+/// 계정 화면: 로그인 방법과 기기. 이 기기가 그사이 로그아웃됐으면 계정 상태도 맞춘다.
+final FutureProvider<AccountInfo> accountInfoProvider = FutureProvider.autoDispose<AccountInfo>((
+  ref,
+) async {
+  final api = ref.watch(aiApiProvider);
+  if (api == null) throw const AiApiException('login_unavailable');
+  try {
+    return await api.account();
+  } on AiApiException catch (e) {
+    if ((e.code == 'unauthorized' || e.code == 'not_signed_in') &&
+        ref.read(accountProvider).signedIn) {
+      unawaited(Future.microtask(ref.read(accountProvider.notifier).refresh));
+    }
+    rethrow;
+  }
+});
 
 /// 서버가 켠 로그인 기능 (비밀번호 찾기 메일 등). 서버가 없거나 못 닿으면 다 끈 값.
 final authOptionsProvider = FutureProvider<AuthOptions>((ref) async {

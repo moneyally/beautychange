@@ -8,10 +8,11 @@
 
 use crate::{
     AppState,
-    account::{Provider, insert_identity, link, me_json, merge_anonymous},
+    account::{Provider, insert_identity, is_unique_violation, link, me_json, merge_anonymous},
     ai::too_young,
-    auth::AuthDevice,
+    auth::{AuthDevice, AuthUser},
     error::ApiError,
+    manage,
 };
 use argon2::{
     Algorithm, Argon2, Params, PasswordHash, PasswordHasher, PasswordVerifier, Version,
@@ -237,12 +238,6 @@ pub async fn signup(
     tx.commit().await?;
     tracing::info!(%user, "이메일 가입");
     Ok(Json(me_json(&state.db, user).await?))
-}
-
-fn is_unique_violation(e: &sqlx::Error) -> bool {
-    e.as_database_error()
-        .and_then(|d| d.code())
-        .is_some_and(|c| c == "23505")
 }
 
 async fn signup_tx(
@@ -543,6 +538,69 @@ pub async fn reset_finish(
     tx.commit().await?;
     tracing::info!(%user, "비밀번호 바꿈");
     Ok(Json(me_json(&state.db, user).await?))
+}
+
+#[derive(Deserialize)]
+pub struct ChangeBody {
+    pub current_password: String,
+    pub new_password: String,
+}
+
+/// 로그인한 채로 비밀번호 바꾸기 (ADR 0058). 지금 비밀번호를 다시 묻는다 — 잠깐 빌려준 폰에서 못 바꾸게.
+/// 바꾸면 다른 기기는 모두 로그아웃된다. 틀린 횟수는 로그인과 같이 센다.
+pub async fn change(
+    State(state): State<AppState>,
+    device: AuthDevice,
+    Json(body): Json<ChangeBody>,
+) -> Result<impl IntoResponse, ApiError> {
+    let email = manage::email_of(&state.db, AuthUser(device.user))
+        .await?
+        .ok_or(ApiError::Conflict("no_password"))?;
+    if body.current_password.chars().count() > MAX_LEN {
+        return Err(ApiError::BadLogin);
+    }
+    if locked(&state.db, &email, &device.token_hash).await? {
+        return Err(ApiError::TooManyAttempts);
+    }
+    let old: Option<String> = sqlx::query_scalar("SELECT hash FROM passwords WHERE user_id = $1")
+        .bind(device.user)
+        .fetch_optional(&state.db)
+        .await?;
+    if !verify(body.current_password.clone(), old.clone()).await? {
+        record_failure(&state.db, &email, &device.token_hash).await?;
+        return Err(ApiError::BadLogin);
+    }
+    check_password(&body.new_password, &email)?;
+    if body.new_password == body.current_password {
+        return Err(ApiError::BadRequest("password_same"));
+    }
+    let phc = hash(body.new_password).await?;
+    let mut tx = state.db.begin().await?;
+    // 확인한 뒤 다른 기기가 먼저 바꿨으면(예: 비밀번호 찾기) 덮지 않는다.
+    let n = sqlx::query(
+        "UPDATE passwords SET hash = $2, updated_at = now() WHERE user_id = $1 AND hash = $3",
+    )
+    .bind(device.user)
+    .bind(phc)
+    .bind(old)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    if n == 0 {
+        return Err(ApiError::BadLogin);
+    }
+    manage::sign_out_others(&mut *tx, &device).await?;
+    sqlx::query("DELETE FROM password_resets WHERE email = $1")
+        .bind(&email)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM login_failures WHERE key = $1")
+        .bind(format!("email:{email}"))
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    tracing::info!(user = %device.user, "비밀번호 바꿈 (로그인한 채로)");
+    Ok(StatusCode::NO_CONTENT)
 }
 
 fn constant_eq(a: &[u8], b: &[u8]) -> bool {

@@ -6,6 +6,7 @@ String aiProblemText(AppLocalizations l, AiProblem p) => switch (p) {
   AiProblem.network => l.aiErrorNetwork,
   AiProblem.credits => l.aiOutOfCredits,
   AiProblem.minor => l.aiErrorMinor,
+  AiProblem.paused => l.aiErrorPaused,
   AiProblem.unavailable => l.aiErrorUnavailable,
   AiProblem.photo => l.aiErrorPhoto,
   AiProblem.consent => l.aiConsentOther,

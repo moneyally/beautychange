@@ -5521,5 +5521,112 @@
   "videoEditPause": "멈춤",
   "@videoEditPause": {
     "description": "영상 멈추기 (화면 읽기)"
+  },
+  "aiErrorPaused": "이 템플릿은 잠시 쉬고 있어요. 다른 템플릿으로 해 주세요.",
+  "@aiErrorPaused": {
+    "description": "신고가 쌓여 멈춘 템플릿으로 만들려고 할 때"
+  },
+  "passwordErrorSame": "지금 비밀번호와 같아요. 다른 걸로 정해 주세요.",
+  "@passwordErrorSame": {
+    "description": "새 비밀번호가 지금 것과 같을 때"
+  },
+  "passwordErrorCurrent": "지금 비밀번호가 맞지 않아요.",
+  "@passwordErrorCurrent": {
+    "description": "비밀번호 바꾸기에서 지금 비밀번호가 틀렸을 때"
+  },
+  "passwordCurrentLabel": "지금 비밀번호",
+  "@passwordCurrentLabel": {
+    "description": "비밀번호 바꾸기 첫 칸"
+  },
+  "accountLoginsTitle": "로그인 방법",
+  "@accountLoginsTitle": {
+    "description": "계정 화면 묶음 제목: 연결한 로그인"
+  },
+  "accountLoginsNote": "여러 개를 연결해 두면 하나를 못 쓰게 돼도 같은 계정으로 들어올 수 있어요.",
+  "@accountLoginsNote": {
+    "description": "로그인 방법 아래 설명"
+  },
+  "accountLinkButton": "연결",
+  "@accountLinkButton": {
+    "description": "아직 안 붙인 로그인을 붙이는 단추"
+  },
+  "accountUnlinkButton": "빼기",
+  "@accountUnlinkButton": {
+    "description": "붙인 로그인을 떼는 단추"
+  },
+  "accountUnlinkSheetTitle": "{name} 로그인을 뺄까요?",
+  "@accountUnlinkSheetTitle": {
+    "description": "로그인 방법 빼기 확인",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountUnlinkSheetBody": "이제 이 방법으로는 이 계정에 들어올 수 없어요. 크레딧은 그대로예요.",
+  "@accountUnlinkSheetBody": {
+    "description": "로그인 방법 빼기 확인 설명"
+  },
+  "accountLinkedToast": "연결했어요",
+  "@accountLinkedToast": {
+    "description": "로그인 방법을 더한 뒤"
+  },
+  "accountUnlinkedToast": "뺐어요",
+  "@accountUnlinkedToast": {
+    "description": "로그인 방법을 뺀 뒤"
+  },
+  "accountLinkTaken": "이미 다른 계정에서 쓰고 있는 로그인이에요. 그 계정으로 로그인해 주세요.",
+  "@accountLinkTaken": {
+    "description": "다른 계정에 붙은 로그인을 더하려고 할 때"
+  },
+  "accountDevicesTitle": "로그인한 기기",
+  "@accountDevicesTitle": {
+    "description": "계정 화면 묶음 제목: 기기"
+  },
+  "accountDeviceThis": "이 기기",
+  "@accountDeviceThis": {
+    "description": "기기 목록에서 지금 쓰는 기기"
+  },
+  "accountDeviceIos": "아이폰·아이패드",
+  "@accountDeviceIos": {
+    "description": "기기 종류"
+  },
+  "accountDeviceAndroid": "안드로이드",
+  "@accountDeviceAndroid": {
+    "description": "기기 종류"
+  },
+  "accountDeviceOther": "다른 기기",
+  "@accountDeviceOther": {
+    "description": "종류를 모르는 기기"
+  },
+  "accountDeviceSeen": "마지막으로 쓴 날 {date}",
+  "@accountDeviceSeen": {
+    "description": "기기 줄 아래 날짜",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "MMMd"
+      }
+    }
+  },
+  "accountDevicesOthersButton": "모든 다른 기기 끊기",
+  "@accountDevicesOthersButton": {
+    "description": "이 기기 말고 모두 로그아웃"
+  },
+  "accountDevicesSheetTitle": "그 기기에서 로그아웃할까요?",
+  "@accountDevicesSheetTitle": {
+    "description": "다른 기기 로그아웃 확인"
+  },
+  "accountDevicesSheetBody": "모르는 기기라면 비밀번호도 바꿔 주세요. 그 기기의 사진은 지워지지 않아요.",
+  "@accountDevicesSheetBody": {
+    "description": "다른 기기 로그아웃 확인 설명"
+  },
+  "accountManageFailed": "하지 못했어요. 다시 해 주세요",
+  "@accountManageFailed": {
+    "description": "계정 관리가 실패했을 때"
+  },
+  "accountLoadFailed": "계정 정보를 불러오지 못했어요.",
+  "@accountLoadFailed": {
+    "description": "로그인 방법·기기를 못 받았을 때"
   }
 }

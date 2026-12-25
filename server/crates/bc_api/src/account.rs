@@ -354,7 +354,7 @@ pub fn http_client() -> anyhow::Result<reqwest::Client> {
 
 // ── 연결: 이 기기를 sub 계정에 묶는다 ─────────────────────────────
 
-fn is_unique_violation(e: &sqlx::Error) -> bool {
+pub(crate) fn is_unique_violation(e: &sqlx::Error) -> bool {
     e.as_database_error()
         .and_then(|d| d.code())
         .is_some_and(|c| c == "23505")
@@ -564,34 +564,119 @@ pub struct GoogleLogin {
     pub id_token: String,
 }
 
+/// 회사 로그인 확인 결과: 그 회사의 사용자 번호와, Apple 이면 연결 끊을 때 쓸 refresh token.
+pub(crate) struct Verified {
+    pub sub: String,
+    pub apple_refresh: Option<String>,
+}
+
+/// 회사 로그인 확인 하나로 (로그인·로그인 방법 더하기가 같이 쓴다).
+/// [credential]: Google·카카오 = ID 토큰, Apple = 1회용 인가 코드.
+pub(crate) async fn verify(
+    state: &AppState,
+    provider: Provider,
+    credential: &str,
+) -> Result<Verified, ApiError> {
+    let accounts = state.accounts.as_ref().ok_or(ApiError::LoginUnavailable)?;
+    let sub = match provider {
+        Provider::Google => {
+            let g = accounts.google.as_ref().ok_or(ApiError::LoginUnavailable)?;
+            verify_id_token(&g.jwks, credential, &GOOGLE_ISSUERS, &g.client_ids).await?
+        }
+        Provider::Kakao => {
+            let k = accounts.kakao.as_ref().ok_or(ApiError::LoginUnavailable)?;
+            verify_id_token(&k.jwks, credential, &[KAKAO_ISSUER], &k.app_keys).await?
+        }
+        Provider::Apple => {
+            let a = accounts.apple.as_ref().ok_or(ApiError::LoginUnavailable)?;
+            let code = credential.trim();
+            if code.is_empty() || code.len() > 1024 {
+                return Err(ApiError::BadLogin);
+            }
+            let (sub, apple_refresh) = a.exchange(code).await?;
+            return Ok(Verified { sub, apple_refresh });
+        }
+        Provider::Password => return Err(ApiError::NotFound),
+    };
+    Ok(Verified {
+        sub,
+        apple_refresh: None,
+    })
+}
+
+/// 새 refresh token 이 왔으면 봉인해 둔다 (계정 삭제·연결 빼기 때 Apple 쪽 연결을 끊으려고).
+pub(crate) async fn save_apple_token(
+    state: &AppState,
+    db: impl sqlx::PgExecutor<'_>,
+    user: Uuid,
+    refresh: Option<String>,
+) -> Result<(), ApiError> {
+    let Some(refresh) = refresh else {
+        return Ok(());
+    };
+    let apple = state
+        .accounts
+        .as_ref()
+        .and_then(|a| a.apple.as_ref())
+        .ok_or(ApiError::LoginUnavailable)?;
+    sqlx::query(
+        "INSERT INTO apple_tokens (user_id, sealed) VALUES ($1, $2)
+         ON CONFLICT (user_id) DO UPDATE SET sealed = excluded.sealed, updated_at = now()",
+    )
+    .bind(user)
+    .bind(apple.seal(user, &refresh)?)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Apple 연결 끊기를 보낼 줄에 넣는다 (봉인한 토큰이 있을 때만). 실제로 보내는 건 [work_outbox].
+pub(crate) async fn queue_apple_revoke(
+    tx: &mut PgConnection,
+    user: Uuid,
+) -> Result<(), sqlx::Error> {
+    let sealed: Option<Vec<u8>> =
+        sqlx::query_scalar("DELETE FROM apple_tokens WHERE user_id = $1 RETURNING sealed")
+            .bind(user)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if let Some(sealed) = sealed {
+        sqlx::query("INSERT INTO outbox (topic, payload) VALUES ($1, $2)")
+            .bind(OUTBOX_APPLE_REVOKE)
+            .bind(json!({ "user_id": user, "sealed": STANDARD.encode(sealed) }))
+            .execute(&mut *tx)
+            .await?;
+    }
+    Ok(())
+}
+
+async fn login_with(
+    state: &AppState,
+    device: AuthDevice,
+    provider: Provider,
+    credential: &str,
+) -> Result<Json<Value>, ApiError> {
+    let v = verify(state, provider, credential).await?;
+    let user = link(
+        &state.db,
+        device.user,
+        &device.token_hash,
+        provider,
+        &v.sub,
+        state.accounts.as_ref().map_or(0, |a| a.signup_credits),
+    )
+    .await?;
+    save_apple_token(state, &state.db, user, v.apple_refresh).await?;
+    tracing::info!(%user, provider = provider.as_str(), "로그인");
+    Ok(Json(me_json(&state.db, user).await?))
+}
+
 pub async fn login_google(
     State(state): State<AppState>,
     device: AuthDevice,
     Json(body): Json<GoogleLogin>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let google = state
-        .accounts
-        .as_ref()
-        .and_then(|a| a.google.as_ref())
-        .ok_or(ApiError::LoginUnavailable)?;
-    let sub = verify_id_token(
-        &google.jwks,
-        &body.id_token,
-        &GOOGLE_ISSUERS,
-        &google.client_ids,
-    )
-    .await?;
-    let user = link(
-        &state.db,
-        device.user,
-        &device.token_hash,
-        Provider::Google,
-        &sub,
-        state.accounts.as_ref().map_or(0, |a| a.signup_credits),
-    )
-    .await?;
-    tracing::info!(%user, "Google 로그인");
-    Ok(Json(me_json(&state.db, user).await?))
+    login_with(&state, device, Provider::Google, &body.id_token).await
 }
 
 pub async fn login_kakao(
@@ -599,29 +684,7 @@ pub async fn login_kakao(
     device: AuthDevice,
     Json(body): Json<GoogleLogin>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let kakao = state
-        .accounts
-        .as_ref()
-        .and_then(|a| a.kakao.as_ref())
-        .ok_or(ApiError::LoginUnavailable)?;
-    let sub = verify_id_token(
-        &kakao.jwks,
-        &body.id_token,
-        &[KAKAO_ISSUER],
-        &kakao.app_keys,
-    )
-    .await?;
-    let user = link(
-        &state.db,
-        device.user,
-        &device.token_hash,
-        Provider::Kakao,
-        &sub,
-        state.accounts.as_ref().map_or(0, |a| a.signup_credits),
-    )
-    .await?;
-    tracing::info!(%user, "카카오 로그인");
-    Ok(Json(me_json(&state.db, user).await?))
+    login_with(&state, device, Provider::Kakao, &body.id_token).await
 }
 
 #[derive(Deserialize)]
@@ -634,38 +697,7 @@ pub async fn login_apple(
     device: AuthDevice,
     Json(body): Json<AppleLogin>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let apple = state
-        .accounts
-        .as_ref()
-        .and_then(|a| a.apple.as_ref())
-        .ok_or(ApiError::LoginUnavailable)?;
-    let code = body.authorization_code.trim();
-    if code.is_empty() || code.len() > 1024 {
-        return Err(ApiError::BadLogin);
-    }
-    let (sub, refresh) = apple.exchange(code).await?;
-    let user = link(
-        &state.db,
-        device.user,
-        &device.token_hash,
-        Provider::Apple,
-        &sub,
-        state.accounts.as_ref().map_or(0, |a| a.signup_credits),
-    )
-    .await?;
-    if let Some(refresh) = refresh {
-        let sealed = apple.seal(user, &refresh)?;
-        sqlx::query(
-            "INSERT INTO apple_tokens (user_id, sealed) VALUES ($1, $2)
-             ON CONFLICT (user_id) DO UPDATE SET sealed = excluded.sealed, updated_at = now()",
-        )
-        .bind(user)
-        .bind(sealed)
-        .execute(&state.db)
-        .await?;
-    }
-    tracing::info!(%user, "Apple 로그인");
-    Ok(Json(me_json(&state.db, user).await?))
+    login_with(&state, device, Provider::Apple, &body.authorization_code).await
 }
 
 /// 이 기기만 로그아웃 (기기 토큰을 지운다). 앱은 새 기기로 다시 시작한다.
@@ -707,18 +739,7 @@ pub async fn delete_me(
         .execute(&mut *tx)
         .await?;
     }
-    let sealed: Option<Vec<u8>> =
-        sqlx::query_scalar("DELETE FROM apple_tokens WHERE user_id = $1 RETURNING sealed")
-            .bind(user)
-            .fetch_optional(&mut *tx)
-            .await?;
-    if let Some(sealed) = sealed {
-        sqlx::query("INSERT INTO outbox (topic, payload) VALUES ($1, $2)")
-            .bind(OUTBOX_APPLE_REVOKE)
-            .bind(json!({ "user_id": user, "sealed": STANDARD.encode(sealed) }))
-            .execute(&mut *tx)
-            .await?;
-    }
+    queue_apple_revoke(&mut tx, user).await?;
     // 이메일 로그인이면 비밀번호·찾기 번호·틀린 기록도 지운다.
     sqlx::query(
         "DELETE FROM password_resets WHERE email IN

@@ -116,6 +116,7 @@ final List<SweepScreen> screens = [
   (name: '내 정보 (한국어·어둡게)', location: Routes.my, onboarding: false, live: false),
   (name: '설정', location: Routes.settings, onboarding: false, live: false),
   (name: '계정 (로그인함)', location: Routes.account, onboarding: false, live: false),
+  (name: '비밀번호 바꾸기 (로그인함)', location: Routes.passwordChange, onboarding: false, live: false),
   (name: '계정 삭제 (로그인함)', location: Routes.deleteAccount, onboarding: false, live: false),
   (name: '신고 내역', location: Routes.aiReports, onboarding: false, live: false),
   (name: '카메라', location: Routes.camera, onboarding: false, live: false),

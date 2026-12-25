@@ -25,16 +25,16 @@ class AiConsent extends Notifier<bool> {
 
 final aiConsentProvider = NotifierProvider<AiConsent, bool>(AiConsent.new);
 
-/// 템플릿 목록에 보이는 것.
-final aiTemplatesProvider = Provider<List<AiTemplateDef>>(
-  (ref) => [
+/// 템플릿 목록에 보이는 것. 신고가 쌓여 멈춘 것은 뺀다 (ADR 0058).
+final aiTemplatesProvider = Provider<List<AiTemplateDef>>((ref) {
+  final paused = ref.watch(aiTemplateStatsProvider).value?.paused ?? const {};
+  final shown = builtInAiTemplates.where((t) => t.listed && !paused.contains(t.id));
+  return [
     // 표지 사진이 있는 것부터 (같은 묶음 안 차례는 그대로).
-    for (final t in builtInAiTemplates)
-      if (t.listed && t.cover != null) t,
-    for (final t in builtInAiTemplates)
-      if (t.listed && t.cover == null) t,
-  ],
-);
+    ...shown.where((t) => t.cover != null),
+    ...shown.where((t) => t.cover == null),
+  ];
+});
 
 /// AI 탭의 말로 고치기 (말이 꼭 있어야 하는 목록 밖 템플릿). 없으면 null — 입력줄을 숨긴다.
 final aiFreeEditProvider = Provider<AiTemplateDef?>(
@@ -107,7 +107,7 @@ Future<AiHistoryEntry?> collectAiJob(AiApi api, AiHistory history, AiJob job) as
 }
 
 /// 서버 오류 코드 → 화면 문구 고르기용 종류.
-enum AiProblem { network, credits, minor, unavailable, photo, consent, prompt, mask, other }
+enum AiProblem { network, credits, minor, unavailable, photo, consent, prompt, mask, paused, other }
 
 AiProblem aiProblemOf(Object e) => switch (e) {
   AiApiException(code: 'network') => AiProblem.network,
@@ -118,6 +118,7 @@ AiProblem aiProblemOf(Object e) => switch (e) {
     code: 'unsupported_media' || 'too_large' || 'missing_image' || 'too_many_images',
   ) =>
     AiProblem.photo,
+  AiApiException(code: 'template_paused') => AiProblem.paused,
   AiApiException(code: 'consent_required') => AiProblem.consent,
   AiApiException(code: 'prompt_required') => AiProblem.prompt,
   AiApiException(code: 'mask_required' || 'bad_mask' || 'mask_not_allowed') => AiProblem.mask,

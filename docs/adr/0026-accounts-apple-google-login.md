@@ -44,5 +44,6 @@
 - 오너가 할 일: Google Cloud 에 웹·iOS·Android(패키지+SHA-1) 클라이언트 → `ssot/app.yaml login` 과 서버 `BC_GOOGLE_CLIENT_IDS`,
   Apple 개발자 계정에서 App ID 에 Sign in with Apple 켜고 키(.p8) 만들기 → 서버 `BC_APPLE_*`.
 - 미확인(이 환경에서 못 함): 실제 기기에서 두 로그인 창, iOS 서명(entitlements 파일·Xcode 설정), Android 서명 SHA-1 등록.
-- 나중: 로그인 방식 둘 묶기, 기기 목록, Apple 서버 알림(동의 철회·계정 삭제) 받기, 기기 토큰을 Keychain/Keystore 로
+- 로그인 방식 둘 묶기·기기 목록은 ADR 0058 에서 함.
+- 나중: Apple 서버 알림(동의 철회·계정 삭제) 받기, 기기 토큰을 Keychain/Keystore 로
   (지금은 앱 설정 저장소 — Android 자동 백업으로 새 폰에 옮겨질 수 있음).

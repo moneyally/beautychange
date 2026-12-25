@@ -123,6 +123,47 @@ class AiMe {
   final String? provider;
 }
 
+/// 내 계정의 로그인 방법 하나. provider 는 'apple'·'google'·'kakao'·'password', email 은 가린 이메일(password 만).
+typedef AccountLogin = ({String provider, String? email});
+
+/// 내 계정으로 로그인한 기기 하나. platform 은 'ios'·'android', 모르면 null.
+typedef AccountDevice = ({String id, String? platform, DateTime lastSeen, bool current});
+
+/// 계정 화면이 보여 줄 것 (GET /v1/account, ADR 0058).
+@immutable
+class AccountInfo {
+  const new({required this.logins, required this.devices});
+
+  factory fromJson(Map<String, Object?> j) => AccountInfo(
+    logins: [
+      for (final e in j['logins']! as List<Object?>)
+        if (e case {'provider': final String p}) (provider: p, email: e['email'] as String?),
+    ],
+    devices: [
+      for (final e in j['devices']! as List<Object?>)
+        if (e case {'id': final String id, 'last_seen_at': final String at})
+          (
+            id: id,
+            platform: e['platform'] as String?,
+            lastSeen: DateTime.parse(at),
+            current: e['current'] == true,
+          ),
+    ],
+  );
+
+  final List<AccountLogin> logins;
+  final List<AccountDevice> devices;
+}
+
+/// 템플릿 인기 수와, 신고가 쌓여 잠시 멈춘 템플릿 (ADR 0029·0058).
+@immutable
+class TemplateStats {
+  const new({this.popular = const {}, this.paused = const {}});
+
+  final Map<String, int> popular;
+  final Set<String> paused;
+}
+
 abstract interface class AiApi {
   /// 기기 토큰이 없으면 만든다.
   Future<void> ensureDevice({int? birthYear});
@@ -158,8 +199,8 @@ abstract interface class AiApi {
   /// 견본 사진 한 장 (WebP). 이름이 곧 내용 확인값이다.
   Future<Uint8List> sampleImage(String sha256);
 
-  /// 템플릿별 인기 수 (최근 14일 끝까지 만든 수, 출입증 없이). 적게 쓰였으면 빈 값 (ADR 0029).
-  Future<Map<String, int>> popularTemplates();
+  /// 템플릿별 인기 수 (최근 14일 끝까지 만든 수, 적게 쓰였으면 빈 값)와 멈춘 템플릿. 출입증 없이.
+  Future<TemplateStats> templateStats();
 
   /// 이메일+비밀번호 가입. 이미 있는 이메일이면 AiApiException('email_taken').
   Future<AiMe> passwordSignup({required String email, required String password, int? birthYear});
@@ -176,6 +217,21 @@ abstract interface class AiApi {
     required String code,
     required String newPassword,
   });
+
+  /// 로그인한 채로 비밀번호 바꾸기. 다른 기기는 로그아웃된다. 지금 비밀번호가 틀리면 'bad_login'.
+  Future<void> passwordChange({required String current, required String next});
+
+  /// 내 계정의 로그인 방법과 기기. 로그인 안 했으면 AiApiException('not_signed_in').
+  Future<AccountInfo> account();
+
+  /// 로그인 방법 더하기. 다른 계정에 붙은 로그인이면 'login_taken'.
+  Future<AccountInfo> addLogin(String provider, String credential);
+
+  /// 로그인 방법 빼기. 마지막 하나면 'last_login'.
+  Future<AccountInfo> removeLogin(String provider);
+
+  /// 다른 기기 로그아웃. [id] 가 null 이면 이 기기 말고 모두.
+  Future<AccountInfo> removeDevice([String? id]);
 
   /// 이 기기만 로그아웃. 서버에 못 닿아도 기기 토큰은 지운다 (다음 요청이 새 익명 기기로 시작).
   Future<void> logout();
@@ -243,7 +299,17 @@ class HttpAiApi implements AiApi {
     final res = await _send(
       'POST',
       '/v1/devices',
-      body: utf8.encode(jsonEncode({'birth_year': ?birthYear})),
+      body: utf8.encode(
+        jsonEncode({
+          'birth_year': ?birthYear,
+          // 기기 목록에 종류만 (이름·모델은 안 보낸다).
+          'platform': ?(Platform.isIOS
+              ? 'ios'
+              : Platform.isAndroid
+              ? 'android'
+              : null),
+        }),
+      ),
       contentType: 'application/json',
       auth: false,
     );
@@ -295,15 +361,19 @@ class HttpAiApi implements AiApi {
   );
 
   @override
-  Future<Map<String, int>> popularTemplates() async {
+  Future<TemplateStats> templateStats() async {
     final body = jsonDecode(
       utf8.decode(await _send('GET', '/v1/ai/templates/popular', auth: false)),
     );
     if (body case {'counts': final Map<String, Object?> counts}) {
-      return {
-        for (final e in counts.entries)
-          if (e.value case final int n when n > 0) e.key: n,
-      };
+      final paused = body['paused'];
+      return TemplateStats(
+        popular: {
+          for (final e in counts.entries)
+            if (e.value case final int n when n > 0) e.key: n,
+        },
+        paused: {if (paused is List) ...paused.whereType<String>()},
+      );
     }
     throw const FormatException('popular: counts 가 없어요');
   }
@@ -371,6 +441,28 @@ class HttpAiApi implements AiApi {
       'new_password': newPassword,
     }),
   );
+
+  @override
+  Future<void> passwordChange({required String current, required String next}) =>
+      _postJson('/v1/auth/password/change', {'current_password': current, 'new_password': next});
+
+  static AccountInfo _account(Uint8List res) =>
+      AccountInfo.fromJson(jsonDecode(utf8.decode(res)) as Map<String, Object?>);
+
+  @override
+  Future<AccountInfo> account() async => _account(await _send('GET', '/v1/account'));
+
+  @override
+  Future<AccountInfo> addLogin(String provider, String credential) async =>
+      _account(await _postJson('/v1/account/logins/$provider', {'credential': credential}));
+
+  @override
+  Future<AccountInfo> removeLogin(String provider) async =>
+      _account(await _send('DELETE', '/v1/account/logins/$provider'));
+
+  @override
+  Future<AccountInfo> removeDevice([String? id]) async =>
+      _account(await _send('DELETE', '/v1/account/devices${id == null ? '' : '/$id'}'));
 
   @override
   Future<void> logout() async {
@@ -578,14 +670,14 @@ final tokenStoreProvider = Provider<TokenStore>(
   (ref) => throw StateError('bootstrap 에서 TokenStore 를 override 해야 해요'),
 );
 
-/// 템플릿 탭 '인기' 칩. 서버가 없거나 못 받으면 빈 값 → 칩을 숨긴다.
-final aiPopularProvider = FutureProvider<Map<String, int>>((ref) async {
+/// 템플릿 탭 '인기' 칩과 멈춘 템플릿. 서버가 없거나 못 받으면 빈 값 → 칩을 숨기고 다 보여 준다.
+final aiTemplateStatsProvider = FutureProvider<TemplateStats>((ref) async {
   final api = ref.watch(aiApiProvider);
-  if (api == null) return const {};
+  if (api == null) return const TemplateStats();
   try {
-    return await api.popularTemplates();
+    return await api.templateStats();
   } on Exception {
-    return const {};
+    return const TemplateStats();
   }
 });
 

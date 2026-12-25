@@ -207,7 +207,9 @@ class _TemplatesPageState extends ConsumerState<TemplatesPage> {
           }
         : const <String>{};
     final notifier = ref.read(templateShelfProvider.notifier);
-    final popular = ai ? (ref.watch(aiPopularProvider).value ?? const {}) : const <String, int>{};
+    final popular = ai
+        ? (ref.watch(aiTemplateStatsProvider).value?.popular ?? const <String, int>{})
+        : const <String, int>{};
     final items = pickTemplateItems(
       popular: popular,
       all: all,

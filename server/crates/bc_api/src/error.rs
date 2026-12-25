@@ -32,7 +32,7 @@ pub enum ApiError {
     TooLarge,
     #[error("insufficient credits")]
     InsufficientCredits,
-    /// 코드: minor_restricted
+    /// 코드: minor_restricted, not_signed_in
     #[error("forbidden: {0}")]
     Forbidden(&'static str),
     /// 결과 사진이 24시간이 지나 지워짐.
@@ -47,7 +47,8 @@ pub enum ApiError {
     /// 이 서버에 그 로그인 방식이 설정되지 않았거나, 로그인 제공자(Apple·Google·카카오·메일)에 닿지 못함.
     #[error("login unavailable")]
     LoginUnavailable,
-    /// 이미 있음. 코드: email_taken
+    /// 지금 상태와 부딪힘. 코드: email_taken, login_taken, provider_linked, last_login, no_password,
+    /// template_paused
     #[error("conflict: {0}")]
     Conflict(&'static str),
     /// 너무 많이 틀림 — 잠깐 뒤에 다시.

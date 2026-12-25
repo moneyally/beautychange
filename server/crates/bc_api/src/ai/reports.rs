@@ -69,6 +69,7 @@ impl AiService {
             return Err(ApiError::NotFound);
         }
         let template = payload["template"].as_str().unwrap_or_default().to_string();
+        let name = template.clone();
         let report: Uuid = sqlx::query_scalar(
             "INSERT INTO ai_reports (job_id, user_id, result_n, reason, note, template)
              VALUES ($1, $2, $3, $4, $5, $6)
@@ -85,6 +86,9 @@ impl AiService {
         .fetch_one(&self.db)
         .await?;
         tracing::info!(report = %report, reason = %req.reason, "ai result reported");
+        if paused(&self.db).await?.contains(&name) {
+            tracing::warn!(template = %name, "신고가 쌓여 템플릿을 멈췄어요 — /v1/admin/ai/reports 확인");
+        }
         Ok(report)
     }
 
@@ -146,6 +150,62 @@ pub async fn open_by_template(db: &sqlx::PgPool) -> Result<Vec<(String, i64)>, A
     )
     .fetch_all(db)
     .await?)
+}
+
+/// 이만큼 다른 사람이 신고하고, 최근 쓴 사람의 [PAUSE_SHARE]분의 1 도 넘으면 멈춘다.
+pub const PAUSE_REPORTERS: i64 = 5;
+pub const PAUSE_SHARE: i64 = 20;
+/// 성적·미성년 신고는 비율과 상관없이 이만큼이면 멈춘다.
+pub const PAUSE_SEVERE: i64 = 3;
+const PAUSE_USERS_DAYS: i32 = 30;
+
+/// 신고가 쌓여 잠시 멈춘 템플릿 (ADR 0058). 운영자가 신고를 처리하면(open 이 아니게 되면) 저절로 다시 열린다.
+/// 신고는 크레딧을 쓰고 결과를 받은 사람만 할 수 있고, 여러 번 해도 한 사람으로 센다.
+/// 사용자가 할 말을 직접 적는 템플릿(말로 고치기)은 결과가 템플릿 탓이 아니라서 뺀다.
+pub async fn paused(db: &sqlx::PgPool) -> Result<Vec<String>, ApiError> {
+    let rows: Vec<(String, i64, i64, i64)> = sqlx::query_as(
+        "SELECT r.template, count(DISTINCT r.user_id),
+                count(DISTINCT r.user_id) FILTER (WHERE r.reason IN ('sexual', 'minor')),
+                (SELECT count(DISTINCT j.user_id) FROM ai_jobs j
+                  WHERE j.status = 'done' AND j.payload->>'template' = r.template
+                    AND j.created_at > now() - make_interval(days => $1))
+         FROM ai_reports r WHERE r.status = 'open'
+         GROUP BY r.template HAVING count(DISTINCT r.user_id) >= $2 ORDER BY r.template",
+    )
+    .bind(PAUSE_USERS_DAYS)
+    .bind(PAUSE_REPORTERS.min(PAUSE_SEVERE))
+    .fetch_all(db)
+    .await?;
+    let catalog = &super::templates::catalog().templates;
+    Ok(rows
+        .into_iter()
+        .filter(|(id, reporters, severe, users)| {
+            catalog.get(id).is_some_and(|t| !t.prompt_required)
+                && (*severe >= PAUSE_SEVERE
+                    || (*reporters >= PAUSE_REPORTERS && reporters * PAUSE_SHARE >= *users))
+        })
+        .map(|r| r.0)
+        .collect())
+}
+
+/// 운영자: 한 템플릿의 열린 신고를 모두 같은 상태로. 바꾼 줄 수.
+pub async fn set_template_status(
+    db: &sqlx::PgPool,
+    template: &str,
+    status: &str,
+) -> Result<u64, ApiError> {
+    if !STATUSES.contains(&status) || status == "open" {
+        return Err(ApiError::BadRequest("bad_status"));
+    }
+    Ok(sqlx::query(
+        "UPDATE ai_reports SET status = $2, reviewed_at = now()
+         WHERE template = $1 AND status = 'open'",
+    )
+    .bind(template)
+    .bind(status)
+    .execute(db)
+    .await?
+    .rows_affected())
 }
 
 /// 운영자 처리.

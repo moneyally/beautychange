@@ -25,6 +25,7 @@ import 'package:beautychange/features/my/account_delete_page.dart';
 import 'package:beautychange/features/my/account_page.dart';
 import 'package:beautychange/features/my/email_login_page.dart';
 import 'package:beautychange/features/my/my_page.dart';
+import 'package:beautychange/features/my/password_change_page.dart';
 import 'package:beautychange/features/my/password_reset_page.dart';
 import 'package:beautychange/features/my/reports_page.dart';
 import 'package:beautychange/features/my/settings_page.dart';
@@ -57,6 +58,7 @@ abstract final class Routes {
   static const aiReports = '/my/reports';
   static const account = '/my/account';
   static const deleteAccount = '/my/account/delete';
+  static const passwordChange = '/my/account/password';
   static const emailLogin = '/my/login';
   static const passwordReset = '/my/login/reset';
   static const editor = '/editor';
@@ -233,7 +235,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'account',
                     builder: (_, _) => const AccountPage(),
-                    routes: [GoRoute(path: 'delete', builder: (_, _) => const AccountDeletePage())],
+                    routes: [
+                      GoRoute(path: 'delete', builder: (_, _) => const AccountDeletePage()),
+                      GoRoute(path: 'password', builder: (_, _) => const PasswordChangePage()),
+                    ],
                   ),
                 ],
               ),

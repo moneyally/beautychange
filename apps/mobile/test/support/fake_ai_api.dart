@@ -82,9 +82,60 @@ class FakeAiApi implements AiApi {
 
   /// 템플릿별 인기 수 (서버 흉내).
   Map<String, int> popular = {};
+  Set<String> paused = {};
 
   @override
-  Future<Map<String, int>> popularTemplates() async => popular;
+  Future<TemplateStats> templateStats() async => TemplateStats(popular: popular, paused: paused);
+
+  /// 로그인 방법과 기기 (서버 흉내). 안 넣으면 지금 [provider] 하나와 이 기기 하나.
+  List<AccountLogin>? accountLogins;
+  List<AccountDevice> accountDevices = [
+    (id: 'd-1', platform: 'ios', lastSeen: DateTime.utc(2026, 12, 25), current: true),
+  ];
+  AiApiException? manageError;
+  final List<(String, String)> passwordChanges = [];
+
+  List<AccountLogin> get _logins => accountLogins ??= [
+    (provider: provider!, email: provider == 'password' ? 'so***@naver.com' : null),
+  ];
+
+  @override
+  Future<AccountInfo> account() async {
+    if (manageError case final e?) throw e;
+    if (provider == null) throw const AiApiException('not_signed_in', 403);
+    return AccountInfo(logins: [..._logins], devices: [...accountDevices]);
+  }
+
+  @override
+  Future<AccountInfo> addLogin(String provider, String credential) async {
+    logins.add(('+$provider', credential));
+    if (manageError case final e?) throw e;
+    _logins.add((provider: provider, email: null));
+    return await account();
+  }
+
+  @override
+  Future<AccountInfo> removeLogin(String provider) async {
+    if (_logins.length < 2) throw const AiApiException('last_login', 409);
+    _logins.removeWhere((l) => l.provider == provider);
+    if (this.provider == provider) this.provider = _logins.first.provider;
+    return await account();
+  }
+
+  @override
+  Future<AccountInfo> removeDevice([String? id]) async {
+    accountDevices = [
+      for (final d in accountDevices)
+        if (d.current || (id != null && d.id != id)) d,
+    ];
+    return await account();
+  }
+
+  @override
+  Future<void> passwordChange({required String current, required String next}) async {
+    passwordChanges.add((current, next));
+    if (manageError case final e?) throw e;
+  }
 
   /// 서버 원격 설정 (운영자가 바꾼 값). null 이면 받기 실패.
   Map<String, Object?>? config = {};

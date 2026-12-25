@@ -338,6 +338,92 @@ paths:
               schema: { $ref: "#/components/schemas/Me" }
         "400": { $ref: "#/components/responses/Error", description: "bad_code, code_expired, password_too_short, password_too_common" }
         "429": { $ref: "#/components/responses/Error", description: too_many_attempts }
+  /auth/password/change:
+    post:
+      operationId: passwordChange
+      summary: 로그인한 채로 비밀번호 바꾸기. 지금 비밀번호를 다시 묻고, 바꾸면 다른 기기는 모두 로그아웃된다
+      security: [{ device: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "204": { description: 바꿈 }
+        "400": { $ref: "#/components/responses/Error", description: "password_too_short | password_too_long | password_too_common | password_same" }
+        "401": { $ref: "#/components/responses/Error", description: "bad_login (지금 비밀번호가 틀림)" }
+        "409": { $ref: "#/components/responses/Error", description: "no_password (이메일 로그인이 없는 계정)" }
+        "429": { $ref: "#/components/responses/Error", description: too_many_attempts }
+  /account:
+    get:
+      operationId: getAccount
+      summary: 내 계정의 로그인 방법과 로그인한 기기 (ADR 0058)
+      security: [{ device: [] }]
+      responses:
+        "200":
+          description: 계정
+          content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error", description: not_signed_in }
+  /account/logins/{provider}:
+    parameters:
+      - { name: provider, in: path, required: true, schema: { type: string, enum: [apple, google, kakao, password] } }
+    post:
+      operationId: addLogin
+      summary: 로그인 방법 더하기 (password 는 안 됨). 같은 것을 다시 더하면 그대로 성공
+      security: [{ device: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credential]
+              properties:
+                credential: { type: string, description: "Google·카카오 = ID 토큰, Apple = 1회용 인가 코드" }
+      responses:
+        "200":
+          description: 바뀐 계정
+          content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error", description: not_signed_in }
+        "409": { $ref: "#/components/responses/Error", description: "login_taken (다른 계정에 붙어 있음) | provider_linked (같은 회사 로그인이 이미 있음)" }
+        "503": { $ref: "#/components/responses/Error", description: login_unavailable }
+    delete:
+      operationId: removeLogin
+      summary: 로그인 방법 빼기. 마지막 하나는 못 뺀다. Apple 은 Apple 쪽 연결도 끊는다
+      security: [{ device: [] }]
+      responses:
+        "200":
+          description: 바뀐 계정
+          content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } }
+        "403": { $ref: "#/components/responses/Error", description: not_signed_in }
+        "409": { $ref: "#/components/responses/Error", description: last_login }
+  /account/devices:
+    delete:
+      operationId: removeOtherDevices
+      summary: 이 기기 말고 모두 로그아웃
+      security: [{ device: [] }]
+      responses:
+        "200":
+          description: 바뀐 계정
+          content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } }
+  /account/devices/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete:
+      operationId: removeDevice
+      summary: 다른 기기 하나 로그아웃. 내 기기가 아니거나 지금 기기면 404
+      security: [{ device: [] }]
+      responses:
+        "200":
+          description: 바뀐 계정
+          content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } }
+        "404": { $ref: "#/components/responses/Error" }
   /auth/logout:
     post:
       operationId: logout
@@ -474,12 +560,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, by_template]
+                required: [items, by_template, paused]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/AiReport" } }
                   by_template:
                     type: array
                     items: { type: object, properties: { template: { type: string }, open: { type: integer } } }
+                  paused: { type: array, items: { type: string } }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /admin/ai/reports/{id}:
@@ -501,10 +588,31 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /admin/ai/templates/{template}/reports:
+    post:
+      operationId: closeTemplateReports
+      summary: 운영자가 한 템플릿의 열린 신고를 한 번에 처리 (멈춘 템플릿은 이때 다시 열린다)
+      security: [{ admin: [] }]
+      parameters: [{ name: template, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties: { status: { type: string, enum: [reviewed, actioned, dismissed] } }
+      responses:
+        "200":
+          description: 바꾼 줄 수
+          content: { application/json: { schema: { type: object, properties: { changed: { type: integer } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /ai/templates/popular:
     get:
       operationId: aiTemplatesPopular
-      summary: 템플릿별 인기 수 (최근 14일 끝까지 만든 작업 수만, 누가 썼는지는 없음). 전체가 30개 미만이면 빈 목록
+      summary: 템플릿별 인기 수 (최근 14일 끝까지 만든 작업 수만, 누가 썼는지는 없음). 전체가 30개 미만이면 빈 목록. 멈춘 템플릿도 같이
       responses:
         "200":
           description: 인기 수 (Cache-Control public, max-age=600)
@@ -512,10 +620,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [window_days, counts]
+                required: [window_days, counts, paused]
                 properties:
                   window_days: { type: integer }
                   counts: { type: object, additionalProperties: { type: integer } }
+                  paused: { type: array, items: { type: string }, description: 신고가 쌓여 잠시 멈춘 템플릿 (만들기는 409 template_paused) }
         "503": { $ref: "#/components/responses/Error", description: ai_unavailable }
   /admin/config/{key}:
     parameters: [{ name: key, in: path, required: true, schema: { type: string } }]
@@ -589,6 +698,30 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    Account:
+      type: object
+      required: [logins, devices]
+      properties:
+        logins:
+          type: array
+          items:
+            type: object
+            required: [provider, created_at]
+            properties:
+              provider: { type: string, enum: [apple, google, kakao, password] }
+              email: { type: [string, "null"], description: "가린 이메일 (so***@naver.com). password 만" }
+              created_at: { type: string, format: date-time }
+        devices:
+          type: array
+          description: 지금 기기 먼저, 최근에 쓴 순 (50개까지)
+          items:
+            type: object
+            required: [id, last_seen_at, current]
+            properties:
+              id: { type: string, format: uuid }
+              platform: { type: [string, "null"], enum: [ios, android, null] }
+              last_seen_at: { type: string, format: date-time }
+              current: { type: boolean }
     Sample:
       type: object
       required: [id, sha256, width, height, tags, filters, person]

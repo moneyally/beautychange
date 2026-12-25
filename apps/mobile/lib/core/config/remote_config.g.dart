@@ -9,6 +9,7 @@ const remoteConfigDefaults = <String, Object>{
   'show_lifetime': false,
   'paywall_revisit_session': 3,
   'watermark_enabled': false,
+  'launch_film': true,
   'silent_capture_default': true,
   'filter_swipe_commit_progress': 0.35,
   'filter_swipe_commit_velocity': 600.0,
@@ -47,6 +48,9 @@ class RemoteConfigValues {
 
   /// 무료 저장본 워터마크 (ADR 0019 — 기본 끔)
   bool get watermarkEnabled => _typed<bool>('watermark_enabled') ?? false;
+
+  /// 출시 기념 필름 창 (내 사진이 생긴 뒤 홈에서 한 번). 기간이 끝나면 끈다
+  bool get launchFilm => _typed<bool>('launch_film') ?? true;
 
   /// 기본 촬영을 무음(영상 프레임)으로
   bool get silentCaptureDefault => _typed<bool>('silent_capture_default') ?? true;

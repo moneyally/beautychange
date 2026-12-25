@@ -60,7 +60,7 @@ class HomeFilm extends StatelessWidget {
           child: Column(
             children: [
               for (var r = 0; r < rows; r++) ...[
-                const _Holes(height: _holes),
+                const FilmHoles(height: _holes),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm),
                   child: Row(
@@ -74,7 +74,7 @@ class HomeFilm extends StatelessWidget {
                   ),
                 ),
               ],
-              const _Holes(height: _holes),
+              const FilmHoles(height: _holes),
             ],
           ),
         );
@@ -103,8 +103,8 @@ class HomeFilm extends StatelessWidget {
 }
 
 /// 필름 가장자리 구멍 한 줄.
-class _Holes extends StatelessWidget {
-  const new({required this.height});
+class FilmHoles extends StatelessWidget {
+  const new({super.key, required this.height});
 
   final double height;
 

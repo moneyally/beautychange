@@ -13,6 +13,7 @@ import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/home/home_banner.dart';
 import 'package:beautychange/features/home/home_cameras.dart';
 import 'package:beautychange/features/home/home_film.dart';
+import 'package:beautychange/features/home/launch_film.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
@@ -67,172 +68,178 @@ class HomePage extends ConsumerWidget {
     final aiCategories = {for (final t in templates) t.category}.toList();
     final pro = ref.watch(entitlementsProvider).isPro;
     const side = EdgeInsets.symmetric(horizontal: BcSpace.lg);
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.lg, BcSpace.sm, BcSpace.lg),
-              sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    // 글자 대신 앱 아이콘 (오너 2026-12-21). 읽어 주기는 앱 이름.
-                    Semantics(
-                      label: l.appName,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(BcRadius.sm),
-                        child: Image.asset(
-                          'assets/brand/app_mark.png',
-                          key: const ValueKey('home.mark'),
-                          width: BcSize.homeMark,
-                          height: BcSize.homeMark,
-                          excludeFromSemantics: true,
+    return LaunchFilmGate(
+      projects: projects,
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.lg, BcSpace.sm, BcSpace.lg),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      // 글자 대신 앱 아이콘 (오너 2026-12-21). 읽어 주기는 앱 이름.
+                      Semantics(
+                        label: l.appName,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(BcRadius.sm),
+                          child: Image.asset(
+                            'assets/brand/app_mark.png',
+                            key: const ValueKey('home.mark'),
+                            width: BcSize.homeMark,
+                            height: BcSize.homeMark,
+                            excludeFromSemantics: true,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: BcSpace.md),
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: KeepWordsText(l.homeCamerasTitle, style: theme.textTheme.titleLarge),
-                      ),
-                    ),
-                    if (!pro)
-                      _ProPill(onTap: () => context.push(Routes.paywallFor(EvTrigger.home))),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: HomeCameras(
-                projects: projects,
-                onTap: (c) =>
-                    context.push(Routes.cameraWith(filterId: FilterSlot.cameraSlotId(c.id))),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(BcSpace.sm, BcSpace.xl, BcSpace.sm, 0),
-              sliver: SliverToBoxAdapter(
-                // 큰 넷. 나머지 도구는 편집기 안 탭에 다 있다.
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final cell in [
-                      _ToolCell(
-                        key: const ValueKey('home.go.edit'),
-                        icon: Icons.tune,
-                        label: l.homeStartEditButton,
-                        onTap: () => _edit(context, ref),
-                      ),
-                      _ToolCell(
-                        key: const ValueKey('home.go.decor'),
-                        icon: Icons.draw_outlined,
-                        label: toolCategoryLabel(l, ToolCategory.decor),
-                        onTap: () => _edit(context, ref, category: ToolCategory.decor),
-                      ),
-                      _ToolCell(
-                        key: const ValueKey('home.go.idPhoto'),
-                        icon: Icons.badge_outlined,
-                        label: l.idPhotoTitle,
-                        onTap: () => context.push(Routes.idPhoto),
-                      ),
-                      if (ai)
-                        _ToolCell(
-                          key: const ValueKey('home.go.ai'),
-                          icon: Icons.add_photo_alternate_outlined,
-                          label: l.homeAiMake,
-                          onTap: () => context.go(Routes.ai),
-                        )
-                      else
-                        _ToolCell(
-                          key: const ValueKey('home.go.templates'),
-                          icon: Icons.grid_view_outlined,
-                          label: l.tabTemplates,
-                          onTap: () => context.go(Routes.templates),
+                      const SizedBox(width: BcSpace.md),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: KeepWordsText(
+                            l.homeCamerasTitle,
+                            style: theme.textTheme.titleLarge,
+                          ),
                         ),
-                    ])
-                      Expanded(child: cell),
-                  ],
+                      ),
+                      if (!pro)
+                        _ProPill(onTap: () => context.push(Routes.paywallFor(EvTrigger.home))),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: _SectionTitle(
-                l.homeFilmTitle,
-                action: projects.isEmpty
-                    ? null
-                    : TextButton(
-                        key: const ValueKey('home.go.projects'),
-                        onPressed: () => context.push(Routes.projects),
-                        child: Text(l.homeSeeAll),
-                      ),
-              ),
-            ),
-            SliverPadding(
-              padding: side,
-              sliver: SliverToBoxAdapter(
-                child: HomeFilm(
+              SliverToBoxAdapter(
+                child: HomeCameras(
                   projects: projects,
-                  onOpen: (x) => context.push(Routes.editorWith(project: x.id)),
-                  onStart: () => _edit(context, ref),
+                  onTap: (c) =>
+                      context.push(Routes.cameraWith(filterId: FilterSlot.cameraSlotId(c.id))),
                 ),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, 0),
-              sliver: SliverToBoxAdapter(
-                child: HomeBanner(
-                  slides: [
-                    for (final b in HomeSlide.values)
-                      if (b.shown(ai: ai)) b,
-                  ],
-                  onTap: (b) => _openSlide(context, ref, b),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(BcSpace.sm, BcSpace.xl, BcSpace.sm, 0),
+                sliver: SliverToBoxAdapter(
+                  // 큰 넷. 나머지 도구는 편집기 안 탭에 다 있다.
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final cell in [
+                        _ToolCell(
+                          key: const ValueKey('home.go.edit'),
+                          icon: Icons.tune,
+                          label: l.homeStartEditButton,
+                          onTap: () => _edit(context, ref),
+                        ),
+                        _ToolCell(
+                          key: const ValueKey('home.go.decor'),
+                          icon: Icons.draw_outlined,
+                          label: toolCategoryLabel(l, ToolCategory.decor),
+                          onTap: () => _edit(context, ref, category: ToolCategory.decor),
+                        ),
+                        _ToolCell(
+                          key: const ValueKey('home.go.idPhoto'),
+                          icon: Icons.badge_outlined,
+                          label: l.idPhotoTitle,
+                          onTap: () => context.push(Routes.idPhoto),
+                        ),
+                        if (ai)
+                          _ToolCell(
+                            key: const ValueKey('home.go.ai'),
+                            icon: Icons.add_photo_alternate_outlined,
+                            label: l.homeAiMake,
+                            onTap: () => context.go(Routes.ai),
+                          )
+                        else
+                          _ToolCell(
+                            key: const ValueKey('home.go.templates'),
+                            icon: Icons.grid_view_outlined,
+                            label: l.tabTemplates,
+                            onTap: () => context.go(Routes.templates),
+                          ),
+                      ])
+                        Expanded(child: cell),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (aiCategories.isNotEmpty)
+              SliverToBoxAdapter(
+                child: _SectionTitle(
+                  l.homeFilmTitle,
+                  action: projects.isEmpty
+                      ? null
+                      : TextButton(
+                          key: const ValueKey('home.go.projects'),
+                          onPressed: () => context.push(Routes.projects),
+                          child: Text(l.homeSeeAll),
+                        ),
+                ),
+              ),
+              SliverPadding(
+                padding: side,
+                sliver: SliverToBoxAdapter(
+                  child: HomeFilm(
+                    projects: projects,
+                    onOpen: (x) => context.push(Routes.editorWith(project: x.id)),
+                    onStart: () => _edit(context, ref),
+                  ),
+                ),
+              ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, 0),
-                sliver: SliverList.list(
-                  children: [
-                    for (final c in aiCategories)
-                      AiCategoryRow(
-                        category: c,
-                        templates: [
-                          for (final t in templates)
-                            if (t.category == c) t,
-                        ],
-                        onSeeAll: () {
-                          ref.read(aiTemplatesCategoryProvider.notifier).set(aiKey(c));
-                          context.go(Routes.templates);
-                        },
-                      ),
-                  ],
+                sliver: SliverToBoxAdapter(
+                  child: HomeBanner(
+                    slides: [
+                      for (final b in HomeSlide.values)
+                        if (b.shown(ai: ai)) b,
+                    ],
+                    onTap: (b) => _openSlide(context, ref, b),
+                  ),
                 ),
               ),
-            SliverToBoxAdapter(child: _SectionTitle(l.homeTrending)),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: BcSize.touchTarget,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: side,
-                  itemCount: builtInFilterCategories.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
-                  itemBuilder: (context, i) {
-                    final c = builtInFilterCategories[i];
-                    final first = builtInFilters.firstWhere((f) => f.category == c.id);
-                    return OutlinedButton(
-                      onPressed: () => context.push(Routes.cameraWith(filterId: first.id)),
-                      child: Text(filterCategoryLabel(l, c.id)),
-                    );
-                  },
+              if (aiCategories.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, 0),
+                  sliver: SliverList.list(
+                    children: [
+                      for (final c in aiCategories)
+                        AiCategoryRow(
+                          category: c,
+                          templates: [
+                            for (final t in templates)
+                              if (t.category == c) t,
+                          ],
+                          onSeeAll: () {
+                            ref.read(aiTemplatesCategoryProvider.notifier).set(aiKey(c));
+                            context.go(Routes.templates);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              SliverToBoxAdapter(child: _SectionTitle(l.homeTrending)),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: BcSize.touchTarget,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: side,
+                    itemCount: builtInFilterCategories.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+                    itemBuilder: (context, i) {
+                      final c = builtInFilterCategories[i];
+                      final first = builtInFilters.firstWhere((f) => f.category == c.id);
+                      return OutlinedButton(
+                        onPressed: () => context.push(Routes.cameraWith(filterId: first.id)),
+                        child: Text(filterCategoryLabel(l, c.id)),
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: BcSpace.xxl)),
-          ],
+              const SliverToBoxAdapter(child: SizedBox(height: BcSpace.xxl)),
+            ],
+          ),
         ),
       ),
     );

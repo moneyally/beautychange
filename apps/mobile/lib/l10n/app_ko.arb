@@ -5024,6 +5024,36 @@
   "@decorStyleBubble": {
     "description": "글자 모양: 꼬리 달린 둥근 바탕"
   },
+  "launchFilmTitle": "출시 기념 필름 한 롤",
+  "@launchFilmTitle": {
+    "description": "출시 기념 창 제목. 아래에 필름 통과 필름 띠가 있다"
+  },
+  "launchFilmBody": "내 사진을 카메라 {count}개로 현상했어요. 전부 무료예요.",
+  "@launchFilmBody": {
+    "description": "출시 기념 창 설명",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "launchFilmPull": "필름을 오른쪽으로 당겨 보세요",
+  "@launchFilmPull": {
+    "description": "출시 기념 창: 아직 안 당겼을 때 안내"
+  },
+  "launchFilmPick": "마음에 드는 칸을 누르면 그 카메라로 찍어요",
+  "@launchFilmPick": {
+    "description": "출시 기념 창: 당긴 뒤 안내"
+  },
+  "launchFilmFrame": "{camera} 카메라로 찍기",
+  "@launchFilmFrame": {
+    "description": "출시 기념 창 필름 한 칸의 읽어 주기 이름",
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
   "decorTabLook": "느낌",
   "@decorTabLook": {
     "description": "글자 고치는 판의 첫 탭: 글꼴·모양·색 한 벌"

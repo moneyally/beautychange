@@ -28,6 +28,7 @@ class AppSettings {
     this.cameraBeauty = const {},
     this.themeMode = AppThemeMode.system,
     this.language = '',
+    this.launchFilmSeen = false,
   });
 
   factory fromJson(Map<String, Object?> j) {
@@ -56,10 +57,14 @@ class AppSettings {
       },
       themeMode: AppThemeMode.values.asNameMap()[j['themeMode']] ?? AppThemeMode.system,
       language: j['language'] is String ? j['language']! as String : '',
+      launchFilmSeen: b('launchFilmSeen', false),
     );
   }
 
   final bool onboardingDone;
+
+  /// 출시 기념 필름 창을 보았다 (한 번만 뜬다).
+  final bool launchFilmSeen;
 
   /// 태어난 해. 나이대 판단에만 쓰고 서버로 보내지 않는다.
   final int? birthYear;
@@ -110,6 +115,7 @@ class AppSettings {
 
   AppSettings copyWith({
     bool? onboardingDone,
+    bool? launchFilmSeen,
     int? birthYear,
     bool? highQualityCapture,
     bool? mirrorFront,
@@ -125,6 +131,7 @@ class AppSettings {
     String? language,
   }) => AppSettings(
     onboardingDone: onboardingDone ?? this.onboardingDone,
+    launchFilmSeen: launchFilmSeen ?? this.launchFilmSeen,
     birthYear: birthYear ?? this.birthYear,
     highQualityCapture: highQualityCapture ?? this.highQualityCapture,
     mirrorFront: mirrorFront ?? this.mirrorFront,
@@ -143,6 +150,7 @@ class AppSettings {
   Map<String, Object?> toJson() => {
     'v': 1,
     'onboardingDone': onboardingDone,
+    'launchFilmSeen': launchFilmSeen,
     'birthYear': birthYear,
     'highQualityCapture': highQualityCapture,
     'mirrorFront': mirrorFront,

@@ -10,6 +10,7 @@ keys:
   - {key: show_lifetime,                  type: bool,   default: false, desc: 평생 상품 노출 (실험)}
   - {key: paywall_revisit_session,        type: int,    default: 3,     desc: 재방문 페이월을 1회 보여줄 세션 번호}
   - {key: watermark_enabled,              type: bool,   default: false, desc: 무료 저장본 워터마크 (ADR 0019 — 기본 끔)}
+  - {key: launch_film,                    type: bool,   default: true,  desc: 출시 기념 필름 창 (내 사진이 생긴 뒤 홈에서 한 번). 기간이 끝나면 끈다}
   - {key: silent_capture_default,         type: bool,   default: true,  desc: 기본 촬영을 무음(영상 프레임)으로}
   - {key: filter_swipe_commit_progress,   type: double, default: 0.35,  desc: 스와이프 확정 진행률}
   - {key: filter_swipe_commit_velocity,   type: double, default: 600,   desc: "스와이프 확정 속도 (dp/s)"}

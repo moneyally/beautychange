@@ -22,6 +22,7 @@ import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
+import 'package:beautychange/features/home/launch_film.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/features/projects/project_thumbs.dart';
@@ -245,6 +246,7 @@ class TestApp {
     this.tempFiles,
     this.extraOverrides = const [],
     this.extraPrefs = const {},
+    this.launchFilm = false,
     this.faceLocator = const NoFaceLocator(),
     FakeLogin? login,
     FakeDeviceInfo? device,
@@ -322,6 +324,9 @@ class TestApp {
   /// 화면 하나만 쓰는 대체 주입 (지우기 사진 읽기 등).
   final List<Override> extraOverrides;
 
+  /// 출시 기념 필름 창 (기본 = 안 뜸 — 홈을 여는 시험을 가리지 않게).
+  final bool launchFilm;
+
   /// 얼굴 찾기 (기본 = 얼굴 없음 → 얼굴형 도구 숨음). 얼굴형 시험은 가짜 얼굴을 넣는다.
   final FaceLocator faceLocator;
 
@@ -364,6 +369,7 @@ class TestApp {
     container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        if (!launchFilm) launchFilmProvider.overrideWithValue(false),
         remoteConfigSeedProvider.overrideWithValue(RemoteConfigStore(prefs).load()),
         appDatabaseProvider.overrideWithValue(db),
         aiHistorySeedProvider.overrideWithValue(history),

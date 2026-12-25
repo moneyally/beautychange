@@ -85,6 +85,17 @@ enum EvBanner {
   final String wire;
 }
 
+enum EvAction {
+  shown('shown'),
+  pulled('pulled'),
+  camera('camera'),
+  closed('closed');
+
+  const EvAction(this.wire);
+
+  final String wire;
+}
+
 enum EvCaptureMode {
   silent('silent'),
   highQuality('high_quality');
@@ -251,6 +262,9 @@ class Analytics {
 
   void homeBannerTap({required EvBanner banner}) =>
       _sink.track('home_banner_tap', {'banner': banner.wire});
+
+  void launchFilm({required EvAction action}) =>
+      _sink.track('launch_film', {'action': action.wire});
 
   void toolOpen({required String tool}) => _sink.track('tool_open', {'tool': tool});
 

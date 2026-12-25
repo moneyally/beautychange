@@ -28,6 +28,11 @@
       "default": false
     },
     {
+      "key": "launch_film",
+      "type": "bool",
+      "default": true
+    },
+    {
       "key": "silent_capture_default",
       "type": "bool",
       "default": true

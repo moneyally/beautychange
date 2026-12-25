@@ -72,7 +72,7 @@ id_photos:
 decor_fonts:
   free: [
     basic, gothic, serif, melody, pen, pencil, round, jua, bagel, poster, sign, caveat, playfair, pacifico,
-    bebas
+    bebas, typewriter, dot
   ]
 
 stickers:

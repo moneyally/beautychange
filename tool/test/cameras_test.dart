@@ -75,8 +75,7 @@ void main() {
       sample: sample,
       ops: const {'filter.lut': lut},
     );
-    List<String> of(List<CameraSpec> c) =>
-        cameraErrors(c, ssot.tools, ssot.filters, ssot.samples);
+    List<String> of(List<CameraSpec> c) => cameraErrors(c, ssot.tools, ssot.filters, ssot.samples);
     expect(of([cam('a', 'cat_arm'), cam('b', 'people_01')]), isEmpty);
     expect(of([cam('a', 'nope')]).single, contains('없는 견본'));
     expect(of([cam('a', 'cat_arm'), cam('b', 'cat_arm')]).single, contains('이미 써요'));
@@ -84,7 +83,13 @@ void main() {
 
   test('같은 id 를 두 번 쓰면 막는다', () {
     final errors = <String>[];
-    const c = {'id': 'a', 'label': 'cameraA', 'note': 'cameraANote', 'sample': 'cat_arm', 'ops': <String, Object?>{}};
+    const c = {
+      'id': 'a',
+      'label': 'cameraA',
+      'note': 'cameraANote',
+      'sample': 'cat_arm',
+      'ops': <String, Object?>{},
+    };
     parseCameras({
       'cameras': [c, c],
     }, errors);

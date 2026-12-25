@@ -5,6 +5,7 @@
 #
 # fonts     id · family(pubspec.yaml fonts 이름) · file(apps/mobile/assets/fonts/ 아래) · weight · scale(글꼴마다 다른 눈 크기를 맞추는 배수) · label
 #           라틴 글자만 있는 글꼴은 한글을 앱 글꼴로 이어 그린다. 라이선스 = 전부 OFL 1.1 (assets/fonts/decor/OFL.txt)
+# looks     글자 느낌 한 벌 (아래 설명)
 # colors    글자·낙서 색 동그라미 (순서대로)
 # groups    스티커 묶음. tint: true 면 흰 그림이라 고른 색을 입힌다
 # stickers  묶음마다 [id, 가로, 세로] — 그림은 apps/mobile/assets/stickers/<id>.webp, 크기는 design/stickers/pack.py 가 찍어 준다
@@ -23,10 +24,24 @@ fonts:
   - {id: bagel,     family: BagelFatOne,      file: decor/BagelFatOne.ttf,          weight: 400, scale: 1.0,  label: decorFontBagel}
   - {id: poster,    family: BlackHanSans,     file: decor/BlackHanSans.ttf,         weight: 400, scale: 1.06, label: decorFontPoster}
   - {id: sign,      family: DoHyeon,          file: decor/DoHyeon.ttf,              weight: 400, scale: 1.08, label: decorFontSign}
+  - {id: typewriter, family: NanumGothicCoding, file: decor/NanumGothicCoding-Regular.ttf, weight: 400, scale: 1.04, label: decorFontTypewriter}
+  - {id: dot,       family: Galmuri11,        file: decor/Galmuri11.ttf,            weight: 400, scale: 0.98, label: decorFontDot}
   - {id: caveat,    family: Caveat,           file: decor/Caveat.ttf,               weight: 700, scale: 1.2,  label: decorFontCaveat}
   - {id: playfair,  family: PlayfairDisplay,  file: decor/PlayfairDisplay-Italic.ttf, weight: 500, scale: 1.0, label: decorFontPlayfair}
   - {id: pacifico,  family: Pacifico,         file: decor/Pacifico-Regular.ttf,     weight: 400, scale: 0.92, label: decorFontPacifico}
   - {id: bebas,     family: BebasNeue,        file: decor/BebasNeue-Regular.ttf,    weight: 400, scale: 1.12, label: decorFontBebas}
+
+# 글자 '느낌' (쓰기 화면·글자 판에서 먼저 고르는 것) = 글꼴 + 모양 + 색 + 맞춤 + 크기 + 자리 한 벌. 고른 뒤 하나씩 따로 바꿀 수 있다.
+#   size  글자 크기 (보이는 사진 짧은 변 대비)   x·y  처음 놓이는 자리 (보이는 사진 0~1, 0·1 이면 가장자리에 붙는다)   turn  기울기(도)
+looks:
+  - {id: caption,  label: decorLookCaption,  font: gothic,     style: shadow,  color: "#FFFFFF", align: center, size: 0.05,  x: 0.5, y: 1}
+  - {id: bubble,   label: decorLookBubble,   font: jua,        style: bubble,  color: "#FFFFFF", align: center, size: 0.065, x: 0.5, y: 0.12}
+  - {id: hand,     label: decorLookHand,     font: pen,        style: shadow,  color: "#FFFFFF", align: center, size: 0.12,  x: 0.5, y: 0.82, turn: -5}
+  - {id: typed,    label: decorLookTyped,    font: typewriter, style: strip,   color: "#FFFFFF", align: left,   size: 0.045, x: 0,   y: 1}
+  - {id: memo,     label: decorLookMemo,     font: pencil,     style: strip,   color: "#FFD84D", align: left,   size: 0.07,  x: 0.9, y: 0.1,  turn: 4}
+  - {id: magazine, label: decorLookMagazine, font: serif,      style: shadow,  color: "#FFFFFF", align: left,   size: 0.13,  x: 0,   y: 0}
+  - {id: poster,   label: decorLookPoster,   font: poster,     style: plain,   color: "#E5383B", align: center, size: 0.2,   x: 0.5, y: 0}
+  - {id: dot,      label: decorLookDot,      font: dot,        style: outline, color: "#FFFFFF", align: center, size: 0.07,  x: 0.5, y: 0.94}
 
 colors: ["#FFFFFF", "#111114", "#FF4D79", "#FFB3C9", "#E5383B", "#FF8A4C", "#FFD84D", "#BFE86A", "#4CC38A", "#8FD3FF", "#3D7BFF", "#B79CFF", "#8A5A44", "#9AA0A8"]
 

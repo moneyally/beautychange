@@ -407,9 +407,17 @@ class _DecorText {
     _font = f;
     _fill = _painter(Paint()..color = _ink);
     _fill.layout(maxWidth: em * 13);
-    final pad = layer.style == DecorStyle.box ? const Offset(em * 0.3, em * 0.16) : Offset.zero;
+    final pad = switch (layer.style) {
+      DecorStyle.box => const Offset(em * 0.3, em * 0.16),
+      DecorStyle.strip => const Offset(em * 0.26, em * 0.1),
+      DecorStyle.bubble => const Offset(em * 0.5, em * 0.28),
+      _ => Offset.zero,
+    };
     _pad = pad;
-    size = Size(_fill.width + pad.dx * 2, _fill.height + pad.dy * 2);
+    size = Size(
+      _fill.width + pad.dx * 2,
+      _fill.height + pad.dy * 2 + (layer.style == DecorStyle.bubble ? _tail : 0),
+    );
   }
 
   /// 기억해 둔 것을 준다. 글자·글꼴·색·모양이 같으면 다시 놓지 않는다 (끄는 동안 화면마다 부른다).
@@ -422,6 +430,9 @@ class _DecorText {
   }
 
   static const double em = 100;
+
+  /// 말풍선 꼬리 길이.
+  static const double _tail = em * 0.3;
   static final _cache = <Object, _DecorText>{};
 
   final DecorLayer layer;
@@ -434,7 +445,7 @@ class _DecorText {
 
   /// 글자 색: 바탕이면 바탕 위에서 읽히는 색, 빛이면 흰빛이 도는 색, 나머지는 고른 색.
   Color get _ink => switch (layer.style) {
-    DecorStyle.box => inkOn(_color),
+    DecorStyle.box || DecorStyle.strip || DecorStyle.bubble => inkOn(_color),
     DecorStyle.glow => Color.lerp(_color, const Color(0xFFFFFFFF), 0.78)!,
     _ => _color,
   };
@@ -510,14 +521,40 @@ class _DecorText {
           ],
         );
       case DecorStyle.box:
-        _box(canvas);
+        _box(canvas, em * 0.24);
+      case DecorStyle.strip:
+        _box(canvas, 0);
+      case DecorStyle.bubble:
+        _bubble(canvas);
     }
     _fill.paint(canvas, _pad);
   }
 
-  /// 줄마다 글자 길이만큼 둥근 바탕을 깔고 하나로 잇는다. 길이가 엇비슷한 줄은 한 덩이로 —
+  /// 한 덩이 둥근 바탕에 왼쪽 아래 꼬리.
+  void _bubble(Canvas canvas) {
+    final body = Offset.zero & Size(size.width, size.height - _tail);
+    final r = Radius.circular(math.min(body.height / 2, em * 0.62));
+    final x = math.max(r.x * 0.7, body.width * 0.18);
+    final path = Path.combine(
+      PathOperation.union,
+      Path()..addRRect(RRect.fromRectAndRadius(body, r)),
+      Path()
+        ..moveTo(x, body.bottom - em * 0.2)
+        ..quadraticBezierTo(x + em * 0.02, body.bottom + _tail * 0.7, x - em * 0.16, size.height)
+        ..quadraticBezierTo(
+          x + em * 0.24,
+          body.bottom + _tail * 0.75,
+          x + em * 0.42,
+          body.bottom - em * 0.1,
+        )
+        ..close(),
+    );
+    canvas.drawPath(path, Paint()..color = _color);
+  }
+
+  /// 줄마다 글자 길이만큼 바탕을 깔고 하나로 잇는다. 길이가 엇비슷한 줄은 한 덩이로 —
   /// 몇 픽셀 차이로 계단이 지면 지저분하다.
-  void _box(Canvas canvas) {
+  void _box(Canvas canvas, double radius) {
     final lines = <Rect>[];
     var top = 0.0;
     for (final m in _fill.computeLineMetrics()) {
@@ -540,11 +577,24 @@ class _DecorText {
       path = Path.combine(
         PathOperation.union,
         path,
-        Path()..addRRect(RRect.fromRectAndRadius(box, const Radius.circular(em * 0.24))),
+        Path()..addRRect(RRect.fromRectAndRadius(box, Radius.circular(radius))),
       );
     }
     canvas.drawPath(path, Paint()..color = _color);
   }
+}
+
+/// 글자 한 덩이를 [area] 안에 꽉 차게 그린다 (느낌 고르는 칸).
+void paintTextIn(Canvas canvas, Rect area, DecorLayer layer) {
+  final text = _DecorText.of(layer);
+  final fit = applyBoxFit(BoxFit.contain, text.size, area.size).destination;
+  final at = Alignment.center.inscribe(fit, area);
+  canvas
+    ..save()
+    ..translate(at.left, at.top)
+    ..scale(fit.width / text.size.width);
+  text.paint(canvas);
+  canvas.restore();
 }
 
 // ───────────────────────── 스티커 ─────────────────────────

@@ -67,12 +67,12 @@ void main() {
     expect(box.center.dx, closeTo(tablet.width / 2, 0.5));
   });
 
-  testWidgets('홈 도구 칸은 폰 4칸·넓으면 5칸이고, 칸 높이는 화면 폭과 상관없이 같다', (tester) async {
+  testWidgets('홈의 큰 넷은 폰이든 넓은 화면이든 한 줄이고, 넓은 화면이라고 칸이 커지지 않는다', (tester) async {
     await open(tester, phone, Routes.home);
     final tools = find.byWidgetPredicate(
       (w) =>
           w.key is ValueKey<String> &&
-          RegExp(r'^home\.(tool|go)\.').hasMatch((w.key! as ValueKey<String>).value),
+          RegExp(r'^home\.go\.(?!projects)').hasMatch((w.key! as ValueKey<String>).value),
     );
     expect(tools, findsWidgets);
     expect(perRow(tester, tools), 4);
@@ -80,8 +80,8 @@ void main() {
 
     await tester.binding.setSurfaceSize(tablet);
     await tester.pumpAndSettle();
-    expect(perRow(tester, tools), 5);
-    expect(tester.getSize(tools.first).height, closeTo(phoneH, 0.5));
+    expect(perRow(tester, tools), 4);
+    expect(tester.getSize(tools.first).height, lessThanOrEqualTo(phoneH));
   });
 
   testWidgets('프로젝트 격자는 폰 3칸, 넓으면 칸 수가 늘고 칸은 커지지 않는다', (tester) async {

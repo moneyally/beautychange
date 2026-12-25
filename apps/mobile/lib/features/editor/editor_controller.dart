@@ -864,25 +864,45 @@ class EditorController extends Notifier<EditorState> {
   /// 겹치는 순서의 맨 위 (글자·스티커를 함께 센다).
   int get _topZ => [0, for (final p in decorLayersOf(previewPlan)) p.layer.z + 1].reduce(max);
 
-  void addText(String text) {
+  /// 새 글자. [look] 을 고르지 않았으면 앞에 쓰던 글자의 모습을 이어 쓴다 (한 사진 안에서 어울리게).
+  void addText(String text, {TextLook? look}) {
     if (text.trim().isEmpty) return;
-    // 앞에 쓰던 글꼴·색·모양을 이어 쓴다 (한 사진 안에서 어울리게).
-    final like = pickedLayer ?? layers.lastOrNull;
+    final like = look == null ? pickedLayer ?? layers.lastOrNull : null;
+    final use = look ?? TextLook.of(like) ?? builtInTextLooks.first;
+    final proto = DecorLayer(n: 0, x: 0.5, y: 0.5, size: 0.07, text: text.trim());
     _add(
-      (like ??
-              const DecorLayer(
-                n: 0,
-                x: 0.5,
-                y: 0.5,
-                size: 0.07,
-                text: '',
-                style: DecorStyle.shadow,
-              ))
-          .copyWith(text: text.trim(), opacity: 100),
-      share: 0.1,
-      // 가운데는 대개 얼굴이다.
-      down: 0.28,
+      like == null
+          ? use.dress(proto)
+          : proto.copyWith(
+              font: like.font,
+              style: like.style,
+              color: like.color,
+              align: like.align,
+            ),
+      share: use.size,
+      place: Offset(use.x, use.y),
+      turn: use.turn * pi / 180,
     );
+  }
+
+  /// 고른 글자를 다른 느낌으로. 자리는 그대로 두고(옮겨 놓았을 수 있다) 크기·기울기는 느낌대로.
+  void dressText(TextLook look) {
+    final l = pickedLayer;
+    if (l == null || l.text == null) return;
+    var next = look.dress(l);
+    if (_space case final s?) {
+      next = _fit(next.copyWith(turn: s.angleBase(look.turn * pi / 180)), s, look.size);
+    }
+    changeLayer(next);
+  }
+
+  /// 짧은 변의 [share] 만 한 크기로, 사진을 넘으면 줄인다.
+  static DecorLayer _fit(DecorLayer l, DecorSpace s, double share) {
+    final inner = s.inner;
+    final next = l.copyWith(size: share * inner.shortestSide / s.unit);
+    final box = s.boxOf(next).size;
+    final over = max(box.width / inner.width, box.height / inner.height) / 0.86;
+    return over > 1 ? next.copyWith(size: next.size / over) : next;
   }
 
   void addSticker(String id) {
@@ -891,28 +911,50 @@ class EditorController extends Notifier<EditorState> {
     _add(DecorLayer(n: 0, x: 0.5, y: 0.5, size: 0.2, sticker: id, color: color), share: 0.3);
   }
 
-  /// [share] = 사진 짧은 변에 견준 처음 크기, [down] = 가운데에서 내려놓는 만큼.
-  void _add(DecorLayer proto, {required double share, double down = 0}) {
+  /// [share] = 사진 짧은 변에 견준 처음 크기, [place] = 보이는 사진에서 놓을 자리 (0~1, 넘치지 않게 안으로 들인다).
+  void _add(
+    DecorLayer proto, {
+    required double share,
+    Offset place = const Offset(0.5, 0.5),
+    double turn = 0,
+  }) {
     final all = layers;
     if (!canAddLayer) return;
     final n = all.fold(0, (m, l) => max(m, l.n)) + 1;
     var layer = proto.copyWith(n: n, z: _topZ);
     if (_space case final s?) {
       final inner = s.inner;
-      layer = layer.copyWith(size: share * inner.shortestSide / s.unit, turn: s.angleBase(0));
-      final wide = s.boxOf(layer).size.width / (inner.width * 0.86);
-      if (wide > 1) layer = layer.copyWith(size: layer.size / wide);
-      // 여러 개를 넣어도 똑같이 겹쳐 하나처럼 보이지 않게 조금씩 비켜 놓는다.
-      final step = Offset(inner.width, inner.height) * (0.035 * (all.length % 5));
-      final at = s.toBase(inner.center + step + Offset(0, inner.height * down));
-      layer = layer.copyWith(x: at.dx, y: at.dy);
+      layer = _fit(layer.copyWith(turn: s.angleBase(turn)), s, share);
+      // 가장자리에 붙이는 자리라도 여백을 두고, 상자가 사진 밖으로 나가지 않게.
+      final half = s.boxOf(layer).size / 2;
+      final edge = inner.shortestSide * 0.05;
+      double keep(double v, double from, double to, double h) {
+        final (lo, hi) = (from + h + edge, to - h - edge);
+        return lo > hi ? (from + to) / 2 : v.clamp(lo, hi);
+      }
+
+      // 여러 개를 넣어도 똑같이 겹쳐 하나처럼 보이지 않게 조금씩 비켜 놓는다 (아래에 놓는 것은 위로).
+      final step = 0.05 * (all.length % 5) * (place.dy > 0.5 ? -1 : 1);
+      final at = Offset(
+        keep(inner.left + inner.width * place.dx, inner.left, inner.right, half.width),
+        keep(
+              inner.top + inner.height * (place.dy.clamp(0, 1)),
+              inner.top,
+              inner.bottom,
+              half.height,
+            ) +
+            inner.height * step,
+      );
+      final base = s.toBase(at);
+      layer = layer.copyWith(x: base.dx, y: base.dy);
     }
     _setLayers([...all, layer]);
     state = state.copyWith(picked: () => n);
   }
 
   /// 고른 글자를 다시 쓴다. 다 지웠으면 글자도 없앤다.
-  void rewriteText(String text) {
+  void rewriteText(String text, {TextLook? look}) {
+    if (look != null) dressText(look);
     final l = pickedLayer;
     if (l == null) return;
     text.trim().isEmpty ? deleteLayer() : changeLayer(l.copyWith(text: text.trim()));

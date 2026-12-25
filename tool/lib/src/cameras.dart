@@ -80,9 +80,11 @@ List<String> cameraErrors(
         final p = tool.params.where((p) => p.name == name).firstOrNull;
         final bad = switch (p?.type) {
           null => '없는 값',
-          'int' => value is! int || value < p!.min! || value > p.max! ? '${p!.min}~${p.max} 밖' : null,
+          'int' =>
+            value is! int || value < p!.min! || value > p.max! ? '${p!.min}~${p.max} 밖' : null,
           'enum' => !p!.values.contains(value) ? '없는 선택지' : null,
-          'color' => value is! String || !RegExp(r'^#[0-9A-F]{6}$').hasMatch(value) ? '색이 아님' : null,
+          'color' =>
+            value is! String || !RegExp(r'^#[0-9A-F]{6}$').hasMatch(value) ? '색이 아님' : null,
           'asset' when p!.kind == 'filter' => switch (filterTier[value]) {
             null => '없는 필터',
             'free' => null,

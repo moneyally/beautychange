@@ -10,6 +10,18 @@ typedef DecorFontRow = ({
   double scale,
   String label,
 });
+typedef TextLookRow = ({
+  String id,
+  String label,
+  String font,
+  String style,
+  String color,
+  String align,
+  double size,
+  double x,
+  double y,
+  int turn,
+});
 typedef StickerGroupRow = ({String id, String label, bool tint});
 typedef StickerRow = ({String id, String group, int width, int height});
 
@@ -17,17 +29,19 @@ typedef StickerRow = ({String id, String group, int width, int height});
 class DecorSpec {
   const new({
     required this.fonts,
+    required this.looks,
     required this.colors,
     required this.groups,
     required this.stickers,
   });
 
-  factory empty() => const DecorSpec(fonts: [], colors: [], groups: [], stickers: []);
+  factory empty() => const DecorSpec(fonts: [], looks: [], colors: [], groups: [], stickers: []);
 
   factory parse(Map<String, Object?> y, List<String> errors) {
     const where = 'decor.yaml';
     final id = RegExp(r'^[a-z][a-z0-9_]*$');
-    final root = Fields(where, y, errors)..onlyKeys({'fonts', 'colors', 'groups', 'stickers'});
+    final root = Fields(where, y, errors)
+      ..onlyKeys({'fonts', 'looks', 'colors', 'groups', 'stickers'});
     void unique(String what, Iterable<String> ids) {
       final seen = <String>{};
       for (final i in ids) {
@@ -47,6 +61,30 @@ class DecorSpec {
         scale: f.number('scale'),
         label: f.str('label', pattern: RegExp(r'^decorFont[A-Z][A-Za-z0-9]*$')),
       ));
+    }
+    final looks = <TextLookRow>[];
+    for (final m in root.objects('looks')) {
+      final at = '$where.looks[${m['id']}]';
+      final f = Fields(at, m, errors)
+        ..onlyKeys({
+          'id', 'label', 'font', 'style', 'color', 'align', 'size', 'x', 'y', 'turn', //
+        });
+      final look = (
+        id: f.str('id', pattern: id),
+        label: f.str('label', pattern: RegExp(r'^decorLook[A-Z][A-Za-z0-9]*$')),
+        font: f.str('font'),
+        style: f.str('style', pattern: RegExp(r'^(plain|shadow|outline|box|glow|strip|bubble)$')),
+        color: f.str('color', pattern: RegExp(r'^#[0-9A-F]{6}$')),
+        align: f.str('align', pattern: RegExp(r'^(left|center|right)$')),
+        size: f.number('size'),
+        x: f.number('x'),
+        y: f.number('y'),
+        turn: m.containsKey('turn') ? f.integer('turn', min: -20, max: 20) : 0,
+      );
+      if (!fonts.any((e) => e.id == look.font)) errors.add('$at: 모르는 글꼴 ${look.font}');
+      if (look.size < 0.02 || look.size > 0.4) errors.add('$at: size 는 0.02~0.4');
+      if (look.x < 0 || look.x > 1 || look.y < 0 || look.y > 1) errors.add('$at: x·y 는 0~1');
+      looks.add(look);
     }
     final colors = root.strings('colors');
     for (final c in colors) {
@@ -84,13 +122,21 @@ class DecorSpec {
       }
     }
     unique('fonts', fonts.map((f) => f.id));
+    unique('looks', looks.map((f) => f.id));
     unique('colors', colors);
     unique('groups', groups.map((g) => g.id));
     unique('stickers', stickers.map((s) => s.id));
-    return DecorSpec(fonts: fonts, colors: colors, groups: groups, stickers: stickers);
+    return DecorSpec(
+      fonts: fonts,
+      looks: looks,
+      colors: colors,
+      groups: groups,
+      stickers: stickers,
+    );
   }
 
   final List<DecorFontRow> fonts;
+  final List<TextLookRow> looks;
   final List<String> colors;
   final List<StickerGroupRow> groups;
   final List<StickerRow> stickers;
@@ -159,6 +205,26 @@ List<GenFile> decorFiles(DecorSpec s) {
   core
     ..writeln('];')
     ..writeln()
+    ..writeln('/// 글자 느낌. 첫 번째가 처음 쓰는 글자의 느낌.')
+    ..writeln('const builtInTextLooks = <TextLook>[');
+  for (final k in s.looks) {
+    core
+      ..writeln('  TextLook(')
+      ..writeln('    id: ${dartStr(k.id)},')
+      ..writeln('    label: ${dartStr(k.label)},')
+      ..writeln('    font: ${dartStr(k.font)},')
+      ..writeln('    style: DecorStyle.${k.style},')
+      ..writeln('    color: ${dartStr(k.color)},')
+      ..writeln('    align: DecorAlign.${k.align},')
+      ..writeln('    size: ${k.size},')
+      ..writeln('    x: ${k.x},')
+      ..writeln('    y: ${k.y},')
+      ..writeln('    turn: ${k.turn},')
+      ..writeln('  ),');
+  }
+  core
+    ..writeln('];')
+    ..writeln()
     ..writeln('/// 글자·낙서 색.')
     ..writeln('const decorColors = <String>[');
   for (final c in s.colors) {
@@ -193,6 +259,14 @@ List<GenFile> decorFiles(DecorSpec s) {
     ..writeln('String decorFontLabel(AppLocalizations l, String id) => switch (id) {');
   for (final f in s.fonts) {
     labels.writeln('  ${dartStr(f.id)} => l.${f.label},');
+  }
+  labels
+    ..writeln('  _ => id,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('String textLookLabel(AppLocalizations l, String id) => switch (id) {');
+  for (final k in s.looks) {
+    labels.writeln('  ${dartStr(k.id)} => l.${k.label},');
   }
   labels
     ..writeln('  _ => id,')

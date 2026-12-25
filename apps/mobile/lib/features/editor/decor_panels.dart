@@ -34,23 +34,28 @@ void addDecor(BuildContext context, EditorController c, VoidCallback add) {
 Future<void> writeText(BuildContext context, EditorController c, {bool again = false}) async {
   final layer = c.pickedLayer;
   if (again && layer == null) return;
-  final text = await showGeneralDialog<String>(
+  final wrote = await showGeneralDialog<_Written>(
     context: context,
     barrierColor: const Color(0x00000000),
     transitionDuration: BcMotion.fast,
-    pageBuilder: (_, _, _) => _TextInput(like: layer ?? c.layers.lastOrNull, again: again),
+    pageBuilder: (_, _, _) =>
+        _TextInput(like: layer ?? c.layers.lastOrNull, again: again, sourcePath: c.sourcePath),
     transitionBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
   );
-  if (text == null) return;
-  again ? c.rewriteText(text) : c.addText(text);
+  if (wrote == null) return;
+  again ? c.rewriteText(wrote.text, look: wrote.look) : c.addText(wrote.text, look: wrote.look);
 }
 
-/// 사진을 어둡게 깔고 그 위에 바로 쓴다. 글꼴·맞춤은 사진에 놓일 모습 그대로.
+/// 쓴 글과 새로 고른 느낌 (안 바꿨으면 null).
+typedef _Written = ({String text, TextLook? look});
+
+/// 사진을 어둡게 깔고 그 위에 바로 쓴다. 글꼴·맞춤·바탕은 사진에 놓일 모습 그대로, 아래 줄에서 느낌을 바꾼다.
 class _TextInput extends StatefulWidget {
-  const new({required this.like, required this.again});
+  const new({required this.like, required this.again, required this.sourcePath});
 
   final DecorLayer? like;
   final bool again;
+  final String? sourcePath;
 
   @override
   State<_TextInput> createState() => _TextInputState();
@@ -59,20 +64,36 @@ class _TextInput extends StatefulWidget {
 class _TextInputState extends State<_TextInput> {
   late final _text = TextEditingController(text: widget.again ? widget.like?.text : null);
 
+  /// 이번에 고른 느낌. 처음 쓰는 글자는 첫 느낌으로.
+  late TextLook? _look = widget.like == null ? builtInTextLooks.first : null;
+
+  /// 지금 모습 (글은 빼고).
+  DecorLayer get _shown {
+    final base = widget.like ?? const DecorLayer(n: 0, x: 0.5, y: 0.5, size: 0.1, text: ' ');
+    return _look?.dress(base) ?? base;
+  }
+
   @override
   void dispose() {
     _text.dispose();
     super.dispose();
   }
 
-  void _done() => Navigator.of(context).pop(_text.text);
+  void _done() => Navigator.of(context).pop<_Written>((text: _text.text, look: _look));
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final font = DecorFont.byId(widget.like?.font);
-    final color = hexColor(widget.like?.color);
+    final layer = _shown;
+    final font = DecorFont.byId(layer.font);
     const white = Color(0xFFFFFFFF);
+    final paper = switch (layer.style) {
+      DecorStyle.box => BcRadius.sm,
+      DecorStyle.strip => 0.0,
+      DecorStyle.bubble => BcRadius.xl,
+      _ => null,
+    };
+    final color = paper == null ? hexColor(layer.color) : inkOn(hexColor(layer.color));
     final style = TextStyle(
       fontFamily: font.family,
       fontFamilyFallback: const [BcFont.family],
@@ -80,7 +101,7 @@ class _TextInputState extends State<_TextInput> {
       fontSize: 30 * font.scale,
       height: 1.3 / font.scale,
       // 어두운 바탕에서 안 보이는 색이면 쓰는 동안만 흰색.
-      color: color.computeLuminance() < 0.12 ? white : color,
+      color: paper == null && color.computeLuminance() < 0.12 ? white : color,
     );
     // 사진 위에 덮는 화면이라 밝은 화면에서도 어두운 바탕에 흰 글자.
     return Material(
@@ -112,33 +133,51 @@ class _TextInputState extends State<_TextInput> {
                 child: Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(BcSpace.xl),
-                    child: TextField(
-                      key: const ValueKey('decor.input'),
-                      controller: _text,
-                      autofocus: true,
-                      maxLines: null,
-                      keyboardType: TextInputType.multiline,
-                      textCapitalization: TextCapitalization.sentences,
-                      inputFormatters: [LengthLimitingTextInputFormatter(DecorLayer.maxText)],
-                      textAlign: switch (widget.like?.align) {
-                        DecorAlign.left => TextAlign.left,
-                        DecorAlign.right => TextAlign.right,
-                        _ => TextAlign.center,
-                      },
-                      cursorColor: white,
-                      style: style,
-                      decoration: InputDecoration(
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        hintText: l.decorTextInputHint,
-                        hintMaxLines: 2,
-                        hintStyle: style.copyWith(color: const Color(0x99FFFFFF)),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: paper == null ? null : hexColor(layer.color),
+                        borderRadius: BorderRadius.circular(paper ?? 0),
+                      ),
+                      child: IntrinsicWidth(
+                        child: TextField(
+                          key: const ValueKey('decor.input'),
+                          controller: _text,
+                          autofocus: true,
+                          maxLines: null,
+                          keyboardType: TextInputType.multiline,
+                          textCapitalization: TextCapitalization.sentences,
+                          inputFormatters: [LengthLimitingTextInputFormatter(DecorLayer.maxText)],
+                          textAlign: switch (layer.align) {
+                            DecorAlign.left => TextAlign.left,
+                            DecorAlign.right => TextAlign.right,
+                            _ => TextAlign.center,
+                          },
+                          cursorColor: style.color,
+                          style: style,
+                          decoration: InputDecoration(
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            hintText: l.decorTextInputHint,
+                            hintMaxLines: 2,
+                            hintStyle: style.copyWith(color: style.color!.withValues(alpha: 0.6)),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: BcSpace.sm),
+              child: TextLookRow(
+                keyPrefix: 'decor.input.look',
+                sourcePath: widget.sourcePath,
+                selected: _look ?? TextLook.of(widget.like),
+                onSelect: (look) => setState(() => _look = look),
+                padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
               ),
             ),
           ],
@@ -146,6 +185,103 @@ class _TextInputState extends State<_TextInput> {
       ),
     );
   }
+}
+
+/// 글자 느낌 고르기: 내 사진 위에 그 느낌으로 이름을 적은 칸들.
+class TextLookRow extends StatelessWidget {
+  const new({
+    super.key,
+    required this.keyPrefix,
+    required this.sourcePath,
+    required this.selected,
+    required this.onSelect,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final String keyPrefix;
+  final String? sourcePath;
+  final TextLook? selected;
+  final ValueChanged<TextLook> onSelect;
+  final EdgeInsets padding;
+
+  static const double _width = 88;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final path = sourcePath;
+    return SizedBox(
+      height: BcSize.touchTarget,
+      child: ListView.separated(
+        key: ValueKey('$keyPrefix.list'),
+        scrollDirection: Axis.horizontal,
+        padding: padding,
+        itemCount: builtInTextLooks.length,
+        separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+        itemBuilder: (context, i) {
+          final look = builtInTextLooks[i];
+          final on = look.id == selected?.id;
+          return Semantics(
+            button: true,
+            selected: on,
+            label: textLookLabel(l, look.id),
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: ValueKey('$keyPrefix.${look.id}'),
+              onTap: () => onSelect(look),
+              child: SizedBox(
+                width: _width,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(BcRadius.sm),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(color: p.scrim),
+                      if (path != null)
+                        Image.file(
+                          File(path),
+                          cacheWidth: 200,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      // 밝은 사진에서도 흰 글자가 읽히게.
+                      ColoredBox(color: p.scrim.withValues(alpha: 0.35)),
+                      CustomPaint(painter: _LookArt(look, textLookLabel(l, look.id))),
+                      if (on)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.all(color: p.accent, width: 2),
+                            borderRadius: BorderRadius.circular(BcRadius.sm),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LookArt extends CustomPainter {
+  const new(this.look, this.text);
+
+  final TextLook look;
+  final String text;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintTextIn(
+    canvas,
+    (Offset.zero & size).deflate(BcSpace.sm),
+    look.dress(DecorLayer(n: 0, x: 0, y: 0, size: 0.1, text: text)),
+  );
+
+  @override
+  bool shouldRepaint(_LookArt old) => old.look != look || old.text != text;
 }
 
 /// 고른 것의 진하기 막대 (다른 도구와 같은 막대).
@@ -176,7 +312,7 @@ class TextPanel extends StatefulWidget {
 }
 
 class _TextPanelState extends State<TextPanel> {
-  String _tab = 'font';
+  String _tab = 'look';
 
   @override
   Widget build(BuildContext context) {
@@ -228,6 +364,7 @@ class _TextPanelState extends State<TextPanel> {
           keyPrefix: 'decor.tab',
           small: true,
           labels: [
+            ('look', l.decorTabLook),
             ('font', l.decorTabFont),
             ('color', l.decorTabColor),
             ('style', l.decorTabStyle),
@@ -237,6 +374,12 @@ class _TextPanelState extends State<TextPanel> {
           onSelect: (id) => setState(() => _tab = id),
         ),
         switch (_tab) {
+          'look' => TextLookRow(
+            keyPrefix: 'decor.look',
+            sourcePath: c.sourcePath,
+            selected: TextLook.of(layer),
+            onSelect: c.dressText,
+          ),
           'color' => SwatchRow(
             colors: decorColors,
             selected: layer.color,
@@ -254,6 +397,8 @@ class _TextPanelState extends State<TextPanel> {
                     DecorStyle.outline => l.decorStyleOutline,
                     DecorStyle.box => l.decorStyleBox,
                     DecorStyle.glow => l.decorStyleGlow,
+                    DecorStyle.strip => l.decorStyleStrip,
+                    DecorStyle.bubble => l.decorStyleBubble,
                   },
                   null,
                 ),

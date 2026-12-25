@@ -367,7 +367,17 @@ class ToolsSpec {
 
 // ───────────────────────── filters.yaml ─────────────────────────
 
-const filterEffects = ['grain', 'vignette', 'halation', 'dust', 'sparkle', 'bloom', 'flash', 'soft', 'chroma'];
+const filterEffects = [
+  'grain',
+  'vignette',
+  'halation',
+  'dust',
+  'sparkle',
+  'bloom',
+  'flash',
+  'soft',
+  'chroma',
+];
 const sparkleStyles = ['star', 'cross', 'heart', 'snow', 'rainbow', 'gold'];
 const sparkleSources = ['highlights', 'glasses', 'face', 'all'];
 const filterExemptions = ['gray_ramp'];

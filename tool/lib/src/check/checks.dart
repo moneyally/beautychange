@@ -83,12 +83,7 @@ void runChecks(Ssot s, Issues issues, {required bool release, required List<GenF
   _checkContrast(s, issues);
   _checkFont(s, issues);
   decorAssetErrors(s.decor, s.repo).forEach((e) => issues.error('꾸미기', e));
-  cameraErrors(
-    s.cameras,
-    s.tools,
-    s.filters,
-    s.samples,
-  ).forEach((e) => issues.error('카메라', e));
+  cameraErrors(s.cameras, s.tools, s.filters, s.samples).forEach((e) => issues.error('카메라', e));
   sampleErrors(
     s.samples,
     s.repo,
@@ -225,6 +220,9 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
   for (final c in s.cameras) {
     need('cameras.yaml.cameras[${c.id}].label', c.label);
     need('cameras.yaml.cameras[${c.id}].note', c.note);
+  }
+  for (final k in s.decor.looks) {
+    need('decor.yaml.looks[${k.id}]', k.label);
   }
   for (final g in s.decor.groups) {
     need('decor.yaml.groups[${g.id}]', g.label);

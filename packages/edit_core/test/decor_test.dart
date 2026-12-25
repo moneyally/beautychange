@@ -94,4 +94,17 @@ void main() {
     expect(DecorFont.byId('없는 글꼴').id, builtInDecorFonts.first.id);
     expect(StickerDef.byId('없는 그림'), isNull);
   });
+
+  test('글자 느낌: 있는 글꼴만 쓰고, 입힌 글자에서 어느 느낌인지 알아본다', () {
+    const plain = DecorLayer(n: 1, x: 0.2, y: 0.3, size: 0.1, text: '가');
+    expect(TextLook.of(plain), isNull);
+    for (final look in builtInTextLooks) {
+      expect(DecorFont.byId(look.font).id, look.font);
+      final l = look.dress(plain);
+      expect(TextLook.of(l)?.id, look.id, reason: '느낌끼리 겹치면 고른 칸이 틀리게 켜진다');
+      expect((l.x, l.y, l.text), (0.2, 0.3, '가'));
+      expect(TextLook.of(DecorLayer.parse(l.toJson()))?.id, look.id);
+      expect(TextLook.of(l.copyWith(font: 'basic')), isNull);
+    }
+  });
 }

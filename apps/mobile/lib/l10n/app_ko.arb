@@ -5008,6 +5008,58 @@
   "@decorFlip": {
     "description": "스티커 좌우 뒤집기"
   },
+  "decorFontTypewriter": "타자기",
+  "@decorFontTypewriter": {
+    "description": "글꼴 이름 (글자 폭이 모두 같은 글꼴)"
+  },
+  "decorFontDot": "도트",
+  "@decorFontDot": {
+    "description": "글꼴 이름 (옛 게임기 네모 점 글자)"
+  },
+  "decorStyleStrip": "종이띠",
+  "@decorStyleStrip": {
+    "description": "글자 모양: 줄마다 각진 바탕"
+  },
+  "decorStyleBubble": "말풍선",
+  "@decorStyleBubble": {
+    "description": "글자 모양: 꼬리 달린 둥근 바탕"
+  },
+  "decorTabLook": "느낌",
+  "@decorTabLook": {
+    "description": "글자 고치는 판의 첫 탭: 글꼴·모양·색 한 벌"
+  },
+  "decorLookCaption": "자막",
+  "@decorLookCaption": {
+    "description": "글자 느낌: 아래 가운데 작은 글자"
+  },
+  "decorLookBubble": "말풍선",
+  "@decorLookBubble": {
+    "description": "글자 느낌: 꼬리 달린 말풍선"
+  },
+  "decorLookHand": "손글씨",
+  "@decorLookHand": {
+    "description": "글자 느낌: 펜으로 흘려 쓴 글자"
+  },
+  "decorLookTyped": "타자기",
+  "@decorLookTyped": {
+    "description": "글자 느낌: 흰 종이띠에 타자기 글자"
+  },
+  "decorLookMemo": "메모지",
+  "@decorLookMemo": {
+    "description": "글자 느낌: 노란 메모지에 연필 글자"
+  },
+  "decorLookMagazine": "잡지",
+  "@decorLookMagazine": {
+    "description": "글자 느낌: 왼쪽 위 큰 명조"
+  },
+  "decorLookPoster": "포스터",
+  "@decorLookPoster": {
+    "description": "글자 느낌: 맨 위 아주 굵고 큰 글자"
+  },
+  "decorLookDot": "도트",
+  "@decorLookDot": {
+    "description": "글자 느낌: 네모 점 글자"
+  },
   "decorTabFont": "글꼴",
   "@decorTabFont": {
     "description": "글자 고치는 판의 작은 탭"

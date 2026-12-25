@@ -131,6 +131,14 @@ flutter:
       fonts:
         - asset: assets/fonts/decor/Pacifico-Regular.ttf
           weight: 400
+    - family: NanumGothicCoding
+      fonts:
+        - asset: assets/fonts/decor/NanumGothicCoding-Regular.ttf
+          weight: 400
+    - family: Galmuri11
+      fonts:
+        - asset: assets/fonts/decor/Galmuri11.ttf
+          weight: 400
     - family: BebasNeue
       fonts:
         - asset: assets/fonts/decor/BebasNeue-Regular.ttf

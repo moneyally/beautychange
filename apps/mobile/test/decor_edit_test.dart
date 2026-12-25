@@ -10,6 +10,7 @@ import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_draw.dart';
+import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
@@ -127,6 +128,7 @@ void main() {
       lessThan(12),
     );
 
+    await tap(tester, 'decor.tab.font');
     await tap(tester, 'decor.font.jua');
     await tap(tester, 'decor.tab.style');
     await tap(tester, 'decor.style.box');
@@ -157,6 +159,73 @@ void main() {
     await tester.runAsync(c.undo);
     await tester.pumpAndSettle();
     expect(decorLayersOf(c.previewPlan).single.layer.text, '봄날의 기록');
+  });
+
+  testWidgets('글자 느낌: 쓰면서 고르면 그대로 놓이고, 다음 글자도 이어 쓰고, 나중에 바꿔도 자리는 그대로', (tester) async {
+    final (_, c) = await open(tester);
+    await tap(tester, 'editor.tool.$textTool');
+    (String, DecorStyle, String) worn(DecorLayer l) => (l.font, l.style, l.color);
+    (String, DecorStyle, String) of(TextLook k) => (k.font, k.style, k.color);
+    TextLook look(String id) => builtInTextLooks.firstWhere((k) => k.id == id);
+
+    // 안 고르면 첫 느낌(자막), 아래쪽에.
+    await tap(tester, 'decor.text.add');
+    await write(tester, '첫 줄');
+    expect(worn(c.layers.single), of(builtInTextLooks.first));
+    expect(c.layers.single.y, greaterThan(0.8));
+
+    await tap(tester, 'decor.text.more');
+    await tap(tester, 'decor.input.look.bubble');
+    await write(tester, '안녕');
+    final bubble = c.layers.last;
+    expect(worn(bubble), of(look('bubble')));
+    expect(bubble.y, lessThan(0.4));
+    // 다음 글자는 앞에 쓰던 모습.
+    await tap(tester, 'decor.text.more');
+    await write(tester, '또 안녕');
+    expect(worn(c.layers.last), of(look('bubble')));
+
+    // 판에서 바꾸면 자리는 그대로, 글꼴·모양·색·크기만.
+    final before = c.pickedLayer!;
+    await tap(tester, 'decor.look.hand');
+    final after = c.pickedLayer!;
+    expect(worn(after), of(look('hand')));
+    expect((after.x, after.y, after.text), (before.x, before.y, '또 안녕'));
+    expect(after.size, greaterThan(before.size));
+    // 쓰기 화면에서 다시 열어 바꿔도 같다.
+    await tap(tester, 'decor.corner');
+    await tap(tester, 'decor.input.look.caption');
+    await write(tester, '바꿈');
+    expect(worn(c.pickedLayer!), of(look('caption')));
+    expect(c.pickedLayer!.text, '바꿈');
+  });
+
+  testWidgets('어느 느낌으로 긴 글을 넣어도 사진 밖으로 나가지 않는다', (tester) async {
+    final (_, c) = await open(tester);
+    await tap(tester, 'editor.tool.$textTool');
+    const photo = Size(300, 400);
+    for (final look in builtInTextLooks) {
+      for (final text in ['아', '오늘 하루도 정말 길었다 그래도 좋았다', '첫 줄\n둘째 줄\n셋째 줄']) {
+        c.addText(text, look: look);
+        final l = c.pickedLayer!;
+        final box = DecorSpace(
+          recipe: LiveRecipe.from(c.previewPlan),
+          outer: photo,
+          baseW: photo.width.round(),
+          baseH: photo.height.round(),
+        ).boxOf(l);
+        final reason = '${look.id} "$text"';
+        for (final corner in [
+          Offset(-box.size.width, -box.size.height) / 2,
+          Offset(box.size.width, -box.size.height) / 2,
+          Offset(-box.size.width, box.size.height) / 2,
+          Offset(box.size.width, box.size.height) / 2,
+        ]) {
+          expect((Offset.zero & photo).contains(box.global(corner)), isTrue, reason: reason);
+        }
+        c.deleteLayer();
+      }
+    }
   });
 
   testWidgets('다 지우면 사진에서도 없어지고, 아무것도 안 넣으면 기록이 남지 않는다', (tester) async {

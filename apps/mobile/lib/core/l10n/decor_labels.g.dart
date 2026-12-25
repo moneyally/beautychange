@@ -16,10 +16,24 @@ String decorFontLabel(AppLocalizations l, String id) => switch (id) {
   'bagel' => l.decorFontBagel,
   'poster' => l.decorFontPoster,
   'sign' => l.decorFontSign,
+  'typewriter' => l.decorFontTypewriter,
+  'dot' => l.decorFontDot,
   'caveat' => l.decorFontCaveat,
   'playfair' => l.decorFontPlayfair,
   'pacifico' => l.decorFontPacifico,
   'bebas' => l.decorFontBebas,
+  _ => id,
+};
+
+String textLookLabel(AppLocalizations l, String id) => switch (id) {
+  'caption' => l.decorLookCaption,
+  'bubble' => l.decorLookBubble,
+  'hand' => l.decorLookHand,
+  'typed' => l.decorLookTyped,
+  'memo' => l.decorLookMemo,
+  'magazine' => l.decorLookMagazine,
+  'poster' => l.decorLookPoster,
+  'dot' => l.decorLookDot,
   _ => id,
 };
 

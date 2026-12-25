@@ -923,6 +923,19 @@ $base  - id: x
           'label': 'decorFontBasic',
         },
       ],
+      'looks': [
+        {
+          'id': 'caption',
+          'label': 'decorLookCaption',
+          'font': 'basic',
+          'style': 'shadow',
+          'color': '#FFFFFF',
+          'align': 'center',
+          'size': 0.05,
+          'x': 0.5,
+          'y': 1,
+        },
+      ],
       'colors': ['#FFFFFF'],
       'groups': [
         {'id': 'heart', 'label': 'stickerGroupHeart', 'tint': false},
@@ -960,6 +973,16 @@ $base  - id: x
       );
     });
 
+    test('글자 느낌: 없는 글꼴·모르는 모양·사진 밖 자리는 알려 준다', () {
+      String wrong(String k, Object v) =>
+          errorsOf((y) => ((y['looks']! as List).single as Map)[k] = v).single;
+      expect(wrong('font', 'gone'), contains('모르는 글꼴 gone'));
+      expect(wrong('style', 'neon'), contains('style'));
+      expect(wrong('y', 1.2), contains('0~1'));
+      expect(wrong('size', 0.9), contains('0.02~0.4'));
+      expect(wrong('turn', 90), contains('turn'));
+    });
+
     test('저장소의 글꼴·스티커 파일이 목록과 맞고, 어긋나면 잡는다', () {
       final repo = Repo.find();
       final errors = <String>[];
@@ -968,6 +991,7 @@ $base  - id: x
       final k = s.stickers.first;
       final wrong = DecorSpec(
         fonts: s.fonts,
+        looks: s.looks,
         colors: s.colors,
         groups: s.groups,
         stickers: [

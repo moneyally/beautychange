@@ -61,9 +61,56 @@ class StickerDef {
 }
 
 /// 글자 모양. 테두리·바탕의 두 번째 색은 고른 색에서 저절로 정한다 (글자가 늘 읽히게).
-enum DecorStyle { plain, shadow, outline, box, glow }
+enum DecorStyle { plain, shadow, outline, box, glow, strip, bubble }
 
 enum DecorAlign { left, center, right }
+
+/// 글자 느낌: 글꼴·모양·색·맞춤·크기·자리 한 벌. 원본은 ssot/decor.yaml `looks`.
+/// 저장된 작업에는 풀어 놓은 값만 남는다 → 목록이 바뀌어도 옛 글자는 그대로다.
+@immutable
+class TextLook {
+  const new({
+    required this.id,
+    required this.label,
+    required this.font,
+    required this.style,
+    required this.color,
+    required this.align,
+    required this.size,
+    required this.x,
+    required this.y,
+    this.turn = 0,
+  });
+
+  final String id;
+
+  /// ARB 키.
+  final String label;
+  final String font;
+  final DecorStyle style;
+  final String color;
+  final DecorAlign align;
+
+  /// 글자 크기 (보이는 사진 짧은 변 대비).
+  final double size;
+
+  /// 처음 놓이는 자리 (보이는 사진 0~1).
+  final double x;
+  final double y;
+
+  /// 기울기 (도, 시계 방향).
+  final int turn;
+
+  /// [l] 이 이 느낌 그대로인가 (글꼴·모양·색 — 자리·크기·맞춤은 옮기고 키워도 같은 느낌이다).
+  bool matches(DecorLayer l) =>
+      l.text != null && l.font == font && l.style == style && l.color == color;
+
+  static TextLook? of(DecorLayer? l) =>
+      l == null ? null : builtInTextLooks.where((k) => k.matches(l)).firstOrNull;
+
+  DecorLayer dress(DecorLayer l) =>
+      l.copyWith(font: font, style: style, color: color, align: align);
+}
 
 /// 사진 위에 얹는 것 하나 (글자 또는 스티커, ADR 0042).
 ///

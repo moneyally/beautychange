@@ -31,13 +31,13 @@ void main() {
           first,
           op('skin.smooth', {'amount': 60}, face0),
           op('skin.smooth', {'amount': 20}, face1),
-          op('overlay.sticker', {'sticker': 'heart'}),
-          op('overlay.sticker', {'sticker': 'star'}),
+          op('overlay.face_sticker', {'effect': 'heart'}, face0),
+          op('overlay.face_sticker', {'effect': 'star'}, face0),
         ]),
       );
       final smooth = plan.steps.where((s) => s.tool.id == 'skin.smooth').toList();
       expect(smooth.map((s) => s.params['amount']), [60, 20]);
-      expect(plan.steps.where((s) => s.tool.id == 'overlay.sticker').length, 2);
+      expect(plan.steps.where((s) => s.tool.id == 'overlay.face_sticker').length, 2);
       expect(plan.dropped[first.id], DropReason.superseded);
     });
 
@@ -129,7 +129,11 @@ void main() {
 
     test('한글 텍스트도 해시가 안정적이다', () {
       final s = stackOf([
-        op('overlay.text', {'text': '오늘의 셀피'}),
+        op('overlay.text', {
+          'layers': [
+            {'n': 1, 'x': 0.5, 'y': 0.5, 's': 0.1, 't': '오늘의 셀피'},
+          ],
+        }),
       ]);
       expect(RenderPlan.build(s).hash, RenderPlan.build(s).hash);
       expect(RenderPlan.build(s).hash, hasLength(64));

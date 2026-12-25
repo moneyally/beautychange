@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:bc_tool/src/ai_templates.dart';
+import 'package:bc_tool/src/decor.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/gen/legal_gen.dart';
 import 'package:bc_tool/src/gen/output.dart';
@@ -79,6 +80,7 @@ void runChecks(Ssot s, Issues issues, {required bool release, required List<GenF
   _checkPermissions(s, issues);
   _checkContrast(s, issues);
   _checkFont(s, issues);
+  decorAssetErrors(s.decor, s.repo).forEach((e) => issues.error('꾸미기', e));
   _checkAiCovers(s, issues, release: release);
   _checkGenerated(s, issues, generated);
   _checkFilters(s, issues, release: release);
@@ -202,6 +204,12 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
   }
   for (final r in s.idPhotos.specs) {
     need('id_photos.yaml[${r.id}]', r.label);
+  }
+  for (final f in s.decor.fonts) {
+    need('decor.yaml.fonts[${f.id}]', f.label);
+  }
+  for (final g in s.decor.groups) {
+    need('decor.yaml.groups[${g.id}]', g.label);
   }
   for (final k in s.permissions.kinds) {
     need('permissions.yaml.kinds[${k.id}]', permissionKindLabelKey(k.id));

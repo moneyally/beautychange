@@ -6,7 +6,10 @@ import 'package:material_ui/material_ui.dart';
 /// 두 손가락으로 사진 확대·이동. 한 손가락 동작(누르기·길게 누르기·붓)은 건드리지 않는다 — 손가락 수만 세고 겨루지 않는다
 /// (Listener 는 제스처 다툼에 끼지 않는다). 1배보다 작게 오므리면 1배로 돌아온다.
 class ZoomStage extends StatefulWidget {
-  const new({super.key, required this.builder});
+  const new({super.key, required this.builder, this.hold});
+
+  /// true 인 동안 두 손가락을 다른 일(글자·스티커 크기)에 쓴다 → 사진은 가만히.
+  final ValueListenable<bool>? hold;
 
   /// 지금 배율을 받아 그린다 (붓 크기가 배율을 따라간다).
   final Widget Function(BuildContext context, ValueListenable<double> zoom) builder;
@@ -21,6 +24,7 @@ class _ZoomStageState extends State<ZoomStage> {
   final _zoom = ValueNotifier<double>(1);
   final _at = <int, Offset>{};
   Offset _shift = Offset.zero;
+  bool _held = false;
 
   // 두 손가락이 닿았을 때의 가운데·벌린 거리·배율·자리.
   Offset _focal0 = Offset.zero;
@@ -41,6 +45,7 @@ class _ZoomStageState extends State<ZoomStage> {
 
   void _grab() {
     if (_at.length < 2) return;
+    _held = widget.hold?.value ?? false;
     final (f, s) = _two();
     _focal0 = f;
     _span0 = s;
@@ -76,7 +81,7 @@ class _ZoomStageState extends State<ZoomStage> {
         onPointerMove: (e) {
           if (!_at.containsKey(e.pointer)) return;
           _at[e.pointer] = e.localPosition;
-          if (_at.length >= 2) _pinch(box);
+          if (_at.length >= 2 && !_held) _pinch(box);
         },
         onPointerUp: (e) {
           _at.remove(e.pointer);

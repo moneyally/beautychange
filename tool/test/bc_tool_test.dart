@@ -926,4 +926,80 @@ $base  - id: x
       expect(dart, isNot(contains('Setting:')));
     });
   });
+
+  group('꾸미기 재료 (decor.yaml)', () {
+    Map<String, Object?> good() => {
+      'fonts': [
+        {
+          'id': 'basic',
+          'family': 'Pretendard',
+          'file': 'Pretendard-Bold.otf',
+          'weight': 700,
+          'scale': 1.0,
+          'label': 'decorFontBasic',
+        },
+      ],
+      'colors': ['#FFFFFF'],
+      'groups': [
+        {'id': 'heart', 'label': 'stickerGroupHeart', 'tint': false},
+      ],
+      'stickers': <String, Object?>{
+        'heart': [
+          ['red_heart', 300, 280],
+        ],
+      },
+    };
+    List<String> errorsOf(void Function(Map<String, Object?> y) change) {
+      final errors = <String>[];
+      final y = good();
+      change(y);
+      DecorSpec.parse(y, errors);
+      return errors;
+    }
+
+    test('맞는 목록은 통과하고, 겹친 이름·모르는 묶음·틀린 색은 알려 준다', () {
+      expect(errorsOf((_) {}), isEmpty);
+      expect(errorsOf((y) => y['colors'] = ['#fff']).single, contains('#fff'));
+      expect(errorsOf((y) => (y['colors']! as List).add('#FFFFFF')).single, contains('두 번'));
+      expect(
+        errorsOf((y) => (y['stickers']! as Map)['cat'] = <Object?>[]).single,
+        contains('모르는 묶음 cat'),
+      );
+      expect(errorsOf((y) => (y['stickers']! as Map)['heart'] = <Object?>[]), isNotEmpty);
+      expect(
+        errorsOf(
+          (y) => (y['stickers']! as Map)['heart'] = [
+            ['red_heart', 300],
+          ],
+        ),
+        isNotEmpty,
+      );
+    });
+
+    test('저장소의 글꼴·스티커 파일이 목록과 맞고, 어긋나면 잡는다', () {
+      final repo = Repo.find();
+      final errors = <String>[];
+      final s = Ssot.load(repo).decor;
+      expect(decorAssetErrors(s, repo), isEmpty);
+      final k = s.stickers.first;
+      final wrong = DecorSpec(
+        fonts: s.fonts,
+        colors: s.colors,
+        groups: s.groups,
+        stickers: [
+          (id: k.id, group: k.group, width: k.width + 1, height: k.height),
+          (id: 'no_such_sticker', group: k.group, width: 10, height: 10),
+        ],
+      );
+      errors.addAll(decorAssetErrors(wrong, repo));
+      expect(errors, hasLength(2));
+      expect(errors.first, contains('크기가 달라요'));
+      expect(errors.last, contains('no_such_sticker'));
+    });
+
+    test('WebP 가 아니거나 짧은 파일은 크기를 지어내지 않는다', () {
+      expect(webpSize(List.filled(40, 0)), isNull);
+      expect(webpSize('RIFF'.codeUnits), isNull);
+    });
+  });
 }

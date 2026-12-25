@@ -10,9 +10,11 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
@@ -119,6 +121,7 @@ class EditorState {
     this.deckBase,
     this.autoTone,
     this.faceId,
+    this.picked,
   }) : stack = stack ?? EditStack.empty;
 
   final EditorStatus status;
@@ -146,6 +149,9 @@ class EditorState {
   /// 고른 얼굴 (per_face.dart faceIdOf). null = 모두에게. 얼굴이 둘 이상인 사진에서만 고른다 (ADR 0037).
   final int? faceId;
 
+  /// 고른 글자·스티커의 번호 (지금 연 도구 안에서).
+  final int? picked;
+
   /// 고를 수 있는 얼굴들 (왼쪽부터). 하나 이하면 고르는 줄을 보이지 않는다.
   List<FaceGeometry> get people => pickableFaces(faces);
 
@@ -170,6 +176,7 @@ class EditorState {
     EditStack? Function()? deckBase,
     Map<String, int>? autoTone,
     int? Function()? faceId,
+    int? Function()? picked,
   }) => EditorState(
     status: status ?? this.status,
     project: project ?? this.project,
@@ -185,6 +192,10 @@ class EditorState {
     deckBase: deckBase != null ? deckBase() : this.deckBase,
     autoTone: autoTone ?? this.autoTone,
     faceId: faceId != null ? faceId() : this.faceId,
+    // 도구를 바꾸거나 닫으면 고른 것도 놓는다.
+    picked: picked != null
+        ? picked()
+        : (draft != null && draft()?.tool.id != this.draft?.tool.id ? null : this.picked),
   );
 }
 
@@ -224,7 +235,7 @@ class SaveFailed extends SaveOutcome {
 const editorMacros = {'adjust.auto'};
 
 /// 사진을 눌러 자리를 찍는 도구 (strokes 값). 누를 때마다 자리가 늘고, 완료하면 op 하나로 쌓인다(accumulate).
-const Set<String> brushTools = {blemishBrush, pushTool};
+const Set<String> brushTools = {blemishBrush, pushTool, mosaicTool};
 const blemishBrush = 'skin.blemish.manual';
 
 bool editorSupports(ToolDef tool) {
@@ -255,6 +266,10 @@ bool editorSupports(ToolDef tool) {
       case ParamType.strokes:
         // 붓 자리는 사진을 눌러 찍는다 (편집기 미리보기 위 누르기, editor_page _PreviewArea).
         if (brushTools.contains(tool.id)) continue;
+        return false;
+      case ParamType.layers:
+        // 글자·스티커는 사진 위에서 손으로 만진다 (decor_stage.dart).
+        if (layerTools.contains(tool.id)) continue;
         return false;
       case ParamType.text:
         return false;
@@ -555,7 +570,7 @@ class EditorController extends Notifier<EditorState> {
             // 치아 미백은 사진에 이가 보일 때만 (입을 다문 사진엔 누를 게 없다).
             (!live || t.id != 'skin.teeth' || hasTeeth) &&
             // 붓은 실시간 미리보기 위를 눌러 찍는다 — 네이티브 미리보기(Texture)엔 누를 자리가 아직 없다.
-            (live || !brushTools.contains(t.id)) &&
+            (live || !(brushTools.contains(t.id) || layerTools.contains(t.id))) &&
             // 잡티 자동은 지울 잡티를 찾은 사진에서만 (깨끗한 얼굴엔 막대를 움직여도 바뀌는 게 없다).
             (!live || t.id != 'skin.blemish.auto' || hasBlemishes) &&
             // 자동 보정은 이 사진을 분석해 둔 뒤에만.
@@ -590,8 +605,20 @@ class EditorController extends Notifier<EditorState> {
   /// 조절판에 보일 값. 실시간 렌더러만 있으면 그리는 값만 (하이라이트·그림자 등은 엔진이 붙을 때).
   List<ParamDef> paramsOf(ToolDef tool) => [
     for (final p in tool.params)
-      if (!liveOnly || liveSupportsParam(tool, p.name)) p,
+      if ((!liveOnly || liveSupportsParam(tool, p.name)) && _useful(tool, p.name)) p,
   ];
+
+  /// 지금 고른 값에서는 바꿔도 달라지는 게 없는 조절은 보이지 않는다.
+  bool _useful(ToolDef tool, String param) {
+    Object? now(String name) => state.draft?.tool.id == tool.id ? state.draft!.params[name] : null;
+    return switch ((tool.id, param)) {
+      (frameTool, 'size') => (now('frame') ?? 'none') != 'none',
+      // 필름은 늘 검은 띠다.
+      (frameTool, 'color') => !{'none', 'film', null}.contains(now('frame')),
+      (mosaicTool, 'strength') => now('style') != 'erase',
+      _ => true,
+    };
+  }
 
   List<ToolCategory> get categories => [
     for (final c in ToolCategory.values)
@@ -608,6 +635,7 @@ class EditorController extends Notifier<EditorState> {
     ToolCategory.makeup,
     ToolCategory.filter,
     ToolCategory.adjust,
+    ToolCategory.decor,
   };
 
   /// 고르기 전엔 '없음'인 도구: 화장은 색·모양·룩을 골라야 칠해진다. 열기만 해도 칠해지면 부위를 둘러보는 동안
@@ -697,7 +725,169 @@ class EditorController extends Notifier<EditorState> {
     setParam('strokes', [...strokes, stroke.toJson()]);
   }
 
-  /// 손으로 다듬기: 마지막 한 획을 뺀다.
+  /// 모자이크: 한 획을 더한다.
+  void addMosaic(MosaicStroke stroke) => _addMosaics([stroke]);
+
+  void _addMosaics(List<MosaicStroke> add) {
+    final d = state.draft;
+    if (d == null || d.tool.id != mosaicTool) return;
+    final strokes = [...?(d.params['strokes'] as List?)];
+    if (strokes.length + add.length > maxPushStrokes) return;
+    // 가린 게 없는데 지우개부터 문지르면 남길 게 없다.
+    if (strokes.isEmpty && add.every((s) => s.mode == MosaicMode.erase)) return;
+    setParam('strokes', [...strokes, for (final s in add) s.toJson()]);
+  }
+
+  /// 지금 고른 모자이크 방식·세기로 획을 바꾼다.
+  MosaicStroke mosaicStroke(PushStroke s) => MosaicStroke.from(
+    s,
+    mode: MosaicMode.of(state.draft?.params['style']),
+    strength: ((state.draft?.params['strength'] as num?) ?? 50).round(),
+  );
+
+  /// 찾은 얼굴을 모두 가린다. 지우개를 들고 있었어도 가리는 방식으로.
+  void hideFaces() {
+    final size = _space;
+    final d = state.draft;
+    if (d == null || size == null) return;
+    final mode = MosaicMode.of(d.params['style']);
+    _addMosaics([
+      for (final f in state.faces ?? const <FaceGeometry>[])
+        if (f.usable)
+          faceStroke(
+            f,
+            size.baseW,
+            size.baseH,
+            mode: mode == MosaicMode.erase ? MosaicMode.pixel : mode,
+            strength: ((d.params['strength'] as num?) ?? 50).round(),
+          ),
+    ]);
+  }
+
+  // ───────── 글자·스티커 (ADR 0042) ─────────
+
+  /// 화면이 알려 준 지금 자리 계산 (새로 넣는 것의 자리·크기를 정한다).
+  DecorSpace? _space;
+  // 화면이 그릴 때마다 알려 준다.
+  // ignore: use_setters_to_change_properties
+  void noteSpace(DecorSpace space) => _space = space;
+
+  /// 지금 연 도구의 글자·스티커.
+  List<DecorLayer> get layers => DecorLayer.parseAll(state.draft?.params['layers']);
+
+  DecorLayer? get pickedLayer => layers.where((l) => l.n == state.picked).firstOrNull;
+
+  bool get canAddLayer => layers.length < DecorLayer.maxLayers;
+
+  /// 사진 위에서 누른 것을 고른다. 다른 도구의 것이면 그 도구로 넘어간다.
+  Future<void> pickLayer(String tool, int? n) async {
+    final d = state.draft;
+    if (d?.tool.id != tool) {
+      final def = _registry[tool];
+      if (def == null || !toolsIn(def.category).contains(def)) return;
+      if (d == null) {
+        openTool(def);
+      } else {
+        await switchTool(def);
+      }
+    }
+    if (ref.mounted) state = state.copyWith(picked: () => n);
+  }
+
+  void _setLayers(List<DecorLayer> next) => setParam('layers', [for (final l in next) l.toJson()]);
+
+  void changeLayer(DecorLayer layer) => _setLayers([
+    for (final l in layers)
+      if (l.n == layer.n) layer else l,
+  ]);
+
+  /// 겹치는 순서의 맨 위 (글자·스티커를 함께 센다).
+  int get _topZ => [0, for (final p in decorLayersOf(previewPlan)) p.layer.z + 1].reduce(max);
+
+  void addText(String text) {
+    if (text.trim().isEmpty) return;
+    // 앞에 쓰던 글꼴·색·모양을 이어 쓴다 (한 사진 안에서 어울리게).
+    final like = pickedLayer ?? layers.lastOrNull;
+    _add(
+      (like ??
+              const DecorLayer(
+                n: 0,
+                x: 0.5,
+                y: 0.5,
+                size: 0.07,
+                text: '',
+                style: DecorStyle.shadow,
+              ))
+          .copyWith(text: text.trim(), opacity: 100),
+      share: 0.1,
+      // 가운데는 대개 얼굴이다.
+      down: 0.28,
+    );
+  }
+
+  void addSticker(String id) {
+    if (StickerDef.byId(id) == null) return;
+    final color = (pickedLayer ?? layers.lastOrNull)?.color ?? decorColors.first;
+    _add(DecorLayer(n: 0, x: 0.5, y: 0.5, size: 0.2, sticker: id, color: color), share: 0.3);
+  }
+
+  /// [share] = 사진 짧은 변에 견준 처음 크기, [down] = 가운데에서 내려놓는 만큼.
+  void _add(DecorLayer proto, {required double share, double down = 0}) {
+    final all = layers;
+    if (!canAddLayer) return;
+    final n = all.fold(0, (m, l) => max(m, l.n)) + 1;
+    var layer = proto.copyWith(n: n, z: _topZ);
+    if (_space case final s?) {
+      final inner = s.inner;
+      layer = layer.copyWith(size: share * inner.shortestSide / s.unit, turn: s.angleBase(0));
+      final wide = s.boxOf(layer).size.width / (inner.width * 0.86);
+      if (wide > 1) layer = layer.copyWith(size: layer.size / wide);
+      // 여러 개를 넣어도 똑같이 겹쳐 하나처럼 보이지 않게 조금씩 비켜 놓는다.
+      final step = Offset(inner.width, inner.height) * (0.035 * (all.length % 5));
+      final at = s.toBase(inner.center + step + Offset(0, inner.height * down));
+      layer = layer.copyWith(x: at.dx, y: at.dy);
+    }
+    _setLayers([...all, layer]);
+    state = state.copyWith(picked: () => n);
+  }
+
+  /// 고른 글자를 다시 쓴다. 다 지웠으면 글자도 없앤다.
+  void rewriteText(String text) {
+    final l = pickedLayer;
+    if (l == null) return;
+    text.trim().isEmpty ? deleteLayer() : changeLayer(l.copyWith(text: text.trim()));
+  }
+
+  void deleteLayer() {
+    final n = state.picked;
+    if (n == null) return;
+    _setLayers([
+      for (final l in layers)
+        if (l.n != n) l,
+    ]);
+    state = state.copyWith(picked: () => null);
+  }
+
+  void duplicateLayer() {
+    final l = pickedLayer;
+    if (l == null || !canAddLayer) return;
+    final n = layers.fold(0, (m, e) => max(m, e.n)) + 1;
+    _setLayers([
+      ...layers,
+      l.copyWith(n: n, z: _topZ, x: min(l.x + 0.05, 1), y: min(l.y + 0.05, 1)),
+    ]);
+    state = state.copyWith(picked: () => n);
+  }
+
+  void bringToFront() {
+    if (pickedLayer case final l?) changeLayer(l.copyWith(z: _topZ));
+  }
+
+  void flipLayer() {
+    if (pickedLayer case final l?) changeLayer(l.copyWith(flip: !l.flip));
+  }
+
+  /// 손으로 다듬기·모자이크: 마지막 한 획을 뺀다.
   void undoStroke() {
     final d = state.draft;
     final strokes = d?.params['strokes'];
@@ -734,12 +924,18 @@ class EditorController extends Notifier<EditorState> {
   }
 
   /// 세기 막대가 0 이라 그릴 게 없는 값인가 (그대로 ✓ 하면 빈 기록을 남기지 않는다).
-  bool _blank(ToolDraft d) => d.params['amount'] == 0 || _emptyBrush(d);
+  bool _blank(ToolDraft d) =>
+      d.params['amount'] == 0 ||
+      _emptyBrush(d) ||
+      (layerTools.contains(d.tool.id) && (d.params['layers'] as List? ?? const []).isEmpty) ||
+      (d.tool.id == frameTool && (d.params['frame'] ?? 'none') == 'none');
 
   /// 붓을 열어만 보고 아무 데도 안 댔다 (붓 크기만 바꿨어도) — 기록을 남기지 않는다.
   bool _emptyBrush(ToolDraft d) =>
       brushTools.contains(d.tool.id) &&
-      (d.params[d.tool.id == pushTool ? 'strokes' : 'spots'] as List? ?? const []).isEmpty;
+      // 모자이크는 앞에 가린 것을 이어서 고친다 → 다 지웠으면 '다 지움'도 남겨야 한다.
+      !d.applied &&
+      (d.params[d.tool.id == blemishBrush ? 'spots' : 'strokes'] as List? ?? const []).isEmpty;
 
   /// 묶음 화면 아래 탭으로 다른 묶음에: 바꾼 값은 확정하고, 새 묶음의 첫 도구를 연다.
   /// ✕ 는 새 묶음에서 한 것만 되돌린다 (앞 묶음에서 끝낸 일까지 사라지지 않게).

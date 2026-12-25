@@ -16,14 +16,19 @@ import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/editor/color_panels.dart';
 import 'package:beautychange/features/editor/crop_frame.dart';
+import 'package:beautychange/features/editor/decor_panels.dart';
+import 'package:beautychange/features/editor/decor_stage.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/face_picker.dart';
+import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/push_layer.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
+import 'package:beautychange/features/editor/swatch_row.dart';
 import 'package:beautychange/features/editor/tool_icons.dart';
 import 'package:beautychange/features/editor/zoom_stage.dart';
 import 'package:beautychange/features/presets/preset_bar.dart';
@@ -345,14 +350,30 @@ class _Failed extends StatelessWidget {
 Widget _photoFailed(BuildContext context, VoidCallback retry) =>
     _Failed(error: EngineErrorCode.decode, onRetry: retry);
 
-class _PreviewArea extends StatelessWidget {
+class _PreviewArea extends StatefulWidget {
   const new({required this.state, required this.controller});
 
   final EditorState state;
   final EditorController controller;
 
   @override
+  State<_PreviewArea> createState() => _PreviewAreaState();
+}
+
+class _PreviewAreaState extends State<_PreviewArea> {
+  /// 글자·스티커를 고른 동안 두 손가락은 그것의 크기 (사진은 가만히).
+  final ValueNotifier<bool> _hold = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _hold.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final controller = widget.controller;
     final l = AppLocalizations.of(context);
     final preview = state.preview;
     final project = state.project;
@@ -379,7 +400,10 @@ class _PreviewArea extends StatelessWidget {
         ),
       );
     }
-    final pushing = draft?.tool.id == pushTool;
+    final tool = draft?.tool.id;
+    final layering = layerTools.contains(tool);
+    // 손가락이 사진 위에서 다른 일을 하는 도구.
+    final pushing = tool == pushTool || tool == mosaicTool || layering;
     final Widget image;
     if (preview != null) {
       image = AspectRatio(
@@ -390,11 +414,13 @@ class _PreviewArea extends StatelessWidget {
       // 네이티브 엔진이 없으면 Flutter 안에서 같은 계획을 바로 그린다 (ADR 0016). 비교 중이면 원본.
       // 잡티 붓을 열어 두면 사진을 누른 자리를 지운다.
       final spots = draft != null && draft.tool.id == blemishBrush && !state.comparing;
-      final push = draft != null && draft.tool.id == pushTool && !state.comparing;
+      final push = tool == pushTool && !state.comparing;
+      final hiding = tool == mosaicTool && !state.comparing;
       double unit(String name) => ((draft!.params[name] as num?) ?? 0) / 100;
       image = ZoomStage(
         // 사진이 바뀌면 확대도 처음부터.
         key: ValueKey('editor.zoom.${project.id}'),
+        hold: _hold,
         builder: (context, zoom) => LivePhoto(
           sourcePath: project.sourcePath,
           plan: state.comparing ? controller.originalPlan : controller.previewPlan,
@@ -409,11 +435,37 @@ class _PreviewArea extends StatelessWidget {
           ring: controller.canPickFace && !state.comparing ? state.pickedFace : null,
           brush: push
               ? PushBrush(
-                  mode: PushMode.of(draft.params['mode']),
+                  mode: PushMode.of(draft!.params['mode']),
                   size: unit('size'),
                   strength: unit('strength'),
                   zoom: zoom,
                   onStroke: controller.addStroke,
+                )
+              : hiding
+              ? PushBrush(
+                  mode: PushMode.push,
+                  size: unit('size'),
+                  strength: unit('strength'),
+                  zoom: zoom,
+                  onStroke: (s) => controller.addMosaic(controller.mosaicStroke(s)),
+                  mosaic: controller.mosaicStroke,
+                )
+              : null,
+          // 글자·스티커는 도구를 열지 않았어도 누르면 다시 고칠 수 있다. 다른 도구 중엔 손대지 않는다.
+          decor: (draft == null || layering) && !state.comparing
+              ? DecorEdit(
+                  tool: tool,
+                  picked: state.picked,
+                  zoom: zoom,
+                  hold: _hold,
+                  onSpace: controller.noteSpace,
+                  onPick: (tool, n) => unawaited(controller.pickLayer(tool, n)),
+                  onChange: controller.changeLayer,
+                  onDelete: controller.deleteLayer,
+                  onDuplicate: () => addDecor(context, controller, controller.duplicateLayer),
+                  onCorner: () => tool == textTool
+                      ? unawaited(writeText(context, controller, again: true))
+                      : controller.flipLayer(),
                 )
               : null,
         ),
@@ -711,6 +763,7 @@ class _ToolButton extends StatelessWidget {
     ToolCategory.filter => Icons.filter_vintage_outlined,
     ToolCategory.adjust => Icons.tune,
     ToolCategory.edit => Icons.crop_rotate,
+    ToolCategory.decor => Icons.auto_fix_high_outlined,
     ToolCategory.ai => Icons.auto_awesome,
   };
 }
@@ -1080,7 +1133,17 @@ class _ParamControl extends StatelessWidget {
           selected: c.nothingChosen ? null : value as String?,
           onSelect: (id) => id == null ? c.setParam('amount', 0) : c.setParam(param.name, id),
         );
-      case ParamType.enumeration when draft.tool.id == pushTool:
+      case ParamType.enumeration when draft.tool.id == frameTool:
+        final path = c.sourcePath;
+        if (path == null) return const SizedBox.shrink();
+        return FrameChoices(
+          sourcePath: path,
+          kinds: param.values,
+          selected: value as String?,
+          color: draft.params['color'],
+          onSelect: (id) => c.setParam(param.name, id),
+        );
+      case ParamType.enumeration when draft.tool.id == pushTool || draft.tool.id == mosaicTool:
         // 붓 방식은 이름만 봐도 안다 → 앞 이름 없이 한 줄에. 좁은 화면·큰 글씨에선 옆으로 넘긴다.
         return SizedBox(
           height: BcSize.touchTarget,
@@ -1092,7 +1155,9 @@ class _ParamControl extends StatelessWidget {
                 children: [
                   for (final option in param.values)
                     ChoiceChip(
-                      key: ValueKey('push.mode.$option'),
+                      key: ValueKey(
+                        '${draft.tool.id == pushTool ? 'push' : 'mosaic'}.mode.$option',
+                      ),
                       label: Text(
                         paramValueLabel(l, option),
                         textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
@@ -1145,7 +1210,7 @@ class _ParamControl extends StatelessWidget {
       case ParamType.hsl8:
         return HslPanel(value: value, onChanged: (v) => c.setParam(param.name, v));
       case ParamType.color when param.values.isNotEmpty:
-        return _SwatchRow(
+        return SwatchRow(
           colors: param.values,
           selected: c.nothingChosen ? null : value as String?,
           onSelect: (hex) => c.setParam(param.name, hex),
@@ -1173,6 +1238,10 @@ class _ParamControl extends StatelessWidget {
             ),
           ],
         );
+      case ParamType.strokes when draft.tool.id == mosaicTool:
+        return MosaicBar(c: c, draft: draft);
+      case ParamType.layers:
+        return draft.tool.id == textTool ? TextPanel(c: c) : StickerPanel(c: c);
       case ParamType.strokes when draft.tool.id == blemishBrush:
         // 붓: 사진을 눌러 찍는다. 여기는 안내 한 줄 + 방금 찍은 자리 되돌리기.
         final count = value is List ? value.length : 0;
@@ -1201,64 +1270,5 @@ class _ParamControl extends StatelessWidget {
         // editorSupports 가 이런 도구를 목록에서 뺀다.
         return const SizedBox.shrink();
     }
-  }
-}
-
-/// 색 동그라미 줄 (화장 팔레트, tools.yaml values). 동그라미 BcSize.swatch, 누르는 칸 48dp.
-/// 색 이름은 화면에 쓰지 않고 접근성 라벨로 몇 번째 색인지만 읽어 준다.
-class _SwatchRow extends StatelessWidget {
-  const new({required this.colors, required this.selected, required this.onSelect});
-
-  final List<String> colors;
-  final String? selected;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final t = BcTheme.of(context);
-    return SizedBox(
-      height: BcSize.touchTarget,
-      child: ListView.separated(
-        key: const ValueKey('editor.swatches'),
-        scrollDirection: Axis.horizontal,
-        itemCount: colors.length,
-        separatorBuilder: (_, _) => const SizedBox(width: BcSpace.xs),
-        itemBuilder: (context, i) {
-          final hex = colors[i];
-          final on = hex.toUpperCase() == selected?.toUpperCase();
-          final color = Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
-          return Semantics(
-            selected: on,
-            button: true,
-            label: l.makeupSwatch(i + 1),
-            child: InkResponse(
-              key: ValueKey('editor.swatch.$hex'),
-              onTap: () => onSelect(hex),
-              radius: BcSize.touchTarget / 2,
-              child: SizedBox.square(
-                dimension: BcSize.touchTarget,
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: BcMotion.fast,
-                    width: BcSize.swatch,
-                    height: BcSize.swatch,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: on ? t.accent : t.border,
-                        width: on ? 2.5 : 1,
-                        strokeAlign: BorderSide.strokeAlignOutside,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
   }
 }

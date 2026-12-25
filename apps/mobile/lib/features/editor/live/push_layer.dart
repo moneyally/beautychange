@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,7 @@ class PushBrush {
     required this.strength,
     required this.zoom,
     required this.onStroke,
+    this.mosaic,
   });
 
   final PushMode mode;
@@ -29,6 +31,9 @@ class PushBrush {
   /// 지금 확대 배율 — 확대하면 붓도 그만큼 작은 자리를 만진다 (손가락 아래 크기는 늘 같다).
   final ValueListenable<double> zoom;
   final ValueChanged<PushStroke> onStroke;
+
+  /// 모자이크 붓이면 획을 모자이크로 바꾸는 법. 톡 누르기만 해도 한 획이다.
+  final MosaicStroke Function(PushStroke stroke)? mosaic;
 
   double radiusOn(Size box) => box.longestSide * (0.02 + 0.12 * size) / zoom.value;
 }
@@ -151,11 +156,12 @@ class _PushLayerState extends State<PushLayer> {
   void _end(PointerEvent e) {
     _down.remove(e.pointer);
     _timer?.cancel();
-    final s = _stroke;
+    var s = _stroke;
     _stroke = null;
     if (!mounted) return;
     setState(() => _finger = null);
     if (s == null) return;
+    if (widget.brush.mosaic != null && s.points.length == 1) s = s.add(s.points.first);
     if (s.draws) {
       widget.onDone(s);
     } else {

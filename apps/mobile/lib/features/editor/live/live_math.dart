@@ -4,9 +4,11 @@ import 'dart:ui' show Offset, Size;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
+import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
+import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
@@ -363,6 +365,10 @@ const Set<String> liveTools = {
   'effect.bloom',
   'effect.flash',
   'overlay.datestamp',
+  textTool,
+  stickerTool,
+  frameTool,
+  mosaicTool,
   ...makeupTools,
 };
 
@@ -481,6 +487,9 @@ class LiveRecipe {
     this.reshapeOwn = const Own(),
     this.makeupOwn = const Own(),
     this.push = const [],
+    this.decor = const [],
+    this.mosaic = const [],
+    this.frame,
   });
 
   /// [crop] 이 false 면 자르기를 빼고 만든다 (자르기 틀을 고르는 동안 전체 그림을 보여 줄 때).
@@ -587,6 +596,10 @@ class LiveRecipe {
       reshapeOwn: Own.read(plan, reshape, (id) => reshapeOf(plan, face: id)),
       makeupOwn: Own.read(plan, makeup, (id) => makeupOf(plan, face: id)),
       push: pushStrokesOf(plan),
+      decor: decorLayersOf(plan),
+      mosaic: mosaicOf(plan),
+      // 자르는 동안에는 사진만 본다.
+      frame: crop ? frameOf(plan) : null,
     );
   }
 
@@ -667,6 +680,15 @@ class LiveRecipe {
 
   /// 손으로 다듬은 획들 (push_field.dart). 얼굴형 다음, 톤 앞.
   final List<PushStroke> push;
+
+  /// 사진 위에 얹은 글자·스티커, 아래에서 위 순서 (live_decor.dart).
+  final List<Placed> decor;
+
+  /// 모자이크 획 (live_mosaic.dart). 효과까지 끝난 사진 위, 글자·스티커 아래.
+  final List<MosaicStroke> mosaic;
+
+  /// 사진 바깥에 두르는 틀. null = 없음.
+  final Frame? frame;
 
   bool get _hasSkin => skin != noSkin || !skinOwn.isEmpty;
 

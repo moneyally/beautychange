@@ -14,7 +14,8 @@ tools:
     skin.teeth, skin.detail, face.shape.slim, face.shape.small, face.chin.length, face.jaw.vline, face.width,
     body.liquify, face.eyes.size, face.eyes.aegyo, face.midface.length, face.nose.size, face.mouth.size, makeup.look, makeup.lip, makeup.blush, makeup.eyeshadow, makeup.lens, makeup.brow,
     adjust.auto, adjust.basic, filter.lut, effect.grain, effect.vignette, effect.sparkle, effect.flash,
-    effect.bloom, edit.rotate, overlay.datestamp, edit.crop
+    effect.bloom, edit.rotate, overlay.datestamp, edit.crop,
+    overlay.text, overlay.sticker, overlay.frame, overlay.mosaic
   ]
   pro: [
     face.cheekbone, face.forehead.height, face.eyes.height, face.eyes.distance, face.eyes.tilt, face.nose.wing,
@@ -64,4 +65,30 @@ face_effects:
 id_photos:
   free: [
     passport, license, foreigner, resume_3x4, resume_35x45, profile
+  ]
+
+# 꾸미기 글꼴·스티커는 전부 무료 (ADR 0042). 저장된 작업에 이름이 들어가 있어 지우면 사진이 달라진다.
+decor_fonts:
+  free: [
+    basic, gothic, serif, melody, pen, pencil, round, jua, bagel, poster, sign, caveat, playfair, pacifico,
+    bebas
+  ]
+
+stickers:
+  free: [
+    doodle_heart_line, doodle_heart_fill, doodle_heart_pair, doodle_hearts_fly, doodle_star_line,
+    doodle_star_fill, doodle_twinkle, doodle_twinkles, doodle_crown, doodle_bow, doodle_smile, doodle_daisy,
+    doodle_tulip, doodle_cherry, doodle_cloud, doodle_moon, doodle_bolt, doodle_arrow_curve, doodle_arrow_loop,
+    doodle_circle, doodle_underline, doodle_wave, doodle_burst, doodle_bubble, doodle_note, doodle_butterfly,
+    red_heart, pink_heart, light_blue_heart, white_heart, black_heart, purple_heart, sparkling_heart,
+    two_hearts, heart_with_ribbon, heart_with_arrow, growing_heart, revolving_hearts, kiss_mark, love_letter,
+    sparkles, star, glowing_star, dizzy, crescent_moon, sun, cloud, rainbow, snowflake, fire, high_voltage,
+    bubbles, ringed_planet, party_popper, cherry_blossom, tulip, rose, sunflower, blossom, hibiscus, bouquet,
+    four_leaf_clover, maple_leaf, butterfly, leaf_fluttering_in_wind, lotus, hyacinth, rabbit_face, bear,
+    teddy_bear, cat_face, dog_face, panda, hatching_chick, front_facing_baby_chick, unicorn, hamster, fox,
+    swan, dove, koala, pig_face, penguin, cherries, strawberry, peach, lemon, shortcake, cupcake,
+    birthday_cake, soft_ice_cream, doughnut, cookie, lollipop, bubble_tea, hot_beverage, clinking_glasses,
+    croissant, grapes, ribbon, crown, ring, gem_stone, sunglasses, lipstick, balloon, wrapped_gift, camera,
+    headphone, musical_notes, film_frames, magic_wand, christmas_tree, snowman_without_snow, hundred_points,
+    ferris_wheel, airplane, speech_balloon, thought_balloon
   ]

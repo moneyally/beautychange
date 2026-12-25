@@ -65,7 +65,7 @@ const _filterPixels = 160;
 const _lookPixels = 240;
 
 /// 고를 때 쓰는 카드 하나: 그림 + 이름. 고른 것은 테두리와 ✓.
-class _ChoiceCard extends StatelessWidget {
+class ChoiceCard extends StatelessWidget {
   const new({
     super.key,
     required this.label,
@@ -371,7 +371,7 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
               final f = _slots[i].filter;
               final base = _base;
               final image = f == null ? base : _imageOf(f) ?? base;
-              return _ChoiceCard(
+              return ChoiceCard(
                 key: ValueKey('editor.filter.${f?.id ?? 'none'}'),
                 label: filterLabel(l, f?.id),
                 selected: f?.id == widget.selected,
@@ -488,7 +488,7 @@ class _LookChoicesState extends State<LookChoices> {
         separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
         itemBuilder: (context, i) {
           final look = i == 0 ? null : widget.looks[i - 1];
-          return _ChoiceCard(
+          return ChoiceCard(
             key: ValueKey('editor.look.${look ?? 'none'}'),
             label: look == null ? l.editorLookNone : paramValueLabel(l, look),
             selected: look == widget.selected,

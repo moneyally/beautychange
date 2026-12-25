@@ -4,13 +4,17 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/features/editor/decor_stage.dart';
 import 'package:beautychange/features/editor/live/baked.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/open_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
@@ -18,6 +22,7 @@ import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/push_layer.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -357,6 +362,110 @@ void paintRecipeEffects(
   );
 }
 
+/// 효과까지 끝난 결과를 작게 (모자이크 칸의 색). 반짝이·그레인은 칸으로 뭉개면 사라지므로 뺀다.
+ui.Picture _smallResult(
+  ui.Image base,
+  ui.Image? filtered,
+  LiveRecipe r,
+  int w,
+  int h, {
+  required ui.FragmentProgram? program,
+  required (ui.Image, ui.Image)? tone,
+  required ui.Image? curve,
+  required List<FaceGeometry> faces,
+  required PushField? push,
+}) => _record((c) {
+  final size = Size(w.toDouble(), h.toDouble());
+  if (program != null && tone != null) {
+    paintRecipeTone(
+      c,
+      program,
+      tone.$1,
+      tone.$2,
+      r,
+      w,
+      h,
+      curve: curve,
+      faces: faces,
+      baseW: base.width,
+      baseH: base.height,
+      push: push,
+    );
+  } else {
+    paintRecipe(c, size, base, filtered, r);
+  }
+  paintRecipeMakeup(c, size, base.width, base.height, r, faces, push: push);
+  if (hasEffects(r.effects)) paintRecipeEffects(c, size, base, r);
+});
+
+/// 미리보기용 작은 결과 (그래픽 칩에서 바로).
+ui.Image smallResultSync(
+  ui.Image base,
+  ui.Image? filtered,
+  LiveRecipe r, {
+  ui.FragmentProgram? program,
+  ui.Image? curve,
+  List<FaceGeometry> faces = const [],
+  PushField? push,
+}) {
+  final out = r.outputSize(base.width, base.height);
+  final (:w, :h) = mosaicSourceSize(out.w, out.h);
+  final tone = r.hasTone && program != null ? toneInputsSync(base, filtered, r, w, h) : null;
+  final pic = _smallResult(
+    base,
+    filtered,
+    r,
+    w,
+    h,
+    program: program,
+    tone: tone,
+    curve: curve,
+    faces: faces,
+    push: push,
+  );
+  final image = pic.toImageSync(w, h);
+  pic.dispose();
+  _dropPair(tone);
+  return image;
+}
+
+/// 저장용 작은 결과: 다 그려질 때까지 기다린다.
+Future<ui.Image> smallResult(
+  ui.Image base,
+  ui.Image? filtered,
+  LiveRecipe r, {
+  ui.FragmentProgram? program,
+  ui.Image? curve,
+  List<FaceGeometry> faces = const [],
+  PushField? push,
+}) async {
+  final out = r.outputSize(base.width, base.height);
+  final (:w, :h) = mosaicSourceSize(out.w, out.h);
+  final tone = r.hasTone && program != null ? await toneInputs(base, filtered, r, w, h) : null;
+  final pic = _smallResult(
+    base,
+    filtered,
+    r,
+    w,
+    h,
+    program: program,
+    tone: tone,
+    curve: curve,
+    faces: faces,
+    push: push,
+  );
+  final image = await pic.toImage(w, h);
+  pic.dispose();
+  _dropPair(tone);
+  return image;
+}
+
+void _dropPair((ui.Image, ui.Image)? pair) {
+  if (pair == null) return;
+  pair.$1.dispose();
+  if (!identical(pair.$1, pair.$2)) pair.$2.dispose();
+}
+
 /// 톤 셰이더 (shaders/live_tone.frag). 한 번만 읽는다. 못 읽으면 null (톤은 그리지 않고 나머지는 그대로).
 Future<ui.FragmentProgram?> liveToneProgram() =>
     _toneProgram ??= ui.FragmentProgram.fromAsset('shaders/live_tone.frag')
@@ -494,6 +603,8 @@ class LivePhoto extends StatefulWidget {
     this.onTapBase,
     this.ring,
     this.brush,
+    this.decor,
+    this.stickers,
     this.failed,
   });
 
@@ -518,6 +629,12 @@ class LivePhoto extends StatefulWidget {
 
   /// 손으로 다듬는 붓 (push_layer.dart). null 이면 손가락을 받지 않는다.
   final PushBrush? brush;
+
+  /// 글자·스티커를 만지는 방법 (decor_stage.dart). null 이면 그리기만.
+  final DecorEdit? decor;
+
+  /// 풀어 둔 스티커 그림 (기본 = 앱 전체가 함께 쓰는 것).
+  final StickerImages? stickers;
 
   /// 사진을 끝내 못 풀었을 때 보일 것 (받은 함수를 부르면 다시 푼다). null 이면 빈 자리.
   final Widget Function(BuildContext context, VoidCallback retry)? failed;
@@ -580,6 +697,10 @@ class _LivePhotoState extends State<LivePhoto> {
   DateTime? _date;
   String? _dateFor;
   ui.Image? _grain;
+
+  // 모자이크 칸 그림 (보정이 바뀌거나 새 칸 크기가 나오면 다시).
+  MosaicTiles _tiles = const {};
+  (ui.Image, ui.Image?, LiveRecipe, ui.Image?, PushField?, int)? _tilesFor;
 
   // 곡선 표 그림 (곡선 값이 바뀔 때만 새로). 바꾼 뒤 옛 그림은 다음 화면이 그려진 다음에 놓는다
   // (그리던 그림이 놓인 그림을 읽지 않게).
@@ -647,6 +768,79 @@ class _LivePhotoState extends State<LivePhoto> {
     setState(() => _sparkles = found);
   }
 
+  StickerImages get _stickers => widget.stickers ?? stickerImages;
+
+  /// 새로 얹은 스티커 그림을 풀고, 다 풀리면 다시 그린다.
+  Future<void> _ensureStickers(List<Placed> layers) async {
+    if (await _stickers.load(layers) && mounted) setState(() {});
+  }
+
+  /// 모자이크 칸 그림. 획만 늘 때는(같은 칸 크기) 만든 것을 다시 쓴다.
+  MosaicTiles _mosaic(
+    ui.Image source,
+    ui.Image? filtered,
+    LiveRecipe r,
+    PushField? field,
+    List<MosaicStroke> strokes,
+  ) {
+    if (strokes.isEmpty) {
+      _dropTiles();
+      return const {};
+    }
+    final curve = r.finish.curve == null ? null : _curve(r.finish);
+    final old = _tilesFor;
+    final fresh =
+        old != null &&
+        identical(old.$1, source) &&
+        identical(old.$2, filtered) &&
+        _RecipePainter.same(old.$3, r) &&
+        old.$3.finish.key == r.finish.key &&
+        old.$3.makeup == r.makeup &&
+        old.$3.makeupOwn == r.makeupOwn &&
+        old.$3.effects == r.effects &&
+        identical(old.$4, curve) &&
+        identical(old.$5, field) &&
+        old.$6 == (field?.version ?? 0) &&
+        strokes.every(
+          (s) =>
+              s.mode == MosaicMode.erase ||
+              _tiles.containsKey((s.cells, s.mode == MosaicMode.blur)),
+        );
+    if (fresh) return _tiles;
+    _dropTiles();
+    final small = smallResultSync(
+      source,
+      filtered,
+      r,
+      program: _program,
+      curve: curve,
+      faces: widget.faces,
+      push: field,
+    );
+    final out = r.outputSize(source.width, source.height);
+    final size = Size(out.w.toDouble(), out.h.toDouble());
+    _tiles = mosaicTilesSync(small, strokes, size, _spaceOf(r, source, size).unit);
+    small.dispose();
+    _tilesFor = (source, filtered, r, curve, field, field?.version ?? 0);
+    return _tiles;
+  }
+
+  static DecorSpace _spaceOf(LiveRecipe r, ui.Image base, Size outer, {Frame? frame}) =>
+      DecorSpace(recipe: r, baseW: base.width, baseH: base.height, outer: outer, frame: frame);
+
+  void _dropTiles() {
+    final old = _tiles;
+    _tiles = const {};
+    _tilesFor = null;
+    if (old.isEmpty) return;
+    // 그리던 그림이 놓인 그림을 읽지 않게 다음 화면이 그려진 뒤에.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final i in old.values) {
+        i.dispose();
+      }
+    });
+  }
+
   ui.Image? _curve(Finish f) {
     final table = f.curve;
     if (table == null) return null;
@@ -679,6 +873,7 @@ class _LivePhotoState extends State<LivePhoto> {
     _curveImage = null;
     _curveKey = null;
     _dropTone();
+    _dropTiles();
     _warpBase?.dispose();
     _warpBase = null;
     _warpFiltered?.dispose();
@@ -924,13 +1119,17 @@ class _LivePhotoState extends State<LivePhoto> {
     }
     final r = LiveRecipe.from(widget.plan, crop: widget.applyCrop);
     final out = r.outputSize(base.width, base.height);
-    final aspect = out.w / out.h;
+    final photo = Size(out.w.toDouble(), out.h.toDouble());
+    final paper = framedSize(r.frame, photo);
     final rawFiltered = r.filterId == _filteredFor ? _filtered : null;
     _noteTone((r.tone, r.skin, r.reshape, r.heal, r.skinOwn, r.reshapeOwn));
     // 잡티 → 얼굴형 → 톤 순서 (저장기와 같은 순서). 막대를 끄는 동안은 작은 그림으로 — 손 떼면 선명한 그림.
     final job = r.heal.jobFor(widget.faces);
     final small = _quickTone ? _small : null;
-    final field = _field.of([...r.push, ?_stroke], base.width, base.height);
+    // 긋고 있는 획은 붓에 따라 밀기 또는 모자이크.
+    final hide = widget.brush?.mosaic;
+    final hidden = [...r.mosaic, if ((hide, _stroke) case (final f?, final s?)) f(s)];
+    final field = _field.of([...r.push, if (hide == null) ?_stroke], base.width, base.height);
     final warped = _warped(
       small != null ? _healed(small, job, 1) : _healed(base, job, 0),
       r.reshape,
@@ -955,95 +1154,144 @@ class _LivePhotoState extends State<LivePhoto> {
     final makeup = r.hasMakeup && widget.faces.isNotEmpty;
     if (r.effects.sparkle > 0) unawaited(_ensureSparkles(r.effects));
     if (r.stamp != null) unawaited(_ensureDate());
+    if (r.decor.isNotEmpty) unawaited(_ensureStickers(r.decor));
+    final tiles = _mosaic(source, filtered, r, field, hidden);
     final date = _dateFor == widget.sourcePath ? _date : null;
-    return Center(
-      child: AspectRatio(
-        aspectRatio: aspect,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Baked(
-              pixelWidth: out.w,
-              epoch: _epoch,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CustomPaint(
-                    key: const ValueKey('editor.live'),
-                    painter: tone != null && program != null
-                        ? _TonePainter(
-                            program,
-                            tone.$1,
-                            tone.$2,
-                            r,
-                            _curve(r.finish),
-                            faces: widget.faces,
-                            baseW: base.width,
-                            baseH: base.height,
-                            push: field,
-                          )
-                        : _RecipePainter(source, filtered, r),
-                    foregroundPainter: effects || makeup
-                        ? _EffectsPainter(
-                            source,
-                            r,
-                            _sparkles,
-                            _grain,
-                            faces: makeup ? widget.faces : const [],
-                            effects: effects,
-                            push: field,
-                          )
-                        : null,
+    final content = Stack(
+      fit: StackFit.expand,
+      children: [
+        Baked(
+          pixelWidth: out.w,
+          epoch: _epoch,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(
+                key: const ValueKey('editor.live'),
+                painter: tone != null && program != null
+                    ? _TonePainter(
+                        program,
+                        tone.$1,
+                        tone.$2,
+                        r,
+                        _curve(r.finish),
+                        faces: widget.faces,
+                        baseW: base.width,
+                        baseH: base.height,
+                        push: field,
+                      )
+                    : _RecipePainter(source, filtered, r),
+                foregroundPainter: effects || makeup
+                    ? _EffectsPainter(
+                        source,
+                        r,
+                        _sparkles,
+                        _grain,
+                        faces: makeup ? widget.faces : const [],
+                        effects: effects,
+                        push: field,
+                      )
+                    : null,
+              ),
+              if (hidden.isNotEmpty)
+                CustomPaint(
+                  key: const ValueKey('editor.live.mosaic'),
+                  painter: _MosaicPainter(r, hidden, tiles, base.width, base.height),
+                ),
+              if ((r.stamp, date) case (final stamp?, final day?))
+                IgnorePointer(
+                  child: CustomPaint(
+                    key: const ValueKey('editor.live.stamp'),
+                    painter: _StampPainter(stamp, day),
                   ),
-                  if ((r.stamp, date) case (final stamp?, final day?))
-                    IgnorePointer(
-                      child: CustomPaint(
-                        key: const ValueKey('editor.live.stamp'),
-                        painter: _StampPainter(stamp, day),
-                      ),
-                    ),
-                ],
+                ),
+            ],
+          ),
+        ),
+        if (widget.ring case final f?)
+          _FaceRing(
+            key: ValueKey('editor.live.ring.${faceIdOf(f)}'),
+            recipe: r,
+            face: f,
+            baseW: base.width,
+            baseH: base.height,
+          ),
+        if (widget.brush case final brush?)
+          PushLayer(
+            key: const ValueKey('editor.live.push'),
+            brush: brush,
+            recipe: r,
+            baseW: base.width,
+            baseH: base.height,
+            onChanged: (s) => setState(() => _stroke = s),
+            onDone: (s) {
+              // 편집 기록에 들어간 계획이 같은 프레임에 내려온다 — 그림이 번쩍이지 않는다.
+              setState(() => _stroke = null);
+              brush.onStroke(s);
+            },
+          ),
+        if (widget.overlay case final overlay?) Builder(builder: overlay),
+        if (widget.onTapBase case final onTap?)
+          LayoutBuilder(
+            builder: (context, box) => GestureDetector(
+              key: const ValueKey('editor.live.tap'),
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (d) => onTap(
+                tapToBase(
+                  r,
+                  widget.faces,
+                  base.width,
+                  base.height,
+                  box.biggest,
+                  d.localPosition,
+                  push: field,
+                ),
               ),
             ),
-            if (widget.ring case final f?)
-              _FaceRing(
-                key: ValueKey('editor.live.ring.${faceIdOf(f)}'),
-                recipe: r,
-                face: f,
-                baseW: base.width,
-                baseH: base.height,
+          ),
+      ],
+    );
+    return Center(
+      child: AspectRatio(
+        aspectRatio: paper.width / paper.height,
+        child: Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            if (r.frame case final f?)
+              CustomPaint(
+                key: const ValueKey('editor.live.frame'),
+                painter: _FramePainter(f, photo, front: false),
               ),
-            if (widget.brush case final brush?)
-              PushLayer(
-                key: const ValueKey('editor.live.push'),
-                brush: brush,
-                recipe: r,
-                baseW: base.width,
-                baseH: base.height,
-                onChanged: (s) => setState(() => _stroke = s),
-                onDone: (s) {
-                  // 편집 기록에 들어간 계획이 같은 프레임에 내려온다 — 그림이 번쩍이지 않는다.
-                  setState(() => _stroke = null);
-                  brush.onStroke(s);
-                },
+            // 프레임이 있으면 사진은 종이 안쪽 칸에. 사진 위에서 일어나는 일(붓·누르기)은 전부 이 칸 기준이다.
+            CustomSingleChildLayout(delegate: _PhotoSlot(r.frame, photo), child: content),
+            if (r.frame case final f?)
+              IgnorePointer(child: CustomPaint(painter: _FramePainter(f, photo, front: true))),
+            // 흰 종이가 흰 화면에 묻히지 않게 끝을 알려 주는 가는 줄 (저장되지 않는다).
+            if (r.frame != null)
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(border: Border.all(color: BcTheme.of(context).border)),
+                ),
               ),
-            if (widget.overlay case final overlay?) Builder(builder: overlay),
-            if (widget.onTapBase case final onTap?)
-              LayoutBuilder(
-                builder: (context, box) => GestureDetector(
-                  key: const ValueKey('editor.live.tap'),
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (d) => onTap(
-                    tapToBase(
-                      r,
-                      widget.faces,
-                      base.width,
-                      base.height,
-                      box.biggest,
-                      d.localPosition,
-                      push: field,
-                    ),
+            if (r.decor.isNotEmpty)
+              IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    key: const ValueKey('editor.live.decor'),
+                    painter: _DecorPainter(r, base.width, base.height, _stickers, [
+                      for (final p in r.decor)
+                        if (p.layer.sticker case final id?) _stickers[id] != null,
+                    ]),
                   ),
+                ),
+              ),
+            if (widget.decor case final edit?)
+              LayoutBuilder(
+                builder: (context, box) => DecorStage(
+                  space: _spaceOf(r, base, box.biggest, frame: r.frame),
+                  layers: r.decor,
+                  edit: edit,
                 ),
               ),
           ],
@@ -1051,6 +1299,92 @@ class _LivePhotoState extends State<LivePhoto> {
       ),
     );
   }
+}
+
+/// 종이 안에서 사진이 놓이는 칸.
+class _PhotoSlot extends SingleChildLayoutDelegate {
+  const new(this.frame, this.photo);
+
+  final Frame? frame;
+  final Size photo;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints.tight(photoIn(frame, photo, constraints.biggest).size);
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => photoIn(frame, photo, size).topLeft;
+
+  @override
+  bool shouldRelayout(_PhotoSlot old) => old.frame != frame || old.photo != photo;
+}
+
+class _FramePainter extends CustomPainter {
+  const new(this.frame, this.photo, {required this.front});
+
+  final Frame frame;
+  final Size photo;
+  final bool front;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final inner = photoIn(frame, photo, size);
+    front
+        ? paintFrameFront(canvas, size, inner, frame)
+        : paintFrameBack(canvas, size, inner, frame);
+  }
+
+  @override
+  bool shouldRepaint(_FramePainter old) => old.frame != frame || old.photo != photo;
+}
+
+class _MosaicPainter extends CustomPainter {
+  const new(this.recipe, this.strokes, this.tiles, this.baseW, this.baseH);
+
+  final LiveRecipe recipe;
+  final List<MosaicStroke> strokes;
+  final MosaicTiles tiles;
+  final int baseW;
+  final int baseH;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final space = DecorSpace(recipe: recipe, baseW: baseW, baseH: baseH, outer: size);
+    paintMosaic(canvas, size, strokes, tiles, toOut: space.toOut, unit: space.unit);
+  }
+
+  @override
+  bool shouldRepaint(_MosaicPainter old) =>
+      !identical(old.tiles, tiles) ||
+      !listEquals(old.strokes, strokes) ||
+      !_RecipePainter.sameBase(old.recipe, recipe);
+}
+
+class _DecorPainter extends CustomPainter {
+  const new(this.recipe, this.baseW, this.baseH, this.images, this.loaded);
+
+  final LiveRecipe recipe;
+  final int baseW;
+  final int baseH;
+  final StickerImages images;
+
+  /// 스티커 그림이 풀렸는지 (풀리면 다시 그린다).
+  final List<bool> loaded;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintDecor(
+    canvas,
+    DecorSpace(recipe: recipe, baseW: baseW, baseH: baseH, outer: size, frame: recipe.frame),
+    recipe.decor,
+    images: images,
+  );
+
+  @override
+  bool shouldRepaint(_DecorPainter old) =>
+      !listEquals(old.recipe.decor, recipe.decor) ||
+      old.recipe.frame != recipe.frame ||
+      !listEquals(old.loaded, loaded) ||
+      !_RecipePainter.sameBase(old.recipe, recipe);
 }
 
 /// 잡티를 지운 그림 하나와 무엇으로 만들었는지.

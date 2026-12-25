@@ -6,7 +6,7 @@
 #
 # 필드
 #   id            카테고리.부위.도구 (EditOp.type 과 같음, 바꾸면 마이그레이션 필요)
-#   category      beauty | reshape | body | makeup | filter | adjust | edit | ai
+#   category      beauty | reshape | body | makeup | filter | adjust | edit | decor | ai
 #   part          묶음 안 작은 탭 (parts 중 하나, 생략 가능)
 #   stage         렌더 단계. stages 목록 순서대로 그린다 (사용자 적용 순서와 무관)
 #   sub           같은 단계 안에서의 순서 (작을수록 먼저). 생략하면 0
@@ -23,7 +23,8 @@
 #   credits       credit 등급 도구 1회 실행에 드는 크레딧 (성공했을 때만 차감)
 #   label         ARB 키 (apps/mobile/lib/l10n/app_ko.arb)
 #   params        이름: {type, min, max, default, values, kind}
-#                 type = int | bool | enum | color | asset | strokes | rect | text | curve | hsl8 | angle
+#                 type = int | bool | enum | color | asset | strokes | rect | text | curve | hsl8 | angle | layers
+#                 layers = 사진 위에 얹은 글자·스티커 목록 (edit_core DecorLayer, ADR 0042)
 #                 color 의 values = 고를 수 있는 색 동그라미 ("#RRGGBB", default 가 들어 있어야 함). 없으면 편집기에 안 뜬다.
 #                 int 슬라이더: 0~100 단방향, -50~50 양방향. default 는 '자연스러운 값'
 #
@@ -43,6 +44,7 @@ categories:
   - {id: filter,  label: categoryFilter}
   - {id: adjust,  label: categoryAdjust}
   - {id: edit,    label: categoryEdit}
+  - {id: decor,   label: categoryDecor}
   - {id: ai,      label: categoryAi}
 
 parts:
@@ -270,13 +272,13 @@ tools:
   - {id: bg.blur,          category: edit, stage: background, sub: 10, engine: mask, tier: free, scope: image, presetable: true, camera: q3, label: toolBgBlur,    params: {amount: {type: int, min: 0, max: 100, default: 50}}}
   - {id: bg.remove,        category: edit, stage: background, sub: 20, engine: mask, tier: pro,  scope: image, presetable: false, label: toolBgRemove,  params: {edges: {type: enum, values: [standard, hair], default: hair}}}
   - {id: bg.replace,       category: edit, stage: background, sub: 30, engine: mask, tier: pro,  scope: image, presetable: false, label: toolBgReplace, params: {background: {type: asset, kind: background}}}
-  - {id: overlay.text,     category: edit, stage: overlay, sub: 10, engine: gpu, tier: free, scope: layer, accumulate: true, presetable: false, label: toolText,    params: {text: {type: text}, font: {type: asset, kind: font}, color: {type: color, default: "#FFFFFF"}, frame: {type: rect}, opacity: {type: int, min: 0, max: 100, default: 100}}}
-  - {id: overlay.sticker,  category: edit, stage: overlay, sub: 20, engine: gpu, tier: free, scope: layer, accumulate: true, presetable: false, label: toolSticker, params: {sticker: {type: asset, kind: sticker}, frame: {type: rect}, opacity: {type: int, min: 0, max: 100, default: 100}}}
-  - {id: overlay.face_sticker, category: edit, stage: overlay, sub: 25, engine: gpu, tier: free, scope: face, accumulate: true, presetable: false, camera: q2, label: toolFaceSticker, params: {effect: {type: asset, kind: face_effect}, opacity: {type: int, min: 0, max: 100, default: 100}}}
-  - {id: overlay.glasses,  category: edit, stage: overlay, sub: 26, engine: gpu, tier: free, scope: face, presetable: false, camera: q2, label: toolVirtualGlasses, params: {frame: {type: asset, kind: glasses}, glitter: {type: int, min: 0, max: 100, default: 0}, lens_tint: {type: int, min: 0, max: 100, default: 0}}}
-  - {id: overlay.frame,    category: edit, stage: overlay, sub: 30, engine: gpu, tier: free, scope: image, presetable: false, label: toolFrame,   params: {frame: {type: asset, kind: frame}}}
-  - {id: overlay.mosaic,   category: edit, stage: overlay, sub: 40, engine: gpu, tier: free, scope: region, accumulate: true, presetable: false, label: toolMosaic, params: {strokes: {type: strokes}, style: {type: enum, values: [pixel, blur], default: pixel}}}
-  - {id: overlay.datestamp, category: edit, stage: overlay, sub: 50, engine: gpu, tier: free, scope: image, presetable: true, release: should, camera: q1, label: toolDateStamp, params: {style: {type: enum, values: [digicam, film, minimal], default: digicam}, corner: {type: enum, values: [bottom_right, bottom_left], default: bottom_right}}}
+  - {id: overlay.text,     category: decor, stage: overlay, sub: 10, engine: gpu, tier: free, scope: layer, presetable: false, label: toolText,    params: {layers: {type: layers}}}
+  - {id: overlay.sticker,  category: decor, stage: overlay, sub: 20, engine: gpu, tier: free, scope: layer, presetable: false, label: toolSticker, params: {layers: {type: layers}}}
+  - {id: overlay.face_sticker, category: decor, stage: overlay, sub: 25, engine: gpu, tier: free, scope: face, accumulate: true, presetable: false, camera: q2, label: toolFaceSticker, params: {effect: {type: asset, kind: face_effect}, opacity: {type: int, min: 0, max: 100, default: 100}}}
+  - {id: overlay.glasses,  category: decor, stage: overlay, sub: 26, engine: gpu, tier: free, scope: face, presetable: false, camera: q2, label: toolVirtualGlasses, params: {frame: {type: asset, kind: glasses}, glitter: {type: int, min: 0, max: 100, default: 0}, lens_tint: {type: int, min: 0, max: 100, default: 0}}}
+  - {id: overlay.frame,    category: decor, stage: overlay, sub: 8,  engine: gpu, tier: free, scope: image, presetable: false, label: toolFrame,   params: {frame: {type: enum, values: [none, thin, instant, round, film, stitch, scallop, tape], default: none}, color: {type: color, values: ["#FFFFFF", "#111114", "#F6F1E7", "#FFD9E3", "#D9E8FF", "#E1F3DB", "#EADCF8", "#FFF1B8"], default: "#FFFFFF"}, size: {type: int, min: 0, max: 100, default: 50}}}
+  - {id: overlay.mosaic,   category: decor, stage: overlay, sub: 5,  engine: gpu, tier: free, scope: region, presetable: false, label: toolMosaic, params: {style: {type: enum, values: [pixel, blur, erase], default: pixel}, strokes: {type: strokes}, size: {type: int, min: 0, max: 100, default: 40}, strength: {type: int, min: 0, max: 100, default: 50}}}
+  - {id: overlay.datestamp, category: decor, stage: overlay, sub: 7, engine: gpu, tier: free, scope: image, presetable: true, release: should, camera: q1, label: toolDateStamp, params: {style: {type: enum, values: [digicam, film, minimal], default: digicam}, corner: {type: enum, values: [bottom_right, bottom_left], default: bottom_right}}}
   - {id: edit.crop,        category: edit, stage: crop, sub: 10, engine: gpu, tier: free, scope: image, presetable: false, label: toolCrop, params: {rect: {type: rect}, aspect: {type: enum, values: [free, r1_1, r4_5, r3_4, r9_16, r16_9, id_photo], default: free}}}
 
   # ───────────── AI (CLOUD, 크레딧) ─────────────

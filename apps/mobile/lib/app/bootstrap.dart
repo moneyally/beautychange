@@ -8,6 +8,7 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/templates/template_shelf.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,9 +46,16 @@ Future<void> bootstrap() async {
   );
 }
 
-/// 앱에 넣은 글꼴의 사용 허락(OFL)을 오픈소스 라이선스 화면에 보인다 (OFL 조건).
+/// 앱에 넣은 글꼴(OFL)·스티커(MIT)의 사용 허락을 오픈소스 라이선스 화면에 보인다 (둘 다 허락 조건).
 void registerFontLicense() {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([BcFont.family], await rootBundle.loadString(BcFont.license));
+    yield LicenseEntryWithLineBreaks(
+      {for (final f in builtInDecorFonts) f.family}.difference({BcFont.family}).toList(),
+      await rootBundle.loadString('assets/fonts/decor/OFL.txt'),
+    );
+    yield LicenseEntryWithLineBreaks(const [
+      'Fluent Emoji',
+    ], await rootBundle.loadString('assets/stickers/FLUENT-LICENSE.txt'));
   });
 }

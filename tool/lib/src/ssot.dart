@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:bc_tool/src/ai_templates.dart';
+import 'package:bc_tool/src/decor.dart';
 import 'package:bc_tool/src/id_photos.dart';
 
 import 'package:bc_tool/src/repo.dart';
@@ -48,6 +49,9 @@ class Ssot {
     s.idPhotos = repo.exists('ssot/id_photos.yaml')
         ? IdPhotosSpec.parse(yaml('ssot/id_photos.yaml'), s.schemaErrors)
         : IdPhotosSpec.empty();
+    s.decor = repo.exists('ssot/decor.yaml')
+        ? DecorSpec.parse(yaml('ssot/decor.yaml'), s.schemaErrors)
+        : DecorSpec.empty();
     s.promises = yaml('ssot/promises.yaml');
     return s;
   }
@@ -65,6 +69,7 @@ class Ssot {
   late TokensSpec tokens;
   late AiTemplatesSpec aiTemplates;
   late IdPhotosSpec idPhotos;
+  late DecorSpec decor;
 
   /// 사용자에게 한 약속 (promises.dart brokenPromises 가 본다).
   late Map<String, Object?> promises;
@@ -73,7 +78,17 @@ class Ssot {
 
 // ───────────────────────── tools.yaml ─────────────────────────
 
-const toolCategories = ['beauty', 'reshape', 'body', 'makeup', 'filter', 'adjust', 'edit', 'ai'];
+const toolCategories = [
+  'beauty',
+  'reshape',
+  'body',
+  'makeup',
+  'filter',
+  'adjust',
+  'edit',
+  'decor',
+  'ai',
+];
 const engines = ['gpu', 'warp', 'mask', 'cloud'];
 const tiers = ['free', 'pro', 'credit'];
 const scopes = ['image', 'face', 'body', 'region', 'layer'];
@@ -91,6 +106,7 @@ const paramTypes = {
   'curve': 'curve',
   'hsl8': 'hsl8',
   'angle': 'angle',
+  'layers': 'layers',
 };
 
 final _toolId = RegExp(r'^[a-z]+(\.[a-z0-9_]+)+$');
@@ -185,7 +201,9 @@ class ToolsSpec {
     final parts = <CategorySpec>[];
     for (final c in root.objects('parts', optional: true)) {
       final f = Fields('tools.yaml.parts', c, errors)..onlyKeys({'id', 'label'});
-      parts.add(CategorySpec(f.str('id', pattern: RegExp(r'^[a-z]+$')), f.str('label', pattern: _arbKey)));
+      parts.add(
+        CategorySpec(f.str('id', pattern: RegExp(r'^[a-z]+$')), f.str('label', pattern: _arbKey)),
+      );
     }
     final stages = root.strings('stages');
     final tools = <ToolSpec>[];

@@ -10,8 +10,8 @@ Dart 대조식이 있는 것은 셰이더 그림과 시험으로 맞댄다. 기�
 | 2 ✅ | 필름 (`effect.film`): 빛 번짐·빛 샘·먼지 | 효과 단계 (Canvas) | 막대 2 + 빛 샘 칩 | 없음 | 아니오 |
 | 3 ✅ | 자동 보정 (`adjust.auto`, macro) | 작은 그림 분석 → `adjust.basic` 값 | [자동] 한 번 + 세기 막대 | 없음 | 아니오 |
 | 4 ✅ | 날짜 도장 (`overlay.datestamp`) | 효과 단계 위 글자 (TextPainter) | 모양·모서리 칩 | 없음 (DSEG7 글꼴 OFL 은 선택) | 아니오 |
-| 5 | 모자이크 (`overlay.mosaic`) | 붓 자국 clip + 작게 줄였다 키운 그림 | 붓 화면 (한 손가락 칠, 두 손가락 이동) | 없음 | 아니오 |
-| 6 | 글자·스티커 (`overlay.text`·`overlay.sticker`) | 레이어 (기준 폭 1000 배치 후 비율) | 끌기·두 손가락 확대·회전, 가운데 걸림 | 없음 (글꼴은 앱에 넣은 OFL) | 아니오 |
+| 5 ✅ | 모자이크 (`overlay.mosaic`, ADR 0042) | 붓 자국 clip + 작게 줄였다 키운 그림 | 붓 화면 (한 손가락 칠, 두 손가락 이동) | 없음 | 아니오 |
+| 6 ✅ | 글자·스티커 (`overlay.text`·`overlay.sticker`, ADR 0042) | 레이어 (기준 폭 1000 배치 후 비율) | 끌기·두 손가락 확대·회전, 가운데 걸림 | 없음 (글꼴은 앱에 넣은 OFL) | 아니오 |
 | 7 | 원근 (`edit.perspective`) | 호모그래피 셰이더 | 막대 2 + 격자 | 없음 | 아니오 |
 | 8 | 화장 (`makeup.*`) | 마스크 그림 + 섞기 셰이더 | 색 칩·세기 | 얼굴 점: ML Kit 윤곽으로 립·블러셔·눈썹 먼저, 렌즈·라이너는 MediaPipe(478점) 붙인 뒤 | 색 눈 확인 |
 | 9 | 배경 (`bg.*`) | 사람 마스크 + guided filter + 흐림 | 세기·테두리 | 분할 모델 (Android subject segmentation / iOS Vision) | 예 (모델) |

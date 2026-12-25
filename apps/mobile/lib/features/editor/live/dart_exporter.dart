@@ -7,9 +7,11 @@ import 'dart:ui' as ui;
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/photo_exif.dart';
@@ -65,8 +67,11 @@ class DartExporter {
     final limit = request.maxLongEdge > 0
         ? math.min(request.maxLongEdge, maxLongEdge)
         : maxLongEdge;
-    var base = await decodePhoto(request.sourcePath, maxLongEdge: limit);
     final r = LiveRecipe.from(request.plan);
+    var base = await decodePhoto(
+      request.sourcePath,
+      maxLongEdge: await _photoLimit(request.sourcePath, r, limit),
+    );
     if (!r.heal.isEmpty) {
       // 잡티·주름은 원본에서 먼저 고친다 (미리보기와 같은 자리 — 얼굴은 같은 기억). 필터는 지운 그림에 굽는다.
       final job = r.heal.jobFor(await faces.facesFor(request.sourcePath));
@@ -106,8 +111,19 @@ class DartExporter {
       }
     }
     final (:w, :h) = r.outputSize(base.width, base.height);
+    final photo = Size(w.toDouble(), h.toDouble());
+    final paper = framedSize(r.frame, photo);
+    final outer = Size(paper.width.roundToDouble(), paper.height.roundToDouble());
+    final inner = photoIn(r.frame, photo, outer);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
+    if (r.frame case final frame?) {
+      paintFrameBack(canvas, outer, inner, frame);
+      canvas
+        ..save()
+        ..translate(inner.left, inner.top)
+        ..clipRect(Offset.zero & photo);
+    }
     final program = r.hasTone ? await liveToneProgram() : null;
     (ui.Image, ui.Image)? tone;
     ui.Image? curve;
@@ -171,6 +187,23 @@ class DartExporter {
       );
     }
     overlay?.call(canvas, Size(w.toDouble(), h.toDouble()));
+    var tiles = const <(int, bool), ui.Image>{};
+    if (r.mosaic.isNotEmpty) {
+      // 효과까지 끝난 색으로 칸을 만든다 (미리보기와 같은 칸 수·같은 순서).
+      final small = await smallResult(
+        base,
+        filtered,
+        r,
+        program: program,
+        curve: curve,
+        faces: await faces.facesFor(request.sourcePath),
+        push: field,
+      );
+      final space = DecorSpace(recipe: r, baseW: base.width, baseH: base.height, outer: photo);
+      tiles = await mosaicTiles(small, r.mosaic, photo, space.unit);
+      small.dispose();
+      paintMosaic(canvas, photo, r.mosaic, tiles, toOut: space.toOut, unit: space.unit);
+    }
     if (r.stamp case final stamp?) {
       paintStamp(
         canvas,
@@ -180,8 +213,23 @@ class DartExporter {
       );
     }
     if (request.watermark) _watermark(canvas, Size(w.toDouble(), h.toDouble()));
+    if (r.frame case final frame?) {
+      canvas.restore();
+      paintFrameFront(canvas, outer, inner, frame);
+    }
+    if (r.decor.isNotEmpty) {
+      await stickerImages.load(r.decor);
+      paintDecor(
+        canvas,
+        DecorSpace(recipe: r, baseW: base.width, baseH: base.height, outer: outer, frame: r.frame),
+        r.decor,
+      );
+    }
     final picture = recorder.endRecording();
-    final out = await picture.toImage(w, h);
+    final out = await picture.toImage(outer.width.round(), outer.height.round());
+    for (final t in tiles.values) {
+      t.dispose();
+    }
     picture.dispose();
     final data = await out.toByteData();
     out.dispose();
@@ -193,7 +241,20 @@ class DartExporter {
       if (!identical(tone.$1, tone.$2)) tone.$2.dispose();
     }
     if (data == null) throw const EngineException(EngineErrorCode.unknown, 'no pixels');
-    return (data.buffer.asUint8List(), w, h);
+    return (data.buffer.asUint8List(), outer.width.round(), outer.height.round());
+  }
+
+  /// 프레임을 두르면 그만큼 커진다 → 다 합쳐도 [limit] 을 안 넘게 사진을 조금 작게 푼다.
+  static Future<int> _photoLimit(String path, LiveRecipe r, int limit) async {
+    if (r.frame == null) return limit;
+    final size = await photoSize(path);
+    if (size == null) return limit;
+    final long = math.min(size.longestSide, limit.toDouble());
+    final k = long / size.longestSide;
+    final o = r.outputSize((size.width * k).round(), (size.height * k).round());
+    final photo = Size(o.w.toDouble(), o.h.toDouble());
+    final whole = framedSize(r.frame, photo).longestSide;
+    return whole <= limit ? limit : (long * limit / whole).floor();
   }
 
   /// 다시 구운 사진엔 원래 사진 정보가 없다 → 위치는 '위치 정보 남기기'를 켰을 때만 원본에서 옮기고,

@@ -11,10 +11,13 @@ Map<String, TierTable> tiersNow(Ssot s) => {
   'face_effects': {for (final e in s.faceEffects.effects) e.id: e.tier},
   // 증명사진 규격에는 등급 칸이 없다 = 전부 무료. 돈을 받으려면 여기부터 바뀌어야 한다.
   'id_photos': {for (final p in s.idPhotos.specs) p.id: 'free'},
+  // 꾸미기 글꼴·스티커도 같다: 전부 무료.
+  'decor_fonts': {for (final f in s.decor.fonts) f.id: 'free'},
+  'stickers': {for (final k in s.decor.stickers) k.id: 'free'},
 };
 
 /// 도구는 화면에 내보낸 것만 약속한다 (숨겨 둔 도구는 앱 시험이 내보낼 때 적게 한다).
-const _mustList = {'filters', 'face_effects', 'id_photos'};
+const _mustList = {'filters', 'face_effects', 'id_photos', 'decor_fonts', 'stickers'};
 
 /// 약속(ssot/promises.yaml)과 지금 등급을 맞춰 본다. 돌려주는 것 = 깨진 약속들 (ADR 0038).
 List<String> brokenPromises(Map<String, Object?> promises, Map<String, TierTable> now) {

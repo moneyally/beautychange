@@ -39,6 +39,10 @@ const Map<String, IconData> toolItemIcons = {
   'adjust.hsl': Icons.colorize_outlined,
   'edit.rotate': Icons.rotate_90_degrees_cw_outlined,
   'edit.crop': Icons.crop,
+  'overlay.text': Icons.title,
+  'overlay.sticker': Icons.emoji_emotions_outlined,
+  'overlay.frame': Icons.filter_frames_outlined,
+  'overlay.mosaic': Icons.grid_view_outlined,
   'overlay.datestamp': Icons.calendar_today_outlined,
 };
 

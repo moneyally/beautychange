@@ -4685,5 +4685,253 @@
         "type": "int"
       }
     }
+  },
+  "categoryDecor": "꾸미기",
+  "@categoryDecor": {
+    "description": "편집기 아래 묶음 탭: 글자·스티커·프레임·모자이크·날짜"
+  },
+  "paramLayers": "꾸미기",
+  "@paramLayers": {
+    "description": "사진 위에 얹은 글자·스티커 목록 (화면에는 안 나온다)"
+  },
+  "paramValueErase": "지우개",
+  "@paramValueErase": {
+    "description": "모자이크 붓: 가린 곳을 다시 보이게"
+  },
+  "paramValueThin": "얇게",
+  "@paramValueThin": {
+    "description": "프레임: 얇은 테두리"
+  },
+  "paramValueInstant": "즉석 사진",
+  "@paramValueInstant": {
+    "description": "프레임: 아래가 넓은 즉석 사진 모양"
+  },
+  "paramValueRound": "둥글게",
+  "@paramValueRound": {
+    "description": "프레임: 모서리가 둥근 사진"
+  },
+  "paramValueStitch": "바느질",
+  "@paramValueStitch": {
+    "description": "프레임: 실로 꿰맨 점선"
+  },
+  "paramValueScallop": "물결",
+  "@paramValueScallop": {
+    "description": "프레임: 가장자리가 물결 모양"
+  },
+  "paramValueTape": "테이프",
+  "@paramValueTape": {
+    "description": "프레임: 종이에 테이프로 붙인 모양"
+  },
+  "decorFontBasic": "기본",
+  "@decorFontBasic": {
+    "description": "글꼴 이름"
+  },
+  "decorFontGothic": "단정",
+  "@decorFontGothic": {
+    "description": "글꼴 이름"
+  },
+  "decorFontSerif": "명조",
+  "@decorFontSerif": {
+    "description": "글꼴 이름"
+  },
+  "decorFontMelody": "소녀",
+  "@decorFontMelody": {
+    "description": "글꼴 이름"
+  },
+  "decorFontPen": "손글씨",
+  "@decorFontPen": {
+    "description": "글꼴 이름"
+  },
+  "decorFontPencil": "연필",
+  "@decorFontPencil": {
+    "description": "글꼴 이름"
+  },
+  "decorFontRound": "동글",
+  "@decorFontRound": {
+    "description": "글꼴 이름"
+  },
+  "decorFontJua": "둥근 붓",
+  "@decorFontJua": {
+    "description": "글꼴 이름"
+  },
+  "decorFontBagel": "통통",
+  "@decorFontBagel": {
+    "description": "글꼴 이름"
+  },
+  "decorFontPoster": "포스터",
+  "@decorFontPoster": {
+    "description": "글꼴 이름"
+  },
+  "decorFontSign": "간판",
+  "@decorFontSign": {
+    "description": "글꼴 이름"
+  },
+  "decorFontCaveat": "메모",
+  "@decorFontCaveat": {
+    "description": "글꼴 이름 (영어 손글씨)"
+  },
+  "decorFontPlayfair": "잡지",
+  "@decorFontPlayfair": {
+    "description": "글꼴 이름 (영어 기울임)"
+  },
+  "decorFontPacifico": "서핑",
+  "@decorFontPacifico": {
+    "description": "글꼴 이름 (영어 필기체)"
+  },
+  "decorFontBebas": "헤드라인",
+  "@decorFontBebas": {
+    "description": "글꼴 이름 (영어 대문자)"
+  },
+  "stickerGroupDoodle": "낙서",
+  "@stickerGroupDoodle": {
+    "description": "스티커 묶음"
+  },
+  "stickerGroupHeart": "하트",
+  "@stickerGroupHeart": {
+    "description": "스티커 묶음"
+  },
+  "stickerGroupSparkle": "반짝",
+  "@stickerGroupSparkle": {
+    "description": "스티커 묶음"
+  },
+  "stickerGroupFlower": "꽃",
+  "@stickerGroupFlower": {
+    "description": "스티커 묶음"
+  },
+  "stickerGroupAnimal": "동물",
+  "@stickerGroupAnimal": {
+    "description": "스티커 묶음"
+  },
+  "stickerGroupFood": "간식",
+  "@stickerGroupFood": {
+    "description": "스티커 묶음"
+  },
+  "stickerGroupLife": "소품",
+  "@stickerGroupLife": {
+    "description": "스티커 묶음"
+  },
+  "stickerItem": "{group} 스티커 {n}",
+  "@stickerItem": {
+    "description": "화면 읽기: 스티커 하나. group = 묶음 이름, n = 몇 번째",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "decorAddTextButton": "글자 넣기",
+  "@decorAddTextButton": {
+    "description": "사진 위에 새 글자를 넣는 버튼"
+  },
+  "decorTextInputHint": "여기에 써 보세요",
+  "@decorTextInputHint": {
+    "description": "글자를 쓰는 칸의 안내"
+  },
+  "decorTextIntro": "사진 위에 쓰고 싶은 말을 넣어 보세요",
+  "@decorTextIntro": {
+    "description": "글자가 아직 없을 때 안내"
+  },
+  "decorTextPickHint": "사진 위 글자를 누르면 다시 고칠 수 있어요",
+  "@decorTextPickHint": {
+    "description": "글자 도구를 열었는데 고른 글자가 없을 때 안내"
+  },
+  "decorMoveHint": "끌어서 옮기고, 두 손가락으로 크기를 바꿔요",
+  "@decorMoveHint": {
+    "description": "글자·스티커를 고른 뒤 한 줄 안내"
+  },
+  "decorPickHint": "사진 위 스티커를 누르면 다시 고칠 수 있어요",
+  "@decorPickHint": {
+    "description": "스티커를 고르지 않았을 때 안내"
+  },
+  "decorEditText": "글자 고치기",
+  "@decorEditText": {
+    "description": "고른 글자를 다시 쓰는 버튼"
+  },
+  "decorDuplicate": "하나 더",
+  "@decorDuplicate": {
+    "description": "고른 글자·스티커를 하나 더 만든다"
+  },
+  "decorDelete": "지우기",
+  "@decorDelete": {
+    "description": "고른 글자·스티커를 지운다"
+  },
+  "decorResize": "크기와 기울기",
+  "@decorResize": {
+    "description": "한 손가락으로 끌어 크기와 기울기를 바꾸는 손잡이"
+  },
+  "decorFront": "맨 앞으로",
+  "@decorFront": {
+    "description": "겹친 것 중 맨 위로"
+  },
+  "decorFlip": "좌우 뒤집기",
+  "@decorFlip": {
+    "description": "스티커 좌우 뒤집기"
+  },
+  "decorTabFont": "글꼴",
+  "@decorTabFont": {
+    "description": "글자 고치는 판의 작은 탭"
+  },
+  "decorTabColor": "색",
+  "@decorTabColor": {
+    "description": "글자 고치는 판의 작은 탭"
+  },
+  "decorTabStyle": "모양",
+  "@decorTabStyle": {
+    "description": "글자 고치는 판의 작은 탭"
+  },
+  "decorTabOpacity": "투명도",
+  "@decorTabOpacity": {
+    "description": "글자·스티커 고치는 판의 작은 탭"
+  },
+  "decorStylePlain": "기본",
+  "@decorStylePlain": {
+    "description": "글자 모양"
+  },
+  "decorStyleShadow": "그림자",
+  "@decorStyleShadow": {
+    "description": "글자 모양"
+  },
+  "decorStyleOutline": "테두리",
+  "@decorStyleOutline": {
+    "description": "글자 모양"
+  },
+  "decorStyleBox": "바탕",
+  "@decorStyleBox": {
+    "description": "글자 모양: 글자 뒤에 색 바탕"
+  },
+  "decorStyleGlow": "빛",
+  "@decorStyleGlow": {
+    "description": "글자 모양: 네온처럼 번지는 빛"
+  },
+  "decorAlignLeft": "왼쪽 맞춤",
+  "@decorAlignLeft": {
+    "description": "여러 줄 글자 맞춤"
+  },
+  "decorAlignCenter": "가운데 맞춤",
+  "@decorAlignCenter": {
+    "description": "여러 줄 글자 맞춤"
+  },
+  "decorAlignRight": "오른쪽 맞춤",
+  "@decorAlignRight": {
+    "description": "여러 줄 글자 맞춤"
+  },
+  "decorFullToast": "더는 넣을 수 없어요",
+  "@decorFullToast": {
+    "description": "글자·스티커가 최대 개수일 때"
+  },
+  "mosaicFacesButton": "얼굴 모두 가리기",
+  "@mosaicFacesButton": {
+    "description": "모자이크: 찾은 얼굴을 한 번에 가린다"
+  },
+  "mosaicHint": "가릴 곳을 문질러 주세요",
+  "@mosaicHint": {
+    "description": "모자이크 붓 안내"
+  },
+  "mosaicEraseHint": "다시 보일 곳을 문질러 주세요",
+  "@mosaicEraseHint": {
+    "description": "모자이크 지우개 안내"
   }
 }

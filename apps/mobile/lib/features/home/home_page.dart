@@ -41,6 +41,7 @@ class HomePage extends ConsumerWidget {
     ToolCategory.filter => Icons.filter_vintage_outlined,
     ToolCategory.adjust => Icons.tune_outlined,
     ToolCategory.edit => Icons.crop_outlined,
+    ToolCategory.decor => Icons.auto_fix_high_outlined,
     ToolCategory.ai => Icons.auto_awesome_outlined,
   };
 

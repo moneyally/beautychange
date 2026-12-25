@@ -1,0 +1,175 @@
+# 꾸미기 재료 (글자 글꼴 · 스티커 · 색) — SSOT (ADR 0042)
+#
+# overlay.text 의 글꼴(font)·색, overlay.sticker 의 그림(sticker) 이름은 전부 여기서 온다. 전부 무료 (promises.yaml).
+# 생성물: packages/edit_core/lib/src/gen/decor.g.dart, apps/mobile/lib/core/l10n/decor_labels.g.dart
+#
+# fonts     id · family(pubspec.yaml fonts 이름) · file(apps/mobile/assets/fonts/ 아래) · weight · scale(글꼴마다 다른 눈 크기를 맞추는 배수) · label
+#           라틴 글자만 있는 글꼴은 한글을 앱 글꼴로 이어 그린다. 라이선스 = 전부 OFL 1.1 (assets/fonts/decor/OFL.txt)
+# colors    글자·낙서 색 동그라미 (순서대로)
+# groups    스티커 묶음. tint: true 면 흰 그림이라 고른 색을 입힌다
+# stickers  묶음마다 [id, 가로, 세로] — 그림은 apps/mobile/assets/stickers/<id>.webp, 크기는 design/stickers/pack.py 가 찍어 준다
+#           그림 출처: Microsoft Fluent Emoji (MIT) · design/stickers/doodles.json (직접 그림)
+# id 는 저장된 작업에 들어가므로 바꾸거나 지우지 않는다.
+
+fonts:
+  - {id: basic,     family: Pretendard,       file: Pretendard-SemiBold.otf,        weight: 600, scale: 1.0,  label: decorFontBasic}
+  - {id: gothic,    family: GowunDodum,       file: decor/GowunDodum.ttf,           weight: 400, scale: 1.02, label: decorFontGothic}
+  - {id: serif,     family: GowunBatang,      file: decor/GowunBatang.ttf,          weight: 400, scale: 1.02, label: decorFontSerif}
+  - {id: melody,    family: HiMelody,         file: decor/HiMelody.ttf,             weight: 400, scale: 1.2,  label: decorFontMelody}
+  - {id: pen,       family: NanumPenScript,   file: decor/NanumPenScript-Regular.ttf, weight: 400, scale: 1.28, label: decorFontPen}
+  - {id: pencil,    family: Gaegu,            file: decor/Gaegu.ttf,                weight: 700, scale: 1.1,  label: decorFontPencil}
+  - {id: round,     family: Dongle,           file: decor/Dongle.ttf,               weight: 700, scale: 1.5,  label: decorFontRound}
+  - {id: jua,       family: Jua,              file: decor/Jua.ttf,                  weight: 400, scale: 1.0,  label: decorFontJua}
+  - {id: bagel,     family: BagelFatOne,      file: decor/BagelFatOne.ttf,          weight: 400, scale: 1.0,  label: decorFontBagel}
+  - {id: poster,    family: BlackHanSans,     file: decor/BlackHanSans.ttf,         weight: 400, scale: 1.06, label: decorFontPoster}
+  - {id: sign,      family: DoHyeon,          file: decor/DoHyeon.ttf,              weight: 400, scale: 1.08, label: decorFontSign}
+  - {id: caveat,    family: Caveat,           file: decor/Caveat.ttf,               weight: 700, scale: 1.2,  label: decorFontCaveat}
+  - {id: playfair,  family: PlayfairDisplay,  file: decor/PlayfairDisplay-Italic.ttf, weight: 500, scale: 1.0, label: decorFontPlayfair}
+  - {id: pacifico,  family: Pacifico,         file: decor/Pacifico-Regular.ttf,     weight: 400, scale: 0.92, label: decorFontPacifico}
+  - {id: bebas,     family: BebasNeue,        file: decor/BebasNeue-Regular.ttf,    weight: 400, scale: 1.12, label: decorFontBebas}
+
+colors: ["#FFFFFF", "#111114", "#FF4D79", "#FFB3C9", "#E5383B", "#FF8A4C", "#FFD84D", "#BFE86A", "#4CC38A", "#8FD3FF", "#3D7BFF", "#B79CFF", "#8A5A44", "#9AA0A8"]
+
+groups:
+  - {id: doodle, label: stickerGroupDoodle, tint: true}
+  - {id: heart, label: stickerGroupHeart, tint: false}
+  - {id: sparkle, label: stickerGroupSparkle, tint: false}
+  - {id: flower, label: stickerGroupFlower, tint: false}
+  - {id: animal, label: stickerGroupAnimal, tint: false}
+  - {id: food, label: stickerGroupFood, tint: false}
+  - {id: life, label: stickerGroupLife, tint: false}
+
+stickers:
+  doodle: [
+    [doodle_heart_line, 498, 455],
+    [doodle_heart_fill, 492, 445],
+    [doodle_heart_pair, 511, 422],
+    [doodle_hearts_fly, 493, 390],
+    [doodle_star_line, 521, 517],
+    [doodle_star_fill, 512, 496],
+    [doodle_twinkle, 545, 547],
+    [doodle_twinkles, 568, 540],
+    [doodle_crown, 520, 444],
+    [doodle_bow, 555, 416],
+    [doodle_smile, 531, 521],
+    [doodle_daisy, 503, 486],
+    [doodle_tulip, 299, 527],
+    [doodle_cherry, 489, 514],
+    [doodle_cloud, 515, 317],
+    [doodle_moon, 324, 482],
+    [doodle_bolt, 370, 548],
+    [doodle_arrow_curve, 466, 433],
+    [doodle_arrow_loop, 526, 241],
+    [doodle_circle, 553, 480],
+    [doodle_underline, 572, 169],
+    [doodle_wave, 581, 190],
+    [doodle_burst, 556, 410],
+    [doodle_bubble, 536, 492],
+    [doodle_note, 419, 444],
+    [doodle_butterfly, 529, 423],
+  ]
+  heart: [
+    [red_heart, 566, 518],
+    [pink_heart, 568, 498],
+    [light_blue_heart, 568, 498],
+    [white_heart, 603, 517],
+    [black_heart, 549, 492],
+    [purple_heart, 566, 497],
+    [sparkling_heart, 565, 497],
+    [two_hearts, 582, 570],
+    [heart_with_ribbon, 555, 470],
+    [heart_with_arrow, 577, 569],
+    [growing_heart, 572, 490],
+    [revolving_hearts, 581, 571],
+    [kiss_mark, 567, 566],
+    [love_letter, 585, 408],
+  ]
+  sparkle: [
+    [sparkles, 563, 507],
+    [star, 567, 566],
+    [glowing_star, 568, 554],
+    [dizzy, 571, 579],
+    [crescent_moon, 537, 512],
+    [sun, 550, 572],
+    [cloud, 568, 368],
+    [rainbow, 568, 568],
+    [snowflake, 548, 568],
+    [fire, 443, 566],
+    [high_voltage, 321, 546],
+    [bubbles, 581, 590],
+    [ringed_planet, 488, 482],
+    [party_popper, 541, 567],
+  ]
+  flower: [
+    [cherry_blossom, 573, 553],
+    [tulip, 370, 564],
+    [rose, 332, 575],
+    [sunflower, 448, 566],
+    [blossom, 456, 566],
+    [hibiscus, 571, 552],
+    [bouquet, 570, 568],
+    [four_leaf_clover, 460, 566],
+    [maple_leaf, 545, 566],
+    [butterfly, 569, 569],
+    [leaf_fluttering_in_wind, 568, 569],
+    [lotus, 568, 534],
+    [hyacinth, 422, 562],
+  ]
+  animal: [
+    [rabbit_face, 568, 568],
+    [bear, 609, 509],
+    [teddy_bear, 566, 566],
+    [cat_face, 572, 534],
+    [dog_face, 562, 529],
+    [panda, 569, 504],
+    [hatching_chick, 570, 584],
+    [front_facing_baby_chick, 568, 515],
+    [unicorn, 552, 576],
+    [hamster, 552, 512],
+    [fox, 552, 568],
+    [swan, 569, 534],
+    [dove, 569, 568],
+    [koala, 564, 506],
+    [pig_face, 567, 509],
+    [penguin, 486, 484],
+  ]
+  food: [
+    [cherries, 569, 546],
+    [strawberry, 408, 568],
+    [peach, 571, 571],
+    [lemon, 568, 572],
+    [shortcake, 570, 585],
+    [cupcake, 490, 571],
+    [birthday_cake, 589, 567],
+    [soft_ice_cream, 409, 558],
+    [doughnut, 497, 568],
+    [cookie, 568, 568],
+    [lollipop, 568, 568],
+    [bubble_tea, 408, 568],
+    [hot_beverage, 531, 548],
+    [clinking_glasses, 539, 571],
+    [croissant, 568, 569],
+    [grapes, 509, 565],
+  ]
+  life: [
+    [ribbon, 567, 486],
+    [crown, 565, 463],
+    [ring, 433, 565],
+    [gem_stone, 566, 453],
+    [sunglasses, 570, 228],
+    [lipstick, 394, 565],
+    [balloon, 419, 568],
+    [wrapped_gift, 528, 572],
+    [camera, 570, 386],
+    [headphone, 524, 566],
+    [musical_notes, 565, 537],
+    [film_frames, 572, 449],
+    [magic_wand, 564, 565],
+    [christmas_tree, 379, 568],
+    [snowman_without_snow, 486, 569],
+    [hundred_points, 565, 503],
+    [ferris_wheel, 486, 566],
+    [airplane, 567, 565],
+    [speech_balloon, 563, 441],
+    [thought_balloon, 570, 527],
+  ]

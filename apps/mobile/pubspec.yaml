@@ -58,6 +58,8 @@ flutter:
     - assets/ai_covers/
     - assets/brand/
     - assets/samples/
+    - assets/stickers/
+    - assets/fonts/decor/OFL.txt
     - assets/fonts/Pretendard-LICENSE.txt
   # 글꼴의 원본은 ssot/design_tokens.json font (bc_tool check 가 맞춰 본다).
   shaders:
@@ -75,3 +77,60 @@ flutter:
           weight: 600
         - asset: assets/fonts/Pretendard-Bold.otf
           weight: 700
+    # 꾸미기 글꼴. 원본은 ssot/decor.yaml (bc_tool check 가 맞춰 본다). 기본 글꼴은 위 Pretendard.
+    - family: GowunDodum
+      fonts:
+        - asset: assets/fonts/decor/GowunDodum.ttf
+          weight: 400
+    - family: GowunBatang
+      fonts:
+        - asset: assets/fonts/decor/GowunBatang.ttf
+          weight: 400
+    - family: HiMelody
+      fonts:
+        - asset: assets/fonts/decor/HiMelody.ttf
+          weight: 400
+    - family: NanumPenScript
+      fonts:
+        - asset: assets/fonts/decor/NanumPenScript-Regular.ttf
+          weight: 400
+    - family: Gaegu
+      fonts:
+        - asset: assets/fonts/decor/Gaegu.ttf
+          weight: 700
+    - family: Dongle
+      fonts:
+        - asset: assets/fonts/decor/Dongle.ttf
+          weight: 700
+    - family: Jua
+      fonts:
+        - asset: assets/fonts/decor/Jua.ttf
+          weight: 400
+    - family: BagelFatOne
+      fonts:
+        - asset: assets/fonts/decor/BagelFatOne.ttf
+          weight: 400
+    - family: BlackHanSans
+      fonts:
+        - asset: assets/fonts/decor/BlackHanSans.ttf
+          weight: 400
+    - family: DoHyeon
+      fonts:
+        - asset: assets/fonts/decor/DoHyeon.ttf
+          weight: 400
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/decor/Caveat.ttf
+          weight: 700
+    - family: PlayfairDisplay
+      fonts:
+        - asset: assets/fonts/decor/PlayfairDisplay-Italic.ttf
+          weight: 500
+    - family: Pacifico
+      fonts:
+        - asset: assets/fonts/decor/Pacifico-Regular.ttf
+          weight: 400
+    - family: BebasNeue
+      fonts:
+        - asset: assets/fonts/decor/BebasNeue-Regular.ttf
+          weight: 400

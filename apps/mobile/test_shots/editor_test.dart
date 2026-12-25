@@ -3,61 +3,19 @@
 // 결과: test_shots/out/ed_*.png (저장소에 안 넣음). 얼굴 점은 MediaPipe 로 미리 잰 것 (여긴 ML Kit 이 안 돈다).
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
-import 'package:beautychange/features/editor/live/face_locator.dart';
-import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/presets/preset_store.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/test_app.dart';
-
-class _Faces implements FaceLocator {
-  const new(this.faces);
-
-  final List<FaceGeometry> faces;
-
-  @override
-  Future<List<FaceGeometry>> locate(ui.Image upright) async => faces;
-}
-
-FaceGeometry _geom(Map<String, dynamic> g) {
-  List<Offset> p(String k) => [
-    for (final v in (g[k] as List? ?? const [])) Offset((v as List)[0] as double, v[1] as double),
-  ];
-  return FaceGeometry(
-    oval: p('oval'),
-    leftEye: p('leftEye'),
-    rightEye: p('rightEye'),
-    mouth: p('mouth'),
-    upperLip: p('upperLip'),
-    leftBrow: p('leftBrow'),
-    rightBrow: p('rightBrow'),
-    noseBottom: p('noseBottom'),
-    leftCheek: p('leftCheek'),
-    rightCheek: p('rightCheek'),
-    innerUpperLip: p('innerUpperLip'),
-    innerLowerLip: p('innerLowerLip'),
-    leftBrowBottom: p('leftBrowBottom'),
-    rightBrowBottom: p('rightBrowBottom'),
-  );
-}
-
-Future<void> _font(String family, List<String> files) async {
-  final loader = FontLoader(family);
-  for (final f in files) {
-    loader.addFont(Future.syncValue(ByteData.sublistView(File(f).readAsBytesSync())));
-  }
-  await loader.load();
-}
+import 'shot_kit.dart';
 
 const AppThemeMode _theme = bool.fromEnvironment('SHOT_DARK')
     ? AppThemeMode.dark
@@ -66,14 +24,7 @@ const AppThemeMode _theme = bool.fromEnvironment('SHOT_DARK')
 void main() {
   final path = Platform.environment['FACES_JSON'];
   final photo = Platform.environment['PHOTO'] ?? 'studio_profile';
-  setUpAll(() async {
-    final cache =
-        '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter'}/bin/cache/artifacts/material_fonts';
-    await _font('MaterialIcons', ['$cache/MaterialIcons-Regular.otf']);
-    await _font('Pretendard', [
-      for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) 'assets/fonts/Pretendard-$w.otf',
-    ]);
-  });
+  setUpAll(shotFonts);
 
   Future<TestApp> open(WidgetTester tester) async {
     tester.platformDispatcher.localesTestValue = const [Locale('ko', 'KR')];
@@ -96,8 +47,8 @@ void main() {
     final app = TestApp(
       settings: const AppSettings(onboardingDone: true, birthYear: 1998, themeMode: _theme),
       fullEngine: false,
-      faceLocator: _Faces([
-        for (final f in shot['faces'] as List) _geom((f as Map)['geom'] as Map<String, dynamic>),
+      faceLocator: ShotFaces([
+        for (final f in shot['faces'] as List) shotGeom((f as Map)['geom'] as Map<String, dynamic>),
       ]),
       projects: [
         Project(id: 'p1', sourcePath: src, stack: EditStack.empty, createdAt: t, updatedAt: t),

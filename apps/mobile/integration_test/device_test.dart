@@ -16,6 +16,8 @@ import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
@@ -313,6 +315,82 @@ void main() {
     _say('MEASURE: 민 자리 가장 큰 색 차이 ${most.toStringAsFixed(1)} (0~255)');
     expect(most, greaterThan(25), reason: '민 것이 저장 사진에 들어갔다');
     _say('RESULT_FILE:${result.path}');
+
+    // 꾸미기 (ADR 0042): 모자이크 칸 그림·글꼴·스티커·프레임이 이 기기 그래픽에서 저장까지 그려지나.
+    c.openTool(ToolRegistry.builtIn[mosaicTool]!);
+    await wait(tester, 500);
+    c.hideFaces();
+    await wait(tester, 500);
+    expect(mosaicOf(c.previewPlan), hasLength(1), reason: '얼굴 하나를 가렸다');
+    await c.switchTool(ToolRegistry.builtIn[frameTool]!);
+    c.setParam('frame', 'instant');
+    await wait(tester, 500);
+    await c.switchTool(ToolRegistry.builtIn[stickerTool]!);
+    await wait(tester, 500);
+    c.addSticker('red_heart');
+    final heart = c.pickedLayer!;
+    // 왼쪽 위 빈 벽으로 — 가린 얼굴을 재는 데 끼어들지 않게.
+    c.changeLayer(heart.copyWith(x: 0.14, y: 0.14));
+    await wait(tester, 800);
+    await c.switchTool(ToolRegistry.builtIn[textTool]!);
+    await wait(tester, 500);
+    c.addText('봄날의 기록');
+    c.changeLayer(c.pickedLayer!.copyWith(font: 'pen', style: DecorStyle.outline));
+    await wait(tester, 800);
+    await shot(tester, '13c_decor');
+    final stage = tester.getRect(find.byKey(const ValueKey('decor.stage')));
+    await timed('글자 끌기', () async {
+      await tester.timedDragFrom(
+        stage.topLeft + Offset(stage.width * 0.5, stage.height * 0.7),
+        Offset(0, stage.height * 0.12),
+        const Duration(milliseconds: 900),
+      );
+      await wait(tester, 500);
+    });
+    await c.applyTool();
+    expect(tester.takeException(), isNull);
+    final decorWatch = Stopwatch()..start();
+    final decorSaved = await c.save(toLibrary: false, album: 'beautychange');
+    _say('MEASURE: 꾸민 사진 저장 ${decorWatch.elapsedMilliseconds}ms');
+    final deco = img.decodeImage(File((decorSaved as SaveDone).result.path).readAsBytesSync())!;
+    expect(deco.width, greaterThan(before.width), reason: '프레임만큼 넓어졌다');
+    final slot = photoIn(
+      frameOf(c.previewPlan),
+      Size(before.width.toDouble(), before.height.toDouble()),
+      Size(deco.width.toDouble(), deco.height.toDouble()),
+    );
+    // 가린 눈: 원래 눈은 밝고 어두운 차이가 크고, 가린 뒤엔 한 칸이라 거의 없다.
+    int spread(img.Image im, Offset at, double r) {
+      var (lo, hi) = (255, 0);
+      for (var i = -6; i <= 6; i++) {
+        final p = im.getPixel((at.dx + r * i / 6).round(), at.dy.round());
+        final y = ((p.r + p.g + p.b) / 3).round();
+        (lo, hi) = (math.min(lo, y), math.max(hi, y));
+      }
+      return hi - lo;
+    }
+
+    final eye = f.leftEyeCenter;
+    final wide = (f.leftEye.map((p) => p.dx).reduce(math.max) - eye.dx).abs();
+    final was = spread(
+      before,
+      Offset(eye.dx * before.width, eye.dy * before.height),
+      wide * before.width,
+    );
+    final now = spread(
+      deco,
+      slot.topLeft + Offset(eye.dx * slot.width, eye.dy * slot.height),
+      wide * slot.width,
+    );
+    _say('MEASURE: 가린 눈의 밝기 차이 원본 $was → 저장 $now');
+    expect(now, lessThan(was / 2), reason: '가린 눈이 저장 사진에서도 안 보인다');
+    final dyed = deco.getPixel(
+      (slot.left + slot.width * 0.14).round(),
+      (slot.top + slot.height * 0.14).round(),
+    );
+    _say('MEASURE: 하트 자리 색 ${dyed.r},${dyed.g},${dyed.b}');
+    expect(dyed.r - dyed.g, greaterThan(80), reason: '스티커가 저장 사진에 들어갔다');
+    _say('RESULT_FILE:decor=${decorSaved.result.path}');
 
     // 두 명 사진: 얼굴마다 윤곽이 오는지, 한 사람만 골라지는지 (ADR 0037).
     final pairData = await rootBundle.load('assets/ai_covers/film_couple.webp');

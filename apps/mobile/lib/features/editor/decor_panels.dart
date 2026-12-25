@@ -1,0 +1,638 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:beautychange/core/design/theme.dart';
+import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/l10n/decor_labels.g.dart';
+import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/editor_tabs.dart';
+import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/live_mosaic.dart';
+import 'package:beautychange/features/editor/param_deck.dart';
+import 'package:beautychange/features/editor/photo_choices.dart';
+import 'package:beautychange/features/editor/swatch_row.dart';
+import 'package:beautychange/l10n/gen/app_localizations.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 꾸미기 조절판: 글자·스티커·모자이크·프레임 (ADR 0042).
+
+/// 더 넣을 자리가 있으면 [add] 를 하고, 없으면 왜 안 되는지 알려 준다.
+void addDecor(BuildContext context, EditorController c, VoidCallback add) {
+  if (c.canAddLayer) {
+    add();
+    return;
+  }
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).decorFullToast)));
+}
+
+/// 글자 쓰는 화면을 연다. [again] 이면 고른 글자를 고쳐 쓰고, 아니면 새로 넣는다.
+Future<void> writeText(BuildContext context, EditorController c, {bool again = false}) async {
+  final layer = c.pickedLayer;
+  if (again && layer == null) return;
+  final text = await showGeneralDialog<String>(
+    context: context,
+    barrierColor: const Color(0x00000000),
+    transitionDuration: BcMotion.fast,
+    pageBuilder: (_, _, _) => _TextInput(like: layer ?? c.layers.lastOrNull, again: again),
+    transitionBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+  );
+  if (text == null) return;
+  again ? c.rewriteText(text) : c.addText(text);
+}
+
+/// 사진을 어둡게 깔고 그 위에 바로 쓴다. 글꼴·맞춤은 사진에 놓일 모습 그대로.
+class _TextInput extends StatefulWidget {
+  const new({required this.like, required this.again});
+
+  final DecorLayer? like;
+  final bool again;
+
+  @override
+  State<_TextInput> createState() => _TextInputState();
+}
+
+class _TextInputState extends State<_TextInput> {
+  late final _text = TextEditingController(text: widget.again ? widget.like?.text : null);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _done() => Navigator.of(context).pop(_text.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final font = DecorFont.byId(widget.like?.font);
+    final color = hexColor(widget.like?.color);
+    const white = Color(0xFFFFFFFF);
+    final style = TextStyle(
+      fontFamily: font.family,
+      fontFamilyFallback: const [BcFont.family],
+      fontVariations: [FontVariation.weight(font.weight.toDouble())],
+      fontSize: 30 * font.scale,
+      height: 1.3 / font.scale,
+      // 어두운 바탕에서 안 보이는 색이면 쓰는 동안만 흰색.
+      color: color.computeLuminance() < 0.12 ? white : color,
+    );
+    // 사진 위에 덮는 화면이라 밝은 화면에서도 어두운 바탕에 흰 글자.
+    return Material(
+      color: const Color(0xC4000000),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  key: const ValueKey('decor.input.cancel'),
+                  tooltip: l.commonCancel,
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close, color: white),
+                ),
+                const Spacer(),
+                TextButton(
+                  key: const ValueKey('decor.input.done'),
+                  onPressed: _done,
+                  style: TextButton.styleFrom(foregroundColor: white),
+                  child: Text(l.commonDone),
+                ),
+              ],
+            ),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _done,
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(BcSpace.xl),
+                    child: TextField(
+                      key: const ValueKey('decor.input'),
+                      controller: _text,
+                      autofocus: true,
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: [LengthLimitingTextInputFormatter(DecorLayer.maxText)],
+                      textAlign: switch (widget.like?.align) {
+                        DecorAlign.left => TextAlign.left,
+                        DecorAlign.right => TextAlign.right,
+                        _ => TextAlign.center,
+                      },
+                      cursorColor: white,
+                      style: style,
+                      decoration: InputDecoration(
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        hintText: l.decorTextInputHint,
+                        hintMaxLines: 2,
+                        hintStyle: style.copyWith(color: const Color(0x99FFFFFF)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 고른 것의 진하기 막대 (다른 도구와 같은 막대).
+class _Opacity extends StatelessWidget {
+  const new(this.c, this.layer);
+
+  final EditorController c;
+  final DecorLayer layer;
+
+  @override
+  Widget build(BuildContext context) => ParamDeck(
+    params: const [
+      ParamDef(name: 'opacity', type: ParamType.int, min: 5, max: 100, defaultValue: 100),
+    ],
+    values: {'opacity': layer.opacity},
+    onChanged: (_, v) => c.changeLayer(layer.copyWith(opacity: (v! as num).round())),
+  );
+}
+
+/// 글자: 넣기 단추 + 고른 글자의 글꼴·색·모양·진하기.
+class TextPanel extends StatefulWidget {
+  const new({super.key, required this.c});
+
+  final EditorController c;
+
+  @override
+  State<TextPanel> createState() => _TextPanelState();
+}
+
+class _TextPanelState extends State<TextPanel> {
+  String _tab = 'font';
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final c = widget.c;
+    final theme = Theme.of(context).textTheme;
+    final picked = c.pickedLayer;
+    void write() => addDecor(context, c, () => unawaited(writeText(context, c)));
+    // 고른 글자가 없을 때도 판 높이는 그대로 — 고를 때마다 사진이 커졌다 작아졌다 하지 않게.
+    final layer = picked ?? const DecorLayer(n: 0, x: 0.5, y: 0.5, size: 0.1, text: ' ');
+    final align = switch (layer.align) {
+      DecorAlign.left => (Icons.format_align_left, l.decorAlignLeft),
+      DecorAlign.center => (Icons.format_align_center, l.decorAlignCenter),
+      DecorAlign.right => (Icons.format_align_right, l.decorAlignRight),
+    };
+    final controls = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Flexible(
+              child: TextButton.icon(
+                key: const ValueKey('decor.text.more'),
+                onPressed: write,
+                icon: const Icon(Icons.add),
+                label: Text(l.decorAddTextButton),
+              ),
+            ),
+            const Spacer(),
+            IconButton(
+              key: const ValueKey('decor.align'),
+              tooltip: align.$2,
+              onPressed: () => c.changeLayer(
+                layer.copyWith(
+                  align: DecorAlign.values[(layer.align.index + 1) % DecorAlign.values.length],
+                ),
+              ),
+              icon: Icon(align.$1),
+            ),
+            IconButton(
+              key: const ValueKey('decor.front'),
+              tooltip: l.decorFront,
+              onPressed: c.bringToFront,
+              icon: const Icon(Icons.flip_to_front),
+            ),
+          ],
+        ),
+        EditorTabs(
+          keyPrefix: 'decor.tab',
+          small: true,
+          labels: [
+            ('font', l.decorTabFont),
+            ('color', l.decorTabColor),
+            ('style', l.decorTabStyle),
+            ('opacity', l.decorTabOpacity),
+          ],
+          selected: _tab,
+          onSelect: (id) => setState(() => _tab = id),
+        ),
+        switch (_tab) {
+          'color' => SwatchRow(
+            colors: decorColors,
+            selected: layer.color,
+            onSelect: (hex) => c.changeLayer(layer.copyWith(color: hex)),
+          ),
+          'style' => _Chips(
+            keyPrefix: 'decor.style',
+            items: [
+              for (final s in DecorStyle.values)
+                (
+                  s.name,
+                  switch (s) {
+                    DecorStyle.plain => l.decorStylePlain,
+                    DecorStyle.shadow => l.decorStyleShadow,
+                    DecorStyle.outline => l.decorStyleOutline,
+                    DecorStyle.box => l.decorStyleBox,
+                    DecorStyle.glow => l.decorStyleGlow,
+                  },
+                  null,
+                ),
+            ],
+            selected: layer.style.name,
+            onSelect: (id) => c.changeLayer(layer.copyWith(style: DecorStyle.values.byName(id))),
+          ),
+          'opacity' => _Opacity(c, layer),
+          _ => _Chips(
+            keyPrefix: 'decor.font',
+            items: [
+              for (final f in builtInDecorFonts)
+                (
+                  f.id,
+                  decorFontLabel(l, f.id),
+                  // 글꼴 이름을 그 글꼴로 적는다.
+                  TextStyle(
+                    fontFamily: f.family,
+                    fontFamilyFallback: const [BcFont.family],
+                    fontVariations: [FontVariation.weight(f.weight.toDouble())],
+                    fontSize: 15 * f.scale,
+                    height: 1.3 / f.scale,
+                  ),
+                ),
+            ],
+            selected: DecorFont.byId(layer.font).id,
+            onSelect: (id) => c.changeLayer(layer.copyWith(font: id)),
+          ),
+        },
+        const SizedBox(height: BcSpace.sm),
+      ],
+    );
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Visibility(
+          visible: picked != null,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: controls,
+        ),
+        if (picked == null)
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: BcSpace.md,
+            children: [
+              Text(
+                c.layers.isEmpty ? l.decorTextIntro : l.decorTextPickHint,
+                key: const ValueKey('decor.text.hint'),
+                textAlign: TextAlign.center,
+                style: theme.bodySmall,
+              ),
+              FilledButton.icon(
+                key: const ValueKey('decor.text.add'),
+                onPressed: write,
+                icon: const Icon(Icons.add),
+                label: Text(l.decorAddTextButton),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// 옆으로 넘기는 고르기 단추 한 줄.
+class _Chips extends StatelessWidget {
+  const new({
+    required this.keyPrefix,
+    required this.items,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final String keyPrefix;
+  final List<(String id, String label, TextStyle? style)> items;
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: BcSize.touchTarget,
+    child: SingleChildScrollView(
+      key: ValueKey('$keyPrefix.list'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: BcSpace.sm,
+        children: [
+          for (final (id, label, style) in items)
+            ChoiceChip(
+              key: ValueKey('$keyPrefix.$id'),
+              label: Text(
+                label,
+                style: style,
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+              ),
+              selected: id == selected,
+              showCheckmark: false,
+              onSelected: (_) => onSelect(id),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 스티커: 묶음 탭 + 그림 두 줄. 고른 스티커가 있으면 위에 색·진하기.
+class StickerPanel extends StatefulWidget {
+  const new({super.key, required this.c});
+
+  final EditorController c;
+
+  @override
+  State<StickerPanel> createState() => _StickerPanelState();
+}
+
+class _StickerPanelState extends State<StickerPanel> {
+  static const double _cell = 60;
+
+  String _group = builtInStickerGroups.first.id;
+  bool _fade = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final t = BcTheme.of(context);
+    final theme = Theme.of(context).textTheme;
+    final c = widget.c;
+    final layer = c.pickedLayer;
+    final tint = StickerDef.byId(layer?.sticker)?.tint ?? false;
+    final group = builtInStickerGroups.firstWhere((g) => g.id == _group);
+    final all = [
+      for (final s in builtInStickers)
+        if (s.group == _group) s,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 고르든 말든 한 줄 높이 — 만지는 도중에 사진 크기가 바뀌지 않게.
+        SizedBox(
+          height: BcSize.touchTarget,
+          child: layer == null
+              ? Center(
+                  child: Text(
+                    c.layers.isEmpty ? l.decorMoveHint : l.decorPickHint,
+                    key: const ValueKey('decor.sticker.hint'),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: theme.bodySmall,
+                  ),
+                )
+              : Row(
+                  children: [
+                    if (tint)
+                      IconButton(
+                        key: const ValueKey('decor.fade'),
+                        tooltip: _fade ? l.decorTabColor : l.decorTabOpacity,
+                        onPressed: () => setState(() => _fade = !_fade),
+                        icon: Icon(_fade ? Icons.palette_outlined : Icons.opacity),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
+                        child: Icon(Icons.opacity, color: t.textSecondary),
+                      ),
+                    Expanded(
+                      child: tint && !_fade
+                          ? SwatchRow(
+                              colors: decorColors,
+                              selected: layer.color,
+                              onSelect: (hex) => c.changeLayer(layer.copyWith(color: hex)),
+                            )
+                          : Slider(
+                              key: const ValueKey('decor.opacity'),
+                              value: layer.opacity.toDouble(),
+                              min: 5,
+                              max: 100,
+                              semanticFormatterCallback: (v) => '${l.decorTabOpacity} ${v.round()}',
+                              onChanged: (v) => c.changeLayer(layer.copyWith(opacity: v.round())),
+                            ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('decor.front'),
+                      tooltip: l.decorFront,
+                      onPressed: c.bringToFront,
+                      icon: const Icon(Icons.flip_to_front),
+                    ),
+                  ],
+                ),
+        ),
+        EditorTabs(
+          keyPrefix: 'decor.group',
+          small: true,
+          labels: [for (final g in builtInStickerGroups) (g.id, stickerGroupLabel(l, g.id))],
+          selected: _group,
+          onSelect: (id) => setState(() => _group = id),
+        ),
+        SizedBox(
+          height: _cell * 2 + BcSpace.xs,
+          child: GridView.builder(
+            // 묶음을 바꾸면 처음부터.
+            key: ValueKey('decor.stickers.$_group'),
+            scrollDirection: Axis.horizontal,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: BcSpace.xs,
+              crossAxisSpacing: BcSpace.xs,
+            ),
+            itemCount: all.length,
+            itemBuilder: (context, i) => Semantics(
+              button: true,
+              label: l.stickerItem(stickerGroupLabel(l, _group), i + 1),
+              excludeSemantics: true,
+              child: Material(
+                color: t.surface,
+                borderRadius: BorderRadius.circular(BcRadius.md),
+                child: InkWell(
+                  key: ValueKey('decor.sticker.${all[i].id}'),
+                  onTap: () => addDecor(context, c, () => c.addSticker(all[i].id)),
+                  borderRadius: BorderRadius.circular(BcRadius.md),
+                  child: Padding(
+                    padding: const EdgeInsets.all(BcSpace.sm),
+                    child: Image.asset(
+                      all[i].asset,
+                      cacheWidth: 160,
+                      // 흰 낙서는 화면 글자색으로 보여 준다 (밝은 화면에서 안 보이지 않게).
+                      color: group.tint ? t.textPrimary : null,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: BcSpace.sm),
+      ],
+    );
+  }
+}
+
+/// 모자이크: 안내 한 줄 + 얼굴 모두 가리기 + 한 획 되돌리기.
+class MosaicBar extends StatelessWidget {
+  const new({super.key, required this.c, required this.draft});
+
+  final EditorController c;
+  final ToolDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final strokes = draft.params['strokes'];
+    final erase = MosaicMode.of(draft.params['style']) == MosaicMode.erase;
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Expanded(
+            child: Text(
+              erase ? l.mosaicEraseHint : l.mosaicHint,
+              key: const ValueKey('mosaic.hint'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          if (c.hasFace && !erase)
+            // 큰 글씨에서도 안내와 되돌리기가 밀려나지 않게.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
+              child: TextButton.icon(
+                key: const ValueKey('mosaic.faces'),
+                onPressed: c.hideFaces,
+                icon: const Icon(Icons.face_outlined),
+                label: Text(l.mosaicFacesButton, maxLines: 2),
+              ),
+            ),
+          IconButton(
+            key: const ValueKey('mosaic.undo'),
+            tooltip: l.pushUndoStroke,
+            onPressed: strokes is List && strokes.isNotEmpty ? c.undoStroke : null,
+            icon: const Icon(Icons.undo),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 프레임 고르기: 내 사진에 두른 작은 그림으로.
+class FrameChoices extends StatelessWidget {
+  const new({
+    super.key,
+    required this.sourcePath,
+    required this.kinds,
+    required this.selected,
+    required this.color,
+    required this.onSelect,
+  });
+
+  final String sourcePath;
+  final List<String> kinds;
+  final String? selected;
+  final Object? color;
+  final ValueChanged<String> onSelect;
+
+  static const double _w = 66;
+  static const double _h = 82;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final t = BcTheme.of(context);
+    final style = Theme.of(context).textTheme.labelSmall;
+    final line = MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 11) * 1.6;
+    final photo = Image.file(
+      File(sourcePath),
+      cacheWidth: 160,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => ColoredBox(color: t.border),
+    );
+    return SizedBox(
+      height: _h + line + BcSpace.md,
+      child: ListView.separated(
+        key: const ValueKey('decor.frames'),
+        scrollDirection: Axis.horizontal,
+        itemCount: kinds.length,
+        separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+        itemBuilder: (context, i) {
+          final kind = kinds[i];
+          final f = kind == 'none' ? null : (kind: kind, color: hexColor(color), size: 0.6);
+          // 어느 프레임이든 같은 칸에 꽉 차게 — 안쪽 사진 비율은 조금 달라도 된다.
+          final inner = photoIn(f, const Size(3, 3.8), framedSize(f, const Size(3, 3.8)) * 20);
+          final outer = framedSize(f, const Size(3, 3.8)) * 20;
+          return ChoiceCard(
+            key: ValueKey('decor.frame.$kind'),
+            label: paramValueLabel(l, kind),
+            selected: kind == selected,
+            width: _w,
+            height: _h,
+            onTap: () => onSelect(kind),
+            child: Padding(
+              padding: const EdgeInsets.all(BcSpace.xs),
+              child: FittedBox(
+                child: SizedBox.fromSize(
+                  size: outer,
+                  child: CustomPaint(
+                    painter: f == null ? null : _FrameArt(f, inner, front: false),
+                    foregroundPainter: f == null ? null : _FrameArt(f, inner, front: true),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        inner.left,
+                        inner.top,
+                        outer.width - inner.right,
+                        outer.height - inner.bottom,
+                      ),
+                      child: SizedBox.fromSize(size: inner.size, child: photo),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FrameArt extends CustomPainter {
+  const new(this.frame, this.inner, {required this.front});
+
+  final Frame frame;
+  final Rect inner;
+  final bool front;
+
+  @override
+  void paint(Canvas canvas, Size size) => front
+      ? paintFrameFront(canvas, size, inner, frame)
+      : paintFrameBack(canvas, size, inner, frame);
+
+  @override
+  bool shouldRepaint(_FrameArt old) => old.frame != frame || old.inner != inner;
+}

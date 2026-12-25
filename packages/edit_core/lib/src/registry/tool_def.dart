@@ -1,4 +1,5 @@
 import 'package:edit_core/src/color/curve.dart';
+import 'package:edit_core/src/decor/decor.dart';
 import 'package:edit_core/src/gen/tools.g.dart';
 import 'package:edit_core/src/geometry/crop.dart';
 import 'package:meta/meta.dart';
@@ -26,7 +27,20 @@ enum QualityTier {
   bool allows(QualityTier required) => index >= required.index;
 }
 
-enum ParamType { int, bool, enumeration, color, asset, strokes, rect, text, curve, hsl8, angle }
+enum ParamType {
+  int,
+  bool,
+  enumeration,
+  color,
+  asset,
+  strokes,
+  rect,
+  text,
+  curve,
+  hsl8,
+  angle,
+  layers,
+}
 
 /// 도구 파라미터 정의. 값 검사는 [normalize] 한 곳에서만 한다.
 @immutable
@@ -84,6 +98,8 @@ class ParamDef {
         return Hsl8.normalize(value);
       case ParamType.strokes:
         return value ?? defaultValue;
+      case ParamType.layers:
+        return DecorLayer.normalize(value);
     }
   }
 

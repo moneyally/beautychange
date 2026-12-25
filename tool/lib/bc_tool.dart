@@ -2,6 +2,7 @@
 library;
 
 import 'package:bc_tool/src/ai_templates.dart';
+import 'package:bc_tool/src/decor.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/gen/edit_core_gen.dart';
 import 'package:bc_tool/src/gen/legal_gen.dart';
@@ -12,6 +13,7 @@ import 'package:bc_tool/src/ssot.dart';
 
 export 'src/ai_templates.dart';
 export 'src/check/checks.dart';
+export 'src/decor.dart';
 export 'src/gen/legal_gen.dart';
 export 'src/gen/output.dart';
 export 'src/id_photos.dart';
@@ -31,4 +33,5 @@ List<GenFile> allGenerated(Ssot s) => [
   ...legalFiles(s),
   ...aiTemplateFiles(s.aiTemplates),
   ...idPhotoFiles(s.idPhotos),
+  ...decorFiles(s.decor),
 ];

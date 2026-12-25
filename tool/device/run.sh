@@ -25,11 +25,17 @@ flutter test integration_test/device_test.dart -d "$device" --reporter expanded 
     printf '%s %s\n' "$(date +%T)" "$line" | tee -a "$out/log.txt"
     case $line in
       *SHOT:*) shot "$(printf '%s' "${line##*SHOT:}" | tr -cd 'a-z0-9_')" </dev/null ;;
+      # 'RESULT_FILE:<경로>' 또는 'RESULT_FILE:<이름>=<경로>'
       *RESULT_FILE:*)
-        file=$(printf '%s' "${line##*RESULT_FILE:}" | tr -d '\r')
+        file=$(printf '%s' "${line##*RESULT_FILE:}" | tr -d '\r') name=result
+        case $file in *=*) name=$(printf '%s' "${file%%=*}" | tr -cd 'a-z0-9_') file=${file#*=} ;; esac
         if [ "$os" = android ]; then
-          adb -s "$device" exec-out run-as $app cat "$file" >"$out/result.${file##*.}" </dev/null
-        else cp "$file" "$out/result.${file##*.}"; fi ;;
+          adb -s "$device" exec-out run-as $app cat "$file" >"$out/$name.${file##*.}" </dev/null
+        else cp "$file" "$out/$name.${file##*.}"; fi ;;
+      # 카메라 권한을 준다 (권한 창은 시험이 누를 수 없다). 줬다는 표시를 남긴다.
+      *GRANT:camera*)
+        adb -s "$device" shell pm grant $app android.permission.CAMERA </dev/null &&
+          adb -s "$device" shell run-as $app touch cache/granted_camera </dev/null ;;
     esac
   done
 code=${PIPESTATUS[0]}

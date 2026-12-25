@@ -11,6 +11,10 @@ import 'package:beautychange/app/app.dart';
 import 'package:beautychange/app/bootstrap.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/features/camera/camera_controller.dart';
+import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
@@ -399,6 +403,77 @@ void main() {
     router.go(Routes.my);
     await shot(tester, '21_my_dark');
     expect(tester.takeException(), isNull);
+
+    // 카메라: 안드로이드 흉내 폰에는 움직이는 가짜 카메라가 있다 (아이폰 흉내 폰에는 카메라가 없다).
+    if (Platform.isAndroid) {
+      final granted = File('${(await getTemporaryDirectory()).path}/granted_camera');
+      _say('GRANT:camera');
+      await until(tester, '카메라 권한', granted.existsSync);
+      expect(await liveCameraProgram(), isNotNull, reason: '카메라 필터 셰이더');
+      router.go(Routes.camera);
+      await wait(tester);
+      CameraViewState camera() => container.read(cameraControllerProvider);
+      final opened = Stopwatch()..start();
+      await until(tester, '카메라가 켜짐', () {
+        final s = camera().status;
+        return s == CameraStatus.ready || s == CameraStatus.failed;
+      });
+      expect(camera().status, CameraStatus.ready, reason: '${camera().error}');
+      final look = (container.read(cameraEngineProvider) as LiveCameraView).liveLook!;
+      await until(tester, '카메라 프레임이 옴', () => look.thumb.value != null);
+      _say(
+        'MEASURE: 카메라 켜고 첫 프레임까지 ${opened.elapsedMilliseconds}ms · 렌즈 ${camera().lens.name} · '
+        '미리보기 ${look.info!.width}×${look.info!.height}',
+      );
+      final cam = container.read(cameraControllerProvider.notifier);
+      Future<void> pick(String? id) async {
+        await cam.selectIndex(id == null ? 0 : camera().order.indexOf(id));
+        await wait(tester, 1500);
+      }
+
+      // 사진의 평균 채도 0~1 (흑백 필터가 미리보기·사진에 정말 걸리나).
+      double colorful(String path) {
+        final im = img.decodeImage(File(path).readAsBytesSync())!;
+        var sum = 0.0;
+        var n = 0;
+        for (var y = 0; y < im.height; y += 8) {
+          for (var x = 0; x < im.width; x += 8) {
+            final p = im.getPixel(x, y);
+            final hi = math.max(p.r, math.max(p.g, p.b));
+            sum += hi == 0 ? 0 : (hi - math.min(p.r, math.min(p.g, p.b))) / hi;
+            n++;
+          }
+        }
+        return sum / n;
+      }
+
+      for (final lens in ['a', 'b']) {
+        await pick(null);
+        await shot(tester, '30_camera_${lens}_plain');
+        await pick('bw_classic');
+        await timed('카메라 흑백 미리보기', () => wait(tester, 2000));
+        await shot(tester, '31_camera_${lens}_bw');
+        final took = Stopwatch()..start();
+        final r = await cam.capture();
+        expect(r, isNotNull, reason: '찍기 ${camera().error}');
+        final (raw, mono) = (colorful(r!.rawPath!), colorful(r.path));
+        _say(
+          'MEASURE: 찍기 ${took.elapsedMilliseconds}ms ${r.lens.name} ${r.width}×${r.height} 소리 없이 ${r.silent} · '
+          '채도 원본 ${raw.toStringAsFixed(3)} → 흑백 ${mono.toStringAsFixed(3)}',
+        );
+        _say('RESULT_FILE:camera_${lens}_raw=${r.rawPath}');
+        _say('RESULT_FILE:camera_${lens}_bw=${r.path}');
+        expect(r.silent, isTrue);
+        expect(r.height, greaterThan(r.width), reason: '세로로 든 폰은 세로 사진');
+        expect(mono, lessThan(0.03), reason: '흑백 필터가 찍은 사진에 들어갔다');
+        await cam.flip();
+        await wait(tester, 2500);
+        expect(camera().status, CameraStatus.ready, reason: '앞뒤 바꾸기 ${camera().error}');
+      }
+      expect(tester.takeException(), isNull);
+      router.go(Routes.home);
+      await wait(tester);
+    }
     _say('DEVICE_TEST_DONE');
   }, timeout: const Timeout(Duration(minutes: 40)));
 }

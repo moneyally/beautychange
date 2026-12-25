@@ -23,6 +23,7 @@ class AppSettings {
     this.keepLocation = false,
     this.favoriteFilters = const [],
     this.myLooks = const [],
+    this.myStickers = const [],
     this.intensities = const {},
     this.beautyOn = true,
     this.cameraGrid = false,
@@ -50,6 +51,10 @@ class AppSettings {
       ],
       myLooks: [
         for (final v in (j['myLooks'] as List<Object?>? ?? const []))
+          if (v is String) v,
+      ],
+      myStickers: [
+        for (final v in (j['myStickers'] as List<Object?>? ?? const []))
           if (v is String) v,
       ],
       intensities: {
@@ -96,6 +101,9 @@ class AppSettings {
 
   /// 사진에서 따라 한 색감 (필터 id 꼴, 새 것부터 — ADR 0054).
   final List<String> myLooks;
+
+  /// 내 사진에서 오려 낸 스티커 (새 것부터 — ADR 0055).
+  final List<String> myStickers;
 
   /// FilterIntensityStore.toJson().
   final Map<String, int> intensities;
@@ -144,6 +152,7 @@ class AppSettings {
     bool? keepLocation,
     List<String>? favoriteFilters,
     List<String>? myLooks,
+    List<String>? myStickers,
     Map<String, int>? intensities,
     bool? beautyOn,
     bool? cameraGrid,
@@ -163,6 +172,7 @@ class AppSettings {
     keepLocation: keepLocation ?? this.keepLocation,
     favoriteFilters: favoriteFilters ?? this.favoriteFilters,
     myLooks: myLooks ?? this.myLooks,
+    myStickers: myStickers ?? this.myStickers,
     intensities: intensities ?? this.intensities,
     beautyOn: beautyOn ?? this.beautyOn,
     cameraGrid: cameraGrid ?? this.cameraGrid,
@@ -185,6 +195,7 @@ class AppSettings {
     'keepLocation': keepLocation,
     'favoriteFilters': favoriteFilters,
     'myLooks': myLooks,
+    'myStickers': myStickers,
     'intensities': intensities,
     'beautyOn': beautyOn,
     'cameraGrid': cameraGrid,
@@ -232,6 +243,11 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       update((s) => s.copyWith(myLooks: [...s.myLooks.where((x) => x != id)]));
 
   static const maxLooks = 12;
+
+  void addSticker(String id) => update((s) => s.copyWith(myStickers: [id, ...s.myStickers]));
+
+  void removeSticker(String id) =>
+      update((s) => s.copyWith(myStickers: [...s.myStickers.where((x) => x != id)]));
 }
 
 final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettings>(

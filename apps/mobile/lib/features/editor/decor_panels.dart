@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/decor_labels.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
@@ -12,9 +16,12 @@ import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
 import 'package:beautychange/features/editor/swatch_row.dart';
+import 'package:beautychange/features/sticker/my_stickers.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 꾸미기 조절판: 글자·스티커·모자이크·프레임 (ADR 0042).
@@ -507,20 +514,47 @@ class _Chips extends StatelessWidget {
 }
 
 /// 스티커: 묶음 탭 + 그림 두 줄. 고른 스티커가 있으면 위에 색·진하기.
-class StickerPanel extends StatefulWidget {
+class StickerPanel extends ConsumerStatefulWidget {
   const new({super.key, required this.c});
 
   final EditorController c;
 
   @override
-  State<StickerPanel> createState() => _StickerPanelState();
+  ConsumerState<StickerPanel> createState() => _StickerPanelState();
 }
 
-class _StickerPanelState extends State<StickerPanel> {
+class _StickerPanelState extends ConsumerState<StickerPanel> {
   static const double _cell = 60;
 
-  String _group = builtInStickerGroups.first.id;
+  /// 내 사진에서 오려 낸 것들의 묶음.
+  static const _mine = 'mine';
+
+  late String _group = ref.read(appSettingsProvider).myStickers.isEmpty
+      ? builtInStickerGroups.first.id
+      : _mine;
   bool _fade = false;
+
+  /// 사진을 골라 스티커를 만들고, 만들면 바로 붙인다.
+  Future<void> _make() async {
+    final c = widget.c;
+    final path = (await pickPhotos(context, ref)).firstOrNull;
+    if (path == null || !mounted) return;
+    final id = await context.push<String>(Routes.stickerWith(path));
+    if (id == null || !mounted) return;
+    addDecor(context, c, () => c.addSticker(id));
+  }
+
+  Future<void> _remove(String id) async {
+    final l = AppLocalizations.of(context);
+    final ok = await showBcSheet(
+      context,
+      title: l.stickerMineRemoveTitle,
+      body: l.stickerMineRemoveBody,
+      primary: l.stickerMineRemoveButton,
+      secondary: l.commonCancel,
+    );
+    if (ok ?? false) ref.read(myStickersProvider).remove(id);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -530,7 +564,8 @@ class _StickerPanelState extends State<StickerPanel> {
     final c = widget.c;
     final layer = c.pickedLayer;
     final tint = StickerDef.byId(layer?.sticker)?.tint ?? false;
-    final group = builtInStickerGroups.firstWhere((g) => g.id == _group);
+    final group = builtInStickerGroups.where((g) => g.id == _group).firstOrNull;
+    final mine = ref.watch(appSettingsProvider.select((s) => s.myStickers));
     final all = [
       for (final s in builtInStickers)
         if (s.group == _group) s,
@@ -544,7 +579,11 @@ class _StickerPanelState extends State<StickerPanel> {
           child: layer == null
               ? Center(
                   child: Text(
-                    c.layers.isEmpty ? l.decorMoveHint : l.decorPickHint,
+                    _group == _mine
+                        ? (mine.isEmpty ? l.stickerMineEmpty : l.stickerMineHint)
+                        : c.layers.isEmpty
+                        ? l.decorMoveHint
+                        : l.decorPickHint,
                     key: const ValueKey('decor.sticker.hint'),
                     textAlign: TextAlign.center,
                     maxLines: 2,
@@ -593,7 +632,10 @@ class _StickerPanelState extends State<StickerPanel> {
         EditorTabs(
           keyPrefix: 'decor.group',
           small: true,
-          labels: [for (final g in builtInStickerGroups) (g.id, stickerGroupLabel(l, g.id))],
+          labels: [
+            (_mine, l.stickerMine),
+            for (final g in builtInStickerGroups) (g.id, stickerGroupLabel(l, g.id)),
+          ],
           selected: _group,
           onSelect: (id) => setState(() => _group = id),
         ),
@@ -608,35 +650,94 @@ class _StickerPanelState extends State<StickerPanel> {
               mainAxisSpacing: BcSpace.xs,
               crossAxisSpacing: BcSpace.xs,
             ),
-            itemCount: all.length,
-            itemBuilder: (context, i) => Semantics(
-              button: true,
-              label: l.stickerItem(stickerGroupLabel(l, _group), i + 1),
-              excludeSemantics: true,
-              child: Material(
-                color: t.surface,
-                borderRadius: BorderRadius.circular(BcRadius.md),
-                child: InkWell(
-                  key: ValueKey('decor.sticker.${all[i].id}'),
-                  onTap: () => addDecor(context, c, () => c.addSticker(all[i].id)),
-                  borderRadius: BorderRadius.circular(BcRadius.md),
-                  child: Padding(
-                    padding: const EdgeInsets.all(BcSpace.sm),
-                    child: Image.asset(
-                      all[i].asset,
-                      cacheWidth: 160,
-                      // 흰 낙서는 화면 글자색으로 보여 준다 (밝은 화면에서 안 보이지 않게).
-                      color: group.tint ? t.textPrimary : null,
-                      fit: BoxFit.contain,
+            itemCount: _group == _mine ? mine.length + 1 : all.length,
+            itemBuilder: (context, i) => _group == _mine
+                ? _MineCell(
+                    id: i == 0 ? null : mine[i - 1],
+                    label: i == 0 ? l.stickerTitle : l.stickerMineItem(i),
+                    onTap: i == 0
+                        ? () => unawaited(_make())
+                        : () => addDecor(context, c, () => c.addSticker(mine[i - 1])),
+                    onLongPress: i == 0 ? null : () => unawaited(_remove(mine[i - 1])),
+                  )
+                : Semantics(
+                    button: true,
+                    label: l.stickerItem(stickerGroupLabel(l, _group), i + 1),
+                    excludeSemantics: true,
+                    child: Material(
+                      color: t.surface,
+                      borderRadius: BorderRadius.circular(BcRadius.md),
+                      child: InkWell(
+                        key: ValueKey('decor.sticker.${all[i].id}'),
+                        onTap: () => addDecor(context, c, () => c.addSticker(all[i].id)),
+                        borderRadius: BorderRadius.circular(BcRadius.md),
+                        child: Padding(
+                          padding: const EdgeInsets.all(BcSpace.sm),
+                          child: Image.asset(
+                            all[i].asset,
+                            cacheWidth: 160,
+                            // 흰 낙서는 화면 글자색으로 보여 준다 (밝은 화면에서 안 보이지 않게).
+                            color: (group?.tint ?? false) ? t.textPrimary : null,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
           ),
         ),
         const SizedBox(height: BcSpace.sm),
       ],
+    );
+  }
+}
+
+/// 내 스티커 한 칸 ([id] 가 없으면 만들기).
+class _MineCell extends ConsumerWidget {
+  const new({required this.id, required this.label, required this.onTap, this.onLongPress});
+
+  final String? id;
+  final String label;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = BcTheme.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Material(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(BcRadius.md),
+        child: InkWell(
+          key: ValueKey('decor.mine.${id ?? 'new'}'),
+          onTap: onTap,
+          onLongPress: onLongPress,
+          borderRadius: BorderRadius.circular(BcRadius.md),
+          child: switch (id) {
+            null => Icon(Icons.add_photo_alternate_outlined, color: t.accentText),
+            final id => Padding(
+              padding: const EdgeInsets.all(BcSpace.xs),
+              child: FutureBuilder(
+                future: ref.read(myStickersProvider).file(id),
+                builder: (context, f) => f.hasData
+                    ? Image.file(
+                        f.data!,
+                        cacheWidth: 160,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) =>
+                            Icon(Icons.broken_image_outlined, color: t.textTertiary),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          },
+        ),
+      ),
     );
   }
 }

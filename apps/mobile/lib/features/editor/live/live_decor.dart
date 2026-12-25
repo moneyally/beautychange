@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/sticker/my_stickers.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -392,7 +394,9 @@ class LayerBox {
 Size naturalSize(DecorLayer l) {
   if (l.sticker case final id?) {
     final s = StickerDef.byId(id);
-    return s == null ? const Size(1, 1) : Size(s.width.toDouble(), s.height.toDouble());
+    return s == null
+        ? MySticker.sizeOf(id) ?? const Size(1, 1)
+        : Size(s.width.toDouble(), s.height.toDouble());
   }
   return _DecorText.of(l).size;
 }
@@ -604,6 +608,9 @@ class StickerImages {
   final _ready = <String, ui.Image>{};
   final _loading = <String, Future<ui.Image?>>{};
 
+  /// 내 스티커 그림이 있는 자리 (앱이 켜질 때 정한다).
+  Future<File> Function(String id)? mine;
+
   ui.Image? operator [](String id) => _ready[id];
 
   /// [layers] 에 쓰인 그림을 다 푼다. 새로 푼 게 있으면 true.
@@ -618,11 +625,16 @@ class StickerImages {
   }
 
   Future<ui.Image?> _one(String id, AssetBundle bundle) => _loading.putIfAbsent(id, () async {
-    final def = StickerDef.byId(id);
-    if (def == null) return null;
     try {
-      final data = await bundle.load(def.asset);
-      final buffer = await ui.ImmutableBuffer.fromUint8List(data.buffer.asUint8List());
+      final Uint8List bytes;
+      if (StickerDef.byId(id) case final def?) {
+        bytes = (await bundle.load(def.asset)).buffer.asUint8List();
+      } else if (MySticker.isMine(id) && mine != null) {
+        bytes = await (await mine!(id)).readAsBytes();
+      } else {
+        return null;
+      }
+      final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
       final codec = await ui.instantiateImageCodecFromBuffer(buffer);
       final image = (await codec.getNextFrame()).image;
       codec.dispose();

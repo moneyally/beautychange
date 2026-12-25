@@ -5325,5 +5325,90 @@
   "lookFailed": "이 사진은 색감을 읽기 어려워요",
   "@lookFailed": {
     "description": "색감을 못 잰 사진 안내"
+  },
+  "stickerTitle": "스티커 만들기",
+  "@stickerTitle": {
+    "description": "사진에서 오려 내는 화면 제목"
+  },
+  "stickerCutting": "오려 내는 중이에요",
+  "@stickerCutting": {
+    "description": "오려 내기 기다림"
+  },
+  "stickerBorder": "흰 테두리",
+  "@stickerBorder": {
+    "description": "스티커 둘레 흰 테두리 켜기"
+  },
+  "stickerTouchUp": "다듬기",
+  "@stickerTouchUp": {
+    "description": "오려 낸 자리를 붓으로 고치기 버튼"
+  },
+  "stickerAdd": "더하기",
+  "@stickerAdd": {
+    "description": "붓: 스티커에 넣기"
+  },
+  "stickerRemove": "빼기",
+  "@stickerRemove": {
+    "description": "붓: 스티커에서 빼기"
+  },
+  "stickerTouchDone": "오려 내기",
+  "@stickerTouchDone": {
+    "description": "붓으로 고친 뒤 다시 오려 내기 버튼"
+  },
+  "stickerUse": "사진에 붙이기",
+  "@stickerUse": {
+    "description": "만든 스티커를 편집하던 사진에 붙이기"
+  },
+  "stickerSave": "사진첩에 저장",
+  "@stickerSave": {
+    "description": "스티커를 투명 그림으로 저장"
+  },
+  "stickerShare": "보내기",
+  "@stickerShare": {
+    "description": "스티커 보내기"
+  },
+  "stickerSaved": "사진첩에 저장했어요",
+  "@stickerSaved": {
+    "description": "스티커 저장 알림"
+  },
+  "stickerNotFound": "오려 낼 곳을 칠해 주세요",
+  "@stickerNotFound": {
+    "description": "자동으로 못 찾았거나 남은 게 없을 때"
+  },
+  "stickerTouchHint": "빠진 곳은 더하고, 남는 곳은 빼 주세요",
+  "@stickerTouchHint": {
+    "description": "붓 화면 안내"
+  },
+  "stickerMine": "내 스티커",
+  "@stickerMine": {
+    "description": "직접 만든 스티커 묶음 탭"
+  },
+  "stickerMineItem": "내 스티커 {n}",
+  "@stickerMineItem": {
+    "description": "직접 만든 스티커 한 칸 (화면 읽기)",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "stickerMineHint": "길게 누르면 뺄 수 있어요",
+  "@stickerMineHint": {
+    "description": "내 스티커 탭 안내"
+  },
+  "stickerMineRemoveTitle": "내 스티커에서 뺄까요?",
+  "@stickerMineRemoveTitle": {
+    "description": "내 스티커 빼기 확인 제목"
+  },
+  "stickerMineRemoveBody": "이미 붙인 사진에는 그대로 남아요.",
+  "@stickerMineRemoveBody": {
+    "description": "내 스티커 빼기 확인 설명"
+  },
+  "stickerMineRemoveButton": "빼기",
+  "@stickerMineRemoveButton": {
+    "description": "내 스티커 빼기 확인 버튼"
+  },
+  "stickerMineEmpty": "사진에서 나만 쏙 오려 붙여요",
+  "@stickerMineEmpty": {
+    "description": "내 스티커가 아직 없을 때 안내"
   }
 }

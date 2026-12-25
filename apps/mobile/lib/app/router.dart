@@ -32,6 +32,7 @@ import 'package:beautychange/features/my/works_page.dart';
 import 'package:beautychange/features/onboarding/onboarding_page.dart';
 import 'package:beautychange/features/paywall/paywall_page.dart';
 import 'package:beautychange/features/projects/project_trash_page.dart';
+import 'package:beautychange/features/sticker/sticker_page.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -68,6 +69,7 @@ abstract final class Routes {
   static const aiResult = '/ai/result';
   static const aiHistory = '/ai/history';
   static const aiErase = '/ai/erase';
+  static const sticker = '/sticker';
 
   /// 비밀번호 찾기 (이메일 화면에 적어 둔 주소를 그대로 넘긴다).
   static String passwordResetWith({String email = ''}) => email.isEmpty
@@ -131,6 +133,9 @@ abstract final class Routes {
   ).toString();
 
   /// 지우기 붓 화면. [photo] = 기기 안 사진 경로.
+  static String stickerWith(String photo) =>
+      Uri(path: sticker, queryParameters: {'photo': photo}).toString();
+
   static String aiEraseWith(String photo) =>
       Uri(path: aiErase, queryParameters: {'photo': photo}).toString();
 
@@ -336,6 +341,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             idSpec: state.uri.queryParameters['spec'],
           ),
         ),
+      ),
+      GoRoute(
+        path: Routes.sticker,
+        builder: (_, state) =>
+            PageWidth(child: StickerPage(photoPath: state.uri.queryParameters['photo'] ?? '')),
       ),
       GoRoute(
         path: Routes.aiErase,

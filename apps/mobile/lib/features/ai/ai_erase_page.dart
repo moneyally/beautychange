@@ -296,6 +296,7 @@ class EraseCanvas extends StatefulWidget {
     required this.enabled,
     required this.onChanged,
     required this.onDone,
+    this.painter,
   });
 
   final Uint8List png;
@@ -310,6 +311,9 @@ class EraseCanvas extends StatefulWidget {
   /// 긋는 동안의 획 (null = 버렸다).
   final ValueChanged<EraseStroke?> onChanged;
   final ValueChanged<EraseStroke> onDone;
+
+  /// 칠한 것을 보여 주는 법 (없으면 [color] 를 반투명으로).
+  final CustomPainter? painter;
 
   @override
   State<EraseCanvas> createState() => _CanvasState();
@@ -418,7 +422,7 @@ class _CanvasState extends State<EraseCanvas> {
                     Image.memory(widget.png, fit: BoxFit.fill, gaplessPlayback: true),
                     CustomPaint(
                       key: const ValueKey('ai.erase.strokes'),
-                      painter: _StrokePainter(widget.strokes, widget.color),
+                      painter: widget.painter ?? _StrokePainter(widget.strokes, widget.color),
                       foregroundPainter: ring == null
                           ? null
                           : _RingPainter(

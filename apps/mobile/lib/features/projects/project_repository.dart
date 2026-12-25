@@ -109,6 +109,16 @@ class ProjectRepository {
         );
   }
 
+  /// 내 스티커 [id] 를 붙인 작업이 있나 (휴지통 포함).
+  Future<bool> usesSticker(String id) async {
+    final row =
+        await (_db.select(_db.projects)
+              ..where((t) => t.stackJson.contains('"$id"'))
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   /// 휴지통으로.
   Future<void> delete(String id) async {
     await (_db.update(_db.projects)..where((t) => t.id.equals(id) & t.deletedAt.isNull())).write(

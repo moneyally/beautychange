@@ -26,6 +26,7 @@ import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/pro_steps.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
+import 'package:beautychange/features/sticker/my_stickers.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -932,9 +933,13 @@ class EditorController extends Notifier<EditorState> {
   }
 
   void addSticker(String id) {
-    if (StickerDef.byId(id) == null) return;
+    final own = MySticker.isMine(id);
+    if (StickerDef.byId(id) == null && !own) return;
     final color = (pickedLayer ?? layers.lastOrNull)?.color ?? decorColors.first;
-    _add(DecorLayer(n: 0, x: 0.5, y: 0.5, size: 0.2, sticker: id, color: color), share: 0.3);
+    _add(
+      DecorLayer(n: 0, x: 0.5, y: 0.5, size: 0.2, sticker: id, color: color),
+      share: own ? 0.55 : 0.3,
+    );
   }
 
   /// [share] = 사진 짧은 변에 견준 처음 크기, [place] = 보이는 사진에서 놓을 자리 (0~1, 넘치지 않게 안으로 들인다).

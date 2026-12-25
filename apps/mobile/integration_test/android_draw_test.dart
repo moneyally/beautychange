@@ -1,7 +1,6 @@
 // 안드로이드 그래픽(OpenGLES)에서 화장 그리기가 폰을 멈추지 않는지 (.github/workflows/android_draw.yml).
 //   flutter test integration_test/android_draw_test.dart -d <기기> --dart-define=CASE=looks
 // 2026-12-25: 눈썹에 쓴 그리기가 안드로이드 흉내 폰을 통째로 멈춰 세웠다. 맥·리눅스 그래픽에서는 멀쩡했다.
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:beautychange/features/editor/live/live_makeup.dart';
@@ -17,6 +16,7 @@ import '../test/support/face_fixture.dart';
 void _say(String s) => print('DRAW: $s');
 
 const _case = String.fromEnvironment('CASE', defaultValue: 'looks');
+const _times = 40;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -61,8 +61,8 @@ void main() {
       const brown = Color(0xFF4A3A32);
       Paint gradient() => Paint()
         ..shader = ui.Gradient.linear(
-          box.centerLeft,
-          box.centerRight,
+          box.topLeft,
+          box.bottomRight,
           [brown.withValues(alpha: 0.1), brown.withValues(alpha: 0.5), brown],
           [0, 0.4, 1],
         );
@@ -72,58 +72,55 @@ void main() {
         ..restore();
       const blur = MaskFilter.blur(BlurStyle.normal, 6);
 
-      switch (_case) {
-        case 'gradient':
-          await draw('세 색', (c) => c.drawPath(shape, gradient()));
-        case 'gradient_blur':
-          await draw('세 색 + 번짐', (c) => c.drawPath(shape, gradient()..maskFilter = blur));
-        case 'radial':
-          // 빛 샘·비네트·얼굴 효과가 쓰는 둥근 그라데이션.
-          Paint radial(List<Color> colors, List<double> stops) =>
-              Paint()..shader = ui.Gradient.radial(box.center, 200, colors, stops);
-          const clear = Color(0x00FFC080);
-          await draw(
-            '둥근 두 색',
-            (c) => c.drawRect(Offset.zero & size, radial([brown, clear], [0, 1])),
-          );
-          await draw(
-            '둥근 세 색',
-            (c) => c.drawRect(Offset.zero & size, radial([brown, clear, brown], [0, 0.55, 1])),
-          );
-        case 'overlay':
-          final p = Paint()..color = brown;
-          await draw('오버레이', (c) => layered(c, BlendMode.overlay, p));
-          await draw('오버레이 + 번짐', (c) => layered(c, BlendMode.overlay, p..maskFilter = blur));
-        case 'lashes':
-          for (final style in ['natural', 'volume', 'lower']) {
-            await draw(style, (c) => face(c, MakeupRecipe(lashes: MakeupStyle(style, 1))));
-          }
-        case 'brow':
-          await draw('눈썹', (c) => face(c, const MakeupRecipe(brow: MakeupPart(brown, 0.7))));
-        case 'lip':
-          for (final f in LipFinish.values) {
+      // 멈춤은 가끔 난다 (한 장은 멀쩡히 그리고 아홉 번째에 죽은 적이 있다) → 되풀이한다.
+      final clock = Stopwatch()..start();
+      for (var i = 0; i < _times; i++) {
+        switch (_case) {
+          case 'gradient':
+            // 기울어진 세 색 그라데이션 + 번짐 (눈썹에 쓰던 것).
+            await draw('기운 세 색 $i', (c) {
+              for (final m in [BlendMode.overlay, BlendMode.softLight, BlendMode.color]) {
+                layered(c, m, gradient()..maskFilter = blur);
+              }
+            });
+          case 'radial':
+            // 빛 샘·비네트·얼굴 효과가 쓰는 둥근 그라데이션.
+            const clear = Color(0x00FFC080);
+            Paint radial(List<Color> colors, List<double> stops) =>
+                Paint()..shader = ui.Gradient.radial(box.center, 200, colors, stops);
+            await draw('둥근 그라데이션 $i', (c) {
+              c
+                ..drawRect(Offset.zero & size, radial([brown, clear], [0, 1]))
+                ..drawRect(Offset.zero & size, radial([brown, clear, brown], [0, 0.55, 1]));
+            });
+          case 'blend':
+            // 번진 한 색 + 섞기 세 가지.
+            await draw('섞기 $i', (c) {
+              for (final m in [BlendMode.overlay, BlendMode.softLight, BlendMode.color]) {
+                layered(
+                  c,
+                  m,
+                  Paint()
+                    ..color = brown
+                    ..maskFilter = blur,
+                );
+              }
+            });
+          case 'lashes':
             await draw(
-              f.name,
-              (c) => face(
-                c,
-                MakeupRecipe(lip: const MakeupPart(Color(0xFFB0233F), 0.8), lipFinish: f),
-              ),
+              '속눈썹 $i',
+              (c) => face(c, const MakeupRecipe(lashes: MakeupStyle('volume', 1))),
             );
-          }
-        case 'aegyo':
-          await draw('애교살', (c) => face(c, const MakeupRecipe(aegyo: 1)));
-        default:
-          for (final MapEntry(:key, :value) in makeupLooks.entries) {
-            await draw(key, (c) => face(c, value));
-          }
-          // 여러 장을 이어 그려도 (룩 카드를 여는 것처럼).
-          final t = Stopwatch()..start();
-          for (var i = 0; i < 5; i++) {
-            await draw('이어서 $i', (c) => face(c, makeupLooks['glam']!));
-          }
-          _say('한 장 ${math.max(1, t.elapsedMilliseconds) ~/ 5}ms');
+          case 'brow':
+            await draw('눈썹 $i', (c) => face(c, const MakeupRecipe(brow: MakeupPart(brown, 0.7))));
+          default:
+            for (final MapEntry(:key, :value) in makeupLooks.entries) {
+              await draw('$key $i', (c) => face(c, value));
+            }
+        }
       }
+      _say('$_times번 ${clock.elapsedMilliseconds}ms');
       _say('다 그림');
     });
-  }, timeout: const Timeout(Duration(minutes: 4)));
+  }, timeout: const Timeout(Duration(minutes: 6)));
 }

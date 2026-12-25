@@ -680,32 +680,32 @@ void _brow(
   final l = p.color.computeLuminance();
   final gray = (255 * math.pow(l, 1 / 2.2)).round().clamp(0, 255);
   final dark = Color.lerp(p.color, Color.fromARGB(255, gray, gray, gray), 0.6)!;
+  final upLine = (Path()..addPolygon(up, false)).computeMetrics().firstOrNull;
+  final downLine = (Path()..addPolygon(down, false)).computeMetrics().firstOrNull;
+  if (upLine == null || downLine == null) return;
+  // 길이의 [from] 부터 꼬리까지. 겹쳐 칠해 뒤로 갈수록 진하게 한다. 기울어진 그라데이션을 쓰지 않는 까닭:
+  // 안드로이드 OpenGLES 에서 폰이 멈췄다 (2026-12-25, ADR 0035 보탬 4).
+  Path tailFrom(double from) {
+    List<Offset> part(PathMetric line) => [
+      for (var i = 0; i <= 6; i++)
+        ?line.getTangentForOffset(line.length * (from + (1 - from) * i / 6))?.position,
+    ];
+    return _band(g, part(upLine), part(downLine));
+  }
+
+  final steps = [(shape, 0.15), (tailFrom(0.18), 0.3), (tailFrom(0.36), 0.4), (tailFrom(0.6), 0.3)];
   for (final (mode, color, k) in [
     (BlendMode.overlay, dark, 0.8),
     (BlendMode.softLight, dark, 0.5),
     (BlendMode.color, p.color, 0.35),
   ]) {
-    final alpha = p.amount * k;
-    canvas
-      ..saveLayer(bounds, Paint()..blendMode = mode)
-      ..drawPath(
-        shape,
-        g.blur(0.022)
-          ..shader = Gradient.linear(
-            front,
-            tail,
-            [
-              for (final f in [0.15, 0.8, 1.0]) color.withValues(alpha: alpha * f),
-            ],
-            [0, 0.4, 1],
-          ),
-      )
-      ..restore();
+    canvas.saveLayer(bounds, Paint()..blendMode = mode);
+    for (final (part, share) in steps) {
+      canvas.drawPath(part, g.blur(0.03)..color = color.withValues(alpha: p.amount * k * share));
+    }
+    canvas.restore();
   }
   // 털: 앞은 위로 서고 꼬리로 갈수록 눕는다. 자리·길이·각도는 고정 난수 (미리보기와 저장이 같게).
-  final upLine = (Path()..addPolygon(up, false)).computeMetrics().firstOrNull;
-  final downLine = (Path()..addPolygon(down, false)).computeMetrics().firstOrNull;
-  if (upLine == null || downLine == null) return;
   final rnd = math.Random(side < 0 ? 5 : 9);
   final hairs = Path();
   const count = 42;

@@ -398,9 +398,6 @@ Future<ui.Image> _toImage(Uint8List rgba, int w, int h) async {
   return frame.image;
 }
 
-/// 사람·배경 가르기. 시험은 가짜로 바꾼다.
-final personSegmenterProvider = Provider<PersonSegmenter>((ref) => const MlKitPersonSegmenter());
-
 final idPhotoMakerProvider = Provider<IdPhotoMaker>(
   (ref) => IdPhotoMaker(
     faces: ref.watch(faceStoreProvider),

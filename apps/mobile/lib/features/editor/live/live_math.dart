@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' show Offset, Size;
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_bend.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_draw.dart';
@@ -10,6 +11,7 @@ import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
+import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
@@ -340,6 +342,10 @@ double _curveAt(Uint8List t, int ch, double v) {
   return (r: cr, g: cg, b: cb);
 }
 
+/// 원근·다리 길이 도구 (live_bend.dart).
+const perspectiveTool = 'edit.perspective';
+const legsTool = 'body.legs';
+
 /// 실시간 렌더러가 그릴 수 있는 도구와 값.
 const Set<String> liveTools = {
   ...reshapeTools,
@@ -351,6 +357,9 @@ const Set<String> liveTools = {
   'adjust.hsl',
   'filter.lut',
   'edit.rotate',
+  perspectiveTool,
+  legsTool,
+  ...personTools,
   'edit.crop',
   'skin.smooth',
   'skin.tone',
@@ -476,6 +485,8 @@ class LiveRecipe {
     this.angle = 0,
     this.flipH = false,
     this.flipV = false,
+    this.bend = Bend.none,
+    this.depth = Depth.none,
     this.tone = noTone,
     this.skin = noSkin,
     this.cropRect,
@@ -507,6 +518,10 @@ class LiveRecipe {
     var tone = noTone;
     Object? cropRect;
     String? cropAspect;
+    Map<String, Object?>? legs;
+    Map<String, Object?>? perspective;
+    Map<String, Object?>? blur;
+    Map<String, Object?>? light;
     // 효과 도구가 직접 정한 값 (있으면 필터 기본 효과보다 먼저).
     Map<String, Object?>? grainOp;
     Map<String, Object?>? vignetteOp;
@@ -539,6 +554,14 @@ class LiveRecipe {
           angle = (((s.params['angle'] as num?) ?? 0).round() % 360 + 360) % 360;
           flipH = s.params['flipH'] == true;
           flipV = s.params['flipV'] == true;
+        case blurTool:
+          blur = s.params;
+        case lightTool:
+          light = s.params;
+        case legsTool:
+          legs = s.params;
+        case perspectiveTool:
+          perspective = s.params;
         case 'adjust.curve':
           curve = Finish.curveBytes(s.params['curve']);
         case 'adjust.hsl':
@@ -580,6 +603,8 @@ class LiveRecipe {
       angle: angle,
       flipH: flipH,
       flipV: flipV,
+      depth: Depth.of(blur: blur, light: light),
+      bend: Bend.of(legs: legs, perspective: perspective),
       tone: tone,
       skin: skin,
       cropRect: cropRect,
@@ -668,6 +693,12 @@ class LiveRecipe {
   final bool flipH;
   final bool flipV;
 
+  /// 다리 길이·원근 (돌리기보다 앞, live_bend.dart).
+  final Bend bend;
+
+  /// 배경 흐림·인물/배경 밝기 (화장 다음, 효과 앞, live_person.dart).
+  final Depth depth;
+
   /// 톤 단계 (하이라이트·그림자·생동감·선명도).
   final Tone tone;
 
@@ -739,8 +770,9 @@ class LiveRecipe {
     final h = swapsSides ? fullW : fullH;
     final rad0 = (angle % 90) * math.pi / 180;
     final cover = angle % 90 == 0 ? 1.0 : math.cos(rad0) + math.sin(rad0) * math.max(w / h, h / w);
-    var px = (x - 0.5) * w * cover;
-    var py = (y - 0.5) * h * cover;
+    final at = bend.forward(x, y);
+    var px = (at.dx - 0.5) * w * cover;
+    var py = (at.dy - 0.5) * h * cover;
     if (flipH) px = -px;
     if (flipV) py = -py;
     final rad = angle * math.pi / 180;
@@ -766,15 +798,17 @@ class LiveRecipe {
     var py = -rx * math.sin(rad) + ry * math.cos(rad);
     if (flipH) px = -px;
     if (flipV) py = -py;
-    return Offset(px / (w * cover) + 0.5, py / (h * cover) + 0.5);
+    return bend.back(px / (w * cover) + 0.5, py / (h * cover) + 0.5);
   }
 
   /// 90°·270° 면 가로세로가 바뀐다.
   bool get swapsSides => angle == 90 || angle == 270;
 
-  /// 돌린 뒤(자르기 전) 그림 크기.
-  ({int w, int h}) rotatedSize(int baseW, int baseH) =>
-      swapsSides ? (w: baseH, h: baseW) : (w: baseW, h: baseH);
+  /// 펴고 돌린 뒤(자르기 전) 그림 크기. 다리를 늘리면 그만큼 길어진다.
+  ({int w, int h}) rotatedSize(int baseW, int baseH) {
+    final tall = bend.stretches ? (baseH * bend.grow).round() : baseH;
+    return swapsSides ? (w: tall, h: baseW) : (w: baseW, h: tall);
+  }
 
   /// 실제로 자를 칸 (edit_core [resolveCrop] — 엔진과 같은 계산).
   CropRect cropFor(num width, num height) => resolveCrop(

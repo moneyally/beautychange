@@ -54,6 +54,7 @@ parts:
   - {id: nose,  label: toolPartNose}
   - {id: mouth, label: toolPartMouth}
   - {id: brows, label: toolPartBrows}
+  - {id: body,  label: toolPartBody}
   - {id: hand,  label: toolPartHand}
 
 stages:
@@ -230,9 +231,11 @@ tools:
   # 손으로 다듬기: 얼굴이 없는 사진에서도 된다 (옷·머리·소품). 만 14세 미만에게는 숨긴다 — 상한을 걸 수 없는 도구라서.
   - {id: body.liquify, category: reshape, part: hand, stage: warp, sub: 70, engine: warp, tier: free, scope: region, accumulate: true, presetable: false, minor_hidden: true, label: toolLiquify, params: {strokes: {type: strokes}, mode: {type: enum, values: [push, bloat, pinch, restore], default: push}, size: {type: int, min: 10, max: 100, default: 40}, strength: {type: int, min: 0, max: 100, default: 50}}}
 
+  # 다리 길이: 두 줄 사이만 세로로 늘린다 (ADR 0050). 사진이 그만큼 길어진다. band 는 자르기와 같은 {x, y, w, h}.
+  - {id: body.legs, category: reshape, part: body, stage: warp, sub: 61, engine: warp, tier: free, scope: region, presetable: false, minor_hidden: true, label: toolBodyLegs, params: {band: {type: rect}, amount: {type: int, min: 0, max: 100, default: 0}}}
+
   # ───────────── 몸매 (WARP, 만 14세 미만 숨김) ─────────────
   - {id: body.auto,     category: body, stage: warp, sub: 60, engine: warp, tier: pro,  scope: body,   presetable: false, minor_hidden: true, label: toolBodyAuto,    params: {amount: {type: int, min: 0, max: 100, default: 30}}}
-  - {id: body.legs,     category: body, stage: warp, sub: 61, engine: warp, tier: free, scope: region, presetable: false, minor_hidden: true, label: toolBodyLegs,    params: {band: {type: rect}, amount: {type: int, min: 0, max: 100, default: 20}}}
   - {id: body.waist,    category: body, stage: warp, sub: 62, engine: warp, tier: pro,  scope: body,   presetable: false, minor_hidden: true, label: toolBodyWaist,   params: {amount: {type: int, min: 0, max: 100, default: 20}}}
   - {id: body.head,     category: body, stage: warp, sub: 63, engine: warp, tier: pro,  scope: body,   presetable: false, minor_hidden: true, label: toolBodyHead,    params: {amount: {type: int, min: -50, max: 50, default: 0}}}
   - {id: body.shoulder, category: body, stage: warp, sub: 64, engine: warp, tier: pro,  scope: body,   presetable: false, minor_hidden: true, label: toolBodyShoulder, params: {amount: {type: int, min: -50, max: 50, default: 0}}}
@@ -252,6 +255,8 @@ tools:
   # ───────────── 필터 · 조정 · 조명 ─────────────
   - {id: light.lowlight,    category: adjust, stage: color, sub: 4,  engine: gpu,  tier: free, scope: image, presetable: true,  release: should, camera: q2, label: toolLowlight, params: {amount: {type: int, min: 0, max: 100, default: 50}}}
   - {id: light.relight,     category: adjust, stage: color, sub: 5,  engine: mask, tier: pro,  scope: face,  presetable: false, label: toolRelight,    params: {direction: {type: angle, default: 315}, amount: {type: int, min: 0, max: 100, default: 30}}}
+  # 인물과 배경 밝기를 따로 (ADR 0051). 사람을 찾은 사진에서만 보인다.
+  - {id: light.split,       category: adjust, stage: background, sub: 5, engine: mask, tier: free, scope: image, presetable: false, label: toolLightSplit, params: {subject: {type: int, min: -50, max: 50, default: 0}, background: {type: int, min: -50, max: 50, default: 0}}}
   - {id: light.backlight,   category: adjust, stage: color, sub: 6,  engine: mask, tier: free, scope: image, presetable: true,  label: toolBacklight,  params: {amount: {type: int, min: 0, max: 100, default: 40}}}
   - {id: adjust.auto,       category: adjust, stage: color, sub: 8,  engine: gpu,  tier: free, scope: image, kind: macro, presetable: false, label: toolAutoTone, params: {amount: {type: int, min: 0, max: 100, default: 100}}}
   - {id: adjust.basic,      category: adjust, stage: color, sub: 10, engine: gpu,  tier: free, scope: image, presetable: true,  label: toolAdjust,     params: {brightness: {type: int, min: -50, max: 50, default: 0}, contrast: {type: int, min: -50, max: 50, default: 0}, exposure: {type: int, min: -50, max: 50, default: 0}, highlights: {type: int, min: -50, max: 50, default: 0}, shadows: {type: int, min: -50, max: 50, default: 0}, saturation: {type: int, min: -50, max: 50, default: 0}, vibrance: {type: int, min: -50, max: 50, default: 0}, temperature: {type: int, min: -50, max: 50, default: 0}, tint: {type: int, min: -50, max: 50, default: 0}, clarity: {type: int, min: -50, max: 50, default: 0}, fade: {type: int, min: 0, max: 100, default: 0}}}
@@ -270,7 +275,7 @@ tools:
   - {id: edit.rotate,      category: edit, stage: geometry, sub: 10, engine: gpu, tier: free, scope: image, presetable: false, label: toolRotate,      params: {angle: {type: angle, default: 0}, flipH: {type: bool, default: false}, flipV: {type: bool, default: false}}}
   - {id: edit.perspective, category: edit, stage: geometry, sub: 20, engine: gpu, tier: free, scope: image, presetable: false, label: toolPerspective, params: {vertical: {type: int, min: -50, max: 50, default: 0}, horizontal: {type: int, min: -50, max: 50, default: 0}}}
   - {id: edit.eraser,      category: edit, stage: restore, sub: 30, engine: mask, tier: free, scope: region, accumulate: true, presetable: false, label: toolEraser, params: {strokes: {type: strokes}}}
-  - {id: bg.blur,          category: edit, stage: background, sub: 10, engine: mask, tier: free, scope: image, presetable: true, camera: q3, label: toolBgBlur,    params: {amount: {type: int, min: 0, max: 100, default: 50}}}
+  - {id: bg.blur,          category: edit, stage: background, sub: 10, engine: mask, tier: free, scope: image, presetable: false, label: toolBgBlur,    params: {amount: {type: int, min: 0, max: 100, default: 50}}}
   - {id: bg.remove,        category: edit, stage: background, sub: 20, engine: mask, tier: pro,  scope: image, presetable: false, label: toolBgRemove,  params: {edges: {type: enum, values: [standard, hair], default: hair}}}
   - {id: bg.replace,       category: edit, stage: background, sub: 30, engine: mask, tier: pro,  scope: image, presetable: false, label: toolBgReplace, params: {background: {type: asset, kind: background}}}
   - {id: overlay.text,     category: decor, stage: overlay, sub: 10, engine: gpu, tier: free, scope: layer, presetable: false, label: toolText,    params: {layers: {type: layers}}}

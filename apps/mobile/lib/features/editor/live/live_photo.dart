@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/editor/live/baked.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_bend.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
@@ -14,6 +15,7 @@ import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
+import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/open_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
@@ -140,20 +142,18 @@ Future<ui.Image> bakeLut(ui.Image source, LutTable lut, {double amount = 1}) asy
 /// [size] 는 결과(자른 뒤) 칸. 자르기는 셰이더보다 앞인 여기서 끝낸다 — 톤 셰이더는 이미 잘린 그림만 받는다.
 void paintRecipe(Canvas canvas, Size size, ui.Image base, ui.Image? filtered, LiveRecipe r) {
   withRecipeSpace(canvas, size, base.width, base.height, r, (dst) {
-    final src = Rect.fromLTWH(0, 0, base.width.toDouble(), base.height.toDouble());
-    final paint = Paint()..filterQuality = FilterQuality.medium;
-    canvas
-      ..saveLayer(dst, Paint()..colorFilter = ColorFilter.matrix(r.matrix))
-      ..drawImageRect(base, src, dst, paint);
+    canvas.saveLayer(dst, Paint()..colorFilter = ColorFilter.matrix(r.matrix));
+    drawBent(canvas, base, dst, Paint()..filterQuality = FilterQuality.medium, r.bend);
     if (filtered != null && r.filterAmount > 0) {
-      canvas.drawImageRect(
+      // 먼저 보여 주는 작은 필터 그림도 같은 자리에 맞춰 늘린다 (자기 크기 기준).
+      drawBent(
+        canvas,
         filtered,
-        // 먼저 보여 주는 작은 필터 그림도 같은 자리에 맞춰 늘린다 (자기 크기 기준).
-        Rect.fromLTWH(0, 0, filtered.width.toDouble(), filtered.height.toDouble()),
         dst,
         Paint()
           ..filterQuality = FilterQuality.medium
           ..color = Color.fromRGBO(0, 0, 0, r.filterAmount),
+        r.bend,
       );
     }
     canvas.restore();
@@ -331,6 +331,28 @@ void paintRecipeTone(
   }
 }
 
+/// 인물·배경 단계를 [size] 칸에 (미리보기·저장 공통, 화장 다음·효과 앞). [person] = 얼굴형·손으로 민 것까지 똑같이 휜 사람 지도.
+/// [photo] 는 이 단계 앞까지 끝난 사진(색·톤·화장)을 다시 그리는 함수.
+void paintRecipeDepth(
+  Canvas canvas,
+  Size size,
+  int baseW,
+  int baseH,
+  LiveRecipe r,
+  ui.Image? person,
+  void Function(Canvas canvas) photo,
+) {
+  if (person == null || r.depth.isNone) return;
+  paintDepth(
+    canvas,
+    size,
+    r.depth,
+    photo: photo,
+    mask: (c, paint) =>
+        withRecipeSpace(c, size, baseW, baseH, r, (dst) => drawBent(c, person, dst, paint, r.bend)),
+  );
+}
+
 /// 효과 단계를 [size] 칸에 그린다 (미리보기·저장 공통). [base] 는 얼굴형까지 휜 원본 (빛번짐용).
 void paintRecipeEffects(
   Canvas canvas,
@@ -347,15 +369,9 @@ void paintRecipeEffects(
     r.effects,
     toOut: (x, y) => r.baseToOut(base.width, base.height, size, x, y),
     withBase: (c, layer, image) => withRecipeSpace(c, size, base.width, base.height, r, (dst) {
-      c
-        ..saveLayer(dst.inflate(dst.longestSide * 0.05), layer)
-        ..drawImageRect(
-          base,
-          Rect.fromLTWH(0, 0, base.width.toDouble(), base.height.toDouble()),
-          dst,
-          image,
-        )
-        ..restore();
+      c.saveLayer(dst.inflate(dst.longestSide * 0.05), layer);
+      drawBent(c, base, dst, image, r.bend);
+      c.restore();
     }),
     sparkles: sparkles,
     grain: grain,
@@ -375,27 +391,33 @@ ui.Picture _smallResult(
   required ui.Image? curve,
   required List<FaceGeometry> faces,
   required PushField? push,
+  required ui.Image? person,
 }) => _record((c) {
   final size = Size(w.toDouble(), h.toDouble());
-  if (program != null && tone != null) {
-    paintRecipeTone(
-      c,
-      program,
-      tone.$1,
-      tone.$2,
-      r,
-      w,
-      h,
-      curve: curve,
-      faces: faces,
-      baseW: base.width,
-      baseH: base.height,
-      push: push,
-    );
-  } else {
-    paintRecipe(c, size, base, filtered, r);
+  void photo(Canvas c) {
+    if (program != null && tone != null) {
+      paintRecipeTone(
+        c,
+        program,
+        tone.$1,
+        tone.$2,
+        r,
+        w,
+        h,
+        curve: curve,
+        faces: faces,
+        baseW: base.width,
+        baseH: base.height,
+        push: push,
+      );
+    } else {
+      paintRecipe(c, size, base, filtered, r);
+    }
+    paintRecipeMakeup(c, size, base.width, base.height, r, faces, push: push);
   }
-  paintRecipeMakeup(c, size, base.width, base.height, r, faces, push: push);
+
+  photo(c);
+  paintRecipeDepth(c, size, base.width, base.height, r, person, photo);
   if (hasEffects(r.effects)) paintRecipeEffects(c, size, base, r);
 });
 
@@ -408,6 +430,7 @@ ui.Image smallResultSync(
   ui.Image? curve,
   List<FaceGeometry> faces = const [],
   PushField? push,
+  ui.Image? person,
 }) {
   final out = r.outputSize(base.width, base.height);
   final (:w, :h) = mosaicSourceSize(out.w, out.h);
@@ -423,6 +446,7 @@ ui.Image smallResultSync(
     curve: curve,
     faces: faces,
     push: push,
+    person: person,
   );
   final image = pic.toImageSync(w, h);
   pic.dispose();
@@ -439,6 +463,7 @@ Future<ui.Image> smallResult(
   ui.Image? curve,
   List<FaceGeometry> faces = const [],
   PushField? push,
+  ui.Image? person,
 }) async {
   final out = r.outputSize(base.width, base.height);
   final (:w, :h) = mosaicSourceSize(out.w, out.h);
@@ -454,6 +479,7 @@ Future<ui.Image> smallResult(
     curve: curve,
     faces: faces,
     push: push,
+    person: person,
   );
   final image = await pic.toImage(w, h);
   pic.dispose();
@@ -602,6 +628,7 @@ class LivePhoto extends StatefulWidget {
     this.overlay,
     this.faces = const [],
     this.onTapBase,
+    this.person,
     this.ring,
     this.brush,
     this.decor,
@@ -617,10 +644,13 @@ class LivePhoto extends StatefulWidget {
   final bool applyCrop;
 
   /// 그림 칸 위에 꼭 맞게 얹는 것 (자르기 틀). 그림이 차지한 칸 크기 그대로 받는다.
-  final WidgetBuilder? overlay;
+  final Widget Function(BuildContext context, DecorSpace space)? overlay;
 
   /// 이 사진에서 찾은 얼굴 (0~1). 비어 있으면 얼굴형은 그리지 않는다.
   final List<FaceGeometry> faces;
+
+  /// 사람 지도 (불투명 회색, person_store.dart). null 이면 인물·배경 단계는 그리지 않는다. 받은 쪽이 복사해 쓴다.
+  final ui.Image? person;
 
   /// 사진을 누르면 그 자리를 원본 0~1 로 알려 준다 (잡티 붓). null 이면 누르기를 받지 않는다.
   final ValueChanged<Offset>? onTapBase;
@@ -678,6 +708,10 @@ class _LivePhotoState extends State<LivePhoto> {
   _Warped? _warpBase;
   _Warped? _warpFiltered;
 
+  // 사람 지도 (창고 그림의 복사본)와 얼굴형으로 휜 것.
+  ui.Image? _person;
+  _Warped? _warpPerson;
+
   // 손으로 다듬은 그물과, 그 그물로 옮긴 그림 (원본·필터 각각).
   final _field = PushFieldCache();
   final _pushed = <int, _Pushed>{};
@@ -702,7 +736,7 @@ class _LivePhotoState extends State<LivePhoto> {
 
   // 모자이크 칸 그림 (보정이 바뀌거나 새 칸 크기가 나오면 다시).
   MosaicTiles _tiles = const {};
-  (ui.Image, ui.Image?, LiveRecipe, ui.Image?, PushField?, int)? _tilesFor;
+  (ui.Image, ui.Image?, LiveRecipe, ui.Image?, PushField?, int, ui.Image?)? _tilesFor;
 
   // 곡선 표 그림 (곡선 값이 바뀔 때만 새로). 바꾼 뒤 옛 그림은 다음 화면이 그려진 다음에 놓는다
   // (그리던 그림이 놓인 그림을 읽지 않게).
@@ -730,6 +764,7 @@ class _LivePhotoState extends State<LivePhoto> {
         setState(_forget);
       },
     );
+    _person = widget.person?.clone();
     unawaited(_load());
     unawaited(
       liveToneProgram().then((p) {
@@ -784,6 +819,7 @@ class _LivePhotoState extends State<LivePhoto> {
     LiveRecipe r,
     PushField? field,
     List<MosaicStroke> strokes,
+    ui.Image? person,
   ) {
     if (strokes.isEmpty) {
       _dropTiles();
@@ -803,6 +839,8 @@ class _LivePhotoState extends State<LivePhoto> {
         identical(old.$4, curve) &&
         identical(old.$5, field) &&
         old.$6 == (field?.version ?? 0) &&
+        old.$3.depth == r.depth &&
+        identical(old.$7, person) &&
         strokes.every(
           (s) =>
               s.mode == MosaicMode.erase ||
@@ -818,12 +856,13 @@ class _LivePhotoState extends State<LivePhoto> {
       curve: curve,
       faces: widget.faces,
       push: field,
+      person: person,
     );
     final out = r.outputSize(source.width, source.height);
     final size = Size(out.w.toDouble(), out.h.toDouble());
     _tiles = mosaicTilesSync(small, strokes, size, _spaceOf(r, source, size).unit);
     small.dispose();
-    _tilesFor = (source, filtered, r, curve, field, field?.version ?? 0);
+    _tilesFor = (source, filtered, r, curve, field, field?.version ?? 0, person);
     return _tiles;
   }
 
@@ -865,6 +904,7 @@ class _LivePhotoState extends State<LivePhoto> {
     _forget();
     _base?.dispose();
     _small?.dispose();
+    _person?.dispose();
     super.dispose();
   }
 
@@ -880,6 +920,8 @@ class _LivePhotoState extends State<LivePhoto> {
     _warpBase = null;
     _warpFiltered?.dispose();
     _warpFiltered = null;
+    _warpPerson?.dispose();
+    _warpPerson = null;
     for (final h in _heals.values) {
       h.dispose();
     }
@@ -1018,6 +1060,10 @@ class _LivePhotoState extends State<LivePhoto> {
     super.didUpdateWidget(old);
     // 긋는 중에 다른 손가락으로 도구를 바꿨다 → 끝내지 못한 획은 버린다 (기록에 없는 획이 화면에만 남지 않게).
     if (widget.brush == null) _stroke = null;
+    final person = widget.person;
+    if (person == null ? _person != null : !(_person?.isCloneOf(person) ?? false)) {
+      _swap(() => _person, (i) => _person = i, person?.clone());
+    }
     if (old.sourcePath != widget.sourcePath) {
       unawaited(_load());
     } else {
@@ -1159,7 +1205,16 @@ class _LivePhotoState extends State<LivePhoto> {
     if (r.effects.sparkle > 0) unawaited(_ensureSparkles(r.effects));
     if (r.stamp != null) unawaited(_ensureDate());
     if (r.decor.isNotEmpty) unawaited(_ensureStickers(r.decor));
-    final tiles = _mosaic(source, filtered, r, field, hidden);
+    // 사람 지도도 사진과 똑같이 휜다 (얼굴을 줄이면 배경과의 경계도 같이 움직인다).
+    final rawPerson = r.depth.isNone ? null : _person;
+    final person = rawPerson == null
+        ? null
+        : _push(
+            _warped(rawPerson, r.reshape, r.reshapeOwn, () => _warpPerson, (w) => _warpPerson = w),
+            field,
+            2,
+          );
+    final tiles = _mosaic(source, filtered, r, field, hidden, person);
     final date = _dateFor == widget.sourcePath ? _date : null;
     final under = tone != null && program != null
         ? _TonePainter(
@@ -1186,7 +1241,7 @@ class _LivePhotoState extends State<LivePhoto> {
               CustomPaint(
                 key: const ValueKey('editor.live'),
                 painter: under,
-                foregroundPainter: effects || makeup
+                foregroundPainter: effects || makeup || person != null
                     ? _EffectsPainter(
                         source,
                         r,
@@ -1196,6 +1251,7 @@ class _LivePhotoState extends State<LivePhoto> {
                         effects: effects,
                         push: field,
                         under: under,
+                        person: person,
                       )
                     : null,
               ),
@@ -1243,7 +1299,10 @@ class _LivePhotoState extends State<LivePhoto> {
               brush.onStroke(s);
             },
           ),
-        if (widget.overlay case final overlay?) Builder(builder: overlay),
+        if (widget.overlay case final overlay?)
+          LayoutBuilder(
+            builder: (context, box) => overlay(context, _spaceOf(r, base, box.biggest)),
+          ),
         if (widget.onTapBase case final onTap?)
           LayoutBuilder(
             builder: (context, box) => GestureDetector(
@@ -1483,6 +1542,7 @@ class _RecipePainter extends CustomPainter {
       a.angle == b.angle &&
       a.flipH == b.flipH &&
       a.flipV == b.flipV &&
+      a.bend == b.bend &&
       a.needsBlur == b.needsBlur &&
       a.reshape == b.reshape &&
       a.reshapeOwn == b.reshapeOwn &&
@@ -1522,6 +1582,7 @@ class _EffectsPainter extends CustomPainter {
     this.effects = true,
     this.push,
     this.under,
+    this.person,
   });
 
   final ui.Image base;
@@ -1532,14 +1593,25 @@ class _EffectsPainter extends CustomPainter {
   final bool effects;
   final PushField? push;
 
-  /// 이 효과 아래에 깔린 사진 (색·톤까지 끝난 것). '살짝 흐리게'가 한 번 더 그린다.
+  /// 휜 것까지 맞춘 사람 지도 (인물·배경 단계를 쓸 때만).
+  final ui.Image? person;
+
+  /// 이 효과 아래에 깔린 사진 (색·톤까지 끝난 것). '살짝 흐리게'·배경 흐림이 한 번 더 그린다.
   final CustomPainter? under;
 
   @override
   void paint(Canvas canvas, Size size) {
     void makeup(Canvas c) =>
         paintRecipeMakeup(c, size, base.width, base.height, recipe, faces, push: push);
+    void photo(Canvas c) {
+      under?.paint(c, size);
+      makeup(c);
+    }
+
+    void depth(Canvas c) =>
+        paintRecipeDepth(c, size, base.width, base.height, recipe, person, photo);
     makeup(canvas);
+    depth(canvas);
     if (!effects) return;
     paintRecipeEffects(
       canvas,
@@ -1549,8 +1621,8 @@ class _EffectsPainter extends CustomPainter {
       sparkles: sparkles,
       grain: grain,
       result: (c) {
-        under?.paint(c, size);
-        makeup(c);
+        photo(c);
+        depth(c);
       },
     );
   }
@@ -1563,10 +1635,12 @@ class _EffectsPainter extends CustomPainter {
       old.recipe.makeupOwn != recipe.makeupOwn ||
       !identical(old.faces, faces) ||
       old.effects != effects ||
+      old.recipe.depth != recipe.depth ||
+      !identical(old.person, person) ||
       !_RecipePainter.sameBase(old.recipe, recipe) ||
       !identical(old.sparkles, sparkles) ||
       old.grain != grain ||
-      (recipe.effects.soft > 0 && _underChanged(old.under));
+      ((recipe.effects.soft > 0 || person != null) && _underChanged(old.under));
 
   bool _underChanged(CustomPainter? old) {
     final now = under;

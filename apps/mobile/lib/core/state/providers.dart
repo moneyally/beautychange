@@ -14,6 +14,8 @@ import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/mlkit_face_locator.dart';
+import 'package:beautychange/features/editor/person_store.dart';
+import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,7 +58,19 @@ final autoToneProvider = Provider<AutoToneSampler>(
 
 /// 미리보기와 같은 그림을 그리는 Flutter 저장기 (편집 저장·카메라·콜라주 칸).
 final dartExporterProvider = Provider<DartExporter>(
-  (ref) => DartExporter(luts: ref.watch(lutCacheProvider), faces: ref.watch(faceStoreProvider)),
+  (ref) => DartExporter(
+    luts: ref.watch(lutCacheProvider),
+    faces: ref.watch(faceStoreProvider),
+    person: ref.watch(personStoreProvider).maskFor,
+  ),
+);
+
+/// 사람·배경 가르기 (기기 안). 시험은 가짜로 바꾼다.
+final personSegmenterProvider = Provider<PersonSegmenter>((ref) => const MlKitPersonSegmenter());
+
+/// 사진마다 만든 사람 지도 기억 (편집기 도구 보이기·미리보기·저장 공통).
+final personStoreProvider = Provider<PersonStore>(
+  (ref) => PersonStore(ref.watch(personSegmenterProvider)),
 );
 
 /// 네이티브 엔진 먼저, 저장이 안 되면 Flutter 저장기 (ADR 0016).

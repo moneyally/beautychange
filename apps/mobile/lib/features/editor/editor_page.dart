@@ -14,6 +14,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/editor/bend_frame.dart';
 import 'package:beautychange/features/editor/color_panels.dart';
 import 'package:beautychange/features/editor/crop_frame.dart';
 import 'package:beautychange/features/editor/decor_panels.dart';
@@ -23,6 +24,7 @@ import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/face_picker.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_draw.dart';
+import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
@@ -396,9 +398,10 @@ class _PreviewAreaState extends State<_PreviewArea> {
             plan: controller.previewPlan,
             luts: controller.luts,
             faces: state.faces ?? const [],
+            person: state.person,
             applyCrop: false,
             failed: _photoFailed,
-            overlay: (_) => CropFrame(
+            overlay: (_, _) => CropFrame(
               rect: draft.params['rect'],
               aspect: aspect is String ? aspect : null,
               onChanged: (r) => controller.setParam('rect', r.toJson()),
@@ -410,7 +413,8 @@ class _PreviewAreaState extends State<_PreviewArea> {
     final tool = draft?.tool.id;
     final layering = layerTools.contains(tool);
     // 손가락이 사진 위에서 다른 일을 하는 도구.
-    final pushing = tool == pushTool || tool == mosaicTool || tool == drawTool || layering;
+    final pushing =
+        tool == pushTool || tool == mosaicTool || tool == drawTool || tool == legsTool || layering;
     final Widget image;
     if (preview != null) {
       image = AspectRatio(
@@ -433,6 +437,7 @@ class _PreviewAreaState extends State<_PreviewArea> {
           plan: state.comparing ? controller.originalPlan : controller.previewPlan,
           luts: controller.luts,
           faces: state.faces ?? const [],
+          person: state.person,
           onTapBase: spots
               ? controller.addSpot
               : controller.canPickFace && !state.comparing
@@ -467,6 +472,16 @@ class _PreviewAreaState extends State<_PreviewArea> {
                   draw: controller.drawStroke,
                 )
               : null,
+          overlay: switch (tool) {
+            _ when state.comparing => null,
+            legsTool => (_, space) => LegsFrame(
+              band: draft!.params['band'],
+              space: space,
+              onChanged: (v) => controller.setParam('band', v),
+            ),
+            perspectiveTool => (_, _) => const TiltGrid(),
+            _ => null,
+          },
           // 글자·스티커는 도구를 열지 않았어도 누르면 다시 고칠 수 있다. 다른 도구 중엔 손대지 않는다.
           decor: (draft == null || layering) && !state.comparing
               ? (space, layers) => DecorStage(
@@ -1303,6 +1318,8 @@ class _ParamControl extends StatelessWidget {
             ),
           ],
         );
+      case ParamType.rect when draft.tool.id == legsTool:
+        return Text(l.legsHint, key: const ValueKey('legs.hint'), style: theme.textTheme.bodySmall);
       case ParamType.asset:
       case ParamType.color:
       case ParamType.strokes:

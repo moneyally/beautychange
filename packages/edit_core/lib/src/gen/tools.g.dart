@@ -31,6 +31,7 @@ enum ToolPart {
   nose('toolPartNose'),
   mouth('toolPartMouth'),
   brows('toolPartBrows'),
+  body('toolPartBody'),
   hand('toolPartHand');
 
   const ToolPart(this.label);
@@ -51,7 +52,7 @@ final class ToolPolicy {
 
 const toolPolicy = ToolPolicy._();
 
-/// ssot/tools.yaml 의 모든 도구 (87개).
+/// ssot/tools.yaml 의 모든 도구 (88개).
 const builtInTools = <ToolDef>[
   ToolDef(
     id: 'beauty.auto',
@@ -697,6 +698,26 @@ const builtInTools = <ToolDef>[
     ],
   ),
   ToolDef(
+    id: 'body.legs',
+    category: ToolCategory.reshape,
+    stage: RenderStage.warp,
+    sub: 61,
+    engine: EngineKind.warp,
+    tier: ToolTier.free,
+    scope: ToolScope.region,
+    accumulate: false,
+    presetable: false,
+    minorHidden: true,
+    macro: false,
+    release: ReleaseScope.must,
+    label: 'toolBodyLegs',
+    part: ToolPart.body,
+    params: [
+      ParamDef(name: 'band', type: ParamType.rect),
+      ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 0),
+    ],
+  ),
+  ToolDef(
     id: 'body.auto',
     category: ToolCategory.body,
     stage: RenderStage.warp,
@@ -711,25 +732,6 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolBodyAuto',
     params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 30)],
-  ),
-  ToolDef(
-    id: 'body.legs',
-    category: ToolCategory.body,
-    stage: RenderStage.warp,
-    sub: 61,
-    engine: EngineKind.warp,
-    tier: ToolTier.free,
-    scope: ToolScope.region,
-    accumulate: false,
-    presetable: false,
-    minorHidden: true,
-    macro: false,
-    release: ReleaseScope.must,
-    label: 'toolBodyLegs',
-    params: [
-      ParamDef(name: 'band', type: ParamType.rect),
-      ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 20),
-    ],
   ),
   ToolDef(
     id: 'body.waist',
@@ -1095,6 +1097,25 @@ const builtInTools = <ToolDef>[
     ],
   ),
   ToolDef(
+    id: 'light.split',
+    category: ToolCategory.adjust,
+    stage: RenderStage.background,
+    sub: 5,
+    engine: EngineKind.mask,
+    tier: ToolTier.free,
+    scope: ToolScope.image,
+    accumulate: false,
+    presetable: false,
+    minorHidden: false,
+    macro: false,
+    release: ReleaseScope.must,
+    label: 'toolLightSplit',
+    params: [
+      ParamDef(name: 'subject', type: ParamType.int, min: -50, max: 50, defaultValue: 0),
+      ParamDef(name: 'background', type: ParamType.int, min: -50, max: 50, defaultValue: 0),
+    ],
+  ),
+  ToolDef(
     id: 'light.backlight',
     category: ToolCategory.adjust,
     stage: RenderStage.color,
@@ -1423,12 +1444,11 @@ const builtInTools = <ToolDef>[
     tier: ToolTier.free,
     scope: ToolScope.image,
     accumulate: false,
-    presetable: true,
+    presetable: false,
     minorHidden: false,
     macro: false,
     release: ReleaseScope.must,
     label: 'toolBgBlur',
-    cameraTier: QualityTier.q3,
     params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 50)],
   ),
   ToolDef(

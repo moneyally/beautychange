@@ -217,34 +217,7 @@ class _AiErasePageState extends ConsumerState<AiErasePage> {
                     style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
                   ),
                   const SizedBox(height: BcSpace.xs),
-                  Row(
-                    children: [
-                      for (final (id, erase, label) in [
-                        ('paint', false, l.aiErasePaint),
-                        ('rubber', true, l.aiEraseRubber),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: BcSpace.xs),
-                          child: ChoiceChip(
-                            key: ValueKey('ai.erase.$id'),
-                            showCheckmark: false,
-                            label: Text(label),
-                            selected: _erasing == erase,
-                            onSelected: _busy ? null : (_) => setState(() => _erasing = erase),
-                          ),
-                        ),
-                      Expanded(
-                        child: Slider(
-                          key: const ValueKey('ai.erase.brush'),
-                          value: _brush,
-                          min: _brushMin,
-                          max: _brushMax,
-                          semanticFormatterCallback: (_) => l.aiEraseBrush,
-                          onChanged: _busy ? null : (v) => setState(() => _brush = v),
-                        ),
-                      ),
-                    ],
-                  ),
+                  _tools(l),
                   const SizedBox(height: BcSpace.xs),
                   FilledButton(
                     key: const ValueKey('ai.erase.send'),
@@ -263,6 +236,47 @@ class _AiErasePageState extends ConsumerState<AiErasePage> {
           ],
         ),
       ),
+    );
+  }
+
+  /// [칠하기][지우개] 와 붓 크기. 글자가 커서 한 줄이 빠듯하면 막대를 다음 줄로 내린다.
+  Widget _tools(AppLocalizations l) {
+    final chips = [
+      for (final (id, erase, label) in [
+        ('paint', false, l.aiErasePaint),
+        ('rubber', true, l.aiEraseRubber),
+      ])
+        ChoiceChip(
+          key: ValueKey('ai.erase.$id'),
+          showCheckmark: false,
+          label: Text(label),
+          selected: _erasing == erase,
+          onSelected: _busy ? null : (_) => setState(() => _erasing = erase),
+        ),
+    ];
+    final slider = Slider(
+      key: const ValueKey('ai.erase.brush'),
+      value: _brush,
+      min: _brushMin,
+      max: _brushMax,
+      semanticFormatterCallback: (_) => l.aiEraseBrush,
+      onChanged: _busy ? null : (v) => setState(() => _brush = v),
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.2) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(spacing: BcSpace.xs, children: chips),
+          slider,
+        ],
+      );
+    }
+    return Row(
+      spacing: BcSpace.xs,
+      children: [
+        ...chips,
+        Expanded(child: slider),
+      ],
     );
   }
 }

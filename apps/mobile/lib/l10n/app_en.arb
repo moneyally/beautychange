@@ -1222,5 +1222,9 @@
   "aiEraseRedo": "Redo",
   "aiErasePaint": "Paint",
   "aiEraseRubber": "Eraser",
-  "aiEraseNothing": "Paint what you want gone first"
+  "aiEraseNothing": "Paint what you want gone first",
+  "toolPartBody": "Body",
+  "legsHint": "Only the part between the lines gets longer. Set them at the hips and ankles.",
+  "toolLightSplit": "Split light",
+  "paramSubject": "Person"
 }

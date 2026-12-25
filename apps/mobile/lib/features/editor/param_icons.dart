@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 const Map<String, IconData> paramIcons = {
   'amount': Icons.tune,
   'angle': Icons.rotate_right,
+  'background': Icons.landscape_outlined,
   'brightness': Icons.brightness_6_outlined,
   'clarity': Icons.deblur_outlined,
   'contrast': Icons.contrast,
@@ -27,6 +28,7 @@ const Map<String, IconData> paramIcons = {
   'shadows': Icons.dark_mode_outlined,
   'size': Icons.open_in_full,
   'strength': Icons.speed,
+  'subject': Icons.person_outline,
   'temperature': Icons.thermostat,
   'texture': Icons.texture,
   'tint': Icons.colorize_outlined,

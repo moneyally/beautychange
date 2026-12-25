@@ -8,6 +8,7 @@ import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/projects/project.dart';
@@ -254,6 +255,7 @@ void main() {
         ...reshapeTools,
         'face.eyes.aegyo',
         pushTool,
+        legsTool,
       });
       expect(find.text(en.editorNoFaceToast), findsNothing);
     });
@@ -318,7 +320,7 @@ void main() {
       await settleFaces(tester, app);
       await tester.pump();
       final c = app.container.read(editorControllerProvider(args).notifier);
-      expect(c.toolsIn(ToolCategory.reshape).map((t) => t.id), [pushTool]);
+      expect(c.toolsIn(ToolCategory.reshape).map((t) => t.id), [pushTool, legsTool]);
       expect(find.text(en.editorNoFaceToast), findsOneWidget);
     });
   });

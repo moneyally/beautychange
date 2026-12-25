@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 import 'dart:ui' show Offset;
 
 import 'package:beauty_engine/beauty_engine.dart';
@@ -17,6 +18,7 @@ import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
+import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
@@ -140,6 +142,7 @@ class EditorState {
     this.faces,
     this.deckBase,
     this.autoTone,
+    this.person,
     this.faceId,
     this.picked,
   }) : stack = stack ?? EditStack.empty;
@@ -165,6 +168,9 @@ class EditorState {
 
   /// 자동 보정이 이 사진에 만든 `adjust.basic` 값 (AutoTone.keys). null = 아직이거나 분석 못 함 → 도구를 숨긴다.
   final Map<String, int>? autoTone;
+
+  /// 사람 지도 (person_store.dart 것). null = 아직이거나 사람이 없다 → 배경 흐림·인물/배경 빛이 숨는다.
+  final ui.Image? person;
 
   /// 고른 얼굴 (per_face.dart faceIdOf). null = 모두에게. 얼굴이 둘 이상인 사진에서만 고른다 (ADR 0037).
   final int? faceId;
@@ -195,6 +201,7 @@ class EditorState {
     List<FaceGeometry>? faces,
     EditStack? Function()? deckBase,
     Map<String, int>? autoTone,
+    ui.Image? person,
     int? Function()? faceId,
     int? Function()? picked,
   }) => EditorState(
@@ -211,6 +218,7 @@ class EditorState {
     faces: faces ?? this.faces,
     deckBase: deckBase != null ? deckBase() : this.deckBase,
     autoTone: autoTone ?? this.autoTone,
+    person: person ?? this.person,
     faceId: faceId != null ? faceId() : this.faceId,
     // 도구를 바꾸거나 닫으면 고른 것도 놓는다.
     picked: picked != null
@@ -273,7 +281,8 @@ bool editorSupports(ToolDef tool) {
         return false;
       case ParamType.rect:
         // 자르기 영역은 사진 위 틀(crop_frame.dart)로 고른다. 글자·스티커 자리는 아직 없다.
-        if (tool.stage == RenderStage.crop) continue;
+        // 다리 길이의 띠는 사진 위 두 줄(bend_frame.dart)로.
+        if (tool.stage == RenderStage.crop || tool.id == legsTool) continue;
         return false;
       case ParamType.curve:
       case ParamType.hsl8:
@@ -457,6 +466,13 @@ class EditorController extends Notifier<EditorState> {
     final faces = await ref.read(faceStoreProvider).facesFor(path);
     if (!ref.mounted) return;
     state = state.copyWith(faces: faces);
+    // 사람 가르기는 그다음에 (두 모델을 한꺼번에 돌리지 않는다 — 느려지고 뜨거워진다).
+    final person = await ref.read(personStoreProvider).maskFor(path);
+    if (!ref.mounted || person == null) return;
+    // 창고가 오래된 지도를 버려도 이 화면은 그대로 쓰게 복사해 든다.
+    final mine = person.clone();
+    ref.onDispose(mine.dispose);
+    state = state.copyWith(person: mine);
   }
 
   /// 고르기 그림에 쓸 사진.
@@ -617,6 +633,8 @@ class EditorController extends Notifier<EditorState> {
             (!live || t.id != 'skin.blemish.auto' || hasBlemishes) &&
             // 자동 보정은 이 사진을 분석해 둔 뒤에만.
             (!t.macro || state.autoTone != null) &&
+            // 인물과 배경을 나누는 도구는 사람을 찾은 사진에서만.
+            (!live || !personTools.contains(t.id) || state.person != null) &&
             gate.toolAccess(t, e, policy: _policy) is! ToolHidden)
           t,
     ];

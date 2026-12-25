@@ -5124,5 +5124,21 @@
   "aiEraseNothing": "지울 곳을 먼저 칠해 주세요",
   "@aiEraseNothing": {
     "description": "지우개로 다 걷어 내서 칠한 곳이 없을 때 알림"
+  },
+  "toolPartBody": "몸",
+  "@toolPartBody": {
+    "description": "얼굴형 묶음 안 작은 탭: 다리 길이"
+  },
+  "legsHint": "두 줄 사이만 길어져요. 줄을 골반과 발목에 맞춰 보세요.",
+  "@legsHint": {
+    "description": "다리 길이 안내 한 줄"
+  },
+  "toolLightSplit": "인물·배경 빛",
+  "@toolLightSplit": {
+    "description": "도구 이름: 인물과 배경 밝기를 따로"
+  },
+  "paramSubject": "인물",
+  "@paramSubject": {
+    "description": "인물 밝기 막대"
   }
 }

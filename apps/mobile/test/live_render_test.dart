@@ -582,7 +582,8 @@ void main() {
       expect(c.categories, contains(ToolCategory.beauty));
       expect(c.toolsIn(ToolCategory.reshape).map((t) => t.id), [
         'body.liquify',
-      ], reason: '얼굴을 못 찾은 사진엔 손으로 밀기만');
+        'body.legs',
+      ], reason: '얼굴을 못 찾은 사진엔 손으로 밀기·다리 길이만');
       expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), [
         'adjust.basic',
         'adjust.curve',

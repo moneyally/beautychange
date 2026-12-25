@@ -296,8 +296,8 @@ void main() {
 
   testWidgets('얼굴이 없는 사진에서도 되고, 만 14세 미만에게는 안 보인다', (tester) async {
     final (_, adult) = await open(tester);
-    expect(adult.toolsIn(ToolCategory.reshape).map((t) => t.id), [pushTool]);
-    expect(adult.partsIn(ToolCategory.reshape), isEmpty, reason: '하나뿐이면 탭으로 안 나눈다');
+    expect(adult.toolsIn(ToolCategory.reshape).map((t) => t.id), [pushTool, legsTool]);
+    expect(adult.partsIn(ToolCategory.reshape), isNot(contains('eyes')), reason: '얼굴 부위 탭은 없다');
     await tester.pumpWidget(const SizedBox());
     final (_, kid) = await open(tester, birthYear: DateTime.now().year - 10);
     expect(kid.toolsIn(ToolCategory.reshape), isEmpty);

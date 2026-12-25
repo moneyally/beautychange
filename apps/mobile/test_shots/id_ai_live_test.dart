@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_job_page.dart';
@@ -13,7 +14,6 @@ import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
-import 'package:beautychange/features/id_photo/id_photo_maker.dart';
 import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

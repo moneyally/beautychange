@@ -244,7 +244,7 @@ void main() {
           plan: cropHalf,
           luts: LutCache(),
           applyCrop: false,
-          overlay: (_) => CropFrame(rect: null, aspect: 'free', onChanged: (_) {}),
+          overlay: (_, _) => CropFrame(rect: null, aspect: 'free', onChanged: (_) {}),
         ),
       );
       final photo = tester.getRect(find.byKey(const ValueKey('editor.live')));

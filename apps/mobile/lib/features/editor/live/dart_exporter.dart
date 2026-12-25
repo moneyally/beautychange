@@ -25,7 +25,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// 저장을 Flutter 안에서 (ADR 0016): 미리보기와 같은 레시피를 원본 크기로 그려 JPEG 로.
 class DartExporter {
-  new({LutCache? luts, FaceStore? faces})
+  new({LutCache? luts, FaceStore? faces, this.person})
     : luts = luts ?? LutCache(),
       faces = faces ?? FaceStore(const NoFaceLocator());
 
@@ -33,6 +33,9 @@ class DartExporter {
 
   /// 얼굴형 휘기에 쓸 얼굴 (미리보기와 같은 기억 — 같은 얼굴로 휜다).
   final FaceStore faces;
+
+  /// 사람 지도 만들기 (미리보기와 같은 기억, person_store.dart). 없으면 인물·배경 단계는 그리지 않는다.
+  final Future<ui.Image?> Function(String path)? person;
 
   /// 긴 변 상한 (메모리·GPU 텍스처 한계). 요청이 더 작으면 그것.
   static const maxLongEdge = 4096;
@@ -98,6 +101,8 @@ class DartExporter {
     if (r.filterId case final id?) {
       filtered = await bakeLut(base, await luts.table(id, lens: lens));
     }
+    // 창고 그림이라 우리가 놓지 않게 복사해 쓴다.
+    var mask = r.depth.isNone ? null : (await person?.call(request.sourcePath))?.clone();
     // 얼굴형: 미리보기와 같은 순서 — 원본·필터 그림을 같은 휘기로 (필터는 픽셀마다라 순서가 달라도 같은 색).
     if (r.reshape != noReshape || !r.reshapeOwn.isEmpty) {
       final found = await faces.facesFor(request.sourcePath);
@@ -111,6 +116,11 @@ class DartExporter {
           if (!identical(wf, filtered)) filtered.dispose();
           filtered = wf;
         }
+        if (mask != null) {
+          final wm = await warpImage(program, mask, found, r.reshape, own: r.reshapeOwn);
+          if (!identical(wm, mask)) mask.dispose();
+          mask = wm;
+        }
       }
     }
     // 손으로 다듬기: 얼굴형 다음, 톤 앞 (미리보기와 같은 그물).
@@ -123,6 +133,11 @@ class DartExporter {
         final pf = await pushImage(filtered, field);
         if (!identical(pf, filtered)) filtered.dispose();
         filtered = pf;
+      }
+      if (mask != null) {
+        final pm = await pushImage(mask, field);
+        if (!identical(pm, mask)) mask.dispose();
+        mask = pm;
       }
     }
     final (:w, :h) = r.outputSize(base.width, base.height);
@@ -155,8 +170,8 @@ class DartExporter {
     final makeupFaces = r.hasMakeup
         ? await faces.facesFor(request.sourcePath)
         : const <FaceGeometry>[];
-    // 색·톤·화장까지 끝난 사진. '살짝 흐리게'가 이걸 한 번 더 흐리게 얹는다 (미리보기와 같은 순서).
-    void result(Canvas c) {
+    // 색·톤·화장까지 끝난 사진. 배경 흐림·'살짝 흐리게'가 이걸 한 번 더 그린다 (미리보기와 같은 순서).
+    void finished(Canvas c) {
       if ((program, tone) case (final p?, final t?)) {
         paintRecipeTone(
           c,
@@ -177,6 +192,11 @@ class DartExporter {
       }
       if (makeupFaces.isEmpty) return;
       paintRecipeMakeup(c, photo, base.width, base.height, r, makeupFaces, push: field);
+    }
+
+    void result(Canvas c) {
+      finished(c);
+      paintRecipeDepth(c, photo, base.width, base.height, r, mask, finished);
     }
 
     result(canvas);
@@ -217,6 +237,7 @@ class DartExporter {
         curve: curve,
         faces: await faces.facesFor(request.sourcePath),
         push: field,
+        person: mask,
       );
       final space = DecorSpace(recipe: r, baseW: base.width, baseH: base.height, outer: photo);
       tiles = await mosaicTiles(small, r.mosaic, photo, space.unit);
@@ -257,6 +278,7 @@ class DartExporter {
     curve?.dispose();
     base.dispose();
     filtered?.dispose();
+    mask?.dispose();
     if (tone != null) {
       tone.$1.dispose();
       if (!identical(tone.$1, tone.$2)) tone.$2.dispose();

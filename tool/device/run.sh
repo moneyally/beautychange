@@ -24,8 +24,20 @@ shot() {
 # 빌린 맥이 두 번 연달아 연락이 끊겼다 (2026-12-25, 'starves it for CPU/Memory').
 start() {
   if [ "$os" = ios ]; then
+    # 앱이 찍은 글은 drive 로는 안 나온다 (2026-12-25 실제) → 앱이 파일에 남긴 것을 따라 읽는다.
     flutter drive -d "$device" --driver=test_driver/device_test.dart \
-      --use-application-binary=build/ios/iphonesimulator/Runner.app
+      --use-application-binary=build/ios/iphonesimulator/Runner.app >"$out/drive.txt" 2>&1 &
+    local run=$! say='' tail_pid='' code
+    while kill -0 $run 2>/dev/null && [ ! -f "$say" ]; do
+      sleep 3
+      say="$(limit 30 xcrun simctl get_app_container "$device" $app data 2>/dev/null)/Library/Caches/device_say.txt"
+    done
+    if [ -f "$say" ]; then tail -n +1 -F "$say" 2>/dev/null & tail_pid=$!; fi
+    wait $run; code=$?
+    sleep 5
+    [ -n "$tail_pid" ] && kill $tail_pid 2>/dev/null
+    cat "$out/drive.txt"
+    return $code
   else flutter test integration_test/device_test.dart -d "$device" --reporter expanded; fi
 }
 

@@ -54,12 +54,16 @@ class IdPhotoSpec {
 
 /// 원본 사진 위의 머리 자리 (픽셀).
 class IdHead {
-  const new({required this.crownY, required this.chinY, required this.centerX});
+  const new({required this.crownY, required this.chinY, required this.centerX, double? hairTop})
+    : hairTop = hairTop ?? crownY;
 
   /// 정수리 (머리카락 부피는 뺀 자리).
   final double crownY;
   final double chinY;
   final double centerX;
+
+  /// 머리카락 꼭대기. 올림머리·볼륨 머리는 정수리보다 한참 위다.
+  final double hairTop;
 
   double get length => chinY - crownY;
 }
@@ -86,11 +90,24 @@ class IdCrop {
 /// 머리 위 여백 : 턱 아래 여백 = 4 : 6 (어깨가 조금 보이게).
 const _topShare = 0.4;
 
+/// 올림머리를 다 넣을 때: 머리카락 위 여백(mm), 턱 아래에 남기고 싶은 몫과 꼭 남길 몫 (칸 높이 기준).
+const _hairGapMm = 1.0;
+const _belowWant = 0.2;
+const _belowMin = 0.12;
+
 /// 머리가 규격 한가운데 길이로 들어오게 자를 칸.
 ///
 /// 제출용(자르기만)은 사진 밖을 채울 수 없으므로 사진 안으로 옮기고, 그래도 크면 사진에 맞게 줄인다.
 /// 배경을 채울 수 있는 용도는 **머리 위로만** 사진 밖을 쓴다 — 옆·아래로 나가면 어깨가 잘린 채 떠 보인다.
-IdCrop idPhotoCrop(IdPhotoSpec spec, IdHead head, {required double width, required double height}) {
+///
+/// [wholeHair] 면 올림머리가 잘리지 않게: 머리 길이 범위 안에서 칸을 키우고 위로 옮긴다. 정수리만 보는 제출용에는 안 쓴다.
+IdCrop idPhotoCrop(
+  IdPhotoSpec spec,
+  IdHead head, {
+  required double width,
+  required double height,
+  bool wholeHair = false,
+}) {
   var h = head.length * spec.heightMm / spec.headTargetMm;
   if (spec.edit == IdPhotoEdit.full) {
     // 턱 아래 남은 만큼만. 모자라면 머리가 조금 커진다 (검사에서 알린다).
@@ -98,7 +115,17 @@ IdCrop idPhotoCrop(IdPhotoSpec spec, IdHead head, {required double width, requir
   }
   final w = h * spec.aspect;
   final gap = (h - head.length) * _topShare;
-  final want = IdCrop(head.centerX - w / 2, head.crownY - gap, w, h);
+  var want = IdCrop(head.centerX - w / 2, head.crownY - gap, w, h);
+  if (wholeHair && want.top > head.hairTop) {
+    final most = math.max(h, head.length * spec.heightMm / spec.headMinMm);
+    final need = (head.chinY - head.hairTop) / (1 - _belowWant - _hairGapMm / spec.heightMm);
+    final tall = need.clamp(h, most);
+    final top = math.max(
+      head.hairTop - tall * _hairGapMm / spec.heightMm,
+      head.chinY - tall * (1 - _belowMin),
+    );
+    want = IdCrop(head.centerX - tall * spec.aspect / 2, top, tall * spec.aspect, tall);
+  }
   return fitIdCrop(spec, want, width: width, height: height);
 }
 
@@ -135,7 +162,12 @@ IdHead estimateIdHead({
 }) {
   final guess = chinY - 2 * (chinY - eyeY);
   final top = hairTop == null || hairTop > eyeY ? guess : math.max(guess, hairTop);
-  return IdHead(crownY: top, chinY: chinY, centerX: centerX);
+  return IdHead(
+    crownY: top,
+    chinY: chinY,
+    centerX: centerX,
+    hairTop: hairTop == null ? null : math.min(top, hairTop),
+  );
 }
 
 /// 규격 검사에서 걸린 것. 저장을 막지는 않는다 — 마지막 판단은 접수처가 한다.

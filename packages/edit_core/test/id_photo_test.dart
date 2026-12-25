@@ -87,6 +87,32 @@ void main() {
     );
   });
 
+  test('이력서는 올림머리를 자르지 않고, 턱 아래와 머리 길이 범위도 지킨다', () {
+    // 실제 AI 결과(1024×1536)에서 잰 자리: 정수리 281, 머리카락 꼭대기 23, 턱 899.
+    const bun = IdHead(crownY: 281, chinY: 899, centerX: 512, hairTop: 23);
+    final plain = idPhotoCrop(resume, bun, width: 1024, height: 1536);
+    expect(plain.top, greaterThan(bun.hairTop), reason: '정수리만 보면 잘린다');
+    final c = idPhotoCrop(resume, bun, width: 1024, height: 1536, wholeHair: true);
+    expect(c.top, lessThan(bun.hairTop));
+    expect(c.headMm(bun, resume), greaterThanOrEqualTo(resume.headMinMm - 0.05));
+    expect((c.bottom - bun.chinY) / c.height, greaterThan(0.12), reason: '턱 아래가 남는다');
+    expect(c.width / c.height, closeTo(resume.aspect, 1e-9));
+    // 배경을 채울 수 없을 때(찍은 그대로)도 사진 안에서 같은 결과.
+    final inside = idPhotoCrop(resume.insideOnly, bun, width: 1024, height: 1536, wholeHair: true);
+    expect(inside.top, inInclusiveRange(0, bun.hairTop));
+    expect(inside.inside(1024, 1536), isTrue);
+  });
+
+  test('머리카락이 아무리 높아도 턱은 안 잘리고, 보통 머리는 그대로다', () {
+    const tower = IdHead(crownY: 1000, chinY: 1600, centerX: 1000, hairTop: 100);
+    final c = idPhotoCrop(resume, tower, width: 2000, height: 3000, wholeHair: true);
+    expect((c.bottom - tower.chinY) / c.height, closeTo(0.12, 1e-6));
+    const flat = IdHead(crownY: 1000, chinY: 1600, centerX: 1000, hairTop: 960);
+    final a = idPhotoCrop(resume, flat, width: 2000, height: 3000, wholeHair: true);
+    final b = idPhotoCrop(resume, flat, width: 2000, height: 3000);
+    expect((a.left, a.top, a.width), (b.left, b.top, b.width));
+  });
+
   test('배경이 어둡거나 색이 있으면·고르지 않으면·고개를 돌리면·작으면 하나씩 걸린다', () {
     const head = IdHead(crownY: 400, chinY: 1080, centerX: 1000);
     final c = idPhotoCrop(passport, head, width: 2000, height: 2000);

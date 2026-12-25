@@ -32,8 +32,15 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // 결과는 기기 로그로만 나간다 (시험 전용 파일).
-// ignore: avoid_print
-void _say(String line) => print(line);
+void _say(String line) {
+  // 결과를 읽을 수 있는 유일한 길.
+  // ignore: avoid_print
+  print(line);
+  _log?.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
+}
+
+/// 아이폰은 구운 앱을 'flutter drive' 로 돌리는데, 그때는 앱이 찍은 글이 바깥에 안 나온다 → 파일로도 남긴다 (run.sh 가 읽는다).
+File? _log;
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized()
@@ -89,6 +96,7 @@ void main() {
   }
 
   testWidgets('앱을 켜서 화면을 돌고, 진짜 얼굴 찾기로 보정·붓·저장까지', (tester) async {
+    if (Platform.isIOS) _log = File('${(await getTemporaryDirectory()).path}/device_say.txt');
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       'app_settings.v1',

@@ -93,7 +93,7 @@ templates:
       light: even soft studio light from both sides, no shadow on the backdrop
       look: clean honest Korean studio ID photo, realistic skin texture kept
       camera: 85mm lens at eye level, centered, the head from chin to crown a little over a third of the frame height, clear backdrop above the hair, both shoulders inside the frame
-      wardrobe: a well-fitted dark navy suit jacket over a plain white shirt or blouse
+      wardrobe: a well-fitted dark navy suit jacket over a plain white shirt or blouse buttoned to the collar, fully replacing the top worn in image 1
 
   - id: yearbook_y2k
     category: profile

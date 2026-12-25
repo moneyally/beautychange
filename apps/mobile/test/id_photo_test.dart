@@ -252,6 +252,33 @@ void main() {
   });
 
   group('만들기', () {
+    testWidgets('올림머리: 이력서는 묶은 머리까지 들어오고, 여권은 규정대로 정수리 기준', (tester) async {
+      await tester.runAsync(() async {
+        final plain = _mask();
+        final bun = Uint8List.fromList(plain.values);
+        final n = plain.width;
+        // 사진 꼭대기 가까이까지 가운데 기둥(묶은 머리)으로 채운다.
+        for (var y = n ~/ 25; y < n ~/ 4; y++) {
+          for (var x = n * 4 ~/ 10; x < n * 6 ~/ 10; x++) {
+            bun[y * n + x] = 255;
+          }
+        }
+        final s = (await maker(mask: PersonMask(n, n, bun)).open(file))!;
+        expect(s.head.hairTop, lessThan(s.head.crownY - 30));
+        for (final b in [IdBackdrop.white, IdBackdrop.original]) {
+          expect(
+            s.autoCrop(_spec('resume_3x4'), b).top,
+            lessThanOrEqualTo(s.head.hairTop),
+            reason: b.name,
+          );
+        }
+        expect(
+          s.autoCrop(_spec('passport'), IdBackdrop.white).headMm(s.head, _spec('passport')),
+          closeTo(34, 0.1),
+        );
+      });
+    });
+
     testWidgets('사람 가르기가 끝나지 않아도 정한 시간 뒤에는 배경 바꾸기 없이 열린다', (tester) async {
       await tester.runAsync(() async {
         final s = await maker(segmenter: _StuckSegmenter())

@@ -68,6 +68,7 @@ class IdSubject {
     head,
     width: width.toDouble(),
     height: height.toDouble(),
+    wholeHair: spec.edit == IdPhotoEdit.full,
   );
 
   /// 손으로 옮긴 자리를 규칙에 맞춘다.

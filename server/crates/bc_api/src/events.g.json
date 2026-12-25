@@ -193,6 +193,17 @@
         ]
       }
     },
+    "collage_save": {
+      "layout": {
+        "type": "string"
+      },
+      "photos": {
+        "type": "int"
+      },
+      "saved": {
+        "type": "bool"
+      }
+    },
     "camera_switch_lens": {
       "lens": {
         "type": "enum",

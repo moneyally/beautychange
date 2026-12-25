@@ -10,7 +10,18 @@ Future<String?> pickPhotoFromSystem() async {
   return file?.path;
 }
 
+/// 시스템 사진 선택기로 [max] 장까지. 옛 선택기는 상한을 안 지킬 때가 있어 앞에서부터 자른다.
+Future<List<String>> pickPhotosFromSystem(int max) async {
+  final files = await ImagePicker().pickMultiImage(limit: max, requestFullMetadata: false);
+  return [for (final f in files.take(max)) f.path];
+}
+
 /// 시험에서 시스템 선택기를 가짜로 바꾸기 위한 공급자.
 final systemPhotoPickerProvider = Provider<Future<String?> Function()>(
   (ref) => pickPhotoFromSystem,
+);
+
+/// 여러 장 고르기 (콜라주·AI 여러 장).
+final systemPhotosPickerProvider = Provider<Future<List<String>> Function(int max)>(
+  (ref) => pickPhotosFromSystem,
 );

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:bc_tool/src/ai_templates.dart';
 import 'package:bc_tool/src/cameras.dart';
+import 'package:bc_tool/src/collages.dart';
 import 'package:bc_tool/src/decor.dart';
 import 'package:bc_tool/src/id_photos.dart';
 
@@ -51,6 +52,9 @@ class Ssot {
     s.idPhotos = repo.exists('ssot/id_photos.yaml')
         ? IdPhotosSpec.parse(yaml('ssot/id_photos.yaml'), s.schemaErrors)
         : IdPhotosSpec.empty();
+    s.collages = repo.exists('ssot/collages.yaml')
+        ? CollagesSpec.parse(yaml('ssot/collages.yaml'), s.schemaErrors)
+        : CollagesSpec.empty();
     s.decor = repo.exists('ssot/decor.yaml')
         ? DecorSpec.parse(yaml('ssot/decor.yaml'), s.schemaErrors)
         : DecorSpec.empty();
@@ -77,6 +81,7 @@ class Ssot {
   late TokensSpec tokens;
   late AiTemplatesSpec aiTemplates;
   late IdPhotosSpec idPhotos;
+  late CollagesSpec collages;
   late DecorSpec decor;
 
   /// 견본 사진 (ADR 0043).

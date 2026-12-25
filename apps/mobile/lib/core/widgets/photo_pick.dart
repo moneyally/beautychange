@@ -14,7 +14,7 @@ const galleryPromptedKey = 'camera.gallery_prompted.v1';
 /// 사진 고르기 한 곳 (카메라 왼쪽 아래·AI 템플릿 사진 칸).
 ///
 /// 사진 읽기 권한이 있으면 아래에서 올라오는 격자([max] 장까지 번호 붙여 고르기),
-/// 없으면 시스템 사진 선택기(한 장). 권한은 처음 한 번만 묻는다.
+/// 없으면 시스템 사진 선택기(역시 [max] 장까지). 권한은 처음 한 번만 묻는다.
 /// 고른 순서대로 편집용 원본 경로. 아무것도 안 골랐거나 못 가져왔으면 빈 목록.
 Future<List<String>> pickPhotos(
   BuildContext context,
@@ -33,6 +33,7 @@ Future<List<String>> pickPhotos(
     if (!context.mounted) return const [];
   }
   Future<List<String>> system() async {
+    if (max > 1) return await ref.read(systemPhotosPickerProvider)(max);
     final path = await ref.read(systemPhotoPickerProvider)();
     return path == null ? const [] : [path];
   }

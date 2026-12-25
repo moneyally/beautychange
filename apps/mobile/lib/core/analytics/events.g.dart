@@ -313,6 +313,9 @@ class Analytics {
         'ending': ending.wire,
       });
 
+  void collageSave({required String layout, required int photos, required bool saved}) =>
+      _sink.track('collage_save', {'layout': layout, 'photos': photos, 'saved': saved});
+
   void cameraSwitchLens({required EvCameraSwitchLensLens lens}) =>
       _sink.track('camera_switch_lens', {'lens': lens.wire});
 

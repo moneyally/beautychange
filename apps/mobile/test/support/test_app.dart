@@ -340,6 +340,10 @@ class TestApp {
   /// 시스템 사진 선택기를 연 횟수와 돌려줄 경로.
   int systemPicks = 0;
   String? systemPickResult;
+
+  /// 여러 장 고르기에서 돌려줄 경로 (없으면 [systemPickResult] 한 장)와 그때 받은 상한.
+  List<String>? systemPicksResult;
+  int? systemPickMax;
   final FakeBilling billing;
 
   /// 이 기기의 로그인 방식 (기본 = 없음 → 나 탭 계정 줄이 숨음).
@@ -387,6 +391,11 @@ class TestApp {
         systemPhotoPickerProvider.overrideWithValue(() async {
           systemPicks++;
           return systemPickResult;
+        }),
+        systemPhotosPickerProvider.overrideWithValue((max) async {
+          systemPicks++;
+          systemPickMax = max;
+          return (systemPicksResult ?? [?systemPickResult]).take(max).toList();
         }),
         billingServiceProvider.overrideWithValue(billing),
         loginProvidersProvider.overrideWithValue(login),

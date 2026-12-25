@@ -43,6 +43,33 @@ void main() {
       expect(m.getPixel(2, 2).a, 255);
     });
 
+    testWidgets('지우개는 그 앞에 칠한 것만 걷어 내고, 다 걷어 내면 보낼 마스크가 없다(null)', (tester) async {
+      const line = [Offset(0.1, 0.5), Offset(0.9, 0.5)];
+      final (some, none) = (await tester.runAsync(
+        () async => (
+          await renderEraseMask(
+            const [
+              EraseStroke(line, 0.2),
+              EraseStroke([Offset(0.5, 0.5)], 0.5, erase: true),
+              EraseStroke([Offset(0.5, 0.5)], 0.1),
+            ],
+            80,
+            40,
+          ),
+          await renderEraseMask(
+            const [EraseStroke(line, 0.2), EraseStroke(line, 0.4, erase: true)],
+            80,
+            40,
+          ),
+        ),
+      ))!;
+      final m = img.decodePng(some!)!;
+      expect(m.getPixel(12, 20).a, 0, reason: '안 걷은 끝');
+      expect(m.getPixel(46, 20).a, 255, reason: '지우개가 지나간 곳');
+      expect(m.getPixel(40, 20).a, 0, reason: '지우개 뒤에 다시 칠한 곳');
+      expect(none, isNull);
+    });
+
     test('PNG 머리에서 크기를 읽고, PNG 가 아니면 null', () {
       expect(pngSize(photoPng(33, 17)), (33, 17));
       expect(pngSize(Uint8List.fromList([1, 2, 3])), isNull);
@@ -99,6 +126,101 @@ void main() {
       expect(m.data!.any((p) => p.a == 0), isTrue, reason: '칠한 곳이 있다');
       expect(m.data!.any((p) => p.a == 255), isTrue, reason: '안 칠한 곳도 있다');
       expect(app.router.state.matchedLocation, Routes.aiJob);
+    });
+
+    group('붓', () {
+      final canvas = find.byKey(const ValueKey('ai.erase.canvas'));
+      Finder key(String k) => find.byKey(ValueKey('ai.erase.$k'));
+      List<EraseStroke> strokes(WidgetTester tester) =>
+          tester.widget<EraseCanvas>(find.byType(EraseCanvas)).strokes;
+      bool on(WidgetTester tester, String k) => switch (tester.widget(key(k))) {
+        final IconButton b => b.onPressed != null,
+        final FilledButton b => b.onPressed != null,
+        _ => false,
+      };
+      Future<FakeAiApi> open(WidgetTester tester) async {
+        final api = FakeAiApi();
+        final app = TestApp(
+          aiApi: api,
+          extraPrefs: {'ai.consent.v1': true},
+          extraOverrides: [eraseLoader(photoPng(60, 60))],
+        );
+        await app.pump(tester, location: Routes.aiEraseWith('/fake/p.jpg'));
+        return api;
+      }
+
+      testWidgets('되돌리기·다시 하기·모두 지우기, 새로 칠하면 다시 하기는 비운다', (tester) async {
+        await open(tester);
+        await tester.drag(canvas, const Offset(60, 0));
+        await tester.drag(canvas, const Offset(0, 60));
+        await tester.pumpAndSettle();
+        final two = strokes(tester);
+        expect(two, hasLength(2));
+        await tester.tap(key('clear'));
+        await tester.pumpAndSettle();
+        expect(strokes(tester), isEmpty);
+        await tester.tap(key('redo'));
+        await tester.tap(key('redo'));
+        await tester.pumpAndSettle();
+        expect(strokes(tester), two, reason: '같은 순서로 돌아온다');
+        await tester.tap(key('undo'));
+        await tester.pumpAndSettle();
+        expect(on(tester, 'redo'), isTrue);
+        await tester.drag(canvas, const Offset(30, 30));
+        await tester.pumpAndSettle();
+        expect(on(tester, 'redo'), isFalse);
+      });
+
+      testWidgets('두 손가락으로 벌리면 확대되고 획은 안 남는다. 확대하면 같은 붓이 더 작은 자리를 칠한다', (tester) async {
+        await open(tester);
+        await tester.tapAt(tester.getCenter(canvas));
+        await tester.pumpAndSettle();
+        final before = strokes(tester).single.width;
+        final wide = tester.getRect(canvas).width;
+        final c = tester.getCenter(canvas);
+        final a = await tester.startGesture(c - const Offset(30, 0));
+        final b = await tester.startGesture(c + const Offset(30, 0), pointer: 9);
+        await a.moveBy(const Offset(-30, 0));
+        await b.moveBy(const Offset(30, 0));
+        await tester.pump();
+        await a.up();
+        await b.up();
+        await tester.pumpAndSettle();
+        expect(strokes(tester), hasLength(1), reason: '벌리는 손가락은 칠이 아니다');
+        expect(tester.getRect(canvas).width, closeTo(wide * 2, 1));
+        await tester.tapAt(c);
+        await tester.pumpAndSettle();
+        expect(strokes(tester).last.width, closeTo(before / 2, 1e-6));
+        // 확대해도 손가락 밑에 칠해진다 (가운데를 벌렸으니 가운데 그대로).
+        expect(strokes(tester).last.points.single.dx, closeTo(0.5, 0.01));
+      });
+
+      testWidgets('지우개만 있으면 보낼 수 없고, 다 걷어 낸 채 보내면 크레딧 없이 알려 준다', (tester) async {
+        final api = await open(tester);
+        await tester.tap(key('rubber'));
+        await tester.pumpAndSettle();
+        await tester.drag(canvas, const Offset(60, 0));
+        await tester.pumpAndSettle();
+        expect(strokes(tester).single.erase, isTrue);
+        expect(on(tester, 'send'), isFalse);
+        await tester.tap(key('clear'));
+        await tester.tap(key('paint'));
+        await tester.pumpAndSettle();
+        await tester.tapAt(tester.getCenter(canvas));
+        await tester.tap(key('rubber'));
+        await tester.pumpAndSettle();
+        await tester.drag(canvas, const Offset(40, 0));
+        await tester.pumpAndSettle();
+        expect(on(tester, 'send'), isTrue);
+        await tester.runAsync(() async {
+          await tester.tap(key('send'));
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await tester.pump();
+        expect(find.text(en.aiEraseNothing), findsOneWidget);
+        expect(api.created, isEmpty);
+        expect(on(tester, 'send'), isTrue, reason: '다시 칠할 수 있다');
+      });
     });
 
     testWidgets('사진을 못 읽으면 그 이유를 보여 주고 보내기를 막는다', (tester) async {

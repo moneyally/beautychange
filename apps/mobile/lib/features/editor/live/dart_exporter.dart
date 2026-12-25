@@ -65,6 +65,20 @@ class DartExporter {
     required CameraLens lens,
     void Function(Canvas canvas, Size size)? overlay,
   }) async {
+    final out = await image(request, lens: lens, overlay: overlay);
+    final (w, h) = (out.width, out.height);
+    final data = await out.toByteData();
+    out.dispose();
+    if (data == null) throw const EngineException(EngineErrorCode.unknown, 'no pixels');
+    return (data.buffer.asUint8List(), w, h);
+  }
+
+  /// 저장과 같은 그림을 파일로 쓰지 않고 돌려준다 (콜라주 칸). 받은 쪽이 놓는다(dispose).
+  Future<ui.Image> image(
+    ExportRequest request, {
+    CameraLens lens = CameraLens.rear,
+    void Function(Canvas canvas, Size size)? overlay,
+  }) async {
     final limit = request.maxLongEdge > 0
         ? math.min(request.maxLongEdge, maxLongEdge)
         : maxLongEdge;
@@ -240,8 +254,6 @@ class DartExporter {
       t.dispose();
     }
     picture.dispose();
-    final data = await out.toByteData();
-    out.dispose();
     curve?.dispose();
     base.dispose();
     filtered?.dispose();
@@ -249,8 +261,7 @@ class DartExporter {
       tone.$1.dispose();
       if (!identical(tone.$1, tone.$2)) tone.$2.dispose();
     }
-    if (data == null) throw const EngineException(EngineErrorCode.unknown, 'no pixels');
-    return (data.buffer.asUint8List(), outer.width.round(), outer.height.round());
+    return out;
   }
 
   /// 프레임을 두르면 그만큼 커진다 → 다 합쳐도 [limit] 을 안 넘게 사진을 조금 작게 푼다.

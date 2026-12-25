@@ -78,6 +78,7 @@ dart run tool/bin/bc_tool.dart lut bake|verify|pack|import|identity
 | 견본 사진·출처·허락 (ADR 0043) | `ssot/samples.yaml` | `samples.g.dart` (서버로는 `bc_tool samples push`) |
 | AI 템플릿 | `ssot/ai_templates.yaml` | `edit_core/.../gen/ai_templates.g.dart` |
 | 꾸미기 재료 (글꼴·스티커·색) | `ssot/decor.yaml` | `edit_core/.../gen/decor.g.dart` |
+| 콜라주 틀 (ADR 0049) | `ssot/collages.yaml` | `edit_core/.../gen/collages.g.dart`, `collage_labels.g.dart` |
 | 증명사진 규격 | `ssot/id_photos.yaml` | `edit_core/.../gen/id_photos.g.dart` |
 | 화면 약속 (약관·방침과 맞는지) | `ssot/promises.yaml` | `check` 가 읽는다 |
 | 화면 문구 | `apps/mobile/lib/l10n/app_ko.arb` (템플릿) | gen-l10n |

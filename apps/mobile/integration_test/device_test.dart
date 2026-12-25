@@ -15,6 +15,8 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
+import 'package:beautychange/features/collage/collage_maker.dart';
+import 'package:beautychange/features/collage/collage_stage.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
@@ -500,6 +502,27 @@ void main() {
       () => find.byKey(const ValueKey('idPhoto.preview')).evaluate().isNotEmpty,
     );
     await shot(tester, '17_id_photo_passport');
+
+    // 콜라주: 진짜 그래픽으로 네 장을 놓고, 필터까지 입혀 한 장으로 저장한다.
+    router.go(Routes.collageWith([src.path, pair.path, src.path, pair.path]));
+    await until(tester, '콜라주', () => find.byType(CollageStage).evaluate().isNotEmpty);
+    await wait(tester, 4000);
+    await shot(tester, '18_collage');
+    final collageMaker = container.read(collageMakerProvider);
+    final sheet = tester.widget<CollageStage>(find.byType(CollageStage)).collage;
+    expect(sheet.photos.first!.cy, isNot(0.5), reason: '얼굴 자리로 맞춰짐');
+    for (final (id, filter) in [('strip_four', null), ('four_square', 'film_instant')]) {
+      final made = sheet
+          .copyWith(photos: [for (final p in sheet.photos) p!.withFilter(filter, 80)])
+          .withLayout(builtInCollages.firstWhere((l) => l.id == id))
+          .collage;
+      final collageWatch = Stopwatch()..start();
+      final path = await collageMaker.render(made, longEdge: CollageMaker.saveEdge(made, 2048));
+      final size = await photoSize(path);
+      _say('MEASURE: 콜라주 $id 저장 ${collageWatch.elapsedMilliseconds}ms, $size');
+      expect(size!.width / size.height, closeTo(made.paperAspect, 0.01));
+    }
+    expect(tester.takeException(), isNull);
 
     // 어두운 화면.
     container

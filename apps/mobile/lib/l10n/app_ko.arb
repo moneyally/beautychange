@@ -380,7 +380,11 @@
   "videoSaving": "저장하는 중 {percent}%",
   "@videoSaving": {
     "description": "동영상을 굽는 동안 저장 버튼 글자",
-    "placeholders": {"percent": {"type": "int"}}
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
   },
   "videoProFaceBody": "이 얼굴 효과로 찍은 동영상은 PRO 로 저장할 수 있어요. 무료 효과로 다시 찍어도 돼요.",
   "@videoProFaceBody": {
@@ -4156,7 +4160,7 @@
   "@aiEraseTitle": {
     "description": "붓 화면 제목"
   },
-  "aiEraseHint": "지우고 싶은 곳을 손가락으로 칠해 주세요. 둘레가 조금 같이 바뀔 수 있어요.",
+  "aiEraseHint": "지우고 싶은 곳을 칠해 주세요. 두 손가락으로 벌리면 크게 보여요. 둘레가 조금 같이 바뀔 수 있어요.",
   "@aiEraseHint": {
     "description": "붓 화면 안내"
   },
@@ -4959,5 +4963,166 @@
   "mosaicEraseHint": "다시 보일 곳을 문질러 주세요",
   "@mosaicEraseHint": {
     "description": "모자이크 지우개 안내"
+  },
+  "collageTitle": "콜라주",
+  "@collageTitle": {
+    "description": "콜라주 화면 제목. 홈의 도구 이름도 같다. 사진 여러 장을 한 장으로 모은다"
+  },
+  "collageStripThree": "세 컷",
+  "@collageStripThree": {
+    "description": "사진 세 장을 세로로 붙인 띠 틀 이름"
+  },
+  "collageStripFour": "네 컷",
+  "@collageStripFour": {
+    "description": "사진 네 장을 세로로 붙인 띠 틀 이름"
+  },
+  "collageStripCard": "네 컷 카드",
+  "@collageStripCard": {
+    "description": "사진 네 장을 두 줄로 붙인 카드 틀 이름"
+  },
+  "collageStripSix": "여섯 컷",
+  "@collageStripSix": {
+    "description": "사진 여섯 장을 세 줄로 붙인 카드 틀 이름"
+  },
+  "collageTabLayout": "틀",
+  "@collageTabLayout": {
+    "description": "콜라주 아래 탭: 사진 칸 배치 고르기"
+  },
+  "collageTabRatio": "비율",
+  "@collageTabRatio": {
+    "description": "콜라주 아래 탭: 종이 비율"
+  },
+  "collageTabPaper": "여백·색",
+  "@collageTabPaper": {
+    "description": "콜라주 아래 탭: 여백, 간격, 모서리, 바탕색"
+  },
+  "collageTabFilter": "필터",
+  "@collageTabFilter": {
+    "description": "콜라주 아래 탭: 모든 사진에 필터"
+  },
+  "collageStripsChip": "네컷",
+  "@collageStripsChip": {
+    "description": "틀 묶음 칩: 네컷 사진기처럼 종이가 정해진 틀들"
+  },
+  "collageMargin": "바깥 여백",
+  "@collageMargin": {
+    "description": "사진 묶음과 종이 끝 사이 막대"
+  },
+  "collageGap": "사진 간격",
+  "@collageGap": {
+    "description": "사진과 사진 사이 막대"
+  },
+  "collageRadius": "모서리",
+  "@collageRadius": {
+    "description": "사진 모서리를 둥글게 하는 막대"
+  },
+  "collagePaperColor": "바탕색",
+  "@collagePaperColor": {
+    "description": "종이 색 고르기 줄 이름"
+  },
+  "collageFooter": "아래 글자",
+  "@collageFooter": {
+    "description": "네컷 종이 아래에 적는 글자 칸 이름"
+  },
+  "collageFooterHint": "날짜나 이름을 적어요",
+  "@collageFooterHint": {
+    "description": "네컷 아래 글자 입력 칸 안내"
+  },
+  "collageReplace": "바꾸기",
+  "@collageReplace": {
+    "description": "고른 칸의 사진을 다른 사진으로"
+  },
+  "collageTurn": "돌리기",
+  "@collageTurn": {
+    "description": "고른 사진을 90도 돌리기"
+  },
+  "collageFlip": "뒤집기",
+  "@collageFlip": {
+    "description": "고른 사진 좌우 뒤집기"
+  },
+  "collageRemove": "빼기",
+  "@collageRemove": {
+    "description": "고른 칸에서 사진 빼기"
+  },
+  "collageAddPhoto": "사진 넣기",
+  "@collageAddPhoto": {
+    "description": "빈 칸을 읽어 주는 이름"
+  },
+  "collageCellHint": "사진을 밀어 자리를 맞추고, 길게 눌러 다른 칸으로 옮겨요",
+  "@collageCellHint": {
+    "description": "사진을 넣은 뒤 안내 한 줄"
+  },
+  "collageDividerHint": "가운데 손잡이를 끌면 칸 크기가 바뀌어요",
+  "@collageDividerHint": {
+    "description": "틀 탭 안내 한 줄"
+  },
+  "collageEmptyHint": "빈 칸을 눌러 사진을 채워 주세요",
+  "@collageEmptyHint": {
+    "description": "빈 칸이 있어 저장할 수 없을 때 안내 한 줄"
+  },
+  "collageDecorButton": "꾸미기",
+  "@collageDecorButton": {
+    "description": "콜라주를 편집기로 넘겨 글자·스티커를 붙이는 단추"
+  },
+  "collageSaveFailed": "콜라주를 만들지 못했어요. 다시 해 주세요",
+  "@collageSaveFailed": {
+    "description": "콜라주 저장이 안 됐을 때 알림"
+  },
+  "collageLeaveTitle": "콜라주를 그만둘까요",
+  "@collageLeaveTitle": {
+    "description": "만들던 콜라주를 두고 나갈 때 확인 창 제목"
+  },
+  "collageLeaveBody": "나가면 지금 배치가 사라져요. 사진은 앨범에 그대로 있어요.",
+  "@collageLeaveBody": {
+    "description": "만들던 콜라주를 두고 나갈 때 확인 창 본문"
+  },
+  "collageLeaveStay": "계속 만들기",
+  "@collageLeaveStay": {
+    "description": "나가지 않고 계속 만드는 단추"
+  },
+  "collageLeaveGo": "나가기",
+  "@collageLeaveGo": {
+    "description": "배치를 버리고 나가는 단추"
+  },
+  "collageFilterAll": "모든 사진에 입혀요",
+  "@collageFilterAll": {
+    "description": "필터 탭 안내: 고른 칸이 없을 때"
+  },
+  "collageLayoutItem": "사진 {count}장 틀 {index}번",
+  "@collageLayoutItem": {
+    "description": "틀 그림을 읽어 주는 이름",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "collageCellItem": "{index}번째 사진",
+  "@collageCellItem": {
+    "description": "사진 칸을 읽어 주는 이름",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "aiEraseRedo": "다시 하기",
+  "@aiEraseRedo": {
+    "description": "되돌린 칠을 다시 (아이콘 버튼 설명)"
+  },
+  "aiErasePaint": "칠하기",
+  "@aiErasePaint": {
+    "description": "지울 곳을 칠하는 붓"
+  },
+  "aiEraseRubber": "지우개",
+  "@aiEraseRubber": {
+    "description": "잘못 칠한 곳을 걷어 내는 붓"
+  },
+  "aiEraseNothing": "지울 곳을 먼저 칠해 주세요",
+  "@aiEraseNothing": {
+    "description": "지우개로 다 걷어 내서 칠한 곳이 없을 때 알림"
   }
 }

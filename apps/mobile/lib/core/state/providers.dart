@@ -31,10 +31,7 @@ final cameraEngineProvider = Provider<CameraEngine>(
     PigeonCameraEngine(),
     LiveCameraEngine(
       source: PluginCameraSource(),
-      exporter: DartExporter(
-        luts: ref.watch(lutCacheProvider),
-        faces: ref.watch(faceStoreProvider),
-      ),
+      exporter: ref.watch(dartExporterProvider),
       faces: MlKitFrameFaceFinder(),
       heat: () async => (await ref.read(deviceInfoSourceProvider).info()).thermalLevel,
       soundAllowed: () async =>
@@ -57,12 +54,14 @@ final autoToneProvider = Provider<AutoToneSampler>(
   (ref) => AutoToneSampler(ref.watch(faceStoreProvider)),
 );
 
+/// 미리보기와 같은 그림을 그리는 Flutter 저장기 (편집 저장·카메라·콜라주 칸).
+final dartExporterProvider = Provider<DartExporter>(
+  (ref) => DartExporter(luts: ref.watch(lutCacheProvider), faces: ref.watch(faceStoreProvider)),
+);
+
 /// 네이티브 엔진 먼저, 저장이 안 되면 Flutter 저장기 (ADR 0016).
 final renderEngineProvider = Provider<RenderEngine>(
-  (ref) => LiveFallbackRenderEngine(
-    PigeonRenderEngine(),
-    DartExporter(luts: ref.watch(lutCacheProvider), faces: ref.watch(faceStoreProvider)),
-  ),
+  (ref) => LiveFallbackRenderEngine(PigeonRenderEngine(), ref.watch(dartExporterProvider)),
 );
 
 /// 이 빌드에 네이티브 사진 엔진(bc_engine, ADR 0007)이 붙었는지. 붙기 전(false)에는 실시간 렌더러가

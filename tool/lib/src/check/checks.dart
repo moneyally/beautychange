@@ -214,6 +214,9 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
   for (final r in s.idPhotos.specs) {
     need('id_photos.yaml[${r.id}]', r.label);
   }
+  for (final c in s.collages.layouts) {
+    if (c.strip case final p?) need('collages.yaml[${c.id}]', p.label);
+  }
   for (final f in s.decor.fonts) {
     need('decor.yaml.fonts[${f.id}]', f.label);
   }

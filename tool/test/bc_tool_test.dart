@@ -943,6 +943,57 @@ $base  - id: x
     });
   });
 
+  group('콜라주 틀 (collages.yaml)', () {
+    Map<String, Object?> good() => {
+      'max_photos': 3,
+      'ratios': [
+        [4, 5],
+      ],
+      'papers': ['#FFFFFF'],
+      'grids': [
+        {'id': 'two', 'tree': 'h(o,o)'},
+        {'id': 'three', 'tree': 'v(2o,h(o,1.5o))'},
+      ],
+      'strips': [
+        {
+          'id': 'strip',
+          'label': 'collageStripThree',
+          'tree': 'v(o,o,o)',
+          'aspect': [1, 3],
+          'footer': 0.1,
+          'margin': 0.05,
+          'gap': 0.03,
+        },
+      ],
+    };
+    List<String> errorsOf(void Function(Map<String, Object?> y) change) {
+      final errors = <String>[];
+      final y = good();
+      change(y);
+      CollagesSpec.parse(y, errors);
+      return errors;
+    }
+
+    test('칸 수를 글에서 세고, 틀린 글은 null', () {
+      expect(collageCells('h(o,v(2o,o))'), 3);
+      for (final bad in ['', 'o(', 'h(o)', 'h(o,o', 'h(o,,o)', 'x(o,o)']) {
+        expect(collageCells(bad), isNull, reason: bad);
+      }
+    });
+
+    test('맞는 목록은 통과하고, 못 읽는 글·겹친 이름·빠진 장수·틀린 색은 알려 준다', () {
+      expect(errorsOf((_) {}), isEmpty);
+      Map<String, Object?> grid(Map<String, Object?> y, int i) =>
+          (y['grids']! as List)[i] as Map<String, Object?>;
+      expect(errorsOf((y) => grid(y, 0)['tree'] = 'h(o').first, contains('읽을 수 없어요'));
+      expect(errorsOf((y) => grid(y, 0)['id'] = 'three').single, contains('겹쳐요'));
+      expect(errorsOf((y) => (y['grids']! as List).removeLast()).single, contains('3장 틀이 없어요'));
+      expect(errorsOf((y) => grid(y, 0)['tree'] = 'h(o,o,o,o)').first, contains('2~3장'));
+      expect(errorsOf((y) => y['papers'] = ['#fff']).single, contains('#fff'));
+      expect(errorsOf((y) => y['ratios'] = <Object?>[]).single, contains('ratios'));
+    });
+  });
+
   group('꾸미기 재료 (decor.yaml)', () {
     Map<String, Object?> good() => {
       'fonts': [

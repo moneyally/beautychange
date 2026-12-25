@@ -24,11 +24,18 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 홈 (설계서 5.1, docs/design/CAMERA_REMODEL_PLAN.md ⑤ — 오너 2026-12-25). 위에서부터:
-/// 제목(뭘로 찍을까요) + PRO · 카메라 카드 줄 · 큰 넷(사진 보정·꾸미기·증명사진·AI) · 내 필름
+/// 제목(뭘로 찍을까요) + PRO · 카메라 카드 줄 · 큰 다섯(사진 보정·꾸미기·증명사진·콜라주·AI) · 내 필름
 /// · 넘어가는 배너(HomeBanner) · AI 템플릿 묶음 줄 · 필터 묶음. 찍기는 아래 탭 가운데 셔터로도.
 /// AI 배너 장·AI 줄은 서버가 있는 빌드에서만 보인다 (없는 기능을 보여주지 않는다).
 class HomePage extends ConsumerWidget {
   const new({super.key});
+
+  /// 콜라주: 사진을 여러 장 고르면 바로 한 장으로 놓인 화면.
+  static Future<void> _collage(BuildContext context, WidgetRef ref) async {
+    final picked = await pickPhotos(context, ref, max: collageMaxPhotos);
+    if (picked.isEmpty || !context.mounted) return;
+    await context.push(Routes.collageWith(picked));
+  }
 
   /// 사진을 골라 편집기로. [category] 를 주면 그 도구 묶음이 펼쳐진 채 열린다.
   static Future<void> _edit(BuildContext context, WidgetRef ref, {ToolCategory? category}) async {
@@ -120,7 +127,7 @@ class HomePage extends ConsumerWidget {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(BcSpace.sm, BcSpace.xl, BcSpace.sm, 0),
                 sliver: SliverToBoxAdapter(
-                  // 큰 넷. 나머지 도구는 편집기 안 탭에 다 있다.
+                  // 큰 다섯. 나머지 도구는 편집기 안 탭에 다 있다.
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -142,6 +149,12 @@ class HomePage extends ConsumerWidget {
                           icon: Icons.badge_outlined,
                           label: l.idPhotoTitle,
                           onTap: () => context.push(Routes.idPhoto),
+                        ),
+                        _ToolCell(
+                          key: const ValueKey('home.go.collage'),
+                          icon: Icons.dashboard_outlined,
+                          label: l.collageTitle,
+                          onTap: () => _collage(context, ref),
                         ),
                         if (ai)
                           _ToolCell(

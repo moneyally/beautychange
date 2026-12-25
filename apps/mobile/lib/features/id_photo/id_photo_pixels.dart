@@ -57,7 +57,18 @@ double _luma(Uint8List px, int i) => (px[i] * 0.299 + px[i + 1] * 0.587 + px[i +
 
 /// 거친 사람 지도를 사진 밝기의 경계에 맞춰 다듬는다 (guided filter, He·Sun·Tang 2010).
 /// 지도는 256칸짜리라 그대로 쓰면 어깨·머리카락 둘레가 뭉개진다.
-Float32List refineMask(PersonMask mask, Uint8List rgba, int w, int h) {
+/// [radius] 를 안 주면 지도 한 칸 반쯤, [eps] 가 작을수록 가는 결(머리카락)을 따라간다.
+/// [from] 아래는 0, [to] 위는 1 로 조인다.
+Float32List refineMask(
+  PersonMask mask,
+  Uint8List rgba,
+  int w,
+  int h, {
+  int? radius,
+  double eps = 1e-3,
+  double from = 0.12,
+  double to = 0.88,
+}) {
   final n = w * h;
   final guide = Float32List(n);
   final p = Float32List(n);
@@ -69,8 +80,7 @@ Float32List refineMask(PersonMask mask, Uint8List rgba, int w, int h) {
     }
   }
   // 지도 한 칸 반쯤의 반지름: 지도가 틀릴 수 있는 폭만큼만 사진을 믿는다.
-  final r = math.max(2, (1.5 * math.max(w / mask.width, h / mask.height)).round());
-  const eps = 1e-3;
+  final r = math.max(2, radius ?? (1.5 * math.max(w / mask.width, h / mask.height)).round());
   Float32List mul(Float32List a, Float32List b) {
     final o = Float32List(n);
     for (var i = 0; i < n; i++) {
@@ -96,7 +106,7 @@ Float32List refineMask(PersonMask mask, Uint8List rgba, int w, int h) {
   for (var i = 0; i < n; i++) {
     final q = mA[i] * guide[i] + mB[i];
     // 양 끝을 조인다: 배경에 남는 옅은 얼룩과 몸 안의 옅은 구멍을 없앤다.
-    out[i] = ((q - 0.12) / 0.76).clamp(0.0, 1.0);
+    out[i] = ((q - from) / (to - from)).clamp(0.0, 1.0);
   }
   return out;
 }

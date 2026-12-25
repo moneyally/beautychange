@@ -52,7 +52,7 @@ final class ToolPolicy {
 
 const toolPolicy = ToolPolicy._();
 
-/// ssot/tools.yaml 의 모든 도구 (89개).
+/// ssot/tools.yaml 의 모든 도구 (91개).
 const builtInTools = <ToolDef>[
   ToolDef(
     id: 'beauty.auto',
@@ -192,6 +192,22 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolRedness',
     params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 50)],
+  ),
+  ToolDef(
+    id: 'skin.neck',
+    category: ToolCategory.beauty,
+    stage: RenderStage.skin,
+    sub: 47,
+    engine: EngineKind.mask,
+    tier: ToolTier.free,
+    scope: ToolScope.image,
+    accumulate: false,
+    presetable: true,
+    minorHidden: false,
+    macro: false,
+    release: ReleaseScope.must,
+    label: 'toolNeckTone',
+    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 80)],
   ),
   ToolDef(
     id: 'skin.wrinkle',
@@ -820,6 +836,41 @@ const builtInTools = <ToolDef>[
         values: ['daily', 'coral', 'rosy', 'mlbb', 'glam'],
       ),
       ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 60),
+    ],
+  ),
+  ToolDef(
+    id: 'hair.color',
+    category: ToolCategory.makeup,
+    stage: RenderStage.makeup,
+    sub: 5,
+    engine: EngineKind.mask,
+    tier: ToolTier.free,
+    scope: ToolScope.image,
+    accumulate: false,
+    presetable: true,
+    minorHidden: false,
+    macro: false,
+    release: ReleaseScope.must,
+    label: 'toolHairColor',
+    params: [
+      ParamDef(
+        name: 'shade',
+        type: ParamType.enumeration,
+        defaultValue: 'hair_choco',
+        values: [
+          'hair_choco',
+          'hair_ash_brown',
+          'hair_milk_tea',
+          'hair_coral_brown',
+          'hair_red_wine',
+          'hair_rose_pink',
+          'hair_lavender',
+          'hair_ash_gray',
+          'hair_blue_black',
+          'hair_ash_khaki',
+        ],
+      ),
+      ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 90),
     ],
   ),
   ToolDef(

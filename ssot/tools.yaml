@@ -176,6 +176,19 @@ tools:
     params:
       amount: {type: int, min: 0, max: 100, default: 50}
 
+  - id: skin.neck
+    category: beauty
+    stage: skin
+    sub: 47
+    engine: mask
+    tier: free
+    scope: image
+    # 목·어깨 살색을 얼굴 살색에 맞춘다 (앱 live_tint.dart, 원본 단계, ADR 0056). 이미 맞아 있는 사진에선 안 보인다.
+    presetable: true
+    label: toolNeckTone
+    params:
+      amount: {type: int, min: 0, max: 100, default: 80}
+
   - id: skin.wrinkle
     category: beauty
     stage: skin
@@ -255,6 +268,8 @@ tools:
 
   # ───────────── 메이크업 ─────────────
   - {id: makeup.look,      category: makeup, stage: makeup, sub: 1,  engine: mask, tier: free, scope: face, presetable: true, camera: q2, label: toolMakeupLook, params: {look: {type: enum, values: [daily, coral, rosy, mlbb, glam], default: daily}, amount: {type: int, min: 0, max: 100, default: 60}}}
+  # 머리카락 결·윤기는 남기고 색만 (앱 live_tint.dart 의 hairShades 와 이름이 같다, ADR 0056). 머리카락이 보이는 사진에서만.
+  - {id: hair.color,       category: makeup, stage: makeup, sub: 5,  engine: mask, tier: free, scope: image, presetable: true,           label: toolHairColor, params: {shade: {type: enum, values: [hair_choco, hair_ash_brown, hair_milk_tea, hair_coral_brown, hair_red_wine, hair_rose_pink, hair_lavender, hair_ash_gray, hair_blue_black, hair_ash_khaki], default: hair_choco}, amount: {type: int, min: 0, max: 100, default: 90}}}
   - {id: makeup.lip,       category: makeup, stage: makeup, sub: 10, engine: mask, tier: free, scope: face, presetable: true, camera: q2, label: toolLip,       params: {color: {type: color, default: "#C8506A", values: ["#C8506A", "#D9707F", "#F08C9A", "#E8846E", "#E06A6A", "#C2675A", "#9E3A4A", "#B0233F"]}, finish: {type: enum, values: [matte, glossy, gradient], default: matte}, amount: {type: int, min: 0, max: 100, default: 50}}}
   - {id: makeup.blush,     category: makeup, stage: makeup, sub: 20, engine: mask, tier: free, scope: face, presetable: true, camera: q2, label: toolBlush,     params: {color: {type: color, default: "#F08C8C", values: ["#F08C8C", "#F4A3A8", "#F7A1B5", "#E8858F", "#D8848F", "#F29E7E", "#F2B5A0", "#E9967A"]}, amount: {type: int, min: 0, max: 100, default: 35}}}
   - {id: makeup.contour,   category: makeup, stage: makeup, sub: 30, engine: mask, tier: pro,  scope: face, presetable: true,             label: toolContour,   params: {shade: {type: int, min: 0, max: 100, default: 30}, highlight: {type: int, min: 0, max: 100, default: 30}}}

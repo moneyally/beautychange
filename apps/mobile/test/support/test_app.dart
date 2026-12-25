@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
@@ -21,6 +22,7 @@ import 'package:beautychange/core/storage/temp_files.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/editor/face_parts.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/home/launch_film.dart';
 import 'package:beautychange/features/projects/project.dart';
@@ -230,6 +232,13 @@ class FakeProjectThumbs extends ProjectThumbs {
   }
 }
 
+class NoFaceParts implements FacePartsFinder {
+  const new();
+
+  @override
+  Future<PartsGrid?> find(ui.Image upright, Rect box) async => null;
+}
+
 /// 가짜 엔진·저장소를 끼운 앱 한 벌.
 class TestApp {
   new({
@@ -249,6 +258,7 @@ class TestApp {
     this.extraPrefs = const {},
     this.launchFilm = false,
     this.faceLocator = const NoFaceLocator(),
+    this.facePartsFinder = const NoFaceParts(),
     FakeLogin? login,
     FakeDeviceInfo? device,
     this._projects = const [],
@@ -331,6 +341,9 @@ class TestApp {
   /// 얼굴 찾기 (기본 = 얼굴 없음 → 얼굴형 도구 숨음). 얼굴형 시험은 가짜 얼굴을 넣는다.
   final FaceLocator faceLocator;
 
+  /// 머리카락·살 나누기 모델 (기본 = 없음: 시험에서 진짜 모델을 안 돌린다).
+  final FacePartsFinder facePartsFinder;
+
   /// 기기 정보 (기본 = 성능 등급 34 안드로이드 → q3).
   final FakeDeviceInfo device;
 
@@ -406,6 +419,7 @@ class TestApp {
         tempFilesProvider.overrideWithValue(tempFiles ?? TempFiles(() async => const [])),
         ...extraOverrides,
         faceLocatorProvider.overrideWithValue(faceLocator),
+        facePartsFinderProvider.overrideWithValue(facePartsFinder),
         deviceInfoSourceProvider.overrideWithValue(device),
       ],
     );

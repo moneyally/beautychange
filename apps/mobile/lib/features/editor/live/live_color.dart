@@ -171,3 +171,15 @@ Rgb hslOf(Rgb c, List<double> hsl) {
   }
   return (r: linearToSrgb(lin.r), g: linearToSrgb(lin.g), b: linearToSrgb(lin.b));
 }
+
+/// 화면이 못 내는 색이면 밝기·색상은 두고 진하기만 줄인다.
+Rgb okLabInGamut(double l, double a, double b) {
+  final h = math.atan2(b, a) * 180 / math.pi;
+  var c = math.sqrt(a * a + b * b);
+  for (var i = 0; i < 12; i++) {
+    final back = srgbToOkLch(okLchToSrgb((l: l, c: c, h: h)));
+    if (c < 1e-4 || ((back.c - c).abs() < 0.004 && (back.l - l).abs() < 0.004)) break;
+    c *= 0.88;
+  }
+  return okLchToSrgb((l: l, c: c, h: h));
+}

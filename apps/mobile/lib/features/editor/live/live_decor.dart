@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
-import 'package:beautychange/features/sticker/my_stickers.dart';
+import 'package:beautychange/features/editor/live/sticker_name.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';

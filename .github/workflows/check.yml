@@ -53,6 +53,8 @@ jobs:
             even) files=$(ls test/*_test.dart | grep -v screen_sweep | awk 'NR%2==0');;
             sweep_*) files="test/screen_${{ matrix.part }}_test.dart";;
           esac
+          # 염색 모델을 진짜로 한 번 돌려 본다 (test/tint_test.dart).
+          export TFLITE_LIB_PATH=$(ls -d ~/.pub-cache/hosted/pub.dev/flutter_litert-*/linux/lib/libtensorflowlite_c-linux.so | tail -1)
           flutter test -j 2 $files
 
   server:

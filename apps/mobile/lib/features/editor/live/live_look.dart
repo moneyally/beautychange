@@ -203,9 +203,7 @@ LutTable lookTable(ColorLook look, ColorLook photo, {int size = 33}) {
         return (a: a * k, b: b * k);
       }(),
   ];
-  final rich = look.mono
-      ? 0.0
-      : ((look.chroma + 0.02) / (photo.chroma + 0.02)).clamp(0.7, 1.25);
+  final rich = look.mono ? 0.0 : ((look.chroma + 0.02) / (photo.chroma + 0.02)).clamp(0.7, 1.25);
   final data = Float32List(size * size * size * 3);
   final n = size - 1;
   for (var bi = 0; bi < size; bi++) {
@@ -230,7 +228,7 @@ LutTable lookTable(ColorLook look, ColorLook photo, {int size = 33}) {
         final skin = look.mono ? 0.0 : _skinLike(l, v.c, v.h);
         final kc = 1 + (rich - 1) * (1 - 0.6 * skin);
         final ks = 1 - _spare * skin;
-        final out = _inGamut(toned(l), a * kc + sa * ks, b * kc + sb * ks);
+        final out = okLabInGamut(toned(l), a * kc + sa * ks, b * kc + sb * ks);
         final i = ((bi * size + gi) * size + ri) * 3;
         data[i] = out.r;
         data[i + 1] = out.g;
@@ -239,18 +237,6 @@ LutTable lookTable(ColorLook look, ColorLook photo, {int size = 33}) {
     }
   }
   return LutTable(size, data);
-}
-
-/// 화면이 못 내는 색이면 밝기·색상은 두고 진하기만 줄인다.
-Rgb _inGamut(double l, double a, double b) {
-  final h = math.atan2(b, a) * 180 / math.pi;
-  var c = _len(a, b);
-  for (var i = 0; i < 12; i++) {
-    final back = srgbToOkLch(okLchToSrgb((l: l, c: c, h: h)));
-    if (c < 1e-4 || ((back.c - c).abs() < 0.004 && (back.l - l).abs() < 0.004)) break;
-    c *= 0.88;
-  }
-  return okLchToSrgb((l: l, c: c, h: h));
 }
 
 /// 표 만들기는 휴대폰에서 0.1초 남짓이라 따로 도는 자리에서.

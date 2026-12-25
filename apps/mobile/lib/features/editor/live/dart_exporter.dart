@@ -15,6 +15,7 @@ import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
+import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/photo_exif.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/solid_render.dart';
@@ -25,7 +26,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// 저장을 Flutter 안에서 (ADR 0016): 미리보기와 같은 레시피를 원본 크기로 그려 JPEG 로.
 class DartExporter {
-  new({LutCache? luts, FaceStore? faces, this.person})
+  new({LutCache? luts, FaceStore? faces, this.person, this.parts})
     : luts = luts ?? LutCache(),
       faces = faces ?? FaceStore(const NoFaceLocator());
 
@@ -36,6 +37,9 @@ class DartExporter {
 
   /// 사람 지도 만들기 (미리보기와 같은 기억, person_store.dart). 없으면 인물·배경 단계는 그리지 않는다.
   final Future<ui.Image?> Function(String path)? person;
+
+  /// 머리카락·목 재기 (미리보기와 같은 기억, face_parts.dart). 없으면 염색·목 톤은 그리지 않는다.
+  final Future<FaceParts?> Function(String path)? parts;
 
   /// 긴 변 상한 (메모리·GPU 텍스처 한계). 요청이 더 작으면 그것.
   static const maxLongEdge = 4096;
@@ -76,6 +80,22 @@ class DartExporter {
     return (data.buffer.asUint8List(), w, h);
   }
 
+  /// 염색·목 톤을 얹은 원본 ([base] 는 여기서 놓는다).
+  static Future<ui.Image> _tinted(ui.Image base, List<Tint> tints, FaceParts? parts) async {
+    if (parts == null) return base;
+    final layers = <(ui.Image, double)>[];
+    for (final t in tints) {
+      if (await tintLayer(base, parts, t.key) case final layer?) layers.add((layer, t.amount));
+    }
+    if (layers.isEmpty) return base;
+    final out = await mixTints(base, layers);
+    base.dispose();
+    for (final (layer, _) in layers) {
+      layer.dispose();
+    }
+    return out;
+  }
+
   /// 저장과 같은 그림을 파일로 쓰지 않고 돌려준다 (콜라주 칸). 받은 쪽이 놓는다(dispose).
   Future<ui.Image> image(
     ExportRequest request, {
@@ -90,6 +110,9 @@ class DartExporter {
       request.sourcePath,
       maxLongEdge: await _photoLimit(request.sourcePath, r, limit),
     );
+    if (r.tints.isNotEmpty) {
+      base = await _tinted(base, r.tints, await parts?.call(request.sourcePath));
+    }
     if (!r.heal.isEmpty) {
       // 잡티·주름은 원본에서 먼저 고친다 (미리보기와 같은 자리 — 얼굴은 같은 기억). 필터는 지운 그림에 굽는다.
       final job = r.heal.jobFor(await faces.facesFor(request.sourcePath));

@@ -11,6 +11,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/sticker_name.dart';
 import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/sticker/cutout.dart';

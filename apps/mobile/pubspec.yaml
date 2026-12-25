@@ -17,6 +17,7 @@ dependencies:
   edit_core: any
   flutter:
     sdk: flutter
+  flutter_litert: ^4.5.0
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^3.5.0
@@ -58,6 +59,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/luts/
+    - assets/models/
     - assets/ai_covers/
     - assets/brand/
     - assets/samples/

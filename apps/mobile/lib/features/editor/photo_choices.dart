@@ -12,6 +12,7 @@ import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_look.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/open_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -477,7 +478,7 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
 }
 
 /// 메이크업 룩 고르기: 내 얼굴에 그 룩을 칠한 그림 (미리보기·저장과 같은 화장 코드).
-class LookChoices extends StatefulWidget {
+class LookChoices extends StatelessWidget {
   const new({
     super.key,
     required this.sourcePath,
@@ -490,6 +491,75 @@ class LookChoices extends StatefulWidget {
   final String sourcePath;
   final FaceGeometry? face;
   final List<String> looks;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) => _TriedOn(
+    sourcePath: sourcePath,
+    face: face,
+    looks: looks,
+    selected: selected,
+    onSelect: onSelect,
+    paint: (base, look, crop, size) => _paintLook(base, makeupLooks[look], face, crop, size),
+  );
+}
+
+/// 염색 고르기: 내 사진에 그 색으로 물들인 그림 (ADR 0056).
+class HairChoices extends StatelessWidget {
+  const new({
+    super.key,
+    required this.sourcePath,
+    required this.face,
+    required this.parts,
+    required this.shades,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final String sourcePath;
+  final FaceGeometry? face;
+  final FaceParts parts;
+  final List<String> shades;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) => _TriedOn(
+    sourcePath: sourcePath,
+    face: face,
+    looks: shades,
+    selected: selected,
+    onSelect: onSelect,
+    // 머리 모양이 보이게 화장 카드보다 넓게 담는다.
+    room: 2.1,
+    paint: (base, shade, crop, size) async {
+      final layer = await tintLayer(base, parts.cropped(crop), shade);
+      if (layer == null) return base.clone();
+      try {
+        return await mixTints(base, [(layer, 0.9)]);
+      } finally {
+        layer.dispose();
+      }
+    },
+  );
+}
+
+/// 고르기 카드 줄: [없음] + 하나씩 내 사진에 입혀 본 그림.
+class _TriedOn extends StatefulWidget {
+  const new({
+    required this.sourcePath,
+    required this.face,
+    required this.looks,
+    required this.selected,
+    required this.onSelect,
+    required this.paint,
+    this.room = 1.2,
+  });
+
+  final String sourcePath;
+  final FaceGeometry? face;
+  final List<String> looks;
 
   /// 고른 룩. null = 아직 안 골랐다 (없음).
   final String? selected;
@@ -497,11 +567,17 @@ class LookChoices extends StatefulWidget {
   /// null = 없음.
   final ValueChanged<String?> onSelect;
 
+  /// 자른 그림에 하나를 입힌 새 그림 (crop = 자른 자리 0~1, size = 원본 크기).
+  final Future<ui.Image> Function(ui.Image base, String look, Rect crop, Size size) paint;
+
+  /// 얼굴 둘레를 얼마나 넓게 담나.
+  final double room;
+
   @override
-  State<LookChoices> createState() => _LookChoicesState();
+  State<_TriedOn> createState() => _TriedOnState();
 }
 
-class _LookChoicesState extends State<LookChoices> {
+class _TriedOnState extends State<_TriedOn> {
   static const double _w = 68;
   static const double _h = 86;
 
@@ -516,7 +592,7 @@ class _LookChoicesState extends State<LookChoices> {
   }
 
   @override
-  void didUpdateWidget(LookChoices old) {
+  void didUpdateWidget(_TriedOn old) {
     super.didUpdateWidget(old);
     if (old.sourcePath != widget.sourcePath || old.face != widget.face) unawaited(_load());
   }
@@ -537,18 +613,17 @@ class _LookChoicesState extends State<LookChoices> {
 
   Future<void> _load() async {
     final gen = ++_gen;
-    final face = widget.face;
     ui.Image? base;
     try {
       final photo = await openPhotos.take(widget.sourcePath);
       final size = Size(photo.width.toDouble(), photo.height.toDouble());
-      final crop = choiceCrop(size, widget.face, aspect: _w / _h, room: 1.2);
+      final crop = choiceCrop(size, widget.face, aspect: _w / _h, room: widget.room);
       base = await _cut(photo, crop, _lookPixels);
       photo.dispose();
       if (!mounted || gen != _gen) return;
       setState(_drop); // 사진·얼굴이 바뀌었으면 옛 그림은 안 보여준다.
       for (final look in widget.looks) {
-        final card = await _paintLook(base, makeupLooks[look], face, crop, size);
+        final card = await widget.paint(base, look, crop, size);
         if (!mounted || gen != _gen) {
           card.dispose();
           return;

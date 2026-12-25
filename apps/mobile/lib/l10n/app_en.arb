@@ -1284,5 +1284,17 @@
   "stickerMineRemoveTitle": "Remove this sticker?",
   "stickerMineRemoveBody": "Photos that use it stay the same.",
   "stickerMineRemoveButton": "Remove",
-  "stickerMineEmpty": "Cut yourself out of a photo"
+  "stickerMineEmpty": "Cut yourself out of a photo",
+  "toolHairColor": "Hair color",
+  "toolNeckTone": "Match neck",
+  "paramValueHairChoco": "Choco",
+  "paramValueHairAshBrown": "Ash brown",
+  "paramValueHairMilkTea": "Milk tea",
+  "paramValueHairCoralBrown": "Coral brown",
+  "paramValueHairRedWine": "Red wine",
+  "paramValueHairRosePink": "Rose pink",
+  "paramValueHairLavender": "Lavender",
+  "paramValueHairAshGray": "Ash gray",
+  "paramValueHairBlueBlack": "Blue black",
+  "paramValueHairAshKhaki": "Ash khaki"
 }

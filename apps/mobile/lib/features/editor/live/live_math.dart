@@ -13,6 +13,7 @@ import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
+import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:edit_core/edit_core.dart';
@@ -360,6 +361,7 @@ const Set<String> liveTools = {
   perspectiveTool,
   legsTool,
   ...personTools,
+  ...partTools,
   'edit.crop',
   'skin.smooth',
   'skin.tone',
@@ -498,6 +500,7 @@ class LiveRecipe {
     this.stamp,
     this.makeup = MakeupRecipe.none,
     this.heal = Heal.none,
+    this.tints = const [],
     this.skinOwn = const Own(),
     this.reshapeOwn = const Own(),
     this.makeupOwn = const Own(),
@@ -522,6 +525,7 @@ class LiveRecipe {
     Map<String, Object?>? legs;
     Map<String, Object?>? perspective;
     Map<String, Object?>? blur;
+    final tints = <Tint>[];
     Map<String, Object?>? light;
     // 효과 도구가 직접 정한 값 (있으면 필터 기본 효과보다 먼저).
     Map<String, Object?>? grainOp;
@@ -534,6 +538,7 @@ class LiveRecipe {
     Uint8List? curve;
     List<double>? hsl;
     Stamp? stamp;
+    double v01(Object? v) => (((v as num?) ?? 0) / 100).clamp(0.0, 1.0);
     for (final s in plan.steps) {
       switch (s.tool.id) {
         case 'adjust.basic':
@@ -555,6 +560,13 @@ class LiveRecipe {
           angle = cleanAngle((s.params['angle'] as num?) ?? 0);
           flipH = s.params['flipH'] == true;
           flipV = s.params['flipV'] == true;
+        case neckTool:
+          tints.add((key: neckTool, amount: v01(s.params['amount'])));
+        case hairTool:
+          final shade = s.params['shade'];
+          if (shade is String && hairShades.containsKey(shade)) {
+            tints.add((key: shade, amount: v01(s.params['amount'])));
+          }
         case blurTool:
           blur = s.params;
         case lightTool:
@@ -626,6 +638,10 @@ class LiveRecipe {
       stamp: stamp,
       makeup: makeup,
       heal: healOf(plan),
+      tints: [
+        for (final t in tints)
+          if (t.amount > 0) t,
+      ],
       skinOwn: Own.read(plan, skin, (id) => skinOfPlan(plan, face: id)),
       reshapeOwn: Own.read(plan, reshape, (id) => reshapeOf(plan, face: id)),
       makeupOwn: Own.read(plan, makeup, (id) => makeupOf(plan, face: id)),
@@ -717,6 +733,9 @@ class LiveRecipe {
 
   /// 잡티 지우기 (원본 단계, live_heal.dart). 필터·얼굴형보다 먼저 원본에서 지운다.
   final Heal heal;
+
+  /// 머리 염색·목 톤 (원본 바로 다음, live_tint.dart).
+  final List<Tint> tints;
 
   /// 얼굴마다 따로 정한 값 (ADR 0037). 비어 있으면 모든 얼굴이 위 값을 쓴다.
   final Own<Skin> skinOwn;

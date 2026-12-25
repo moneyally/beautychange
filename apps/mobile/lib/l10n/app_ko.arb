@@ -5410,5 +5410,53 @@
   "stickerMineEmpty": "사진에서 나만 쏙 오려 붙여요",
   "@stickerMineEmpty": {
     "description": "내 스티커가 아직 없을 때 안내"
+  },
+  "toolHairColor": "염색",
+  "@toolHairColor": {
+    "description": "도구 이름: 머리 색 바꾸기"
+  },
+  "toolNeckTone": "목 톤 맞추기",
+  "@toolNeckTone": {
+    "description": "도구 이름: 목 살색을 얼굴에 맞추기"
+  },
+  "paramValueHairChoco": "초코 브라운",
+  "@paramValueHairChoco": {
+    "description": "염색 색: 초코 브라운"
+  },
+  "paramValueHairAshBrown": "애쉬 브라운",
+  "@paramValueHairAshBrown": {
+    "description": "염색 색: 애쉬 브라운"
+  },
+  "paramValueHairMilkTea": "밀크티",
+  "@paramValueHairMilkTea": {
+    "description": "염색 색: 밀크티"
+  },
+  "paramValueHairCoralBrown": "코랄 브라운",
+  "@paramValueHairCoralBrown": {
+    "description": "염색 색: 코랄 브라운"
+  },
+  "paramValueHairRedWine": "레드 와인",
+  "@paramValueHairRedWine": {
+    "description": "염색 색: 레드 와인"
+  },
+  "paramValueHairRosePink": "로즈 핑크",
+  "@paramValueHairRosePink": {
+    "description": "염색 색: 로즈 핑크"
+  },
+  "paramValueHairLavender": "라벤더",
+  "@paramValueHairLavender": {
+    "description": "염색 색: 라벤더"
+  },
+  "paramValueHairAshGray": "애쉬 그레이",
+  "@paramValueHairAshGray": {
+    "description": "염색 색: 애쉬 그레이"
+  },
+  "paramValueHairBlueBlack": "블루 블랙",
+  "@paramValueHairBlueBlack": {
+    "description": "염색 색: 블루 블랙"
+  },
+  "paramValueHairAshKhaki": "애쉬 카키",
+  "@paramValueHairAshKhaki": {
+    "description": "염색 색: 애쉬 카키"
   }
 }

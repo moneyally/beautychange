@@ -59,5 +59,9 @@ void registerFontLicense() {
     yield LicenseEntryWithLineBreaks(const [
       'Fluent Emoji',
     ], await rootBundle.loadString('assets/stickers/FLUENT-LICENSE.txt'));
+    // 머리카락·살 나누기 모델 (8비트로 줄여 씀, assets/models/README.md).
+    yield LicenseEntryWithLineBreaks(const [
+      'MediaPipe SelfieMulticlass',
+    ], await rootBundle.loadString('assets/models/LICENSE.txt'));
   });
 }

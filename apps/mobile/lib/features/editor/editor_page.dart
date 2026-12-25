@@ -28,6 +28,7 @@ import 'package:beautychange/features/editor/live/live_look.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/push_layer.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
@@ -401,6 +402,7 @@ class _PreviewAreaState extends State<_PreviewArea> {
             luts: controller.luts,
             faces: state.faces ?? const [],
             person: state.person,
+            parts: state.parts,
             applyCrop: false,
             failed: _photoFailed,
             overlay: (_, _) => CropFrame(
@@ -440,6 +442,7 @@ class _PreviewAreaState extends State<_PreviewArea> {
           luts: controller.luts,
           faces: state.faces ?? const [],
           person: state.person,
+          parts: state.parts,
           onTapBase: spots
               ? controller.addSpot
               : controller.canPickFace && !state.comparing
@@ -1172,6 +1175,18 @@ class _ParamControl extends StatelessWidget {
           sourcePath: path,
           face: c.focusFace,
           looks: param.values,
+          selected: c.nothingChosen ? null : value as String?,
+          onSelect: (id) => id == null ? c.setParam('amount', 0) : c.setParam(param.name, id),
+        );
+      case ParamType.enumeration when draft.tool.id == hairTool:
+        final path = c.sourcePath;
+        final parts = c.parts;
+        if (path == null || parts == null) return const SizedBox.shrink();
+        return HairChoices(
+          sourcePath: path,
+          face: c.focusFace,
+          parts: parts,
+          shades: param.values,
           selected: c.nothingChosen ? null : value as String?,
           onSelect: (id) => id == null ? c.setParam('amount', 0) : c.setParam(param.name, id),
         );

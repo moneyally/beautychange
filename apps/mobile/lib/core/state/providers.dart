@@ -9,6 +9,7 @@ import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/editor/face_parts.dart';
 import 'package:beautychange/features/editor/live/auto_tone_sampler.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
@@ -66,6 +67,7 @@ final dartExporterProvider = Provider<DartExporter>(
     luts: ref.watch(lutCacheProvider),
     faces: ref.watch(faceStoreProvider),
     person: ref.watch(personStoreProvider).maskFor,
+    parts: ref.watch(partsStoreProvider).partsFor,
   ),
 );
 
@@ -75,6 +77,17 @@ final personSegmenterProvider = Provider<PersonSegmenter>((ref) => const MlKitPe
 /// 사진마다 만든 사람 지도 기억 (편집기 도구 보이기·미리보기·저장 공통).
 final personStoreProvider = Provider<PersonStore>(
   (ref) => PersonStore(ref.watch(personSegmenterProvider)),
+);
+
+/// 머리카락·살 나누기 (기기 안). 시험은 가짜로 바꾼다.
+final facePartsFinderProvider = Provider<FacePartsFinder>((ref) => LiteRtParts());
+
+/// 사진마다 잰 머리카락·목 기억 (편집기 도구 보이기·미리보기·저장 공통, ADR 0056).
+final partsStoreProvider = Provider<PartsStore>(
+  (ref) => PartsStore(
+    ref.watch(facePartsFinderProvider),
+    (path) => ref.read(faceStoreProvider).facesFor(path),
+  ),
 );
 
 /// 네이티브 엔진 먼저, 저장이 안 되면 Flutter 저장기 (ADR 0016).

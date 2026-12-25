@@ -18,6 +18,7 @@ import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
+import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/open_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
@@ -658,6 +659,7 @@ class LivePhoto extends StatefulWidget {
     this.faces = const [],
     this.onTapBase,
     this.person,
+    this.parts,
     this.ring,
     this.brush,
     this.decor,
@@ -680,6 +682,9 @@ class LivePhoto extends StatefulWidget {
 
   /// 사람 지도 (불투명 회색, person_store.dart). null 이면 인물·배경 단계는 그리지 않는다. 받은 쪽이 복사해 쓴다.
   final ui.Image? person;
+
+  /// 이 사진에서 잰 머리카락·목 (live_tint.dart). null 이면 염색·목 톤은 그리지 않는다.
+  final FaceParts? parts;
 
   /// 사진을 누르면 그 자리를 원본 0~1 로 알려 준다 (잡티 붓). null 이면 누르기를 받지 않는다.
   final ValueChanged<Offset>? onTapBase;
@@ -729,6 +734,11 @@ class _LivePhotoState extends State<LivePhoto> {
   int _gen = 0;
   ui.FragmentProgram? _program;
   ui.FragmentProgram? _warpProgram;
+
+  // 염색·목 톤 겹 (색마다 그대로·필터까지)과, 그 겹을 얹은 그림 (원본·작은 그림·필터 각각).
+  Map<String, (ui.Image, ui.Image?)> _layers = const {};
+  String? _layersFor;
+  final _mixes = <int, _Mixed>{};
 
   // 잡티를 지운 그림 (원본·작은 그림·필터 각각, 같은 그림·같은 자리면 다시 안 만든다).
   final _heals = <int, _Healed>{};
@@ -934,6 +944,10 @@ class _LivePhotoState extends State<LivePhoto> {
     _base?.dispose();
     _small?.dispose();
     _person?.dispose();
+    for (final (a, b) in _layers.values) {
+      a.dispose();
+      b?.dispose();
+    }
     super.dispose();
   }
 
@@ -951,6 +965,10 @@ class _LivePhotoState extends State<LivePhoto> {
     _warpFiltered = null;
     _warpPerson?.dispose();
     _warpPerson = null;
+    for (final m in _mixes.values) {
+      m.dispose();
+    }
+    _mixes.clear();
     for (final h in _heals.values) {
       h.dispose();
     }
@@ -980,6 +998,74 @@ class _LivePhotoState extends State<LivePhoto> {
     }
     _toneImages = null;
     _toneFor = null;
+  }
+
+  /// 염색·목 톤을 얹은 그림. 얹을 게 없으면 [image] 그대로. 세기만 바뀌면 겹은 다시 굽지 않는다.
+  ui.Image _mixed(ui.Image image, List<Tint> tints, int slot, {bool filtered = false}) {
+    final layers = [
+      for (final t in tints)
+        if (_layers[t.key] case final l?) (filtered ? l.$2 ?? l.$1 : l.$1, t.amount),
+    ];
+    final old = _mixes[slot];
+    if (old != null && identical(old.source, image) && listEquals(old.layers, layers)) {
+      return old.image;
+    }
+    if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    _mixes.remove(slot);
+    if (layers.isEmpty) return image;
+    return (_mixes[slot] = _Mixed(image, layers, mixTintsSync(image, layers))).image;
+  }
+
+  void _setLayers(Map<String, (ui.Image, ui.Image?)> next) {
+    final old = _layers;
+    _layers = next;
+    if (old.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final (a, b) in old.values) {
+        a.dispose();
+        b?.dispose();
+      }
+    });
+  }
+
+  /// 고른 색의 겹을 굽는다: 작은 그림으로 바로 보여 주고, 선명한 것이 구워지면 바꾼다.
+  Future<void> _ensureTints() async {
+    final (base, parts) = (_base, widget.parts);
+    final r = LiveRecipe.from(widget.plan);
+    if (base == null) return;
+    if (parts == null || r.tints.isEmpty) {
+      _layersFor = null;
+      if (_layers.isNotEmpty) setState(() => _setLayers(const {}));
+      return;
+    }
+    final keys = [for (final t in r.tints) t.key];
+    final want =
+        '${keys.join('+')}|${r.filterId}|${identityHashCode(parts)}|${identityHashCode(base)}';
+    if (want == _layersFor) return;
+    _layersFor = want;
+    try {
+      final filter = switch (r.filterId) {
+        final id? => await widget.luts.table(id, photo: widget.sourcePath),
+        null => null,
+      };
+      for (final from in [?_small, base]) {
+        final next = <String, (ui.Image, ui.Image?)>{};
+        for (final key in keys) {
+          if (await tintPair(from, parts, key, filter) case final pair?) next[key] = pair;
+        }
+        if (!mounted || _layersFor != want) {
+          for (final (a, b) in next.values) {
+            a.dispose();
+            b?.dispose();
+          }
+          return;
+        }
+        setState(() => _setLayers(next));
+      }
+    } on Object {
+      // 못 구우면 원래 머리색 그대로 (오류 화면 없이). 다음에 바뀌면 다시 해 본다.
+      if (mounted && _layersFor == want) _layersFor = null;
+    }
   }
 
   /// 잡티·주름을 고친 그림. 할 게 없으면 [image] 그대로. [slot] 마다(원본·작은 그림·필터) 하나씩 기억한다.
@@ -1097,6 +1183,7 @@ class _LivePhotoState extends State<LivePhoto> {
       unawaited(_load());
     } else {
       unawaited(_ensureFilter());
+      unawaited(_ensureTints());
     }
   }
 
@@ -1112,6 +1199,8 @@ class _LivePhotoState extends State<LivePhoto> {
     _swap(() => _small, (i) => _small = i, null);
     _filtered = null;
     _filteredFor = null;
+    _setLayers(const {});
+    _layersFor = null;
     _slowTimer?.cancel();
     _slowTimer = Timer(LivePhoto.slowOpen, () {
       if (mounted && gen == _gen) setState(() => _slow = true);
@@ -1135,6 +1224,7 @@ class _LivePhotoState extends State<LivePhoto> {
       if (!mounted || gen != _gen) return; // 없으면 선명한 그림으로만 그린다.
     }
     await _ensureFilter();
+    unawaited(_ensureTints());
     unawaited(_prefetch(gen));
   }
 
@@ -1210,7 +1300,9 @@ class _LivePhotoState extends State<LivePhoto> {
     final hidden = [...r.mosaic, if ((hide, _stroke) case (final f?, final s?)) f(s)];
     final field = _field.of([...r.push, if (hide == null) ?_stroke], base.width, base.height);
     final warped = _warped(
-      small != null ? _healed(small, job, 1) : _healed(base, job, 0),
+      small != null
+          ? _healed(_mixed(small, r.tints, 1), job, 1)
+          : _healed(_mixed(base, r.tints, 0), job, 0),
       r.reshape,
       r.reshapeOwn,
       () => _warpBase,
@@ -1220,7 +1312,7 @@ class _LivePhotoState extends State<LivePhoto> {
     final warpedFilter = rawFiltered == null
         ? null
         : _warped(
-            _healed(rawFiltered, job, 2),
+            _healed(_mixed(rawFiltered, r.tints, 2, filtered: true), job, 2),
             r.reshape,
             r.reshapeOwn,
             () => _warpFiltered,
@@ -1502,6 +1594,17 @@ class _DecorPainter extends CustomPainter {
       old.recipe.frame != recipe.frame ||
       !listEquals(old.loaded, loaded) ||
       !_RecipePainter.sameBase(old.recipe, recipe);
+}
+
+/// 염색·목 톤을 얹은 그림 하나와 무엇으로 만들었는지.
+class _Mixed {
+  new(this.source, this.layers, this.image);
+
+  final ui.Image source;
+  final List<(ui.Image, double)> layers;
+  final ui.Image image;
+
+  void dispose() => image.dispose();
 }
 
 /// 잡티를 지운 그림 하나와 무엇으로 만들었는지.

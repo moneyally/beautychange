@@ -21,12 +21,13 @@ import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/live_red.dart';
+import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
+import 'package:beautychange/features/editor/live/sticker_name.dart';
 import 'package:beautychange/features/editor/pro_steps.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
-import 'package:beautychange/features/sticker/my_stickers.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -146,6 +147,7 @@ class EditorState {
     this.deckBase,
     this.autoTone,
     this.person,
+    this.parts,
     this.faceId,
     this.picked,
   }) : stack = stack ?? EditStack.empty;
@@ -174,6 +176,9 @@ class EditorState {
 
   /// 사람 지도 (person_store.dart 것). null = 아직이거나 사람이 없다 → 배경 흐림·인물/배경 빛이 숨는다.
   final ui.Image? person;
+
+  /// 머리카락·목 재기 (face_parts.dart). null = 아직이거나 얼굴이 없다 → 염색·목 톤이 숨는다.
+  final FaceParts? parts;
 
   /// 고른 얼굴 (per_face.dart faceIdOf). null = 모두에게. 얼굴이 둘 이상인 사진에서만 고른다 (ADR 0037).
   final int? faceId;
@@ -205,6 +210,7 @@ class EditorState {
     EditStack? Function()? deckBase,
     Map<String, int>? autoTone,
     ui.Image? person,
+    FaceParts? parts,
     int? Function()? faceId,
     int? Function()? picked,
   }) => EditorState(
@@ -222,6 +228,7 @@ class EditorState {
     deckBase: deckBase != null ? deckBase() : this.deckBase,
     autoTone: autoTone ?? this.autoTone,
     person: person ?? this.person,
+    parts: parts ?? this.parts,
     faceId: faceId != null ? faceId() : this.faceId,
     // 도구를 바꾸거나 닫으면 고른 것도 놓는다.
     picked: picked != null
@@ -474,6 +481,10 @@ class EditorController extends Notifier<EditorState> {
     if (!ref.mounted) return;
     state = state.copyWith(faces: faces);
     // 사람 가르기는 그다음에 (두 모델을 한꺼번에 돌리지 않는다 — 느려지고 뜨거워진다).
+    // 머리 염색이 먼저 — 더 자주 쓴다.
+    final parts = await ref.read(partsStoreProvider).partsFor(path);
+    if (!ref.mounted) return;
+    if (parts != null) state = state.copyWith(parts: parts);
     final person = await ref.read(personStoreProvider).maskFor(path);
     if (!ref.mounted || person == null) return;
     // 창고가 오래된 지도를 버려도 이 화면은 그대로 쓰게 복사해 든다.
@@ -481,6 +492,9 @@ class EditorController extends Notifier<EditorState> {
     ref.onDispose(mine.dispose);
     state = state.copyWith(person: mine);
   }
+
+  /// 이 사진에서 잰 머리카락·목.
+  FaceParts? get parts => state.parts;
 
   /// 고르기 그림에 쓸 사진.
   String? get sourcePath => state.project?.sourcePath;
@@ -644,6 +658,9 @@ class EditorController extends Notifier<EditorState> {
             (!t.macro || state.autoTone != null) &&
             // 인물과 배경을 나누는 도구는 사람을 찾은 사진에서만.
             (!live || !personTools.contains(t.id) || state.person != null) &&
+            // 염색은 머리카락이 보일 때, 목 톤은 얼굴과 목 색이 다를 때만.
+            (!live || t.id != hairTool || state.parts?.hair != null) &&
+            (!live || t.id != neckTool || state.parts?.match != null) &&
             gate.toolAccess(t, e, policy: _policy) is! ToolHidden)
           t,
     ];

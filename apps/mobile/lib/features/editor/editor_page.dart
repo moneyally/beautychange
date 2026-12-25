@@ -31,6 +31,7 @@ import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/push_layer.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
+import 'package:beautychange/features/editor/rotate_panel.dart';
 import 'package:beautychange/features/editor/swatch_row.dart';
 import 'package:beautychange/features/editor/tool_icons.dart';
 import 'package:beautychange/features/editor/zoom_stage.dart';
@@ -479,7 +480,7 @@ class _PreviewAreaState extends State<_PreviewArea> {
               space: space,
               onChanged: (v) => controller.setParam('band', v),
             ),
-            perspectiveTool => (_, _) => const TiltGrid(),
+            perspectiveTool || rotateTool => (_, _) => const TiltGrid(),
             _ => null,
           },
           // 글자·스티커는 도구를 열지 않았어도 누르면 다시 고칠 수 있다. 다른 도구 중엔 손대지 않는다.
@@ -638,6 +639,8 @@ class _Notices extends ConsumerWidget {
           when draft != null &&
               !draft.changed &&
               state.stack.active.isEmpty &&
+              // 회전 판엔 제 안내가 있다.
+              draft.tool.id != rotateTool &&
               !controller.nothingChosen &&
               _sliders(controller.paramsOf(draft.tool)).isNotEmpty =>
         l.onboardingFirstEditHint,
@@ -1016,9 +1019,11 @@ class _ParamArea extends StatelessWidget {
     child: SingleChildScrollView(
       child: Column(
         children: [
+          if (draft.tool.id == rotateTool)
+            RotatePanel(draft: draft, controller: controller)
           // 값이 여럿이면 아이콘 줄 + 큰 막대 하나 (카메라 보정 앱처럼), 하나뿐이면 막대 그대로.
           // 막대 값은 전부 같은 막대 (− / + 1 단위, 세밀하게). 하나뿐이면 아이콘 줄 없이 막대만.
-          if (_sliders(controller.paramsOf(draft.tool)).isNotEmpty) ...[
+          else if (_sliders(controller.paramsOf(draft.tool)).isNotEmpty) ...[
             for (final p in controller.paramsOf(draft.tool))
               if (!_isSlider(p)) _ParamControl(param: p, draft: draft, c: controller),
             ParamDeck(
@@ -1073,6 +1078,7 @@ class _ToolPanel extends StatelessWidget {
                   label: Text(l.commonReset),
                 ),
               ),
+            if (draft.tool.id == rotateTool) const SizedBox(height: BcSpace.sm),
             Text(
               toolLabel(l, draft.tool.id),
               textAlign: TextAlign.center,

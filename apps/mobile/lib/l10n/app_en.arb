@@ -1246,5 +1246,18 @@
   "toolRedness": "Redness",
   "aiPasteButton": "Paste",
   "aiPasteEmptyToast": "Nothing copied yet",
-  "aiPasteCutToast": "Only the first {count} characters fit"
+  "aiPasteCutToast": "Only the first {count} characters fit",
+  "levelHint": "Slide the ruler to straighten",
+  "levelAuto": "Auto",
+  "levelAutoTip": "Straighten automatically",
+  "levelTurned": "Straightened",
+  "levelAlready": "Already level",
+  "levelUnknown": "No clear line to follow. Slide the ruler instead",
+  "levelTilt": "Tilt",
+  "rotateLeft": "Left",
+  "rotateLeftTip": "Rotate left",
+  "rotateRight": "Right",
+  "rotateRightTip": "Rotate right",
+  "rotateFlipH": "Mirror",
+  "rotateFlipV": "Flip"
 }

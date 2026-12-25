@@ -5253,5 +5253,57 @@
         "type": "int"
       }
     }
+  },
+  "levelHint": "자를 밀어서 반듯하게 맞춰요",
+  "@levelHint": {
+    "description": "회전 판 안내 한 줄"
+  },
+  "levelAuto": "자동",
+  "@levelAuto": {
+    "description": "사진 속 선을 찾아 반듯하게 돌리는 버튼"
+  },
+  "levelAutoTip": "자동으로 반듯하게",
+  "@levelAutoTip": {
+    "description": "자동 수평 버튼 읽어 주기"
+  },
+  "levelTurned": "반듯하게 맞췄어요",
+  "@levelTurned": {
+    "description": "자동 수평으로 돌린 뒤 안내"
+  },
+  "levelAlready": "이미 반듯해요",
+  "@levelAlready": {
+    "description": "자동 수평: 돌릴 게 없을 때"
+  },
+  "levelUnknown": "기준이 될 선이 안 보여요. 자를 밀어 맞춰 주세요",
+  "@levelUnknown": {
+    "description": "자동 수평: 믿을 만한 선이 없을 때"
+  },
+  "levelTilt": "기울기",
+  "@levelTilt": {
+    "description": "각도 자 이름 (읽어 주기)"
+  },
+  "rotateLeft": "왼쪽",
+  "@rotateLeft": {
+    "description": "왼쪽으로 90도 돌리기 버튼"
+  },
+  "rotateLeftTip": "왼쪽으로 돌리기",
+  "@rotateLeftTip": {
+    "description": "왼쪽으로 90도 돌리기 읽어 주기"
+  },
+  "rotateRight": "오른쪽",
+  "@rotateRight": {
+    "description": "오른쪽으로 90도 돌리기 버튼"
+  },
+  "rotateRightTip": "오른쪽으로 돌리기",
+  "@rotateRightTip": {
+    "description": "오른쪽으로 90도 돌리기 읽어 주기"
+  },
+  "rotateFlipH": "좌우",
+  "@rotateFlipH": {
+    "description": "좌우 뒤집기 버튼"
+  },
+  "rotateFlipV": "상하",
+  "@rotateFlipV": {
+    "description": "상하 뒤집기 버튼"
   }
 }

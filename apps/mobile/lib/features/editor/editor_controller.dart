@@ -264,8 +264,12 @@ class SaveFailed extends SaveOutcome {
 /// 편집기가 여는 macro 도구 (분석해서 다른 도구 값을 만든다). 나머지 macro(화장 한 번에 등)는 아직 숨긴다.
 const editorMacros = {'adjust.auto'};
 
+/// 자동 수평을 눌렀을 때 일어난 일.
+enum LevelResult { turned, already, unknown }
+
 /// 사진을 눌러 자리를 찍는 도구 (strokes 값). 누를 때마다 자리가 늘고, 완료하면 op 하나로 쌓인다(accumulate).
 const Set<String> brushTools = {blemishBrush, pushTool, mosaicTool, drawTool};
+const rotateTool = 'edit.rotate';
 const blemishBrush = 'skin.blemish.manual';
 
 bool editorSupports(ToolDef tool) {
@@ -426,7 +430,7 @@ class EditorController extends Notifier<EditorState> {
     }
   }
 
-  static const _rotateTool = 'edit.rotate';
+  static const String _rotateTool = rotateTool;
 
   /// 주소로 온 세기는 1~100 안일 때만 믿는다 (아니면 기본 세기).
   int _amountOf(FilterDef filter) {
@@ -1020,6 +1024,45 @@ class EditorController extends Notifier<EditorState> {
   }
 
   /// 지금 고치는 도구를 처음 값으로 (자르기: 자유 비율·전체 그림).
+  /// 90° 씩 돌리기 (+1 = 오른쪽). 조금 기울여 둔 것은 그대로.
+  void turnQuarter(int by) {
+    final (:quarter, :tilt) = _turn;
+    setParam('angle', joinAngle(quarter + by, tilt));
+  }
+
+  /// 조금 기울이기 (−[maxTilt] ~ [maxTilt], 시계 방향 +).
+  void setTilt(double tilt) =>
+      setParam('angle', joinAngle(_turn.quarter, tilt.clamp(-maxTilt, maxTilt)));
+
+  /// 보이는 그대로 뒤집기. 뒤집기는 돌리기보다 먼저 그려지므로, 돌린 사진은 각도도 반대로 해야 보이는 방향으로 뒤집힌다.
+  void flipPhoto({required bool vertical}) {
+    final name = vertical ? 'flipV' : 'flipH';
+    final on = state.draft?.params[name] == true;
+    final (:quarter, :tilt) = _turn;
+    setParam('angle', joinAngle(-quarter, -tilt));
+    setParam(name, !on);
+  }
+
+  ({int quarter, double tilt}) get _turn => splitAngle((state.draft?.params['angle'] as num?) ?? 0);
+
+  /// 자동 수평: 사진 속 선으로 반듯한 각도를 찾아 기울인다 (ADR 0053). 모르겠으면 아무것도 안 바꾼다.
+  Future<LevelResult> autoLevel() async {
+    final path = state.project?.sourcePath;
+    if (path == null || state.draft?.tool.id != _rotateTool) return LevelResult.unknown;
+    final off = await ref
+        .read(horizonFinderProvider)
+        .tiltOf(path, bend: LiveRecipe.from(previewPlan).bend);
+    // 재는 사이에 도구를 닫았으면 손대지 않는다.
+    if (!ref.mounted || state.draft?.tool.id != _rotateTool || off == null) {
+      return LevelResult.unknown;
+    }
+    final d = state.draft!.params;
+    final want = (d['flipH'] == true) != (d['flipV'] == true) ? off : -off;
+    if ((want - _turn.tilt).abs() < Horizon.level) return LevelResult.already;
+    setTilt(want.abs() < Horizon.level ? 0 : want);
+    return LevelResult.turned;
+  }
+
   void resetDraft() {
     final d = state.draft;
     if (d == null) return;

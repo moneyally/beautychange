@@ -513,7 +513,7 @@ class LiveRecipe {
     String? filterId;
     var amount = 0.0;
     var matrix = identityMatrix;
-    var angle = 0;
+    num angle = 0;
     var flipH = false;
     var flipV = false;
     var tone = noTone;
@@ -552,7 +552,7 @@ class LiveRecipe {
             amount = (((s.params['amount'] as num?) ?? 0) / 100).clamp(0.0, 1.0);
           }
         case 'edit.rotate':
-          angle = (((s.params['angle'] as num?) ?? 0).round() % 360 + 360) % 360;
+          angle = cleanAngle((s.params['angle'] as num?) ?? 0);
           flipH = s.params['flipH'] == true;
           flipV = s.params['flipV'] == true;
         case blurTool:
@@ -690,7 +690,7 @@ class LiveRecipe {
   final ColorMatrix matrix;
 
   /// 0~359 (시계 방향).
-  final int angle;
+  final num angle;
   final bool flipH;
   final bool flipV;
 
@@ -769,8 +769,7 @@ class LiveRecipe {
     final fullH = out.height / crop.h;
     final w = swapsSides ? fullH : fullW;
     final h = swapsSides ? fullW : fullH;
-    final rad0 = (angle % 90) * math.pi / 180;
-    final cover = angle % 90 == 0 ? 1.0 : math.cos(rad0) + math.sin(rad0) * math.max(w / h, h / w);
+    final cover = tiltCover(w, h, splitAngle(angle).tilt);
     final at = bend.forward(x, y);
     var px = (at.dx - 0.5) * w * cover;
     var py = (at.dy - 0.5) * h * cover;
@@ -790,8 +789,7 @@ class LiveRecipe {
     final fullH = out.height / crop.h;
     final w = swapsSides ? fullH : fullW;
     final h = swapsSides ? fullW : fullH;
-    final rad0 = (angle % 90) * math.pi / 180;
-    final cover = angle % 90 == 0 ? 1.0 : math.cos(rad0) + math.sin(rad0) * math.max(w / h, h / w);
+    final cover = tiltCover(w, h, splitAngle(angle).tilt);
     final rx = p.dx - fullW / 2 + crop.x * fullW;
     final ry = p.dy - fullH / 2 + crop.y * fullH;
     final rad = angle * math.pi / 180;
@@ -802,8 +800,8 @@ class LiveRecipe {
     return bend.back(px / (w * cover) + 0.5, py / (h * cover) + 0.5);
   }
 
-  /// 90°·270° 면 가로세로가 바뀐다.
-  bool get swapsSides => angle == 90 || angle == 270;
+  /// 90°·270° 로 돌렸으면 가로세로가 바뀐다 (거기서 조금 더 기울여도 그대로).
+  bool get swapsSides => splitAngle(angle).quarter.isOdd;
 
   /// 펴고 돌린 뒤(자르기 전) 그림 크기. 다리를 늘리면 그만큼 길어진다.
   ({int w, int h}) rotatedSize(int baseW, int baseH) {

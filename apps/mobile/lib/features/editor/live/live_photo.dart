@@ -186,8 +186,7 @@ void withRecipeSpace(
   // 돌린 뒤 가로세로가 바뀌면 원본 그리는 칸도 바꾼다.
   final w = r.swapsSides ? full.height : full.width;
   final h = r.swapsSides ? full.width : full.height;
-  final rad = (r.angle % 90) * math.pi / 180;
-  final cover = r.angle % 90 == 0 ? 1.0 : math.cos(rad) + math.sin(rad) * math.max(w / h, h / w);
+  final cover = tiltCover(w, h, splitAngle(r.angle).tilt);
   draw(Rect.fromCenter(center: Offset.zero, width: w * cover, height: h * cover));
   canvas
     ..restore()

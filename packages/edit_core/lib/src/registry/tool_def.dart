@@ -2,6 +2,7 @@ import 'package:edit_core/src/color/curve.dart';
 import 'package:edit_core/src/decor/decor.dart';
 import 'package:edit_core/src/gen/tools.g.dart';
 import 'package:edit_core/src/geometry/crop.dart';
+import 'package:edit_core/src/geometry/turn.dart';
 import 'package:meta/meta.dart';
 
 export 'package:edit_core/src/gen/tools.g.dart' show RenderStage, ToolCategory;
@@ -76,9 +77,8 @@ class ParamDef {
         final hi = max ?? v;
         return v.clamp(lo, hi);
       case ParamType.angle:
-        final v = value is num ? value.round() : defaultValue as int?;
-        if (v == null) return null;
-        return ((v % 360) + 360) % 360;
+        final v = value is num ? value : defaultValue as num?;
+        return v == null ? null : cleanAngle(v);
       case ParamType.bool:
         return value is bool ? value : defaultValue;
       case ParamType.enumeration:

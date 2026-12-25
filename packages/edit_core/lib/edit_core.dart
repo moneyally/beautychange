@@ -27,6 +27,8 @@ export 'src/gen/id_photos.g.dart';
 export 'src/gen/permissions.g.dart';
 export 'src/gen/tools.g.dart';
 export 'src/geometry/crop.dart';
+export 'src/geometry/horizon.dart';
+export 'src/geometry/turn.dart';
 export 'src/id_photo/id_photo.dart';
 export 'src/model/edit_op.dart';
 export 'src/model/edit_stack.dart';

@@ -12,6 +12,7 @@ import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/editor/live/auto_tone_sampler.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
+import 'package:beautychange/features/editor/live/horizon_finder.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/mlkit_face_locator.dart';
 import 'package:beautychange/features/editor/person_store.dart';
@@ -55,6 +56,9 @@ final faceStoreProvider = Provider<FaceStore>((ref) => FaceStore(ref.watch(faceL
 final autoToneProvider = Provider<AutoToneSampler>(
   (ref) => AutoToneSampler(ref.watch(faceStoreProvider)),
 );
+
+/// 자동 수평 (사진마다 선을 한 번 찾아 기억, ADR 0053).
+final horizonFinderProvider = Provider<HorizonFinder>((ref) => HorizonFinder());
 
 /// 미리보기와 같은 그림을 그리는 Flutter 저장기 (편집 저장·카메라·콜라주 칸).
 final dartExporterProvider = Provider<DartExporter>(

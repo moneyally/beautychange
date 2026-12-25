@@ -5,7 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' show FrameTiming;
+import 'dart:ui' show FrameTiming, ImageByteFormat;
 
 import 'package:beautychange/app/app.dart';
 import 'package:beautychange/app/bootstrap.dart';
@@ -359,6 +359,21 @@ void main() {
     expect(tester.takeException(), isNull);
 
     // 증명사진: 진짜 ML Kit 로 사람과 배경을 가른다.
+    // 여는 데 아이폰 흉내 폰에서 282초가 걸린 적이 있다 (2026-12-25, 안드로이드는 4~8초) → 어느 단계인지 가른다.
+    // 두 번째는 모델을 이미 읽은 뒤라, 첫 번째만 느리면 준비 시간이다.
+    for (final turn in ['첫', '둘째']) {
+      final step = Stopwatch()..start();
+      final small = await decodePhoto(src.path, maxLongEdge: IdPhotoMaker.previewLongEdge);
+      final opened = step.elapsedMilliseconds;
+      await small.toByteData(format: ImageByteFormat.png);
+      final png = step.elapsedMilliseconds;
+      await container.read(personSegmenterProvider).segment(small);
+      _say(
+        'MEASURE: 증명사진 $turn 번째 · 사진 풀기 ${opened}ms · PNG ${png - opened}ms · '
+        '사람 가르기(PNG 포함) ${step.elapsedMilliseconds - png}ms',
+      );
+      small.dispose();
+    }
     final maker = container.read(idPhotoMakerProvider);
     final idWatch = Stopwatch()..start();
     final subject = await maker.open(src.path);

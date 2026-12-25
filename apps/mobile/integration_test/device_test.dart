@@ -323,18 +323,19 @@ void main() {
       '얼굴 고르는 줄',
       () => find.byKey(const ValueKey('editor.face.1')).evaluate().isNotEmpty,
     );
+    // 한 사람에게만 화장을 건다.
+    await tester.tap(find.byKey(const ValueKey('editor.face.1')));
+    await wait(tester, 300);
     pc
       ..setParam('look', 'glam')
       ..setParam('amount', 100);
     await wait(tester, 1500);
-    // 얼굴 테두리가 사라지는 동안 사진(피부·화장)을 다시 그리지 않아야 한다 — 여기서 그래픽 시간 초과로 앱이 꺼진 적이 있다.
+    // 다른 사람을 고르면 테두리가 잠깐 뜬다. 그동안 사진(피부·화장)을 다시 그리지 않아야 한다 —
+    // 여기서 그래픽 시간 초과로 앱이 꺼진 적이 있다. 이 사람에겐 아무것도 안 건다.
     await timed('얼굴 테두리', () async {
-      await tester.tap(find.byKey(const ValueKey('editor.face.1')));
+      await tester.tap(find.byKey(const ValueKey('editor.face.0')));
       await wait(tester, 2000);
     });
-    pc
-      ..setParam('look', 'glam')
-      ..setParam('amount', 100);
     await shot(tester, '14_one_of_two');
     await pc.applyTool();
     expect(pairState().stack.active.single.target.faceId, isNotNull);

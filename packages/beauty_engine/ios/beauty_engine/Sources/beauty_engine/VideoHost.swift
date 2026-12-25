@@ -64,8 +64,14 @@ final class VideoHost: VideoHostApi {
     guard let video = try await asset.loadTracks(withMediaType: .video).first else {
       throw PigeonError(code: "decode", message: "no video track", details: nil)
     }
-    let duration = try await asset.load(.duration)
-    let whole = try await video.load(.timeRange)
+    // 쓸 구간. 영상 밖을 가리키면 있는 데까지만.
+    let ms = { (v: Int64) in CMTime(value: v, timescale: 1000) }
+    let all = try await video.load(.timeRange)
+    let until = request.endMs > 0 ? all.start + ms(request.endMs) : all.end
+    let whole = CMTimeRange(start: all.start + ms(request.startMs), end: until).intersection(all)
+    guard whole.duration > .zero else {
+      throw PigeonError(code: "decode", message: "empty range", details: nil)
+    }
     let (natural, transform) = try await video.load(.naturalSize, .preferredTransform)
 
     // 소리와 그림을 한 줄에 다시 담는다 (소리가 없으면 그림만).
@@ -128,7 +134,7 @@ final class VideoHost: VideoHostApi {
     }
     return VideoResultMsg(
       path: out.path, width: request.width, height: request.height,
-      durationMs: Int64((duration.seconds * 1000).rounded()))
+      durationMs: Int64((whole.duration.seconds * 1000).rounded()))
   }
 }
 

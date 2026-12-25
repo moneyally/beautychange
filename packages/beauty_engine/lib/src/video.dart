@@ -113,6 +113,9 @@ class VideoRenderJob {
     this.mirror = false,
     this.bitrate = 12000000,
     this.sound = true,
+    this.start = Duration.zero,
+    this.end,
+    this.maxFps = 0,
     this.overlay,
     this.overlayFps = 30,
   });
@@ -134,6 +137,13 @@ class VideoRenderJob {
 
   /// false 면 소리를 빼고 저장한다.
   final bool sound;
+
+  /// 원본에서 쓸 구간. [end] null = 끝까지. 겹침의 시각은 자른 뒤 0초부터 센다.
+  final Duration start;
+  final Duration? end;
+
+  /// 1초에 이만큼까지만 (0 = 원본 그대로).
+  final int maxFps;
 
   /// 움직이는 겹침(얼굴 효과·반짝이)을 그 시각마다 그려 준다. null 이면 없다.
   final Future<Pixels> Function(Duration at)? overlay;
@@ -196,6 +206,9 @@ class PigeonVideoRenderer implements VideoRenderer {
             overlayFps: job.overlay == null ? 0 : job.overlayFps,
             bitrate: job.bitrate,
             sound: job.sound,
+            startMs: job.start.inMilliseconds,
+            endMs: job.end?.inMilliseconds ?? 0,
+            maxFps: job.maxFps,
           ),
         ),
       );

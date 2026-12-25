@@ -458,6 +458,9 @@ class VideoRenderMsg {
     required this.overlayFps,
     required this.bitrate,
     required this.sound,
+    required this.startMs,
+    required this.endMs,
+    required this.maxFps,
   });
 
   String sourcePath;
@@ -492,6 +495,13 @@ class VideoRenderMsg {
 
   /// false 면 소리를 빼고 저장한다.
   bool sound;
+
+  /// 원본에서 쓸 구간 (밀리초). [endMs] 0 = 끝까지.
+  int startMs;
+  int endMs;
+
+  /// 1초에 이만큼까지만 (60장짜리 앨범 영상). 0 = 원본 그대로. iOS 는 늘 30.
+  int maxFps;
 }
 
 class VideoResultMsg {

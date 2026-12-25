@@ -121,6 +121,30 @@ void main() {
     expect(times.last, greaterThan(1800));
     await hand('look', look.path);
 
+    // 2-2) 가운데 1초만, 1초에 10장까지. 겹침 시각은 0 부터.
+    final cutTimes = <int>[];
+    final cut = await renderer.render(
+      VideoRenderJob(
+        sourcePath: clip.path,
+        outPath: '${dir.path}/cut.mp4',
+        width: 360,
+        height: 640,
+        start: const Duration(milliseconds: 500),
+        end: const Duration(milliseconds: 1500),
+        maxFps: 10,
+        look: lookOf(),
+        overlay: (at) async {
+          cutTimes.add(at.inMilliseconds);
+          return Pixels.plainPair();
+        },
+      ),
+    );
+    say('PROBE: 자르기 ${cut.duration.inMilliseconds}ms · 겹침 $cutTimes');
+    expect(cut.duration.inMilliseconds, closeTo(1000, 150));
+    expect(cutTimes.first, lessThan(120));
+    expect(cutTimes.last, lessThan(1100));
+    await hand('cut', cut.path);
+
     // 3) 도는 중엔 새 일을 거절하고, 멈추면 cancelled 로 끝나고, 그 뒤 다시 구울 수 있다.
     VideoRenderJob again(String name) => VideoRenderJob(
       sourcePath: clip.path,

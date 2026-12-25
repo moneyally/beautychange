@@ -6,9 +6,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.DefaultVideoFrameProcessor
+import androidx.media3.effect.FrameDropEffect
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -104,11 +106,33 @@ internal class VideoHost(private val context: Context, private val flutter: Vide
                     .build()
                 work = Work(transformer, overlay) { e -> finish { done.resumeWithException(e) } }
                 done.invokeOnCancellation { scope.launch { cancel() } }
-                val item = EditedMediaItem.Builder(MediaItem.fromUri(source.toURI().toString()))
-                    .setRemoveAudio(!request.sound)
-                    .setEffects(Effects(emptyList(), listOf(VideoLookEffect(request, overlay))))
+                val range = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(request.startMs)
+                if (request.endMs > 0) range.setEndPositionMs(request.endMs)
+                val clip = MediaItem.Builder()
+                    .setUri(source.toURI().toString())
+                    .setClippingConfiguration(range.build())
                     .build()
-                transformer.start(item, out.path)
+                val drops = if (request.maxFps > 0) {
+                    listOf(FrameDropEffect.createDefaultFrameDropEffect(request.maxFps.toFloat()))
+                } else {
+                    emptyList()
+                }
+                val item = EditedMediaItem.Builder(clip)
+                    .setRemoveAudio(!request.sound)
+                    .setEffects(Effects(emptyList(), drops + VideoLookEffect(request, overlay)))
+                    .build()
+                val line = listOf(item).let {
+                    if (request.sound) {
+                        EditedMediaItemSequence.withAudioAndVideoFrom(it)
+                    } else {
+                        EditedMediaItemSequence.withVideoFrom(it)
+                    }
+                }
+                // 셰이더는 일반 색만 안다 → HDR(아이폰·갤럭시 앨범 영상)은 일반 색으로 바꿔서 준다.
+                val composition = Composition.Builder(line)
+                    .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+                    .build()
+                transformer.start(composition, out.path)
                 ticker = scope.launch {
                     val holder = ProgressHolder()
                     while (isActive) {

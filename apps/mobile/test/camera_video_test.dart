@@ -199,10 +199,11 @@ void main() {
       final r = _Rig();
       await r.open(tester);
       final g = await r.hold(tester);
+      await g.moveBy(const Offset(videoLockDrag + 5, 0));
+      await g.up();
       await tester.pump(const Duration(seconds: 3));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
-      await g.cancel();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump(const Duration(milliseconds: 400));
       expect(r.camera.stops, 1);
@@ -372,9 +373,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('camera.videoReview.sound')));
       await tester.pump();
       expect(r.stage!.sound, isFalse);
-      await tester.tap(find.byKey(const ValueKey('camera.videoReview.save')));
+      await tester.tap(find.byKey(const ValueKey('camera.videoReview.share')));
       await tester.pumpAndSettle();
       expect(r.renderer.jobs.single.sound, isFalse);
+      // 다시 켜고 저장하면 소리가 든 것으로 새로 굽는다.
+      await tester.tap(find.byKey(const ValueKey('camera.videoReview.sound')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('camera.videoReview.save')));
+      await tester.pumpAndSettle();
+      expect([for (final j in r.renderer.jobs) j.sound], [false, true]);
     });
 
     testWidgets('소리 없이 찍었으면 소리 단추가 없다', (tester) async {
@@ -410,6 +417,39 @@ void main() {
       expect(r.state.status, CameraStatus.ready);
       expect(r.stage!.disposed, isTrue);
     });
+
+    for (final (name, size, scale) in const [
+      ('작은 폰', Size(320, 568), 1.0),
+      ('작은 폰 + 글씨 두 배', Size(320, 568), 2.0),
+      ('가로로 든 폰', Size(800, 360), 1.0),
+      ('태블릿', Size(1024, 1366), 1.0),
+    ]) {
+      testWidgets('찍는 중·확인·굽는 중 화면이 넘치지 않는다: $name', (tester) async {
+        final r = _Rig(mic: false);
+        r.camera.hasSound = true;
+        await r.open(tester);
+        await tester.binding.setSurfaceSize(size);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pump(const Duration(milliseconds: 400));
+        final g = await r.hold(tester);
+        await tester.pump(const Duration(seconds: 2));
+        final lock = tester.getRect(find.byKey(const ValueKey('camera.video.lock')));
+        expect(lock.right, lessThanOrEqualTo(size.width), reason: '자물쇠가 화면 안에');
+        await g.up();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        r.renderer.gate = Completer();
+        await tester.tap(find.byKey(const ValueKey('camera.videoReview.save')));
+        await tester.pump();
+        await tester.pump();
+        r.renderer.progress!(1);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        r.renderer.gate!.complete();
+        await tester.pumpAndSettle();
+      });
+    }
 
     testWidgets('영상을 못 열면 그렇게 알려 주고 저장은 막는다', (tester) async {
       final r = _Rig(stageFails: true);

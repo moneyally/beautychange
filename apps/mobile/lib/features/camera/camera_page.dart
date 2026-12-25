@@ -1918,7 +1918,8 @@ class _FilterCarouselState extends State<FilterCarousel> {
               ),
               if (recording != null && !recording.locked)
                 Positioned(
-                  left: box.maxWidth / 2 + BcSize.shutter / 2 + BcSpace.sm,
+                  left: box.maxWidth / 2 + BcSize.shutter / 2 + BcSpace.xs,
+                  width: videoLockWidth,
                   child: IgnorePointer(child: RecordingLock(near: widget.lockNear)),
                 ),
             ],

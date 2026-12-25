@@ -154,7 +154,8 @@ internal class VideoHost(private val context: Context, private val flutter: Vide
         @Volatile private var stopped = false
         @Volatile private var pending: CompletableFuture<PixelsMsg>? = null
 
-        fun step(timeUs: Long): Long = timeUs * fps / 1_000_000
+        /** 가장 가까운 칸. 버림으로 세면 66.66ms 가 1.9999번째라 앞 칸과 겹쳐 세 장에 한 장꼴로 멈칫한다. */
+        fun step(timeUs: Long): Long = (timeUs * fps + 500_000) / 1_000_000
 
         fun at(step: Long): PixelsMsg? {
             if (stopped) return null

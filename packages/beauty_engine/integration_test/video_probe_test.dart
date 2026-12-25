@@ -117,7 +117,7 @@ void main() {
     say(
       'PROBE: 느낌 ${watch.elapsedMilliseconds}ms · 겹침 ${times.length}장 ${times.take(4).toList()}…${times.last}',
     );
-    expect(times.length, greaterThan(40), reason: '2초에 30장씩');
+    expect(times.length, greaterThan(56), reason: '2초에 30장씩, 빠진 장 없이');
     expect(times.last, greaterThan(1800));
     await hand('look', look.path);
 

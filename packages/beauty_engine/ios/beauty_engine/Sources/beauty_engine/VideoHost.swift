@@ -145,7 +145,8 @@ final class VideoOverlay: @unchecked Sendable {
     self.fps = fps
   }
 
-  func step(_ time: CMTime) -> Int64 { Int64((time.seconds * Double(fps)).rounded(.down)) }
+  /// 가장 가까운 칸 (버림으로 세면 어떤 프레임은 앞 칸과 겹쳐 멈칫한다).
+  func step(_ time: CMTime) -> Int64 { Int64((time.seconds * Double(fps)).rounded()) }
 
   private final class Box: @unchecked Sendable {
     var result: Result<PixelsMsg, Error>?

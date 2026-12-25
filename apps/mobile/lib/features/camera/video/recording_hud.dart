@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 /// 셔터를 이만큼 누르고 있으면 동영상 (기본 길게 누르기 0.5초는 카메라에선 늦다).
 const videoHoldFor = Duration(milliseconds: 350);
 
+/// 자물쇠 칸의 너비.
+const double videoLockWidth = 88;
+
 /// 누른 채 옆으로 이만큼 밀면 고정된다.
 const double videoLockDrag = 72;
 
@@ -47,23 +50,26 @@ class RecordingTime extends StatelessWidget {
           builder: (context, _) {
             final at = (clock.duration ?? Duration.zero) * clock.value;
             final lit = MediaQuery.disableAnimationsOf(context) || at.inMilliseconds % 1000 < 600;
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.circle,
-                  size: BcSpace.sm,
-                  color: p.danger.withValues(alpha: lit ? 1 : 0.25),
-                ),
-                const SizedBox(width: BcSpace.xs),
-                Text(recordingClock(at), key: const ValueKey('camera.video.time'), style: style),
-                if (!sound) ...[
-                  const SizedBox(width: BcSpace.sm),
-                  Icon(Icons.mic_off_outlined, size: BcSpace.lg, color: p.onCamera),
-                  const SizedBox(width: BcSpace.xxs),
-                  Text(l.cameraVideoNoSound, style: style),
+            return FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.circle,
+                    size: BcSpace.sm,
+                    color: p.danger.withValues(alpha: lit ? 1 : 0.25),
+                  ),
+                  const SizedBox(width: BcSpace.xs),
+                  Text(recordingClock(at), key: const ValueKey('camera.video.time'), style: style),
+                  if (!sound) ...[
+                    const SizedBox(width: BcSpace.sm),
+                    Icon(Icons.mic_off_outlined, size: BcSpace.lg, color: p.onCamera),
+                    const SizedBox(width: BcSpace.xxs),
+                    Text(l.cameraVideoNoSound, style: style),
+                  ],
                 ],
-              ],
+              ),
             );
           },
         ),
@@ -155,10 +161,14 @@ class RecordingLock extends StatelessWidget {
           child: Icon(Icons.lock_outline, color: near >= 0.6 ? p.camera : p.onCamera),
         ),
         const SizedBox(height: BcSpace.xxs),
-        Text(
-          AppLocalizations.of(context).cameraVideoLock,
-          maxLines: 1,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: p.onCamera),
+        // 큰 글씨·작은 폰에서도 화면 밖으로 안 나가게 줄여 맞춘다.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            AppLocalizations.of(context).cameraVideoLock,
+            maxLines: 1,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: p.onCamera),
+          ),
         ),
       ],
     );

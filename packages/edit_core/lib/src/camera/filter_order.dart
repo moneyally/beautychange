@@ -1,12 +1,13 @@
+import 'package:edit_core/src/camera/saved_look.dart';
 import 'package:edit_core/src/catalog/camera_def.dart';
 import 'package:edit_core/src/catalog/filter_def.dart';
 import 'package:edit_core/src/gen/filters.g.dart';
 import 'package:meta/meta.dart';
 
-/// 스와이프 순서의 한 칸: 원본, 카메라 묶음 하나, 또는 필터 하나.
+/// 스와이프 순서의 한 칸: 원본, 카메라 묶음 하나, 필터 하나, 또는 저장한 내 효과 하나.
 @immutable
 class FilterSlot {
-  const new _(this.filter, {required this.favorite, this.camera});
+  const new _(this.filter, {required this.favorite, this.camera, this.saved});
 
   static const original = FilterSlot._(null, favorite: false);
 
@@ -17,35 +18,59 @@ class FilterSlot {
   /// 카메라 칸이면 그 묶음 (ADR 0045).
   final CameraDef? camera;
 
-  bool get isOriginal => filter == null;
+  /// 저장한 내 효과면 그 한 벌 (ADR 0059). 이때 [filter]·[camera] 는 그 안에 든 색이다 (없으면 null).
+  final SavedLook? saved;
+
+  bool get isOriginal => filter == null && saved == null;
 
   /// 칸 이름. 카메라는 필터 id 와 겹치지 않게 앞에 표시를 붙인다 (분석·최근 쓴 것에도 이 이름).
-  String? get id => camera == null ? filter?.id : cameraSlotId(camera!.id);
+  String? get id => saved == null ? lookId : savedSlotId(saved!.id);
+
+  /// 색만의 이름 (저장한 효과 안에 든 카메라·필터). 견본 그림을 찾을 때 쓴다.
+  String? get lookId => camera == null ? filter?.id : cameraSlotId(camera!.id);
+
+  /// 이용 통계에 남기는 이름. 내 효과는 누구 것인지 모르게 하나로 센다.
+  String get trackId => saved != null ? 'saved' : lookId ?? 'original';
+
+  static String savedSlotId(String id) => 'saved:$id';
 
   static String cameraSlotId(String cameraId) => 'camera:$cameraId';
 
   @override
-  bool operator ==(Object other) => other is FilterSlot && other.id == id;
+  bool operator ==(Object other) => other is FilterSlot && other.id == id && other.saved == saved;
 
   @override
-  int get hashCode => id.hashCode;
+  int get hashCode => Object.hash(id, saved);
 }
 
 /// 카메라·에디터 필터 스와이프 순서 (설계서 19.5).
 ///
-/// 원본 → 카메라 묶음 → 즐겨찾기(사용자 순서) → 카테고리 순서. 즐겨찾기한 필터는 카테고리 쪽에서 빼서
+/// 저장한 내 효과(오래된 것부터) ← 원본 → 카메라 묶음 → 즐겨찾기(사용자 순서) → 카테고리 순서.
+/// 내 효과는 원본 왼쪽이라 필터 자리가 밀리지 않고, 방금 저장한 것이 원본 바로 옆이다. 즐겨찾기한 필터는 카테고리 쪽에서 빼서
 /// 같은 필터가 두 번 나오지 않게 한다. PRO 필터도 순서에 넣는다 (미리보기 가능, 저장 시 안내).
 @immutable
 class FilterOrder {
-  const new _(this.slots);
+  const new _(this.slots, this.originalIndex);
 
   factory build({
     required List<FilterDef> filters,
     required List<FilterCategory> categories,
     List<String> favorites = const [],
     List<CameraDef> cameras = const [],
+    List<SavedLook> saved = const [],
   }) {
     final byId = {for (final f in filters) f.id: f};
+    final byCamera = {for (final c in cameras) FilterSlot.cameraSlotId(c.id): c};
+    final mine = [
+      for (final s in saved.reversed)
+        if (s.look == null || byCamera[s.look] != null || byId[s.look] != null)
+          FilterSlot._(
+            byCamera[s.look] == null ? byId[s.look] : byId[byCamera[s.look]!.filterId],
+            favorite: false,
+            camera: byCamera[s.look],
+            saved: s,
+          ),
+    ];
     final favs = <FilterDef>[
       for (final id in favorites.toSet())
         if (byId[id] != null) byId[id]!,
@@ -58,25 +83,30 @@ class FilterOrder {
     ];
     return FilterOrder._(
       List.unmodifiable([
+        ...mine,
         FilterSlot.original,
         for (final c in cameras) FilterSlot._(byId[c.filterId], favorite: false, camera: c),
         for (final f in favs) FilterSlot._(f, favorite: true),
         for (final f in rest) FilterSlot._(f, favorite: false),
       ]),
+      mine.length,
     );
   }
 
   final List<FilterSlot> slots;
 
+  /// 원본 칸의 자리 (= 저장한 내 효과 수).
+  final int originalIndex;
+
   int get length => slots.length;
 
   FilterSlot operator [](int index) => slots[index];
 
-  /// 칸 id([FilterSlot.id])의 위치. null 은 원본(0). 없는 id 도 원본으로 본다.
+  /// 칸 id([FilterSlot.id])의 위치. null 은 원본. 없는 id 도 원본으로 본다.
   int indexOf(String? filterId) {
-    if (filterId == null) return 0;
+    if (filterId == null) return originalIndex;
     final i = slots.indexWhere((s) => s.id == filterId);
-    return i < 0 ? 0 : i;
+    return i < 0 ? originalIndex : i;
   }
 
   /// 끝에서 다음으로 넘어가지 않는다 (순환 없음).
@@ -86,9 +116,9 @@ class FilterOrder {
   /// 카테고리 칩을 눌렀을 때 이동할 첫 칸.
   int firstIndexOfCategory(String categoryId) {
     final i = slots.indexWhere(
-      (s) => s.camera == null && !s.favorite && s.filter?.category == categoryId,
+      (s) => s.saved == null && s.camera == null && !s.favorite && s.filter?.category == categoryId,
     );
-    return i < 0 ? 0 : i;
+    return i < 0 ? originalIndex : i;
   }
 }
 

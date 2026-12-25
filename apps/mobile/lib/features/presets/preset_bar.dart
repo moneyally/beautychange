@@ -123,6 +123,7 @@ class PresetBar extends ConsumerWidget {
     if (!messenger.mounted) return;
     messenger.showSnackBar(
       SnackBar(
+        persist: false, // 버튼이 있으면 기본값이 "안 사라짐"이다
         content: Text(l.presetDeletedToast),
         action: SnackBarAction(label: l.editorUndo, onPressed: () => unawaited(bringBack())),
       ),

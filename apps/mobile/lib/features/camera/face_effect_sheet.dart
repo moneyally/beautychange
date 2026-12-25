@@ -1,7 +1,11 @@
+import 'dart:ui' as ui;
+
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/features/camera/face_fx/face_fx_thumb.dart';
+import 'package:beautychange/features/camera/face_fx/face_model.dart';
+import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,16 +26,29 @@ Future<FaceEffectPick?> showFaceEffectSheet(
   required FaceEffectCatalog catalog,
   required FaceEffectDef? selected,
   required bool wearsGlasses,
+  LiveThumbFrame? still,
 }) => showModalBottomSheet<FaceEffectPick>(
   context: context,
   useSafeArea: true,
   isScrollControlled: true,
-  builder: (context) =>
-      _FaceEffectSheet(catalog: catalog, selected: selected, wearsGlasses: wearsGlasses),
+  builder: (context) => _FaceEffectSheet(
+    catalog: catalog,
+    selected: selected,
+    wearsGlasses: wearsGlasses,
+    still: still,
+  ),
 );
 
 class _FaceEffectSheet extends StatefulWidget {
-  const new({required this.catalog, required this.selected, required this.wearsGlasses});
+  const new({
+    required this.catalog,
+    required this.selected,
+    required this.wearsGlasses,
+    this.still,
+  });
+
+  /// 판을 연 순간의 내 모습. 칸마다 내 얼굴에 씌운 그림을 보여 준다 (얼굴이 없으면 견본 얼굴).
+  final LiveThumbFrame? still;
 
   final FaceEffectCatalog catalog;
   final FaceEffectDef? selected;
@@ -50,6 +67,18 @@ class _FaceEffectSheetState extends State<_FaceEffectSheet> {
       if (_available.any((e) => e.group == g.id)) g,
   ];
   late String _group = widget.selected?.group ?? _groups.first.id;
+  FacePhoto? _me;
+
+  @override
+  void initState() {
+    super.initState();
+    final still = widget.still;
+    final face = still?.face;
+    if (still == null || face == null) return;
+    ui.decodeImageFromPixels(still.rgba, still.side, still.side, ui.PixelFormat.rgba8888, (image) {
+      if (mounted) setState(() => _me = (image: image, face: face));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +137,7 @@ class _FaceEffectSheetState extends State<_FaceEffectSheet> {
                   _Tile(
                     key: ValueKey('faceFx.${e.id}'),
                     label: faceEffectLabel(l, e.id),
-                    preview: FaceFxThumb(effect: e, line: p.textTertiary),
+                    preview: FaceFxThumb(effect: e, photo: _me),
                     pro: e.tier == ToolTier.pro,
                     selected: widget.selected?.id == e.id,
                     accent: p.accent,

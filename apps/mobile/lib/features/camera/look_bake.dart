@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// 칸 이름: 카메라 묶음이면 그 이름, 아니면 필터 이름 (null 필터 = 원본).
 String slotLabel(AppLocalizations l, FilterSlot slot) => switch (slot.camera) {
+  _ when slot.saved != null => slot.saved!.name,
   final c? => cameraLabel(l, c.id),
   null => filterLabel(l, slot.filter?.id),
 };

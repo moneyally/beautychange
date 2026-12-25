@@ -8,6 +8,8 @@ import 'package:beautychange/core/l10n/camera_labels.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
+import 'package:beautychange/features/camera/face_fx/face_fx_thumb.dart';
+import 'package:beautychange/features/camera/face_fx/face_model.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
@@ -52,6 +54,7 @@ class CameraPickerSheet extends ConsumerStatefulWidget {
 }
 
 class _CameraPickerSheetState extends ConsumerState<CameraPickerSheet> {
+  static const _mine = 'mine';
   static const _cameras = 'camera';
   static const _favorites = 'favorite';
 
@@ -59,7 +62,9 @@ class _CameraPickerSheetState extends ConsumerState<CameraPickerSheet> {
   final _scroll = ScrollController();
   _StillCards? _cards;
 
-  static String _tabOf(FilterSlot s) => s.camera != null || s.isOriginal
+  static String _tabOf(FilterSlot s) => s.saved != null
+      ? _mine
+      : s.camera != null || s.isOriginal
       ? _cameras
       : s.favorite
       ? _favorites
@@ -107,6 +112,7 @@ class _CameraPickerSheetState extends ConsumerState<CameraPickerSheet> {
                   child: EditorTabs(
                     keyPrefix: 'camera.picker.tab',
                     labels: [
+                      if (s.order.slots.any((x) => x.saved != null)) (_mine, l.myEffectTitle),
                       (_cameras, l.cameraPickerCameras),
                       if (s.order.slots.any((x) => x.favorite))
                         (_favorites, l.templatesScopeFavorites),
@@ -204,6 +210,10 @@ class _LookCard extends ConsumerWidget {
     final label = slotLabel(l, slot);
     final pro = slot.filter?.isPro ?? false;
     final still = cards;
+    final face = switch (slot.saved?.faceEffect) {
+      final id? => ref.read(faceEffectCatalogProvider).byId(id),
+      null => null,
+    };
     return Semantics(
       button: true,
       selected: selected,
@@ -223,7 +233,17 @@ class _LookCard extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(BcRadius.md),
                     child: ColoredBox(
                       color: p.surface,
-                      child: still == null
+                      child: face != null
+                          ? (still == null
+                                ? FaceFxThumb(effect: face)
+                                : ListenableBuilder(
+                                    listenable: still,
+                                    builder: (context, _) => FaceFxThumb(
+                                      effect: face,
+                                      photo: still.faceFor(slot, layer),
+                                    ),
+                                  ))
+                          : still == null
                           ? _SampleLook(slot: slot)
                           : ListenableBuilder(
                               listenable: still,
@@ -340,6 +360,13 @@ class _StillCards extends ChangeNotifier {
   Future<void> _queue = Future.syncValue(null);
   bool _gone = false;
 
+  /// 이 칸의 모양을 입힌 내 얼굴 (얼굴이 안 보이면 null → 견본 얼굴).
+  FacePhoto? faceFor(FilterSlot slot, FilterLayer layer) {
+    final image = slot.filter == null ? _base : imageFor(slot, layer) ?? _base;
+    final face = still.face;
+    return image == null || face == null ? null : (image: image, face: face);
+  }
+
   ui.Image? imageFor(FilterSlot slot, FilterLayer layer) {
     final base = _base;
     final id = slot.id;
@@ -404,11 +431,12 @@ class _Knobs extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (camera != null) ...[
-              Text(
-                cameraNote(l, camera.id),
-                key: const ValueKey('camera.picker.note'),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
-              ),
+              if (state.slot.saved == null)
+                Text(
+                  cameraNote(l, camera.id),
+                  key: const ValueKey('camera.picker.note'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                ),
               _Knob(
                 key: const ValueKey('camera.picker.strength'),
                 label: l.cameraKnobStrength,
@@ -420,7 +448,7 @@ class _Knobs extends ConsumerWidget {
               _Knob(
                 key: const ValueKey('camera.picker.grain'),
                 label: l.cameraKnobGrain,
-                value: state.intensities.cameraOf(camera).grain,
+                value: state.grain,
                 onChanged: c.setCameraGrain,
                 onReset: () => c.setCameraGrain(50),
                 onEnd: c.commitIntensity,
@@ -438,11 +466,12 @@ class _Knobs extends ConsumerWidget {
                       onEnd: c.commitIntensity,
                     ),
                   ),
-                  IconButton(
-                    tooltip: starred ? l.filterFavoriteRemove : l.filterFavoriteAdd,
-                    onPressed: c.toggleFavorite,
-                    icon: Icon(starred ? Icons.star_rounded : Icons.star_border_rounded),
-                  ),
+                  if (state.slot.saved == null)
+                    IconButton(
+                      tooltip: starred ? l.filterFavoriteRemove : l.filterFavoriteAdd,
+                      onPressed: c.toggleFavorite,
+                      icon: Icon(starred ? Icons.star_rounded : Icons.star_border_rounded),
+                    ),
                 ],
               ),
           ],

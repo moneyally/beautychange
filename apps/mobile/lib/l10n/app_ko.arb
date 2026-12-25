@@ -1975,6 +1975,26 @@
       }
     }
   },
+  "myEffectTitle": "내 효과",
+  "@myEffectTitle": {
+    "description": "카메라: 저장해 둔 효과 (탭 이름·시트 제목)"
+  },
+  "myEffectSave": "내 효과로 저장",
+  "@myEffectSave": {
+    "description": "카메라 이름 칸 버튼: 지금 화면의 색과 얼굴 효과를 저장"
+  },
+  "myEffectManage": "내 효과 관리",
+  "@myEffectManage": {
+    "description": "카메라 이름 칸 버튼: 내 효과 이름 바꾸기·지우기"
+  },
+  "myEffectSavedToast": "내 효과에 저장했어요",
+  "@myEffectSavedToast": {
+    "description": "저장 뒤 안내 (이름 바꾸기 버튼과 같이)"
+  },
+  "myEffectDeletedToast": "내 효과를 지웠어요",
+  "@myEffectDeletedToast": {
+    "description": "지운 뒤 안내 (되돌리기 버튼과 같이)"
+  },
   "projectsTitle": "편집한 사진",
   "@projectsTitle": {
     "description": "프로젝트 탭 제목"

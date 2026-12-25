@@ -26,7 +26,9 @@ import 'package:flutter/widgets.dart' show Widget;
 import 'package:image/image.dart' as img;
 
 /// 바로 세운 가운데 정사각형 RGBA (`side`×`side`), 몇 번째인지, 어느 렌즈인지 (셀카면 전면용 색표).
-typedef LiveThumbFrame = ({Uint8List rgba, int side, int gen, CameraLens lens});
+///
+/// `face` = 그 그림에서 가장 큰 얼굴 (0~1). 저장한 효과를 내 얼굴에 씌워 보여 줄 때 쓴다.
+typedef LiveThumbFrame = ({Uint8List rgba, int side, int gen, CameraLens lens, FaceGeometry? face});
 
 /// 실시간 카메라 엔진이 화면에 넘기는 것. 네이티브 엔진이면 [liveLook] 이 null (텍스처를 그대로 쓴다).
 abstract interface class LiveCameraView {
@@ -303,6 +305,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
         side: side,
         gen: _thumbGen,
         lens: _lens,
+        face: _squareFace(f),
       ),
       _ => null,
     };
@@ -493,6 +496,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
         side: thumbSide,
         gen: ++_thumbGen,
         lens: _lens,
+        face: _squareFace(frame),
       );
     }
     final effects = _look.effects;
@@ -534,6 +538,21 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
             .whenComplete(() => _findingFaces = false),
       );
     }
+  }
+
+  /// 가장 큰 얼굴을 가운데 정사각형 그림([uprightSquareRgba]) 좌표로. 없으면 null.
+  FaceGeometry? _squareFace(CameraFrame f) {
+    double tall(FaceGeometry g) {
+      final ys = [for (final p in g.oval) p.dy];
+      return ys.isEmpty ? 0 : ys.reduce(math.max) - ys.reduce(math.min);
+    }
+
+    if (_faceGeo.isEmpty) return null;
+    final w = f.uprightWidth;
+    final h = f.uprightHeight;
+    final s = math.min(w, h);
+    final big = _faceGeo.reduce((a, b) => tall(a) >= tall(b) ? a : b);
+    return mapFace(big, (p) => Offset((p.dx * w - (w - s) / 2) / s, (p.dy * h - (h - s) / 2) / s));
   }
 
   static FaceBox _boxOf(int i, FaceGeometry f) {

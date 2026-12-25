@@ -14,6 +14,7 @@ import 'package:beautychange/features/camera/video/video_look_bake.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
     show SaveDone, SaveFailed, SaveNeedsPro, SaveOutcome;
+import 'package:beautychange/features/my_effects/my_effect_store.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,21 +89,38 @@ class CameraViewState {
 
   /// 세기 막대 값: 카메라면 묶음 전체의 진하기, 필터면 그 필터 세기.
   int get intensity => switch ((camera, filter)) {
+    _ when slot.saved != null => slot.saved!.amount,
     (final c?, _) => intensities.cameraOf(c).strength,
     (_, final f?) => intensities.intensityOf(f, lens),
     _ => 0,
   };
+
+  /// 카메라 묶음의 입자 막대 값.
+  int get grain => slot.saved?.grain ?? (camera == null ? 50 : intensities.cameraOf(camera!).grain);
+
+  /// 지금 화면을 내 효과로 저장할 수 있나: 얼굴 효과나 카메라 묶음이 있고, 이미 저장한 칸이 아닐 때.
+  /// 필터 하나만 켠 것은 ☆ 즐겨찾기가 맡는다. 내 효과 칸에서 얼굴 효과를 바꿨으면 새로 저장할 수 있다.
+  bool get canSaveLook => switch (slot.saved) {
+    final s? => s.faceEffect != faceEffect?.id && !(faceEffect == null && s.look == null),
+    null => faceEffect != null || camera != null,
+  };
+
   bool get anyFaceWearsGlasses => faces.any((f) => f.wearsGlasses);
 
   /// [index] 칸을 지금 렌즈·기억한 세기로 입힌 모양 (미리보기·띠·고르는 판·찍기가 같은 것을 쓴다).
   FilterLayer layerAt(int index) {
     final slot = order.slots[index];
     final f = slot.filter;
+    final mine = slot.saved;
     if ((slot.camera, f) case (final c?, final f?)) {
-      final v = intensities.cameraOf(c);
+      final v = mine == null ? intensities.cameraOf(c) : (strength: mine.amount, grain: mine.grain);
       return FilterLayer.camera(c, f, lens, strength: v.strength, grain: v.grain);
     }
-    return FilterLayer.of(f, lens, f == null ? 0 : intensities.intensityOf(f, lens));
+    return FilterLayer.of(
+      f,
+      lens,
+      f == null ? 0 : mine?.amount ?? intensities.intensityOf(f, lens),
+    );
   }
 
   CameraViewState copyWith({
@@ -165,18 +183,33 @@ class CameraController extends Notifier<CameraViewState> {
       unawaited(_events?.cancel());
       unawaited(engine.close().catchError((Object _) {}));
     });
+    // 내 효과는 DB 에서 조금 뒤에 온다. 저장·지우기도 이 길로 띠에 반영된다. 보고 있던 칸은 그대로 둔다.
+    ref.listen(myEffectsProvider, (_, next) {
+      if (next.value case final mine?) _setSaved(mine);
+    });
+    final mine = ref.read(myEffectsProvider).value ?? const <SavedLook>[];
+    final order = _buildOrder(settings.favoriteFilters, mine);
     return CameraViewState(
-      order: _buildOrder(settings.favoriteFilters),
+      order: order,
+      index: order.originalIndex,
       intensities: FilterIntensityStore(values: settings.intensities),
     );
   }
 
-  static FilterOrder _buildOrder(List<String> favorites) => FilterOrder.build(
-    filters: builtInFilters,
-    categories: builtInFilterCategories,
-    favorites: favorites,
-    cameras: builtInCameras,
-  );
+  void _setSaved(List<SavedLook> mine) {
+    final id = state.slot.id;
+    final order = _buildOrder(ref.read(appSettingsProvider).favoriteFilters, mine);
+    state = state.copyWith(order: order, index: order.indexOf(id));
+  }
+
+  static FilterOrder _buildOrder(List<String> favorites, List<SavedLook> saved) =>
+      FilterOrder.build(
+        filters: builtInFilters,
+        categories: builtInFilterCategories,
+        favorites: favorites,
+        cameras: builtInCameras,
+        saved: saved,
+      );
 
   /// 여는 중에 [pause] 가 불렸으면 true — 다 열리자마자 다시 닫는다 (앱이 뒤로 간 사이 카메라를 쥐고 있지 않게).
   var _pauseWhenOpen = false;
@@ -260,12 +293,12 @@ class CameraController extends Notifier<CameraViewState> {
   }
 
   Future<void> selectIndex(int index, {double velocity = 0, bool committed = true}) async {
-    final from = state.slot.id ?? 'original';
+    final before = state.slot;
     final clamped = index.clamp(0, state.order.length - 1);
     state = state.copyWith(index: clamped);
     _analytics.filterSwipe(
-      from: from,
-      to: state.slot.id ?? 'original',
+      from: before.trackId,
+      to: state.slot.trackId,
       committed: committed,
       velocityBucket: velocity.abs() < 300
           ? EvVelocityBucket.slow
@@ -274,11 +307,32 @@ class CameraController extends Notifier<CameraViewState> {
           : EvVelocityBucket.fast,
     );
     await _pushFilter();
+    await _wearSavedFace(before);
+  }
+
+  /// 내 효과로 넘어오기 전에 켜 두었던 얼굴 효과. 내 효과에서 나가면 이것으로 돌아간다
+  /// (저장한 효과를 구경만 했는데 쓰던 얼굴 효과가 사라지거나, 반대로 남아 있으면 안 된다).
+  FaceEffectDef? _faceBefore;
+
+  Future<void> _wearSavedFace(FilterSlot before) async {
+    final now = state.slot.saved;
+    if (before == state.slot || (now == null && before.saved == null)) return;
+    if (before.saved == null) _faceBefore = state.faceEffect;
+    final want = now == null
+        ? _faceBefore
+        : now.faceEffect == null
+        ? null
+        : ref.read(faceEffectCatalogProvider).byId(now.faceEffect!);
+    if (want?.id != state.faceEffect?.id) await _applyFace(want);
   }
 
   Future<void> setIntensity(int value) async {
     final f = state.filter;
     if (f == null) return;
+    if (_tuneSaved((s) => s.copyWith(amount: value))) {
+      await _pushFilter();
+      return;
+    }
     final c = state.camera;
     state = state.copyWith(
       intensities: c == null
@@ -292,14 +346,36 @@ class CameraController extends Notifier<CameraViewState> {
   Future<void> setCameraGrain(int value) async {
     final c = state.camera;
     if (c == null) return;
+    if (_tuneSaved((s) => s.copyWith(grain: value))) {
+      await _pushFilter();
+      return;
+    }
     state = state.copyWith(intensities: state.intensities.setCamera(c, grain: value));
     await _pushFilter();
+  }
+
+  /// 내 효과 칸이면 막대가 그 효과의 값을 바꾼다 (다른 데서 쓰는 필터 세기는 안 건드린다). 아니면 false.
+  bool _tuneSaved(SavedLook Function(SavedLook) change) {
+    final mine = state.slot.saved;
+    if (mine == null) return false;
+    final next = change(mine);
+    // 띠에는 오래된 것부터 놓이므로 새것이 앞이 되게 뒤집는다.
+    final looks = [for (final s in state.order.slots) ?s.saved].reversed;
+    _setSaved([
+      for (final x in looks)
+        if (x.id == next.id) next else x,
+    ]);
+    return true;
   }
 
   /// 슬라이더를 놓았을 때 저장하고 한 번만 기록한다.
   void commitIntensity() {
     final f = state.filter;
     if (f == null) return;
+    if (state.slot.saved case final mine?) {
+      unawaited(ref.read(myEffectsProvider.notifier).save(mine));
+      return;
+    }
     ref
         .read(appSettingsProvider.notifier)
         .update((s) => s.copyWith(intensities: state.intensities.toJson()));
@@ -313,6 +389,18 @@ class CameraController extends Notifier<CameraViewState> {
     final f = state.filter;
     if (f == null) return;
     final c = state.camera;
+    if (_tuneSaved(
+      (s) => s.copyWith(
+        amount: c == null
+            ? f.defaultIntensity(state.lens, frontScale: state.intensities.frontScale)
+            : 50,
+        grain: 50,
+      ),
+    )) {
+      commitIntensity();
+      await _pushFilter();
+      return;
+    }
     state = state.copyWith(
       intensities: c == null
           ? state.intensities.reset(f, state.lens)
@@ -324,15 +412,59 @@ class CameraController extends Notifier<CameraViewState> {
 
   void toggleFavorite() {
     final f = state.filter;
-    if (f == null || state.camera != null) return;
+    if (f == null || state.camera != null || state.slot.saved != null) return;
     ref.read(appSettingsProvider.notifier).toggleFavorite(f.id);
     final favorites = ref.read(appSettingsProvider).favoriteFilters;
     _analytics.filterFavorite(filterId: f.id, onValue: favorites.contains(f.id));
-    final order = _buildOrder(favorites);
+    final order = _buildOrder(favorites, ref.read(myEffectsProvider).value ?? const []);
     state = state.copyWith(order: order, index: order.indexOf(f.id));
   }
 
-  Future<void> setFaceEffect(FaceEffectDef? effect) async {
+  /// 사용자가 얼굴 효과를 골랐다. 내 효과 칸에서 골랐어도 그 뒤로 쓰는 효과가 된다.
+  Future<void> setFaceEffect(FaceEffectDef? effect) {
+    if (state.slot.saved != null) _faceBefore = effect;
+    return _applyFace(effect);
+  }
+
+  /// 지금 화면(색·진하기·얼굴 효과)을 내 효과로 저장하고 그 칸으로 간다. 같은 것이 이미 있으면 그 칸으로만 간다.
+  Future<SavedLook?> saveLook(String Function(int n) nameOf) async {
+    if (!state.canSaveLook) return null;
+    final mine = await ref.read(myEffectsProvider.future);
+    final slot = state.slot;
+    final names = {for (final m in mine) m.name};
+    var n = 1;
+    while (names.contains(nameOf(n))) {
+      n++;
+    }
+    final made = SavedLook(
+      id: DateTime.now().microsecondsSinceEpoch.toRadixString(36),
+      name: nameOf(n),
+      look: slot.lookId,
+      amount: state.intensity,
+      grain: state.grain,
+      faceEffect: state.faceEffect?.id,
+    );
+    if (made.isEmpty) return null;
+    final same = mine.where(made.sameAs).firstOrNull;
+    if (same == null) {
+      _analytics.myEffectSave(hasLook: made.look != null, hasEffect: made.faceEffect != null);
+      await ref.read(myEffectsProvider.notifier).add(made);
+    }
+    if (!ref.mounted) return null;
+    final id = FilterSlot.savedSlotId((same ?? made).id);
+    _setSaved(ref.read(myEffectsProvider).value ?? const []);
+    await selectIndex(state.order.indexOf(id));
+    return same ?? made;
+  }
+
+  /// 내 효과를 지운다. 지금 쓰고 있던 것이면 먼저 원본으로 나온다 (쓰던 얼굴 효과도 돌아온다).
+  /// 돌려준 함수를 부르면 되살아난다.
+  Future<Future<void> Function()> deleteLook(String id) async {
+    if (state.slot.saved?.id == id) await selectIndex(state.order.originalIndex);
+    return await ref.read(myEffectsProvider.notifier).delete(id);
+  }
+
+  Future<void> _applyFace(FaceEffectDef? effect) async {
     state = state.copyWith(faceEffect: () => effect);
     if (state.status == CameraStatus.ready) {
       await _engine.setFaceEffect(effect).catchError((Object _) {});
@@ -369,7 +501,7 @@ class CameraController extends Notifier<CameraViewState> {
         lens: EvCameraCaptureLens.values.byName(r.lens.name),
         // 설정 스위치가 아니라 실제로 엔진에 건 보정이 있었나 (막대가 다 0 이면 켜져 있어도 보정 없음).
         beautyOn: _beautyApplied,
-        filterId: state.slot.id ?? 'original',
+        filterId: state.slot.trackId,
       );
       final fx = state.faces.isEmpty ? null : state.faceEffect;
       state = state.copyWith(capturing: false, lastCapture: () => r, capturedFaceEffect: () => fx);
@@ -469,7 +601,7 @@ class CameraController extends Notifier<CameraViewState> {
         seconds: started.elapsed.inSeconds,
         sound: shot.hasSound,
         locked: r.locked,
-        filterId: state.slot.id ?? 'original',
+        filterId: state.slot.trackId,
       );
       state = state.copyWith(recording: () => null, lastVideo: () => shot);
     } on EngineException catch (e) {

@@ -80,7 +80,21 @@ class Presets extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Projects, AiJobs, AiJobImages, TemplateMarks, Presets])
+/// 내 효과 (ADR 0059): 카메라 띠 왼쪽에 동그라미로 뜨는, 저장해 둔 한 벌. 사진·얼굴 정보는 없다.
+@DataClassName('MyEffectRow')
+class MyEffects extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+
+  /// SavedLook JSON (자기 버전 `v` 를 들고 있다).
+  TextColumn get effectJson => text()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [Projects, AiJobs, AiJobImages, TemplateMarks, Presets, MyEffects])
 class AppDatabase extends _$AppDatabase {
   new(super.e);
 
@@ -93,13 +107,15 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
       // 2: 내 보정 표. 옛 표는 그대로 둔다 (쓰던 작업이 사라지지 않게).
       if (from < 2) await m.createTable(presets);
+      // 3: 내 효과 표.
+      if (from < 3) await m.createTable(myEffects);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

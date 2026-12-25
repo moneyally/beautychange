@@ -362,6 +362,9 @@ class Analytics {
   void presetApply({required int tools, required EvWho who}) =>
       _sink.track('preset_apply', {'tools': tools, 'who': who.wire});
 
+  void myEffectSave({required bool hasLook, required bool hasEffect}) =>
+      _sink.track('my_effect_save', {'has_look': hasLook, 'has_effect': hasEffect});
+
   void aiConsentView({required String tool}) => _sink.track('ai_consent_view', {'tool': tool});
 
   void aiConsentAccept({required String tool}) => _sink.track('ai_consent_accept', {'tool': tool});

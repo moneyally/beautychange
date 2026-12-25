@@ -307,6 +307,14 @@
         ]
       }
     },
+    "my_effect_save": {
+      "has_look": {
+        "type": "bool"
+      },
+      "has_effect": {
+        "type": "bool"
+      }
+    },
     "ai_consent_view": {
       "tool": {
         "type": "string"

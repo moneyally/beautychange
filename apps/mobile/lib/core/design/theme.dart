@@ -139,6 +139,8 @@ ThemeData buildTheme(Brightness brightness) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: p.surfaceRaised,
       contentTextStyle: text.bodyLarge,
+      actionTextColor: p.accentText,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BcRadius.lg)),
     ),
     switchTheme: SwitchThemeData(
       trackColor: WidgetStateProperty.resolveWith(

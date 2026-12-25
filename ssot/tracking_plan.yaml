@@ -40,6 +40,7 @@ events:
   - {name: filter_favorite, props: {filter_id: {type: string}, on: {type: bool}}}
   - {name: preset_save, props: {tools: {type: int}, with_color: {type: bool}}}
   - {name: preset_apply, props: {tools: {type: int}, who: {type: enum, values: [all, one]}}}
+  - {name: my_effect_save, props: {has_look: {type: bool}, has_effect: {type: bool}}}
   - {name: ai_consent_view, props: {tool: {type: string}}}
   - {name: ai_consent_accept, props: {tool: {type: string}}}
   - {name: ai_job_start, props: {type: {type: string}}}

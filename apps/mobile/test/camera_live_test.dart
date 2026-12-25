@@ -1007,7 +1007,7 @@ void main() {
 
       await tester.runAsync(() async {
         expect(thumbs.imageFor(slot(bw), full(bw)), isNull, reason: '프레임 전엔 없음');
-        src.value = (rgba: frame(200, 60, 40), side: 8, gen: 1, lens: CameraLens.rear);
+        src.value = (rgba: frame(200, 60, 40), side: 8, gen: 1, lens: CameraLens.rear, face: null);
         await until(() => thumbs.gen == 1);
         thumbs
           ..imageFor(slot(bw), full(bw))
@@ -1024,7 +1024,7 @@ void main() {
         expect(b[0], greaterThan(b[2] + 30), reason: '붉은 프레임에 따뜻한 필터는 그대로 붉다');
 
         final old = thumbs.imageFor(slot(bw), full(bw))!;
-        src.value = (rgba: frame(20, 60, 220), side: 8, gen: 2, lens: CameraLens.rear);
+        src.value = (rgba: frame(20, 60, 220), side: 8, gen: 2, lens: CameraLens.rear, face: null);
         await until(() => thumbs.gen == 2);
         expect(thumbs.imageFor(slot(bw), full(bw)), same(old), reason: '굽기 전엔 앞 그림 (깜빡임 없음)');
         await until(() => !identical(thumbs.imageFor(slot(bw), full(bw)), old));
@@ -1033,13 +1033,13 @@ void main() {
 
         // 셀카 프레임이면 전면 전용 색표 (찍었을 때와 같은 색).
         final skin = frame(205, 150, 125);
-        src.value = (rgba: skin, side: 8, gen: 3, lens: CameraLens.rear);
+        src.value = (rgba: skin, side: 8, gen: 3, lens: CameraLens.rear, face: null);
         await until(() => thumbs.gen == 3);
         final rearOld = thumbs.imageFor(slot(warm), full(warm));
         await until(() => !identical(thumbs.imageFor(slot(warm), full(warm)), rearOld));
         final rear = (await thumbs.imageFor(slot(warm), full(warm))!.toByteData())!.buffer
             .asUint8List();
-        src.value = (rgba: skin, side: 8, gen: 4, lens: CameraLens.front);
+        src.value = (rgba: skin, side: 8, gen: 4, lens: CameraLens.front, face: null);
         await until(() => thumbs.gen == 4);
         final frontOld = thumbs.imageFor(slot(warm), full(warm));
         await until(() => !identical(thumbs.imageFor(slot(warm), full(warm)), frontOld));
@@ -1067,12 +1067,12 @@ void main() {
       final dark = Uint8List(4 * 4 * 4)..fillRange(0, 64, 30);
       var red = -1;
       await tester.runAsync(() async {
-        src.value = (rgba: bright, side: 4, gen: 1, lens: CameraLens.rear);
+        src.value = (rgba: bright, side: 4, gen: 1, lens: CameraLens.rear, face: null);
         for (var i = 0; i < 100 && thumbs.gen != 1; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 2));
         }
         // 1번 굽기(색표 읽기)가 끝나기 전에 2번 프레임.
-        src.value = (rgba: dark, side: 4, gen: 2, lens: CameraLens.rear);
+        src.value = (rgba: dark, side: 4, gen: 2, lens: CameraLens.rear, face: null);
         for (var i = 0; i < 300 && red < 0; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
           final img = last;

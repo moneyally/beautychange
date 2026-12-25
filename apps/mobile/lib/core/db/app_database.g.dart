@@ -1732,6 +1732,318 @@ class PresetsCompanion extends UpdateCompanion<PresetRow> {
   }
 }
 
+class $MyEffectsTable extends MyEffects
+    with TableInfo<$MyEffectsTable, MyEffectRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MyEffectsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _effectJsonMeta = const VerificationMeta(
+    'effectJson',
+  );
+  @override
+  late final GeneratedColumn<String> effectJson = GeneratedColumn<String>(
+    'effect_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, effectJson, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'my_effects';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MyEffectRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('effect_json')) {
+      context.handle(
+        _effectJsonMeta,
+        effectJson.isAcceptableOrUnknown(data['effect_json']!, _effectJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_effectJsonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MyEffectRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MyEffectRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      effectJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}effect_json'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MyEffectsTable createAlias(String alias) {
+    return $MyEffectsTable(attachedDatabase, alias);
+  }
+}
+
+class MyEffectRow extends DataClass implements Insertable<MyEffectRow> {
+  final String id;
+  final String name;
+
+  /// SavedLook JSON (자기 버전 `v` 를 들고 있다).
+  final String effectJson;
+  final int createdAt;
+  const MyEffectRow({
+    required this.id,
+    required this.name,
+    required this.effectJson,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['effect_json'] = Variable<String>(effectJson);
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  MyEffectsCompanion toCompanion(bool nullToAbsent) {
+    return MyEffectsCompanion(
+      id: Value(id),
+      name: Value(name),
+      effectJson: Value(effectJson),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory MyEffectRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MyEffectRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      effectJson: serializer.fromJson<String>(json['effectJson']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'effectJson': serializer.toJson<String>(effectJson),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  MyEffectRow copyWith({
+    String? id,
+    String? name,
+    String? effectJson,
+    int? createdAt,
+  }) => MyEffectRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    effectJson: effectJson ?? this.effectJson,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  MyEffectRow copyWithCompanion(MyEffectsCompanion data) {
+    return MyEffectRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      effectJson: data.effectJson.present
+          ? data.effectJson.value
+          : this.effectJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MyEffectRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('effectJson: $effectJson, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, effectJson, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MyEffectRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.effectJson == this.effectJson &&
+          other.createdAt == this.createdAt);
+}
+
+class MyEffectsCompanion extends UpdateCompanion<MyEffectRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> effectJson;
+  final Value<int> createdAt;
+  final Value<int> rowid;
+  const MyEffectsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.effectJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MyEffectsCompanion.insert({
+    required String id,
+    required String name,
+    required String effectJson,
+    required int createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       effectJson = Value(effectJson),
+       createdAt = Value(createdAt);
+  static Insertable<MyEffectRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? effectJson,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (effectJson != null) 'effect_json': effectJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MyEffectsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? effectJson,
+    Value<int>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return MyEffectsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      effectJson: effectJson ?? this.effectJson,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (effectJson.present) {
+      map['effect_json'] = Variable<String>(effectJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MyEffectsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('effectJson: $effectJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1740,6 +2052,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AiJobImagesTable aiJobImages = $AiJobImagesTable(this);
   late final $TemplateMarksTable templateMarks = $TemplateMarksTable(this);
   late final $PresetsTable presets = $PresetsTable(this);
+  late final $MyEffectsTable myEffects = $MyEffectsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1750,6 +2063,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     aiJobImages,
     templateMarks,
     presets,
+    myEffects,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -2963,6 +3277,196 @@ typedef $$PresetsTableProcessedTableManager =
       PresetRow,
       PrefetchHooks Function()
     >;
+typedef $$MyEffectsTableCreateCompanionBuilder = MyEffectsCompanion Function({
+  required String id,
+  required String name,
+  required String effectJson,
+  required int createdAt,
+  Value<int> rowid,
+});
+typedef $$MyEffectsTableUpdateCompanionBuilder = MyEffectsCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> effectJson,
+  Value<int> createdAt,
+  Value<int> rowid,
+});
+
+class $$MyEffectsTableFilterComposer
+    extends Composer<_$AppDatabase, $MyEffectsTable> {
+  $$MyEffectsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get effectJson => $composableBuilder(
+    column: $table.effectJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MyEffectsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MyEffectsTable> {
+  $$MyEffectsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get effectJson => $composableBuilder(
+    column: $table.effectJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MyEffectsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MyEffectsTable> {
+  $$MyEffectsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get effectJson => $composableBuilder(
+    column: $table.effectJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$MyEffectsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MyEffectsTable,
+          MyEffectRow,
+          $$MyEffectsTableFilterComposer,
+          $$MyEffectsTableOrderingComposer,
+          $$MyEffectsTableAnnotationComposer,
+          $$MyEffectsTableCreateCompanionBuilder,
+          $$MyEffectsTableUpdateCompanionBuilder,
+          (
+            MyEffectRow,
+            BaseReferences<_$AppDatabase, $MyEffectsTable, MyEffectRow>,
+          ),
+          MyEffectRow,
+          PrefetchHooks Function()
+        > {
+  $$MyEffectsTableTableManager(_$AppDatabase db, $MyEffectsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MyEffectsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MyEffectsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MyEffectsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> effectJson = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MyEffectsCompanion(
+                id: id,
+                name: name,
+                effectJson: effectJson,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String effectJson,
+                required int createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MyEffectsCompanion.insert(
+                id: id,
+                name: name,
+                effectJson: effectJson,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MyEffectsTable, MyEffectRow>(table),
+                  BaseReferences<_$AppDatabase, $MyEffectsTable, MyEffectRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MyEffectsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MyEffectsTable,
+      MyEffectRow,
+      $$MyEffectsTableFilterComposer,
+      $$MyEffectsTableOrderingComposer,
+      $$MyEffectsTableAnnotationComposer,
+      $$MyEffectsTableCreateCompanionBuilder,
+      $$MyEffectsTableUpdateCompanionBuilder,
+      (
+        MyEffectRow,
+        BaseReferences<_$AppDatabase, $MyEffectsTable, MyEffectRow>,
+      ),
+      MyEffectRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2977,4 +3481,6 @@ class $AppDatabaseManager {
       $$TemplateMarksTableTableManager(_db, _db.templateMarks);
   $$PresetsTableTableManager get presets =>
       $$PresetsTableTableManager(_db, _db.presets);
+  $$MyEffectsTableTableManager get myEffects =>
+      $$MyEffectsTableTableManager(_db, _db.myEffects);
 }

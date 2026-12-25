@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/features/camera/face_fx/face_model.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/look_bake.dart';
+import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
@@ -41,7 +43,7 @@ class LiveThumbs extends ChangeNotifier {
     if (f == null) return null;
     final amount = layer.intensity / 100;
     // 렌즈마다 색표가 달라도 열쇠엔 안 넣는다: 렌즈를 바꾸면 새 프레임이 와서 다시 굽는다.
-    final key = '${slot.id}@${layer.intensity}@${layer.effectsJson}@${layer.ops}';
+    final key = _keyOf(slot, layer);
     final hit = _done[key];
     // 굽는 중 표시는 프레임마다 따로: 앞 프레임 굽기가 밀려 있어도 새 프레임 굽기를 건다 (앞 것은 건너뛴다).
     final job = '$key#$_gen';
@@ -67,6 +69,25 @@ class LiveThumbs extends ChangeNotifier {
     return hit?.$2;
   }
 
+  /// 저장한 효과를 씌워 볼 내 얼굴: 칸 [slot] 의 색을 입힌 그림과 그 그림의 얼굴.
+  /// 얼굴이 잠깐 안 잡히면 마지막으로 잡힌 것을 그대로 쓴다 (깜빡이지 않게). 한 번도 없으면 null.
+  FacePhoto? faceFor(FilterSlot slot, FilterLayer layer) {
+    final image = slot.filter == null ? _frame : imageFor(slot, layer);
+    final gen = slot.filter == null ? _gen : _genOf(slot, layer);
+    if (image != null && _faces[gen] != null) {
+      return _met[slot.id!] = (image: image, face: _faces[gen]!);
+    }
+    return _met[slot.id!];
+  }
+
+  int _genOf(FilterSlot slot, FilterLayer layer) => _done[_keyOf(slot, layer)]?.$1 ?? -1;
+
+  static String _keyOf(FilterSlot slot, FilterLayer layer) =>
+      '${slot.id}@${layer.intensity}@${layer.effectsJson}@${layer.ops}';
+
+  final _faces = <int, FaceGeometry?>{};
+  final _met = <String, FacePhoto>{};
+
   void _onFrame() {
     final t = source.value;
     if (t == null || t.gen == _decoding) return;
@@ -76,6 +97,10 @@ class LiveThumbs extends ChangeNotifier {
       _frame = image;
       _lens = t.lens;
       _gen = t.gen;
+      _faces[t.gen] = t.face;
+      while (_faces.length > 8) {
+        _faces.remove(_faces.keys.first);
+      }
       notifyListeners();
     });
   }

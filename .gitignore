@@ -41,3 +41,5 @@ apps/mobile/lib/l10n/gen/
 
 # 기기 시험 결과 (tool/device/run.sh)
 /out/
+
+__pycache__/

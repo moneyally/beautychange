@@ -10,6 +10,7 @@ import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/device/device_tier.dart';
+import 'package:beautychange/core/l10n/camera_labels.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
@@ -20,6 +21,7 @@ import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/camera_picker_sheet.dart';
 import 'package:beautychange/features/camera/capture_review.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
+import 'package:beautychange/features/camera/face_fx/face_fx_thumb.dart';
 import 'package:beautychange/features/camera/focus_point.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
@@ -30,6 +32,8 @@ import 'package:beautychange/features/camera/video/video_review.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
     show SaveAlreadySaved, SaveDone, SaveFailed, SaveNeedsPro, SaveOutcome;
 import 'package:beautychange/features/editor/param_deck.dart';
+import 'package:beautychange/features/my_effects/my_effect_sheet.dart';
+import 'package:beautychange/features/my_effects/my_effect_store.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -92,6 +96,66 @@ class _CameraPageState extends ConsumerState<CameraPage>
     setState(() => _picking = true);
     await showCameraPicker(context, still: live?.still());
     if (mounted) setState(() => _picking = false);
+  }
+
+  /// 찍는 화면의 안내. 셔터 띠 위에 띄운다 — 아래에 띄우면 사라질 때까지 셔터를 덮어 못 찍는다.
+  void _say(ScaffoldMessengerState messenger, String text, [SnackBarAction? action]) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        key: const ValueKey('camera.toast'),
+        content: Text(text),
+        action: action,
+        persist: false,
+        margin: const EdgeInsets.fromLTRB(
+          BcSpace.lg,
+          0,
+          BcSpace.lg,
+          BcSpace.md * 2 + FilterCarousel.height + BcSize.touchTarget + BcSpace.lg,
+        ),
+      ),
+    );
+
+  /// 지금 화면을 내 효과로 저장한다. 이름은 알아서 붙이고, 바꾸고 싶으면 안내에서 바로 바꾼다 (묻고 저장하지 않는다).
+  Future<void> _saveLook() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final s = ref.read(cameraControllerProvider);
+    final base = switch ((s.faceEffect, s.camera)) {
+      (final e?, _) => faceEffectLabel(l, e.id),
+      (_, final c?) => cameraLabel(l, c.id),
+      _ => l.myEffectTitle,
+    };
+    unawaited(HapticFeedback.mediumImpact());
+    final made = await _camera.saveLook((n) => n == 1 ? base : '$base $n');
+    if (made == null || !mounted) return;
+    _say(
+      messenger,
+      l.myEffectSavedToast,
+      SnackBarAction(label: l.projectsRename, onPressed: () => unawaited(_editLook(made))),
+    );
+  }
+
+  /// 내 효과 이름 바꾸기·지우기.
+  Future<void> _editLook(SavedLook look) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final edit = await showMyEffectSheet(context, look);
+    if (!mounted) return;
+    switch (edit) {
+      case null:
+        return;
+      case MyEffectRenamed(:final name):
+        await ref.read(myEffectsProvider.notifier).rename(look.id, name);
+      case MyEffectDeleted():
+        final bringBack = await _camera.deleteLook(look.id);
+        if (!messenger.mounted) return;
+        _say(
+          messenger,
+          l.myEffectDeletedToast,
+          SnackBarAction(label: l.editorUndo, onPressed: () => unawaited(bringBack())),
+        );
+    }
   }
 
   /// 왼쪽 도구 줄을 끝까지 펼쳤나.
@@ -601,7 +665,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
         if (!mounted) return;
         await _start();
       }
-      messenger.showSnackBar(SnackBar(content: Text(l.cameraVideoAgain)));
+      _say(messenger, l.cameraVideoAgain);
       return;
     }
     _holdZoom = s.zoom;
@@ -649,8 +713,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
     if (s.lastVideo != null) {
       ref.read(appSettingsProvider.notifier).update((x) => x.copyWith(videoTried: true));
     } else if (s.error != null && s.status == CameraStatus.ready) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).cameraVideoFailed)));
+      _say(ScaffoldMessenger.of(context), AppLocalizations.of(context).cameraVideoFailed);
     }
   }
 
@@ -755,8 +818,10 @@ class _CameraPageState extends ConsumerState<CameraPage>
 
   Future<void> _openFaceEffects() async {
     final s = ref.read(cameraControllerProvider);
+    final engine = ref.read(cameraEngineProvider);
     final picked = await showFaceEffectSheet(
       context,
+      still: engine is LiveCameraView ? (engine as LiveCameraView).liveLook?.still() : null,
       catalog: ref.read(faceEffectCatalogProvider),
       selected: s.faceEffect,
       wearsGlasses: s.anyFaceWearsGlasses,
@@ -953,6 +1018,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                           : () => unawaited(_onHoldStart(lock: true)),
                                       clock: _clock,
                                       lockNear: _lockNear,
+                                      onEditLook: (x) => unawaited(_editLook(x)),
                                       onPreview: (i) => _camera.previewSplit(
                                         SplitFrame(leftIndex: i, rightIndex: i, split: 1),
                                       ),
@@ -988,10 +1054,16 @@ class _CameraPageState extends ConsumerState<CameraPage>
                             onGallery: () => unawaited(_openGallery()),
                             recentThumb: _photoAccess?.usable ?? false ? _recentThumb : null,
                             onPick: () => unawaited(_pickCamera(live)),
+                            onSaveLook: () => unawaited(_saveLook()),
+                            onEditLook: (x) => unawaited(_editLook(x)),
                             onOriginal: () {
-                              final i = s.order.slots.indexWhere((x) => x.filter == null);
-                              if (i < 0 || i == s.index) return;
+                              final i = s.order.originalIndex;
                               unawaited(HapticFeedback.selectionClick());
+                              // 색을 먼저 벗고, 색이 없으면 얼굴 효과를 벗는다.
+                              if (i == s.index) {
+                                unawaited(_camera.setFaceEffect(null));
+                                return;
+                              }
                               unawaited(_jumpTo(i));
                             },
                           ),
@@ -1604,11 +1676,22 @@ class _BottomBar extends ConsumerWidget {
     required this.onGallery,
     required this.onOriginal,
     required this.onPick,
+    required this.onSaveLook,
+    required this.onEditLook,
     this.recentThumb,
   });
 
   /// 최근 사진 썸네일 경로. null 이면 앨범 아이콘.
   final String? recentThumb;
+
+  /// 지금 쓰고 있는 것의 이름. 얼굴 효과만 켰으면 그 이름, 색도 있으면 둘 다.
+  String _wearing(AppLocalizations l) {
+    final look = slotLabel(l, state.slot);
+    final face = state.slot.saved == null ? state.faceEffect : null;
+    if (face == null) return look;
+    final worn = faceEffectLabel(l, face.id);
+    return state.slot.isOriginal ? worn : '$look · $worn';
+  }
 
   final CameraViewState state;
   final VoidCallback? onFlip;
@@ -1619,6 +1702,10 @@ class _BottomBar extends ConsumerWidget {
 
   /// 이름 칸 ⓧ: 원본(필터 없음)으로.
   final VoidCallback onOriginal;
+
+  /// 이름 칸 왼쪽: 지금 화면을 내 효과로 저장 / 내 효과면 이름 바꾸기·지우기.
+  final VoidCallback onSaveLook;
+  final ValueChanged<SavedLook> onEditLook;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1639,7 +1726,8 @@ class _BottomBar extends ConsumerWidget {
               onTap: onGallery,
             ),
             const SizedBox(width: BcSpace.sm),
-            // 지금 필터 이름 알약: 왼쪽 ☆ 즐겨찾기, 오른쪽 ⓧ 원본으로 (원본일 땐 없음).
+            // 지금 필터 이름 알약: 왼쪽 = 할 수 있는 일 하나(내 효과로 저장 · 내 효과 손보기 · ☆ 즐겨찾기),
+            // 오른쪽 ⓧ 원본으로 (원본일 땐 없음).
             Expanded(
               child: Container(
                 key: const ValueKey('camera.filterPill'),
@@ -1650,7 +1738,53 @@ class _BottomBar extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    if (ready && f != null && state.camera == null)
+                    if (ready && state.canSaveLook)
+                      // 아이콘만으로는 무슨 버튼인지 모른다 → 글자로.
+                      Tooltip(
+                        message: l.myEffectSave,
+                        excludeFromSemantics: true,
+                        child: Semantics(
+                          label: l.myEffectSave,
+                          button: true,
+                          excludeSemantics: true,
+                          child: InkWell(
+                            key: const ValueKey('camera.saveLook'),
+                            onTap: onSaveLook,
+                            borderRadius: BorderRadius.circular(BcRadius.pill),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: BcSize.touchTarget,
+                                minHeight: BcSize.touchTarget,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.bookmark_add_outlined, size: BcSpace.xl),
+                                    const SizedBox(width: BcSpace.xs),
+                                    Text(
+                                      l.commonSave,
+                                      textScaler: MediaQuery.textScalerOf(context)
+                                          .clamp(maxScaleFactor: 1.3),
+                                      style: Theme.of(context).textTheme.labelLarge
+                                          ?.copyWith(color: p.onCamera),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (ready && state.slot.saved != null)
+                      IconButton(
+                        key: const ValueKey('camera.editLook'),
+                        tooltip: l.myEffectManage,
+                        onPressed: () => onEditLook(state.slot.saved!),
+                        icon: const Icon(Icons.more_horiz),
+                      )
+                    else if (ready && f != null && state.camera == null)
                       IconButton(
                         tooltip: state.slot.favorite ? l.filterFavoriteRemove : l.filterFavoriteAdd,
                         onPressed: camera.toggleFavorite,
@@ -1673,7 +1807,7 @@ class _BottomBar extends ConsumerWidget {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    ready ? slotLabel(l, state.slot) : '',
+                                    ready ? _wearing(l) : '',
                                     key: const ValueKey('camera.filterName'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1688,7 +1822,7 @@ class _BottomBar extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    if (ready && f != null)
+                    if (ready && (!state.slot.isOriginal || state.faceEffect != null))
                       IconButton(
                         tooltip: l.cameraFilterOriginal,
                         onPressed: onOriginal,
@@ -1736,7 +1870,11 @@ class FilterCarousel extends StatefulWidget {
     this.onRecordHandsFree,
     this.lockNear = 0,
     this.liveThumbs,
+    this.onEditLook,
   });
+
+  /// 내 효과 동그라미를 길게 누르면.
+  final ValueChanged<SavedLook>? onEditLook;
 
   /// 셔터를 꾹 누르면 동영상 (못 찍는 엔진이면 null).
   final ShutterHold? hold;
@@ -1758,7 +1896,7 @@ class FilterCarousel extends StatefulWidget {
   final LiveThumbs? liveThumbs;
 
   /// 동그라미 한 칸 너비.
-  static const double item = 64;
+  static const double item = 76;
 
   /// 띠 높이 (셔터 고리 + 여유).
   static const double height = BcSize.shutter + BcSpace.sm;
@@ -1871,6 +2009,11 @@ class _FilterCarouselState extends State<FilterCarousel> {
                                     widget.onSelect(i);
                                   },
                             hold: i == s.index ? widget.hold : null,
+                            // 가운데는 꾹 = 동영상이라 옆에 있을 때만. (가운데 것은 이름 칸의 … 로)
+                            onLongPress: switch ((s.order.slots[i].saved, widget.onEditLook)) {
+                              (final x?, final edit?) when i != s.index => () => edit(x),
+                              _ => null,
+                            },
                           ),
                         ),
                       ),
@@ -1941,7 +2084,10 @@ class _FilterDot extends ConsumerStatefulWidget {
     required this.selected,
     required this.onTap,
     this.hold,
+    this.onLongPress,
   });
+
+  final VoidCallback? onLongPress;
 
   /// 가운데(셔터 자리)면 꾹 누르기 = 동영상.
   final ShutterHold? hold;
@@ -1987,7 +2133,7 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
     // 원본은 그림 없이 하얀 동그라미 (기본 셔터 모양).
     if (f == null) return;
     final thumbs = ref.read(filterThumbsProvider);
-    final hit = thumbs.cached(slot.id!);
+    final hit = thumbs.cached(slot.lookId!);
     if (hit != null) {
       _image = hit;
       return;
@@ -2014,6 +2160,12 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
     );
   }
 
+  /// 저장한 내 효과에 담긴 얼굴 효과.
+  FaceEffectDef? get _face => switch (widget.slot.saved?.faceEffect) {
+    final id? => ref.read(faceEffectCatalogProvider).byId(id),
+    null => null,
+  };
+
   Widget _dot(BuildContext context, ui.Image? image) {
     final p = BcTheme.of(context);
     final selected = widget.selected;
@@ -2027,6 +2179,7 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
       child: _DotTouch(
         onTap: widget.onTap,
         hold: widget.hold,
+        onLongPress: widget.onLongPress,
         child: AnimatedContainer(
           duration: BcMotion.fast,
           width: selected ? _FilterDot.size + 4 : _FilterDot.size,
@@ -2044,6 +2197,8 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
           alignment: Alignment.center,
           child: original
               ? null
+              : _face != null
+              ? FaceFxThumb(effect: _face!, photo: widget.live?.faceFor(widget.slot, widget.layer))
               : image != null
               ? RawImage(
                   image: image,
@@ -2067,9 +2222,11 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
   }
 }
 
-/// 동그라미 누르기: 톡 = [onTap], 꾹 = [hold].
+/// 동그라미 누르기: 톡 = [onTap], 꾹 = [hold] (가운데) 또는 [onLongPress] (옆 칸 내 효과).
 class _DotTouch extends StatelessWidget {
-  const new({required this.onTap, required this.hold, required this.child});
+  const new({required this.onTap, required this.hold, required this.child, this.onLongPress});
+
+  final VoidCallback? onLongPress;
 
   final VoidCallback? onTap;
   final ShutterHold? hold;
@@ -2090,6 +2247,12 @@ class _DotTouch extends StatelessWidget {
               TapGestureRecognizer.new,
               (r) => r.onTap = onTap,
             ),
+          if (hold == null && onLongPress != null)
+            LongPressGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                  LongPressGestureRecognizer.new,
+                  (r) => r.onLongPress = onLongPress,
+                ),
           if (hold != null)
             LongPressGestureRecognizer:
                 GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(

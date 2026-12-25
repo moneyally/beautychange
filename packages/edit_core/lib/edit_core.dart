@@ -7,6 +7,7 @@ library;
 export 'src/camera/filter_order.dart';
 export 'src/camera/filter_swipe.dart';
 export 'src/camera/look_ops.dart';
+export 'src/camera/saved_look.dart';
 export 'src/catalog/ai_template_def.dart';
 export 'src/catalog/camera_def.dart';
 export 'src/catalog/face_effect_def.dart';

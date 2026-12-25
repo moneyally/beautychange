@@ -15,6 +15,7 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
@@ -853,12 +854,20 @@ class _CameraPageState extends ConsumerState<CameraPage>
     final recording = s.recording;
     final hold = s.status == CameraStatus.ready && _camera.canRecord ? _hold : null;
 
-    return PopScope(
-      // 동영상을 찍거나 보는 중이면 뒤로 = 그만 찍기·다시 찍기 (실수로 다 잃지 않게).
-      canPop: recording == null && s.lastVideo == null,
-      onPopInvokedWithResult: (done, _) {
-        if (done || _videoProgress != null) return;
-        recording != null ? unawaited(_camera.finishVideo()) : _camera.clearVideo();
+    return BackGuard(
+      // 찍거나 보는 중이면 뒤로 = 그만 찍기·다시 찍기 (카메라에서 튕겨 나가지 않게). 보정 판이 열려 있으면 판만 닫는다.
+      canPop: recording == null && s.lastVideo == null && s.lastCapture == null && !_beautyOpen,
+      onBack: () {
+        if (_videoProgress != null || _saving) return;
+        if (recording != null) {
+          unawaited(_camera.finishVideo());
+        } else if (s.lastVideo != null) {
+          _camera.clearVideo();
+        } else if (s.lastCapture != null) {
+          _camera.clearCapture();
+        } else {
+          setState(() => _beautyOpen = false);
+        }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
@@ -1736,101 +1745,107 @@ class _BottomBar extends ConsumerWidget {
                   color: p.onCamera.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(BcRadius.pill),
                 ),
-                child: Row(
-                  children: [
-                    if (ready && state.canSaveLook)
-                      // 아이콘만으로는 무슨 버튼인지 모른다 → 글자로.
-                      Tooltip(
-                        message: l.myEffectSave,
-                        excludeFromSemantics: true,
-                        child: Semantics(
-                          label: l.myEffectSave,
-                          button: true,
-                          excludeSemantics: true,
-                          child: InkWell(
-                            key: const ValueKey('camera.saveLook'),
-                            onTap: onSaveLook,
-                            borderRadius: BorderRadius.circular(BcRadius.pill),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minWidth: BcSize.touchTarget,
-                                minHeight: BcSize.touchTarget,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.bookmark_add_outlined, size: BcSpace.xl),
-                                    const SizedBox(width: BcSpace.xs),
-                                    Text(
-                                      l.commonSave,
-                                      textScaler: MediaQuery.textScalerOf(context)
-                                          .clamp(maxScaleFactor: 1.3),
-                                      style: Theme.of(context).textTheme.labelLarge
-                                          ?.copyWith(color: p.onCamera),
-                                    ),
-                                  ],
+                child: LayoutBuilder(
+                  builder: (context, box) => Row(
+                    children: [
+                      if (ready && state.canSaveLook)
+                        // 아이콘만으로는 무슨 버튼인지 모른다 → 글자로.
+                        Tooltip(
+                          message: l.myEffectSave,
+                          excludeFromSemantics: true,
+                          child: Semantics(
+                            label: l.myEffectSave,
+                            button: true,
+                            excludeSemantics: true,
+                            child: InkWell(
+                              key: const ValueKey('camera.saveLook'),
+                              onTap: onSaveLook,
+                              borderRadius: BorderRadius.circular(BcRadius.pill),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: BcSize.touchTarget,
+                                  minHeight: BcSize.touchTarget,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.bookmark_add_outlined, size: BcSpace.xl),
+                                      // 좁은 폰에선 이름 자리를 먼저 준다.
+                                      if (box.maxWidth >= 220) const SizedBox(width: BcSpace.xs),
+                                      if (box.maxWidth >= 220)
+                                        Text(
+                                          l.commonSave,
+                                          textScaler: MediaQuery.textScalerOf(context)
+                                              .clamp(maxScaleFactor: 1.3),
+                                          style: Theme.of(context).textTheme.labelLarge
+                                              ?.copyWith(color: p.onCamera),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      )
-                    else if (ready && state.slot.saved != null)
-                      IconButton(
-                        key: const ValueKey('camera.editLook'),
-                        tooltip: l.myEffectManage,
-                        onPressed: () => onEditLook(state.slot.saved!),
-                        icon: const Icon(Icons.more_horiz),
-                      )
-                    else if (ready && f != null && state.camera == null)
-                      IconButton(
-                        tooltip: state.slot.favorite ? l.filterFavoriteRemove : l.filterFavoriteAdd,
-                        onPressed: camera.toggleFavorite,
-                        icon: Icon(state.slot.favorite ? Icons.star : Icons.star_border),
-                      )
-                    else
-                      const SizedBox(width: BcSize.touchTarget),
-                    Expanded(
-                      child: Semantics(
-                        button: ready,
-                        hint: ready ? l.cameraPickerOpen : null,
-                        child: InkWell(
-                          key: const ValueKey('camera.pickerOpen'),
-                          onTap: ready ? onPick : null,
-                          borderRadius: BorderRadius.circular(BcRadius.pill),
-                          child: SizedBox(
-                            height: BcSize.touchTarget,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    ready ? _wearing(l) : '',
-                                    key: const ValueKey('camera.filterName'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.titleSmall
-                                        ?.copyWith(color: p.onCamera),
+                        )
+                      else if (ready && state.slot.saved != null)
+                        IconButton(
+                          key: const ValueKey('camera.editLook'),
+                          tooltip: l.myEffectManage,
+                          onPressed: () => onEditLook(state.slot.saved!),
+                          icon: const Icon(Icons.more_horiz),
+                        )
+                      else if (ready && f != null && state.camera == null)
+                        IconButton(
+                          tooltip: state.slot.favorite
+                              ? l.filterFavoriteRemove
+                              : l.filterFavoriteAdd,
+                          onPressed: camera.toggleFavorite,
+                          icon: Icon(state.slot.favorite ? Icons.star : Icons.star_border),
+                        )
+                      else
+                        const SizedBox(width: BcSize.touchTarget),
+                      Expanded(
+                        child: Semantics(
+                          button: ready,
+                          hint: ready ? l.cameraPickerOpen : null,
+                          child: InkWell(
+                            key: const ValueKey('camera.pickerOpen'),
+                            onTap: ready ? onPick : null,
+                            borderRadius: BorderRadius.circular(BcRadius.pill),
+                            child: SizedBox(
+                              height: BcSize.touchTarget,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      ready ? _wearing(l) : '',
+                                      key: const ValueKey('camera.filterName'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context).textTheme.titleSmall
+                                          ?.copyWith(color: p.onCamera),
+                                    ),
                                   ),
-                                ),
-                                if (ready) const Icon(Icons.expand_less, size: BcSpace.xl),
-                              ],
+                                  if (ready) const Icon(Icons.expand_less, size: BcSpace.xl),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    if (ready && (!state.slot.isOriginal || state.faceEffect != null))
-                      IconButton(
-                        tooltip: l.cameraFilterOriginal,
-                        onPressed: onOriginal,
-                        icon: const Icon(Icons.cancel_outlined),
-                      )
-                    else
-                      const SizedBox(width: BcSize.touchTarget),
-                  ],
+                      if (ready && (!state.slot.isOriginal || state.faceEffect != null))
+                        IconButton(
+                          tooltip: l.cameraFilterOriginal,
+                          onPressed: onOriginal,
+                          icon: const Icon(Icons.cancel_outlined),
+                        )
+                      else
+                        const SizedBox(width: BcSize.touchTarget),
+                    ],
+                  ),
                 ),
               ),
             ),

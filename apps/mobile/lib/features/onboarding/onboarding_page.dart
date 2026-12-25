@@ -6,6 +6,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/camera_labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -56,11 +57,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     // 시스템 뒤로 = 앞 단계 (첫 단계에서만 앱을 닫는다, 설계서 1장).
-    return PopScope(
+    return BackGuard(
       canPop: _step == _Step.value,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
+      onBack: _back,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         // 첫 단계는 사진의 밝은 하늘이 시계 뒤에 온다 → 화면이 어두워도 검은 시계.
         value: statusBarOn(_step == _Step.value ? Brightness.light : Theme.of(context).brightness),

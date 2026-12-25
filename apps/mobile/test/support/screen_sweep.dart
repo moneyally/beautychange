@@ -192,7 +192,7 @@ Finder tappables() => find
     )
     .hitTestable();
 
-class _Run {
+class SweepRun {
   new(this.tester, this.screen, this.device);
 
   final WidgetTester tester;
@@ -290,7 +290,7 @@ void sweep(int part) {
           errors.add([d.exceptionAsString().split('\n').first, ?where].join(' @ '));
         };
         try {
-          final run = _Run(tester, screen, device);
+          final run = SweepRun(tester, screen, device);
           await run.open();
           run.check('열기');
           final count = tappables().evaluate().length;

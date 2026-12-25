@@ -14,6 +14,7 @@ import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
@@ -111,7 +112,27 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     _baked = null;
   }
 
-  void _leave() => context.canPop() ? context.pop() : context.go(Routes.home);
+  /// 고쳤는데 아직 저장도 공유도 안 했나.
+  bool get _dirty {
+    final stage = _stage;
+    if (stage == null) return false;
+    final whole = stage.length < VideoPage.longest ? stage.length : VideoPage.longest;
+    final touched =
+        _filter != null || _smooth > 0 || !_sound || _start > Duration.zero || _end != whole;
+    return touched && _kept != _choice;
+  }
+
+  /// 지금 고른 값과, 마지막으로 저장·공유한 값.
+  Object get _choice => (_filter?.id, _amount, _smooth, _sound, _start, _end);
+  Object? _kept;
+
+  void _leave() => context.popOrHome();
+
+  Future<void> _askLeave() async {
+    if (_progress != null) return;
+    if (_dirty && !await confirmLeave(context)) return;
+    if (mounted) _leave();
+  }
 
   Future<void> _pick() async {
     String? path;
@@ -291,6 +312,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
         if (!mounted) return;
         _baked = (path: path, key: key);
       }
+      _kept = _choice;
       if (share) {
         log(EvEnding.shared);
         try {
@@ -321,14 +343,15 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     final l = AppLocalizations.of(context);
     final stage = _stage;
     final busy = _progress != null;
-    return PopScope(
-      canPop: !busy,
+    return BackGuard(
+      canPop: !busy && !_dirty && context.canPop(),
+      onBack: () => unawaited(_askLeave()),
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
             key: const ValueKey('video.close'),
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-            onPressed: busy ? null : _leave,
+            onPressed: busy ? null : () => unawaited(_askLeave()),
             icon: const Icon(Icons.close),
           ),
           title: Text(l.videoEditTitle),

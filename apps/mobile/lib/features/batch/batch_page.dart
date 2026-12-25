@@ -10,6 +10,7 @@ import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
@@ -371,11 +372,9 @@ class _BatchPageState extends ConsumerState<BatchPage> {
     ref.watch(entitlementsProvider);
     final saving = _saving;
     final can = saving == null && _todo.isNotEmpty;
-    return PopScope(
+    return BackGuard(
       canPop: !_dirty && saving == null && context.canPop(),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_leave());
-      },
+      onBack: () => unawaited(_leave()),
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(

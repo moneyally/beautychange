@@ -6,10 +6,12 @@ import 'dart:typed_data';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
 import 'package:beautychange/features/camera/face_fx/face_fx_paint.dart';
 import 'package:beautychange/features/camera/face_fx/face_fx_recipes.dart';
+import 'package:beautychange/features/camera/face_fx/face_model.dart';
 import 'package:beautychange/features/camera/face_fx/face_pose.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -368,20 +370,27 @@ void main() {
   });
 
   testWidgets('효과 판: 글리터 묶음이 있고, 칸마다 실제 효과 그림이 그려진다', (tester) async {
+    // 견본 얼굴 그림은 진짜 시간에 풀린다 → 미리 풀어 둔다.
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final model = await tester.runAsync(() => container.read(faceModelProvider.future));
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('en'),
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showFaceEffectSheet(
-              context,
-              catalog: FaceEffectCatalog(builtInFaceEffectGroups, builtInFaceEffects),
-              selected: null,
-              wearsGlasses: false,
+      ProviderScope(
+        overrides: [faceModelProvider.overrideWith((_) => model!)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showFaceEffectSheet(
+                context,
+                catalog: FaceEffectCatalog(builtInFaceEffectGroups, builtInFaceEffects),
+                selected: null,
+                wearsGlasses: false,
+              ),
+              child: const Text('open'),
             ),
-            child: const Text('open'),
           ),
         ),
       ),

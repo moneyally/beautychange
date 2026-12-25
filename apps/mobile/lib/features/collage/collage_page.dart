@@ -10,6 +10,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
@@ -331,11 +332,9 @@ class _CollagePageState extends ConsumerState<CollagePage> {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
     final ready = _c.full && !_busy;
-    return PopScope(
+    return BackGuard(
       canPop: !_touched && !_busy && context.canPop(),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_leave());
-      },
+      onBack: () => unawaited(_leave()),
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(

@@ -5,6 +5,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
@@ -140,6 +141,11 @@ class _AiErasePageState extends ConsumerState<AiErasePage> {
     }
   }
 
+  Future<void> _askLeave() async {
+    if (_busy) return;
+    if (await confirmLeave(context) && mounted) context.popOrHome();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -147,93 +153,100 @@ class _AiErasePageState extends ConsumerState<AiErasePage> {
     final theme = Theme.of(context);
     final png = _png;
     final size = _size;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.aiEraseTitle),
-        actions: [
-          IconButton(
-            key: const ValueKey('ai.erase.undo'),
-            tooltip: l.aiEraseUndo,
-            icon: const Icon(Icons.undo),
-            onPressed: _strokes.isEmpty || _busy ? null : _undo,
-          ),
-          IconButton(
-            key: const ValueKey('ai.erase.redo'),
-            tooltip: l.aiEraseRedo,
-            icon: const Icon(Icons.redo),
-            onPressed: _undone.isEmpty || _busy ? null : _redo,
-          ),
-          IconButton(
-            key: const ValueKey('ai.erase.clear'),
-            tooltip: l.aiEraseClearAll,
-            icon: const Icon(Icons.layers_clear_outlined),
-            onPressed: _strokes.isEmpty || _busy ? null : _clear,
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: switch ((png, size)) {
-                (final png?, final size?) => ZoomStage(
-                  builder: (context, zoom) => Padding(
-                    padding: const EdgeInsets.all(BcSpace.lg),
-                    child: EraseCanvas(
-                      png: png,
-                      size: size,
-                      strokes: [..._strokes, ?_current],
-                      color: p.accent,
-                      brush: _brush,
-                      erasing: _erasing,
-                      zoom: zoom,
-                      enabled: !_busy,
-                      onChanged: (s) => setState(() => _current = s),
-                      onDone: _done,
-                    ),
-                  ),
-                ),
-                _ when _failed => Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(BcSpace.xxl),
-                    child: KeepWordsText(
-                      l.aiErrorPhoto,
-                      key: const ValueKey('ai.erase.failed'),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyLarge?.copyWith(color: p.textSecondary),
-                    ),
-                  ),
-                ),
-                _ => const Center(child: CircularProgressIndicator()),
-              },
+    return BackGuard(
+      // 칠한 것이 있으면 묻고 나간다.
+      canPop: _strokes.isEmpty && !_busy,
+      onBack: () => unawaited(_askLeave()),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l.aiEraseTitle),
+          actions: [
+            IconButton(
+              key: const ValueKey('ai.erase.undo'),
+              tooltip: l.aiEraseUndo,
+              icon: const Icon(Icons.undo),
+              onPressed: _strokes.isEmpty || _busy ? null : _undo,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(BcSpace.lg, 0, BcSpace.lg, BcSpace.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  KeepWordsText(
-                    l.aiEraseHint,
-                    style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
-                  ),
-                  const SizedBox(height: BcSpace.xs),
-                  _tools(l),
-                  const SizedBox(height: BcSpace.xs),
-                  FilledButton(
-                    key: const ValueKey('ai.erase.send'),
-                    // 칠하기 전엔 흐리게 (위 안내가 할 일을 말한다). 알림 띄우기는 버튼을 가려서 쓰지 않는다.
-                    onPressed: png == null || _busy || !_painted ? null : () => unawaited(_send()),
-                    child: _busy
-                        ? const SizedBox.square(
-                            dimension: BcSpace.lg,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(l.aiEraseSendButton),
-                  ),
-                ],
-              ),
+            IconButton(
+              key: const ValueKey('ai.erase.redo'),
+              tooltip: l.aiEraseRedo,
+              icon: const Icon(Icons.redo),
+              onPressed: _undone.isEmpty || _busy ? null : _redo,
+            ),
+            IconButton(
+              key: const ValueKey('ai.erase.clear'),
+              tooltip: l.aiEraseClearAll,
+              icon: const Icon(Icons.layers_clear_outlined),
+              onPressed: _strokes.isEmpty || _busy ? null : _clear,
             ),
           ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: switch ((png, size)) {
+                  (final png?, final size?) => ZoomStage(
+                    builder: (context, zoom) => Padding(
+                      padding: const EdgeInsets.all(BcSpace.lg),
+                      child: EraseCanvas(
+                        png: png,
+                        size: size,
+                        strokes: [..._strokes, ?_current],
+                        color: p.accent,
+                        brush: _brush,
+                        erasing: _erasing,
+                        zoom: zoom,
+                        enabled: !_busy,
+                        onChanged: (s) => setState(() => _current = s),
+                        onDone: _done,
+                      ),
+                    ),
+                  ),
+                  _ when _failed => Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(BcSpace.xxl),
+                      child: KeepWordsText(
+                        l.aiErrorPhoto,
+                        key: const ValueKey('ai.erase.failed'),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyLarge?.copyWith(color: p.textSecondary),
+                      ),
+                    ),
+                  ),
+                  _ => const Center(child: CircularProgressIndicator()),
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(BcSpace.lg, 0, BcSpace.lg, BcSpace.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    KeepWordsText(
+                      l.aiEraseHint,
+                      style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                    ),
+                    const SizedBox(height: BcSpace.xs),
+                    _tools(l),
+                    const SizedBox(height: BcSpace.xs),
+                    FilledButton(
+                      key: const ValueKey('ai.erase.send'),
+                      // 칠하기 전엔 흐리게 (위 안내가 할 일을 말한다). 알림 띄우기는 버튼을 가려서 쓰지 않는다.
+                      onPressed: png == null || _busy || !_painted
+                          ? null
+                          : () => unawaited(_send()),
+                      child: _busy
+                          ? const SizedBox.square(
+                              dimension: BcSpace.lg,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(l.aiEraseSendButton),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

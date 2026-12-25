@@ -5088,6 +5088,18 @@
   "@collageSaveFailed": {
     "description": "콜라주 저장이 안 됐을 때 알림"
   },
+  "editLeaveTitle": "여기서 나갈까요",
+  "@editLeaveTitle": {
+    "description": "고치던 것을 두고 나갈 때 확인 창 제목 (영상·스티커·지우기)"
+  },
+  "editLeaveBody": "나가면 지금 고친 게 사라져요. 원본은 앨범에 그대로 있어요.",
+  "@editLeaveBody": {
+    "description": "고치던 것을 두고 나갈 때 확인 창 본문"
+  },
+  "editLeaveStay": "계속하기",
+  "@editLeaveStay": {
+    "description": "나가지 않고 계속 고치는 단추"
+  },
   "collageLeaveTitle": "콜라주를 그만둘까요",
   "@collageLeaveTitle": {
     "description": "만들던 콜라주를 두고 나갈 때 확인 창 제목"

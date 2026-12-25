@@ -4,10 +4,12 @@ import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/erase_mask.dart';
@@ -213,47 +215,62 @@ class _StickerPageState extends ConsumerState<StickerPage> {
     }
   }
 
+  Future<void> _askLeave() async {
+    if (_busy) return;
+    if (await confirmLeave(context) && mounted) context.popOrHome();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final ready = _made != null && !_touching;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.stickerTitle),
-        actions: [
-          if (_touching)
-            IconButton(
-              key: const ValueKey('sticker.undo'),
-              tooltip: l.aiEraseUndo,
-              icon: const Icon(Icons.undo),
-              onPressed: _strokes.isEmpty || _busy ? null : () => setState(_strokes.removeLast),
-            )
-          else if (ready) ...[
-            IconButton(
-              key: const ValueKey('sticker.save'),
-              tooltip: l.stickerSave,
-              icon: const Icon(Icons.file_download_outlined),
-              onPressed: _busy ? null : () => unawaited(_save()),
-            ),
-            IconButton(
-              key: const ValueKey('sticker.share'),
-              tooltip: l.stickerShare,
-              icon: const Icon(Icons.ios_share),
-              onPressed: _busy ? null : () => unawaited(_share()),
-            ),
-          ],
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(child: _stage(l)),
-            if (!_failed && _photo != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.sm, BcSpace.lg, BcSpace.md),
-                child: _touching ? _brushBar(l) : _doneBar(l),
+    return BackGuard(
+      // 칠한 것이 있으면 묻고 나간다.
+      canPop: _strokes.isEmpty && !_busy,
+      onBack: () => unawaited(_askLeave()),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l.stickerTitle),
+          actions: [
+            if (_touching)
+              IconButton(
+                key: const ValueKey('sticker.undo'),
+                tooltip: l.aiEraseUndo,
+                icon: const Icon(Icons.undo),
+                onPressed: _strokes.isEmpty || _busy ? null : () => setState(_strokes.removeLast),
+              )
+            else if (ready) ...[
+              IconButton(
+                key: const ValueKey('sticker.save'),
+                tooltip: l.stickerSave,
+                icon: const Icon(Icons.file_download_outlined),
+                onPressed: _busy ? null : () => unawaited(_save()),
               ),
+              IconButton(
+                key: const ValueKey('sticker.share'),
+                tooltip: l.stickerShare,
+                icon: const Icon(Icons.ios_share),
+                onPressed: _busy ? null : () => unawaited(_share()),
+              ),
+            ],
           ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(child: _stage(l)),
+              if (!_failed && _photo != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    BcSpace.lg,
+                    BcSpace.sm,
+                    BcSpace.lg,
+                    BcSpace.md,
+                  ),
+                  child: _touching ? _brushBar(l) : _doneBar(l),
+                ),
+            ],
+          ),
         ),
       ),
     );

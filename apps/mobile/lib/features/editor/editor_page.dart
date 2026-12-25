@@ -12,6 +12,7 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/editor/bend_frame.dart';
@@ -101,12 +102,11 @@ class EditorPage extends ConsumerWidget {
 
     if (s.status == EditorStatus.empty) return const _PickPhoto();
 
-    return PopScope(
+    return BackGuard(
       // 온보딩에서 context.go 로 바로 들어오면 밑에 화면이 없다. 그때 뒤로 가기가 앱을 끄지 않게
       // 직접 받아서 홈으로 보낸다.
       canPop: s.draft == null && context.canPop(),
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
+      onBack: () {
         if (s.draft != null) {
           c.cancelTool();
         } else {

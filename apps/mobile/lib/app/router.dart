@@ -305,11 +305,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.aiTemplate,
         // 표지 카드를 누르면 화면이 커지며 스며든다 (설계서 0장 화면 전환).
-        pageBuilder: (_, state) => CustomTransitionPage(
-          key: state.pageKey,
-          transitionDuration: BcMotion.sheet,
-          reverseTransitionDuration: BcMotion.baseValue,
-          child: PageWidth(
+        // 아이폰은 기기 전환 그대로 — 직접 만든 전환은 왼쪽 끝 밀기가 안 된다.
+        pageBuilder: (context, state) => _zoomPage(
+          context,
+          state,
+          PageWidth(
             child: AiTemplatePage(
               key: ValueKey(state.uri.toString()),
               templateId: state.uri.queryParameters['id'] ?? '',
@@ -317,17 +317,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               idSpec: state.uri.queryParameters['spec'],
             ),
           ),
-          transitionsBuilder: (context, a, _, child) {
-            if (MediaQuery.disableAnimationsOf(context)) return child;
-            final curved = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
-            return FadeTransition(
-              opacity: curved,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: _zoomFrom, end: 1).animate(curved),
-                child: child,
-              ),
-            );
-          },
         ),
       ),
       GoRoute(
@@ -366,15 +355,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.paywall,
-        pageBuilder: (_, state) => MaterialPage(
-          fullscreenDialog: true,
-          child: PageWidth(
-            dark: true,
-            child: PaywallPage(
-              trigger: EvTrigger.values.firstWhere(
-                (t) => t.wire == state.uri.queryParameters['trigger'],
-                orElse: () => EvTrigger.settings,
-              ),
+        builder: (_, state) => PageWidth(
+          dark: true,
+          child: PaywallPage(
+            trigger: EvTrigger.values.firstWhere(
+              (t) => t.wire == state.uri.queryParameters['trigger'],
+              orElse: () => EvTrigger.settings,
             ),
           ),
         ),
@@ -384,6 +370,28 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+/// 누른 카드가 커지며 열리는 화면 (안드로이드). 아이폰은 기기 전환 그대로라 왼쪽 끝 밀기가 된다.
+Page<void> _zoomPage(BuildContext context, GoRouterState state, Widget child) =>
+    Theme.of(context).platform == TargetPlatform.iOS
+    ? MaterialPage(key: state.pageKey, child: child)
+    : CustomTransitionPage(
+        key: state.pageKey,
+        transitionDuration: BcMotion.sheet,
+        reverseTransitionDuration: BcMotion.baseValue,
+        child: child,
+        transitionsBuilder: (context, a, _, child) {
+          if (MediaQuery.disableAnimationsOf(context)) return child;
+          final curved = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: _zoomFrom, end: 1).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      );
 
 /// 템플릿 화면이 열릴 때 시작 크기.
 const _zoomFrom = 0.94;

@@ -24,4 +24,5 @@ Layer kinds (exactly one key per layer besides common keys):
 5. "ai": {"ai":"english prompt"} runs AFTER the shutter on the photo by an image AI (not live). Use for things that need a brand new realistic picture (aging, anime redraw, clothes...). 
 6. "model": {"model":"make","prompt":"3D object made once by AI or picked"} on a face point/head/floor: a 3D object that turns with the head. (test render: labelled placeholder.)
 "sound": {"sound":"bell|pop|...","when":"expr"} and {"voice":"pitch expr"} are allowed as extra layers.
+7. "scatter": many tiny tilted mirror flakes on the real face surface (glitter, petals, hearts, foil, hair dust, snow). "gems": cut stones/pearls along face lines. Values and examples: SKILL.md table, scripts/looks.py.
 Common keys on any layer: "only":"person|hair|face|body|clothes|bg|lips" (limits to that part), "behind":"person|hair|face" (hidden behind that part), "show":"expr" (drawn only if nonzero).

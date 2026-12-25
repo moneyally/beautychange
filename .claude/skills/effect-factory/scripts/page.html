@@ -2,13 +2,18 @@
 <script type=importmap>{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
 <script type=module>
 import * as T from 'three'; import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'; import {build} from './glasses.js';
-let R,env,sc,cam,W,H,occ;
+let R,env,env2,sc,cam,W,H,occ;
 const V=(...a)=>new T.Vector3(...a);
-window.init=async(w,h)=>{W=w;H=h;R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setPixelRatio(1);R.setSize(w,h);R.toneMapping=T.NeutralToneMapping;R.toneMappingExposure=1.0;const pm=new T.PMREMGenerator(R);env=pm.fromScene(new RoomEnvironment(),.03).texture;cam=new T.OrthographicCamera(0,w,h,0,-4000,4000);cam.position.z=0};
+// 비치는 방: 위는 밝은 하늘빛, 아래는 따뜻한 어두움, 왼쪽 위 큰 창(살 있음)과 오른쪽 가는 조명
+function room(){const s=new T.Scene();const g=new T.SphereGeometry(50,48,32),p=g.attributes.position,c=[];const A=new T.Color('#e6edf8'),B=new T.Color('#a7a2a6'),C=new T.Color('#5d5350');
+  for(let i=0;i<p.count;i++){const y=p.getY(i)/50,m=y>0?B.clone().lerp(A,Math.min(1,y*1.5)):B.clone().lerp(C,Math.min(1,-y*2));c.push(m.r,m.g,m.b)}g.setAttribute('color',new T.Float32BufferAttribute(c,3));s.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide})));
+  const panel=(x,y,z,w,h,k)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(k,k,k*1.03),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m)};
+  for(const [i,j] of [[0,0],[1,0],[0,1],[1,1]])panel(-20+i*8.6,9+j*10.4,36,7.8,9.6,7);panel(19,-4,38,2.4,20,4);panel(0,40,0,34,34,3);return s}
+window.init=async(w,h)=>{W=w;H=h;R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setPixelRatio(1);R.setSize(w,h);R.toneMapping=T.NeutralToneMapping;R.toneMappingExposure=1.0;const pm=new T.PMREMGenerator(R);env=pm.fromScene(new RoomEnvironment(),.03).texture;env2=pm.fromScene(room(),.004).texture;cam=new T.OrthographicCamera(0,w,h,0,-4000,4000);cam.position.z=0};
 const load=s=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=s});
 // d: {bg, hair, M(3x4 세로 위로), verts, faces, opt, light}
 window.shot=async d=>{
-  sc=new T.Scene();sc.environment=env;sc.environmentIntensity=d.amb??.75;sc.environmentRotation=new T.Euler(0,d.rot??0,0);
+  sc=new T.Scene();const nu=d.opt.kind!=='browline'||d.opt.newLens;sc.environment=d.opt.kind!=='browline'?env2:env;sc.environmentIntensity=d.amb??(d.opt.kind!=='browline'?.8:.75);sc.environmentRotation=new T.Euler(0,d.rot??0,0);
   const L=new T.DirectionalLight('#fff',d.key??1.6);L.position.set(-400,900,900);sc.add(L);
   const M=new T.Matrix4();const m=d.M;M.set(...m[0],...m[1],...m[2],0,0,0,1);
   const root=new T.Group();root.matrixAutoUpdate=false;root.matrix.copy(M);sc.add(root);
@@ -19,12 +24,19 @@ window.shot=async d=>{
   const hair=d.hair?await load(d.hair):null;
   const pass=()=>{R.render(sc,cam);const t=document.createElement('canvas');t.width=W;t.height=H;t.getContext('2d').drawImage(R.domElement,0,0);return t};
   // 그림자: 안경 실루엣을 살짝 아래·흐리게
-  g.userData.arms.visible=false;const mats=[];g.traverse(o=>{if(o.isMesh){mats.push([o,o.material]);o.visible=!(o.material.opacity<.3);o.material=new T.MeshBasicMaterial({color:'#000'})}});
+  g.userData.arms.visible=false;const mats=[];g.traverse(o=>{if(o.isMesh){mats.push([o,o.material]);o.visible=!(o.material.opacity<.3)&&!o.userData.lens;o.material=new T.MeshBasicMaterial({color:'#000'})}});
   om.visible=false;const sh=pass();om.visible=true;const E=Math.hypot(m[0][0],m[1][0]);c.save();c.globalAlpha=d.shadow??.33;c.filter=`blur(${E*.035}px)`;c.globalCompositeOperation='multiply';c.drawImage(sh,-E*.012,E*.055);c.filter=`blur(${E*.012}px)`;c.globalAlpha*=.6;c.drawImage(sh,0,E*.02);c.restore();
   mats.forEach(([o,mt])=>{o.material=mt;o.visible=true});
   // 다리 → 머리카락 뒤로
   g.userData.arms.visible=true;g.userData.front.visible=false;let a=pass();if(hair){const x=a.getContext('2d');x.globalCompositeOperation='destination-out';x.globalAlpha=.94;x.drawImage(hair,0,0,W,H)}c.drawImage(a,0,0);
-  om.visible=false;g.userData.arms.visible=false;g.userData.front.visible=true;c.drawImage(pass(),0,0);
+  om.visible=false;g.userData.arms.visible=false;g.userData.front.visible=true;
+  // 알: ① 뒤가 비치는 색(곱하기) ② 비친 창·조명(밝은 것만 더하기) ③ 테
+  const lens=[],rest=[];g.userData.front.traverse(o=>{if(o.isMesh)(o.userData.lens?lens:rest).push(o)});
+  if(lens.length){rest.forEach(o=>o.visible=false);c.save();c.globalCompositeOperation='multiply';c.drawImage(pass(),0,0);
+    const keep=lens.map(o=>o.material);lens.forEach(o=>o.material=new T.MeshPhysicalMaterial({color:'#000',roughness:.035,metalness:0,ior:1.9,clearcoat:1,clearcoatRoughness:.02,envMap:env2,envMapIntensity:1,side:T.FrontSide}));
+    lens.forEach(o=>o.material.side=T.DoubleSide);R.setClearColor(0,1);sc.environment=env2;const kk=L.intensity;L.intensity=0;const rf=pass();L.intensity=kk;R.setClearColor(0,0);
+    c.globalCompositeOperation='screen';c.globalAlpha=lens[0].userData.shine;c.drawImage(rf,0,0);c.restore();lens.forEach((o,i)=>{o.material=keep[i];o.visible=false});rest.forEach(o=>o.visible=true)}
+  c.drawImage(pass(),0,0);
   return out.toDataURL('image/png')};
 window.ready=1;
 </script>

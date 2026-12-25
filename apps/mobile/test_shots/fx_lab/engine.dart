@@ -11,6 +11,7 @@ import 'dart:ui';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, FontWeight, TextAlign;
 
 import 'expr.dart';
+import 'scatter.dart';
 
 Color col(Object? v, [Color or = const Color(0xFFFFFFFF)]) {
   if (v is! String) return or;
@@ -216,7 +217,8 @@ class Engine {
   Future<ui.Image> frame(Map r, double t) async {
     final e = run(r, t);
     var cur = f.src;
-    for (final l in r['layers'] as List) {
+    for (final l0 in r['layers'] as List) {
+      final l = l0 as Map;
       final one = !('${l['show']}'.contains(RegExp(r'\bi\b')));
       if (l['show'] != null && one && P.parse(l['show'])(e) == 0) continue;
       final rec = PictureRecorder();
@@ -230,6 +232,10 @@ class Engine {
         if (group) c.saveLayer(Offset.zero & s, bl);
         if (d != null) {
           await _draw(c, {...l, ...d}, e, cur);
+        } else if (l['scatter'] != null) {
+          await scatter(c, l['scatter'] as Map, f, t);
+        } else if (l['gems'] != null) {
+          gems(c, l['gems'] as Map, f, t);
         } else if (l['grid'] != null) {
           _grid(c, l['grid'] as Map, e, cur);
         } else if (l['face3d'] != null) {

@@ -31,13 +31,13 @@ void main() {
           first,
           op('skin.smooth', {'amount': 60}, face0),
           op('skin.smooth', {'amount': 20}, face1),
-          op('overlay.face_sticker', {'effect': 'heart'}, face0),
-          op('overlay.face_sticker', {'effect': 'star'}, face0),
+          op('skin.blemish.manual', {'radius': 10}, face0),
+          op('skin.blemish.manual', {'radius': 20}, face0),
         ]),
       );
       final smooth = plan.steps.where((s) => s.tool.id == 'skin.smooth').toList();
       expect(smooth.map((s) => s.params['amount']), [60, 20]);
-      expect(plan.steps.where((s) => s.tool.id == 'overlay.face_sticker').length, 2);
+      expect(plan.steps.where((s) => s.tool.id == 'skin.blemish.manual').length, 2);
       expect(plan.dropped[first.id], DropReason.superseded);
     });
 

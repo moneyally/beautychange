@@ -51,7 +51,7 @@ final class ToolPolicy {
 
 const toolPolicy = ToolPolicy._();
 
-/// ssot/tools.yaml 의 모든 도구 (89개).
+/// ssot/tools.yaml 의 모든 도구 (87개).
 const builtInTools = <ToolDef>[
   ToolDef(
     id: 'beauty.auto',
@@ -1501,47 +1501,6 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolSticker',
     params: [ParamDef(name: 'layers', type: ParamType.layers)],
-  ),
-  ToolDef(
-    id: 'overlay.face_sticker',
-    category: ToolCategory.decor,
-    stage: RenderStage.overlay,
-    sub: 25,
-    engine: EngineKind.gpu,
-    tier: ToolTier.free,
-    scope: ToolScope.face,
-    accumulate: true,
-    presetable: false,
-    minorHidden: false,
-    macro: false,
-    release: ReleaseScope.must,
-    label: 'toolFaceSticker',
-    cameraTier: QualityTier.q2,
-    params: [
-      ParamDef(name: 'effect', type: ParamType.asset, assetKind: 'face_effect'),
-      ParamDef(name: 'opacity', type: ParamType.int, min: 0, max: 100, defaultValue: 100),
-    ],
-  ),
-  ToolDef(
-    id: 'overlay.glasses',
-    category: ToolCategory.decor,
-    stage: RenderStage.overlay,
-    sub: 26,
-    engine: EngineKind.gpu,
-    tier: ToolTier.free,
-    scope: ToolScope.face,
-    accumulate: false,
-    presetable: false,
-    minorHidden: false,
-    macro: false,
-    release: ReleaseScope.must,
-    label: 'toolVirtualGlasses',
-    cameraTier: QualityTier.q2,
-    params: [
-      ParamDef(name: 'frame', type: ParamType.asset, assetKind: 'glasses'),
-      ParamDef(name: 'glitter', type: ParamType.int, min: 0, max: 100, defaultValue: 0),
-      ParamDef(name: 'lens_tint', type: ParamType.int, min: 0, max: 100, defaultValue: 0),
-    ],
   ),
   ToolDef(
     id: 'overlay.frame',

@@ -36,28 +36,28 @@ void main() {
         RemoteConfigStore.prefsKey: _stored({
           'filter_name_toast_ms': 1500,
           'trial_days': 'seven',
-          'paywall_variant': 'b',
+          'launch_film': false,
         }),
       },
     );
     await app.pump(tester);
     final rc = app.container.read(remoteConfigProvider);
     expect(rc.filterNameToastMs, 1500);
-    expect(rc.paywallVariant, 'b');
+    expect(rc.launchFilm, isFalse);
     expect(rc.trialDays, 3, reason: '형식이 틀리면 생성 기본값');
   });
 
   testWidgets('서버에서 받은 값은 저장만 하고 다음 실행부터 쓴다', (tester) async {
-    final api = FakeAiApi()..config = {'paywall_variant': 'b', 'ghost_key': true};
+    final api = FakeAiApi()..config = {'launch_film': false, 'ghost_key': true};
     final app = TestApp(aiApi: api);
     await app.pump(tester);
     await tester.pumpAndSettle();
     expect(api.configFetches, 1, reason: '켤 때 한 번');
-    expect(await _savedNow(), {'paywall_variant': 'b'});
+    expect(await _savedNow(), {'launch_film': false});
     expect(
-      app.container.read(remoteConfigProvider).paywallVariant,
-      'a',
-      reason: '쓰는 도중 결제 화면 모양이 바뀌지 않게',
+      app.container.read(remoteConfigProvider).launchFilm,
+      isTrue,
+      reason: '쓰는 도중 화면이 바뀌지 않게',
     );
   });
 
@@ -66,12 +66,12 @@ void main() {
     final app = TestApp(
       aiApi: api,
       extraPrefs: {
-        RemoteConfigStore.prefsKey: _stored({'paywall_variant': 'b'}),
+        RemoteConfigStore.prefsKey: _stored({'launch_film': false}),
       },
     );
     await app.pump(tester);
     await tester.pumpAndSettle();
-    expect(app.container.read(remoteConfigProvider).paywallVariant, 'b');
+    expect(app.container.read(remoteConfigProvider).launchFilm, isFalse);
     expect(await _savedNow(), isEmpty);
   });
 
@@ -80,13 +80,13 @@ void main() {
     final app = TestApp(
       aiApi: api,
       extraPrefs: {
-        RemoteConfigStore.prefsKey: _stored({'paywall_variant': 'b'}),
+        RemoteConfigStore.prefsKey: _stored({'launch_film': false}),
       },
     );
     await app.pump(tester);
     await tester.pumpAndSettle();
     expect(api.configFetches, 1);
-    expect(await _savedNow(), {'paywall_variant': 'b'});
+    expect(await _savedNow(), {'launch_film': false});
   });
 
   testWidgets('서버 주소가 없는 빌드는 묻지 않는다', (tester) async {

@@ -911,6 +911,35 @@ $base  - id: x
     });
   });
 
+  group('플랫폼 파일', () {
+    test('안 쓰는 권한은 선언하지 않고, 라이브러리가 넣는 것도 뺀다', () {
+      final region = manifestRegion(Ssot.load(Repo.find()).permissions);
+      for (final n in ['RECORD_AUDIO', 'WRITE_EXTERNAL_STORAGE']) {
+        final lines = region
+            .split('\n')
+            .where((l) => l.contains('android.permission.$n"'))
+            .toList();
+        expect(lines, hasLength(1), reason: n);
+        expect(lines.single, contains('tools:node="remove"'), reason: n);
+      }
+      for (final n in ['POST_NOTIFICATIONS', 'READ_MEDIA_VIDEO', 'FOREGROUND_SERVICE']) {
+        expect(region, isNot(contains(n)));
+      }
+      expect(region, contains('<uses-permission android:name="android.permission.CAMERA" />'));
+    });
+
+    test('켤 때 첫 화면 바탕색은 앱 바탕색(canvas)과 같다', () {
+      final tokens = Ssot.load(Repo.find()).tokens;
+      final files = {for (final f in launchColors(tokens)) f.path.split('/res/').last: f.content};
+      expect(files['values/launch_colors.xml'], contains(tokens.colors('light')['canvas']));
+      expect(files['values-night/launch_colors.xml'], contains(tokens.colors('dark')['canvas']));
+      final ios = files.entries.singleWhere((e) => e.key.endsWith('Contents.json')).value;
+      final colors = (jsonDecode(ios) as Map)['colors'] as List;
+      expect(colors, hasLength(2));
+      expect(((colors.last as Map)['appearances'] as List).single, containsPair('value', 'dark'));
+    });
+  });
+
   group('꾸미기 재료 (decor.yaml)', () {
     Map<String, Object?> good() => {
       'fonts': [

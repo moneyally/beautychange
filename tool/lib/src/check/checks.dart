@@ -327,6 +327,9 @@ void _checkPermissions(Ssot s, Issues issues) {
     if (p.androidNever.contains(a.name)) {
       issues.error('permissions.yaml', '${a.name} 는 never 목록에 있어요');
     }
+    if (a.enabled && a.strip) {
+      issues.error('permissions.yaml', '${a.name}: 쓰는 권한은 strip 할 수 없어요');
+    }
     final kind = kinds[a.kind];
     if (kind != null && !kind.enabled && a.enabled) {
       issues.error('permissions.yaml', '${a.name}: 꺼진 종류(${kind.id})의 권한은 enabled: false 로 둬요');

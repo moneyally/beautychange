@@ -8,8 +8,6 @@
 #   - 사진·얼굴 데이터·파일명·경로·개인 식별 정보는 절대 넣지 않는다 (forbidden_props)
 #   - 속성 type: string | int | bool | enum(values) | string_list
 
-# 아직 안 보내는 것 (2026-12-23 코드 대조): first_edit_wow(정의 미정), video_record(영상 없음),
-#   recipe_create·recipe_share(내 필터 없음), frame_drop·thermal_state(실시간 카메라가 아직 안 잼 — 실제 기기 측정 때).
 
 forbidden_props: [photo, image, path, file, file_name, face, landmark, email, name, phone, prompt]
 
@@ -18,7 +16,6 @@ events:
   - {name: onboarding_step_view, props: {step: {type: int}}}
   - {name: onboarding_complete}
   - {name: first_edit_start, props: {source: {type: enum, values: [camera, gallery, sample]}}}
-  - {name: first_edit_wow}
   - {name: export_success, props: {source: {type: enum, values: [camera, gallery, batch, video]}, tools_used: {type: string_list}, format: {type: enum, values: [jpeg, png, heic, avif, webp, mp4]}, hdr: {type: bool}}}
   - {name: share_tap, props: {target: {type: enum, values: [instagram_feed, instagram_story, kakaotalk, tiktok, system, link, telegram, sms, whatsapp, messenger, instagram_dm]}}}
   - {name: paywall_view, props: {trigger: {type: enum, values: [onboarding, pro_tool_save, watermark, credits_empty, revisit, settings, home]}}}
@@ -33,14 +30,11 @@ events:
   - {name: tool_cancel, props: {tool: {type: string}}}
   - {name: camera_capture, props: {capture_mode: {type: enum, values: [silent, high_quality]}, lens: {type: enum, values: [front, rear]}, beauty_on: {type: bool}, filter_id: {type: string}}}
   - {name: camera_switch_lens, props: {lens: {type: enum, values: [front, rear]}}}
-  - {name: video_record, props: {duration_bucket: {type: enum, values: [s0_5, s5_15, s15_30, s30_60]}}}
   - {name: filter_swipe, props: {from: {type: string}, to: {type: string}, committed: {type: bool}, velocity_bucket: {type: enum, values: [slow, medium, fast]}}}
   - {name: filter_intensity_change, props: {filter_id: {type: string}, lens: {type: enum, values: [front, rear, editor]}}}
   - {name: filter_favorite, props: {filter_id: {type: string}, on: {type: bool}}}
   - {name: preset_save, props: {tools: {type: int}, with_color: {type: bool}}}
   - {name: preset_apply, props: {tools: {type: int}, who: {type: enum, values: [all, one]}}}
-  - {name: recipe_create}
-  - {name: recipe_share}
   - {name: ai_consent_view, props: {tool: {type: string}}}
   - {name: ai_consent_accept, props: {tool: {type: string}}}
   - {name: ai_job_start, props: {type: {type: string}}}
@@ -50,5 +44,4 @@ events:
   - {name: settings_redirect, props: {kind: {type: enum, values: [camera, microphone, photosFull, photosAdd, notifications, tracking]}}}
   # 품질
   - {name: perf_tier, props: {tier: {type: enum, values: [q1, q2, q3]}}}
-  - {name: frame_drop, props: {count: {type: int}}}
   - {name: thermal_state, props: {level: {type: enum, values: [nominal, fair, serious, critical]}}}

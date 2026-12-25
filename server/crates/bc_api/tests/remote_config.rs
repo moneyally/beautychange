@@ -77,9 +77,9 @@ async fn 운영자가_바꾼_값을_내려주고_지우면_기본값으로_돌�
     let (s, _, _) = send(
         &env,
         "PUT",
-        "/v1/admin/config/paywall_variant",
+        "/v1/admin/config/launch_film",
         Some(ADMIN),
-        Some(json!({ "value": "b" })),
+        Some(json!({ "value": true })),
     )
     .await;
     assert_eq!(s, 204);
@@ -96,20 +96,20 @@ async fn 운영자가_바꾼_값을_내려주고_지우면_기본값으로_돌�
     send(
         &env,
         "PUT",
-        "/v1/admin/config/paywall_variant",
+        "/v1/admin/config/launch_film",
         Some(ADMIN),
-        Some(json!({ "value": "c" })),
+        Some(json!({ "value": false })),
     )
     .await;
     assert_eq!(
         values(&env).await,
-        json!({ "paywall_variant": "c", "filter_swipe_commit_velocity": 650 })
+        json!({ "launch_film": false, "filter_swipe_commit_velocity": 650 })
     );
 
     let (s, _, _) = send(
         &env,
         "DELETE",
-        "/v1/admin/config/paywall_variant",
+        "/v1/admin/config/launch_film",
         Some(ADMIN),
         None,
     )
@@ -171,11 +171,11 @@ async fn 표를_손으로_고쳐_틀린_값이_들어가도_앱으로_내보내�
 #[tokio::test]
 async fn 운영자_토큰이_없으면_못_바꾼다() {
     let env = env().await;
-    let body = Some(json!({ "value": "b" }));
+    let body = Some(json!({ "value": true }));
     let (s, _, _) = send(
         &env,
         "PUT",
-        "/v1/admin/config/paywall_variant",
+        "/v1/admin/config/launch_film",
         None,
         body.clone(),
     )
@@ -184,7 +184,7 @@ async fn 운영자_토큰이_없으면_못_바꾼다() {
     let (s, _, _) = send(
         &env,
         "PUT",
-        "/v1/admin/config/paywall_variant",
+        "/v1/admin/config/launch_film",
         Some("wrong"),
         body,
     )

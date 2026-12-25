@@ -3,11 +3,6 @@
   "note": "직접 수정 금지. 원본을 고친 뒤 `dart run tool/bin/bc_tool.dart gen`",
   "keys": [
     {
-      "key": "paywall_variant",
-      "type": "string",
-      "default": "a"
-    },
-    {
       "key": "trial_days",
       "type": "int",
       "default": 3
@@ -18,22 +13,12 @@
       "default": false
     },
     {
-      "key": "paywall_revisit_session",
-      "type": "int",
-      "default": 3
-    },
-    {
       "key": "watermark_enabled",
       "type": "bool",
       "default": false
     },
     {
       "key": "launch_film",
-      "type": "bool",
-      "default": true
-    },
-    {
-      "key": "silent_capture_default",
       "type": "bool",
       "default": true
     },

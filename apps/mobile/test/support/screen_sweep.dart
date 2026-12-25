@@ -175,6 +175,7 @@ class _Run {
   final SweepDevice device;
   final List<String> problems = [];
   late TestApp app;
+  TestApp? _before;
 
   Future<void> open() async {
     final ai = FakeAiApi(status: screen.location.contains('j-fail') ? 'failed' : 'running')
@@ -226,6 +227,9 @@ class _Run {
       history: _aiHistory,
     )..systemPickResult = '/fake/picked.jpg';
     await app.pump(tester);
+    // 버튼마다 앱을 새로 연다 → 앞 앱이 구운 그림을 바로 버린다 (안 버리면 한 파일에 수 GB 쌓인다).
+    _before?.container.dispose();
+    _before = app;
     await tester.binding.setSurfaceSize(device.size);
     if (!screen.onboarding) app.router.go(screen.location);
     await settle(tester);

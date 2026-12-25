@@ -78,6 +78,30 @@ class FilterThumbs {
     return frame.image;
   }
 
+  /// 구운 그림과 풀어 둔 견본을 버린다. 그림은 Dart 밖 메모리라 저절로 비워지기를 기다리면 한참 쌓인다.
+  void dispose() {
+    _disposed = true;
+    for (final image in _done.values) {
+      image.dispose();
+    }
+    _done.clear();
+    for (final s in _samples.values) {
+      unawaited(s.then((image) => image.dispose(), onError: (Object _) {}));
+    }
+    _samples.clear();
+  }
+
+  bool _disposed = false;
+
+  /// 다 구웠는데 그 사이 버려졌으면 남기지 않는다.
+  ui.Image? _keep(String key, ui.Image image) {
+    if (_disposed) {
+      image.dispose();
+      return null;
+    }
+    return _done[key] = image;
+  }
+
   /// 이미 구운 것 (없으면 null — 그동안 카드는 바탕색).
   ui.Image? cached(String filterId) => _done[filterId];
 
@@ -104,14 +128,16 @@ class FilterThumbs {
     if (hit != null) return Future.syncValue(hit);
     return _pending.putIfAbsent(key, () {
       final job = (_queue ?? Future<void>.value()).then((_) async {
+        if (_disposed) return null;
         try {
           final f = builtInFilters.firstWhere((f) => f.id == c.filterId);
-          return _done[key] = await bakeLook(
+          final baked = await bakeLook(
             await _asset(sample == null ? sampleAsset : '$sampleDir$sample.webp'),
             FilterLayer.camera(c, f, CameraLens.rear),
             luts,
             bundle: _bundle,
           );
+          return _keep(key, baked);
         } on Object {
           return null;
         }
@@ -124,12 +150,13 @@ class FilterThumbs {
   }
 
   Future<ui.Image?> _bake(FilterDef f) async {
+    if (_disposed) return null;
     try {
       final base = await sample(f);
       final table = await luts.table(f.id, bundle: _bundle);
       final out = await bakeLut(base, table, amount: f.rearIntensity / 100);
       if (_done.length >= maxCached) _done.remove(_done.keys.first);
-      return _done[f.id] = out;
+      return _keep(f.id, out);
     } on Object {
       // LUT 를 못 읽으면 카드는 바탕색 그대로 (이름·사용 단추는 그대로 쓸 수 있다).
       return null;
@@ -137,9 +164,11 @@ class FilterThumbs {
   }
 }
 
-final filterThumbsProvider = Provider<FilterThumbs>(
-  (ref) => FilterThumbs(
+final filterThumbsProvider = Provider<FilterThumbs>((ref) {
+  final thumbs = FilterThumbs(
     luts: ref.watch(lutCacheProvider),
     store: () => ref.read(sampleStoreProvider.future),
-  ),
-);
+  );
+  ref.onDispose(thumbs.dispose);
+  return thumbs;
+});

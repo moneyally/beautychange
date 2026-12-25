@@ -43,8 +43,8 @@ compose: `.env` 에 `BC_DB_PASSWORD=…` 를 넣고 `docker compose up --build`.
 - 원격 설정 (설계서 11.3): 키·형식은 `ssot/remote_config.yaml` 만. 앱은 받아 두었다가 **다음 실행부터** 쓴다.
   ```bash
   curl -X PUT  -H "Authorization: Bearer $BC_ADMIN_TOKEN" -H 'content-type: application/json' \
-       -d '{"value":"b"}' https://서버/v1/admin/config/paywall_variant      # 바꾸기 (모르는 키 404, 형식 틀리면 400)
-  curl -X DELETE -H "Authorization: Bearer $BC_ADMIN_TOKEN" https://서버/v1/admin/config/paywall_variant   # 기본값으로
+       -d '{"value":false}' https://서버/v1/admin/config/launch_film      # 바꾸기 (모르는 키 404, 형식 틀리면 400)
+  curl -X DELETE -H "Authorization: Bearer $BC_ADMIN_TOKEN" https://서버/v1/admin/config/launch_film   # 기본값으로
   curl https://서버/v1/config                                                   # 앱이 받는 것
   ```
 

@@ -12,10 +12,10 @@ object PermissionTable {
     /** Dart PermissionKind 이름 → 요청할 권한. 비어 있으면 Android 에서 권한이 필요 없다. */
     val byKind: Map<String, List<AndroidPermission>> = mapOf(
         "camera" to listOf(AndroidPermission("android.permission.CAMERA")),
-        "microphone" to listOf(AndroidPermission("android.permission.RECORD_AUDIO")),
-        "photosFull" to listOf(AndroidPermission("android.permission.READ_MEDIA_IMAGES", minSdk = 33), AndroidPermission("android.permission.READ_MEDIA_VIDEO", minSdk = 33), AndroidPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED", minSdk = 34), AndroidPermission("android.permission.READ_EXTERNAL_STORAGE", maxSdk = 32)),
+        "microphone" to listOf(),
+        "photosFull" to listOf(AndroidPermission("android.permission.READ_MEDIA_IMAGES", minSdk = 33), AndroidPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED", minSdk = 34), AndroidPermission("android.permission.READ_EXTERNAL_STORAGE", maxSdk = 32)),
         "photosAdd" to listOf(),
-        "notifications" to listOf(AndroidPermission("android.permission.POST_NOTIFICATIONS", minSdk = 33)),
+        "notifications" to listOf(),
         "tracking" to listOf(),
     )
 

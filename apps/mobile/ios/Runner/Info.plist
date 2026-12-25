@@ -68,13 +68,13 @@
 		<string>en</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Beautychange uses the camera so you can take photos and videos with retouching on. For example, you can see skin smoothing live while you take a selfie.</string>
+	<string>Beautychange uses the camera so you can take photos with filters and retouching on. For example, you can see skin smoothing live while you take a selfie.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Beautychange uses the microphone to record sound with your videos. You can still record videos without sound if you don't allow it.</string>
+	<string>Beautychange only takes photos and does not record sound. This notice is here because the camera feature also includes the microphone.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Beautychange uses your photo library so you can browse and edit photos in its own gallery. For example, you can pick several recent selfies and retouch them together.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Beautychange saves your edited photos and videos to your photo library. This permission can't read your existing photos.</string>
+	<string>Beautychange saves your edited photos to your photo library. This permission can't read your existing photos.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 	<key>LSApplicationQueriesSchemes</key>

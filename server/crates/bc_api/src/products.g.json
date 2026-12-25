@@ -67,17 +67,6 @@
         "com.beautychange.app.credits.50",
         "credits_50"
       ]
-    },
-    {
-      "id": "ai_profile_pack",
-      "type": "consumable",
-      "credits": 0,
-      "entitlement": null,
-      "grants": "ai_profile_pack",
-      "store_ids": [
-        "com.beautychange.app.aiprofile.pack",
-        "ai_profile_pack"
-      ]
     }
   ]
 }

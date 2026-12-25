@@ -52,9 +52,3 @@ products:
     app_store: com.beautychange.app.credits.50
     play: {product: credits_50}
     suggested_krw: 11000
-  - id: ai_profile_pack
-    type: consumable
-    grants: ai_profile_pack
-    app_store: com.beautychange.app.aiprofile.pack
-    play: {product: ai_profile_pack}
-    suggested_krw: 6600

@@ -8,10 +8,6 @@
   "@commonLater": {
     "description": "권한 안내 등에서 거절하는 버튼"
   },
-  "commonNextTime": "다음에 할게요",
-  "@commonNextTime": {
-    "description": "부드러운 거절 버튼"
-  },
   "commonOpenSettings": "설정 열기",
   "@commonOpenSettings": {
     "description": "OS 설정 앱으로 이동하는 버튼"
@@ -40,17 +36,9 @@
   "@commonSave": {
     "description": "저장 버튼"
   },
-  "commonApply": "적용하기",
-  "@commonApply": {
-    "description": "도구 값 적용 버튼"
-  },
   "commonReset": "처음 값으로",
   "@commonReset": {
     "description": "도구 값을 기본값으로 돌리는 버튼"
-  },
-  "commonOffline": "인터넷에 연결되지 않았어요. 보정과 저장은 그대로 쓸 수 있어요.",
-  "@commonOffline": {
-    "description": "오프라인 배너"
   },
   "commonErrorGeneric": "잘 안 됐어요. 다시 한번 해 주세요.",
   "@commonErrorGeneric": {
@@ -62,14 +50,6 @@
   },
   "tabTemplates": "템플릿",
   "@tabTemplates": {
-    "description": "하단 탭"
-  },
-  "tabCamera": "카메라",
-  "@tabCamera": {
-    "description": "하단 탭 (가운데)"
-  },
-  "tabProjects": "프로젝트",
-  "@tabProjects": {
     "description": "하단 탭"
   },
   "tabMy": "내 정보",
@@ -293,40 +273,6 @@
   "@homeProTooltip": {
     "description": "홈 위 PRO 표시의 접근성 이름"
   },
-  "pickerTitle": "사진 선택",
-  "@pickerTitle": {
-    "description": "사진 선택 화면 제목"
-  },
-  "pickerLimitedBanner": "고른 사진만 보여요. 더 고르려면 눌러 주세요.",
-  "@pickerLimitedBanner": {
-    "description": "iOS 제한 접근 안내"
-  },
-  "pickerSelectedCount": "{count}장 선택",
-  "@pickerSelectedCount": {
-    "description": "다중 선택 개수",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pickerBatchButton": "{count}장 함께 보정하기",
-  "@pickerBatchButton": {
-    "description": "일괄 보정 시작 버튼",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "cameraModePhoto": "사진",
-  "@cameraModePhoto": {
-    "description": "카메라 모드 바"
-  },
-  "cameraModeVideo": "영상",
-  "@cameraModeVideo": {
-    "description": "카메라 모드 바"
-  },
   "cameraFilterOriginal": "원본으로",
   "@cameraFilterOriginal": {
     "description": "카메라 아래 필터 이름 칸 오른쪽 ⓧ 버튼 라벨 — 필터를 빼고 원본으로"
@@ -338,14 +284,6 @@
   "cameraShutter": "촬영",
   "@cameraShutter": {
     "description": "셔터 버튼 스크린 리더 라벨"
-  },
-  "cameraRecordStart": "녹화 시작",
-  "@cameraRecordStart": {
-    "description": "녹화 버튼 라벨"
-  },
-  "cameraRecordStop": "녹화 끝내기",
-  "@cameraRecordStop": {
-    "description": "녹화 종료 버튼 라벨"
   },
   "cameraBeautyOn": "보정 켬",
   "@cameraBeautyOn": {
@@ -382,18 +320,6 @@
   "cameraRotate": "돌리기",
   "@cameraRotate": {
     "description": "카메라 옆 도구: 누를 때마다 90도씩 돌림 (접근성 이름)"
-  },
-  "cameraFilterNext": "다음 필터",
-  "@cameraFilterNext": {
-    "description": "스크린 리더 사용자 동작"
-  },
-  "cameraFilterPrevious": "이전 필터",
-  "@cameraFilterPrevious": {
-    "description": "스크린 리더 사용자 동작"
-  },
-  "cameraFilterIntensity": "필터 세기",
-  "@cameraFilterIntensity": {
-    "description": "필터 강도 슬라이더 라벨"
   },
   "cameraHighQualityHint": "고화질 촬영은 기기 설정에 따라 셔터음이 날 수 있어요.",
   "@cameraHighQualityHint": {
@@ -472,33 +398,9 @@
   "@editorCompare": {
     "description": "전후 비교 버튼 라벨"
   },
-  "editorHistory": "편집 기록",
-  "@editorHistory": {
-    "description": "편집 기록 패널 제목"
-  },
-  "editorHistoryHide": "이 단계 끄고 보기",
-  "@editorHistoryHide": {
-    "description": "편집 기록 항목 동작"
-  },
-  "editorFaceSelect": "얼굴 선택",
-  "@editorFaceSelect": {
-    "description": "여러 얼굴 중 선택 안내"
-  },
-  "editorFaceNone": "얼굴을 찾지 못했어요. 필터와 조정은 그대로 쓸 수 있어요.",
-  "@editorFaceNone": {
-    "description": "얼굴 미검출 안내"
-  },
   "editorProPreview": "써 보는 건 무료예요. 저장할 때만 PRO가 필요해요.",
   "@editorProPreview": {
     "description": "PRO 도구 미리보기 안내"
-  },
-  "editorAiRegenerateNeeded": "앞 단계를 바꿨어요. AI 결과를 다시 만들어야 해요.",
-  "@editorAiRegenerateNeeded": {
-    "description": "AI 기준 이미지 앞 단계를 고쳤을 때"
-  },
-  "editorBackgroundWarp": "배경이 함께 휘었을 수 있어요. 세기를 조금 낮춰 보세요.",
-  "@editorBackgroundWarp": {
-    "description": "배경 보호 경고"
   },
   "editorMinorCap": "이 계정은 얼굴형 세기가 절반까지만 적용돼요.",
   "@editorMinorCap": {
@@ -986,14 +888,6 @@
   },
   "toolSparkle": "반짝이",
   "@toolSparkle": {
-    "description": "도구 이름 (ssot/tools.yaml label)"
-  },
-  "toolFaceSticker": "얼굴 스티커",
-  "@toolFaceSticker": {
-    "description": "도구 이름 (ssot/tools.yaml label)"
-  },
-  "toolVirtualGlasses": "가상 안경",
-  "@toolVirtualGlasses": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
   "toolAiRestore": "화질 복원",
@@ -1616,14 +1510,6 @@
   "@filterSeasonBarley": {
     "description": "필터 이름 (ssot/filters.yaml). 짧게, 다른 서비스의 필터 이름 금지"
   },
-  "filterMake": "필터 만들기",
-  "@filterMake": {
-    "description": "내 필터 만들기 진입"
-  },
-  "filterShareCode": "공유 코드 복사",
-  "@filterShareCode": {
-    "description": "내 필터 공유"
-  },
   "filterFavoriteAdd": "즐겨찾기에 추가",
   "@filterFavoriteAdd": {
     "description": "필터 즐겨찾기"
@@ -1632,10 +1518,6 @@
   "@filterFavoriteRemove": {
     "description": "필터 즐겨찾기 해제"
   },
-  "filterShuffle": "섞기",
-  "@filterShuffle": {
-    "description": "그레인 시드 다시 뽑기"
-  },
   "exportSaving": "저장 중이에요",
   "@exportSaving": {
     "description": "저장 진행 토스트"
@@ -1643,10 +1525,6 @@
   "exportDoneTitle": "저장했어요",
   "@exportDoneTitle": {
     "description": "저장 완료 시트 제목"
-  },
-  "exportShare": "공유하기",
-  "@exportShare": {
-    "description": "저장 완료 시트 버튼"
   },
   "exportContinue": "계속 편집",
   "@exportContinue": {
@@ -1660,57 +1538,9 @@
   "@exportAlreadySaved": {
     "description": "같은 편집을 다시 저장할 때"
   },
-  "exportNoHdr": "이 사진은 HDR 없이 저장했어요.",
-  "@exportNoHdr": {
-    "description": "게인맵을 만들지 못했을 때"
-  },
-  "exportLowStorage": "저장 공간이 부족해요. 해상도를 낮춰서 저장할까요?",
-  "@exportLowStorage": {
-    "description": "저장 공간 부족"
-  },
-  "exportLowerResolution": "낮춰서 저장하기",
-  "@exportLowerResolution": {
-    "description": "저장 공간 부족 시 버튼"
-  },
-  "exportWatermarkRemove": "워터마크 끄기",
-  "@exportWatermarkRemove": {
-    "description": "워터마크 끄기 버튼"
-  },
-  "exportAiLabel": "AI로 만든 이미지예요",
-  "@exportAiLabel": {
-    "description": "AI 결과물 표시"
-  },
-  "exportRetouchedLabel": "보정한 사진",
-  "@exportRetouchedLabel": {
-    "description": "보정됨 표기 옵션"
-  },
-  "shareInstagramFeed": "Instagram 피드",
-  "@shareInstagramFeed": {
-    "description": "공유 대상 이름 (Meta 브랜드 가이드 표기)"
-  },
-  "shareInstagramStory": "Instagram 스토리",
-  "@shareInstagramStory": {
-    "description": "공유 대상 이름"
-  },
   "shareKakaoTalk": "카카오톡",
   "@shareKakaoTalk": {
     "description": "공유 대상 이름"
-  },
-  "shareTikTok": "TikTok",
-  "@shareTikTok": {
-    "description": "공유 대상 이름"
-  },
-  "shareMore": "더보기",
-  "@shareMore": {
-    "description": "OS 공유 시트"
-  },
-  "shareLink": "링크로 공유",
-  "@shareLink": {
-    "description": "7일 만료 링크 공유"
-  },
-  "shareLinkExpiry": "링크는 7일 뒤에 사라져요",
-  "@shareLinkExpiry": {
-    "description": "링크 공유 안내"
   },
   "aiConsentTitle": "사진을 서버로 보내요",
   "@aiConsentTitle": {
@@ -2149,33 +1979,9 @@
   "@projectsRestoredToast": {
     "description": "되살린 뒤 알림"
   },
-  "projectsCleanup": "오래된 편집 정리",
-  "@projectsCleanup": {
-    "description": "90일 미사용 정리 제안"
-  },
-  "batchTitle": "함께 보정하기",
-  "@batchTitle": {
-    "description": "일괄 보정 화면 제목"
-  },
-  "batchProgress": "{done}/{total}장 보정했어요",
-  "@batchProgress": {
-    "description": "일괄 보정 진행",
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "templatesTitle": "템플릿",
   "@templatesTitle": {
     "description": "템플릿 탭 제목"
-  },
-  "templatesUse": "이 템플릿 쓰기",
-  "@templatesUse": {
-    "description": "템플릿 사용 버튼"
   },
   "myTitle": "내 정보",
   "@myTitle": {
@@ -2209,29 +2015,13 @@
   "@refundFailedToast": {
     "description": "스토어 페이지를 열지 못했을 때"
   },
-  "myPresets": "내 얼굴 프리셋",
-  "@myPresets": {
-    "description": "내 정보 메뉴"
-  },
-  "myFilters": "내 필터",
-  "@myFilters": {
-    "description": "내 정보 메뉴"
-  },
   "mySettings": "설정",
   "@mySettings": {
-    "description": "내 정보 메뉴"
-  },
-  "myPrivacy": "개인정보 · 권한",
-  "@myPrivacy": {
     "description": "내 정보 메뉴"
   },
   "myHelp": "도움말 · 문의",
   "@myHelp": {
     "description": "내 정보 메뉴"
-  },
-  "mySignIn": "로그인하고 프리셋 동기화",
-  "@mySignIn": {
-    "description": "로그인 권유 (강제하지 않음)"
   },
   "settingsHighQualityCapture": "고화질 촬영",
   "@settingsHighQualityCapture": {
@@ -2261,23 +2051,6 @@
         "type": "String"
       }
     }
-  },
-  "subscriptionRenews": "{date}에 갱신돼요",
-  "@subscriptionRenews": {
-    "description": "구독 관리",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "privacyAiConsentRevoke": "AI 업로드 동의 철회",
-  "@privacyAiConsentRevoke": {
-    "description": "개인정보 메뉴"
-  },
-  "privacyDataRequest": "내 데이터 받기",
-  "@privacyDataRequest": {
-    "description": "개인정보 메뉴"
   },
   "privacyPermissions": "권한 상태",
   "@privacyPermissions": {
@@ -2567,7 +2340,11 @@
   },
   "accountPrivacyNote": "이메일과 이름은 받지 않고, 로그인 식별값만 보관해요.",
   "@accountPrivacyNote": {
-    "description": "계정 화면 아래 안내"
+    "description": "계정 화면 아래 안내 (Apple·Google·카카오로 가입한 계정)"
+  },
+  "accountPrivacyNoteEmail": "이메일은 로그인과 비밀번호 찾기에만 써요. 비밀번호는 알아볼 수 없게 바꿔서 보관해요.",
+  "@accountPrivacyNoteEmail": {
+    "description": "계정 화면 아래 안내 (이메일로 가입한 계정)"
   },
   "accountLogoutButton": "로그아웃",
   "@accountLogoutButton": {
@@ -2815,10 +2592,6 @@
   "@cameraPermissionButton": {
     "description": "카메라 권한 안내에서 누르는 버튼"
   },
-  "templatesBody": "필터 묶음을 골라 바로 찍거나 사진에 입혀요.",
-  "@templatesBody": {
-    "description": "템플릿 탭 상단 설명"
-  },
   "editorPickButton": "사진 고르기",
   "@editorPickButton": {
     "description": "편집기를 사진 없이 열었을 때 고르기 버튼"
@@ -3007,14 +2780,6 @@
   "@paramBackground": {
     "description": "도구 값 이름 (tools.yaml params.background)"
   },
-  "paramText": "글자",
-  "@paramText": {
-    "description": "도구 값 이름 (tools.yaml params.text)"
-  },
-  "paramFont": "글꼴",
-  "@paramFont": {
-    "description": "도구 값 이름 (tools.yaml params.font)"
-  },
   "paramFrame": "프레임",
   "@paramFrame": {
     "description": "도구 값 이름 (tools.yaml params.frame)"
@@ -3022,10 +2787,6 @@
   "paramOpacity": "진하기",
   "@paramOpacity": {
     "description": "도구 값 이름 (tools.yaml params.opacity)"
-  },
-  "paramSticker": "스티커",
-  "@paramSticker": {
-    "description": "도구 값 이름 (tools.yaml params.sticker)"
   },
   "paramEffect": "효과",
   "@paramEffect": {
@@ -3323,10 +3084,6 @@
   "@settingsLicenses": {
     "description": "설정 항목"
   },
-  "aiTplCatAll": "전체",
-  "@aiTplCatAll": {
-    "description": "AI 템플릿 묶음 필터: 전부 보기"
-  },
   "aiTplCatProfile": "프로필",
   "@aiTplCatProfile": {
     "description": "AI 템플릿 묶음"
@@ -3434,10 +3191,6 @@
   "aiTemplatesSectionTitle": "AI 템플릿",
   "@aiTemplatesSectionTitle": {
     "description": "템플릿 탭 AI 묶음 제목"
-  },
-  "aiTemplatesSectionBody": "사진만 넣으면 한 번에 만들어요",
-  "@aiTemplatesSectionBody": {
-    "description": "AI 묶음 설명"
   },
   "aiTplSeeAllButton": "모두 보기",
   "@aiTplSeeAllButton": {

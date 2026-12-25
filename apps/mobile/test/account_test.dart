@@ -292,6 +292,10 @@ void main() {
       expect(find.text(en.loginDoneToast), findsOneWidget);
       expect(find.text(en.myAccountEmail), findsOneWidget);
       expect(app.billing.identified, ['acct-1']);
+      // 계정 화면: 이메일을 받은 계정에 '이메일은 받지 않아요' 라고 하지 않는다.
+      await _tap(tester, find.byKey(const ValueKey('my.account')));
+      expect(find.text(en.accountPrivacyNoteEmail), findsOneWidget);
+      expect(find.text(en.accountPrivacyNote), findsNothing);
     });
 
     testWidgets('가입: 짧은 비밀번호·이상한 이메일은 서버에 보내기 전에 막는다', (tester) async {

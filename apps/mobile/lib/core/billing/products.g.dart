@@ -52,7 +52,6 @@ abstract final class Products {
   static const proLifetime = 'pro_lifetime';
   static const credits10 = 'credits_10';
   static const credits50 = 'credits_50';
-  static const aiProfilePack = 'ai_profile_pack';
 }
 
 const builtInProducts = <ProductDef>[
@@ -106,12 +105,5 @@ const builtInProducts = <ProductDef>[
     appStoreId: 'com.beautychange.app.credits.50',
     playProductId: 'credits_50',
     credits: 50,
-  ),
-  ProductDef(
-    id: 'ai_profile_pack',
-    kind: ProductKind.consumable,
-    appStoreId: 'com.beautychange.app.aiprofile.pack',
-    playProductId: 'ai_profile_pack',
-    grants: 'ai_profile_pack',
   ),
 ];

@@ -11,6 +11,7 @@
   iOS  apps/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png (Contents.json 의 크기대로)
   Android  mipmap-*/ic_launcher.png(옛 방식), ic_launcher_foreground.png·ic_launcher_monochrome.png(적응형),
            mipmap-anydpi-v26/ic_launcher.xml, values/ic_launcher_background.xml
+  앱 켤 때 첫 화면  iOS LaunchImage@*.png, Android drawable-*/launch_mark.png (바탕색은 bc_tool 이 토큰에서 만든다)
 """
 import argparse
 import json
@@ -41,6 +42,7 @@ DOT_C, DOT_R = (514, 482), 19       # 작은 빛 반사
 NECK = (444, 676, 580, 716)          # 고리와 받침을 잇는 목 (x0, y0, x1, y1)
 BASE = (303, 709, 721, 805)          # 받침 (둥근 막대)
 
+LAUNCH_DP = 88  # 켤 때 가운데 아이콘 한 변 (dp·pt)
 SS = 4  # 4배로 그린 뒤 줄인다
 
 
@@ -148,6 +150,16 @@ def foreground(size: int, color=FG) -> Image.Image:
     return im.resize((size, size), Image.LANCZOS)
 
 
+def launch_mark(size: int) -> Image.Image:
+    """켤 때 가운데 놓는 아이콘 (모서리 둥글게, 바탕 투명). 홈 왼쪽 위 아이콘과 같은 생김새."""
+    big = size * SS
+    mask = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, big - 1, big - 1], radius=big * 0.225, fill=255)
+    im = full_icon(size).convert("RGBA")
+    im.putalpha(mask.resize((size, size), Image.LANCZOS))
+    return im
+
+
 def main() -> None:
     global DESIGN, BG, FG
     ap = argparse.ArgumentParser()
@@ -182,6 +194,13 @@ def main() -> None:
         full_icon(round(48 * scale)).save(d / "ic_launcher.png")
         foreground(round(108 * scale)).save(d / "ic_launcher_foreground.png")
         foreground(round(108 * scale)).save(d / "ic_launcher_monochrome.png")  # 테마 아이콘은 모양(알파)만 쓴다
+    for dpi, scale in {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}.items():
+        d = res / f"drawable-{dpi}"
+        d.mkdir(exist_ok=True)
+        launch_mark(round(LAUNCH_DP * scale)).save(d / "launch_mark.png")
+    launch = APP / "ios" / "Runner" / "Assets.xcassets" / "LaunchImage.imageset"
+    for scale, name in ((1, "LaunchImage.png"), (2, "LaunchImage@2x.png"), (3, "LaunchImage@3x.png")):
+        launch_mark(LAUNCH_DP * scale).save(launch / name)
     any_dpi = res / "mipmap-anydpi-v26"
     any_dpi.mkdir(exist_ok=True)
     (any_dpi / "ic_launcher.xml").write_text(

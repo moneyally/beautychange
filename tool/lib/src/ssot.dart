@@ -565,7 +565,18 @@ class PermissionKindSpec {
 }
 
 class AndroidPermissionSpec {
-  new(this.name, this.kind, this.minSdk, this.maxSdk, this.enabled, this.note);
+  new(
+    this.name,
+    this.kind,
+    this.minSdk,
+    this.maxSdk,
+    this.enabled,
+    this.note, {
+    this.strip = false,
+  });
+
+  /// 라이브러리가 넣은 선언도 뺀다.
+  final bool strip;
 
   final String name;
   final String? kind;
@@ -642,7 +653,16 @@ class PermissionsSpec {
     final android = <AndroidPermissionSpec>[];
     for (final m in a.objects('permissions')) {
       final f = Fields('permissions.yaml.android.permissions', m, errors)
-        ..onlyKeys({'name', 'kind', 'min_sdk', 'max_sdk', 'play_declaration', 'enabled', 'note'});
+        ..onlyKeys({
+          'name',
+          'kind',
+          'min_sdk',
+          'max_sdk',
+          'play_declaration',
+          'enabled',
+          'strip',
+          'note',
+        });
       final kind = m['kind'] == null ? null : f.oneOf('kind', kindIds);
       android.add(
         AndroidPermissionSpec(
@@ -652,6 +672,7 @@ class PermissionsSpec {
           f.optInt('max_sdk', min: 21),
           f.flag('enabled', fallback: true),
           f.optStr('note'),
+          strip: f.flag('strip', fallback: false),
         ),
       );
     }

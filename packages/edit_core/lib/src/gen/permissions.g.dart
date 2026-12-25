@@ -8,7 +8,7 @@ enum PermissionKind {
   camera(enabled: true, hasRationale: true, hasDeniedCopy: true),
 
   /// 영상 모드 첫 녹화
-  microphone(enabled: true, hasRationale: true, hasDeniedCopy: true),
+  microphone(enabled: false, hasRationale: true, hasDeniedCopy: true),
 
   /// 자체 갤러리의 '전체 사진 보기'를 켤 때만
   photosFull(enabled: true, hasRationale: true, hasDeniedCopy: true),
@@ -17,7 +17,7 @@ enum PermissionKind {
   photosAdd(enabled: true, hasRationale: false, hasDeniedCopy: true),
 
   /// 오래 걸리는 작업을 처음 시작할 때
-  notifications(enabled: true, hasRationale: true, hasDeniedCopy: false),
+  notifications(enabled: false, hasRationale: true, hasDeniedCopy: false),
 
   /// 첫 저장 이후 1회 (광고 SDK가 추적할 때만)
   tracking(enabled: false, hasRationale: true, hasDeniedCopy: false);

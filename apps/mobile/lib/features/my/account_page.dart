@@ -54,7 +54,10 @@ class AccountPage extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg, vertical: BcSpace.xs),
-            child: Text(l.accountPrivacyNote, style: Theme.of(context).textTheme.bodySmall),
+            child: Text(
+              provider == LoginProvider.email ? l.accountPrivacyNoteEmail : l.accountPrivacyNote,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
           const Divider(height: BcSpace.xxl),
           ListTile(

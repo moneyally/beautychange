@@ -20,6 +20,7 @@ kinds:
     denied: {body: permCameraDeniedBody}
   - id: microphone
     when: 영상 모드 첫 녹화
+    enabled: false               # 영상 녹화를 만들 때 켠다
     rationale: {title: permMicTitle, body: permMicBody, allow: permMicAllow}
     denied: {body: permMicDeniedBody}
   - id: photosFull
@@ -32,6 +33,7 @@ kinds:
     denied: {body: permPhotosAddDeniedBody}
   - id: notifications
     when: 오래 걸리는 작업을 처음 시작할 때
+    enabled: false               # 알림을 보내는 기능이 생기면 켠다
     rationale: {title: permNotifyTitle, body: permNotifyBody, allow: permNotifyAllow}
     denied: null                 # 거부해도 앱 안 진행 표시로 충분하다
   - id: tracking
@@ -41,17 +43,15 @@ kinds:
     denied: null
 
 android:
+  # enabled: false = 선언하지 않는다. strip: true 면 라이브러리가 넣은 것도 합칠 때 뺀다 (tools:node="remove").
   permissions:
     - {name: android.permission.CAMERA, kind: camera}
-    - {name: android.permission.RECORD_AUDIO, kind: microphone}
+    - {name: android.permission.RECORD_AUDIO, kind: microphone, enabled: false, strip: true, note: "카메라 라이브러리(CameraX)가 넣는다. 우리는 소리를 안 쓴다(enableAudio: false)"}
+    - {name: android.permission.WRITE_EXTERNAL_STORAGE, enabled: false, strip: true, note: "카메라 라이브러리가 넣는다. Android 10+ 는 필요 없다"}
     - {name: android.permission.READ_MEDIA_IMAGES, kind: photosFull, min_sdk: 33, play_declaration: true}
-    - {name: android.permission.READ_MEDIA_VIDEO, kind: photosFull, min_sdk: 33, play_declaration: true}
     - {name: android.permission.READ_MEDIA_VISUAL_USER_SELECTED, kind: photosFull, min_sdk: 34}
     - {name: android.permission.READ_EXTERNAL_STORAGE, kind: photosFull, max_sdk: 32}
-    - {name: android.permission.POST_NOTIFICATIONS, kind: notifications, min_sdk: 33}
-    - {name: android.permission.FOREGROUND_SERVICE, note: 영상·일괄 내보내기}
-    - {name: android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING, note: "mediaProcessing 유형, Play Console 선언 필요"}
-    - {name: android.permission.RUN_USER_INITIATED_JOBS, note: AI 업로드 (API 34+)}
+    - {name: android.permission.POST_NOTIFICATIONS, kind: notifications, min_sdk: 33, enabled: false}
     - {name: android.permission.INTERNET}
     - {name: android.permission.ACCESS_NETWORK_STATE}
     - {name: com.google.android.gms.permission.AD_ID, enabled: false, note: 리워드 광고 SDK를 넣을 때만}
@@ -81,12 +81,13 @@ ios:
   usage:
     - key: NSCameraUsageDescription
       kind: camera
-      ko: 보정을 켠 채로 사진과 영상을 찍으려면 카메라 접근이 필요해요. 예를 들어 피부 보정을 미리 보면서 셀피를 찍을 수 있어요.
-      en: Beautychange uses the camera so you can take photos and videos with retouching on. For example, you can see skin smoothing live while you take a selfie.
+      ko: 필터와 보정을 켠 채로 사진을 찍으려면 카메라 접근이 필요해요. 예를 들어 피부 보정을 미리 보면서 셀피를 찍을 수 있어요.
+      en: Beautychange uses the camera so you can take photos with filters and retouching on. For example, you can see skin smoothing live while you take a selfie.
+    # 마이크를 쓰지 않고 묻지도 않는다. 카메라 라이브러리 안에 마이크 코드가 있어 이 문구가 없으면 업로드 검사(ITMS-90683)에 걸릴 수 있다.
     - key: NSMicrophoneUsageDescription
-      kind: microphone
-      ko: 영상을 소리와 함께 녹화하려면 마이크 접근이 필요해요. 허용하지 않아도 소리 없는 영상은 찍을 수 있어요.
-      en: Beautychange uses the microphone to record sound with your videos. You can still record videos without sound if you don't allow it.
+      kind: camera
+      ko: 이 앱은 사진만 찍고 소리는 녹음하지 않아요. 카메라 기능에 마이크가 함께 들어 있어 적어 둔 안내예요.
+      en: Beautychange only takes photos and does not record sound. This notice is here because the camera feature also includes the microphone.
     - key: NSPhotoLibraryUsageDescription
       kind: photosFull
       ko: 앱 안에서 최근 사진을 바로 고르고 편집하려면 앨범 접근이 필요해요. 예를 들어 최근 셀카 여러 장을 한 번에 골라 함께 보정할 수 있어요.
@@ -94,7 +95,7 @@ ios:
     - key: NSPhotoLibraryAddUsageDescription
       kind: photosAdd
       ko: 보정한 사진을 앨범에 저장하려면 추가 권한이 필요해요. 이 권한으로는 기존 사진을 볼 수 없어요.
-      en: Beautychange saves your edited photos and videos to your photo library. This permission can't read your existing photos.
+      en: Beautychange saves your edited photos to your photo library. This permission can't read your existing photos.
     - key: NSUserTrackingUsageDescription
       kind: tracking
       enabled: false

@@ -123,17 +123,6 @@ enum EvCameraSwitchLensLens {
   final String wire;
 }
 
-enum EvDurationBucket {
-  s05('s0_5'),
-  s515('s5_15'),
-  s1530('s15_30'),
-  s3060('s30_60');
-
-  const EvDurationBucket(this.wire);
-
-  final String wire;
-}
-
 enum EvVelocityBucket {
   slow('slow'),
   medium('medium'),
@@ -235,8 +224,6 @@ class Analytics {
   void firstEditStart({required EvFirstEditStartSource source}) =>
       _sink.track('first_edit_start', {'source': source.wire});
 
-  void firstEditWow() => _sink.track('first_edit_wow', {});
-
   void exportSuccess({
     required EvExportSuccessSource source,
     required List<String> toolsUsed,
@@ -288,9 +275,6 @@ class Analytics {
   void cameraSwitchLens({required EvCameraSwitchLensLens lens}) =>
       _sink.track('camera_switch_lens', {'lens': lens.wire});
 
-  void videoRecord({required EvDurationBucket durationBucket}) =>
-      _sink.track('video_record', {'duration_bucket': durationBucket.wire});
-
   void filterSwipe({
     required String from,
     required String to,
@@ -317,10 +301,6 @@ class Analytics {
   void presetApply({required int tools, required EvWho who}) =>
       _sink.track('preset_apply', {'tools': tools, 'who': who.wire});
 
-  void recipeCreate() => _sink.track('recipe_create', {});
-
-  void recipeShare() => _sink.track('recipe_share', {});
-
   void aiConsentView({required String tool}) => _sink.track('ai_consent_view', {'tool': tool});
 
   void aiConsentAccept({required String tool}) => _sink.track('ai_consent_accept', {'tool': tool});
@@ -344,8 +324,6 @@ class Analytics {
       _sink.track('settings_redirect', {'kind': kind.wire});
 
   void perfTier({required EvTier tier}) => _sink.track('perf_tier', {'tier': tier.wire});
-
-  void frameDrop({required int count}) => _sink.track('frame_drop', {'count': count});
 
   void thermalState({required EvLevel level}) =>
       _sink.track('thermal_state', {'level': level.wire});

@@ -52,8 +52,6 @@ void main() {
 
     test('효과 도구가 레지스트리에 있다', () {
       final registry = ToolRegistry(builtInTools);
-      expect(registry.contains('overlay.face_sticker'), isTrue);
-      expect(registry.contains('overlay.glasses'), isTrue);
       expect(registry.contains('effect.sparkle'), isTrue);
       expect(registry.contains('makeup.glitter'), isTrue);
     });

@@ -26,13 +26,8 @@ void main() {
       }
     });
 
-    test('반짝이·글리터·얼굴 스티커·가상 안경이 카메라에서 동작한다', () {
-      for (final id in [
-        'effect.sparkle',
-        'makeup.glitter',
-        'overlay.face_sticker',
-        'overlay.glasses',
-      ]) {
+    test('반짝이·글리터가 카메라에서 동작한다', () {
+      for (final id in ['effect.sparkle', 'makeup.glitter']) {
         expect(reg[id]?.cameraTier, isNotNull, reason: id);
       }
       expect(reg['effect.sparkle']!.param('source')!.values, contains('glasses'));

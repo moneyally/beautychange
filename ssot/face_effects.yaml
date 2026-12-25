@@ -1,7 +1,6 @@
 # 얼굴 효과 (AR 스티커) — SSOT (설계서 19.9)
 #
-# 얼굴 랜드마크(478점)와 얼굴 변환 행렬에 붙어 움직이는 효과. 도구 overlay.face_sticker 의 effect 값이다.
-# 안경 효과는 overlay.glasses 의 frame 값으로도 쓴다 (안경 착용 감지 시 실제 안경 위에는 겹치지 않는다).
+# 얼굴 랜드마크(478점)와 얼굴 변환 행렬에 붙어 움직이는 효과. 카메라 얼굴 효과 판에서 고른다 (안경 착용이 감지되면 가상 안경은 끈다).
 # 생성물: packages/edit_core/lib/src/gen/face_effects.g.dart, apps/mobile/lib/core/l10n/labels.g.dart
 # 자산: apps/mobile/assets/face_effects/{id}/ (manifest.json + glTF 2.0 .glb 또는 PNG 스프라이트)
 #

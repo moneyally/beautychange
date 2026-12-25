@@ -21,6 +21,8 @@ uniform float uShine;
 // 살짝 흐리게: x = 섞는 정도 0~1, y = 흐림 폭(긴 변 비율). 뽀샤시: x = 세기 0~1, y = 퍼짐 0.5~1.5. (live_effects.dart 와 같은 식)
 uniform vec2 uSoft;
 uniform vec2 uBloom;
+// 빛번짐(필름 할레이션) 0~1: 아주 밝은 빛 둘레가 붉게 번진다. (live_effects.dart 와 같은 식)
+uniform float uHalation;
 uniform sampler2D uImage;
 uniform sampler2D uLutLeft;
 uniform sampler2D uLutRight;
@@ -231,6 +233,26 @@ vec3 bloomAt(vec2 uv, vec2 frag) {
   vec3 keep = 1.0 - tint * (near / 12.0) * 0.55 * uBloom.x;
   return keep * (1.0 - tint * (wide / 12.0) * 0.4 * uBloom.x);
 }
+// 빛번짐 (live_effects.dart halation): 아주 밝은 곳(0.75↑)만 붉게 물들여 진하고 좁은 겹(긴 변/150)과 옅고 넓은 겹(긴 변/42)을
+// 화면 섞기. 뽀샤시와 같은 점 뿌리기로 어림한다.
+vec3 halationAt(vec2 uv, vec2 frag) {
+  float side = max(uSize.x, uSize.y);
+  vec2 px = vec2(1.0) / uSize;
+  float turn = fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+  vec3 tint = vec3(1.0, 0.35, 0.08);
+  vec3 near = vec3(0.0);
+  vec3 wide = vec3(0.0);
+  for (int i = 0; i < 12; i++) {
+    float t = (float(i) + 0.5) / 12.0;
+    float r = sqrt(-2.0 * log(1.0 - t * 0.96));
+    float a = turn + float(i) * 2.3999632;
+    vec2 d = vec2(cos(a), sin(a)) * r * side;
+    // 색마다 문턱은 같고(−3) 세기만 다르다 → 붉은빛이 먼저, 가장 밝은 데서만 노랗게.
+    near += clamp(4.0 * luma(unpremul(texture(uImage, clamp(uv + d / 150.0 * px, 0.0, 1.0)))) - 3.0, 0.0, 1.0) * tint;
+    wide += clamp(4.0 * luma(unpremul(texture(uImage, clamp(uv - d / 42.0 * px, 0.0, 1.0)))) - 3.0, 0.0, 1.0) * tint;
+  }
+  return (1.0 - near / 12.0 * min(uHalation * 0.9, 1.0)) * (1.0 - wide / 12.0 * min(uHalation * 0.55, 1.0));
+}
 // [video:end]
 
 void main() {
@@ -253,6 +275,7 @@ void main() {
   }
   // 저장과 같은 순서: 색·피부가 끝난 다음 살짝 흐리게 → 뽀샤시.
   if (uSoft.x > 0.0) c = mix(c, clamp(blurAt(uv, uSoft.y) + (c - src), 0.0, 1.0), uSoft.x);
+  if (uHalation > 0.0) c = 1.0 - (1.0 - c) * halationAt(uv, FlutterFragCoord().xy);
   if (uBloom.x > 0.0) c = 1.0 - (1.0 - c) * bloomAt(uv, FlutterFragCoord().xy);
   fragColor = vec4(c * px.a, px.a);
 }

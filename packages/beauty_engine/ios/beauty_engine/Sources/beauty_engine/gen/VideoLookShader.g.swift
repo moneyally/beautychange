@@ -1,4 +1,4 @@
-// 만든 파일 (tool/video_shader.sh) — 손으로 고치지 않는다. 원본 지문: 3f1b5cebb9f02673a49503ace4d8eca333323c1dc599d094e3eb06606adbe485
+// 만든 파일 (tool/video_shader.sh) — 손으로 고치지 않는다. 원본 지문: 8b434a5064fc7c6e4dc2e71f2f4323119fb8d448b5f9794b0ec5ac165541269e
 enum VideoLookShader {
   static let source = #"""
 #pragma clang diagnostic ignored "-Wmissing-prototypes"
@@ -53,10 +53,10 @@ struct videoLook_in
 };
 
 static inline __attribute__((always_inline))
-float4 source(thread float2& p, texture2d<float> uImage, sampler uImageSmplr, constant Params& v_131)
+float4 source(thread float2& p, texture2d<float> uImage, sampler uImageSmplr, constant Params& v_135)
 {
     p = fast::clamp(p, float2(0.0), float2(1.0));
-    return float4(uImage.sample(uImageSmplr, ((v_131.uFrom.xy + (v_131.uFrom.zw * p.x)) + (v_131.uDown.xy * p.y))).xyz, 1.0);
+    return float4(uImage.sample(uImageSmplr, ((v_135.uFrom.xy + (v_135.uFrom.zw * p.x)) + (v_135.uDown.xy * p.y))).xyz, 1.0);
 }
 
 static inline __attribute__((always_inline))
@@ -129,16 +129,16 @@ float3 rgbToHsv(thread const float3& c)
     {
         h += 360.0;
     }
-    float _982;
+    float _986;
     if (mx <= 0.0)
     {
-        _982 = 0.0;
+        _986 = 0.0;
     }
     else
     {
-        _982 = d / mx;
+        _986 = d / mx;
     }
-    return float3(h, _982, mx);
+    return float3(h, _986, mx);
 }
 
 static inline __attribute__((always_inline))
@@ -168,16 +168,16 @@ float3 srgbToOkLch(thread const float3& c)
     float okA = ((1.9779984951019287109375 * l) - (2.428592205047607421875 * m)) + (0.4505937099456787109375 * s);
     float okB = ((0.025904037058353424072265625 * l) + (0.782771766185760498046875 * m)) - (0.8086757659912109375 * s);
     float h = degrees(precise::atan2(okB, okA));
-    float _796;
+    float _800;
     if (h < 0.0)
     {
-        _796 = h + 360.0;
+        _800 = h + 360.0;
     }
     else
     {
-        _796 = h;
+        _800 = h;
     }
-    return float3(okL, length(float2(okA, okB)), _796);
+    return float3(okL, length(float2(okA, okB)), _800);
 }
 
 static inline __attribute__((always_inline))
@@ -218,8 +218,8 @@ float3 okLchToSrgb(thread const float3& v)
     float param_2 = (v.x - (0.089484177529811859130859375 * a)) - (1.2914855480194091796875 * b);
     float s = cube(param_2);
     float3 param_3 = float3(((4.076741695404052734375 * l) - (3.30771160125732421875 * m)) + (0.2309699356555938720703125 * s), (((-1.26843798160552978515625) * l) + (2.60975742340087890625 * m)) - (0.341319382190704345703125 * s), (((-0.0041960864327847957611083984375) * l) - (0.70341861248016357421875 * m)) + (1.7076146602630615234375 * s));
-    float3 _898 = toSrgb(param_3);
-    return _898;
+    float3 _902 = toSrgb(param_3);
+    return _902;
 }
 
 static inline __attribute__((always_inline))
@@ -258,44 +258,44 @@ static inline __attribute__((always_inline))
 float3 finish(thread const float4& p, thread const float3& src, thread const float3& graded)
 {
     float3 mixed = mix(src, fast::clamp(graded, float3(0.0), float3(1.0)), float3(p.y));
-    float3 _1147;
+    float3 _1151;
     if (p.z > 0.0)
     {
         float3 param = src;
         float3 param_1 = mixed;
         float param_2 = p.z;
-        _1147 = protectSkin(param, param_1, param_2);
+        _1151 = protectSkin(param, param_1, param_2);
     }
     else
     {
-        _1147 = mixed;
+        _1151 = mixed;
     }
-    return _1147;
+    return _1151;
 }
 
 static inline __attribute__((always_inline))
 float3 unpremul(thread const float4& p)
 {
-    float3 _1206;
+    float3 _1210;
     if (p.w > 0.0)
     {
-        _1206 = p.xyz / float3(p.w);
+        _1210 = p.xyz / float3(p.w);
     }
     else
     {
-        _1206 = p.xyz;
+        _1210 = p.xyz;
     }
-    return _1206;
+    return _1210;
 }
 
 static inline __attribute__((always_inline))
-float3 blurAt(thread const float2& uv, thread const float& share, texture2d<float> uImage, sampler uImageSmplr, constant Params& v_131)
+float3 blurAt(thread const float2& uv, thread const float& share, texture2d<float> uImage, sampler uImageSmplr, constant Params& v_135)
 {
-    float sigma = fast::max(v_131.uMain.x, v_131.uMain.y) * share;
-    float2 px = float2(1.0) / v_131.uMain.xy;
+    float sigma = fast::max(v_135.uMain.x, v_135.uMain.y) * share;
+    float2 px = float2(1.0) / v_135.uMain.xy;
     float2 param = uv;
-    float4 _1240 = source(param, uImage, uImageSmplr, v_131);
-    float4 param_1 = _1240;
+    float4 _1244 = source(param, uImage, uImageSmplr, v_135);
+    float4 param_1 = _1244;
     float3 sum = unpremul(param_1);
     float wsum = 1.0;
     for (int i = 0; i < 6; i++)
@@ -304,12 +304,12 @@ float3 blurAt(thread const float2& uv, thread const float& share, texture2d<floa
         float2 d1 = float2(cos(a), sin(a)) * sigma;
         float2 d2 = (float2(cos(a + 0.52359879016876220703125), sin(a + 0.52359879016876220703125)) * 2.0) * sigma;
         float2 param_2 = uv + (d1 * px);
-        float4 _1285 = source(param_2, uImage, uImageSmplr, v_131);
-        float4 param_3 = _1285;
+        float4 _1289 = source(param_2, uImage, uImageSmplr, v_135);
+        float4 param_3 = _1289;
         sum += (unpremul(param_3) * 0.60650002956390380859375);
         float2 param_4 = uv + (d2 * px);
-        float4 _1298 = source(param_4, uImage, uImageSmplr, v_131);
-        float4 param_5 = _1298;
+        float4 _1302 = source(param_4, uImage, uImageSmplr, v_135);
+        float4 param_5 = _1302;
         sum += (unpremul(param_5) * 0.13529999554157257080078125);
         wsum += 0.741800010204315185546875;
     }
@@ -334,7 +334,7 @@ float luma(thread const float3& c)
 }
 
 static inline __attribute__((always_inline))
-float3 applySkin(thread float3& c, thread const float3& blur, constant Params& v_131)
+float3 applySkin(thread float3& c, thread const float3& blur, constant Params& v_135)
 {
     float3 param = blur;
     float w = skinWeight(param);
@@ -345,20 +345,49 @@ float3 applySkin(thread float3& c, thread const float3& blur, constant Params& v
     float3 param_1 = c;
     float3 param_2 = blur;
     float e = (luma(param_1) - luma(param_2)) / 0.119999997317790985107421875;
-    float k = (v_131.uSkin.x * w) * exp((-e) * e);
-    c += (((blur + ((c - blur) * v_131.uSkin.y)) - c) * k);
-    c += (float3((v_131.uSkin.z * 0.0500000007450580596923828125) + (v_131.uSkin.w * 0.07999999821186065673828125), v_131.uSkin.w * 0.07999999821186065673828125, ((-v_131.uSkin.z) * 0.0500000007450580596923828125) + (v_131.uSkin.w * 0.07999999821186065673828125)) * w);
+    float k = (v_135.uSkin.x * w) * exp((-e) * e);
+    c += (((blur + ((c - blur) * v_135.uSkin.y)) - c) * k);
+    c += (float3((v_135.uSkin.z * 0.0500000007450580596923828125) + (v_135.uSkin.w * 0.07999999821186065673828125), v_135.uSkin.w * 0.07999999821186065673828125, ((-v_135.uSkin.z) * 0.0500000007450580596923828125) + (v_135.uSkin.w * 0.07999999821186065673828125)) * w);
     float3 param_3 = c;
     float hi = smoothstep(0.7200000286102294921875, 0.949999988079071044921875, luma(param_3));
-    c *= (1.0 - (((v_131.uMain.z * w) * hi) * 0.180000007152557373046875));
+    c *= (1.0 - (((v_135.uMain.z * w) * hi) * 0.180000007152557373046875));
     return fast::clamp(c, float3(0.0), float3(1.0));
 }
 
 static inline __attribute__((always_inline))
-float3 bloomAt(thread const float2& uv, thread const float2& frag, texture2d<float> uImage, sampler uImageSmplr, constant Params& v_131)
+float3 halationAt(thread const float2& uv, thread const float2& frag, texture2d<float> uImage, sampler uImageSmplr, constant Params& v_135)
 {
-    float side = fast::max(v_131.uMain.x, v_131.uMain.y) * v_131.uFx.w;
-    float2 px = float2(1.0) / v_131.uMain.xy;
+    float side = fast::max(v_135.uMain.x, v_135.uMain.y);
+    float2 px = float2(1.0) / v_135.uMain.xy;
+    float turn = fract(52.98291778564453125 * fract(dot(frag, float2(0.067110560834407806396484375, 0.005837149918079376220703125)))) * 6.283185482025146484375;
+    float3 tint = float3(1.0, 0.3499999940395355224609375, 0.07999999821186065673828125);
+    float3 near = float3(0.0);
+    float3 wide = float3(0.0);
+    for (int i = 0; i < 12; i++)
+    {
+        float t = (float(i) + 0.5) / 12.0;
+        float r = sqrt((-2.0) * log(1.0 - (t * 0.959999978542327880859375)));
+        float a = turn + (float(i) * 2.3999631404876708984375);
+        float2 d = (float2(cos(a), sin(a)) * r) * side;
+        float2 param = fast::clamp(uv + ((d / float2(150.0)) * px), float2(0.0), float2(1.0));
+        float4 _1633 = source(param, uImage, uImageSmplr, v_135);
+        float4 param_1 = _1633;
+        float3 param_2 = unpremul(param_1);
+        near += (tint * fast::clamp((4.0 * luma(param_2)) - 3.0, 0.0, 1.0));
+        float2 param_3 = fast::clamp(uv - ((d / float2(42.0)) * px), float2(0.0), float2(1.0));
+        float4 _1658 = source(param_3, uImage, uImageSmplr, v_135);
+        float4 param_4 = _1658;
+        float3 param_5 = unpremul(param_4);
+        wide += (tint * fast::clamp((4.0 * luma(param_5)) - 3.0, 0.0, 1.0));
+    }
+    return (float3(1.0) - ((near / float3(12.0)) * fast::min(v_135.uMain.w * 0.89999997615814208984375, 1.0))) * (float3(1.0) - ((wide / float3(12.0)) * fast::min(v_135.uMain.w * 0.550000011920928955078125, 1.0)));
+}
+
+static inline __attribute__((always_inline))
+float3 bloomAt(thread const float2& uv, thread const float2& frag, texture2d<float> uImage, sampler uImageSmplr, constant Params& v_135)
+{
+    float side = fast::max(v_135.uMain.x, v_135.uMain.y) * v_135.uFx.w;
+    float2 px = float2(1.0) / v_135.uMain.xy;
     float turn = fract(52.98291778564453125 * fract(dot(frag, float2(0.067110560834407806396484375, 0.005837149918079376220703125)))) * 6.283185482025146484375;
     float near = 0.0;
     float wide = 0.0;
@@ -369,19 +398,19 @@ float3 bloomAt(thread const float2& uv, thread const float2& frag, texture2d<flo
         float a = turn + (float(i) * 2.3999631404876708984375);
         float2 d = (float2(cos(a), sin(a)) * r) * side;
         float2 param = fast::clamp(uv + ((d / float2(90.0)) * px), float2(0.0), float2(1.0));
-        float4 _1493 = source(param, uImage, uImageSmplr, v_131);
-        float4 param_1 = _1493;
+        float4 _1497 = source(param, uImage, uImageSmplr, v_135);
+        float4 param_1 = _1497;
         float3 param_2 = unpremul(param_1);
         near += fast::clamp((2.5 * luma(param_2)) - 1.5, 0.0, 1.0);
         float2 param_3 = fast::clamp(uv - ((d / float2(28.0)) * px), float2(0.0), float2(1.0));
-        float4 _1515 = source(param_3, uImage, uImageSmplr, v_131);
-        float4 param_4 = _1515;
+        float4 _1519 = source(param_3, uImage, uImageSmplr, v_135);
+        float4 param_4 = _1519;
         float3 param_5 = unpremul(param_4);
         wide += fast::clamp((2.5 * luma(param_5)) - 1.5, 0.0, 1.0);
     }
     float3 tint = float3(1.0, 0.980000019073486328125, 0.939999997615814208984375);
-    float3 keep = float3(1.0) - (((tint * (near / 12.0)) * 0.550000011920928955078125) * v_131.uFx.z);
-    return keep * (float3(1.0) - (((tint * (wide / 12.0)) * 0.4000000059604644775390625) * v_131.uFx.z));
+    float3 keep = float3(1.0) - (((tint * (near / 12.0)) * 0.550000011920928955078125) * v_135.uFx.z);
+    return keep * (float3(1.0) - (((tint * (wide / 12.0)) * 0.4000000059604644775390625) * v_135.uFx.z));
 }
 
 static inline __attribute__((always_inline))
@@ -394,9 +423,9 @@ float3 tonePair(thread const float3& c, thread const float2& p, thread const flo
 }
 
 static inline __attribute__((always_inline))
-float2 grainUv(thread const float2& p, constant Params& v_131)
+float2 grainUv(thread const float2& p, constant Params& v_135)
 {
-    float2 cell = floor((p * v_131.uMain.xy) / float2(fast::max(v_131.uGrain.z, 0.00999999977648258209228515625))) + floor(float2(83.0, 47.0) * v_131.uGrain.w);
+    float2 cell = floor((p * v_135.uMain.xy) / float2(fast::max(v_135.uGrain.z, 0.00999999977648258209228515625))) + floor(float2(83.0, 47.0) * v_135.uGrain.w);
     return (mod(cell, float2(256.0)) + float2(0.5)) / float2(256.0);
 }
 
@@ -426,126 +455,132 @@ float3 overPair(thread const float3& c, thread const float2& p, thread const flo
     return fast::clamp((c * (w - k)) + k, float3(0.0), float3(1.0));
 }
 
-fragment videoLook_out videoLook(videoLook_in in [[stage_in]], constant Params& v_131 [[buffer(0)]], texture2d<float> uImage [[texture(1)]], texture2d<float> uLutLeft [[texture(2)]], texture2d<float> uDodge [[texture(3)]], texture2d<float> uTone [[texture(4)]], texture2d<float> uStamp [[texture(5)]], texture2d<float> uOver [[texture(6)]], texture2d<float> uGrainGray [[texture(7)]], texture2d<float> uGrainColor [[texture(8)]], sampler uImageSmplr [[sampler(1)]], sampler uLutLeftSmplr [[sampler(2)]], sampler uDodgeSmplr [[sampler(3)]], sampler uToneSmplr [[sampler(4)]], sampler uStampSmplr [[sampler(5)]], sampler uOverSmplr [[sampler(6)]], sampler uGrainGraySmplr [[sampler(7)]], sampler uGrainColorSmplr [[sampler(8)]])
+fragment videoLook_out videoLook(videoLook_in in [[stage_in]], constant Params& v_135 [[buffer(0)]], texture2d<float> uImage [[texture(1)]], texture2d<float> uLutLeft [[texture(2)]], texture2d<float> uDodge [[texture(3)]], texture2d<float> uTone [[texture(4)]], texture2d<float> uStamp [[texture(5)]], texture2d<float> uOver [[texture(6)]], texture2d<float> uGrainGray [[texture(7)]], texture2d<float> uGrainColor [[texture(8)]], sampler uImageSmplr [[sampler(1)]], sampler uLutLeftSmplr [[sampler(2)]], sampler uDodgeSmplr [[sampler(3)]], sampler uToneSmplr [[sampler(4)]], sampler uStampSmplr [[sampler(5)]], sampler uOverSmplr [[sampler(6)]], sampler uGrainGraySmplr [[sampler(7)]], sampler uGrainColorSmplr [[sampler(8)]])
 {
     videoLook_out out = {};
-    float2 pos = (in.vPos - v_131.uInner.xy) / v_131.uInner.zw;
-    bool _1756 = all(pos >= float2(0.0));
-    bool _1762;
-    if (_1756)
+    float2 pos = (in.vPos - v_135.uInner.xy) / v_135.uInner.zw;
+    bool _1894 = all(pos >= float2(0.0));
+    bool _1900;
+    if (_1894)
     {
-        _1762 = all(pos <= float2(1.0));
+        _1900 = all(pos <= float2(1.0));
     }
     else
     {
-        _1762 = _1756;
+        _1900 = _1894;
     }
-    bool inside = _1762;
+    bool inside = _1900;
     pos = fast::clamp(pos, float2(0.0), float2(1.0));
     float2 param = pos;
-    float4 _1770 = source(param, uImage, uImageSmplr, v_131);
-    float3 src = _1770.xyz;
+    float4 _1908 = source(param, uImage, uImageSmplr, v_135);
+    float3 src = _1908.xyz;
     float3 c = src;
-    bool _1777 = v_131.uLeft.x >= 2.0;
-    bool _1783;
-    if (_1777)
+    bool _1915 = v_135.uLeft.x >= 2.0;
+    bool _1921;
+    if (_1915)
     {
-        _1783 = v_131.uLeft.y > 0.0;
+        _1921 = v_135.uLeft.y > 0.0;
     }
     else
     {
-        _1783 = _1777;
+        _1921 = _1915;
     }
-    if (_1783)
+    if (_1921)
     {
-        float param_1 = v_131.uLeft.x;
+        float param_1 = v_135.uLeft.x;
         float3 param_2 = src;
-        float4 param_3 = v_131.uLeft;
+        float4 param_3 = v_135.uLeft;
         float3 param_4 = src;
         float3 param_5 = sampleLeft(param_1, param_2, uLutLeft, uLutLeftSmplr);
         c = finish(param_3, param_4, param_5);
     }
-    bool _1801 = v_131.uSkin.x > 0.0;
-    bool _1808;
-    if (!_1801)
+    bool _1939 = v_135.uSkin.x > 0.0;
+    bool _1946;
+    if (!_1939)
     {
-        _1808 = v_131.uSkin.z != 0.0;
+        _1946 = v_135.uSkin.z != 0.0;
     }
     else
     {
-        _1808 = _1801;
+        _1946 = _1939;
     }
-    bool _1815;
-    if (!_1808)
+    bool _1953;
+    if (!_1946)
     {
-        _1815 = v_131.uSkin.w != 0.0;
+        _1953 = v_135.uSkin.w != 0.0;
     }
     else
     {
-        _1815 = _1808;
+        _1953 = _1946;
     }
-    bool _1822;
-    if (!_1815)
+    bool _1960;
+    if (!_1953)
     {
-        _1822 = v_131.uMain.z > 0.0;
+        _1960 = v_135.uMain.z > 0.0;
     }
     else
     {
-        _1822 = _1815;
+        _1960 = _1953;
     }
-    if (_1822)
+    if (_1960)
     {
         float2 param_6 = pos;
         float param_7 = 0.004999999888241291046142578125;
-        float3 blur = fast::clamp(blurAt(param_6, param_7, uImage, uImageSmplr, v_131) + (c - src), float3(0.0), float3(1.0));
+        float3 blur = fast::clamp(blurAt(param_6, param_7, uImage, uImageSmplr, v_135) + (c - src), float3(0.0), float3(1.0));
         float3 param_8 = c;
         float3 param_9 = blur;
-        float3 _1842 = applySkin(param_8, param_9, v_131);
-        c = _1842;
+        float3 _1980 = applySkin(param_8, param_9, v_135);
+        c = _1980;
     }
-    if (v_131.uFx.x > 0.0)
+    if (v_135.uFx.x > 0.0)
     {
         float2 param_10 = pos;
-        float param_11 = v_131.uFx.y;
-        c = mix(c, fast::clamp(blurAt(param_10, param_11, uImage, uImageSmplr, v_131) + (c - src), float3(0.0), float3(1.0)), float3(v_131.uFx.x));
+        float param_11 = v_135.uFx.y;
+        c = mix(c, fast::clamp(blurAt(param_10, param_11, uImage, uImageSmplr, v_135) + (c - src), float3(0.0), float3(1.0)), float3(v_135.uFx.x));
     }
-    if (v_131.uFx.z > 0.0)
+    if (v_135.uMain.w > 0.0)
     {
         float2 param_12 = pos;
-        float2 param_13 = floor(pos * v_131.uMain.xy) + float2(0.5);
-        c = float3(1.0) - ((float3(1.0) - c) * bloomAt(param_12, param_13, uImage, uImageSmplr, v_131));
+        float2 param_13 = floor(pos * v_135.uMain.xy) + float2(0.5);
+        c = float3(1.0) - ((float3(1.0) - c) * halationAt(param_12, param_13, uImage, uImageSmplr, v_135));
+    }
+    if (v_135.uFx.z > 0.0)
+    {
+        float2 param_14 = pos;
+        float2 param_15 = floor(pos * v_135.uMain.xy) + float2(0.5);
+        c = float3(1.0) - ((float3(1.0) - c) * bloomAt(param_14, param_15, uImage, uImageSmplr, v_135));
     }
     c = fast::clamp(c / fast::max(float3(1.0) - uDodge.sample(uDodgeSmplr, pos).xyz, float3(0.0500000007450580596923828125)), float3(0.0), float3(1.0));
-    float3 param_14 = c;
-    float2 param_15 = pos;
-    float param_16 = v_131.uPair.x;
-    c = tonePair(param_14, param_15, param_16, uTone, uToneSmplr);
-    if (v_131.uGrain.x > 0.0)
+    float3 param_16 = c;
+    float2 param_17 = pos;
+    float param_18 = v_135.uPair.x;
+    c = tonePair(param_16, param_17, param_18, uTone, uToneSmplr);
+    if (v_135.uGrain.x > 0.0)
     {
-        float2 param_17 = pos;
-        float3 param_18 = c;
-        float3 param_19 = uGrainGray.sample(uGrainGraySmplr, grainUv(param_17, v_131)).xyz;
-        float param_20 = v_131.uGrain.x;
-        c = overlay(param_18, param_19, param_20);
+        float2 param_19 = pos;
+        float3 param_20 = c;
+        float3 param_21 = uGrainGray.sample(uGrainGraySmplr, grainUv(param_19, v_135)).xyz;
+        float param_22 = v_135.uGrain.x;
+        c = overlay(param_20, param_21, param_22);
     }
-    if (v_131.uGrain.y > 0.0)
+    if (v_135.uGrain.y > 0.0)
     {
-        float2 param_21 = pos;
-        float3 param_22 = c;
-        float3 param_23 = uGrainColor.sample(uGrainColorSmplr, grainUv(param_21, v_131)).xyz;
-        float param_24 = v_131.uGrain.y;
-        c = overlay(param_22, param_23, param_24);
+        float2 param_23 = pos;
+        float3 param_24 = c;
+        float3 param_25 = uGrainColor.sample(uGrainColorSmplr, grainUv(param_23, v_135)).xyz;
+        float param_26 = v_135.uGrain.y;
+        c = overlay(param_24, param_25, param_26);
     }
-    float3 param_25 = c;
-    float2 param_26 = in.vPos;
-    float param_27 = v_131.uPair.y;
-    c = stampPair(param_25, param_26, param_27, uStamp, uStampSmplr);
+    float3 param_27 = c;
+    float2 param_28 = in.vPos;
+    float param_29 = v_135.uPair.y;
+    c = stampPair(param_27, param_28, param_29, uStamp, uStampSmplr);
     if (inside)
     {
-        float3 param_28 = c;
-        float2 param_29 = pos;
-        float param_30 = v_131.uPair.z;
-        c = overPair(param_28, param_29, param_30, uOver, uOverSmplr);
+        float3 param_30 = c;
+        float2 param_31 = pos;
+        float param_32 = v_135.uPair.z;
+        c = overPair(param_30, param_31, param_32, uOver, uOverSmplr);
     }
     out.fragColor = float4(c, 1.0);
     return out;

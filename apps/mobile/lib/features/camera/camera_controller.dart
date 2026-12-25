@@ -408,6 +408,8 @@ class CameraController extends Notifier<CameraViewState> {
     if (state.status != CameraStatus.ready ||
         state.capturing ||
         state.recording != null ||
+        state.lastCapture != null ||
+        state.lastVideo != null ||
         _finishing != null ||
         !canRecord) {
       return false;

@@ -1,5 +1,5 @@
 #version 100
-// 만든 파일 (tool/video_shader.sh) — 손으로 고치지 않는다. 원본 지문: 3f1b5cebb9f02673a49503ace4d8eca333323c1dc599d094e3eb06606adbe485
+// 만든 파일 (tool/video_shader.sh) — 손으로 고치지 않는다. 원본 지문: 8b434a5064fc7c6e4dc2e71f2f4323119fb8d448b5f9794b0ec5ac165541269e
 precision mediump float;
 precision highp int;
 
@@ -97,16 +97,16 @@ highp vec3 rgbToHsv(highp vec3 c)
     {
         h += 360.0;
     }
-    highp float _975;
+    highp float _979;
     if (mx <= 0.0)
     {
-        _975 = 0.0;
+        _979 = 0.0;
     }
     else
     {
-        _975 = d / mx;
+        _979 = d / mx;
     }
-    return vec3(h, _975, mx);
+    return vec3(h, _979, mx);
 }
 
 highp vec3 toLinear(highp vec3 c)
@@ -133,16 +133,16 @@ highp vec3 srgbToOkLch(highp vec3 c)
     highp float okA = ((1.9779984951019287109375 * l) - (2.428592205047607421875 * m)) + (0.4505937099456787109375 * s);
     highp float okB = ((0.025904037058353424072265625 * l) + (0.782771766185760498046875 * m)) - (0.8086757659912109375 * s);
     highp float h = degrees(atan(okB, okA));
-    highp float _789;
+    highp float _793;
     if (h < 0.0)
     {
-        _789 = h + 360.0;
+        _793 = h + 360.0;
     }
     else
     {
-        _789 = h;
+        _793 = h;
     }
-    return vec3(okL, length(vec2(okA, okB)), _789);
+    return vec3(okL, length(vec2(okA, okB)), _793);
 }
 
 highp float hueDelta(highp float from, highp float to)
@@ -178,8 +178,8 @@ highp vec3 okLchToSrgb(highp vec3 v)
     highp float param_2 = (v.x - (0.089484177529811859130859375 * a)) - (1.2914855480194091796875 * b);
     highp float s = cube(param_2);
     highp vec3 param_3 = vec3(((4.076741695404052734375 * l) - (3.30771160125732421875 * m)) + (0.2309699356555938720703125 * s), (((-1.26843798160552978515625) * l) + (2.60975742340087890625 * m)) - (0.341319382190704345703125 * s), (((-0.0041960864327847957611083984375) * l) - (0.70341861248016357421875 * m)) + (1.7076146602630615234375 * s));
-    highp vec3 _891 = toSrgb(param_3);
-    return _891;
+    highp vec3 _895 = toSrgb(param_3);
+    return _895;
 }
 
 highp vec3 protectSkin(highp vec3 inputColor, highp vec3 outputColor, highp float amount)
@@ -216,33 +216,33 @@ highp vec3 protectSkin(highp vec3 inputColor, highp vec3 outputColor, highp floa
 highp vec3 finish(highp vec4 p, highp vec3 src, highp vec3 graded)
 {
     highp vec3 mixed = mix(src, clamp(graded, vec3(0.0), vec3(1.0)), vec3(p.y));
-    highp vec3 _1140;
+    highp vec3 _1144;
     if (p.z > 0.0)
     {
         highp vec3 param = src;
         highp vec3 param_1 = mixed;
         highp float param_2 = p.z;
-        _1140 = protectSkin(param, param_1, param_2);
+        _1144 = protectSkin(param, param_1, param_2);
     }
     else
     {
-        _1140 = mixed;
+        _1144 = mixed;
     }
-    return _1140;
+    return _1144;
 }
 
 highp vec3 unpremul(highp vec4 p)
 {
-    highp vec3 _1199;
+    highp vec3 _1203;
     if (p.w > 0.0)
     {
-        _1199 = p.xyz / vec3(p.w);
+        _1203 = p.xyz / vec3(p.w);
     }
     else
     {
-        _1199 = p.xyz;
+        _1203 = p.xyz;
     }
-    return _1199;
+    return _1203;
 }
 
 highp vec3 blurAt(highp vec2 uv, highp float share)
@@ -250,8 +250,8 @@ highp vec3 blurAt(highp vec2 uv, highp float share)
     highp float sigma = max(uMain.x, uMain.y) * share;
     highp vec2 px = vec2(1.0) / uMain.xy;
     highp vec2 param = uv;
-    highp vec4 _1232 = source(param);
-    highp vec4 param_1 = _1232;
+    highp vec4 _1236 = source(param);
+    highp vec4 param_1 = _1236;
     highp vec3 sum = unpremul(param_1);
     highp float wsum = 1.0;
     for (int i = 0; i < 6; i++)
@@ -260,12 +260,12 @@ highp vec3 blurAt(highp vec2 uv, highp float share)
         highp vec2 d1 = vec2(cos(a), sin(a)) * sigma;
         highp vec2 d2 = (vec2(cos(a + 0.52359879016876220703125), sin(a + 0.52359879016876220703125)) * 2.0) * sigma;
         highp vec2 param_2 = uv + (d1 * px);
-        highp vec4 _1279 = source(param_2);
-        highp vec4 param_3 = _1279;
+        highp vec4 _1283 = source(param_2);
+        highp vec4 param_3 = _1283;
         sum += (unpremul(param_3) * 0.60650002956390380859375);
         highp vec2 param_4 = uv + (d2 * px);
-        highp vec4 _1292 = source(param_4);
-        highp vec4 param_5 = _1292;
+        highp vec4 _1296 = source(param_4);
+        highp vec4 param_5 = _1296;
         sum += (unpremul(param_5) * 0.13529999554157257080078125);
         wsum += 0.741800010204315185546875;
     }
@@ -307,6 +307,34 @@ highp vec3 applySkin(inout highp vec3 c, highp vec3 blur)
     return clamp(c, vec3(0.0), vec3(1.0));
 }
 
+highp vec3 halationAt(highp vec2 uv, highp vec2 frag)
+{
+    highp float side = max(uMain.x, uMain.y);
+    highp vec2 px = vec2(1.0) / uMain.xy;
+    highp float turn = fract(52.98291778564453125 * fract(dot(frag, vec2(0.067110560834407806396484375, 0.005837149918079376220703125)))) * 6.283185482025146484375;
+    highp vec3 tint = vec3(1.0, 0.3499999940395355224609375, 0.07999999821186065673828125);
+    highp vec3 near = vec3(0.0);
+    highp vec3 wide = vec3(0.0);
+    for (int i = 0; i < 12; i++)
+    {
+        highp float t = (float(i) + 0.5) / 12.0;
+        highp float r = sqrt((-2.0) * log(1.0 - (t * 0.959999978542327880859375)));
+        highp float a = turn + (float(i) * 2.3999631404876708984375);
+        highp vec2 d = (vec2(cos(a), sin(a)) * r) * side;
+        highp vec2 param = clamp(uv + ((d / vec2(150.0)) * px), vec2(0.0), vec2(1.0));
+        highp vec4 _1626 = source(param);
+        highp vec4 param_1 = _1626;
+        highp vec3 param_2 = unpremul(param_1);
+        near += (tint * clamp((4.0 * luma(param_2)) - 3.0, 0.0, 1.0));
+        highp vec2 param_3 = clamp(uv - ((d / vec2(42.0)) * px), vec2(0.0), vec2(1.0));
+        highp vec4 _1651 = source(param_3);
+        highp vec4 param_4 = _1651;
+        highp vec3 param_5 = unpremul(param_4);
+        wide += (tint * clamp((4.0 * luma(param_5)) - 3.0, 0.0, 1.0));
+    }
+    return (vec3(1.0) - ((near / vec3(12.0)) * min(uMain.w * 0.89999997615814208984375, 1.0))) * (vec3(1.0) - ((wide / vec3(12.0)) * min(uMain.w * 0.550000011920928955078125, 1.0)));
+}
+
 highp vec3 bloomAt(highp vec2 uv, highp vec2 frag)
 {
     highp float side = max(uMain.x, uMain.y) * uFx.w;
@@ -321,13 +349,13 @@ highp vec3 bloomAt(highp vec2 uv, highp vec2 frag)
         highp float a = turn + (float(i) * 2.3999631404876708984375);
         highp vec2 d = (vec2(cos(a), sin(a)) * r) * side;
         highp vec2 param = clamp(uv + ((d / vec2(90.0)) * px), vec2(0.0), vec2(1.0));
-        highp vec4 _1487 = source(param);
-        highp vec4 param_1 = _1487;
+        highp vec4 _1491 = source(param);
+        highp vec4 param_1 = _1491;
         highp vec3 param_2 = unpremul(param_1);
         near += clamp((2.5 * luma(param_2)) - 1.5, 0.0, 1.0);
         highp vec2 param_3 = clamp(uv - ((d / vec2(28.0)) * px), vec2(0.0), vec2(1.0));
-        highp vec4 _1509 = source(param_3);
-        highp vec4 param_4 = _1509;
+        highp vec4 _1513 = source(param_3);
+        highp vec4 param_4 = _1513;
         highp vec3 param_5 = unpremul(param_4);
         wide += clamp((2.5 * luma(param_5)) - 1.5, 0.0, 1.0);
     }
@@ -376,33 +404,33 @@ highp vec3 overPair(highp vec3 c, highp vec2 p, highp float px)
 void main()
 {
     highp vec2 pos = (vPos - uInner.xy) / uInner.zw;
-    bool _1748 = all(greaterThanEqual(pos, vec2(0.0)));
-    bool _1754;
-    if (_1748)
+    bool _1885 = all(greaterThanEqual(pos, vec2(0.0)));
+    bool _1891;
+    if (_1885)
     {
-        _1754 = all(lessThanEqual(pos, vec2(1.0)));
+        _1891 = all(lessThanEqual(pos, vec2(1.0)));
     }
     else
     {
-        _1754 = _1748;
+        _1891 = _1885;
     }
-    bool inside = _1754;
+    bool inside = _1891;
     pos = clamp(pos, vec2(0.0), vec2(1.0));
     highp vec2 param = pos;
-    highp vec4 _1762 = source(param);
-    highp vec3 src = _1762.xyz;
+    highp vec4 _1899 = source(param);
+    highp vec3 src = _1899.xyz;
     highp vec3 c = src;
-    bool _1769 = uLeft.x >= 2.0;
-    bool _1775;
-    if (_1769)
+    bool _1906 = uLeft.x >= 2.0;
+    bool _1912;
+    if (_1906)
     {
-        _1775 = uLeft.y > 0.0;
+        _1912 = uLeft.y > 0.0;
     }
     else
     {
-        _1775 = _1769;
+        _1912 = _1906;
     }
-    if (_1775)
+    if (_1912)
     {
         highp float param_1 = uLeft.x;
         highp vec3 param_2 = src;
@@ -411,43 +439,43 @@ void main()
         highp vec3 param_5 = sampleLeft(param_1, param_2);
         c = finish(param_3, param_4, param_5);
     }
-    bool _1792 = uSkin.x > 0.0;
-    bool _1799;
-    if (!_1792)
+    bool _1929 = uSkin.x > 0.0;
+    bool _1936;
+    if (!_1929)
     {
-        _1799 = uSkin.z != 0.0;
+        _1936 = uSkin.z != 0.0;
     }
     else
     {
-        _1799 = _1792;
+        _1936 = _1929;
     }
-    bool _1806;
-    if (!_1799)
+    bool _1943;
+    if (!_1936)
     {
-        _1806 = uSkin.w != 0.0;
+        _1943 = uSkin.w != 0.0;
     }
     else
     {
-        _1806 = _1799;
+        _1943 = _1936;
     }
-    bool _1813;
-    if (!_1806)
+    bool _1950;
+    if (!_1943)
     {
-        _1813 = uMain.z > 0.0;
+        _1950 = uMain.z > 0.0;
     }
     else
     {
-        _1813 = _1806;
+        _1950 = _1943;
     }
-    if (_1813)
+    if (_1950)
     {
         highp vec2 param_6 = pos;
         highp float param_7 = 0.004999999888241291046142578125;
         highp vec3 blur = clamp(blurAt(param_6, param_7) + (c - src), vec3(0.0), vec3(1.0));
         highp vec3 param_8 = c;
         highp vec3 param_9 = blur;
-        highp vec3 _1833 = applySkin(param_8, param_9);
-        c = _1833;
+        highp vec3 _1970 = applySkin(param_8, param_9);
+        c = _1970;
     }
     if (uFx.x > 0.0)
     {
@@ -455,43 +483,49 @@ void main()
         highp float param_11 = uFx.y;
         c = mix(c, clamp(blurAt(param_10, param_11) + (c - src), vec3(0.0), vec3(1.0)), vec3(uFx.x));
     }
-    if (uFx.z > 0.0)
+    if (uMain.w > 0.0)
     {
         highp vec2 param_12 = pos;
         highp vec2 param_13 = floor(pos * uMain.xy) + vec2(0.5);
-        c = vec3(1.0) - ((vec3(1.0) - c) * bloomAt(param_12, param_13));
+        c = vec3(1.0) - ((vec3(1.0) - c) * halationAt(param_12, param_13));
+    }
+    if (uFx.z > 0.0)
+    {
+        highp vec2 param_14 = pos;
+        highp vec2 param_15 = floor(pos * uMain.xy) + vec2(0.5);
+        c = vec3(1.0) - ((vec3(1.0) - c) * bloomAt(param_14, param_15));
     }
     c = clamp(c / max(vec3(1.0) - texture2D(uDodge, pos).xyz, vec3(0.0500000007450580596923828125)), vec3(0.0), vec3(1.0));
-    highp vec3 param_14 = c;
-    highp vec2 param_15 = pos;
-    highp float param_16 = uPair.x;
-    c = tonePair(param_14, param_15, param_16);
+    highp vec3 param_16 = c;
+    highp vec2 param_17 = pos;
+    highp float param_18 = uPair.x;
+    c = tonePair(param_16, param_17, param_18);
     if (uGrain.x > 0.0)
     {
-        highp vec2 param_17 = pos;
-        highp vec3 param_18 = c;
-        highp vec3 param_19 = texture2D(uGrainGray, grainUv(param_17)).xyz;
-        highp float param_20 = uGrain.x;
-        c = overlay(param_18, param_19, param_20);
+        highp vec2 param_19 = pos;
+        highp vec3 param_20 = c;
+        highp vec3 param_21 = texture2D(uGrainGray, grainUv(param_19)).xyz;
+        highp float param_22 = uGrain.x;
+        c = overlay(param_20, param_21, param_22);
     }
     if (uGrain.y > 0.0)
     {
-        highp vec2 param_21 = pos;
-        highp vec3 param_22 = c;
-        highp vec3 param_23 = texture2D(uGrainColor, grainUv(param_21)).xyz;
-        highp float param_24 = uGrain.y;
-        c = overlay(param_22, param_23, param_24);
+        highp vec2 param_23 = pos;
+        highp vec3 param_24 = c;
+        highp vec3 param_25 = texture2D(uGrainColor, grainUv(param_23)).xyz;
+        highp float param_26 = uGrain.y;
+        c = overlay(param_24, param_25, param_26);
     }
-    highp vec3 param_25 = c;
-    highp vec2 param_26 = vPos;
-    highp float param_27 = uPair.y;
-    c = stampPair(param_25, param_26, param_27);
+    highp vec3 param_27 = c;
+    highp vec2 param_28 = vPos;
+    highp float param_29 = uPair.y;
+    c = stampPair(param_27, param_28, param_29);
     if (inside)
     {
-        highp vec3 param_28 = c;
-        highp vec2 param_29 = pos;
-        highp float param_30 = uPair.z;
-        c = overPair(param_28, param_29, param_30);
+        highp vec3 param_30 = c;
+        highp vec2 param_31 = pos;
+        highp float param_32 = uPair.z;
+        c = overPair(param_30, param_31, param_32);
     }
     gl_FragData[0] = vec4(c, 1.0);
 }

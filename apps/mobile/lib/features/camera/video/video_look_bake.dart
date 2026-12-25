@@ -101,6 +101,7 @@ Future<VideoLook> _lookOf(
     softSigma: softSigma(fx.softSize),
     bloom: fx.bloom,
     bloomSpread: bloomSpread(fx.bloomSize),
+    halation: fx.halation,
     dodge: fx.flash <= 0
         ? Pixels.solid(0, 0, 0)
         : await _draw(small, (canvas) {

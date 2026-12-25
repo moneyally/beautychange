@@ -63,7 +63,7 @@ final class VideoLookRenderer: @unchecked Sendable {
     let v: [Float] = request.params.doubles.map(Float.init)
     let c: [Float] = request.crop.doubles.map(Float.init)
     let inner: [Float] = request.inner.doubles.map(Float.init)
-    guard v.count == 16, c.count == 4, inner.count == 4 else {
+    guard v.count == 17, c.count == 4, inner.count == 4 else {
       throw PigeonError(code: "decode", message: "bad params", details: nil)
     }
     // 파일에 '돌려서 보기' 표시가 있으면 읽는 자리를 거꾸로 돌린다 (카메라 플러그인 파일은 이미 바로 서 있다).
@@ -82,7 +82,7 @@ final class VideoLookRenderer: @unchecked Sendable {
     let o = stored(x0, c[1])
     let r = stored(x1, c[1])
     let d0 = stored(x0, c[1] + c[3])
-    params = [Float(request.width) * inner[2], Float(request.height) * inner[3], v[0], 0]
+    params = [Float(request.width) * inner[2], Float(request.height) * inner[3], v[0], v[16]]
     params += [o.0, o.1, r.0 - o.0, r.1 - o.1]
     params += [d0.0 - o.0, d0.1 - o.1, 0, 0]
     params += v[1..<5]

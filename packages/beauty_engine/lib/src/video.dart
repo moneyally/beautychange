@@ -46,6 +46,7 @@ class VideoLook {
     this.softSigma = 0,
     this.bloom = 0,
     this.bloomSpread = 0,
+    this.halation = 0,
     this.grayAmount = 0,
     this.colorAmount = 0,
     this.grainScale = 1,
@@ -67,6 +68,9 @@ class VideoLook {
   final double softSigma;
   final double bloom;
   final double bloomSpread;
+
+  /// 빛번짐 0~1.
+  final double halation;
 
   /// 플래시 닷지 (검은 바탕의 회색).
   final Pixels dodge;
@@ -91,6 +95,7 @@ class VideoLook {
     ...[smooth, texture, warmth, brightness],
     ...[softMix, softSigma, bloom, bloomSpread],
     ...[grayAmount, colorAmount, grainScale],
+    halation,
   ]);
 }
 

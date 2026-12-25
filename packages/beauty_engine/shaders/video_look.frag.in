@@ -19,7 +19,7 @@ layout(std140, binding = 0) uniform Params {
 };
 #else
 #define BC_TEX(n)
-// x·y = 영상이 놓일 자리의 크기(px), z = 번들거림.
+// x·y = 영상이 놓일 자리의 크기(px), z = 번들거림, w = 빛번짐.
 uniform vec4 uMain;
 // 들어온 프레임에서 읽을 자리: uv = uFrom.xy + pos.x·uFrom.zw + pos.y·uDown.xy. 자르기·거울·돌리기가 모두 여기 들어 있다.
 uniform vec4 uFrom;
@@ -54,6 +54,7 @@ layout(location = 0) out vec4 fragColor;
 
 #define uSize uMain.xy
 #define uShine uMain.z
+#define uHalation uMain.w
 #define uSoft uFx.xy
 #define uBloom uFx.zw
 
@@ -98,6 +99,7 @@ void main() {
     c = applySkin(c, blur);
   }
   if (uSoft.x > 0.0) c = mix(c, clamp(blurAt(pos, uSoft.y) + (c - src), 0.0, 1.0), uSoft.x);
+  if (uHalation > 0.0) c = 1.0 - (1.0 - c) * halationAt(pos, floor(pos * uSize) + 0.5);
   if (uBloom.x > 0.0) c = 1.0 - (1.0 - c) * bloomAt(pos, floor(pos * uSize) + 0.5);
   // 효과 (live_effects.dart paintEffects 순서): 플래시 닷지 → 곱하기·빛 샘·비네트 → 알갱이 → 먼지·날짜 → 얼굴 효과·반짝이.
   c = clamp(c / max(1.0 - texture(uDodge, pos).rgb, vec3(0.05)), 0.0, 1.0);

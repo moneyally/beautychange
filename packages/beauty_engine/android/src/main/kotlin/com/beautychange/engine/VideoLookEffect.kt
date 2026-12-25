@@ -64,7 +64,7 @@ private class VideoLookProgram(
                     (request.width * request.inner[2]).toFloat(),
                     (request.height * request.inner[3]).toFloat(),
                     v[0],
-                    0f,
+                    v[16],
                 ),
             )
             program.setFloatsUniform("uInner", FloatArray(4) { request.inner[it].toFloat() })

@@ -1331,7 +1331,7 @@ class VideoRenderMsg {
   /// 좌우를 뒤집는다 (안드로이드 전면 카메라 파일은 거울이 아니라서).
   bool mirror;
 
-  /// 셰이더 값: uMain.z(번들거림) · uLeft · uSkin · uFx · uGrain 순서로 1 + 4 + 4 + 4 + 3 칸.
+  /// 셰이더 값: uMain.z(번들거림) · uLeft · uSkin · uFx · uGrain · uMain.w(빛번짐) 순서로 1 + 4 + 4 + 4 + 3 + 1 칸.
   Float64List params;
 
   PixelsMsg lut;

@@ -123,7 +123,7 @@ impl AiService {
             if !t.custom_prompt {
                 return Err(ApiError::BadRequest("prompt_not_allowed"));
             }
-            if e.chars().count() > cat.prompt_max_chars {
+            if templates::too_long(e, cat.prompt_max_chars) {
                 return Err(ApiError::BadRequest("prompt_too_long"));
             }
         }

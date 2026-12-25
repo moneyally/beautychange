@@ -38,7 +38,7 @@ defaults:
     - Photorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them.
 
 limits:
-  prompt_max_chars: 120              # 사용자가 더 적는 칸 (한국어 기준 글자 수)
+  prompt_max_chars: 500              # 사용자가 적는 칸. 보이는 글자 수로 센다 (이모지 하나 = 하나). 복사해 온 긴 문장도 들어가게 (2026-12-25)
   max_variants: 4                    # 한 번에 만들 수 있는 결과 장 수
   max_input_bytes: 15000000          # 사진 한 장 상한 (앱이 긴 변 2048 PNG 로 줄여 보낸다)
 

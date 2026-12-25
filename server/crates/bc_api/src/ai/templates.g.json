@@ -3,7 +3,7 @@
   "note": "직접 수정 금지. 원본을 고친 뒤 `dart run tool/bin/bc_tool.dart gen`",
   "model": "gpt-image-2.5-sunburst",
   "quality": "medium",
-  "prompt_max_chars": 120,
+  "prompt_max_chars": 500,
   "max_variants": 4,
   "max_input_bytes": 15000000,
   "templates": {

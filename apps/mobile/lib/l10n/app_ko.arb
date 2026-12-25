@@ -5236,5 +5236,22 @@
   "toolRedness": "붉은기",
   "@toolRedness": {
     "description": "도구 이름: 얼굴 붉은기 줄이기"
+  },
+  "aiPasteButton": "붙여넣기",
+  "@aiPasteButton": {
+    "description": "복사해 온 글을 말 적는 칸에 넣는 버튼"
+  },
+  "aiPasteEmptyToast": "복사한 글이 없어요",
+  "@aiPasteEmptyToast": {
+    "description": "클립보드에 글이 없을 때"
+  },
+  "aiPasteCutToast": "길어서 {count}자까지만 넣었어요",
+  "@aiPasteCutToast": {
+    "description": "붙여넣은 글이 상한보다 길 때",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

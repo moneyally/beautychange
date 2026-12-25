@@ -71,6 +71,13 @@ pub fn clean(s: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// 앱의 글자 칸과 같게 센다: 보이는 글자 하나 = 하나 (이모지·합쳐진 글자도).
+/// 보이는 글자 하나에 부호를 끝없이 붙이는 글도 있어서 낱글자 수도 열 배에서 막는다.
+pub fn too_long(s: &str, max: usize) -> bool {
+    use unicode_segmentation::UnicodeSegmentation;
+    s.chars().count() > max * 10 || s.graphemes(true).count() > max
+}
+
 /// 결과 크기. 템플릿 size 가 "match" 면 첫 사진 비율에 맞춘 `가로x세로` (OpenAI 이미지 고치기의 직접 크기 규칙:
 /// 두 변 16 의 배수·3840 이하·비율 1:3~3:1·전체 655,360~8,294,400 픽셀 — developers.openai.com images 문서).
 /// 픽셀 수는 세로 템플릿(1024×1536)과 같게 둔다. 사진 크기를 못 읽으면 "auto" (문서 기본값).

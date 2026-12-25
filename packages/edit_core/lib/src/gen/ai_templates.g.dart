@@ -5,7 +5,7 @@
 import 'package:edit_core/src/catalog/ai_template_def.dart';
 
 /// 사용자가 더 적을 수 있는 글자 수.
-const aiPromptMaxChars = 120;
+const aiPromptMaxChars = 500;
 
 /// 한 번에 만들 수 있는 결과 장 수.
 const aiMaxVariants = 4;

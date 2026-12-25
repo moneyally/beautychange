@@ -593,6 +593,16 @@ async fn 요청이_틀리면_알맞은_이유로_거절한다() {
     );
 }
 
+#[test]
+fn 말_길이는_보이는_글자로_센다() {
+    let family = "👩‍👩‍👧";
+    assert!(!templates::too_long(&family.repeat(10), 10));
+    assert!(templates::too_long(&family.repeat(11), 10));
+    assert!(!templates::too_long(&"가".repeat(10), 10));
+    let pile = format!("a{}", "\u{301}".repeat(200));
+    assert!(templates::too_long(&pile, 10), "글자 하나에 부호 수백 개");
+}
+
 #[tokio::test]
 async fn 올해_15살이_안_되면_ai_를_못_쓰고_15살이_되는_해부터_쓴다() {
     let env = env(0).await;

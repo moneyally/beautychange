@@ -15,6 +15,7 @@ import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_options.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/credit_shop.dart';
+import 'package:beautychange/features/ai/prompt_paste.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -153,6 +154,8 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
     }
   }
 
+  void _typed(AiTemplateDef t) => t.promptRequired ? setState(_changed) : _changed();
+
   Widget _promptField(AppLocalizations l, AiTemplateDef t) {
     final options = t.options.isNotEmpty;
     return TextField(
@@ -165,7 +168,7 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
       keyboardType: TextInputType.multiline,
       textInputAction: TextInputAction.done,
       // 말이 꼭 있어야 하는 템플릿은 적을 때마다 만들기 단추를 다시 판단한다.
-      onChanged: (_) => t.promptRequired ? setState(_changed) : _changed(),
+      onChanged: (_) => _typed(t),
       decoration: InputDecoration(
         labelText: options
             ? l.aiOptionsPromptLabel
@@ -175,6 +178,7 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
         hintText: options ? l.aiOptionsPromptHint : l.aiPromptHint,
         hintMaxLines: 3,
         alignLabelWithHint: options,
+        suffixIcon: PromptPasteButton(controller: _prompt, onPasted: () => _typed(t)),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(BcRadius.md)),
       ),
     );

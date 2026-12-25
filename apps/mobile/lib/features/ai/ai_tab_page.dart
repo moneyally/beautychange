@@ -13,6 +13,7 @@ import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
 import 'package:beautychange/features/ai/credit_shop.dart';
+import 'package:beautychange/features/ai/prompt_paste.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -388,6 +389,9 @@ class _PromptBar extends StatelessWidget {
                 onChanged: (_) => onChanged(),
                 decoration: InputDecoration(
                   hintText: l.aiTabInputHint,
+                  suffixIcon: busy
+                      ? null
+                      : PromptPasteButton(controller: controller, onPasted: onChanged),
                   counterText: '',
                   isDense: true,
                   filled: true,

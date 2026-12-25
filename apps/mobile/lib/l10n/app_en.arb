@@ -1243,5 +1243,8 @@
   "batchLeaveBody": "Your edits here will be lost. The photos stay in your album.",
   "batchLeaveStay": "Keep editing",
   "batchEmpty": "Choose photos to edit together",
-  "toolRedness": "Redness"
+  "toolRedness": "Redness",
+  "aiPasteButton": "Paste",
+  "aiPasteEmptyToast": "Nothing copied yet",
+  "aiPasteCutToast": "Only the first {count} characters fit"
 }

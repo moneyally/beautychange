@@ -285,7 +285,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
       !editorOnlySkinTools.contains(t.id);
 
   /// 카메라 셰이더(live_camera.frag)엔 없는 피부 도구.
-  static const editorOnlySkinTools = {'skin.detail', 'skin.wrinkle', 'beauty.auto'};
+  static const editorOnlySkinTools = {'skin.detail', 'skin.wrinkle', 'skin.redness', 'beauty.auto'};
 
   bool get drawsFaceEffects => faces != null;
 

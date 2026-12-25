@@ -6,6 +6,7 @@ import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/live_red.dart';
 
 /// 바로 세운 그림에서 얼굴 윤곽을 찾는다 (0~1 좌표). 기기 안에서만 — 사진을 밖으로 보내지 않는다 (CLAUDE.md 9장).
 /// 실제 구현은 ML Kit (mlkit_face_locator.dart), 시험은 가짜.
@@ -71,5 +72,6 @@ FaceGeometry _marked(FaceGeometry f, Uint8List rgba, int w, int h) {
     lipsCovered: covered,
     teeth: covered ? null : teethMaskIn(rgba, w, h, f),
     blemishes: blemishesIn(rgba, w, h, f),
+    red: redMapIn(rgba, w, h, f),
   );
 }

@@ -1242,5 +1242,6 @@
   "batchLeaveTitle": "Stop editing",
   "batchLeaveBody": "Your edits here will be lost. The photos stay in your album.",
   "batchLeaveStay": "Keep editing",
-  "batchEmpty": "Choose photos to edit together"
+  "batchEmpty": "Choose photos to edit together",
+  "toolRedness": "Redness"
 }

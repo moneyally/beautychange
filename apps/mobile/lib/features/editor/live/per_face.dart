@@ -14,6 +14,7 @@ const Set<String> perFaceTools = {
   'skin.smooth',
   'skin.tone',
   'skin.shine',
+  'skin.redness',
   'skin.detail',
   'skin.blemish.auto',
   'skin.wrinkle',

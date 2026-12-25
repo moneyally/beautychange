@@ -14,6 +14,7 @@ String toolLabel(AppLocalizations l, String toolId) => switch (toolId) {
   'skin.darkcircle' => l.toolDarkCircle,
   'skin.tone' => l.toolSkinTone,
   'skin.shine' => l.toolShine,
+  'skin.redness' => l.toolRedness,
   'skin.wrinkle' => l.toolWrinkle,
   'skin.teeth' => l.toolTeeth,
   'skin.detail' => l.toolFaceDetail,

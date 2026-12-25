@@ -11,6 +11,7 @@ const Map<String, IconData> toolItemIcons = {
   'skin.darkcircle': Icons.dark_mode,
   'skin.tone': Icons.wb_sunny,
   'skin.shine': Icons.water_drop,
+  'skin.redness': Icons.healing_outlined,
   'skin.wrinkle': Icons.waves,
   'skin.teeth': Icons.sentiment_satisfied_alt,
   'skin.detail': Icons.grain,

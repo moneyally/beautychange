@@ -52,7 +52,7 @@ final class ToolPolicy {
 
 const toolPolicy = ToolPolicy._();
 
-/// ssot/tools.yaml 의 모든 도구 (88개).
+/// ssot/tools.yaml 의 모든 도구 (89개).
 const builtInTools = <ToolDef>[
   ToolDef(
     id: 'beauty.auto',
@@ -176,6 +176,22 @@ const builtInTools = <ToolDef>[
     release: ReleaseScope.must,
     label: 'toolShine',
     params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 40)],
+  ),
+  ToolDef(
+    id: 'skin.redness',
+    category: ToolCategory.beauty,
+    stage: RenderStage.skin,
+    sub: 45,
+    engine: EngineKind.mask,
+    tier: ToolTier.free,
+    scope: ToolScope.face,
+    accumulate: false,
+    presetable: true,
+    minorHidden: false,
+    macro: false,
+    release: ReleaseScope.must,
+    label: 'toolRedness',
+    params: [ParamDef(name: 'amount', type: ParamType.int, min: 0, max: 100, defaultValue: 50)],
   ),
   ToolDef(
     id: 'skin.wrinkle',

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' show Offset, Rect, Size;
+import 'dart:ui' show Color, Offset, Rect, Size;
 
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals, mapEquals;
@@ -52,6 +52,7 @@ class FaceGeometry {
     this.lipsCovered = false,
     this.teeth,
     this.blemishes = const [],
+    this.red,
   });
 
   /// 얼굴 테두리 점들 (순서는 쓰지 않는다 — 각도로 고른다).
@@ -86,29 +87,37 @@ class FaceGeometry {
   /// 사진에서 찾은 잡티 자리 (잡티 자동 지우기가 쓴다, live_heal.dart blemishesIn). 얼굴을 찾을 때 한 번.
   final List<Blemish> blemishes;
 
+  /// 이 사람 피부색보다 붉은 자리 (붉은기 줄이기, live_red.dart redMapIn). 없으면 null → 도구 숨김.
+  final RedMap? red;
+
   FaceGeometry withLipsCovered(bool covered) => withMarks(lipsCovered: covered);
 
   /// 사진 색으로 잰 표시를 붙인 것 (얼굴을 찾을 때 한 번, FaceStore).
-  FaceGeometry withMarks({bool? lipsCovered, TeethMask? teeth, List<Blemish>? blemishes}) =>
-      FaceGeometry(
-        oval: oval,
-        leftEye: leftEye,
-        rightEye: rightEye,
-        mouth: mouth,
-        upperLip: upperLip,
-        leftBrow: leftBrow,
-        rightBrow: rightBrow,
-        noseBottom: noseBottom,
-        leftCheek: leftCheek,
-        rightCheek: rightCheek,
-        innerUpperLip: innerUpperLip,
-        innerLowerLip: innerLowerLip,
-        leftBrowBottom: leftBrowBottom,
-        rightBrowBottom: rightBrowBottom,
-        lipsCovered: lipsCovered ?? this.lipsCovered,
-        teeth: teeth ?? this.teeth,
-        blemishes: blemishes ?? this.blemishes,
-      );
+  FaceGeometry withMarks({
+    bool? lipsCovered,
+    TeethMask? teeth,
+    List<Blemish>? blemishes,
+    RedMap? red,
+  }) => FaceGeometry(
+    oval: oval,
+    leftEye: leftEye,
+    rightEye: rightEye,
+    mouth: mouth,
+    upperLip: upperLip,
+    leftBrow: leftBrow,
+    rightBrow: rightBrow,
+    noseBottom: noseBottom,
+    leftCheek: leftCheek,
+    rightCheek: rightCheek,
+    innerUpperLip: innerUpperLip,
+    innerLowerLip: innerLowerLip,
+    leftBrowBottom: leftBrowBottom,
+    rightBrowBottom: rightBrowBottom,
+    lipsCovered: lipsCovered ?? this.lipsCovered,
+    teeth: teeth ?? this.teeth,
+    blemishes: blemishes ?? this.blemishes,
+    red: red ?? this.red,
+  );
 
   bool get usable => oval.length >= 8 && leftEye.length >= 3 && rightEye.length >= 3;
 
@@ -148,7 +157,8 @@ class FaceGeometry {
       _listEq(other.rightBrowBottom, rightBrowBottom) &&
       other.lipsCovered == lipsCovered &&
       other.teeth == teeth &&
-      listEquals(other.blemishes, blemishes);
+      listEquals(other.blemishes, blemishes) &&
+      other.red == red;
 
   @override
   int get hashCode => Object.hash(
@@ -169,6 +179,7 @@ class FaceGeometry {
       ...rightBrowBottom,
     ]),
     Object.hashAll(blemishes),
+    red,
   );
 
   static bool _listEq(List<Offset> a, List<Offset> b) {
@@ -178,6 +189,30 @@ class FaceGeometry {
     }
     return true;
   }
+}
+
+/// 얼굴 속 붉은 자리: [box](원본 0~1)를 [cols]×[rows] 칸으로 나눈 진하기(0~255)와 그 사람 피부색 [tone].
+@immutable
+class RedMap {
+  const new(this.box, this.cols, this.rows, this.alpha, this.tone);
+
+  final Rect box;
+  final int cols;
+  final int rows;
+  final Uint8List alpha;
+  final Color tone;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RedMap &&
+      other.box == box &&
+      other.cols == cols &&
+      other.rows == rows &&
+      other.tone == tone &&
+      listEquals(other.alpha, alpha);
+
+  @override
+  int get hashCode => Object.hash(box, cols, rows, tone, Object.hashAll(alpha));
 }
 
 /// 치아 자리 격자: [box](원본 0~1) 를 [cols]×[rows] 칸으로 나눠 칸마다 치아인 정도 0~255.

@@ -5232,5 +5232,9 @@
   "batchEmpty": "한 번에 보정할 사진을 골라 주세요",
   "@batchEmpty": {
     "description": "사진이 없을 때"
+  },
+  "toolRedness": "붉은기",
+  "@toolRedness": {
+    "description": "도구 이름: 얼굴 붉은기 줄이기"
   }
 }

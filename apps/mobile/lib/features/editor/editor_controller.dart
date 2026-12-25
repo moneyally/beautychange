@@ -20,6 +20,7 @@ import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/live_red.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/pro_steps.dart';
@@ -632,6 +633,8 @@ class EditorController extends Notifier<EditorState> {
             (live || !(brushTools.contains(t.id) || layerTools.contains(t.id))) &&
             // 잡티 자동은 지울 잡티를 찾은 사진에서만 (깨끗한 얼굴엔 막대를 움직여도 바뀌는 게 없다).
             (!live || t.id != 'skin.blemish.auto' || hasBlemishes) &&
+            // 붉은기는 자기 피부색보다 붉은 데가 있는 얼굴에서만.
+            (!live || t.id != rednessTool || _targets.any((f) => f.red != null)) &&
             // 자동 보정은 이 사진을 분석해 둔 뒤에만.
             (!t.macro || state.autoTone != null) &&
             // 인물과 배경을 나누는 도구는 사람을 찾은 사진에서만.

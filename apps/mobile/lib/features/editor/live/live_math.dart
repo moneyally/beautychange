@@ -368,6 +368,7 @@ const Set<String> liveTools = {
   'skin.blemish.auto',
   'skin.blemish.manual',
   'skin.wrinkle',
+  'skin.redness',
   'effect.grain',
   'effect.vignette',
   'effect.sparkle',

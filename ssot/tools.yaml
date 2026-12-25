@@ -163,6 +163,19 @@ tools:
     params:
       amount: {type: int, min: 0, max: 100, default: 40}
 
+  - id: skin.redness
+    category: beauty
+    stage: skin
+    sub: 45
+    engine: mask
+    tier: free
+    scope: face
+    # 그 사람 피부색보다 붉은 데만 자기 피부색 쪽으로 (앱 live_red.dart, 원본 단계). 편집기에서만.
+    presetable: true
+    label: toolRedness
+    params:
+      amount: {type: int, min: 0, max: 100, default: 50}
+
   - id: skin.wrinkle
     category: beauty
     stage: skin

@@ -124,9 +124,12 @@ void main() {
       await r.open(tester);
       final g = await r.hold(tester);
       expect(find.byKey(const ValueKey('camera.video.lock')), findsOneWidget);
+      // 누르는 동안엔 필터 동그라미를 가리지 않는다.
+      expect(find.byKey(const ValueKey('camera.video.stop')), findsNothing);
       await g.moveBy(const Offset(videoLockDrag + 5, 0));
       await tester.pump();
       expect(find.byKey(const ValueKey('camera.video.lock')), findsNothing);
+      expect(find.byKey(const ValueKey('camera.video.stop')), findsOneWidget);
       await g.up();
       await tester.pump(const Duration(seconds: 4));
       expect(r.camera.recording, isTrue);

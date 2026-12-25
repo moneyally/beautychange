@@ -58,7 +58,7 @@ class RecordingTime extends StatelessWidget {
                   Icon(
                     Icons.circle,
                     size: BcSpace.sm,
-                    color: p.danger.withValues(alpha: lit ? 1 : 0.25),
+                    color: p.record.withValues(alpha: lit ? 1 : 0.25),
                   ),
                   const SizedBox(width: BcSpace.xs),
                   Text(recordingClock(at), key: const ValueKey('camera.video.time'), style: style),
@@ -78,7 +78,8 @@ class RecordingTime extends StatelessWidget {
   }
 }
 
-/// 셔터 둘레: 찍은 만큼 차오르는 빨간 띠, 가운데 네모(그만 찍기).
+/// 셔터 둘레 고리가 조금 커지며 찍은 만큼 빨갛게 찬다. 누르고 있는 동안 가운데는 비워 둔다 — 고른 필터 동그라미(내 모습)가
+/// 그대로 보인다. 고정하면 손이 떠나니 '누르면 멈춘다'를 하얀 네모로 보여 준다.
 class RecordingRing extends StatelessWidget {
   const new({super.key, required this.clock, required this.locked});
 
@@ -88,25 +89,37 @@ class RecordingRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = BcTheme.of(context);
-    return SizedBox.square(
+    final still = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
       key: const ValueKey('camera.video.ring'),
-      dimension: BcSize.shutter,
-      child: AnimatedBuilder(
-        animation: clock,
-        builder: (_, child) => CustomPaint(
-          painter: _RingPainter(clock.value, p.danger, p.onCamera.withValues(alpha: 0.35)),
-          child: child,
-        ),
-        child: Center(
-          child: AnimatedContainer(
-            duration: BcMotion.fast,
-            width: locked ? BcSpace.xxl : BcSize.shutter * 0.68,
-            height: locked ? BcSpace.xxl : BcSize.shutter * 0.68,
-            decoration: BoxDecoration(
-              color: p.danger,
-              borderRadius: BorderRadius.circular(locked ? BcRadius.sm : BcSize.shutter),
-            ),
+      tween: Tween(begin: 1, end: 1.08),
+      duration: still ? Duration.zero : BcMotion.fast,
+      curve: Curves.easeOut,
+      builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+      child: SizedBox.square(
+        dimension: BcSize.shutter,
+        child: AnimatedBuilder(
+          animation: clock,
+          builder: (_, child) => CustomPaint(
+            foregroundPainter: _RingPainter(clock.value, p.record, p.onCamera),
+            child: child,
           ),
+          child: !locked
+              ? null
+              : DecoratedBox(
+                  key: const ValueKey('camera.video.stop'),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: p.camera),
+                  child: Center(
+                    child: Container(
+                      width: BcSpace.xl,
+                      height: BcSpace.xl,
+                      decoration: BoxDecoration(
+                        color: p.onCamera,
+                        borderRadius: BorderRadius.circular(BcRadius.sm),
+                      ),
+                    ),
+                  ),
+                ),
         ),
       ),
     );
@@ -122,7 +135,7 @@ class _RingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const w = 5.0;
+    const w = 4.0;
     final r = (Offset.zero & size).deflate(w / 2);
     final line = Paint()
       ..style = PaintingStyle.stroke

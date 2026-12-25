@@ -26,6 +26,7 @@ class BcPalette {
     required this.camera,
     required this.onCamera,
     required this.onCameraMuted,
+    required this.record,
     required this.googleButton,
     required this.googleButtonBorder,
     required this.onGoogleButton,
@@ -52,6 +53,7 @@ class BcPalette {
   final Color camera;
   final Color onCamera;
   final Color onCameraMuted;
+  final Color record;
   final Color googleButton;
   final Color googleButtonBorder;
   final Color onGoogleButton;
@@ -80,6 +82,7 @@ abstract final class BcColors {
     camera: Color(0xFF000000),
     onCamera: Color(0xFFFFFFFF),
     onCameraMuted: Color(0xFFC2C2C8),
+    record: Color(0xFFFF3B30),
     googleButton: Color(0xFF131314),
     googleButtonBorder: Color(0xFF8E918F),
     onGoogleButton: Color(0xFFE3E3E3),
@@ -106,6 +109,7 @@ abstract final class BcColors {
     camera: Color(0xFF000000),
     onCamera: Color(0xFFFFFFFF),
     onCameraMuted: Color(0xFFC2C2C8),
+    record: Color(0xFFFF3B30),
     googleButton: Color(0xFFFFFFFF),
     googleButtonBorder: Color(0xFF747775),
     onGoogleButton: Color(0xFF1F1F1F),

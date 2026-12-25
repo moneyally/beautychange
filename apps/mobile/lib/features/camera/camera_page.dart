@@ -2034,6 +2034,10 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: original ? p.onCamera : p.camera.withValues(alpha: 0.45),
+          ),
+          // 테두리는 위에 덧그린다. 바탕 장식에 넣으면 그만큼 사진이 작아져 동그라미 옆이 납작하게 잘린다.
+          foregroundDecoration: BoxDecoration(
+            shape: BoxShape.circle,
             border: Border.all(color: p.onCamera.withValues(alpha: selected ? 0 : 0.6)),
           ),
           clipBehavior: Clip.antiAlias,

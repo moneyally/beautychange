@@ -1,0 +1,235 @@
+{
+ "name": "glasses",
+ "faces": [
+  "glow_closeup",
+  "studio_profile"
+ ],
+ "effects": [
+  {
+   "name": "반테 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 8
+    }
+   ],
+   "glasses": "반테"
+  },
+  {
+   "name": "반테 선글라스",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 127
+    }
+   ],
+   "glasses": "반테 선글라스"
+  },
+  {
+   "name": "보잉 금 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "F2B53A",
+      "FFD977",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 134
+    }
+   ],
+   "glasses": "보잉"
+  },
+  {
+   "name": "작은 타원 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 141
+    }
+   ],
+   "glasses": "작은 타원"
+  },
+  {
+   "name": "하트 선글라스",
+   "glitter": [
+    {
+     "cols": [
+      "FF3F62",
+      "FF93A6",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 148
+    }
+   ],
+   "glasses": "하트"
+  },
+  {
+   "name": "분홍 틴트",
+   "glitter": [
+    {
+     "cols": [
+      "FF6FB8",
+      "FFA3D3",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 155
+    }
+   ],
+   "glasses": "분홍 틴트"
+  },
+  {
+   "name": "파란 틴트",
+   "glitter": [
+    {
+     "cols": [
+      "7DBBFF",
+      "BFE0FF",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 162
+    }
+   ],
+   "glasses": "파란 틴트"
+  },
+  {
+   "name": "판다 + 반테",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 169
+    }
+   ],
+   "ears": {
+    "kind": "panda"
+   },
+   "nose": {},
+   "glasses": "반테"
+  },
+  {
+   "name": "고양이 + 작은 타원",
+   "glitter": [
+    {
+     "cols": [
+      "A77BFF",
+      "C7A8FF",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 176
+    }
+   ],
+   "ears": {
+    "kind": "cat",
+    "y": -1.02,
+    "s": 0.56,
+    "line": 0.14,
+    "core": "#FFB3C7"
+   },
+   "nose": {
+    "s": 0.15
+   },
+   "glasses": "작은 타원"
+  },
+  {
+   "name": "토끼 + 분홍 틴트",
+   "glitter": [
+    {
+     "cols": [
+      "FF6FB8",
+      "FFA3D3",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 183
+    }
+   ],
+   "ears": {
+    "kind": "bunny",
+    "x": 0.5,
+    "y": -1.5,
+    "s": 0.6,
+    "line": 0.11,
+    "tilt": 0.2,
+    "core": "#FFB3C7"
+   },
+   "nose": {
+    "kind": "heart",
+    "col": "#FF7FA8",
+    "s": 0.17
+   },
+   "glasses": "분홍 틴트"
+  },
+  {
+   "name": "곰 + 보잉",
+   "glitter": [
+    {
+     "cols": [
+      "F2B53A",
+      "FFD977",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 197
+    }
+   ],
+   "ears": {
+    "kind": "bear",
+    "y": -1.0,
+    "s": 0.56,
+    "line": 0.16,
+    "core": "#FFC9D6"
+   },
+   "nose": {
+    "s": 0.2
+   },
+   "glasses": "보잉"
+  },
+  {
+   "name": "판다 + 하트",
+   "glitter": [
+    {
+     "cols": [
+      "FF3F62",
+      "FF93A6",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 204
+    }
+   ],
+   "ears": {
+    "kind": "panda"
+   },
+   "nose": {},
+   "glasses": "하트"
+  }
+ ]
+}

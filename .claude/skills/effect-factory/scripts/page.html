@@ -1,0 +1,30 @@
+<!doctype html><meta charset=utf-8><style>*{margin:0}body{background:#000}#w{position:relative}#w>*{position:absolute;left:0;top:0}</style><div id=w></div>
+<script type=importmap>{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three'; import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'; import {build} from './glasses.js';
+let R,env,sc,cam,W,H,occ;
+const V=(...a)=>new T.Vector3(...a);
+window.init=async(w,h)=>{W=w;H=h;R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setPixelRatio(1);R.setSize(w,h);R.toneMapping=T.NeutralToneMapping;R.toneMappingExposure=1.0;const pm=new T.PMREMGenerator(R);env=pm.fromScene(new RoomEnvironment(),.03).texture;cam=new T.OrthographicCamera(0,w,h,0,-4000,4000);cam.position.z=0};
+const load=s=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=s});
+// d: {bg, hair, M(3x4 세로 위로), verts, faces, opt, light}
+window.shot=async d=>{
+  sc=new T.Scene();sc.environment=env;sc.environmentIntensity=d.amb??.75;sc.environmentRotation=new T.Euler(0,d.rot??0,0);
+  const L=new T.DirectionalLight('#fff',d.key??1.6);L.position.set(-400,900,900);sc.add(L);
+  const M=new T.Matrix4();const m=d.M;M.set(...m[0],...m[1],...m[2],0,0,0,1);
+  const root=new T.Group();root.matrixAutoUpdate=false;root.matrix.copy(M);sc.add(root);
+  const og=new T.BufferGeometry();og.setAttribute('position',new T.Float32BufferAttribute(d.verts.flat(),3));og.setIndex(d.faces.flat());
+  const om=new T.Mesh(og,new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide}));om.renderOrder=-1;root.add(om);
+  const g=build(d.opt);g.position.set(0,d.opt.y??0,d.opt.z??.25);g.rotation.x=d.opt.pitch??0;root.add(g);
+  const out=document.createElement('canvas');out.width=W;out.height=H;const c=out.getContext('2d');c.drawImage(await load(d.bg),0,0,W,H);
+  const hair=d.hair?await load(d.hair):null;
+  const pass=()=>{R.render(sc,cam);const t=document.createElement('canvas');t.width=W;t.height=H;t.getContext('2d').drawImage(R.domElement,0,0);return t};
+  // 그림자: 안경 실루엣을 살짝 아래·흐리게
+  g.userData.arms.visible=false;const mats=[];g.traverse(o=>{if(o.isMesh){mats.push([o,o.material]);o.visible=!(o.material.opacity<.3);o.material=new T.MeshBasicMaterial({color:'#000'})}});
+  om.visible=false;const sh=pass();om.visible=true;const E=Math.hypot(m[0][0],m[1][0]);c.save();c.globalAlpha=d.shadow??.33;c.filter=`blur(${E*.035}px)`;c.globalCompositeOperation='multiply';c.drawImage(sh,-E*.012,E*.055);c.filter=`blur(${E*.012}px)`;c.globalAlpha*=.6;c.drawImage(sh,0,E*.02);c.restore();
+  mats.forEach(([o,mt])=>{o.material=mt;o.visible=true});
+  // 다리 → 머리카락 뒤로
+  g.userData.arms.visible=true;g.userData.front.visible=false;let a=pass();if(hair){const x=a.getContext('2d');x.globalCompositeOperation='destination-out';x.globalAlpha=.94;x.drawImage(hair,0,0,W,H)}c.drawImage(a,0,0);
+  om.visible=false;g.userData.arms.visible=false;g.userData.front.visible=true;c.drawImage(pass(),0,0);
+  return out.toDataURL('image/png')};
+window.ready=1;
+</script>

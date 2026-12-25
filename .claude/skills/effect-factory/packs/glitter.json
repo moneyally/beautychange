@@ -1,0 +1,598 @@
+{
+ "name": "glitter",
+ "faces": [
+  "glow_closeup",
+  "studio_profile"
+ ],
+ "effects": [
+  {
+   "name": "판다 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 1
+    }
+   ],
+   "ears": {
+    "kind": "panda"
+   },
+   "nose": {}
+  },
+  {
+   "name": "그냥 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 15
+    }
+   ]
+  },
+  {
+   "name": "고양이 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 22
+    }
+   ],
+   "ears": {
+    "kind": "cat",
+    "y": -1.02,
+    "s": 0.56,
+    "line": 0.14,
+    "core": "#FFB3C7"
+   },
+   "nose": {
+    "s": 0.15
+   },
+   "whiskers": true
+  },
+  {
+   "name": "토끼 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 29
+    }
+   ],
+   "ears": {
+    "kind": "bunny",
+    "x": 0.5,
+    "y": -1.5,
+    "s": 0.6,
+    "line": 0.11,
+    "tilt": 0.2,
+    "core": "#FFB3C7"
+   },
+   "nose": {
+    "kind": "heart",
+    "col": "#FF7FA8",
+    "s": 0.17
+   }
+  },
+  {
+   "name": "곰 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 36
+    }
+   ],
+   "ears": {
+    "kind": "bear",
+    "y": -1.0,
+    "s": 0.56,
+    "line": 0.16,
+    "core": "#FFC9D6"
+   },
+   "nose": {
+    "s": 0.2
+   }
+  },
+  {
+   "name": "분홍 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FF6FB8",
+      "FFA3D3",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 43
+    }
+   ]
+  },
+  {
+   "name": "금 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "F2B53A",
+      "FFD977",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 50
+    }
+   ]
+  },
+  {
+   "name": "보라 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "A77BFF",
+      "C7A8FF",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 57
+    }
+   ]
+  },
+  {
+   "name": "얼음 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "7DBBFF",
+      "BFE0FF",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 64
+    }
+   ]
+  },
+  {
+   "name": "무지개 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FF5D7A",
+      "FFC23D",
+      "4FD07A",
+      "4DB8FF",
+      "B07CFF",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 71
+    }
+   ]
+  },
+  {
+   "name": "로즈골드 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "F08D73",
+      "FFC2AE",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 78
+    }
+   ]
+  },
+  {
+   "name": "볼만 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "cheek",
+     "density": 1.2,
+     "seed": 85
+    }
+   ]
+  },
+  {
+   "name": "눈물 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "tear",
+     "density": 2.2,
+     "seed": 92
+    }
+   ],
+   "sparkle": {
+    "n": 30,
+    "zone": "tear"
+   }
+  },
+  {
+   "name": "눈 밑 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "under",
+     "density": 2,
+     "seed": 99
+    }
+   ],
+   "sparkle": {
+    "n": 40
+   }
+  },
+  {
+   "name": "콧등 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "nose",
+     "density": 1.2,
+     "seed": 106
+    }
+   ]
+  },
+  {
+   "name": "관자놀이 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "7DBBFF",
+      "BFE0FF",
+      "FFFFFF"
+     ],
+     "zone": "temple",
+     "density": 1.6,
+     "seed": 113
+    }
+   ]
+  },
+  {
+   "name": "눈두덩 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "F08D73",
+      "FFC2AE",
+      "FFFFFF"
+     ],
+     "zone": "lid",
+     "density": 2.4,
+     "seed": 120
+    }
+   ],
+   "sparkle": {
+    "n": 24
+   }
+  },
+  {
+   "name": "강아지 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "F08D73",
+      "FFC2AE",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 190
+    }
+   ],
+   "ears": {
+    "kind": "pup",
+    "x": 1.02,
+    "y": -0.72,
+    "s": 0.6,
+    "line": 0.12,
+    "inn": "#6B4226",
+    "out": "#000000",
+    "tilt": -0.25
+   },
+   "nose": {
+    "s": 0.2
+   }
+  },
+  {
+   "name": "하트 뿌리기",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "cheek",
+     "density": 0.7,
+     "seed": 427
+    }
+   ],
+   "dots": [
+    {
+     "n": 300,
+     "size": 0.024,
+     "seed": 900,
+     "a": 1,
+     "col": "FF4F8B",
+     "zone": "cheek",
+     "shape": "heart",
+     "soft": false,
+     "p": 1.4,
+     "blend": "normal",
+     "keep": 0.85,
+     "upright": true
+    },
+    {
+     "n": 300,
+     "size": 0.024,
+     "seed": 900,
+     "a": 1,
+     "col": "FFFFFF",
+     "zone": "cheek",
+     "shape": "heart",
+     "soft": false,
+     "p": 1.4,
+     "blend": "normal",
+     "keep": 0.85,
+     "upright": true
+    }
+   ]
+  },
+  {
+   "name": "별 뿌리기",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "nose",
+     "density": 0.8,
+     "seed": 434
+    }
+   ],
+   "dots": [
+    {
+     "n": 220,
+     "size": 0.034,
+     "seed": 910,
+     "a": 1,
+     "col": "FFFFFF",
+     "zone": "nose",
+     "shape": "star",
+     "soft": false,
+     "p": 1.4,
+     "blend": "normal",
+     "keep": 0.4,
+     "upright": true
+    }
+   ]
+  },
+  {
+   "name": "눈송이 뿌리기",
+   "glitter": [
+    {
+     "cols": [
+      "BFE0FF",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 0.6,
+     "seed": 441
+    }
+   ],
+   "dots": [
+    {
+     "n": 260,
+     "size": 0.03,
+     "seed": 920,
+     "a": 1,
+     "col": "FFFFFF",
+     "zone": "all",
+     "shape": "snow",
+     "soft": false,
+     "p": 1.2,
+     "blend": "normal",
+     "keep": 0.8
+    }
+   ]
+  },
+  {
+   "name": "큐빅 콕콕",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "under",
+     "density": 0.8,
+     "seed": 448
+    }
+   ],
+   "dots": [
+    {
+     "n": 44,
+     "size": 0.026,
+     "seed": 930,
+     "a": 1,
+     "col": "DDF1FF",
+     "zone": "under",
+     "shape": "gem",
+     "soft": false,
+     "p": 0.8,
+     "blend": "normal",
+     "keep": 0.95,
+     "upright": true
+    },
+    {
+     "n": 44,
+     "size": 0.026,
+     "seed": 930,
+     "a": 1,
+     "col": "FFD3EC",
+     "zone": "under",
+     "shape": "gem",
+     "soft": false,
+     "p": 0.8,
+     "blend": "normal",
+     "keep": 0.95,
+     "upright": true
+    }
+   ]
+  },
+  {
+   "name": "반짝 별빛",
+   "glitter": [
+    {
+     "cols": [
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 0.5,
+     "seed": 455
+    }
+   ],
+   "sparkle": {
+    "n": 60,
+    "zone": "all",
+    "size": 0.04
+   }
+  },
+  {
+   "name": "밤하늘",
+   "glitter": [
+    {
+     "cols": [
+      "6C7BFF",
+      "B9C4FF",
+      "FFFFFF"
+     ],
+     "zone": "all",
+     "density": 1,
+     "seed": 462
+    }
+   ],
+   "sparkle": {
+    "n": 40,
+    "zone": "all",
+    "size": 0.034
+   }
+  },
+  {
+   "name": "샴페인",
+   "glitter": [
+    {
+     "cols": [
+      "E9C48A",
+      "FFF0D2",
+      "FFFFFF"
+     ],
+     "zone": "cheek",
+     "density": 1.4,
+     "seed": 469
+    }
+   ]
+  },
+  {
+   "name": "체리",
+   "glitter": [
+    {
+     "cols": [
+      "E0214C",
+      "FF7D97",
+      "FFFFFF"
+     ],
+     "zone": "cheek",
+     "density": 1.1,
+     "seed": 476
+    }
+   ]
+  },
+  {
+   "name": "민트",
+   "glitter": [
+    {
+     "cols": [
+      "49CBAE",
+      "B9F2E2",
+      "FFFFFF"
+     ],
+     "zone": "nose",
+     "density": 1.1,
+     "seed": 483
+    }
+   ]
+  },
+  {
+   "name": "검정 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "17151C",
+      "3A3346",
+      "FFFFFF"
+     ],
+     "zone": "cheek",
+     "density": 1.1,
+     "seed": 490
+    }
+   ]
+  },
+  {
+   "name": "반쪽 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "FF6FB8",
+      "FFD3EA",
+      "FFFFFF"
+     ],
+     "zone": "half",
+     "density": 1.2,
+     "seed": 497
+    }
+   ]
+  },
+  {
+   "name": "이마 글리터",
+   "glitter": [
+    {
+     "cols": [
+      "F2B53A",
+      "FFE9B5",
+      "FFFFFF"
+     ],
+     "zone": "forehead",
+     "density": 1.6,
+     "seed": 504
+    }
+   ]
+  }
+ ]
+}

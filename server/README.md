@@ -28,6 +28,7 @@ compose: `.env` 에 `BC_DB_PASSWORD=…` 를 넣고 `docker compose up --build`.
 | `BC_STORAGE_KEY` | 사진 암호화 키, `openssl rand -base64 32`. AI 를 켜면 필수. 잃으면 남은 사진을 못 연다(24시간 뒤 어차피 지워짐) |
 | `BC_STORAGE_DIR` | 서버 디스크 폴더 (ADR 0043). `ai/` = 암호화된 AI 사진(24시간), `media/` = 공개 견본. 바깥 저장 서비스는 쓰지 않는다. **백업에서 `ai/` 는 뺀다** |
 | `BC_AI_RETENTION_HOURS` | 서버 보관 시간, 기본 24. **바꾸면 개인정보 처리방침 제4조도 같이 고친다** |
+| `BC_EVENT_KEEP_DAYS` | 이용 통계 보관 날수, 기본 180 — 개인정보 처리방침 제4조의 개월 수와 맞춘다 |
 | `BC_FREE_CREDITS` | 새 기기 무료 크레딧, 기본 0 — **0 권장** (앱을 지웠다 깔 때마다 또 받는 구멍) |
 | `BC_SIGNUP_CREDITS` | Apple·Google·카카오 첫 가입 혜택 크레딧, 기본 0 — **2 권장**. 같은 로그인은 계정을 지웠다 다시 가입해도 한 번만 (원장의 '한 번만' 키 = 로그인 식별값 sha256). 이메일 가입은 없음 |
 | `BC_AI_WORKERS` | 동시에 처리할 작업 수, 기본 2 |

@@ -1,3 +1,4 @@
+import 'package:beautychange/app/analytics_sink.dart';
 import 'package:beautychange/app/app.dart';
 import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
@@ -40,6 +41,7 @@ Future<void> bootstrap() async {
         templateShelfSeedProvider.overrideWithValue(shelf),
         tokenStoreProvider.overrideWithValue(tokens),
         billingServiceProvider.overrideWithValue(billing),
+        analyticsSinkProvider.overrideWith(appAnalyticsSink),
       ],
       child: const BeautychangeApp(),
     ),

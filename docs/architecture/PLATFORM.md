@@ -66,7 +66,7 @@ samples        (id text pk, sha256 text, width int, height int, tags text[], fil
                 license text, source_url text, author text, sort int, updated_at)   -- 공개 견본 사진
 remote_config  (key text pk, value jsonb, updated_at)
 outbox         (id uuid pk, topic text, payload jsonb, created_at, sent_at)   -- 밖으로 보낼 일
-events         (user_id uuid, name text, props jsonb, ts timestamptz) partition by range (ts)
+events         (session uuid, name text, props jsonb, ts timestamptz) partition by range (ts)   -- 누구인지 모르게 (ADR 0047)
 ```
 
 ## 4. 나중에 바꿀 수 있게 해 두는 경계

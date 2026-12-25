@@ -37,6 +37,35 @@ paths:
                 required: [values]
                 properties:
                   values: { type: object, additionalProperties: true }
+  /events:
+    post:
+      operationId: sendEvents
+      summary: 익명 이용 통계 (ADR 0047). 출입증을 보지 않고 주소(IP)도 남기지 않는다
+      description: 이름·속성은 ssot/tracking_plan.yaml 에 있는 것만 넣고, 모르는 것은 그 이벤트만 버린다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session, events]
+              properties:
+                session: { type: string, format: uuid, description: 앱을 켤 때마다 새로 만드는 번호 }
+                events:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [name]
+                    properties:
+                      name: { type: string }
+                      props: { type: object }
+                      ago_ms: { type: integer, description: 보내는 지금보다 얼마나 전인가 }
+      responses:
+        "204": { description: 받음 }
+        "400": { $ref: "#/components/responses/Error" }
+        "413": { description: 본문이 64KB 를 넘음 }
+        "429": { $ref: "#/components/responses/Error" }
   /samples:
     get:
       operationId: listSamples

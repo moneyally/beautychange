@@ -104,6 +104,13 @@ class FakeAiApi implements AiApi {
     return sampleFiles[sha256] ?? (throw const AiApiException('not_found', 404));
   }
 
+  /// 받은 이용 통계 묶음.
+  final List<(String, List<Map<String, Object>>)> sentEvents = [];
+
+  @override
+  Future<void> sendEvents(String session, List<Map<String, Object>> events) async =>
+      sentEvents.add((session, events));
+
   @override
   Future<Map<String, Object?>> remoteConfig() async {
     configFetches++;

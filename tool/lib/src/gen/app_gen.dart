@@ -39,6 +39,12 @@ List<GenFile> appFiles(Ssot s) => [
     serverProductsJson(s.entitlements),
     sources: ['ssot/entitlements.yaml'],
   ),
+  // 서버는 추적 계획에 있는 이벤트만 받는다 (ADR 0047).
+  GenFile(
+    'server/crates/bc_api/src/events.g.json',
+    serverEventsJson(s.tracking),
+    sources: ['ssot/tracking_plan.yaml'],
+  ),
   // 서버 원격 설정도 같은 키·형식만 받는다 (모르는 키·형식이 틀린 값은 내려주지 않음).
   GenFile(
     'server/crates/bc_api/src/remote_config.g.json',
@@ -535,6 +541,21 @@ String appLinksDart(AppSpec app) {
 
 /// 서버용 상품표. 스토어 상품 id 는 RevenueCat 이 웹훅 product_id 로 보내는 모양 그대로:
 /// App Store = 상품 id, Play 소모품·평생 = 상품 id, Play 구독 = '상품:기본 요금제' (RevenueCat 문서).
+String serverEventsJson(TrackingSpec t) {
+  final out = {
+    'generated_from': 'ssot/tracking_plan.yaml',
+    'note': generatedNote,
+    'events': {
+      for (final e in t.events)
+        e.name: {
+          for (final p in e.props)
+            p.name: {'type': p.type, if (p.values.isNotEmpty) 'values': p.values},
+        },
+    },
+  };
+  return '${const JsonEncoder.withIndent('  ').convert(out)}\n';
+}
+
 String serverRemoteConfigJson(RemoteConfigSpec r) {
   final out = {
     'generated_from': 'ssot/remote_config.yaml',

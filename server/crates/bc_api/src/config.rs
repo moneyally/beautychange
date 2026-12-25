@@ -14,6 +14,8 @@ pub struct Config {
     pub storage_dir: String,
     pub ai_workers: usize,
     pub free_credits: i64,
+    /// 이용 통계를 며칠 두나 (BC_EVENT_KEEP_DAYS, 개인정보 처리방침 제4조와 같아야 한다).
+    pub event_keep_days: i32,
     /// Apple·Google·카카오 첫 가입 혜택 크레딧 (로그인마다 한 번).
     pub signup_credits: i64,
     /// 저장 사진 암호화 키 (base64 32바이트). AI 를 켜면 꼭 있어야 한다.
@@ -64,6 +66,10 @@ impl Config {
             ai_workers: env("BC_AI_WORKERS")
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(2),
+            event_keep_days: env("BC_EVENT_KEEP_DAYS")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(180)
+                .clamp(1, 3650),
             free_credits: env("BC_FREE_CREDITS")
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(0)

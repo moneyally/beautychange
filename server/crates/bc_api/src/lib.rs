@@ -4,7 +4,7 @@
 //! 남의 표를 직접 조회하지 않는다 (나중에 모듈을 서버로 떼어 낼 수 있게).
 //! 지금: 상태 확인, 작업 줄, 기기 토큰, 크레딧 원장, AI 템플릿(ADR 0014), AI 결과 신고(ADR 0022),
 //! RevenueCat 웹훅(크레딧 구매·환불·PRO 상태, ADR 0025), 계정(Apple·Google 로그인·계정 삭제, ADR 0026),
-//! 원격 설정(설계서 11.3), 견본 사진(ADR 0043).
+//! 원격 설정(설계서 11.3), 견본 사진(ADR 0043), 분석 이벤트(ADR 0047).
 
 pub mod account;
 pub mod ai;
@@ -13,6 +13,7 @@ pub mod config;
 pub mod credits;
 pub mod db;
 pub mod error;
+pub mod events;
 pub mod health;
 pub mod jobs;
 pub mod password;
@@ -61,6 +62,10 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/v1/admin/config/{key}",
             put(remote_config::admin_set).delete(remote_config::admin_reset),
+        )
+        .route(
+            "/v1/events",
+            post(events::collect).layer(DefaultBodyLimit::max(events::BODY_MAX)),
         )
         .route("/v1/samples", get(samples::list))
         .route("/v1/media/{file}", get(samples::file))

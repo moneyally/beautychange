@@ -178,7 +178,8 @@ class FakeBilling implements BillingService {
 
 /// 파일을 쓰지 않는 앱 폴더. 위젯 테스트의 가짜 시계 안에서는 실제 파일 입출력이 끝나지 않는다.
 class FakeAppDirs extends AppDirs {
-  new() : super(Directory('/fake'));
+  /// 앱 폴더는 임시 폴더 아래 (AI 결과처럼 진짜로 파일을 쓰는 길이 있다). 쓸 때만 생긴다.
+  new() : super(Directory('${Directory.systemTemp.path}/bc_test_$pid'));
 
   @override
   Future<Directory> get exports async => Directory('/fake/exports');

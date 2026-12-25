@@ -85,6 +85,22 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
+    {
+        // 분석 이벤트: 보관 기간이 지나면 지운다 (ADR 0047).
+        let db = pool.clone();
+        let days = cfg.event_keep_days;
+        tokio::spawn(async move {
+            loop {
+                match bc_api::events::sweep(&db, days).await {
+                    Ok(n) if n > 0 => tracing::info!(deleted = n, "보관 기간 지난 이벤트 삭제"),
+                    Ok(_) => {}
+                    Err(e) => tracing::error!(error = ?e, "이벤트 정리 오류"),
+                }
+                tokio::time::sleep(Duration::from_secs(3600)).await;
+            }
+        });
+    }
+
     let accounts = build_accounts(&cfg)?;
     {
         let db = pool.clone();

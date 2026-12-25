@@ -1,0 +1,326 @@
+{
+  "generated_from": "ssot/tracking_plan.yaml",
+  "note": "직접 수정 금지. 원본을 고친 뒤 `dart run tool/bin/bc_tool.dart gen`",
+  "events": {
+    "onboarding_step_view": {
+      "step": {
+        "type": "int"
+      }
+    },
+    "onboarding_complete": {},
+    "first_edit_start": {
+      "source": {
+        "type": "enum",
+        "values": [
+          "camera",
+          "gallery",
+          "sample"
+        ]
+      }
+    },
+    "export_success": {
+      "source": {
+        "type": "enum",
+        "values": [
+          "camera",
+          "gallery",
+          "batch",
+          "video"
+        ]
+      },
+      "tools_used": {
+        "type": "string_list"
+      },
+      "format": {
+        "type": "enum",
+        "values": [
+          "jpeg",
+          "png",
+          "heic",
+          "avif",
+          "webp",
+          "mp4"
+        ]
+      },
+      "hdr": {
+        "type": "bool"
+      }
+    },
+    "share_tap": {
+      "target": {
+        "type": "enum",
+        "values": [
+          "instagram_feed",
+          "instagram_story",
+          "kakaotalk",
+          "tiktok",
+          "system",
+          "link",
+          "telegram",
+          "sms",
+          "whatsapp",
+          "messenger",
+          "instagram_dm"
+        ]
+      }
+    },
+    "paywall_view": {
+      "trigger": {
+        "type": "enum",
+        "values": [
+          "onboarding",
+          "pro_tool_save",
+          "watermark",
+          "credits_empty",
+          "revisit",
+          "settings",
+          "home"
+        ]
+      }
+    },
+    "trial_start": {
+      "product": {
+        "type": "string"
+      }
+    },
+    "purchase": {
+      "product": {
+        "type": "string"
+      }
+    },
+    "session_start": {},
+    "home_banner_tap": {
+      "banner": {
+        "type": "enum",
+        "values": [
+          "scene",
+          "effects",
+          "makeup",
+          "film",
+          "beauty"
+        ]
+      }
+    },
+    "launch_film": {
+      "action": {
+        "type": "enum",
+        "values": [
+          "shown",
+          "pulled",
+          "camera",
+          "closed"
+        ]
+      }
+    },
+    "tool_open": {
+      "tool": {
+        "type": "string"
+      }
+    },
+    "tool_apply": {
+      "tool": {
+        "type": "string"
+      },
+      "amount": {
+        "type": "int"
+      },
+      "duration_ms": {
+        "type": "int"
+      }
+    },
+    "tool_cancel": {
+      "tool": {
+        "type": "string"
+      }
+    },
+    "camera_capture": {
+      "capture_mode": {
+        "type": "enum",
+        "values": [
+          "silent",
+          "high_quality"
+        ]
+      },
+      "lens": {
+        "type": "enum",
+        "values": [
+          "front",
+          "rear"
+        ]
+      },
+      "beauty_on": {
+        "type": "bool"
+      },
+      "filter_id": {
+        "type": "string"
+      }
+    },
+    "camera_switch_lens": {
+      "lens": {
+        "type": "enum",
+        "values": [
+          "front",
+          "rear"
+        ]
+      }
+    },
+    "filter_swipe": {
+      "from": {
+        "type": "string"
+      },
+      "to": {
+        "type": "string"
+      },
+      "committed": {
+        "type": "bool"
+      },
+      "velocity_bucket": {
+        "type": "enum",
+        "values": [
+          "slow",
+          "medium",
+          "fast"
+        ]
+      }
+    },
+    "filter_intensity_change": {
+      "filter_id": {
+        "type": "string"
+      },
+      "lens": {
+        "type": "enum",
+        "values": [
+          "front",
+          "rear",
+          "editor"
+        ]
+      }
+    },
+    "filter_favorite": {
+      "filter_id": {
+        "type": "string"
+      },
+      "on": {
+        "type": "bool"
+      }
+    },
+    "preset_save": {
+      "tools": {
+        "type": "int"
+      },
+      "with_color": {
+        "type": "bool"
+      }
+    },
+    "preset_apply": {
+      "tools": {
+        "type": "int"
+      },
+      "who": {
+        "type": "enum",
+        "values": [
+          "all",
+          "one"
+        ]
+      }
+    },
+    "ai_consent_view": {
+      "tool": {
+        "type": "string"
+      }
+    },
+    "ai_consent_accept": {
+      "tool": {
+        "type": "string"
+      }
+    },
+    "ai_job_start": {
+      "type": {
+        "type": "string"
+      }
+    },
+    "ai_job_success": {
+      "type": {
+        "type": "string"
+      },
+      "latency_ms": {
+        "type": "int"
+      }
+    },
+    "ai_job_fail": {
+      "type": {
+        "type": "string"
+      },
+      "latency_ms": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "enum",
+        "values": [
+          "network",
+          "safety",
+          "timeout",
+          "server",
+          "cancelled"
+        ]
+      }
+    },
+    "permission_prompt": {
+      "kind": {
+        "type": "enum",
+        "values": [
+          "camera",
+          "microphone",
+          "photosFull",
+          "photosAdd",
+          "notifications",
+          "tracking"
+        ]
+      },
+      "result": {
+        "type": "enum",
+        "values": [
+          "granted",
+          "limited",
+          "denied",
+          "permanently_denied",
+          "later"
+        ]
+      }
+    },
+    "settings_redirect": {
+      "kind": {
+        "type": "enum",
+        "values": [
+          "camera",
+          "microphone",
+          "photosFull",
+          "photosAdd",
+          "notifications",
+          "tracking"
+        ]
+      }
+    },
+    "perf_tier": {
+      "tier": {
+        "type": "enum",
+        "values": [
+          "q1",
+          "q2",
+          "q3"
+        ]
+      }
+    },
+    "thermal_state": {
+      "level": {
+        "type": "enum",
+        "values": [
+          "nominal",
+          "fair",
+          "serious",
+          "critical"
+        ]
+      }
+    }
+  }
+}

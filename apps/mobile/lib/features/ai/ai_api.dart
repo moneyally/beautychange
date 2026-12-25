@@ -149,6 +149,9 @@ abstract interface class AiApi {
   /// 원격 설정 (운영자가 바꾼 값만, 출입증 없이). 키 → 값.
   Future<Map<String, Object?>> remoteConfig();
 
+  /// 이용 통계 보내기 (ADR 0047). 출입증 없이 — 누가 보냈는지 서버도 모르게.
+  Future<void> sendEvents(String session, List<Map<String, Object>> events);
+
   /// 필터·카메라 카드에 쓰는 공개 견본 목록 (ADR 0043, 출입증 없이).
   Future<List<Sample>> samples();
 
@@ -304,6 +307,15 @@ class HttpAiApi implements AiApi {
     }
     throw const FormatException('popular: counts 가 없어요');
   }
+
+  @override
+  Future<void> sendEvents(String session, List<Map<String, Object>> events) => _send(
+    'POST',
+    '/v1/events',
+    body: utf8.encode(jsonEncode({'session': session, 'events': events})),
+    contentType: 'application/json',
+    auth: false,
+  );
 
   @override
   Future<Map<String, Object?>> remoteConfig() async {

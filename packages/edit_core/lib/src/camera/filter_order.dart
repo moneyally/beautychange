@@ -63,7 +63,8 @@ class FilterOrder {
     final byCamera = {for (final c in cameras) FilterSlot.cameraSlotId(c.id): c};
     final mine = [
       for (final s in saved.reversed)
-        if (s.look == null || byCamera[s.look] != null || byId[s.look] != null)
+        // 담긴 필터가 앱에서 빠졌어도 얼굴 효과가 있으면 그것만으로 남긴다. 남는 게 없으면 안 보인다.
+        if (s.faceEffect != null || byCamera[s.look] != null || byId[s.look] != null)
           FilterSlot._(
             byCamera[s.look] == null ? byId[s.look] : byId[byCamera[s.look]!.filterId],
             favorite: false,

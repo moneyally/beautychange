@@ -7,6 +7,7 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/face_parts.dart';
+import 'package:beautychange/features/editor/hair_matte.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
@@ -67,16 +68,28 @@ FaceParts _parts({bool hair = true, (int, int, int)? neck}) {
       }
     }
   }
+  // 모델은 옷도 가끔 살로 본다 → 색으로 한 번 더 거른다.
+  final body = _map((x, y) => y >= 110);
+  final face = _map((x, y) => y >= 50 && y < 110);
   return measureParts(
     px,
     w,
     h,
-    hair: _map((x, y) => hair && y < 50),
-    // 모델은 옷도 가끔 살로 본다 → 색으로 한 번 더 거른다.
-    body: _map((x, y) => y >= 110),
-    face: _map((x, y) => y >= 50 && y < 110),
+    hair: hairMatte(
+      px,
+      w,
+      h,
+      hair: _map((x, y) => hair && y < 50),
+      body: body,
+      face: face,
+      faces: const [_spots],
+    ),
+    body: body,
+    face: face,
   );
 }
+
+const FaceSpots _spots = (width: 0.6, leftEye: Offset(0.36, 0.5), rightEye: Offset(0.64, 0.5));
 
 Lab _through(LutTable t, (int, int, int) c) {
   final o = Float32List(3);
@@ -178,7 +191,7 @@ void main() {
       expect(_parts(neck: _face).match, isNull);
       final (w, h) = _size;
       final none = Uint8List(w * h);
-      final p = measureParts(_photo(), w, h, hair: none, body: none, face: none);
+      final p = measureParts(_photo(), w, h, hair: null, body: none, face: none);
       expect((p.hair, p.neck, p.match), (null, null, null));
     });
   });
@@ -186,7 +199,7 @@ void main() {
   test('겹: 지도 밖은 비고, 안은 알파를 곱한 색', () {
     final (w, h) = _size;
     final parts = _parts();
-    final px = tintPixels(_photo(), w, h, parts.tableOf('hair_red_wine')!, parts.hair!);
+    final px = dyePixels(_photo(), w, h, parts.tableOf('hair_red_wine')!, parts.hair!);
     expect(px.sublist((120 * w + 20) * 4, (120 * w + 20) * 4 + 4), everyElement(0));
     final i = (10 * w + 60) * 4;
     expect(px[i + 3], 255);
@@ -194,6 +207,79 @@ void main() {
     for (var k = 0; k < px.length; k += 4) {
       expect(math.max(px[k], math.max(px[k + 1], px[k + 2])), lessThanOrEqualTo(px[k + 3]));
     }
+  });
+
+  group('앞머리·옆머리', () {
+    /// 위는 머리, 아래는 이마. 이마로 가는 잔머리가 내려온다 — 모델은 256칸이라 잔머리를 못 보고 이마를 조금 먹는다.
+    const w = 240;
+    const h = 240;
+    const line = 100;
+    bool strand(int x, int y) => y >= line && y < line + 26 && x % 12 == 0;
+    final photo = Uint8List(w * h * 4);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        // 눈썹.
+        final brow = y > 172 && y < 178 && (x - 72).abs() < 20;
+        final (r, g, b) = y < line || strand(x, y) || brow ? _hair : _face;
+        photo.setAll((y * w + x) * 4, [r, g, b, 255]);
+      }
+    }
+    Uint8List map(double Function(int y) at) => Uint8List.fromList([
+      for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++) (at(y).clamp(0.0, 1.0) * 255).round(),
+    ]);
+    double hair(int y) => (line + 10 - y) / 16;
+    final face = map((y) => 1 - hair(y));
+    final parts = measureParts(
+      photo,
+      w,
+      h,
+      hair: hairMatte(
+        photo,
+        w,
+        h,
+        hair: map(hair),
+        body: Uint8List(w * h),
+        face: face,
+        faces: const [(width: 0.8, leftEye: Offset(0.3, 0.8), rightEye: Offset(0.7, 0.8))],
+      ),
+      body: Uint8List(w * h),
+      face: face,
+    );
+    final px = dyePixels(photo, w, h, parts.tableOf('hair_milk_tea')!, parts.hair!);
+    Lab after(int x, int y) {
+      final i = (y * w + x) * 4;
+      final a = px[i + 3] / 255;
+      double mix(int k) => (px[i + k] + photo[i + k] * (1 - a)) / 255;
+      return labOf(mix(0), mix(1), mix(2));
+    }
+
+    test('이마는 살색 그대로 — 모델이 머리라고 먹은 데도', () {
+      final own = _lab(_face);
+      for (final y in [line + 2, line + 6, line + 14, line + 40]) {
+        final c = after(66, y);
+        expect((c.l - own.l).abs(), lessThan(0.02), reason: '$y');
+        expect((c.b - own.b).abs(), lessThan(0.012), reason: '$y');
+      }
+    });
+
+    test('가는 잔머리도 물들고, 얼굴과 맞닿은 뿌리는 조금 더 어둡다', () {
+      final own = _lab(_hair);
+      expect(after(72, line + 6).l, greaterThan(own.l + 0.08));
+      final (root, top) = (after(66, line - 2), after(66, 20));
+      expect(top.l, greaterThan(own.l + 0.15));
+      expect(root.l, inExclusiveRange(own.l + 0.05, top.l - 0.01));
+    });
+
+    test('눈썹은 어두워도 그대로', () {
+      expect(after(72, 175).l, closeTo(_lab(_hair).l, 0.01));
+    });
+
+    test('잘라 본 카드도 같은 자리에 물든다', () {
+      final half = parts.cropped(const Rect.fromLTRB(0, 0, 1, 0.5)).hair!;
+      expect(half.view, const Rect.fromLTRB(0, 0, 1, 0.5));
+      expect(half.cropped(const Rect.fromLTRB(0, 0.5, 1, 1)).view.top, 0.25);
+    });
   });
 
   test('모델에 넣을 자리: 얼굴 둘레만, 사진 밖으로 안 나간다', () {
@@ -234,15 +320,10 @@ void main() {
   test('여러 명이면 가장 큰 얼굴 둘레의 목만', () {
     final (w, h) = _size;
     const all = Rect.fromLTRB(0, 0, 1, 1);
-    final alone = partsFrom(_photo(), w, h, grid(), all);
-    final far = partsFrom(
-      _photo(),
-      w,
-      h,
-      grid(),
-      all,
-      main: const Rect.fromLTWH(0.85, 0.2, 0.1, 0.1),
-    );
+    final alone = partsFrom(_photo(), w, h, grid(), all, const [_spots]);
+    final far = partsFrom(_photo(), w, h, grid(), all, const [
+      _spots,
+    ], main: const Rect.fromLTWH(0.85, 0.2, 0.1, 0.1));
     int sum(PartMap? m) => m?.values.fold(0, (a, b) => a! + b) ?? 0;
     expect(sum(alone.neck), greaterThan(100000));
     expect(sum(far.neck), lessThan(sum(alone.neck) ~/ 20));
@@ -360,7 +441,7 @@ void main() {
             for (var r = 0; r < 2; r++) ...List.filled(3, (r + g + b) / 3),
       ]),
     );
-    final px = tintPixels(
+    final px = dyePixels(
       _photo(),
       w,
       h,

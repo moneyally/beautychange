@@ -4,12 +4,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:beautychange/features/editor/hair_matte.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
-import 'package:beautychange/features/id_photo/id_photo_pixels.dart';
-import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_litert/flutter_litert.dart';
 
@@ -160,7 +159,9 @@ class PartsStore {
         final b = faceBox(f);
         if (b.width * b.height > main.width * main.height) main = b;
       }
-      return await _measure(px, photo.width, photo.height, grid, box, main, found.length > 1);
+      return await _measure(px, photo.width, photo.height, grid, box, [
+        for (final f in found) _spotsOf(f),
+      ], found.length > 1 ? main : null);
     } finally {
       photo.dispose();
     }
@@ -172,9 +173,14 @@ class PartsStore {
     int h,
     PartsGrid grid,
     Rect box,
-    Rect main,
-    bool many,
-  ) => Isolate.run(() => partsFrom(rgba, w, h, grid, box, main: many ? main : null));
+    List<FaceSpots> faces,
+    Rect? main,
+  ) => Isolate.run(() => partsFrom(rgba, w, h, grid, box, faces, main: main));
+
+  static FaceSpots _spotsOf(FaceGeometry f) {
+    Offset mid(List<Offset> p) => p.reduce((a, b) => a + b) / p.length.toDouble();
+    return (width: faceBox(f).width, leftEye: mid(f.leftEye), rightEye: mid(f.rightEye));
+  }
 }
 
 /// 얼굴 둘레만 크게 잘라 넣는다: 사진 전체를 256 칸으로 줄이면 머리 끝이 뭉개진다. 머리 길이·어깨까지 넉넉히.
@@ -195,7 +201,15 @@ Rect partsBox(Iterable<Rect> faces, int w, int h) {
 
 /// 모델 답([box] 안) → 사진 크기 지도로 옮기고 머리카락 결에 맞춰 다듬은 뒤 잰다.
 /// 여러 명이면 [main] 얼굴 둘레의 목만 — 남의 살색에 맞추지 않게.
-FaceParts partsFrom(Uint8List rgba, int w, int h, PartsGrid grid, Rect box, {Rect? main}) {
+FaceParts partsFrom(
+  Uint8List rgba,
+  int w,
+  int h,
+  PartsGrid grid,
+  Rect box,
+  List<FaceSpots> faces, {
+  Rect? main,
+}) {
   final n = w * h;
   final side = grid.side;
   Uint8List spread(int klass) {
@@ -221,33 +235,8 @@ FaceParts partsFrom(Uint8List rgba, int w, int h, PartsGrid grid, Rect box, {Rec
     return out;
   }
 
-  Uint8List fine(Uint8List m) {
-    final long = math.max(w, h);
-    final once = refineMask(
-      PersonMask(w, h, m),
-      rgba,
-      w,
-      h,
-      radius: long ~/ 70,
-      eps: 4e-4,
-      from: 0,
-      to: 1,
-    );
-    final again = refineMask(
-      PersonMask(w, h, Uint8List.fromList([for (final v in once) (v * 255).round()])),
-      rgba,
-      w,
-      h,
-      radius: long ~/ 200,
-      eps: 1e-4,
-      // 옷에 눌린 머리 끝은 모델도 반신반의한다 → 반만 확실해도 다 칠한다.
-      from: 0.08,
-      to: 0.6,
-    );
-    return Uint8List.fromList([for (final v in again) (v * 255).round()]);
-  }
-
-  final body = fine(spread(PartsGrid.body));
+  final skin = refineParts(spread(PartsGrid.body), rgba, w, h, from: 0.08, to: 0.6);
+  final body = Uint8List.fromList([for (final v in skin) (v * 255).round()]);
   if (main != null) {
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
@@ -262,12 +251,21 @@ FaceParts partsFrom(Uint8List rgba, int w, int h, PartsGrid grid, Rect box, {Rec
       }
     }
   }
+  final face = spread(PartsGrid.face);
   return measureParts(
     rgba,
     w,
     h,
-    hair: fine(spread(PartsGrid.hair)),
+    hair: hairMatte(
+      rgba,
+      w,
+      h,
+      hair: spread(PartsGrid.hair),
+      body: spread(PartsGrid.body),
+      face: face,
+      faces: faces,
+    ),
     body: body,
-    face: spread(PartsGrid.face),
+    face: face,
   );
 }

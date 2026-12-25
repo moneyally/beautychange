@@ -38,12 +38,89 @@ class PartMap {
   }
 }
 
+/// 얼굴에서 머리카락이 아닌 자리를 짐작할 점 (0~1).
+typedef FaceSpots = ({double width, ui.Offset leftEye, ui.Offset rightEye});
+
+/// 천천히 바뀌는 색 (사진보다 훨씬 작은 칸). [spanX]×[spanY] 칸이 사진 전체다.
+@immutable
+class ColorField {
+  const new(this.width, this.height, this.spanX, this.spanY, this.rgb);
+
+  final int width;
+  final int height;
+  final double spanX;
+  final double spanY;
+
+  /// 칸마다 r·g·b (0~1).
+  final Float32List rgb;
+
+  /// 사진의 [u]·[v] (0~1) 자리 색.
+  void sample(double u, double v, Float32List out) {
+    final x = (u * spanX - 0.5).clamp(0.0, width - 1.0);
+    final y = (v * spanY - 0.5).clamp(0.0, height - 1.0);
+    final (x0, y0) = (x.floor(), y.floor());
+    final (x1, y1) = (math.min(x0 + 1, width - 1), math.min(y0 + 1, height - 1));
+    final (fx, fy) = (x - x0, y - y0);
+    for (var k = 0; k < 3; k++) {
+      double c(int px, int py) => rgb[(py * width + px) * 3 + k];
+      out[k] =
+          (c(x0, y0) * (1 - fx) + c(x1, y0) * fx) * (1 - fy) +
+          (c(x0, y1) * (1 - fx) + c(x1, y1) * fx) * fy;
+    }
+  }
+}
+
+/// 머리카락 지도 (hair_matte.dart 가 만든다). 사진 전체에 대한 것이고 사진보다 작아도 된다.
+@immutable
+class HairMap {
+  const new(
+    this.width,
+    this.height, {
+    required this.alpha,
+    required this.solid,
+    required this.own,
+    required this.around,
+    this.view = const ui.Rect.fromLTRB(0, 0, 1, 1),
+  });
+
+  final int width;
+  final int height;
+
+  /// 칸마다 물들일 만큼 (머리카락이 섞인 비율).
+  final Uint8List alpha;
+
+  /// 머리카락 한가운데인 만큼 — 여기는 결 하나하나를 그대로 물들인다.
+  final Uint8List solid;
+
+  /// 가까운 머리색과, 가까운 살(배경)색.
+  final ColorField own;
+  final ColorField around;
+
+  /// 그릴 그림이 사진의 어디인가.
+  final ui.Rect view;
+
+  HairMap cropped(ui.Rect r) => HairMap(
+    width,
+    height,
+    alpha: alpha,
+    solid: solid,
+    own: own,
+    around: around,
+    view: ui.Rect.fromLTWH(
+      view.left + r.left * view.width,
+      view.top + r.top * view.height,
+      r.width * view.width,
+      r.height * view.height,
+    ),
+  );
+}
+
 /// 사진 한 장에서 잰 것. 없는 것은 null — 그 도구는 이 사진에서 숨는다.
 @immutable
 class FaceParts {
   const new({this.hair, this.hairLight = 0.3, this.neck, this.match});
 
-  final PartMap? hair;
+  final HairMap? hair;
 
   /// 머리카락의 가운데 밝기 (OkLab L).
   final double hairLight;
@@ -58,7 +135,7 @@ class FaceParts {
     match: match,
   );
 
-  PartMap? mapOf(String key) => key == neckTool ? neck : hair;
+  bool has(String key) => (key == neckTool ? neck : hair) != null;
 
   /// 겹 하나의 색 표. 이 사진엔 할 게 없으면 null.
   LutTable? tableOf(String key) {
@@ -93,7 +170,10 @@ LutTable hairTable(HairShade shade, double light) {
   final gain = (light + up) / math.max(light, 0.10);
   final mid = light * gain;
   return _table((l, a, b) {
-    var nl = l < light ? l * gain : mid + (l - light) * (1 + (gain - 1) * 0.22);
+    // 새까만 데도 조금은 물든다 (까만 구멍처럼 남지 않게).
+    var nl = l < light
+        ? l * gain + up * 0.06 * (1 - l / light)
+        : mid + (l - light) * (1 + (gain - 1) * 0.22);
     const knee = 0.74;
     const top = 0.90;
     if (nl > knee) nl = knee + (top - knee) * _tanh((nl - knee) / (top - knee));
@@ -225,6 +305,96 @@ Uint8List tintPixels(
   return out;
 }
 
+/// 머리를 [table] 색으로 물들인 겹 (알파를 곱한 색).
+///
+/// 한가운데는 결 그대로, 앞머리·옆머리처럼 살이 비치는 칸은 **머리 몫만** 새 색으로 바꾼다:
+/// 새 색 = 지금 색 + α·(물든 머리색 − 머리색). 그래서 사이로 비치는 살은 살색 그대로다.
+Uint8List dyePixels(Uint8List rgba, int w, int h, LutTable table, HairMap map, {LutTable? filter}) {
+  final out = Uint8List(w * h * 4);
+  final (full, own, dyed, skin, now, base) = (
+    Float32List(3),
+    Float32List(3),
+    Float32List(3),
+    Float32List(3),
+    Float32List(3),
+    Float32List(3),
+  );
+  final (mw, mh, view) = (map.width, map.height, map.view);
+  for (var y = 0; y < h; y++) {
+    final v = view.top + (y + 0.5) / h * view.height;
+    final my = (v * mh - 0.5).clamp(0.0, mh - 1.0);
+    final y0 = my.floor();
+    final y1 = math.min(y0 + 1, mh - 1);
+    final fy = my - y0;
+    for (var x = 0; x < w; x++) {
+      final u = view.left + (x + 0.5) / w * view.width;
+      final mx = (u * mw - 0.5).clamp(0.0, mw - 1.0);
+      final x0 = mx.floor();
+      final x1 = math.min(x0 + 1, mw - 1);
+      final fx = mx - x0;
+      final (p, q0, r, t) = (y0 * mw + x0, y0 * mw + x1, y1 * mw + x0, y1 * mw + x1);
+      final (wq, wr, wt) = (fx * (1 - fy), (1 - fx) * fy, fx * fy);
+      final wp = 1 - wq - wr - wt;
+      double of(Uint8List m) => (m[p] * wp + m[q0] * wq + m[r] * wr + m[t] * wt) / 255;
+      final a = of(map.alpha);
+      if (a < 0.004) continue;
+      final i = (y * w + x) * 4;
+      for (var k = 0; k < 3; k++) {
+        base[k] = rgba[i + k] / 255;
+      }
+      table.sampleInto(base[0], base[1], base[2], full);
+      final deep = of(map.solid);
+      if (deep > 0.996) {
+        for (var k = 0; k < 3; k++) {
+          now[k] = base[k] + (full[k] - base[k]) * a;
+        }
+      } else {
+        map.own.sample(u, v, own);
+        map.around.sample(u, v, skin);
+        table.sampleInto(own[0], own[1], own[2], dyed);
+        final grain = _smooth(a, 0.45, 1) * 0.7;
+        for (var k = 0; k < 3; k++) {
+          final plain = full[k] - base[k];
+          final mixed = (dyed[k] - own[k]) * (1 - grain) + plain * grain;
+          now[k] = (base[k] + a * (mixed * (1 - deep) + plain * deep)).clamp(0.0, 1.0);
+          skin[k] = (skin[k] * (1 - a) + dyed[k] * a).clamp(0.0, 1.0);
+        }
+        // 옅게 비치는 데 남는 옛 머리 기운(붉은 테두리)을 걷는다: 색기만 살색과 새 머리색 사이로.
+        final q = _smooth(a, 0.02, 0.35) * (1 - deep);
+        final (ln, lt) = (_luma(now), _luma(skin));
+        // 섞인 칸은 원래 밝기나 물든 머리보다 크게 밝을 수 없다 — 안 그러면 이마·턱선에 밝은 줄이 선다.
+        final top = math.max(_luma(base), _luma(dyed));
+        final l = ln <= top ? ln : top + (ln - top) * (0.75 + 0.25 * deep);
+        for (var k = 0; k < 3; k++) {
+          final own = now[k] - ln;
+          now[k] = (l + own + (skin[k] - lt - own) * q).clamp(0.0, 1.0);
+        }
+      }
+      if (filter != null) {
+        filter
+          ..sampleInto(now[0], now[1], now[2], now)
+          ..sampleInto(base[0], base[1], base[2], base);
+      }
+      // 겹의 끝이 티 나지 않게 옅은 데는 겹도 옅게 (얹은 결과는 같다).
+      final cover = math.min(1, a * 3);
+      final alpha = (cover * 255).round();
+      for (var k = 0; k < 3; k++) {
+        final c = (base[k] + (now[k] - base[k]) / cover).clamp(0.0, 1.0);
+        out[i + k] = math.min(alpha, (c * cover * 255).round());
+      }
+      out[i + 3] = alpha;
+    }
+  }
+  return out;
+}
+
+double _luma(Float32List c) => c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114;
+
+double _smooth(double x, double a, double b) {
+  final t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+  return t * t * (3 - 2 * t);
+}
+
 /// [key] 겹 한 장을 따로 도는 자리에서 굽는다. 이 사진에 할 게 없으면 null.
 Future<ui.Image?> tintLayer(ui.Image source, FaceParts parts, String key) async =>
     (await tintPair(source, parts, key, null))?.$1;
@@ -236,11 +406,10 @@ Future<(ui.Image, ui.Image?)?> tintPair(
   String key,
   LutTable? filter,
 ) async {
-  final map = parts.mapOf(key);
-  final data = map == null ? null : await source.toByteData();
-  if (map == null || data == null) return null;
+  final data = parts.has(key) ? await source.toByteData() : null;
+  if (data == null) return null;
   final (w, h) = (source.width, source.height);
-  final made = await _bake(data.buffer.asUint8List(), w, h, parts, key, map, filter);
+  final made = await _bake(data.buffer.asUint8List(), w, h, parts, key, filter);
   if (made == null) return null;
   return (await _image(made.$1, w, h), made.$2 == null ? null : await _image(made.$2!, w, h));
 }
@@ -268,15 +437,14 @@ Future<(Uint8List, Uint8List?)?> _bake(
   int h,
   FaceParts parts,
   String key,
-  PartMap map,
   LutTable? filter,
 ) => Isolate.run(() {
   final table = parts.tableOf(key);
   if (table == null) return null;
-  return (
-    tintPixels(rgba, w, h, table, map),
-    filter == null ? null : tintPixels(rgba, w, h, table, map, filter: filter),
-  );
+  Uint8List bake(LutTable? filter) => key == neckTool
+      ? tintPixels(rgba, w, h, table, parts.neck!, filter: filter)
+      : dyePixels(rgba, w, h, table, parts.hair!, filter: filter);
+  return (bake(null), filter == null ? null : bake(filter));
 });
 
 /// [image] 위에 겹들을 세기만큼 얹는다. 얹을 게 없으면 [image] 그대로 (미리보기).
@@ -315,12 +483,12 @@ ui.Picture _mix(ui.Image image, List<(ui.Image, double)> layers) {
   return rec.endRecording();
 }
 
-/// 부위 지도에서 잰다. 지도 셋은 모두 0~255, [rgba] 와 같은 크기.
+/// 머리카락 지도와 살 지도에서 잰다. [body]·[face] 는 0~255, 셋 다 [rgba] 와 같은 크기.
 FaceParts measureParts(
   Uint8List rgba,
   int w,
   int h, {
-  required Uint8List hair,
+  required HairMap? hair,
   required Uint8List body,
   required Uint8List face,
 }) {
@@ -330,7 +498,7 @@ FaceParts measureParts(
 
   final hairL = <double>[];
   for (var i = 0; i < n; i += step) {
-    if (hair[i] > 178) hairL.add(at(i).l);
+    if (hair != null && hair.alpha[i] > 178 && hair.solid[i] > 128) hairL.add(at(i).l);
   }
   hairL.sort();
   final hasHair = hairL.length * step > n * _leastHair;
@@ -356,7 +524,7 @@ FaceParts measureParts(
   final match = bodyTone == null ? null : NeckMatch(faceTone!, bodyTone);
   final fits = match != null && match.useful;
   return FaceParts(
-    hair: hasHair ? PartMap(w, h, hair) : null,
+    hair: hasHair ? hair : null,
     hairLight: hasHair ? hairL[hairL.length ~/ 2] : 0.3,
     neck: fits ? PartMap(w, h, body) : null,
     match: fits ? match : null,

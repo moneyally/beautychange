@@ -191,7 +191,7 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('level');
     addTearDown(() => dir.deleteSync(recursive: true));
     final im = img.Image(width: 480, height: 640);
-    final r = 3 * math.pi / 180;
+    const r = 3 * math.pi / 180;
     for (final p in im) {
       // 진짜 사진처럼 가장자리가 부드럽게 (한 화소를 네 점으로).
       var sum = 0;

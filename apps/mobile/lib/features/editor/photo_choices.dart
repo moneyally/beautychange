@@ -167,7 +167,8 @@ class ChoiceCard extends StatelessWidget {
   }
 }
 
-double _nameLine(BuildContext context) {
+/// [ChoiceCard] 이름 줄의 높이.
+double choiceNameLine(BuildContext context) {
   final style = Theme.of(context).textTheme.labelSmall;
   final size = style?.fontSize ?? BcType.caption.size;
   return BcSpace.xs + MediaQuery.textScalerOf(context).scale(size) * (style?.height ?? 1.4) + 2;
@@ -425,7 +426,7 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
           ],
         ),
         SizedBox(
-          height: _cell + _nameLine(context),
+          height: _cell + choiceNameLine(context),
           child: ListView.separated(
             key: const ValueKey('editor.filters'),
             controller: _scroll,
@@ -642,7 +643,7 @@ class _TriedOnState extends State<_TriedOn> {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
     return SizedBox(
-      height: _h + _nameLine(context),
+      height: _h + choiceNameLine(context),
       child: ListView.separated(
         key: const ValueKey('editor.looks'),
         scrollDirection: Axis.horizontal,

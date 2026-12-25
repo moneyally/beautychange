@@ -5458,5 +5458,68 @@
   "paramValueHairAshKhaki": "애쉬 카키",
   "@paramValueHairAshKhaki": {
     "description": "염색 색: 애쉬 카키"
+  },
+  "videoEditTitle": "영상 보정",
+  "@videoEditTitle": {
+    "description": "홈 큰 도구 칸과 화면 이름: 앨범 영상에 필터·피부 보정"
+  },
+  "videoEditOpening": "영상을 가져오고 있어요",
+  "@videoEditOpening": {
+    "description": "앨범에서 영상을 고른 뒤 여는 동안"
+  },
+  "videoEditOpenFailed": "이 영상은 열 수 없어요. 다른 영상을 골라 주세요.",
+  "@videoEditOpenFailed": {
+    "description": "고른 영상을 못 열 때"
+  },
+  "videoEditPickAgain": "다른 영상 고르기",
+  "@videoEditPickAgain": {
+    "description": "못 연 뒤 다시 고르는 단추"
+  },
+  "videoEditTabFilter": "필터",
+  "@videoEditTabFilter": {
+    "description": "영상 보정 아래 탭: 필터"
+  },
+  "videoEditTabSkin": "피부",
+  "@videoEditTabSkin": {
+    "description": "영상 보정 아래 탭: 피부 매끈"
+  },
+  "videoEditTabTrim": "길이",
+  "@videoEditTabTrim": {
+    "description": "영상 보정 아래 탭: 앞뒤 자르기"
+  },
+  "videoEditTrimHint": "양 끝을 밀어서 쓸 부분만 남겨요. {max}초까지 저장돼요.",
+  "@videoEditTrimHint": {
+    "description": "길이 탭 안내",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "videoEditStart": "시작 {time}",
+  "@videoEditStart": {
+    "description": "자르기 왼쪽 손잡이 (화면 읽기)",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "videoEditEnd": "끝 {time}",
+  "@videoEditEnd": {
+    "description": "자르기 오른쪽 손잡이 (화면 읽기)",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "videoEditPlay": "재생",
+  "@videoEditPlay": {
+    "description": "멈춘 영상을 다시 틀기 (화면 읽기)"
+  },
+  "videoEditPause": "멈춤",
+  "@videoEditPause": {
+    "description": "영상 멈추기 (화면 읽기)"
   }
 }

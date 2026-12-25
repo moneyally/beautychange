@@ -14,10 +14,13 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/batch/batch_maker.dart';
+import 'package:beautychange/features/camera/video/video_stage.dart';
 import 'package:beautychange/features/collage/collage_maker.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
@@ -30,6 +33,7 @@ import 'fake_ai_api.dart';
 import 'fake_batch.dart';
 import 'fake_collage.dart';
 import 'fake_temp_files.dart';
+import 'fake_video.dart';
 import 'test_app.dart';
 
 /// SSOT 의 최대 글자 크기 배율.
@@ -132,6 +136,7 @@ final List<SweepScreen> screens = [
   (name: '여러 장 보정 빈 화면', location: Routes.batch, onboarding: false, live: false),
   (name: '콜라주 빈 칸', location: Routes.collage, onboarding: false, live: false),
   (name: '증명사진', location: Routes.idPhoto, onboarding: false, live: false),
+  (name: '영상 보정', location: Routes.video, onboarding: false, live: false),
   (
     name: '증명사진 얼굴 없음',
     location: Routes.idPhotoWith(spec: 'passport', source: '/fake/p.jpg'),
@@ -226,6 +231,9 @@ class _Run {
       tempFiles: FakeTempFiles(12 * 1024 * 1024),
       // 지우기 화면이 띄울 사진 (세로 사진 — 붓 칸이 화면 높이에 맞춰지는지).
       extraOverrides: [
+        systemVideoPickerProvider.overrideWithValue(() async => '/fake/a.mp4'),
+        albumStageProvider.overrideWithValue(FakeVideoStage.new),
+        videoRendererProvider.overrideWithValue(FakeVideoRenderer()),
         collageMakerProvider.overrideWithValue(FakeMaker()),
         batchMakerProvider.overrideWith(
           (ref) => FakeBatchMaker(ref, BatchScript()..faces['/fake/a.jpg'] = [testFace()]),

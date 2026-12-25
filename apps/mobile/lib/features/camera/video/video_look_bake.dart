@@ -26,6 +26,9 @@ Future<VideoRenderJob> videoJobOf(
   required bool withFilter,
   required bool sound,
   bool watermark = false,
+  Duration start = Duration.zero,
+  Duration? end,
+  int maxFps = 0,
 }) async {
   final photo = shot.outputOf(file);
   final layer = withFilter ? shot.layer : FilterLayer.original;
@@ -51,6 +54,9 @@ Future<VideoRenderJob> videoJobOf(
     ),
     mirror: shot.flip,
     sound: sound,
+    start: start,
+    end: end,
+    maxFps: maxFps,
     // 화소마다 0.17비트 × 30장 ≈ 1080×1440 에서 8Mbps. 알갱이가 있으면 더 준다 (뭉개지지 않게).
     bitrate: (out.width * out.height * 30 * (fx.grain > 0 ? 0.26 : 0.17)).round(),
     look: await _lookOf(layer, recipe, inner, out, shot.takenAt, watermark: watermark),

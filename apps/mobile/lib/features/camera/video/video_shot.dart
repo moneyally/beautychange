@@ -99,6 +99,7 @@ class VideoShot {
     this.filterId,
     this.faceEffect,
     this.faceParts = const [],
+    this.maxLongEdge,
   });
 
   final String path;
@@ -128,6 +129,9 @@ class VideoShot {
   final FaceEffectDef? faceEffect;
   final List<FacePart> faceParts;
 
+  /// 저장할 때 긴 변의 상한 (4K 앨범 영상). null 이면 원본 크기.
+  final double? maxLongEdge;
+
   /// 바로 선 파일 크기 [file] 에서 쓸 자리 0~1.
   Rect cropOf(Size file) {
     final have = file.width / file.height;
@@ -141,7 +145,10 @@ class VideoShot {
   /// 저장할 크기: 자른 자리의 픽셀 그대로, H.264 라 짝수로.
   Size outputOf(Size file) {
     final c = cropOf(file);
-    return Size(evenPixels(file.width * c.width), evenPixels(file.height * c.height));
+    final size = Size(file.width * c.width, file.height * c.height);
+    final most = maxLongEdge ?? size.longestSide;
+    final k = size.longestSide > most ? most / size.longestSide : 1.0;
+    return Size(evenPixels(size.width * k), evenPixels(size.height * k));
   }
 }
 

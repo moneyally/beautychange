@@ -150,7 +150,7 @@ abstract final class BcSize {
   static const double edgeGestureInset = 24;
   static const double homeToolIcon = 30;
   static const double homeMark = 36;
-  static const double homeToolCell = 94;
+  static const double homeToolCell = 56;
   static const double contentMax = 720;
   static const double breakMedium = 600;
   static const double gridCardMax = 240;

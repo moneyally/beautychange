@@ -313,6 +313,20 @@ class Analytics {
         'ending': ending.wire,
       });
 
+  void albumVideoSave({
+    required int seconds,
+    required int waitMs,
+    required bool trimmed,
+    required String filterId,
+    required EvEnding ending,
+  }) => _sink.track('album_video_save', {
+    'seconds': seconds,
+    'wait_ms': waitMs,
+    'trimmed': trimmed,
+    'filter_id': filterId,
+    'ending': ending.wire,
+  });
+
   void collageSave({required String layout, required int photos, required bool saved}) =>
       _sink.track('collage_save', {'layout': layout, 'photos': photos, 'saved': saved});
 

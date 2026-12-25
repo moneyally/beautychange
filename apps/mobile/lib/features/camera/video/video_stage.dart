@@ -21,6 +21,7 @@ abstract interface class VideoStage {
   Future<void> setSound({required bool on});
   Future<void> play();
   Future<void> pause();
+  Future<void> seek(Duration at);
   Future<void> dispose();
 }
 
@@ -28,9 +29,19 @@ final videoStageProvider = Provider<VideoStage Function(String path)>(
   (ref) => PluginVideoStage.new,
 );
 
+/// 앨범에서 고른 영상 (가로 영상도 있다).
+final albumStageProvider = Provider<VideoStage Function(String path)>(
+  (ref) => PluginVideoStage.album,
+);
+
 /// 공식 video_player 플러그인.
 class PluginVideoStage implements VideoStage {
-  new(String path) : _player = VideoPlayerController.file(File(path));
+  new(String path) : this._(path, upright: true);
+  new album(String path) : this._(path, upright: false);
+  new _(String path, {required this.upright}) : _player = VideoPlayerController.file(File(path));
+
+  /// 늘 세로로 선 영상인가 (우리 카메라로 찍은 것).
+  final bool upright;
 
   final VideoPlayerController _player;
   late final Ticker _ticker = Ticker(_tick);
@@ -66,8 +77,8 @@ class PluginVideoStage implements VideoStage {
   @override
   Size get size {
     final s = _player.value.size;
-    // 늘 세로로 찍는다. 돌려 담긴 파일을 눕혀 알려 주는 기기가 있어도 바로 세운다.
-    return s.width > s.height ? s.flipped : s;
+    // 우리 카메라는 늘 세로로 찍는다. 돌려 담긴 파일을 눕혀 알려 주는 기기가 있어도 바로 세운다.
+    return upright && s.width > s.height ? s.flipped : s;
   }
 
   @override
@@ -89,6 +100,13 @@ class PluginVideoStage implements VideoStage {
   Future<void> pause() async {
     _ticker.stop();
     await _player.pause();
+  }
+
+  @override
+  Future<void> seek(Duration at) async {
+    // 흐른 시간으로 채우는 시각도 새 자리에서 다시 잰다.
+    position.value = at;
+    await _player.seekTo(at);
   }
 
   @override

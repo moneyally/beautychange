@@ -71,6 +71,13 @@ class LiveLook extends ChangeNotifier {
       .._faceParts = shot.faceParts;
   }
 
+  /// 앨범 영상 보정에서 필터·피부를 바꿨을 때.
+  void show(VideoShot shot) {
+    final recipe = LiveRecipe.from(capturePlan(shot.layer, beauty: shot.beauty));
+    _skin = recipe.skin;
+    _setFilter(shot.layer, null, 1, recipe.effects, recipe.stamp);
+  }
+
   /// 원본 보기를 누르는 동안 필터·효과를 걷는다 (다시 보기 화면).
   void showOriginal(VideoShot shot, {required bool original}) {
     final layer = original ? FilterLayer.original : shot.layer;

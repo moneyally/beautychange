@@ -16,6 +16,14 @@ Future<List<String>> pickPhotosFromSystem(int max) async {
   return [for (final f in files.take(max)) f.path];
 }
 
+/// 시스템 선택기로 영상 하나. 권한이 필요 없다. iPhone 은 고른 뒤 내려받느라 몇 초 걸릴 수 있다.
+Future<String?> pickVideoFromSystem() async =>
+    (await ImagePicker().pickVideo(source: ImageSource.gallery))?.path;
+
+final systemVideoPickerProvider = Provider<Future<String?> Function()>(
+  (ref) => pickVideoFromSystem,
+);
+
 /// 시험에서 시스템 선택기를 가짜로 바꾸기 위한 공급자.
 final systemPhotoPickerProvider = Provider<Future<String?> Function()>(
   (ref) => pickPhotoFromSystem,

@@ -34,6 +34,7 @@ import 'package:beautychange/features/paywall/paywall_page.dart';
 import 'package:beautychange/features/projects/project_trash_page.dart';
 import 'package:beautychange/features/sticker/sticker_page.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
+import 'package:beautychange/features/video/video_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +71,7 @@ abstract final class Routes {
   static const aiHistory = '/ai/history';
   static const aiErase = '/ai/erase';
   static const sticker = '/sticker';
+  static const video = '/video';
 
   /// 비밀번호 찾기 (이메일 화면에 적어 둔 주소를 그대로 넘긴다).
   static String passwordResetWith({String email = ''}) => email.isEmpty
@@ -347,6 +349,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) =>
             PageWidth(child: StickerPage(photoPath: state.uri.queryParameters['photo'] ?? '')),
       ),
+      GoRoute(path: Routes.video, builder: (_, _) => const VideoPage()),
       GoRoute(
         path: Routes.aiErase,
         builder: (_, state) =>

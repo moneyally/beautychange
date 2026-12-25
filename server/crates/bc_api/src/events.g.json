@@ -193,6 +193,29 @@
         ]
       }
     },
+    "album_video_save": {
+      "seconds": {
+        "type": "int"
+      },
+      "wait_ms": {
+        "type": "int"
+      },
+      "trimmed": {
+        "type": "bool"
+      },
+      "filter_id": {
+        "type": "string"
+      },
+      "ending": {
+        "type": "enum",
+        "values": [
+          "saved",
+          "shared",
+          "cancelled",
+          "failed"
+        ]
+      }
+    },
     "collage_save": {
       "layout": {
         "type": "string"

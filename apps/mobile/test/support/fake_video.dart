@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
@@ -52,7 +54,13 @@ class FakeVideoCamera extends FakeCameraEngine implements VideoCameraEngine {
 }
 
 class FakeVideoStage implements VideoStage {
-  new(this.path, {this.fails = false, this.picture});
+  new(
+    this.path, {
+    this.fails = false,
+    this.picture,
+    this.size = const Size(1080, 1920),
+    this.length = const Duration(seconds: 7),
+  });
 
   final String path;
   final bool fails;
@@ -67,10 +75,10 @@ class FakeVideoStage implements VideoStage {
   }
 
   @override
-  Size get size => const Size(1080, 1920);
+  final Size size;
 
   @override
-  Duration get length => const Duration(seconds: 7);
+  final Duration length;
 
   @override
   final ValueNotifier<Duration> position = ValueNotifier(Duration.zero);
@@ -86,6 +94,18 @@ class FakeVideoStage implements VideoStage {
 
   @override
   Future<void> pause() async => playing = false;
+
+  final List<Duration> seeks = [];
+
+  /// 자리를 옮기는 데 시간이 걸리는 진짜 폰처럼.
+  Completer<void>? seekGate;
+
+  @override
+  Future<void> seek(Duration at) async {
+    seeks.add(at);
+    await seekGate?.future;
+    position.value = at;
+  }
 
   @override
   Future<void> dispose() async => disposed = true;

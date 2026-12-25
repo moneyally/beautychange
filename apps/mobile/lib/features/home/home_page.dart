@@ -25,7 +25,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 홈 (설계서 5.1, docs/design/CAMERA_REMODEL_PLAN.md ⑤ — 오너 2026-12-25). 위에서부터:
-/// 제목(뭘로 찍을까요) + PRO · 카메라 카드 줄 · 큰 다섯(사진 보정·꾸미기·증명사진·콜라주·AI) · 내 필름
+/// 제목(뭘로 찍을까요) + PRO · 카메라 카드 줄 · 큰 여섯(사진 보정·꾸미기·영상 보정·증명사진·콜라주·AI) · 내 필름
 /// · 넘어가는 배너(HomeBanner) · AI 템플릿 묶음 줄 · 필터 묶음. 찍기는 아래 탭 가운데 셔터로도.
 /// AI 배너 장·AI 줄은 서버가 있는 빌드에서만 보인다 (없는 기능을 보여주지 않는다).
 class HomePage extends ConsumerWidget {
@@ -138,51 +138,53 @@ class HomePage extends ConsumerWidget {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(BcSpace.sm, BcSpace.xl, BcSpace.sm, 0),
                 sliver: SliverToBoxAdapter(
-                  // 큰 다섯. 나머지 도구는 편집기 안 탭에 다 있다.
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final cell in [
+                  // 큰 여섯. 나머지 도구는 편집기 안 탭에 다 있다.
+                  child: _ToolGrid(
+                    cells: [
+                      _ToolCell(
+                        key: const ValueKey('home.go.edit'),
+                        icon: Icons.tune,
+                        label: l.homeStartEditButton,
+                        onTap: () => _edit(context, ref),
+                      ),
+                      _ToolCell(
+                        key: const ValueKey('home.go.decor'),
+                        icon: Icons.draw_outlined,
+                        label: toolCategoryLabel(l, ToolCategory.decor),
+                        onTap: () => _edit(context, ref, category: ToolCategory.decor),
+                      ),
+                      _ToolCell(
+                        key: const ValueKey('home.go.video'),
+                        icon: Icons.movie_filter_outlined,
+                        label: l.videoEditTitle,
+                        onTap: () => context.push(Routes.video),
+                      ),
+                      _ToolCell(
+                        key: const ValueKey('home.go.idPhoto'),
+                        icon: Icons.badge_outlined,
+                        label: l.idPhotoTitle,
+                        onTap: () => context.push(Routes.idPhoto),
+                      ),
+                      _ToolCell(
+                        key: const ValueKey('home.go.collage'),
+                        icon: Icons.dashboard_outlined,
+                        label: l.collageTitle,
+                        onTap: () => _collage(context, ref),
+                      ),
+                      if (ai)
                         _ToolCell(
-                          key: const ValueKey('home.go.edit'),
-                          icon: Icons.tune,
-                          label: l.homeStartEditButton,
-                          onTap: () => _edit(context, ref),
-                        ),
+                          key: const ValueKey('home.go.ai'),
+                          icon: Icons.add_photo_alternate_outlined,
+                          label: l.homeAiMake,
+                          onTap: () => context.go(Routes.ai),
+                        )
+                      else
                         _ToolCell(
-                          key: const ValueKey('home.go.decor'),
-                          icon: Icons.draw_outlined,
-                          label: toolCategoryLabel(l, ToolCategory.decor),
-                          onTap: () => _edit(context, ref, category: ToolCategory.decor),
+                          key: const ValueKey('home.go.templates'),
+                          icon: Icons.grid_view_outlined,
+                          label: l.tabTemplates,
+                          onTap: () => context.go(Routes.templates),
                         ),
-                        _ToolCell(
-                          key: const ValueKey('home.go.idPhoto'),
-                          icon: Icons.badge_outlined,
-                          label: l.idPhotoTitle,
-                          onTap: () => context.push(Routes.idPhoto),
-                        ),
-                        _ToolCell(
-                          key: const ValueKey('home.go.collage'),
-                          icon: Icons.dashboard_outlined,
-                          label: l.collageTitle,
-                          onTap: () => _collage(context, ref),
-                        ),
-                        if (ai)
-                          _ToolCell(
-                            key: const ValueKey('home.go.ai'),
-                            icon: Icons.add_photo_alternate_outlined,
-                            label: l.homeAiMake,
-                            onTap: () => context.go(Routes.ai),
-                          )
-                        else
-                          _ToolCell(
-                            key: const ValueKey('home.go.templates'),
-                            icon: Icons.grid_view_outlined,
-                            label: l.tabTemplates,
-                            onTap: () => context.go(Routes.templates),
-                          ),
-                      ])
-                        Expanded(child: cell),
                     ],
                   ),
                 ),
@@ -320,6 +322,32 @@ class _ProPill extends StatelessWidget {
 }
 
 /// 도구 칸 하나: 선 아이콘 + 아래 글자.
+/// 도구 칸을 한 줄로. 아주 좁은 폰이나 큰 글자에서는 이름이 쪼개지지 않게 두 줄로 나눈다.
+class _ToolGrid extends StatelessWidget {
+  const new({required this.cells});
+
+  final List<_ToolCell> cells;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final need = MediaQuery.textScalerOf(context).scale(BcSize.homeToolCell);
+      final half = (cells.length / 2).ceil();
+      final each = box.maxWidth / cells.length < need ? half : cells.length;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var from = 0; from < cells.length; from += each)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [for (final cell in cells.skip(from).take(each)) Expanded(child: cell)],
+            ),
+        ],
+      );
+    },
+  );
+}
+
 class _ToolCell extends StatelessWidget {
   const new({super.key, required this.icon, required this.label, required this.onTap});
 

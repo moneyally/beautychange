@@ -1296,5 +1296,17 @@
   "paramValueHairLavender": "Lavender",
   "paramValueHairAshGray": "Ash gray",
   "paramValueHairBlueBlack": "Blue black",
-  "paramValueHairAshKhaki": "Ash khaki"
+  "paramValueHairAshKhaki": "Ash khaki",
+  "videoEditTitle": "Edit video",
+  "videoEditOpening": "Getting your video",
+  "videoEditOpenFailed": "This video can't be opened. Pick another one.",
+  "videoEditPickAgain": "Pick another",
+  "videoEditTabFilter": "Filter",
+  "videoEditTabSkin": "Skin",
+  "videoEditTabTrim": "Length",
+  "videoEditTrimHint": "Drag the ends to keep the part you want. Up to {max} seconds.",
+  "videoEditStart": "Start {time}",
+  "videoEditEnd": "End {time}",
+  "videoEditPlay": "Play",
+  "videoEditPause": "Pause"
 }

@@ -16,6 +16,7 @@ import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Canvas, Size;
@@ -48,6 +49,10 @@ class LiveLook extends ChangeNotifier {
 
   /// 필터 띠 동그라미용 작은 정사각형 프레임 (엔진 `thumbEvery` 마다, 렌즈를 바꾸면 바로).
   final ValueNotifier<LiveThumbFrame?> thumb = ValueNotifier(null);
+
+  /// 지금 프레임 한 장을 [side] 정사각으로 (고르는 판을 열 때 한 번). 아직 프레임이 없으면 null.
+  LiveThumbFrame? still({int side = 330}) => _still?.call(side);
+  LiveThumbFrame? Function(int side)? _still;
 
   Skin _skin = noSkin;
 
@@ -93,7 +98,18 @@ class LiveLook extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _setFilter(FilterLayer left, FilterLayer? right, double split, Effects effects) {
+  /// 카메라 묶음의 날짜 도장 (없으면 null).
+  Stamp? get stamp => _stamp;
+  Stamp? _stamp;
+
+  void _setFilter(
+    FilterLayer left,
+    FilterLayer? right,
+    double split,
+    Effects effects,
+    Stamp? stamp,
+  ) {
+    _stamp = stamp;
     _left = left;
     _right = right;
     _split = split;
@@ -227,7 +243,16 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
 
   bool get drawsFaceEffects => faces != null;
 
-  final LiveLook _look = LiveLook();
+  late final LiveLook _look = LiveLook()
+    .._still = (side) => switch (_last) {
+      final f? when _open => (
+        rgba: uprightSquareRgba(f, side: side),
+        side: side,
+        gen: _thumbGen,
+        lens: _lens,
+      ),
+      _ => null,
+    };
   final _events = StreamController<EngineEvent>.broadcast();
 
   CameraConfig? _config;
@@ -357,7 +382,13 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
 
   @override
   Future<void> setFilter(FilterLayer left, {FilterLayer? right, double split = 1}) async {
-    _look._setFilter(left, split >= 1 ? null : right, split.clamp(0.0, 1.0), effectsOfLayer(left));
+    _look._setFilter(
+      left,
+      split >= 1 ? null : right,
+      split.clamp(0.0, 1.0),
+      effectsOfLayer(left),
+      left.ops.isEmpty ? null : LiveRecipe.from(capturePlan(left)).stamp,
+    );
   }
 
   /// 지금 보정 계획에서 이 엔진이 그리는 단계만 (피부). 찍을 때 필터와 같이 저장기에 넘긴다.

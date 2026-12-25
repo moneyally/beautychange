@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
@@ -179,6 +180,80 @@ void main() {
         isNull,
       );
       expect(framedSize(null, const Size(4, 3)), const Size(4, 3));
+    });
+  });
+
+  group('그리기', () {
+    Map<String, Object?> line(DrawPen pen, {double y = 0.5, double r = 0.02, Color? color}) =>
+        DrawStroke(
+          pen: pen,
+          color: color ?? const Color(0xFFFF0000),
+          r: r,
+          points: [for (var i = 0; i <= 10; i++) Offset(0.2 + 0.06 * i, y)],
+        ).toJson();
+    RenderPlan draw(List<Map<String, Object?>> strokes) => plan({
+      drawTool: {'strokes': strokes},
+    });
+
+    testWidgets('펜마다 다르게 그려지고, 지우개는 그린 것만 지운다 (저장)', (tester) async {
+      final src = flat();
+      final blank = await save(tester, src, plan(const {}));
+      // 바탕은 푸르스름한 회색(-30)이라 0 이면 물들지 않은 것.
+      num red(img.Image o, int x, int y) => o.getPixel(x, y).r - o.getPixel(x, y).b + 30;
+      final pen = await save(tester, src, draw([line(DrawPen.pen)]));
+      expect(red(pen, 200, 150), greaterThan(230));
+      expect(red(pen, 200, 200), lessThan(6), reason: '획 밖은 사진 그대로');
+      final marker = await save(tester, src, draw([line(DrawPen.marker)]));
+      expect(red(marker, 200, 150), inInclusiveRange(60, 220), reason: '형광펜은 비친다');
+      expect(red(marker, 200, 165), greaterThan(60), reason: '펜보다 넓다');
+      final neon = await save(tester, src, draw([line(DrawPen.neon)]));
+      expect(neon.getPixel(200, 150).b, greaterThan(180), reason: '네온 심은 거의 희다');
+      expect(red(neon, 200, 162), greaterThan(30), reason: '둘레로 색이 번진다');
+      final crayon = await save(tester, src, draw([line(DrawPen.crayon)]));
+      final along = {for (var x = 110; x < 300; x++) red(crayon, x, 146).round()};
+      expect(along.length, greaterThan(20), reason: '크레용은 고르지 않은 결');
+      final again = await save(tester, src, draw([line(DrawPen.crayon)]));
+      expect(again.getBytes(), crayon.getBytes(), reason: '같은 획은 늘 같은 결 (미리보기 = 저장)');
+
+      final erased = await save(
+        tester,
+        src,
+        draw([line(DrawPen.pen), line(DrawPen.erase, r: 0.05)]),
+      );
+      expect(red(erased, 200, 150), lessThan(6));
+      expect(
+        (erased.getPixel(200, 150).g - blank.getPixel(200, 150).g).abs(),
+        lessThanOrEqualTo(3),
+        reason: '사진은 그대로',
+      );
+    });
+
+    test('획은 저장했다 읽어도 같고, 깨진 값은 그 획만 뺀다', () {
+      final s = DrawStroke.parse(line(DrawPen.neon, color: const Color(0xFF3D7BFF)))!;
+      expect(DrawStroke.parse(s.toJson()), s);
+      expect(s.color, const Color(0xFF3D7BFF));
+      for (final bad in <Object?>[
+        null,
+        {
+          'r': 'x',
+          'p': [0.1, 0.1],
+        },
+        {'r': 0.01, 'p': <Object>[]},
+        {
+          'r': 0.01,
+          'p': [0.1, double.nan],
+        },
+      ]) {
+        expect(DrawStroke.parse(bad), isNull, reason: '$bad');
+      }
+      final p = draw([
+        line(DrawPen.pen),
+        {
+          'r': 0,
+          'p': [0.1, 0.1],
+        },
+      ]);
+      expect(drawOf(p), hasLength(1));
     });
   });
 

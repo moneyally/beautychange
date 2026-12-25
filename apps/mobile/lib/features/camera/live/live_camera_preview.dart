@@ -8,12 +8,13 @@ import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 실시간 카메라 미리보기 (ADR 0023): 플러그인 화면 → 필터 셰이더 → 비네트·그레인 → 반짝이.
 ///
-/// 순서는 저장기(DartExporter)와 같다: 색(필터) 다음 효과, 반짝이가 맨 위. 빛번짐(halation)은 미리보기에서 빼고
+/// 순서는 저장기(DartExporter)와 같다: 색(필터) 다음 효과, 반짝이가 맨 위. 살짝 흐리게·뽀샤시는 필터 셰이더 안에서 어림한다. 빛번짐(halation)과 종이 테두리는 미리보기에서 빼고
 /// 저장에만 그린다 (화면 그림을 다시 읽어야 해서 — 미확인 목록에 적음).
 /// 필터 셰이더는 Impeller 에서만 걸린다 (ImageFilter.shader). 아니면 필터 없이 보이고 찍은 사진에만 입는다.
 class LiveCameraPreview extends StatefulWidget {
@@ -150,9 +151,10 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     final l = _slot(look.left);
     final r = look.split < 1 ? _slot(look.right) : (0.0, 0.0, 0.0, null);
     final skin = look.skin;
-    if (l.$1 == 0 && r.$1 == 0 && skin == noSkin) return null;
+    final fx = look.effects;
+    if (l.$1 == 0 && r.$1 == 0 && skin == noSkin && fx.soft <= 0 && fx.bloom <= 0) return null;
     // 같은 값이면 앞 필터를 그대로 (다시 그릴 때마다 셰이더를 새로 만들지 않게).
-    final key = (l, r, look.split, skin);
+    final key = (l, r, look.split, skin, fx.soft, fx.softSize, fx.bloom, fx.bloomSize);
     if (key == _filterKey) return _lastFilter;
     _filterKey = key;
     final shader = prog.fragmentShader()
@@ -172,6 +174,11 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
       ..setFloat(13, skin.warmth)
       ..setFloat(14, skin.brightness)
       ..setFloat(15, skin.shine)
+      // 살짝 흐리게·뽀샤시 (live_effects.dart paintEffects 와 같은 값).
+      ..setFloat(16, softMix(fx.soft))
+      ..setFloat(17, softSigma(fx.softSize))
+      ..setFloat(18, fx.bloom)
+      ..setFloat(19, bloomSpread(fx.bloomSize))
       ..setImageSampler(1, l.$4 ?? blank)
       ..setImageSampler(2, r.$4 ?? blank);
     return _lastFilter = ui.ImageFilter.shader(shader);
@@ -213,11 +220,10 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
           sparkleSource: fx.sparkleSource,
           leak: fx.leak,
           dust: fx.dust,
-          // 뽀샤시는 흐림 두 번이라 카메라 실시간엔 무겁다 (빛번짐처럼 저장 그림에서만).
+          // 뽀샤시·살짝 흐리게는 필터 셰이더가 같이 그린다 (_filter).
           bloom: 0.0,
           bloomSize: fx.bloomSize,
           flash: fx.flash,
-          // 살짝 흐리게도 저장 그림에서만 (카메라 그림을 두 번 그려야 한다).
           soft: 0.0,
           softSize: fx.softSize,
         );
@@ -230,6 +236,13 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                 child: CustomPaint(
                   key: const ValueKey('camera.live.effects'),
                   painter: _EffectsPainter(tone, grain: _grain),
+                ),
+              ),
+            if (look.stamp case final stamp?)
+              IgnorePointer(
+                child: CustomPaint(
+                  key: const ValueKey('camera.live.stamp'),
+                  painter: _StampPainter(stamp),
                 ),
               ),
             if (fx.sparkle > 0)
@@ -328,6 +341,19 @@ class _EffectsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_EffectsPainter old) => old.effects != effects || old.grain != grain;
+}
+
+/// 카메라 묶음의 날짜 (오늘). 찍은 사진과 같은 자리·글자.
+class _StampPainter extends CustomPainter {
+  const new(this.stamp);
+
+  final Stamp stamp;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintStamp(canvas, size, stamp, DateTime.now());
+
+  @override
+  bool shouldRepaint(_StampPainter old) => old.stamp != stamp;
 }
 
 class _SparklePainter extends CustomPainter {

@@ -137,6 +137,8 @@ void main() {
 
     testWidgets('비율: 누를 때마다 3:4 → 9:16 → 1:1 → 3:4, 표시도 같이 바뀐다', (tester) async {
       final app = await openCamera(tester);
+      await tester.tap(find.byKey(const ValueKey('camera.more')));
+      await tester.pump();
       final ratio = find.byTooltip(en.cameraRatio);
       double now() => app.container.read(cameraControllerProvider).aspectRatio;
       expect(find.descendant(of: ratio, matching: find.text('3:4')), findsOneWidget);

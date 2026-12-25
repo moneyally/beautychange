@@ -5,6 +5,7 @@ import 'dart:ui' show Offset, Size;
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
@@ -370,6 +371,7 @@ const Set<String> liveTools = {
   stickerTool,
   frameTool,
   mosaicTool,
+  drawTool,
   ...makeupTools,
 };
 
@@ -490,6 +492,7 @@ class LiveRecipe {
     this.push = const [],
     this.decor = const [],
     this.mosaic = const [],
+    this.draw = const [],
     this.frame,
   });
 
@@ -603,6 +606,7 @@ class LiveRecipe {
       push: pushStrokesOf(plan),
       decor: decorLayersOf(plan),
       mosaic: mosaicOf(plan),
+      draw: drawOf(plan),
       // 자르는 동안에는 사진만 본다.
       frame: crop ? frameOf(plan) : null,
     );
@@ -695,6 +699,9 @@ class LiveRecipe {
 
   /// 모자이크 획 (live_mosaic.dart). 효과까지 끝난 사진 위, 글자·스티커 아래.
   final List<MosaicStroke> mosaic;
+
+  /// 손으로 그린 획 (live_draw.dart). 날짜 위, 프레임·글자·스티커 아래.
+  final List<DrawStroke> draw;
 
   /// 사진 바깥에 두르는 틀. null = 없음.
   final Frame? frame;

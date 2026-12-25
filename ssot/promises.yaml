@@ -15,7 +15,7 @@ tools:
     body.liquify, face.eyes.size, face.eyes.aegyo, face.midface.length, face.nose.size, face.mouth.size, makeup.look, makeup.lip, makeup.blush, makeup.eyeshadow, makeup.lens, makeup.brow,
     adjust.auto, adjust.basic, filter.lut, effect.grain, effect.vignette, effect.sparkle, effect.flash,
     effect.soft, effect.bloom, edit.rotate, overlay.datestamp, edit.crop,
-    overlay.text, overlay.sticker, overlay.frame, overlay.mosaic
+    overlay.text, overlay.sticker, overlay.frame, overlay.mosaic, overlay.draw
   ]
   pro: [
     face.cheekbone, face.forehead.height, face.eyes.height, face.eyes.distance, face.eyes.tilt, face.nose.wing,

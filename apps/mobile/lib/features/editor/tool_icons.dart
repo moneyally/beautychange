@@ -44,6 +44,7 @@ const Map<String, IconData> toolItemIcons = {
   'overlay.sticker': Icons.emoji_emotions_outlined,
   'overlay.frame': Icons.filter_frames_outlined,
   'overlay.mosaic': Icons.grid_view_outlined,
+  'overlay.draw': Icons.draw_outlined,
   'overlay.datestamp': Icons.calendar_today_outlined,
 };
 

@@ -42,7 +42,9 @@ void main() {
   testWidgets('저사양 기기에선 얼굴형이 빠지고 피부만', (tester) async {
     await open(
       tester,
-      device: FakeDeviceInfo(const DeviceInfo(platform: 'android', lowRamDevice: true, totalMemoryMb: 2048)),
+      device: FakeDeviceInfo(
+        const DeviceInfo(platform: 'android', lowRamDevice: true, totalMemoryMb: 2048),
+      ),
     );
     expect(find.byKey(const ValueKey('deck.item.skin.smooth')), findsOneWidget);
     expect(find.byKey(const ValueKey('deck.item.face.shape.slim')), findsNothing);
@@ -56,7 +58,11 @@ void main() {
     expect(settings.cameraBeauty['skin.smooth'], 31, reason: '매끈 기본 30 에서 1 올림');
     final plan = app.camera.beautyPlan!;
     expect(plan.steps.firstWhere((s) => s.tool.id == 'skin.smooth').params['amount'], 31);
-    expect(plan.steps.map((s) => s.tool.id), isNot(contains('face.shape.slim')), reason: '얼굴형은 0 이라 안 넣음');
+    expect(
+      plan.steps.map((s) => s.tool.id),
+      isNot(contains('face.shape.slim')),
+      reason: '얼굴형은 0 이라 안 넣음',
+    );
   });
 
   testWidgets('카메라를 켜자마자 저장해 둔 얼굴형까지 건다 (기기 등급을 기다린 뒤)', (tester) async {

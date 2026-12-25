@@ -30,10 +30,11 @@ Future<TestApp> shoot(
   bool keepRaw = true,
   Map<String, Map<String, Object>> ops = const {},
   bool pro = false,
+  bool fullEngine = true,
   FakeMediaLibrary? media,
   FakePermissionGateway? permissions,
 }) async {
-  final app = TestApp(media: media, permissions: permissions);
+  final app = TestApp(media: media, permissions: permissions, fullEngine: fullEngine);
   app.camera
     ..keepRaw = keepRaw
     ..rawFilterId = filter.id
@@ -56,6 +57,17 @@ Future<void> tapSave(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('camera.review.save')));
   await settle(tester);
 }
+
+EditorArgs argsOf(EditorPage p) => EditorArgs(
+  sourcePath: p.sourcePath,
+  projectId: p.projectId,
+  category: p.category,
+  rotateTurns: p.rotateTurns,
+  filterId: p.filterId,
+  filterAmount: p.filterAmount,
+  opsJson: p.opsJson,
+  openTool: p.openTool,
+);
 
 /// 저장한 계획의 필터 줄 (없으면 빈 목록).
 List<(String?, num?)> filtersOf(ExportRequest r) => [
@@ -92,6 +104,70 @@ void main() {
     expect(filtersOf(r), isEmpty);
   });
 
+  testWidgets('찍은 뒤: 글자·스티커·그리기를 누르면 그 도구가 열린 편집기로, 필터는 그대로 따라간다', (tester) async {
+    for (final id in ['overlay.text', 'overlay.sticker', 'overlay.draw']) {
+      final app = await shoot(tester, filter: freeFilter, fullEngine: false);
+      await tester.tap(find.byKey(ValueKey('camera.review.$id')));
+      // 가짜 사진이라 편집기가 계속 '여는 중'이다 → 다 멈추길 기다리지 않는다.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final page = tester.widget<EditorPage>(find.byType(EditorPage));
+      expect((page.openTool, page.filterId, page.filterAmount), (id, freeFilter.id, 70));
+      final args = app.container.read(editorControllerProvider(argsOf(page)));
+      expect(args.draft?.tool.id, id);
+      expect(args.stack.active.single.type, 'filter.lut');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('공유: 보관함 권한을 묻지 않고, 저장과 같은 그림을 공유 창으로 보내고, 화면은 남는다', (tester) async {
+    final app = await shoot(tester, filter: freeFilter);
+    await tester.tap(find.byKey(const ValueKey('camera.review.share')));
+    await settle(tester);
+    expect(filtersOf(app.render.exports.single), [(freeFilter.id, 70)]);
+    expect(app.sharer.shared.single.path, app.render.exports.single.outPath);
+    expect(app.media.saved, isEmpty);
+    expect(app.permissions.requested, isNot(contains(PermissionKind.photosAdd)));
+    expect(find.byKey(const ValueKey('camera.review.save')), findsOneWidget);
+    expect(find.text(en.captureSavedToast), findsNothing);
+  });
+
+  testWidgets('무료 + PRO 필터는 공유도 저장과 같은 판정을 거친다', (tester) async {
+    final app = await shoot(tester, filter: proFilter);
+    await tester.tap(find.byKey(const ValueKey('camera.review.share')));
+    await settle(tester);
+    expect(find.text(en.captureProTitle), findsOneWidget);
+    expect(app.sharer.shared, isEmpty);
+    await tester.tap(find.text(en.captureWithoutProButton));
+    await settle(tester);
+    expect(filtersOf(app.render.exports.single), isEmpty);
+    expect(app.sharer.shared, hasLength(1));
+    expect(app.media.saved, isEmpty);
+  });
+
+  testWidgets('원본 보기는 누르고 있는 동안만, 다시 찍기는 카메라로 돌아간다', (tester) async {
+    final app = await shoot(tester, filter: freeFilter);
+    String path() =>
+        (tester.widget<Image>(find.byKey(const ValueKey('camera.review.photo'))).image as FileImage)
+            .file
+            .path;
+    final baked = path();
+    final g = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('camera.review.compare'))),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(path(), '/fake/capture_1_raw.jpg');
+    await g.up();
+    await tester.pump();
+    expect(path(), baked);
+    await tester.tap(find.byKey(const ValueKey('camera.review.retake')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('camera.review')), findsNothing);
+    expect(app.container.read(cameraControllerProvider).status, CameraStatus.ready);
+    expect(find.byKey(const ValueKey('camera.pickerOpen')), findsOneWidget);
+  });
+
   testWidgets('카메라 묶음으로 찍으면 필터·빛·입자·날짜가 저장에 다 들어가고, 편집기에선 한 번에 되돌려진다', (tester) async {
     final camera = builtInCameras.firstWhere((c) => c.id == 'digicam');
     final app = TestApp();
@@ -108,17 +184,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('camera.review.edit')));
     await settle(tester);
     final page = tester.widget<EditorPage>(find.byType(EditorPage));
-    final editor = editorControllerProvider(
-      EditorArgs(
-        sourcePath: page.sourcePath,
-        projectId: page.projectId,
-        category: page.category,
-        rotateTurns: page.rotateTurns,
-        filterId: page.filterId,
-        filterAmount: page.filterAmount,
-        opsJson: page.opsJson,
-      ),
-    );
+    final editor = editorControllerProvider(argsOf(page));
     final ops = app.container.read(editor).stack.active;
     expect({for (final o in ops) o.type: o.params}, camera.ops);
     await app.container.read(editor.notifier).undo();

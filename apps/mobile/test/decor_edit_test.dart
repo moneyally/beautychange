@@ -9,6 +9,7 @@ import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
@@ -310,6 +311,53 @@ void main() {
       expect(st(app).picked, isNotNull);
       expect(stage(tester), before, reason: tool);
     }
+  });
+
+  testWidgets('그리기: 긋는 대로 남고, 톡 누르면 점, 펜·색은 다음 획부터, 되돌리기·지우개·이어 그리기', (tester) async {
+    final (app, c) = await open(tester);
+    await tap(tester, 'editor.tool.$drawTool');
+    List<DrawStroke> now() => drawOf(c.previewPlan);
+    final photo = tester.getRect(key('editor.live.push'));
+    Offset at(double x, double y) => photo.topLeft + Offset(photo.width * x, photo.height * y);
+
+    // 아무것도 안 그렸는데 지우개부터면 남길 게 없다.
+    await tap(tester, 'draw.mode.erase');
+    await drag(tester, at(0.2, 0.2), at(0.6, 0.2));
+    expect(now(), isEmpty);
+    await tap(tester, 'draw.mode.pen');
+
+    await drag(tester, at(0.2, 0.3), at(0.8, 0.3));
+    expect(now().single.pen, DrawPen.pen);
+    expect(now().single.points.first.dx, closeTo(0.2, 0.02));
+    expect(now().single.points.last.dx, closeTo(0.8, 0.02));
+    expect(now().single.points.first.dy, closeTo(0.3, 0.02));
+
+    await tester.tapAt(at(0.5, 0.6));
+    await tester.pumpAndSettle();
+    expect(now(), hasLength(2), reason: '톡 누르면 점');
+
+    c.setParam('color', '#FF4D79');
+    await tap(tester, 'draw.mode.crayon');
+    await drag(tester, at(0.3, 0.5), at(0.7, 0.7));
+    expect(now().last.pen, DrawPen.crayon);
+    expect(now().last.color, const Color(0xFFFF4D79));
+    expect(now().first.color, const Color(0xFFFFFFFF), reason: '앞에 그린 건 그대로');
+
+    await tap(tester, 'draw.undo');
+    expect(now(), hasLength(2));
+
+    await tap(tester, 'editor.tool.done');
+    expect(drawOf(c.previewPlan), hasLength(2));
+    // 다시 열면 이어서 그린다 (기록이 둘로 늘지 않는다).
+    await tap(tester, 'editor.tool.$drawTool');
+    await drag(tester, at(0.1, 0.8), at(0.9, 0.8));
+    await tap(tester, 'editor.tool.done');
+    expect(drawOf(c.previewPlan), hasLength(3));
+    expect(
+      st(app).stack.active.where((o) => o.type == drawTool).last.params['strokes'],
+      hasLength(3),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('모자이크: 톡 눌러도 가려지고, 얼굴은 한 번에, 지우개·되돌리기', (tester) async {

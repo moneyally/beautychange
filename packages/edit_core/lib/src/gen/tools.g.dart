@@ -51,7 +51,7 @@ final class ToolPolicy {
 
 const toolPolicy = ToolPolicy._();
 
-/// ssot/tools.yaml 의 모든 도구 (88개).
+/// ssot/tools.yaml 의 모든 도구 (89개).
 const builtInTools = <ToolDef>[
   ToolDef(
     id: 'beauty.auto',
@@ -1606,6 +1606,52 @@ const builtInTools = <ToolDef>[
       ParamDef(name: 'strokes', type: ParamType.strokes),
       ParamDef(name: 'size', type: ParamType.int, min: 0, max: 100, defaultValue: 40),
       ParamDef(name: 'strength', type: ParamType.int, min: 0, max: 100, defaultValue: 50),
+    ],
+  ),
+  ToolDef(
+    id: 'overlay.draw',
+    category: ToolCategory.decor,
+    stage: RenderStage.overlay,
+    sub: 9,
+    engine: EngineKind.gpu,
+    tier: ToolTier.free,
+    scope: ToolScope.region,
+    accumulate: false,
+    presetable: false,
+    minorHidden: false,
+    macro: false,
+    release: ReleaseScope.must,
+    label: 'toolDraw',
+    params: [
+      ParamDef(
+        name: 'style',
+        type: ParamType.enumeration,
+        defaultValue: 'pen',
+        values: ['pen', 'marker', 'crayon', 'neon', 'erase'],
+      ),
+      ParamDef(
+        name: 'color',
+        type: ParamType.color,
+        defaultValue: '#FFFFFF',
+        values: [
+          '#FFFFFF',
+          '#111114',
+          '#FF4D79',
+          '#FFB3C9',
+          '#E5383B',
+          '#FF8A4C',
+          '#FFD84D',
+          '#BFE86A',
+          '#4CC38A',
+          '#8FD3FF',
+          '#3D7BFF',
+          '#B79CFF',
+          '#8A5A44',
+          '#9AA0A8',
+        ],
+      ),
+      ParamDef(name: 'size', type: ParamType.int, min: 0, max: 100, defaultValue: 25),
+      ParamDef(name: 'strokes', type: ParamType.strokes),
     ],
   ),
   ToolDef(

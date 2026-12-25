@@ -79,6 +79,7 @@ abstract final class Routes {
   /// [rotateTurns] 는 카메라에서 돌려 찍은 사진(90° 단위 횟수) — 새 프로젝트에 회전 한 줄로 들어간다.
   /// [filterId] 는 새 사진에 그 필터를 한 줄 넣고 시작한다 (템플릿 탭 '내 사진에 입히기'·카메라 원본).
   /// [filterAmount] 는 그 세기 (0~100, 카메라에서 맞춘 세기). 없으면 필터의 후면 기본 세기.
+  /// [open] 은 열자마자 펼칠 도구 id (찍은 뒤 화면의 글자·스티커·그리기).
   /// [ops] 는 필터와 같이 거는 나머지 도구 값 (카메라 묶음, ADR 0045).
   static String editorWith({
     String? source,
@@ -88,6 +89,7 @@ abstract final class Routes {
     String? filterId,
     int? filterAmount,
     Map<String, Map<String, Object>> ops = const {},
+    String? open,
   }) => Uri(
     path: editor,
     queryParameters: {
@@ -98,6 +100,7 @@ abstract final class Routes {
       'filter': ?filterId,
       if (filterId != null && filterAmount != null) 'amount': '$filterAmount',
       if (ops.isNotEmpty) 'ops': jsonEncode(ops),
+      'open': ?open,
     },
   ).toString();
 
@@ -235,6 +238,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           filterId: state.uri.queryParameters['filter'],
           filterAmount: int.tryParse(state.uri.queryParameters['amount'] ?? ''),
           opsJson: state.uri.queryParameters['ops'],
+          openTool: state.uri.queryParameters['open'],
         ),
       ),
       GoRoute(

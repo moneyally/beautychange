@@ -16,6 +16,8 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
+import 'package:beautychange/features/camera/camera_picker_sheet.dart';
+import 'package:beautychange/features/camera/capture_review.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
 import 'package:beautychange/features/camera/focus_point.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
@@ -65,6 +67,18 @@ class _CameraPageState extends ConsumerState<CameraPage>
 
   /// 보정 판(아이콘 줄 + 막대)이 열려 있는가.
   bool _beautyOpen = false;
+
+  /// 카메라 고르는 판이 열려 있나. 그동안 도구·띠를 치우고 미리보기를 판 위로 줄인다 (얼굴이 가리지 않게).
+  bool _picking = false;
+
+  Future<void> _pickCamera(LiveLook? live) async {
+    setState(() => _picking = true);
+    await showCameraPicker(context, still: live?.still());
+    if (mounted) setState(() => _picking = false);
+  }
+
+  /// 왼쪽 도구 줄을 끝까지 펼쳤나.
+  bool _moreTools = false;
 
   /// 돌리기 버튼을 누른 횟수 (계속 늘어난다 — 270°→360° 도 앞으로 도는 움직임이 되게). 실제 방향 = % 4.
   int _spins = 0;
@@ -222,6 +236,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
     String? filterId,
     int? filterAmount,
     Map<String, Map<String, Object>> ops = const {},
+    String? openTool,
   }) async {
     ref.read(analyticsProvider).firstEditStart(source: source);
     _cancelCountdown();
@@ -238,7 +253,9 @@ class _CameraPageState extends ConsumerState<CameraPage>
           rotateTurns: turns,
           filterId: filterId,
           filterAmount: filterAmount,
+          category: openTool == null ? null : ToolCategory.decor,
           ops: ops,
+          open: openTool,
         ),
       );
     } finally {
@@ -250,22 +267,25 @@ class _CameraPageState extends ConsumerState<CameraPage>
 
   /// 확인 화면 [저장] — 편집기 저장과 같은 순서 (권한 → 판정 → 저장기 → 보관함). PRO 필터로 찍은 무료 사용자는
   /// 결제창으로 바로 보내지 않고 고르게 한다: 필터 빼고 저장 / PRO 알아보기 (ADR 0019 보탬).
-  Future<void> _saveCapture({bool withoutPro = false}) async {
+  /// [share] 면 보관함에 넣지 않고 같은 결과를 시스템 공유 창으로 보낸다 (보관함 권한을 묻지 않는다).
+  Future<void> _saveCapture({bool withoutPro = false, bool share = false}) async {
     if (_saving) return;
-    _saving = true;
+    setState(() => _saving = true);
     try {
-      await _saveOnce(withoutPro: withoutPro);
+      await _saveOnce(withoutPro: withoutPro, share: share);
     } finally {
-      _saving = false;
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   var _saving = false;
 
-  Future<void> _saveOnce({required bool withoutPro}) async {
+  Future<void> _saveOnce({required bool withoutPro, required bool share}) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final permission = await ensurePermission(context, ref, PermissionKind.photosAdd);
+    final permission = share
+        ? PermissionState.denied
+        : await ensurePermission(context, ref, PermissionKind.photosAdd);
     if (!mounted) return;
     final outcome = await _camera.saveCapture(
       toLibrary: permission.usable,
@@ -290,16 +310,24 @@ class _CameraPageState extends ConsumerState<CameraPage>
         );
         if (!mounted || choice == null) return;
         if (canSaveWithout && choice) {
-          await _saveOnce(withoutPro: true);
+          await _saveOnce(withoutPro: true, share: share);
           return;
         }
         await context.push(Routes.paywallFor(EvTrigger.proToolSave));
         // 결제했으면 바로 다시 저장한다.
-        if (mounted && ref.read(entitlementsProvider).isPro) await _saveOnce(withoutPro: false);
+        if (mounted && ref.read(entitlementsProvider).isPro) {
+          await _saveOnce(withoutPro: false, share: share);
+        }
       case SaveDone(inLibrary: true):
         unawaited(HapticFeedback.mediumImpact());
         _camera.clearCapture();
         messenger.showSnackBar(SnackBar(content: Text(l.captureSavedToast)));
+      case SaveDone(:final result) when share:
+        try {
+          await ref.read(sharerProvider).share(result.path, mime: 'image/jpeg');
+        } on Object {
+          messenger.showSnackBar(SnackBar(content: Text(l.aiShareFailedToast)));
+        }
       case SaveDone():
         // 보관함에 못 넣었으면 '저장했어요'를 띄우지 않는다. 영구 거부면 같은 안내가 이미 떴다.
         if (permission != PermissionState.permanentlyDenied) {
@@ -567,151 +595,178 @@ class _CameraPageState extends ConsumerState<CameraPage>
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: Colors.black,
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  // 인스타처럼 미리보기 아래 모서리를 둥글게, 그 밑은 까만 단추 줄.
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(BcRadius.xl)),
-                  child: LayoutBuilder(
-                    builder: (context, box) => Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        GestureDetector(
-                          key: const ValueKey('camera.preview'),
-                          behavior: HitTestBehavior.opaque,
-                          onScaleStart: (d) => _onScaleStart(d, box.maxWidth),
-                          onScaleUpdate: _onScaleUpdate,
-                          onScaleEnd: _onScaleEnd,
-                          onTapUp: (d) => _onTapUp(d, box.biggest),
-                          onDoubleTap: s.status == CameraStatus.ready
-                              ? () => unawaited(_camera.flip())
-                              : null,
-                          child: Stack(
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // 찍은 사진을 보는 동안엔 뒤 화면을 그리지 않는다 (카메라는 켜 둬 바로 다시 찍게).
+            Offstage(
+              offstage: s.lastCapture != null,
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        // 인스타처럼 미리보기 아래 모서리를 둥글게, 그 밑은 까만 단추 줄.
+                        borderRadius: const BorderRadius.vertical(
+                          bottom: Radius.circular(BcRadius.xl),
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, box) => Stack(
                             fit: StackFit.expand,
                             children: [
-                              Center(
-                                child: _Preview(
-                                  state: s,
-                                  live: live,
-                                  grid: settings.cameraGrid,
-                                  spins: _spins,
-                                  onRetry: _start,
+                              GestureDetector(
+                                key: const ValueKey('camera.preview'),
+                                behavior: HitTestBehavior.opaque,
+                                onScaleStart: (d) => _onScaleStart(d, box.maxWidth),
+                                onScaleUpdate: _onScaleUpdate,
+                                onScaleEnd: _onScaleEnd,
+                                onTapUp: (d) => _onTapUp(d, box.biggest),
+                                onDoubleTap: s.status == CameraStatus.ready
+                                    ? () => unawaited(_camera.flip())
+                                    : null,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Center(
+                                      child: _Preview(
+                                        state: s,
+                                        live: live,
+                                        grid: settings.cameraGrid,
+                                        spins: _spins,
+                                        onRetry: _start,
+                                      ),
+                                    ),
+                                    if (_focusRing case final at?) _FocusRing(at: at),
+                                    if (s.status == CameraStatus.ready) ...[
+                                      _FilterNameToast(animation: _toast, state: s),
+                                      _StatusBanners(
+                                        state: s,
+                                        highQuality: settings.highQualityCapture,
+                                      ),
+                                      if (_countdown != null)
+                                        Center(
+                                          child: Text(
+                                            '$_countdown',
+                                            style: Theme.of(context).textTheme.headlineMedium
+                                                ?.copyWith(color: Colors.white, fontSize: 72),
+                                          ),
+                                        ),
+                                      if (s.capturing)
+                                        ColoredBox(color: p.scrim.withValues(alpha: 0.25)),
+                                    ],
+                                  ],
                                 ),
                               ),
-                              if (_focusRing case final at?) _FocusRing(at: at),
-                              if (s.status == CameraStatus.ready) ...[
-                                _FilterNameToast(animation: _toast, state: s),
-                                _StatusBanners(state: s, highQuality: settings.highQualityCapture),
-                                if (_countdown != null)
-                                  Center(
-                                    child: Text(
-                                      '$_countdown',
-                                      style: Theme.of(context).textTheme.headlineMedium
-                                          ?.copyWith(color: Colors.white, fontSize: 72),
+                              // 인스타처럼 왼쪽 위: 닫기, 그 밑 세로 도구 줄.
+                              if (!_picking)
+                                Positioned(
+                                  left: BcSpace.xs,
+                                  top: BcSpace.xs,
+                                  child: _SideTools(
+                                    state: s,
+                                    timerSeconds: _timerSeconds,
+                                    beautyOn: settings.beautyOn,
+                                    grid: settings.cameraGrid,
+                                    onClose: () => context.popOrHome(),
+                                    beautyOpen: _beautyOpen,
+                                    drawsFaceEffects: live == null || live.canDrawFaces,
+                                    onBeauty: () => setState(() => _beautyOpen = !_beautyOpen),
+                                    onFaceEffects: _openFaceEffects,
+                                    onTimer: () => setState(() {
+                                      _timerSeconds = switch (_timerSeconds) {
+                                        0 => 3,
+                                        3 => 10,
+                                        _ => 0,
+                                      };
+                                    }),
+                                    more: _moreTools,
+                                    onMore: () => setState(() => _moreTools = !_moreTools),
+                                    spins: _spins,
+                                    onRotate: () => setState(() => _spins++),
+                                    onRatio: () {
+                                      final i = _ratios.indexOf(s.aspectRatio);
+                                      unawaited(
+                                        _camera.setAspectRatio(_ratios[(i + 1) % _ratios.length]),
+                                      );
+                                    },
+                                    onGrid: () => ref
+                                        .read(appSettingsProvider.notifier)
+                                        .update((x) => x.copyWith(cameraGrid: !x.cameraGrid)),
+                                  ),
+                                ),
+                              if (s.status == CameraStatus.ready && s.zoom > 1 && !_picking)
+                                Positioned(
+                                  bottom: BcSpace.md + FilterCarousel.height + BcSpace.sm,
+                                  left: 0,
+                                  right: 0,
+                                  child: Center(
+                                    child: _ZoomBadge(
+                                      zoom: s.zoom,
+                                      onReset: () => _camera.setZoom(1),
                                     ),
                                   ),
-                                if (s.capturing) ColoredBox(color: p.scrim.withValues(alpha: 0.25)),
-                              ],
+                                ),
+                              // 필터 띠: 미리보기 아래쪽 전체 너비. 가운데 = 셔터 고리 안 = 지금 필터.
+                              if (!_picking)
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: BcSpace.md,
+                                  child: FilterCarousel(
+                                    liveThumbs: _liveThumbsFor(live),
+                                    state: s,
+                                    countingDown: _countdown != null,
+                                    onShutter: s.status == CameraStatus.ready ? _onShutter : null,
+                                    onPreview: (i) => _camera.previewSplit(
+                                      SplitFrame(leftIndex: i, rightIndex: i, split: 1),
+                                    ),
+                                    onSelect: (i) {
+                                      unawaited(HapticFeedback.selectionClick());
+                                      unawaited(_jumpTo(i));
+                                    },
+                                  ),
+                                ),
                             ],
                           ),
                         ),
-                        // 인스타처럼 왼쪽 위: 닫기, 그 밑 세로 도구 줄.
-                        Positioned(
-                          left: BcSpace.xs,
-                          top: BcSpace.xs,
-                          child: _SideTools(
-                            state: s,
-                            timerSeconds: _timerSeconds,
-                            beautyOn: settings.beautyOn,
-                            grid: settings.cameraGrid,
-                            onClose: () => context.popOrHome(),
-                            beautyOpen: _beautyOpen,
-                            drawsFaceEffects: live == null || live.canDrawFaces,
-                            onBeauty: () => setState(() => _beautyOpen = !_beautyOpen),
-                            onFaceEffects: _openFaceEffects,
-                            onTimer: () => setState(() {
-                              _timerSeconds = switch (_timerSeconds) {
-                                0 => 3,
-                                3 => 10,
-                                _ => 0,
-                              };
-                            }),
-                            spins: _spins,
-                            onRotate: () => setState(() => _spins++),
-                            onRatio: () {
-                              final i = _ratios.indexOf(s.aspectRatio);
-                              unawaited(_camera.setAspectRatio(_ratios[(i + 1) % _ratios.length]));
-                            },
-                            onGrid: () => ref
-                                .read(appSettingsProvider.notifier)
-                                .update((x) => x.copyWith(cameraGrid: !x.cameraGrid)),
-                          ),
-                        ),
-                        if (s.status == CameraStatus.ready && s.zoom > 1)
-                          Positioned(
-                            bottom: BcSpace.md + FilterCarousel.height + BcSpace.sm,
-                            left: 0,
-                            right: 0,
-                            child: Center(
-                              child: _ZoomBadge(zoom: s.zoom, onReset: () => _camera.setZoom(1)),
-                            ),
-                          ),
-                        // 필터 띠: 미리보기 아래쪽 전체 너비. 가운데 = 셔터 고리 안 = 지금 필터.
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: BcSpace.md,
-                          child: FilterCarousel(
-                            liveThumbs: _liveThumbsFor(live),
-                            state: s,
-                            countingDown: _countdown != null,
-                            onShutter: s.status == CameraStatus.ready ? _onShutter : null,
-                            onPreview: (i) => _camera.previewSplit(
-                              SplitFrame(leftIndex: i, rightIndex: i, split: 1),
-                            ),
-                            onSelect: (i) {
-                              unawaited(HapticFeedback.selectionClick());
-                              unawaited(_jumpTo(i));
-                            },
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    if (_picking)
+                      SizedBox(
+                        height: cameraPickerHeight(context) - MediaQuery.paddingOf(context).bottom,
+                      )
+                    else ...[
+                      if (s.status == CameraStatus.ready && _beautyOpen) const _BeautyPanel(),
+                      _BottomBar(
+                        state: s,
+                        onFlip: s.status == CameraStatus.ready
+                            ? () => unawaited(_camera.flip())
+                            : null,
+                        onGallery: () => unawaited(_openGallery()),
+                        recentThumb: _photoAccess?.usable ?? false ? _recentThumb : null,
+                        onPick: () => unawaited(_pickCamera(live)),
+                        onOriginal: () {
+                          final i = s.order.slots.indexWhere((x) => x.filter == null);
+                          if (i < 0 || i == s.index) return;
+                          unawaited(HapticFeedback.selectionClick());
+                          unawaited(_jumpTo(i));
+                        },
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (s.status == CameraStatus.ready && _beautyOpen)
-                const _BeautyPanel()
-              else if (s.status == CameraStatus.ready) ...[
-                _IntensityRow(state: s),
-                _CategoryChips(state: s, onJump: _jumpTo),
-              ],
-              _BottomBar(
-                state: s,
-                onFlip: s.status == CameraStatus.ready ? () => unawaited(_camera.flip()) : null,
-                onGallery: () => unawaited(_openGallery()),
-                recentThumb: _photoAccess?.usable ?? false ? _recentThumb : null,
-                onOriginal: () {
-                  final i = s.order.slots.indexWhere((x) => x.filter == null);
-                  if (i < 0 || i == s.index) return;
-                  unawaited(HapticFeedback.selectionClick());
-                  unawaited(_jumpTo(i));
-                },
-              ),
-            ],
-          ),
-        ),
-        bottomSheet: s.lastCapture == null
-            ? null
-            : _CaptureReview(
-                capture: s.lastCapture!,
-                turns: _turns,
+            ),
+            if (s.lastCapture case final shot?)
+              CaptureReview(
+                capture: shot,
+                spins: _spins,
+                busy: _saving,
                 onRetake: _camera.clearCapture,
+                onRotate: () => setState(() => _spins++),
                 onSave: () => unawaited(_saveCapture()),
-                onEdit: () {
-                  final shot = s.lastCapture!;
+                onShare: () => unawaited(_saveCapture(share: true)),
+                onEdit: (tool) {
                   final raw = shot.rawPath;
                   _camera.clearCapture();
                   unawaited(
@@ -722,10 +777,13 @@ class _CameraPageState extends ConsumerState<CameraPage>
                       filterId: raw == null ? null : shot.filterId,
                       filterAmount: raw == null ? null : shot.filterAmount,
                       ops: raw == null ? const {} : shot.ops,
+                      openTool: tool,
                     ),
                   );
                 },
               ),
+          ],
+        ),
       ),
     );
   }
@@ -856,6 +914,8 @@ class _SideTools extends StatelessWidget {
     required this.onRotate,
     required this.onRatio,
     required this.onGrid,
+    required this.more,
+    required this.onMore,
     this.drawsFaceEffects = true,
   });
 
@@ -879,6 +939,10 @@ class _SideTools extends StatelessWidget {
   final VoidCallback onTimer;
   final VoidCallback onRatio;
   final VoidCallback onGrid;
+
+  /// 비율·돌리기·구도 선까지 펼쳤나. 평소엔 자주 쓰는 셋만 사진 위에 둔다.
+  final bool more;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -939,32 +1003,42 @@ class _SideTools extends StatelessWidget {
                   ? const Icon(Icons.timer_outlined)
                   : _Glyph('${timerSeconds}s', color: p.onCamera),
             ),
+            if (more) ...[
+              gap(),
+              IconButton(
+                tooltip: l.cameraRatio,
+                style: style,
+                onPressed: onRatio,
+                icon: _Glyph(ratio, color: p.onCamera),
+              ),
+              gap(),
+              // 돌리기: 누를 때마다 90° → 180° → 270° → 처음. 돌린 상태면 각도를 보여준다.
+              IconButton(
+                key: const ValueKey('camera.rotate'),
+                tooltip: l.cameraRotate,
+                style: style,
+                onPressed: onRotate,
+                icon: spins % 4 == 0
+                    ? const Icon(Icons.rotate_90_degrees_cw_outlined)
+                    : _Glyph('${spins % 4 * 90}°', color: p.onCamera),
+              ),
+              gap(),
+              IconButton(
+                tooltip: grid ? l.cameraGridOn : l.cameraGridOff,
+                style: style,
+                onPressed: onGrid,
+                isSelected: grid,
+                icon: const Icon(Icons.grid_off),
+                selectedIcon: const Icon(Icons.grid_on),
+              ),
+            ],
             gap(),
             IconButton(
-              tooltip: l.cameraRatio,
+              key: const ValueKey('camera.more'),
+              tooltip: more ? l.cameraLessTools : l.cameraMoreTools,
               style: style,
-              onPressed: onRatio,
-              icon: _Glyph(ratio, color: p.onCamera),
-            ),
-            gap(),
-            // 돌리기: 누를 때마다 90° → 180° → 270° → 처음. 돌린 상태면 각도를 보여준다.
-            IconButton(
-              key: const ValueKey('camera.rotate'),
-              tooltip: l.cameraRotate,
-              style: style,
-              onPressed: onRotate,
-              icon: spins % 4 == 0
-                  ? const Icon(Icons.rotate_90_degrees_cw_outlined)
-                  : _Glyph('${spins % 4 * 90}°', color: p.onCamera),
-            ),
-            gap(),
-            IconButton(
-              tooltip: grid ? l.cameraGridOn : l.cameraGridOff,
-              style: style,
-              onPressed: onGrid,
-              isSelected: grid,
-              icon: const Icon(Icons.grid_off),
-              selectedIcon: const Icon(Icons.grid_on),
+              onPressed: onMore,
+              icon: Icon(more ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
             ),
           ],
         ],
@@ -1246,126 +1320,6 @@ class _BeautyPanel extends ConsumerWidget {
   }
 }
 
-class _IntensityRow extends ConsumerWidget {
-  const new({required this.state});
-
-  final CameraViewState state;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context);
-    final f = state.filter;
-    final camera = ref.read(cameraControllerProvider.notifier);
-    return SizedBox(
-      height: BcSize.touchTarget,
-      child: f == null
-          ? const SizedBox.shrink()
-          : Row(
-              children: [
-                const SizedBox(width: BcSpace.sm),
-                Expanded(
-                  child: GestureDetector(
-                    onDoubleTap: () => unawaited(camera.resetIntensity()),
-                    // 카메라는 까만 바탕 흰 글자 — 막대도 흰색 (사진 색을 해치지 않게, CLAUDE.md 5장).
-                    child: SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: BcTheme.of(context).onCamera,
-                        inactiveTrackColor: BcTheme.of(context).onCamera.withValues(alpha: 0.3),
-                        thumbColor: BcTheme.of(context).onCamera,
-                        overlayColor: BcTheme.of(context).onCamera.withValues(alpha: 0.12),
-                      ),
-                      child: Slider(
-                        value: state.intensity.toDouble(),
-                        max: 100,
-                        label: '${state.intensity}',
-                        semanticFormatterCallback: (v) => '${l.cameraFilterIntensity} ${v.round()}',
-                        onChanged: (v) => unawaited(camera.setIntensity(v.round())),
-                        onChangeEnd: (_) => camera.commitIntensity(),
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: BcSize.touchTarget,
-                  child: Text(
-                    '${state.intensity}',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white),
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
-}
-
-/// 필터 묶음 칩. 누르면 그 묶음 첫 필터로 건너뛴다.
-class _CategoryChips extends StatelessWidget {
-  const new({required this.state, required this.onJump});
-
-  final CameraViewState state;
-  final Future<void> Function(int index) onJump;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final current = state.filter?.category;
-    return SizedBox(
-      height: BcSize.touchTarget,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
-        children: [
-          _chip(context, l.filterOriginal, selected: state.filter == null, onTap: () => onJump(0)),
-          for (final c in builtInFilterCategories)
-            _chip(
-              context,
-              filterCategoryLabel(l, c.id),
-              selected: !state.slot.favorite && current == c.id,
-              onTap: () => onJump(state.order.firstIndexOfCategory(c.id)),
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// 카메라 칩: 까만 바탕 위 흰 글자, 고른 것만 흰 바탕 (사진 색을 해치지 않게 — CLAUDE.md 5장 카메라 예외).
-  Widget _chip(
-    BuildContext context,
-    String label, {
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final p = BcTheme.of(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkResponse(
-        onTap: onTap,
-        containedInkWell: true,
-        highlightShape: BoxShape.rectangle,
-        borderRadius: BorderRadius.circular(BcRadius.pill),
-        child: Center(
-          child: AnimatedContainer(
-            duration: BcMotion.fast,
-            margin: const EdgeInsets.only(right: BcSpace.xs),
-            padding: const EdgeInsets.symmetric(horizontal: BcSpace.md, vertical: BcSpace.xs + 2),
-            decoration: BoxDecoration(
-              color: selected ? p.onCamera : Colors.transparent,
-              borderRadius: BorderRadius.circular(BcRadius.pill),
-            ),
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(color: selected ? p.camera : p.onCamera.withValues(alpha: 0.78)),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 아래 막대 (인스타 배치): 왼쪽 최근 사진 · 가운데 필터 띠와 셔터 · 오른쪽 렌즈 전환.
 class _BottomBar extends ConsumerWidget {
   const new({
@@ -1373,6 +1327,7 @@ class _BottomBar extends ConsumerWidget {
     required this.onFlip,
     required this.onGallery,
     required this.onOriginal,
+    required this.onPick,
     this.recentThumb,
   });
 
@@ -1382,6 +1337,9 @@ class _BottomBar extends ConsumerWidget {
   final CameraViewState state;
   final VoidCallback? onFlip;
   final VoidCallback onGallery;
+
+  /// 이름을 누르면 카메라 고르는 판.
+  final VoidCallback onPick;
 
   /// 이름 칸 ⓧ: 원본(필터 없음)으로.
   final VoidCallback onOriginal;
@@ -1425,13 +1383,33 @@ class _BottomBar extends ConsumerWidget {
                     else
                       const SizedBox(width: BcSize.touchTarget),
                     Expanded(
-                      child: Text(
-                        ready ? slotLabel(l, state.slot) : '',
-                        key: const ValueKey('camera.filterName'),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: p.onCamera),
+                      child: Semantics(
+                        button: ready,
+                        hint: ready ? l.cameraPickerOpen : null,
+                        child: InkWell(
+                          key: const ValueKey('camera.pickerOpen'),
+                          onTap: ready ? onPick : null,
+                          borderRadius: BorderRadius.circular(BcRadius.pill),
+                          child: SizedBox(
+                            height: BcSize.touchTarget,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    ready ? slotLabel(l, state.slot) : '',
+                                    key: const ValueKey('camera.filterName'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.titleSmall
+                                        ?.copyWith(color: p.onCamera),
+                                  ),
+                                ),
+                                if (ready) const Icon(Icons.expand_less, size: BcSpace.xl),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     if (ready && f != null)
@@ -1824,79 +1802,6 @@ class _RecentThumbButton extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CaptureReview extends StatelessWidget {
-  const new({
-    required this.capture,
-    required this.turns,
-    required this.onRetake,
-    required this.onSave,
-    required this.onEdit,
-  });
-
-  final CaptureResult capture;
-
-  /// 돌리기로 돌려 둔 방향 (90° 단위). 편집기로도 이 방향 그대로 간다.
-  final int turns;
-  final VoidCallback onRetake;
-  final VoidCallback onSave;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(BcSpace.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(BcRadius.md),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 320),
-                child: RotatedBox(
-                  key: const ValueKey('camera.review.rotation'),
-                  quarterTurns: turns,
-                  child: Image.file(
-                    File(capture.path),
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const SizedBox(height: 160),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: BcSpace.lg),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(onPressed: onRetake, child: Text(l.captureReviewRetake)),
-                ),
-                const SizedBox(width: BcSpace.md),
-                Expanded(
-                  child: OutlinedButton(
-                    key: const ValueKey('camera.review.edit'),
-                    onPressed: onEdit,
-                    child: Text(l.captureReviewEdit),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: BcSpace.md),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                key: const ValueKey('camera.review.save'),
-                onPressed: onSave,
-                child: Text(l.captureReviewSave),
-              ),
-            ),
-          ],
         ),
       ),
     );

@@ -483,7 +483,7 @@
   "@galleryOpenFailedToast": {
     "description": "고른 사진 원본을 못 가져왔을 때"
   },
-  "captureReviewEdit": "편집",
+  "captureReviewEdit": "보정",
   "@captureReviewEdit": {
     "description": "촬영 결과 확인 화면 버튼"
   },
@@ -494,6 +494,10 @@
   "captureReviewCompare": "원본 보기",
   "@captureReviewCompare": {
     "description": "길게 눌러 원본 보기 라벨"
+  },
+  "captureReviewShare": "공유",
+  "@captureReviewShare": {
+    "description": "찍은 뒤 화면 아래 단추: 저장하지 않고 다른 앱으로 보내기"
   },
   "editorUndo": "실행 취소",
   "@editorUndo": {
@@ -911,6 +915,30 @@
   "@cameraMonoNote": {
     "description": "카메라에 무엇이 들었는지 한 줄"
   },
+  "cameraPickerOpen": "카메라 고르기",
+  "@cameraPickerOpen": {
+    "description": "찍기 화면 이름 알약: 누르면 카메라·필터 고르는 판이 열린다"
+  },
+  "cameraPickerCameras": "카메라",
+  "@cameraPickerCameras": {
+    "description": "고르는 판 첫 탭 (색·빛·입자를 묶은 카메라들)"
+  },
+  "cameraKnobStrength": "진하기",
+  "@cameraKnobStrength": {
+    "description": "카메라 손잡이: 색·빛·흐림을 같이 조절"
+  },
+  "cameraKnobGrain": "입자",
+  "@cameraKnobGrain": {
+    "description": "카메라 손잡이: 필름 알갱이"
+  },
+  "cameraMoreTools": "도구 더 보기",
+  "@cameraMoreTools": {
+    "description": "찍기 화면 왼쪽 도구 줄 펼치기 (비율·돌리기·구도 선)"
+  },
+  "cameraLessTools": "도구 접기",
+  "@cameraLessTools": {
+    "description": "찍기 화면 왼쪽 도구 줄 접기"
+  },
   "toolFilmFx": "필름 효과",
   "@toolFilmFx": {
     "description": "도구 이름 (ssot/tools.yaml label)"
@@ -954,6 +982,34 @@
   "toolMosaic": "모자이크",
   "@toolMosaic": {
     "description": "도구 이름 (ssot/tools.yaml label)"
+  },
+  "toolDraw": "그리기",
+  "@toolDraw": {
+    "description": "꾸미기 도구: 손가락으로 사진 위에 그린다"
+  },
+  "drawHint": "손가락으로 그려요. 두 손가락은 확대예요.",
+  "@drawHint": {
+    "description": "그리기 도구 안내"
+  },
+  "drawEraseHint": "그린 것만 지워져요. 사진은 그대로예요.",
+  "@drawEraseHint": {
+    "description": "그리기 지우개 안내"
+  },
+  "paramValuePen": "펜",
+  "@paramValuePen": {
+    "description": "그리기 펜 종류"
+  },
+  "paramValueMarker": "형광펜",
+  "@paramValueMarker": {
+    "description": "그리기 펜 종류"
+  },
+  "paramValueCrayon": "크레용",
+  "@paramValueCrayon": {
+    "description": "그리기 펜 종류"
+  },
+  "paramValueNeon": "네온",
+  "@paramValueNeon": {
+    "description": "그리기 펜 종류: 빛나는 선"
   },
   "toolDateStamp": "날짜 스탬프",
   "@toolDateStamp": {

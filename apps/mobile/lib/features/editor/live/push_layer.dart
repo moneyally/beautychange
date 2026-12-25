@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
@@ -18,6 +19,7 @@ class PushBrush {
     required this.zoom,
     required this.onStroke,
     this.mosaic,
+    this.draw,
   });
 
   final PushMode mode;
@@ -35,7 +37,14 @@ class PushBrush {
   /// 모자이크 붓이면 획을 모자이크로 바꾸는 법. 톡 누르기만 해도 한 획이다.
   final MosaicStroke Function(PushStroke stroke)? mosaic;
 
-  double radiusOn(Size box) => box.longestSide * (0.02 + 0.12 * size) / zoom.value;
+  /// 그리기 붓이면 획을 그림으로 바꾸는 법. 펜은 훨씬 가늘고, 톡 누르면 점 하나.
+  final DrawStroke Function(PushStroke stroke)? draw;
+
+  /// 톡 누르기만 해도 한 획인 붓.
+  bool get dots => mosaic != null || draw != null;
+
+  double radiusOn(Size box) =>
+      box.longestSide * (draw == null ? 0.02 + 0.12 * size : 0.0015 + 0.0185 * size) / zoom.value;
 }
 
 /// 사진 위에서 손가락 하나를 획으로 바꾼다. 두 번째 손가락이 닿으면 긋던 획을 버리고 확대에 양보한다 (zoom_stage.dart).
@@ -149,8 +158,9 @@ class _PushLayerState extends State<PushLayer> {
     if (s == null || !mounted) return;
     setState(() => _finger = e.localPosition);
     final p = _base(e.localPosition, box);
-    // 촘촘히 적을수록 매끈하지만 저장이 커진다 — 붓의 1/10 마다.
-    if (s.points.length < maxPushPoints && _far(s.points.last, p) >= 0.1 * s.r) _put(s.add(p));
+    // 촘촘히 적을수록 매끈하지만 저장이 커진다 — 붓의 1/10 마다. 가는 펜은 긴 변의 0.4% 마다(곡선으로 이어 그린다).
+    final gap = widget.brush.draw == null ? 0.1 * s.r : math.max(0.1 * s.r, 0.004);
+    if (s.points.length < maxPushPoints && _far(s.points.last, p) >= gap) _put(s.add(p));
   }
 
   void _end(PointerEvent e) {
@@ -161,7 +171,7 @@ class _PushLayerState extends State<PushLayer> {
     if (!mounted) return;
     setState(() => _finger = null);
     if (s == null) return;
-    if (widget.brush.mosaic != null && s.points.length == 1) s = s.add(s.points.first);
+    if (widget.brush.dots && s.points.length == 1) s = s.add(s.points.first);
     if (s.draws) {
       widget.onDone(s);
     } else {

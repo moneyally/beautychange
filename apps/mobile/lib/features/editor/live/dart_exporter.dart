@@ -8,6 +8,7 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
@@ -215,6 +216,10 @@ class DartExporter {
         stamp,
         await photoDate(request.sourcePath),
       );
+    }
+    if (r.draw.isNotEmpty) {
+      final space = DecorSpace(recipe: r, baseW: base.width, baseH: base.height, outer: photo);
+      paintDraw(canvas, photo, r.draw, toOut: space.toOut, unit: space.unit);
     }
     if (request.watermark) _watermark(canvas, Size(w.toDouble(), h.toDouble()));
     if (r.frame case final frame?) {

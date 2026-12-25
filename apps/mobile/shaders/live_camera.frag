@@ -18,6 +18,9 @@ uniform float uSplit;
 uniform vec4 uSkin;
 // 번들거림 누르기 0~1.
 uniform float uShine;
+// 살짝 흐리게: x = 섞는 정도 0~1, y = 흐림 폭(긴 변 비율). 뽀샤시: x = 세기 0~1, y = 퍼짐 0.5~1.5. (live_effects.dart 와 같은 식)
+uniform vec2 uSoft;
+uniform vec2 uBloom;
 uniform sampler2D uImage;
 uniform sampler2D uLutLeft;
 uniform sampler2D uLutRight;
@@ -172,8 +175,8 @@ vec3 unpremul(vec4 p) { return p.a > 0.0 ? p.rgb / p.a : p.rgb; }
 
 // 흐린 그림 대신 둘레 12점 + 가운데 가우시안 (편집기는 sigma = 긴 변/200 흐림 그림을 따로 만든다).
 // 카메라 미리보기는 입력 그림이 하나뿐이라 셰이더 안에서 근사한다 — 반경 1σ 6점, 2σ 6점(30° 엇갈림).
-vec3 blurAt(vec2 uv) {
-  float sigma = max(uSize.x, uSize.y) / 200.0;
+vec3 blurAt(vec2 uv, float share) {
+  float sigma = max(uSize.x, uSize.y) * share;
   vec2 px = vec2(1.0) / uSize;
   vec3 sum = unpremul(texture(uImage, uv));
   float wsum = 1.0;
@@ -201,6 +204,29 @@ vec3 applySkin(vec3 c, vec3 blur) {
   return clamp(c, 0.0, 1.0);
 }
 
+// 뽀샤시 (live_effects.dart bloom): 밝은 곳(0.6↑)만 뽑아 작은(긴 변/90)·큰(긴 변/28) 흐림 두 겹을 화면 섞기.
+// 흐림 그림을 따로 만들면 카메라 그림을 네 번 더 그려야 해서(발열), 두 겹을 24점으로 함께 어림한다.
+// 점 자리는 픽셀마다 조금씩 돌려 밝은 불빛이 점박이로 겹쳐 보이지 않게 한다.
+vec3 bloomAt(vec2 uv, vec2 frag) {
+  float side = max(uSize.x, uSize.y) * uBloom.y;
+  vec2 px = vec2(1.0) / uSize;
+  float turn = fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+  float near = 0.0;
+  float wide = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float t = (float(i) + 0.5) / 12.0;
+    // 가우시안에서 같은 무게로 뽑은 반지름 → 점마다 무게가 같다.
+    float r = sqrt(-2.0 * log(1.0 - t * 0.96));
+    float a = turn + float(i) * 2.3999632;
+    vec2 d = vec2(cos(a), sin(a)) * r * side;
+    near += clamp(2.5 * luma(unpremul(texture(uImage, clamp(uv + d / 90.0 * px, 0.0, 1.0)))) - 1.5, 0.0, 1.0);
+    wide += clamp(2.5 * luma(unpremul(texture(uImage, clamp(uv - d / 28.0 * px, 0.0, 1.0)))) - 1.5, 0.0, 1.0);
+  }
+  vec3 tint = vec3(1.0, 0.98, 0.94);
+  vec3 keep = 1.0 - tint * (near / 12.0) * 0.55 * uBloom.x;
+  return keep * (1.0 - tint * (wide / 12.0) * 0.4 * uBloom.x);
+}
+
 void main() {
   // 안드로이드(OpenGLES)도 그림이 위에서 아래로 놓인다 (Flutter 3.47 부터). 예전처럼 여기서 뒤집으면 거꾸로 보인다
   // (docs.flutter.dev/release/breaking-changes/opengles-render-to-texture-top-down).
@@ -216,8 +242,11 @@ void main() {
   }
   // 편집기 순서(필터 → 피부)와 같게. 흐린 그림은 원본 둘레로 구하고 가운데에서 필터가 바꾼 만큼 옮긴다(1차 근사).
   if (uSkin.x > 0.0 || uSkin.z != 0.0 || uSkin.w != 0.0 || uShine > 0.0) {
-    vec3 blur = clamp(blurAt(uv) + (c - src), 0.0, 1.0);
+    vec3 blur = clamp(blurAt(uv, 1.0 / 200.0) + (c - src), 0.0, 1.0);
     c = applySkin(c, blur);
   }
+  // 저장과 같은 순서: 색·피부가 끝난 다음 살짝 흐리게 → 뽀샤시.
+  if (uSoft.x > 0.0) c = mix(c, clamp(blurAt(uv, uSoft.y) + (c - src), 0.0, 1.0), uSoft.x);
+  if (uBloom.x > 0.0) c = 1.0 - (1.0 - c) * bloomAt(uv, FlutterFragCoord().xy);
   fragColor = vec4(c * px.a, px.a);
 }

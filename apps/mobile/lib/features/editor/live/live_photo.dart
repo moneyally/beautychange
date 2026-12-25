@@ -8,6 +8,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/editor/live/baked.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
@@ -1129,6 +1130,8 @@ class _LivePhotoState extends State<LivePhoto> {
     final small = _quickTone ? _small : null;
     // 긋고 있는 획은 붓에 따라 밀기 또는 모자이크.
     final hide = widget.brush?.mosaic;
+    final pen = widget.brush?.draw;
+    final drawn = [...r.draw, if ((pen, _stroke) case (final f?, final s?)) f(s)];
     final hidden = [...r.mosaic, if ((hide, _stroke) case (final f?, final s?)) f(s)];
     final field = _field.of([...r.push, if (hide == null) ?_stroke], base.width, base.height);
     final warped = _warped(
@@ -1160,17 +1163,17 @@ class _LivePhotoState extends State<LivePhoto> {
     final date = _dateFor == widget.sourcePath ? _date : null;
     final under = tone != null && program != null
         ? _TonePainter(
-                        program,
-                        tone.$1,
-                        tone.$2,
-                        r,
-                        _curve(r.finish),
-                        faces: widget.faces,
-                        baseW: base.width,
-                        baseH: base.height,
-                        push: field,
-                      )
-                    : _RecipePainter(source, filtered, r);
+            program,
+            tone.$1,
+            tone.$2,
+            r,
+            _curve(r.finish),
+            faces: widget.faces,
+            baseW: base.width,
+            baseH: base.height,
+            push: field,
+          )
+        : _RecipePainter(source, filtered, r);
     final content = Stack(
       fit: StackFit.expand,
       children: [
@@ -1206,6 +1209,13 @@ class _LivePhotoState extends State<LivePhoto> {
                   child: CustomPaint(
                     key: const ValueKey('editor.live.stamp'),
                     painter: _StampPainter(stamp, day),
+                  ),
+                ),
+              if (drawn.isNotEmpty)
+                IgnorePointer(
+                  child: CustomPaint(
+                    key: const ValueKey('editor.live.draw'),
+                    painter: _DrawPainter(r, drawn, base.width, base.height),
                   ),
                 ),
             ],
@@ -1358,6 +1368,25 @@ class _MosaicPainter extends CustomPainter {
       !identical(old.tiles, tiles) ||
       !listEquals(old.strokes, strokes) ||
       !_RecipePainter.sameBase(old.recipe, recipe);
+}
+
+class _DrawPainter extends CustomPainter {
+  const new(this.recipe, this.strokes, this.baseW, this.baseH);
+
+  final LiveRecipe recipe;
+  final List<DrawStroke> strokes;
+  final int baseW;
+  final int baseH;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final space = DecorSpace(recipe: recipe, baseW: baseW, baseH: baseH, outer: size);
+    paintDraw(canvas, size, strokes, toOut: space.toOut, unit: space.unit);
+  }
+
+  @override
+  bool shouldRepaint(_DrawPainter old) =>
+      !listEquals(old.strokes, strokes) || !_RecipePainter.sameBase(old.recipe, recipe);
 }
 
 class _DecorPainter extends CustomPainter {

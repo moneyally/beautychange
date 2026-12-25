@@ -12,6 +12,7 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
@@ -37,6 +38,7 @@ class EditorArgs {
     this.filterId,
     this.filterAmount,
     this.opsJson,
+    this.openTool,
   });
 
   final String? sourcePath;
@@ -57,6 +59,9 @@ class EditorArgs {
   /// 필터와 같이 거는 도구 값들의 JSON (카메라 묶음). 모르는 도구·값은 무시한다.
   final String? opsJson;
 
+  /// 열자마자 펼칠 도구 id. 이 빌드가 못 쓰는 도구면 무시한다.
+  final String? openTool;
+
   @override
   bool operator ==(Object other) =>
       other is EditorArgs &&
@@ -66,11 +71,20 @@ class EditorArgs {
       other.rotateTurns == rotateTurns &&
       other.filterId == filterId &&
       other.filterAmount == filterAmount &&
-      other.opsJson == opsJson;
+      other.opsJson == opsJson &&
+      other.openTool == openTool;
 
   @override
-  int get hashCode =>
-      Object.hash(sourcePath, projectId, category, rotateTurns, filterId, filterAmount, opsJson);
+  int get hashCode => Object.hash(
+    sourcePath,
+    projectId,
+    category,
+    rotateTurns,
+    filterId,
+    filterAmount,
+    opsJson,
+    openTool,
+  );
 }
 
 /// 지금 열어 둔 도구와 아직 적용하지 않은 값.
@@ -241,7 +255,7 @@ class SaveFailed extends SaveOutcome {
 const editorMacros = {'adjust.auto'};
 
 /// 사진을 눌러 자리를 찍는 도구 (strokes 값). 누를 때마다 자리가 늘고, 완료하면 op 하나로 쌓인다(accumulate).
-const Set<String> brushTools = {blemishBrush, pushTool, mosaicTool};
+const Set<String> brushTools = {blemishBrush, pushTool, mosaicTool, drawTool};
 const blemishBrush = 'skin.blemish.manual';
 
 bool editorSupports(ToolDef tool) {
@@ -340,6 +354,11 @@ class EditorController extends Notifier<EditorState> {
         if (!ref.mounted) return;
       }
       state = state.copyWith(status: EditorStatus.ready, project: project, stack: project.stack);
+      final first = ToolCategory.values
+          .expand(toolsIn)
+          .where((t) => t.id == args.openTool)
+          .firstOrNull;
+      if (first != null) openTool(first);
       unawaited(_findFaces(project.sourcePath));
       unawaited(_analyzeTone(project.sourcePath));
       await _openPreview(project.sourcePath);
@@ -639,6 +658,7 @@ class EditorController extends Notifier<EditorState> {
       // 필름은 늘 검은 띠다.
       (frameTool, 'color') => !{'none', 'film', null}.contains(now('frame')),
       (mosaicTool, 'strength') => now('style') != 'erase',
+      (drawTool, 'color') => now('style') != 'erase',
       _ => true,
     };
   }
@@ -766,6 +786,23 @@ class EditorController extends Notifier<EditorState> {
     s,
     mode: MosaicMode.of(state.draft?.params['style']),
     strength: ((state.draft?.params['strength'] as num?) ?? 50).round(),
+  );
+
+  /// 그리기: 한 획을 더한다.
+  void addDraw(DrawStroke stroke) {
+    final d = state.draft;
+    if (d == null || d.tool.id != drawTool) return;
+    final strokes = [...?(d.params['strokes'] as List?)];
+    if (strokes.length >= maxPushStrokes) return;
+    if (strokes.isEmpty && stroke.pen == DrawPen.erase) return;
+    setParam('strokes', [...strokes, stroke.toJson()]);
+  }
+
+  /// 지금 고른 펜·색으로 획을 바꾼다.
+  DrawStroke drawStroke(PushStroke s) => DrawStroke.from(
+    s,
+    pen: DrawPen.of(state.draft?.params['style']),
+    color: hexColor(state.draft?.params['color']),
   );
 
   /// 찾은 얼굴을 모두 가린다. 지우개를 들고 있었어도 가리는 방식으로.

@@ -10,12 +10,12 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
-import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/live_thumbs.dart';
+import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
@@ -30,6 +30,7 @@ import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/face_fixture.dart';
+import 'support/fake_live_source.dart';
 import 'support/test_app.dart';
 
 /// NV21 프레임 (센서 [w]×[h]). [y] 가 밝기, 색은 회색 (U = V = 128).
@@ -76,56 +77,6 @@ CameraFrame bgra(int w, int h, (int, int, int) Function(int x, int y) rgb, {int 
     format: FrameFormat.bgra8888,
     planes: [FramePlane(bytes, bytesPerRow: row, bytesPerPixel: 4)],
   );
-}
-
-class FakeCameraSource implements CameraSource {
-  new({this.width = 30, this.height = 40});
-
-  final int width;
-  final int height;
-  CameraLens? opened;
-  void Function(CameraFrame frame)? onFrame;
-  int pictures = 0;
-  bool closed = false;
-
-  /// 연 횟수 (껐다 켰는지 보려고).
-  int opens = 0;
-  String picturePath = '';
-  Exception? openError;
-
-  @override
-  Future<CameraSourceInfo> open(CameraLens lens) async {
-    if (openError case final e?) throw e;
-    opened = lens;
-    opens++;
-    closed = false;
-    return CameraSourceInfo(lens: lens, width: width, height: height, maxZoom: 4);
-  }
-
-  @override
-  Widget preview() => const ColoredBox(key: ValueKey('fake.preview'), color: Color(0xFF808080));
-
-  @override
-  Future<void> startFrames(void Function(CameraFrame frame) onFrame) async =>
-      this.onFrame = onFrame;
-
-  @override
-  Future<void> stopFrames() async => onFrame = null;
-
-  @override
-  Future<void> setZoom(double ratio) async {}
-
-  @override
-  Future<void> setFocusPoint(double x, double y) async {}
-
-  @override
-  Future<String> takePicture() async {
-    pictures++;
-    return picturePath;
-  }
-
-  @override
-  Future<void> close() async => closed = true;
 }
 
 /// 저장기가 받은 요청과 그때 원본 파일을 기억한다 (실제 그리기는 건너뛴다).
@@ -564,6 +515,7 @@ void main() {
       required List<double> right,
       double split = 1,
       List<double> skin = const [0, 0, 0, 0, 0],
+      List<double> glow = const [0, 0, 0, 0],
     }) async {
       final prog = (await liveCameraProgram())!;
       final w = input.width.toDouble();
@@ -571,7 +523,7 @@ void main() {
       final shader = prog.fragmentShader()
         ..setFloat(0, w)
         ..setFloat(1, h);
-      for (final (i, v) in [...left, ...right, split, ...skin].indexed) {
+      for (final (i, v) in [...left, ...right, split, ...skin, ...glow].indexed) {
         shader.setFloat(2 + i, v);
       }
       shader
@@ -616,6 +568,72 @@ void main() {
           if (i % 4 != 3 && gpu[i] != src[i]) i,
       ].length;
       expect(changed, greaterThan(gpu.length ~/ 4), reason: '필터가 실제로 색을 바꿨다');
+    });
+
+    testWidgets('뽀용·디카: 라이브의 흐림·뽀샤시가 찍은 사진(저장 코드)과 거의 같다', (tester) async {
+      resetGrainTiles();
+      for (final id in ['milky', 'digicam']) {
+        final camera = builtInCameras.firstWhere((c) => c.id == id);
+        final f = builtInFilters.firstWhere((f) => f.id == camera.filterId);
+        final diffs = await tester.runAsync(() async {
+          final codec = await ui.instantiateImageCodec(
+            File('assets/ai_covers/spring_film.webp').readAsBytesSync(),
+            targetWidth: 320,
+          );
+          final input = (await codec.getNextFrame()).image;
+          // 흐림·뽀샤시만 견준다 (입자·플래시·날짜는 라이브도 저장과 같은 함수가 그린다).
+          final whole = FilterLayer.camera(camera, f, CameraLens.rear);
+          final layer = FilterLayer(
+            lutAsset: whole.lutAsset,
+            intensity: whole.intensity,
+            skinProtect: whole.skinProtect,
+            ops: {
+              for (final e in whole.ops.entries)
+                if (e.key == 'effect.soft' || e.key == 'effect.bloom') e.key: e.value,
+            },
+          );
+          final want = (await (await bakeLook(
+            input,
+            layer,
+            LutCache(),
+          )).toByteData())!.buffer.asUint8List();
+          final strip = (await lutStripImage(f.lutAsset(CameraLens.rear)))!;
+          final fx = effectsOfLayer(layer);
+          Future<Uint8List> live(List<double> glow) => runShader(
+            input,
+            strip,
+            strip,
+            left: [strip.height.toDouble(), 1, f.skinProtect / 100, 0],
+            right: [0, 0, 0, 0],
+            glow: glow,
+          );
+          double mean(Uint8List a) {
+            var sum = 0;
+            for (var i = 0; i < a.length; i += 4) {
+              for (var c = 0; c < 3; c++) {
+                sum += (a[i + c] - want[i + c]).abs();
+              }
+            }
+            return sum / (a.length / 4 * 3);
+          }
+
+          return (
+            mean(
+              await live([
+                softMix(fx.soft),
+                softSigma(fx.softSize),
+                fx.bloom,
+                bloomSpread(fx.bloomSize),
+              ]),
+            ),
+            mean(await live(const [0, 0, 0, 0])),
+          );
+        });
+        final (near, without) = diffs!;
+        printOnFailure('$id 차이 $near, 안 넣었을 때 $without');
+        expect(near, lessThan(2.5), reason: id);
+        expect(near, lessThan(without * 0.75), reason: '$id: 넣은 쪽이 훨씬 가깝다');
+      }
     });
 
     testWidgets('경계 오른쪽은 오른쪽 필터(원본이면 그대로)로 그린다', (tester) async {
@@ -1304,6 +1322,8 @@ void main() {
       await tester.pumpAndSettle();
       final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
       final before = source.opens;
+      await tester.tap(find.byKey(const ValueKey('camera.more')));
+      await tester.pump();
       await tester.tap(find.byTooltip(l.cameraRatio));
       await tester.pumpAndSettle();
       expect(source.opens, before);

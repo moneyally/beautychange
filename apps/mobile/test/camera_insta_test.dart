@@ -32,6 +32,12 @@ Future<TestApp> openCamera(WidgetTester tester) async {
   return app;
 }
 
+/// 왼쪽 도구 줄 펼치기 (비율·돌리기·구도 선).
+Future<void> moreTools(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('camera.more')));
+  await tester.pump();
+}
+
 final Finder strip = find.byKey(const ValueKey('camera.filterStrip'));
 final Finder preview = find.byKey(const ValueKey('camera.preview'));
 
@@ -44,9 +50,12 @@ void main() {
         en.cameraBeautyAdjust,
         en.faceEffectTray,
         en.cameraTimer,
-        en.cameraRatio,
-        en.cameraGridOff,
+        en.cameraMoreTools,
       ].map((t) => tester.getCenter(find.byTooltip(t))).toList();
+      // 가끔 쓰는 셋은 펼쳤을 때만 (사진을 덮지 않게).
+      for (final t in [en.cameraRatio, en.cameraRotate, en.cameraGridOff]) {
+        expect(find.byTooltip(t), findsNothing);
+      }
       final width = tester.getSize(find.byType(Scaffold).first).width;
       for (final t in tools) {
         expect(t.dx, closeTo(close.dx, 1), reason: '세로 한 줄');
@@ -159,6 +168,7 @@ void main() {
       await openCamera(tester);
       double turns() =>
           tester.widget<AnimatedRotation>(find.byKey(const ValueKey('camera.rotation'))).turns;
+      await moreTools(tester);
       final rotate = find.byKey(const ValueKey('camera.rotate'));
       expect(turns(), 0);
       for (var i = 1; i <= 4; i++) {
@@ -174,6 +184,7 @@ void main() {
 
     testWidgets('돌려 찍은 사진은 확인 화면도 돌아가 있고 편집기에 회전 한 줄로 넘어간다', (tester) async {
       final app = await openCamera(tester);
+      await moreTools(tester);
       final rotate = find.byKey(const ValueKey('camera.rotate'));
       await tester.tap(rotate);
       await tester.tap(rotate);
@@ -309,6 +320,7 @@ void main() {
 
     testWidgets('돌려 둔 미리보기를 누르면 돌린 만큼 되돌린 자리에 초점을 맞춘다', (tester) async {
       final app = await openCamera(tester);
+      await moreTools(tester);
       await tester.tap(find.byKey(const ValueKey('camera.rotate')));
       await settle(tester);
       final shown = tester.getRect(find.byKey(const ValueKey('camera.rotation')));
@@ -347,6 +359,7 @@ void main() {
     testWidgets('구도 선을 켜면 프리뷰 위에 선이 보이고, 다시 열어도 기억한다', (tester) async {
       final app = await openCamera(tester);
       expect(find.byKey(const ValueKey('camera.grid')), findsNothing);
+      await moreTools(tester);
       await tester.tap(find.byTooltip(en.cameraGridOff));
       await settle(tester);
       expect(find.byKey(const ValueKey('camera.grid')), findsOneWidget);

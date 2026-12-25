@@ -22,6 +22,7 @@ import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/face_picker.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
@@ -53,6 +54,7 @@ class EditorPage extends ConsumerWidget {
     this.filterId,
     this.filterAmount,
     this.opsJson,
+    this.openTool,
   });
 
   final String? sourcePath;
@@ -62,6 +64,7 @@ class EditorPage extends ConsumerWidget {
   final String? filterId;
   final int? filterAmount;
   final String? opsJson;
+  final String? openTool;
 
   EditorArgs get _args => EditorArgs(
     sourcePath: sourcePath,
@@ -71,6 +74,7 @@ class EditorPage extends ConsumerWidget {
     filterId: filterId,
     filterAmount: filterAmount,
     opsJson: opsJson,
+    openTool: openTool,
   );
 
   @override
@@ -406,7 +410,7 @@ class _PreviewAreaState extends State<_PreviewArea> {
     final tool = draft?.tool.id;
     final layering = layerTools.contains(tool);
     // 손가락이 사진 위에서 다른 일을 하는 도구.
-    final pushing = tool == pushTool || tool == mosaicTool || layering;
+    final pushing = tool == pushTool || tool == mosaicTool || tool == drawTool || layering;
     final Widget image;
     if (preview != null) {
       image = AspectRatio(
@@ -452,6 +456,15 @@ class _PreviewAreaState extends State<_PreviewArea> {
                   zoom: zoom,
                   onStroke: (s) => controller.addMosaic(controller.mosaicStroke(s)),
                   mosaic: controller.mosaicStroke,
+                )
+              : tool == drawTool && !state.comparing
+              ? PushBrush(
+                  mode: PushMode.push,
+                  size: unit('size'),
+                  strength: 1,
+                  zoom: zoom,
+                  onStroke: (s) => controller.addDraw(controller.drawStroke(s)),
+                  draw: controller.drawStroke,
                 )
               : null,
           // 글자·스티커는 도구를 열지 않았어도 누르면 다시 고칠 수 있다. 다른 도구 중엔 손대지 않는다.
@@ -1150,7 +1163,10 @@ class _ParamControl extends StatelessWidget {
           color: draft.params['color'],
           onSelect: (id) => c.setParam(param.name, id),
         );
-      case ParamType.enumeration when draft.tool.id == pushTool || draft.tool.id == mosaicTool:
+      case ParamType.enumeration
+          when draft.tool.id == pushTool ||
+              draft.tool.id == mosaicTool ||
+              draft.tool.id == drawTool:
         // 붓 방식은 이름만 봐도 안다 → 앞 이름 없이 한 줄에. 좁은 화면·큰 글씨에선 옆으로 넘긴다.
         return SizedBox(
           height: BcSize.touchTarget,
@@ -1163,7 +1179,7 @@ class _ParamControl extends StatelessWidget {
                   for (final option in param.values)
                     ChoiceChip(
                       key: ValueKey(
-                        '${draft.tool.id == pushTool ? 'push' : 'mosaic'}.mode.$option',
+                        '${draft.tool.id.split('.').last.replaceFirst('liquify', 'push')}.mode.$option',
                       ),
                       label: Text(
                         paramValueLabel(l, option),
@@ -1239,6 +1255,24 @@ class _ParamControl extends StatelessWidget {
             ),
             IconButton(
               key: const ValueKey('push.undo'),
+              tooltip: l.pushUndoStroke,
+              onPressed: value is List && value.isNotEmpty ? c.undoStroke : null,
+              icon: const Icon(Icons.undo),
+            ),
+          ],
+        );
+      case ParamType.strokes when draft.tool.id == drawTool:
+        return Row(
+          children: [
+            Expanded(
+              child: Text(
+                DrawPen.of(draft.params['style']) == DrawPen.erase ? l.drawEraseHint : l.drawHint,
+                key: const ValueKey('draw.hint'),
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('draw.undo'),
               tooltip: l.pushUndoStroke,
               onPressed: value is List && value.isNotEmpty ? c.undoStroke : null,
               icon: const Icon(Icons.undo),

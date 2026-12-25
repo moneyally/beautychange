@@ -329,6 +329,11 @@ Future<(Uint8List, int, int)?> sparkleSearchPixels(ui.Image small) async {
   return data == null ? null : (data.buffer.asUint8List(), w, h);
 }
 
+/// '살짝 흐리게' 겹의 진하기와 흐림 폭(긴 변 비율), 뽀샤시 퍼짐 — 저장과 카메라 셰이더가 같은 값을 쓴다.
+double softMix(double soft) => (soft * 0.85).clamp(0, 1);
+double softSigma(double size) => (1 + size * 7) / 1000;
+double bloomSpread(double size) => 0.5 + size;
+
 /// 그레인 무늬 (256×256 회색 잡음, 늘 같은 무늬). 한 번만 만든다.
 /// [color] 면 칸마다 빨강·초록·파랑이 따로 노는 색 알갱이 (작은 센서의 어두운 곳 노이즈).
 Future<ui.Image> grainTile({bool color = false}) =>
@@ -421,11 +426,11 @@ void paintEffects(
   if (e.soft > 0 && result != null) {
     // 살짝 흐리게: 끝난 사진 위에 흐린 겹을 반투명으로. 또렷한 결은 남고 경계만 물러진다
     // (전부 흐리면 초점 나간 사진이 된다). 크기는 긴 변 비율이라 미리보기와 저장이 같다.
-    final sigma = long / 1000 * (1 + e.softSize * 7);
+    final sigma = long * softSigma(e.softSize);
     canvas.saveLayer(
       area,
       Paint()
-        ..color = Color.fromRGBO(0, 0, 0, (e.soft * 0.85).clamp(0, 1))
+        ..color = Color.fromRGBO(0, 0, 0, softMix(e.soft))
         ..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.clamp),
     );
     result(canvas);
@@ -480,7 +485,7 @@ void paintEffects(
       1,
       0,
     ]);
-    final spread = 0.5 + e.bloomSize;
+    final spread = bloomSpread(e.bloomSize);
     for (final (div, a) in [(90.0, 0.55), (28.0, 0.4)]) {
       final sigma = long / div * spread;
       withBase(
@@ -538,17 +543,17 @@ void paintEffects(
     for (final (tile, share) in [(grain.gray, 1 - e.grainColor), (grain.color, e.grainColor)]) {
       if (tile == null || share <= 0) continue;
       canvas.drawRect(
-      area,
-      Paint()
-        ..blendMode = BlendMode.overlay
-        ..color = Color.fromRGBO(0, 0, 0, (e.grain * 0.55 * share).clamp(0, 1))
-        ..shader = ImageShader(
-          tile,
-          TileMode.repeated,
-          TileMode.repeated,
-          Float64List.fromList([scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-        ),
-    );
+        area,
+        Paint()
+          ..blendMode = BlendMode.overlay
+          ..color = Color.fromRGBO(0, 0, 0, (e.grain * 0.55 * share).clamp(0, 1))
+          ..shader = ImageShader(
+            tile,
+            TileMode.repeated,
+            TileMode.repeated,
+            Float64List.fromList([scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+          ),
+      );
     }
   }
   if (e.dust > 0) _paintDust(canvas, out, long, e.dust);

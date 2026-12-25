@@ -316,6 +316,9 @@ class Analytics {
   void collageSave({required String layout, required int photos, required bool saved}) =>
       _sink.track('collage_save', {'layout': layout, 'photos': photos, 'saved': saved});
 
+  void batchSave({required int photos, required int saved, required int failed}) =>
+      _sink.track('batch_save', {'photos': photos, 'saved': saved, 'failed': failed});
+
   void cameraSwitchLens({required EvCameraSwitchLensLens lens}) =>
       _sink.track('camera_switch_lens', {'lens': lens.wire});
 

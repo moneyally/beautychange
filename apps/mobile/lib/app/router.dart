@@ -14,6 +14,7 @@ import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_tab_page.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
+import 'package:beautychange/features/batch/batch_page.dart';
 import 'package:beautychange/features/camera/camera_page.dart';
 import 'package:beautychange/features/collage/collage_page.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
@@ -59,6 +60,7 @@ abstract final class Routes {
   static const editor = '/editor';
   static const paywall = '/paywall';
   static const collage = '/collage';
+  static const batch = '/batch';
   static const idPhoto = '/id-photo';
   static const idPhotoEdit = '/id-photo/edit';
   static const aiTemplate = '/ai/template';
@@ -110,6 +112,10 @@ abstract final class Routes {
   /// 콜라주. [photos] = 고른 순서대로 (없으면 빈 칸으로 열린다).
   static String collageWith(List<String> photos) =>
       photos.isEmpty ? collage : Uri(path: collage, queryParameters: {'p': photos}).toString();
+
+  /// 여러 장 보정. [photos] = 고른 순서대로.
+  static String batchWith(List<String> photos) =>
+      photos.isEmpty ? batch : Uri(path: batch, queryParameters: {'p': photos}).toString();
 
   /// [fromAi] = AI 가 만든 사진 → 고른 배경을 그대로 두고, 또 만들자고 권하지 않는다.
   static String idPhotoWith({required String spec, required String source, bool fromAi = false}) =>
@@ -252,6 +258,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.collage,
         builder: (_, state) => PageWidth(
           child: CollagePage(
+            key: ValueKey(state.uri.toString()),
+            photos: state.uri.queryParametersAll['p'] ?? const [],
+          ),
+        ),
+      ),
+      GoRoute(
+        path: Routes.batch,
+        builder: (_, state) => PageWidth(
+          child: BatchPage(
             key: ValueKey(state.uri.toString()),
             photos: state.uri.queryParametersAll['p'] ?? const [],
           ),

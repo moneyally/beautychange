@@ -29,7 +29,10 @@ class PickedAssets extends GalleryPick {
 
 /// '앨범에서 고르기'를 눌렀다 → 시스템 사진 선택기.
 class PickFromAlbum extends GalleryPick {
-  const new();
+  const new({this.one = false});
+
+  /// 한 장 고르기 상태에서 눌렀다.
+  final bool one;
 }
 
 /// 카메라 아래에서 올라오는 최근 사진 격자 (설계서 4.2).
@@ -37,10 +40,12 @@ class PickFromAlbum extends GalleryPick {
 /// 절반 높이로 올라오고, 위로 끌면 전체 화면이 된다. 카메라 화면이라 늘 검은 바탕이다.
 /// [limited] 면 '선택한 사진만' 권한이라 허용한 사진만 보인다는 안내를 맨 위에 둔다.
 /// [maxSelect] 가 2 이상이면 눌러서 번호를 붙여 고르고 '완료'로 [PickedAssets] 를 돌려준다.
+/// [oneFirst] 면 한 장 고르기(누르면 바로)로 시작하고 '여러 장' 버튼으로 번호 고르기를 켠다.
 Future<GalleryPick?> showPhotoGridSheet(
   BuildContext context, {
   required bool limited,
   int maxSelect = 1,
+  bool oneFirst = false,
 }) => showModalBottomSheet<GalleryPick>(
   context: context,
   isScrollControlled: true,
@@ -51,7 +56,7 @@ Future<GalleryPick?> showPhotoGridSheet(
   ),
   clipBehavior: Clip.antiAlias,
   sheetAnimationStyle: const AnimationStyle(duration: BcMotion.sheet),
-  builder: (_) => _PhotoGrid(limited: limited, maxSelect: maxSelect),
+  builder: (_) => _PhotoGrid(limited: limited, maxSelect: maxSelect, oneFirst: oneFirst),
 );
 
 /// 한 번에 불러오는 장 수. 4열 기준 15줄.
@@ -61,10 +66,11 @@ const _page = 60;
 const _thumbPx = 320;
 
 class _PhotoGrid extends ConsumerStatefulWidget {
-  const new({required this.limited, required this.maxSelect});
+  const new({required this.limited, required this.maxSelect, required this.oneFirst});
 
   final bool limited;
   final int maxSelect;
+  final bool oneFirst;
 
   @override
   ConsumerState<_PhotoGrid> createState() => _PhotoGridState();
@@ -76,7 +82,7 @@ class _PhotoGridState extends ConsumerState<_PhotoGrid> {
   /// 여러 장 고르기에서 고른 순서.
   final List<PhotoAsset> _picked = [];
 
-  bool get _multi => widget.maxSelect > 1;
+  late bool _multi = widget.maxSelect > 1 && !widget.oneFirst;
 
   void _tap(PhotoAsset a) {
     if (!_multi) {
@@ -180,9 +186,20 @@ class _PhotoGridState extends ConsumerState<_PhotoGrid> {
                             foregroundColor: p.onCamera,
                             minimumSize: const Size(BcSize.touchTarget, BcSize.touchTarget),
                           ),
-                          onPressed: () => Navigator.of(context).pop(const PickFromAlbum()),
+                          onPressed: () => Navigator.of(context).pop(PickFromAlbum(one: !_multi)),
                           child: Text(l.galleryAlbumButton),
                         ),
+                        if (!_multi && widget.maxSelect > 1)
+                          OutlinedButton(
+                            key: const ValueKey('gallery.multi'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: p.onCamera,
+                              side: BorderSide(color: p.onCameraMuted),
+                              minimumSize: const Size(BcSize.touchTarget, BcSize.touchTarget),
+                            ),
+                            onPressed: () => setState(() => _multi = true),
+                            child: Text(l.galleryMultiButton),
+                          ),
                         if (_multi)
                           FilledButton(
                             onPressed: _picked.isEmpty

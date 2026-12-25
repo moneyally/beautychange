@@ -10,6 +10,7 @@ import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/batch/batch_look.dart';
 import 'package:beautychange/features/home/home_banner.dart';
 import 'package:beautychange/features/home/home_cameras.dart';
 import 'package:beautychange/features/home/home_film.dart';
@@ -40,10 +41,20 @@ class HomePage extends ConsumerWidget {
   /// 사진을 골라 편집기로. [category] 를 주면 그 도구 묶음이 펼쳐진 채 열린다.
   static Future<void> _edit(BuildContext context, WidgetRef ref, {ToolCategory? category}) async {
     // 앱 사진 격자(권한 안내 포함)로 고른다 — AI 템플릿·카메라와 같은 길.
-    final picked = await pickPhotos(context, ref);
+    // [사진 보정]은 한 장을 누르면 바로 편집기, '여러 장'을 켜고 고르면 한 번에 보정하는 화면.
+    final picked = await pickPhotos(
+      context,
+      ref,
+      max: category == null ? batchMaxPhotos : 1,
+      oneFirst: true,
+    );
     final path = picked.firstOrNull;
     if (path == null || !context.mounted) return;
     ref.read(analyticsProvider).firstEditStart(source: EvFirstEditStartSource.gallery);
+    if (picked.length > 1) {
+      await context.push(Routes.batchWith(picked));
+      return;
+    }
     await context.push(Routes.editorWith(source: path, category: category));
   }
 

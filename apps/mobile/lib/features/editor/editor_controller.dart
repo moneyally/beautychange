@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 import 'dart:ui' show Offset;
@@ -11,6 +10,7 @@ import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/core/storage/library_saver.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_draw.dart';
@@ -22,6 +22,7 @@ import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
+import 'package:beautychange/features/editor/pro_steps.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:edit_core/edit_core.dart';
@@ -1250,7 +1251,7 @@ class EditorController extends Notifier<EditorState> {
     final plan = withoutPro ? _planWithoutPro(committedPlan) : committedPlan;
     final decision = ref.read(paywallGateProvider).export(plan, ref.read(entitlementsProvider));
     if (!decision.allowed) {
-      final baked = committedPlan.baked.any((s) => _isPro(committedPlan, s));
+      final baked = committedPlan.baked.any((s) => isProStep(committedPlan, s));
       return SaveNeedsPro(decision.lockedProTools, canSaveWithout: !withoutPro && !baked);
     }
     // 워터마크·해상도가 다르면 다른 결과다 (PRO 가 된 뒤 깨끗한 사진으로 다시 저장할 수 있게).
@@ -1297,61 +1298,25 @@ class EditorController extends Notifier<EditorState> {
     }
   }
 
-  /// PRO 도구이거나 PRO 필터를 고른 단계.
-  static bool _isPro(RenderPlan plan, RenderStep s) =>
-      s.tool.tier == ToolTier.pro ||
-      (s.params['filter'] is String && plan.proFilterIds.contains(s.params['filter']));
-
   /// PRO 단계만 뺀 계획 (적용한 편집 순서 그대로).
-  RenderPlan _planWithoutPro(RenderPlan plan) {
-    final drop = {
-      for (final s in plan.steps)
-        if (_isPro(plan, s)) s.op.id,
-    };
-    final keep = [
-      for (final op in state.stack.active)
-        if (!drop.contains(op.id)) op,
-    ];
-    return RenderPlan.build(
-      EditStack(ops: keep, cursor: keep.length),
-      registry: _registry,
-      policy: _policy,
-      sourceId: state.project?.id,
-    );
-  }
+  RenderPlan _planWithoutPro(RenderPlan plan) => RenderPlan.build(
+    dropPro(state.stack, plan),
+    registry: _registry,
+    policy: _policy,
+    sourceId: state.project?.id,
+  );
 
   /// 결과를 보관함에 넣는다. '원본도 함께 저장'이 켜져 있으면 원본은 처음 한 번만 넣는다.
-  Future<bool> _saveToLibrary(String path, Project p, {required String album}) async {
-    final media = ref.read(mediaLibraryProvider);
-    try {
-      await media.save(path, album: album);
-      final settings = ref.read(appSettingsProvider);
-      if (settings.saveOriginal && p.exportedHash == null) {
-        try {
-          await _saveOriginal(p.sourcePath, album: album, keepLocation: settings.keepLocation);
-        } on FileSystemException {
-          // 원본 파일을 못 읽었다 → 원본은 넣지 않는다 (보정한 사진은 이미 들어갔다). 위치가 남은 채로 넣지 않게.
-        }
-      }
-      return true;
-    } on EngineException {
-      return false;
-    }
-  }
-
-  /// 원본을 보관함에 넣는다. '위치 정보 남기기'가 꺼져 있으면 위치만 지운 복사본을 넣는다 (원본 파일은 그대로).
-  Future<void> _saveOriginal(
-    String source, {
-    required String album,
-    required bool keepLocation,
-  }) async {
-    final dirs = await ref.read(appDirsProvider.future);
-    final copy = await dirs.originalForLibrary(source, keepLocation: keepLocation);
-    try {
-      await ref.read(mediaLibraryProvider).save(copy.path, album: album);
-    } finally {
-      if (copy.temp) await dirs.discard(copy.path);
-    }
+  Future<bool> _saveToLibrary(String path, Project p, {required String album}) {
+    final settings = ref.read(appSettingsProvider);
+    return ref
+        .read(librarySaverProvider)
+        .save(
+          path,
+          album: album,
+          keepLocation: settings.keepLocation,
+          original: settings.saveOriginal && p.exportedHash == null ? p.sourcePath : null,
+        );
   }
 
   void resetSaveStatus() => state = state.copyWith(save: SaveStatus.idle);

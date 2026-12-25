@@ -32,6 +32,7 @@ events:
   - {name: camera_video, props: {lens: {type: enum, values: [front, rear]}, seconds: {type: int}, sound: {type: bool}, locked: {type: bool}, filter_id: {type: string}}}
   - {name: camera_video_save, props: {seconds: {type: int}, wait_ms: {type: int}, ending: {type: enum, values: [saved, shared, cancelled, failed]}}}
   - {name: collage_save, props: {layout: {type: string}, photos: {type: int}, saved: {type: bool}}}
+  - {name: batch_save, props: {photos: {type: int}, saved: {type: int}, failed: {type: int}}}
   - {name: camera_switch_lens, props: {lens: {type: enum, values: [front, rear]}}}
   - {name: filter_swipe, props: {from: {type: string}, to: {type: string}, committed: {type: bool}, velocity_bucket: {type: enum, values: [slow, medium, fast]}}}
   - {name: filter_intensity_change, props: {filter_id: {type: string}, lens: {type: enum, values: [front, rear, editor]}}}

@@ -204,6 +204,17 @@
         "type": "bool"
       }
     },
+    "batch_save": {
+      "photos": {
+        "type": "int"
+      },
+      "saved": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    },
     "camera_switch_lens": {
       "lens": {
         "type": "enum",

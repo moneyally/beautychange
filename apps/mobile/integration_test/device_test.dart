@@ -12,6 +12,9 @@ import 'package:beautychange/app/bootstrap.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/features/batch/batch_look.dart';
+import 'package:beautychange/features/batch/batch_maker.dart';
+import 'package:beautychange/features/batch/batch_strip.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
@@ -522,6 +525,36 @@ void main() {
       _say('MEASURE: 콜라주 $id 저장 ${collageWatch.elapsedMilliseconds}ms, $size');
       expect(size!.width / size.height, closeTo(made.paperAspect, 0.01));
     }
+    expect(tester.takeException(), isNull);
+
+    // 여러 장 보정: 진짜 얼굴 찾기·작은 그림·한 장 저장 시간.
+    router.go(Routes.batchWith([src.path, pair.path]));
+    await until(tester, '여러 장', () => find.byType(BatchStrip).evaluate().isNotEmpty);
+    await wait(tester, 5000);
+    await shot(tester, '18_batch');
+    final batchWatch = Stopwatch()..start();
+    final batchPlan = RenderPlan.build(
+      const BatchLook(beauty: 50, tone: 60).stackFor(hasFace: true, auto: const {'exposure': 10}),
+    );
+    final batchImage = await container.read(batchMakerProvider).thumb(src.path, batchPlan);
+    _say('MEASURE: 여러 장 작은 그림 ${batchWatch.elapsedMilliseconds}ms');
+    batchImage.dispose();
+
+    // 배경 흐림: 진짜 사람 가르기로.
+    final maskWatch = Stopwatch()..start();
+    final person = await container.read(personStoreProvider).maskFor(src.path);
+    _say('MEASURE: 사람 지도 ${maskWatch.elapsedMilliseconds}ms, ${person?.width}x${person?.height}');
+    router.go(
+      Routes.editorWith(
+        source: src.path,
+        filterId: builtInFilters.first.id,
+        ops: const {
+          'bg.blur': {'amount': 80},
+        },
+      ),
+    );
+    await wait(tester, 8000);
+    await shot(tester, '19_bg_blur');
     expect(tester.takeException(), isNull);
 
     // 어두운 화면.

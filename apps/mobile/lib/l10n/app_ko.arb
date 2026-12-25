@@ -5140,5 +5140,97 @@
   "paramSubject": "인물",
   "@paramSubject": {
     "description": "인물 밝기 막대"
+  },
+  "galleryMultiButton": "여러 장",
+  "@galleryMultiButton": {
+    "description": "사진 고르기 판에서 여러 장 고르기를 켜는 버튼"
+  },
+  "batchTitle": "여러 장 보정",
+  "@batchTitle": {
+    "description": "여러 장 보정 화면 제목"
+  },
+  "batchTabBeauty": "보정",
+  "@batchTabBeauty": {
+    "description": "여러 장 보정 탭: 원탭 보정·자동 톤"
+  },
+  "batchEditOne": "이 사진만 고치기",
+  "@batchEditOne": {
+    "description": "보고 있는 한 장만 편집기로"
+  },
+  "batchTogether": "다시 같이 보정",
+  "@batchTogether": {
+    "description": "따로 고친 것을 버리고 다른 사진과 같은 보정으로"
+  },
+  "batchOwnHint": "따로 고친 사진이에요",
+  "@batchOwnHint": {
+    "description": "편집기에서 따로 고친 사진을 볼 때 안내"
+  },
+  "batchHint": "고른 보정이 {count}장에 똑같이 들어가요",
+  "@batchHint": {
+    "description": "공통 보정 안내",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchProgress": "{total}장 중 {done}장 저장했어요",
+  "@batchProgress": {
+    "description": "저장하는 중 진행 글",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "done": {
+        "type": "int"
+      }
+    }
+  },
+  "batchStop": "그만 저장",
+  "@batchStop": {
+    "description": "남은 사진 저장 그만두기"
+  },
+  "batchDoneTitle": "{count}장 저장했어요",
+  "@batchDoneTitle": {
+    "description": "저장 끝 제목",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchUnchanged": "{count}장은 바뀐 게 없어서 저장하지 않았어요",
+  "@batchUnchanged": {
+    "description": "바뀐 게 없는 사진 안내",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchFailed": "{count}장은 저장하지 못했어요. 저장을 다시 누르면 그 사진만 이어서 해요",
+  "@batchFailed": {
+    "description": "저장 못 한 사진 안내",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchLeaveTitle": "보정을 그만둘까요",
+  "@batchLeaveTitle": {
+    "description": "나갈 때 묻는 창 제목"
+  },
+  "batchLeaveBody": "나가면 맞춰 둔 보정이 사라져요. 사진은 앨범에 그대로 있어요.",
+  "@batchLeaveBody": {
+    "description": "나갈 때 묻는 창 본문"
+  },
+  "batchLeaveStay": "계속 보정하기",
+  "@batchLeaveStay": {
+    "description": "계속 보정하기 버튼"
+  },
+  "batchEmpty": "한 번에 보정할 사진을 골라 주세요",
+  "@batchEmpty": {
+    "description": "사진이 없을 때"
   }
 }

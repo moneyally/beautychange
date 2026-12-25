@@ -1226,5 +1226,21 @@
   "toolPartBody": "Body",
   "legsHint": "Only the part between the lines gets longer. Set them at the hips and ankles.",
   "toolLightSplit": "Split light",
-  "paramSubject": "Person"
+  "paramSubject": "Person",
+  "galleryMultiButton": "Several",
+  "batchTitle": "Edit several",
+  "batchTabBeauty": "Retouch",
+  "batchEditOne": "Edit this one",
+  "batchTogether": "Match the others",
+  "batchOwnHint": "Edited on its own",
+  "batchHint": "The same edit goes on all {count} photos",
+  "batchProgress": "Saved {done} of {total}",
+  "batchStop": "Stop",
+  "batchDoneTitle": "{count} photos saved",
+  "batchUnchanged": "{count} had no changes, so they were skipped",
+  "batchFailed": "{count} could not be saved. Tap Save again to retry just those",
+  "batchLeaveTitle": "Stop editing",
+  "batchLeaveBody": "Your edits here will be lost. The photos stay in your album.",
+  "batchLeaveStay": "Keep editing",
+  "batchEmpty": "Choose photos to edit together"
 }

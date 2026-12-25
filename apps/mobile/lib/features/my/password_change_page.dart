@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/my/email_login_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -74,7 +75,7 @@ class _PasswordChangePageState extends ConsumerState<PasswordChangePage> {
     final busy = ref.watch(accountProvider.select((s) => s.busy));
     void toggle() => setState(() => _show = !_show);
     return Scaffold(
-      appBar: AppBar(title: Text(l.resetSubmitButton)),
+      appBar: BcTopBar(title: l.resetSubmitButton),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(BcSpace.xl),

@@ -31,6 +31,8 @@ enum Mode {
     Ok,
     Blocked,
     Transient,
+    /// 오래 걸리는 만들기 (멈추기 시험).
+    Slow,
 }
 
 struct FakeEditor {
@@ -47,6 +49,10 @@ impl ImageEditor for FakeEditor {
             match mode {
                 Mode::Ok => Ok((0..n).map(|i| format!("result-{i}").into_bytes()).collect()),
                 Mode::Blocked => Err(EditError::Blocked),
+                Mode::Slow => {
+                    tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                    Ok(vec![b"late".to_vec()])
+                }
                 Mode::Transient => Err(EditError::Transient("429".into())),
             }
         })
@@ -499,6 +505,105 @@ async fn 잠깐_오류는_다시_하고_끝내_안_되면_크레딧을_돌려준
         }
     }
     assert_eq!(credits(&env, &t).await, 1);
+}
+
+async fn cancel(env: &Env, token: &str, id: &str) -> (u16, Value) {
+    let (s, b) = call(
+        &env.app,
+        Request::post(format!("/v1/ai/jobs/{id}/cancel"))
+            .header("authorization", format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    (s, json_of(&b))
+}
+
+#[tokio::test]
+async fn 줄_서_있을_때_멈추면_크레딧을_돌려주고_만들지_않는다() {
+    let env = env(0).await;
+    let t = device(&env, None).await;
+    grant(&env, &t, 2).await;
+    let (_, v) = create(
+        &env,
+        &t,
+        &[("template", "studio_profile"), ("variants", "2")],
+        &[PNG],
+    )
+    .await;
+    let id = v["id"].as_str().unwrap();
+    let other = device(&env, None).await;
+    assert_eq!(
+        cancel(&env, &other, id).await.0,
+        404,
+        "남의 작업은 못 멈춘다"
+    );
+    let (s, v) = cancel(&env, &t, id).await;
+    assert_eq!(s, 200);
+    assert_eq!(
+        (
+            v["status"].as_str(),
+            v["error"].as_str(),
+            v["refunded"].as_bool()
+        ),
+        (Some("failed"), Some("canceled"), Some(true))
+    );
+    // 두 번 눌러도 한 번만 돌려준다
+    assert_eq!(cancel(&env, &t, id).await.0, 200);
+    env.svc.sweep().await.unwrap();
+    assert_eq!(credits(&env, &t).await, 2);
+    assert!(!env.svc.work_once().await.unwrap(), "멈춘 작업은 안 돈다");
+    assert!(env.editor.calls.lock().unwrap().is_empty());
+    let left: Option<String> =
+        sqlx::query_scalar("SELECT input_key FROM ai_jobs WHERE id = $1::uuid")
+            .bind(id)
+            .fetch_one(&env.db)
+            .await
+            .unwrap();
+    assert_eq!(left, None, "넣은 사진은 정리 때 바로 지운다");
+}
+
+#[tokio::test]
+async fn 만드는_중에_멈추면_바깥_요청을_끊고_하루_세_번까지_돌려준다() {
+    let env = env(0).await;
+    let t = device(&env, None).await;
+    grant(&env, &t, 4).await;
+    *env.editor.mode.lock().unwrap() = Mode::Slow;
+    for turn in 1..=4 {
+        let (_, v) = create(&env, &t, &[("template", "studio_profile")], &[PNG]).await;
+        let id = v["id"].as_str().unwrap().to_string();
+        let svc = env.svc.clone();
+        let work = tokio::spawn(async move { svc.work_once().await.unwrap() });
+        while status(&env, &t, &id).await["status"] != "running" {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let (_, v) = cancel(&env, &t, &id).await;
+        assert_eq!(v["error"], "canceled");
+        assert_eq!(v["refunded"], turn <= 3, "{turn}번째");
+        // 60초짜리 만들기를 기다리지 않고 바로 풀려난다
+        tokio::time::timeout(std::time::Duration::from_secs(10), work)
+            .await
+            .expect("일꾼이 바로 풀려난다")
+            .unwrap();
+        env.svc.sweep().await.unwrap();
+        assert_eq!(credits(&env, &t).await, if turn <= 3 { 4 } else { 3 });
+    }
+}
+
+#[tokio::test]
+async fn 다_된_작업은_멈춰도_결과가_그대로다() {
+    let env = env(0).await;
+    let t = device(&env, None).await;
+    grant(&env, &t, 1).await;
+    let (_, v) = create(&env, &t, &[("template", "studio_profile")], &[PNG]).await;
+    env.svc.work_once().await.unwrap();
+    let (s, v) = cancel(&env, &t, v["id"].as_str().unwrap()).await;
+    assert_eq!((s, v["status"].as_str()), (200, Some("done")));
+    assert_eq!(
+        (v["results"].as_u64(), v["refunded"].as_bool()),
+        (Some(1), Some(false))
+    );
+    assert_eq!(credits(&env, &t).await, 0);
 }
 
 #[tokio::test]

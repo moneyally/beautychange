@@ -67,10 +67,10 @@ void main() {
     await tester.fling(banner, const Offset(-300, 0), 1200);
     await tester.pumpAndSettle();
     final at = shown(tester);
-    await tester.tap(find.text(en.tabMy));
+    await tester.tap(find.byKey(ValueKey('tab.${en.tabMy}')));
     await tester.pumpAndSettle();
     await hold(tester, 2);
-    await tester.tap(find.text(en.tabHome));
+    await tester.tap(find.byKey(ValueKey('tab.${en.tabHome}')));
     await tester.pumpAndSettle();
     expect(shown(tester), at, reason: '안 보일 때 넘어가지 않았다');
     await hold(tester);
@@ -152,7 +152,11 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await TestApp(aiApi: FakeAiApi()).pump(tester);
-    await tester.ensureVisible(find.byType(HomeBanner));
+    await tester.scrollUntilVisible(
+      find.byType(HomeBanner),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     final h = tester.getSize(find.byType(HomeBanner)).height;
     for (var i = 0; i < HomeSlide.values.length; i++) {

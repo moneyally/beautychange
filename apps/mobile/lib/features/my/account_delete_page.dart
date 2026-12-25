@@ -7,6 +7,7 @@ import 'package:beautychange/core/billing/store_links.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,7 +62,7 @@ class _AccountDeletePageState extends ConsumerState<AccountDeletePage> {
     final e = ref.watch(entitlementsProvider);
     final credits = ref.watch(aiCreditsProvider).value;
     return Scaffold(
-      appBar: AppBar(title: Text(l.accountDeleteTitle)),
+      appBar: BcTopBar(title: l.accountDeleteTitle),
       // 글은 스크롤, 버튼은 아래에 붙는다 (작은 폰·큰 글씨에서 넘치지 않게).
       body: SafeArea(
         child: Column(

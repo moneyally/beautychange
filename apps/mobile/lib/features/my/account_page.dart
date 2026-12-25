@@ -5,6 +5,7 @@ import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -211,8 +212,8 @@ class AccountPage extends ConsumerWidget {
     final busy = account.busy;
     final email = account.provider == LoginProvider.email;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l.accountTitle),
+      appBar: BcTopBar(
+        title: l.accountTitle,
         bottom: busy
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(BcSpace.xs),
@@ -258,7 +259,7 @@ class AccountPage extends ConsumerWidget {
             ),
           ),
           if (value != null) ..._devices(context, ref, value, busy: busy),
-          const Divider(height: BcSpace.xxl),
+          const SizedBox(height: BcSpace.xxl),
           ListTile(
             key: const ValueKey('account.logout'),
             leading: const Icon(Icons.logout),
@@ -287,7 +288,7 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.lg, BcSpace.lg, BcSpace.xs),
+    padding: const EdgeInsets.fromLTRB(BcSpace.xl, BcSpace.lg, BcSpace.xl, BcSpace.xs),
     child: Semantics(
       header: true,
       child: Text(title, style: Theme.of(context).textTheme.titleSmall),

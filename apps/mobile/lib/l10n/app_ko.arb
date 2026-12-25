@@ -523,7 +523,7 @@
   "@toolSkinSmooth": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
-  "toolBlemishAuto": "잡티 모두 지우기",
+  "toolBlemishAuto": "잡티 한 번에",
   "@toolBlemishAuto": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
@@ -4004,10 +4004,6 @@
   "@templatesFavoriteRemove": {
     "description": "카드 별 단추 (도움말)"
   },
-  "templatesUseButton": "사용",
-  "@templatesUseButton": {
-    "description": "카드 아래 사용 단추"
-  },
   "templatesCompareHold": "누르는 동안 원본 보기",
   "@templatesCompareHold": {
     "description": "필터 카드 전후 단추 (도움말)"
@@ -5338,7 +5334,7 @@
   "@rotateFlipV": {
     "description": "상하 뒤집기 버튼"
   },
-  "lookFollow": "사진 따라하기",
+  "lookFollow": "따라하기",
   "@lookFollow": {
     "description": "고른 사진의 색감을 따라 하는 칸 이름"
   },
@@ -5390,15 +5386,11 @@
   "@stickerUse": {
     "description": "만든 스티커를 편집하던 사진에 붙이기"
   },
-  "stickerSave": "사진첩에 저장",
-  "@stickerSave": {
-    "description": "스티커를 투명 그림으로 저장"
-  },
   "stickerShare": "보내기",
   "@stickerShare": {
     "description": "스티커 보내기"
   },
-  "stickerSaved": "사진첩에 저장했어요",
+  "stickerSaved": "앨범에 저장했어요",
   "@stickerSaved": {
     "description": "스티커 저장 알림"
   },
@@ -5660,5 +5652,65 @@
   "accountLoadFailed": "계정 정보를 불러오지 못했어요.",
   "@accountLoadFailed": {
     "description": "로그인 방법·기기를 못 받았을 때"
+  },
+  "aiStopButton": "멈추기",
+  "@aiStopButton": {
+    "description": "AI 사진 만들기를 멈추는 단추"
+  },
+  "aiStoppedRefund": "멈췄어요. 크레딧을 돌려받았어요",
+  "@aiStoppedRefund": {
+    "description": "멈췄고 크레딧도 돌려받았을 때"
+  },
+  "aiStoppedSpent": "멈췄어요. 이번 크레딧은 이미 썼어요",
+  "@aiStoppedSpent": {
+    "description": "이미 만들기 시작한 뒤 여러 번 멈춰서 크레딧을 못 돌려줄 때"
+  },
+  "aiStopFailedToast": "멈추지 못했어요. 다시 눌러 주세요",
+  "@aiStopFailedToast": {
+    "description": "멈추기 요청이 서버에 닿지 않았을 때"
+  },
+  "aiPromptCopy": "글 복사",
+  "@aiPromptCopy": {
+    "description": "적은 말이나 보낸 말을 복사하는 단추"
+  },
+  "aiPromptCopied": "복사했어요",
+  "@aiPromptCopied": {
+    "description": "적은 말을 복사했을 때"
+  },
+  "aiPromptClear": "모두 지우기",
+  "@aiPromptClear": {
+    "description": "입력줄의 말을 모두 지우는 단추"
+  },
+  "aiPromptExpand": "크게 쓰기",
+  "@aiPromptExpand": {
+    "description": "긴 말을 화면 가득 넓게 쓰는 단추"
+  },
+  "aiPromptCount": "{used}/{max}",
+  "@aiPromptCount": {
+    "description": "적은 글자 수 / 최대 글자 수 (거의 찼을 때만)",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "aiThreadNew": "새로 시작",
+  "@aiThreadNew": {
+    "description": "대화를 비우고 처음부터 하는 단추"
+  },
+  "aiThreadEdit": "고쳐서 다시",
+  "@aiThreadEdit": {
+    "description": "보낸 말과 사진을 입력줄에 다시 넣는 단추"
+  },
+  "aiThreadMore": "이어서 고칠 말을 적어 주세요",
+  "@aiThreadMore": {
+    "description": "결과가 나온 뒤 입력줄 안내"
+  },
+  "aiThreadNext": "이 사진에 이어서 또 바꿀 수 있어요",
+  "@aiThreadNext": {
+    "description": "첫 결과 밑의 안내"
   }
 }

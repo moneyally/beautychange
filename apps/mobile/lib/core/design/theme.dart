@@ -46,6 +46,10 @@ ThemeData buildTheme(Brightness brightness) {
   );
   final text = TextTheme(
     headlineMedium: t(BcType.display, p.textPrimary),
+    // 이름이 달라도 크기는 토큰 일곱 가지뿐 (안 정하면 기본 글자 크기가 섞여 들쭉날쭉했다).
+    headlineSmall: t(BcType.display, p.textPrimary),
+    titleSmall: t(BcType.button, p.textPrimary),
+    labelSmall: t(BcType.caption, p.textSecondary),
     titleLarge: t(BcType.title, p.textPrimary),
     titleMedium: t(BcType.headline, p.textPrimary),
     bodyLarge: t(BcType.body, p.textPrimary),
@@ -54,7 +58,12 @@ ThemeData buildTheme(Brightness brightness) {
     labelMedium: t(BcType.label, p.textSecondary),
     bodySmall: t(BcType.caption, p.textTertiary),
   );
-  final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(BcRadius.md));
+  // 누르는 단추는 모두 알약 (ADR 0060).
+  const buttonShape = StadiumBorder();
+  final field = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(BcRadius.lg),
+    borderSide: BorderSide.none,
+  );
   const minButton = Size(BcSize.touchTarget, BcSize.touchTarget);
   return ThemeData(
     useMaterial3: true,
@@ -77,8 +86,11 @@ ThemeData buildTheme(Brightness brightness) {
         minimumSize: minButton,
         shape: buttonShape,
         textStyle: text.labelLarge,
-        backgroundColor: p.accent,
-        foregroundColor: p.onAccent,
+        // 검정 알약 (어두운 화면에선 흰 알약). 분홍은 '지금 고른 것·세기'에만 남긴다.
+        backgroundColor: p.textPrimary,
+        foregroundColor: p.canvas,
+        disabledBackgroundColor: p.surface,
+        disabledForegroundColor: p.textTertiary,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -86,8 +98,10 @@ ThemeData buildTheme(Brightness brightness) {
         minimumSize: minButton,
         shape: buttonShape,
         textStyle: text.labelLarge,
+        // 선 대신 옅은 회색 알약: 검정 알약 옆의 두 번째 단추.
+        backgroundColor: p.surface,
         foregroundColor: p.textPrimary,
-        side: BorderSide(color: p.border),
+        side: BorderSide.none,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -97,16 +111,41 @@ ThemeData buildTheme(Brightness brightness) {
         foregroundColor: p.textSecondary,
       ),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: p.canvas,
-      indicatorColor: p.accentSoft,
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(
-          color: states.contains(WidgetState.selected) ? p.onAccentSoft : p.textSecondary,
+    // 뒤로 = 얇은 꺾쇠 하나로 (아이폰·안드로이드 같은 모양).
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) =>
+          const Icon(Icons.arrow_back_ios_new_rounded, size: BcSize.backIcon),
+    ),
+    listTileTheme: ListTileThemeData(
+      contentPadding: const EdgeInsets.symmetric(horizontal: BcSpace.xl, vertical: BcSpace.xxs),
+      titleTextStyle: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+      subtitleTextStyle: text.labelMedium?.copyWith(fontWeight: FontWeight.w400),
+      iconColor: p.textPrimary,
+    ),
+    inputDecorationTheme: InputDecorationThemeData(
+      filled: true,
+      fillColor: p.surface,
+      border: field,
+      enabledBorder: field,
+      focusedBorder: field.copyWith(borderSide: BorderSide(color: p.textPrimary, width: 1.5)),
+      errorBorder: field.copyWith(borderSide: BorderSide(color: p.danger)),
+      focusedErrorBorder: field.copyWith(borderSide: BorderSide(color: p.danger, width: 1.5)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: BcSpace.lg, vertical: BcSpace.lg),
+      hintStyle: text.bodyLarge?.copyWith(color: p.textTertiary),
+      labelStyle: text.bodyLarge?.copyWith(color: p.textTertiary),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        side: const WidgetStatePropertyAll(BorderSide.none),
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
+        minimumSize: const WidgetStatePropertyAll(minButton),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.accentSoft : p.surface,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.onAccentSoft : p.textSecondary,
         ),
       ),
-      labelTextStyle: WidgetStatePropertyAll(text.labelMedium),
-      height: 64,
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: p.surfaceRaised,
@@ -123,11 +162,11 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     chipTheme: ChipThemeData(
       backgroundColor: p.surface,
-      // 고른 칩은 한눈에: 옅은 포인트 바탕 + 포인트 테두리 (흰색 대 연회색은 뭘 골랐는지 안 보였다).
+      // 고른 칩은 옅은 포인트 바탕 + 포인트 글자. 테두리·체크는 없앴다 (칩이 여럿이면 선이 시끄럽다).
       selectedColor: p.accentSoft,
-      side: WidgetStateBorderSide.resolveWith(
-        (s) => BorderSide(color: s.contains(WidgetState.selected) ? p.accent : p.border),
-      ),
+      side: BorderSide.none,
+      showCheckmark: false,
+      padding: const EdgeInsets.symmetric(horizontal: BcSpace.xs, vertical: BcSpace.sm),
       labelStyle: text.labelMedium?.copyWith(
         color: WidgetStateColor.resolveWith(
           (s) => s.contains(WidgetState.selected) ? p.onAccentSoft : p.textPrimary,
@@ -146,6 +185,8 @@ ThemeData buildTheme(Brightness brightness) {
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected) ? p.accent : p.border,
       ),
+      thumbColor: WidgetStatePropertyAll(p.onAccent),
+      trackOutlineColor: const WidgetStatePropertyAll(Color(0x00000000)),
     ),
   );
 }

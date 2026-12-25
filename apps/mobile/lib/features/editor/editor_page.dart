@@ -14,6 +14,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/editor/bend_frame.dart';
 import 'package:beautychange/features/editor/color_panels.dart';
@@ -114,31 +115,34 @@ class EditorPage extends ConsumerWidget {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: l.commonClose,
-            icon: const Icon(Icons.close),
-            onPressed: () => _leave(context),
-          ),
+        appBar: BcTopBar(
+          close: true,
+          closeTooltip: l.commonClose,
+          onClose: () => _leave(context),
+          fade: false,
           actions: [
-            IconButton(
-              tooltip: l.editorUndo,
-              onPressed: s.stack.canUndo && s.draft == null ? () => unawaited(c.undo()) : null,
-              icon: const Icon(Icons.undo),
+            BcButtonPair(
+              children: [
+                IconButton(
+                  tooltip: l.editorUndo,
+                  onPressed: s.stack.canUndo && s.draft == null ? () => unawaited(c.undo()) : null,
+                  icon: const Icon(Icons.undo),
+                ),
+                IconButton(
+                  tooltip: l.editorRedo,
+                  onPressed: s.stack.canRedo && s.draft == null ? () => unawaited(c.redo()) : null,
+                  icon: const Icon(Icons.redo),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: l.editorRedo,
-              onPressed: s.stack.canRedo && s.draft == null ? () => unawaited(c.redo()) : null,
-              icon: const Icon(Icons.redo),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(right: BcSpace.sm),
-              child: TextButton(
-                onPressed: s.status == EditorStatus.ready && s.save != SaveStatus.saving
-                    ? () => unawaited(_save(context, ref))
-                    : null,
-                child: Text(s.save == SaveStatus.saving ? l.exportSaving : l.commonSave),
-              ),
+            BcSaveButton(
+              key: const ValueKey('editor.save'),
+              label: l.commonSave,
+              busy: s.save == SaveStatus.saving,
+              busyLabel: l.exportSaving,
+              onPressed: s.status == EditorStatus.ready
+                  ? () => unawaited(_save(context, ref))
+                  : null,
             ),
           ],
         ),
@@ -152,42 +156,48 @@ class EditorPage extends ConsumerWidget {
               ),
               _Notices(state: s, controller: c),
               // 도구 목록 ↔ 값 조절판: 아래에서 올라오며 바뀐다 (설계서 7장).
-              AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : BcMotion.sheet,
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, a) => FadeTransition(
-                  opacity: a,
-                  child: SlideTransition(
-                    position: Tween(begin: const Offset(0, 0.25), end: Offset.zero).animate(a),
-                    child: child,
-                  ),
-                ),
-                // 넓은 화면에서도 조절판은 폰 폭으로 가운데에 (슬라이더가 끝없이 길어지지 않게).
-                layoutBuilder: (current, previous) => Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: BcSize.contentMax),
-                    child: Stack(
-                      alignment: Alignment.bottomCenter,
-                      children: [...previous, ?current],
+              // 도구 판의 글씨는 1.3배까지만 — 더 커지면 작은 폰에서 고칠 사진이 안 보인다.
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : BcMotion.sheet,
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(
+                      position: Tween(begin: const Offset(0, 0.25), end: Offset.zero).animate(a),
+                      child: child,
                     ),
                   ),
-                ),
-                child: s.draft != null && c.inDeck
-                    // 묶음 화면은 도구를 바꿔도 같은 판 (판 전체가 다시 들어오지 않게).
-                    ? KeyedSubtree(
-                        key: ValueKey('deck.${s.draft!.tool.category.name}'),
-                        child: _DeckPanel(state: s, draft: s.draft!, controller: c),
-                      )
-                    : s.draft != null
-                    ? KeyedSubtree(
-                        key: ValueKey('panel.${s.draft!.tool.id}'),
-                        child: _ToolPanel(state: s, draft: s.draft!, controller: c),
-                      )
-                    : KeyedSubtree(
-                        key: const ValueKey('picker'),
-                        child: _ToolPicker(state: s, controller: c),
+                  // 넓은 화면에서도 조절판은 폰 폭으로 가운데에 (슬라이더가 끝없이 길어지지 않게).
+                  layoutBuilder: (current, previous) => Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: BcSize.contentMax),
+                      child: Stack(
+                        alignment: Alignment.bottomCenter,
+                        children: [...previous, ?current],
                       ),
+                    ),
+                  ),
+                  child: s.draft != null && c.inDeck
+                      // 묶음 화면은 도구를 바꿔도 같은 판 (판 전체가 다시 들어오지 않게).
+                      ? KeyedSubtree(
+                          key: ValueKey('deck.${s.draft!.tool.category.name}'),
+                          child: _DeckPanel(state: s, draft: s.draft!, controller: c),
+                        )
+                      : s.draft != null
+                      ? KeyedSubtree(
+                          key: ValueKey('panel.${s.draft!.tool.id}'),
+                          child: _ToolPanel(state: s, draft: s.draft!, controller: c),
+                        )
+                      : KeyedSubtree(
+                          key: const ValueKey('picker'),
+                          child: _ToolPicker(state: s, controller: c),
+                        ),
+                ),
               ),
             ],
           ),
@@ -293,13 +303,7 @@ class _PickPhoto extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: l.commonClose,
-          icon: const Icon(Icons.close),
-          onPressed: () => _leave(context),
-        ),
-      ),
+      appBar: BcTopBar(close: true, closeTooltip: l.commonClose, onClose: () => _leave(context)),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(BcSpace.xxxl),
@@ -774,7 +778,7 @@ class _ToolButton extends StatelessWidget {
                 toolLabel(l, tool.id),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: selected ? p.accentText : p.textSecondary,
                 ),
               ),
@@ -876,6 +880,7 @@ class _DeckPanel extends StatelessWidget {
                 IconButton(
                   key: const ValueKey('editor.tool.cancel'),
                   tooltip: l.commonCancel,
+                  style: bcPanelStyle(BcTheme.of(context), keep: false),
                   onPressed: controller.cancelTool,
                   icon: const Icon(Icons.close),
                 ),
@@ -893,6 +898,7 @@ class _DeckPanel extends StatelessWidget {
                 IconButton(
                   key: const ValueKey('editor.tool.done'),
                   tooltip: l.commonDone,
+                  style: bcPanelStyle(BcTheme.of(context), keep: true),
                   onPressed: () => unawaited(controller.applyTool()),
                   icon: const Icon(Icons.check),
                 ),

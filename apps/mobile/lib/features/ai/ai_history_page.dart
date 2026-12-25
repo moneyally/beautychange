@@ -6,6 +6,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
@@ -21,7 +22,7 @@ class AiHistoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(AppLocalizations.of(context).aiHistoryTitle)),
+    appBar: BcTopBar(title: AppLocalizations.of(context).aiHistoryTitle),
     body: const AiHistoryView(),
   );
 }

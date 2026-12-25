@@ -2,6 +2,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/collage_labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/features/collage/collage_paint.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
@@ -426,6 +427,7 @@ class CollageCellTools extends StatelessWidget {
           IconButton(
             key: const ValueKey('collage.cell.done'),
             tooltip: l.commonDone,
+            style: bcPanelStyle(p, keep: true),
             onPressed: onClose,
             icon: const Icon(Icons.check),
           ),

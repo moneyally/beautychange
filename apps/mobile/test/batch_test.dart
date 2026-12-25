@@ -2,6 +2,7 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/batch/batch_look.dart';
 import 'package:beautychange/features/batch/batch_maker.dart';
@@ -122,7 +123,7 @@ void main() {
   }
 
   bool canSave(WidgetTester tester) =>
-      tester.widget<TextButton>(key('batch.save')).onPressed != null;
+      tester.widget<BcSaveButton>(key('batch.save')).onPressed != null;
   List<String> made() => [for (final e in engine.exports) e.sourcePath];
 
   group('고르기', () {

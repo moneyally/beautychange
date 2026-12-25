@@ -101,6 +101,7 @@ pub fn router(state: AppState) -> Router {
             post(ai::http::create_job).layer(DefaultBodyLimit::max(upload_limit)),
         )
         .route("/v1/ai/jobs/{id}", get(ai::http::job))
+        .route("/v1/ai/jobs/{id}/cancel", post(ai::http::cancel))
         .route("/v1/ai/jobs/{id}/results/{n}", get(ai::http::result))
         .route(
             "/v1/ai/jobs/{id}/results/{n}/report",

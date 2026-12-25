@@ -5,6 +5,7 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/collage/collage_maker.dart';
 import 'package:beautychange/features/collage/collage_page.dart';
@@ -52,7 +53,7 @@ void main() {
   }
 
   bool canSave(WidgetTester tester) =>
-      tester.widget<TextButton>(key('collage.save')).onPressed != null;
+      tester.widget<BcSaveButton>(key('collage.save')).onPressed != null;
 
   testWidgets('홈에서 누르면 아홉 장까지 고르고, 고른 장수에 맞는 틀로 바로 놓인다', (tester) async {
     final a = app()..systemPicksResult = ['/fake/a.jpg', '/fake/b.jpg', '/fake/c.jpg'];

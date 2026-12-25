@@ -10,6 +10,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/erase_mask.dart';
@@ -229,8 +230,8 @@ class _StickerPageState extends ConsumerState<StickerPage> {
       canPop: _strokes.isEmpty && !_busy,
       onBack: () => unawaited(_askLeave()),
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(l.stickerTitle),
+        appBar: BcTopBar(
+          title: l.stickerTitle,
           actions: [
             if (_touching)
               IconButton(
@@ -241,16 +242,15 @@ class _StickerPageState extends ConsumerState<StickerPage> {
               )
             else if (ready) ...[
               IconButton(
-                key: const ValueKey('sticker.save'),
-                tooltip: l.stickerSave,
-                icon: const Icon(Icons.file_download_outlined),
-                onPressed: _busy ? null : () => unawaited(_save()),
-              ),
-              IconButton(
                 key: const ValueKey('sticker.share'),
                 tooltip: l.stickerShare,
                 icon: const Icon(Icons.ios_share),
                 onPressed: _busy ? null : () => unawaited(_share()),
+              ),
+              BcSaveButton(
+                key: const ValueKey('sticker.save'),
+                label: l.commonSave,
+                onPressed: _busy ? null : () => unawaited(_save()),
               ),
             ],
           ],

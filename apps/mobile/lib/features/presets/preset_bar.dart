@@ -178,7 +178,6 @@ class _Chip extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: selected ? p.accentSoft : p.surface,
                   borderRadius: BorderRadius.circular(BcRadius.pill),
-                  border: Border.all(color: selected ? p.accent : p.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

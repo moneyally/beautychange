@@ -9,6 +9,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_report_sheet.dart';
@@ -37,6 +38,38 @@ EvTarget shareTargetEvent(ShareTarget t) => switch (t) {
   ShareTarget.messenger => EvTarget.messenger,
   ShareTarget.instagram => EvTarget.instagramDm,
 };
+
+/// 결과 한 장을 앨범에 저장 (결과 화면·AI 대화가 같이 쓴다).
+Future<void> saveAiResult(BuildContext context, WidgetRef ref, String path) async {
+  final l = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final access = await ensurePermission(context, ref, PermissionKind.photosAdd);
+    if (!access.usable) return;
+    await ref.read(mediaLibraryProvider).save(path, album: 'Beautychange');
+    messenger.showSnackBar(SnackBar(content: Text(l.aiSavedToast)));
+  } on EngineException {
+    messenger.showSnackBar(SnackBar(content: Text(l.aiSaveFailedToast)));
+  }
+}
+
+Future<void> shareAiResult(
+  BuildContext context,
+  WidgetRef ref,
+  String path, {
+  ShareTarget? target,
+}) async {
+  final l = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  ref
+      .read(analyticsProvider)
+      .shareTap(target: target == null ? EvTarget.system : shareTargetEvent(target));
+  try {
+    await ref.read(sharerProvider).share(path, target: target);
+  } on EngineException {
+    messenger.showSnackBar(SnackBar(content: Text(l.aiShareFailedToast)));
+  }
+}
 
 final FutureProvider<List<ShareTarget>> _installedTargetsProvider =
     FutureProvider.autoDispose<List<ShareTarget>>((ref) async {
@@ -72,33 +105,13 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
   }
 
   Future<void> _save(String path) async {
-    final l = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
-    try {
-      final access = await ensurePermission(context, ref, PermissionKind.photosAdd);
-      if (!access.usable) return;
-      await ref.read(mediaLibraryProvider).save(path, album: 'Beautychange');
-      messenger.showSnackBar(SnackBar(content: Text(l.aiSavedToast)));
-    } on EngineException {
-      messenger.showSnackBar(SnackBar(content: Text(l.aiSaveFailedToast)));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    await saveAiResult(context, ref, path);
+    if (mounted) setState(() => _saving = false);
   }
 
-  Future<void> _share(String path, ShareTarget? target) async {
-    ref
-        .read(analyticsProvider)
-        .shareTap(target: target == null ? EvTarget.system : shareTargetEvent(target));
-    try {
-      await ref.read(sharerProvider).share(path, target: target);
-    } on EngineException {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).aiShareFailedToast)));
-    }
-  }
+  Future<void> _share(String path, ShareTarget? target) =>
+      shareAiResult(context, ref, path, target: target);
 
   /// 지금 장 신고 (ADR 0022, 앱을 나가지 않고): 이유 고르기 → 서버에 보냄 → 이 장은 숨긴다.
   Future<void> _report(String path) async {
@@ -140,8 +153,8 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
     final current = paths.isEmpty ? null : paths[_index.clamp(0, paths.length - 1)];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(entry == null ? '' : aiTemplateLabel(l, entry.template)),
+      appBar: BcTopBar(
+        title: entry == null ? null : aiTemplateLabel(l, entry.template),
         actions: [
           // 서버에 닿을 때만 (신고는 서버로 간다). 스토어 정책: AI 결과는 앱 안에서 신고할 수 있어야 한다.
           if (current != null && ref.watch(aiApiProvider) != null)
@@ -200,71 +213,80 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
       bottomNavigationBar: current == null
           ? null
           : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.sm, BcSpace.lg, BcSpace.lg),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (targets.isNotEmpty) ...[
-                      SizedBox(
-                        height: _ShareTargetButton.heightOf(context),
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          children: [
-                            for (final t in targets)
-                              _ShareTargetButton(
-                                label: shareTargetLabel(l, t),
-                                onTap: () => unawaited(_share(current, t)),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: BcSpace.sm),
-                    ],
-                    // 증명사진은 크기를 맞춰야 쓸 수 있다 → 저장·공유보다 앞.
-                    if (idPhoto) ...[
-                      FilledButton.icon(
-                        key: const ValueKey('ai.toIdPhoto'),
-                        onPressed: () => context.push(
-                          Routes.idPhotoWith(
-                            spec: widget.idSpec ?? idPhotoAiSpec,
-                            source: current,
-                            fromAi: true,
-                          ),
-                        ),
-                        icon: const Icon(Icons.badge_outlined),
-                        label: Text(l.idPhotoFromAi),
-                      ),
-                      const SizedBox(height: BcSpace.sm),
-                    ],
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _saving ? null : () => unawaited(_save(current)),
-                            icon: const Icon(Icons.download_outlined),
-                            label: Text(l.aiSaveButton),
-                          ),
-                        ),
-                        const SizedBox(width: BcSpace.md),
-                        Expanded(
-                          child: idPhoto
-                              ? OutlinedButton.icon(
-                                  onPressed: () => unawaited(_share(current, null)),
-                                  icon: const Icon(Icons.ios_share),
-                                  label: Text(l.aiShareButton),
-                                )
-                              : FilledButton.icon(
-                                  onPressed: () => unawaited(_share(current, null)),
-                                  icon: const Icon(Icons.ios_share),
-                                  label: Text(l.aiShareButton),
+              // 글씨가 아주 커도 사진 자리는 남긴다 (단추 줄만 넘겨 본다).
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    BcSpace.lg,
+                    BcSpace.sm,
+                    BcSpace.lg,
+                    BcSpace.lg,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (targets.isNotEmpty) ...[
+                        SizedBox(
+                          height: _ShareTargetButton.heightOf(context),
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              for (final t in targets)
+                                _ShareTargetButton(
+                                  label: shareTargetLabel(l, t),
+                                  onTap: () => unawaited(_share(current, t)),
                                 ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(height: BcSpace.sm),
                       ],
-                    ),
-                    TextButton(onPressed: () => context.popOrHome(), child: Text(l.aiRegenerate)),
-                  ],
+                      // 증명사진은 크기를 맞춰야 쓸 수 있다 → 저장·공유보다 앞.
+                      if (idPhoto) ...[
+                        FilledButton.icon(
+                          key: const ValueKey('ai.toIdPhoto'),
+                          onPressed: () => context.push(
+                            Routes.idPhotoWith(
+                              spec: widget.idSpec ?? idPhotoAiSpec,
+                              source: current,
+                              fromAi: true,
+                            ),
+                          ),
+                          icon: const Icon(Icons.badge_outlined),
+                          label: Text(l.idPhotoFromAi),
+                        ),
+                        const SizedBox(height: BcSpace.sm),
+                      ],
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _saving ? null : () => unawaited(_save(current)),
+                              icon: const Icon(Icons.download_outlined),
+                              label: Text(l.aiSaveButton),
+                            ),
+                          ),
+                          const SizedBox(width: BcSpace.md),
+                          Expanded(
+                            child: idPhoto
+                                ? OutlinedButton.icon(
+                                    onPressed: () => unawaited(_share(current, null)),
+                                    icon: const Icon(Icons.ios_share),
+                                    label: Text(l.aiShareButton),
+                                  )
+                                : FilledButton.icon(
+                                    onPressed: () => unawaited(_share(current, null)),
+                                    icon: const Icon(Icons.ios_share),
+                                    label: Text(l.aiShareButton),
+                                  ),
+                          ),
+                        ],
+                      ),
+                      TextButton(onPressed: () => context.popOrHome(), child: Text(l.aiRegenerate)),
+                    ],
+                  ),
                 ),
               ),
             ),

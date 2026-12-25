@@ -25,11 +25,12 @@ class HomeFilm extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
+    if (projects.isEmpty) return _Empty(onStart: onStart);
     return LayoutBuilder(
       builder: (context, box) {
         final columns = isWideWidth(box.maxWidth) ? 8 : 4;
         final shown = projects.take(8).toList();
-        final rows = shown.isEmpty ? 1 : (shown.length / columns).ceil();
+        final rows = (shown.length / columns).ceil();
         Widget cell(int i) {
           if (i >= shown.length) {
             return ColoredBox(color: p.onCamera.withValues(alpha: 0.1));
@@ -78,26 +79,53 @@ class HomeFilm extends StatelessWidget {
             ],
           ),
         );
-        if (shown.isNotEmpty) return sheet;
-        return Semantics(
-          button: true,
-          child: BcPressable(
-            child: GestureDetector(
-              key: const ValueKey('home.film.empty'),
-              behavior: HitTestBehavior.opaque,
-              onTap: onStart,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        return sheet;
+      },
+    );
+  }
+}
+
+/// 아직 한 장도 없을 때: 밝은 칸 하나 (텅 빈 검은 필름은 고장처럼 보였다).
+class _Empty extends StatelessWidget {
+  const new({required this.onStart});
+
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    return Semantics(
+      button: true,
+      child: BcPressable(
+        child: Material(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(BcRadius.lg),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const ValueKey('home.film.empty'),
+            onTap: onStart,
+            child: Padding(
+              padding: const EdgeInsets.all(BcSpace.xl),
+              child: Row(
                 children: [
-                  sheet,
-                  const SizedBox(height: BcSpace.md),
-                  KeepWordsText(l.homeEmptyProjects, style: Theme.of(context).textTheme.bodyMedium),
+                  Icon(
+                    Icons.photo_library_outlined,
+                    size: BcSize.homeToolIcon,
+                    color: p.textPrimary,
+                  ),
+                  const SizedBox(width: BcSpace.lg),
+                  Expanded(
+                    child: KeepWordsText(
+                      AppLocalizations.of(context).homeEmptyProjects,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

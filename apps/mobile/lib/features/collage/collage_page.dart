@@ -12,6 +12,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/collage/collage_maker.dart';
@@ -336,13 +337,12 @@ class _CollagePageState extends ConsumerState<CollagePage> {
       canPop: !_touched && !_busy && context.canPop(),
       onBack: () => unawaited(_leave()),
       child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: l.commonClose,
-            icon: const Icon(Icons.close),
-            onPressed: () => unawaited(_leave()),
-          ),
-          title: Text(l.collageTitle),
+        appBar: BcTopBar(
+          close: true,
+          closeTooltip: l.commonClose,
+          onClose: () => unawaited(_leave()),
+          title: l.collageTitle,
+          fade: false,
           actions: [
             IconButton(
               key: const ValueKey('collage.decor'),
@@ -350,13 +350,12 @@ class _CollagePageState extends ConsumerState<CollagePage> {
               onPressed: ready ? () => unawaited(_decorate()) : null,
               icon: const Icon(Icons.draw_outlined),
             ),
-            Padding(
-              padding: const EdgeInsets.only(right: BcSpace.sm),
-              child: TextButton(
-                key: const ValueKey('collage.save'),
-                onPressed: ready ? () => unawaited(_save()) : null,
-                child: Text(_busy ? l.exportSaving : l.commonSave),
-              ),
+            BcSaveButton(
+              key: const ValueKey('collage.save'),
+              label: l.commonSave,
+              busy: _busy,
+              busyLabel: l.exportSaving,
+              onPressed: ready ? () => unawaited(_save()) : null,
             ),
           ],
         ),

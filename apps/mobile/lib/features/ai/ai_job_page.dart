@@ -7,6 +7,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -46,6 +47,7 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
   String? _templateId;
   String? _failure;
   bool _checking = false;
+  bool _stopping = false;
   int _polls = 0;
 
   /// 물어본 횟수로 잰다 (벽시계는 시험에서 멈추지 않는다).
@@ -71,7 +73,8 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
     _checking = true;
     try {
       final job = await api.job(widget.jobId);
-      if (!mounted) return;
+      // 멈추는 중이면 '실패'로 읽지 않는다 (멈춤도 서버에선 끝난 작업이다).
+      if (!mounted || _stopping) return;
       setState(() {
         _templateId = job.template;
         _polls++;
@@ -99,6 +102,32 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
     }
   }
 
+  /// 멈추기: 서버도 멈추고 앞 화면으로 (넣은 사진·말은 그대로 있다). 그 사이 다 됐으면 결과로.
+  Future<void> _stop() async {
+    if (_stopping) return;
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _stopping = true);
+    try {
+      final job = await ref.read(aiJobsProvider).stop(widget.jobId);
+      if (!mounted) return;
+      if (job.status == 'done') {
+        setState(() => _stopping = false);
+        await _check();
+        return;
+      }
+      _timer?.cancel();
+      messenger.showSnackBar(
+        SnackBar(content: Text(job.refunded ? l.aiStoppedRefund : l.aiStoppedSpent)),
+      );
+      context.popOrHome();
+    } on AiApiException {
+      if (!mounted) return;
+      setState(() => _stopping = false);
+      messenger.showSnackBar(SnackBar(content: Text(l.aiStopFailedToast)));
+    }
+  }
+
   /// 템플릿 화면에서 왔으면 뒤로(넣은 사진·말이 그대로 있다). 보관함에서 왔으면 그 템플릿을 새로 연다.
   /// 목록 밖 템플릿(말로 고치기·지우기)은 AI 탭에서 다시 한다.
   void _retry() {
@@ -118,53 +147,75 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
     final p = BcTheme.of(context);
     final failed = _failure;
     return Scaffold(
-      appBar: AppBar(title: Text(_templateId == null ? '' : aiTemplateLabel(l, _templateId!))),
+      appBar: BcTopBar(title: _templateId == null ? '' : aiTemplateLabel(l, _templateId!)),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(BcSpace.xxl),
-          child: Column(
-            children: [
-              Expanded(
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: 3 / 4,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(BcRadius.xl),
-                      child: failed == null
-                          ? const AiWorkingVisual()
-                          : ColoredBox(color: p.surface),
+          // 글씨를 아주 크게 쓰는 작은 폰에서는 아래 글·단추만 넘겨 본다 (그림이 먼저 줄어든다).
+          child: LayoutBuilder(
+            builder: (context, box) => Column(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: 3 / 4,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(BcRadius.xl),
+                        child: failed == null
+                            ? const AiWorkingVisual()
+                            : ColoredBox(color: p.surface),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: BcSpace.xl),
-              Text(
-                switch (failed) {
-                  null => l.aiWorking,
-                  'blocked' => l.aiBlockedSafety,
-                  'expired' => l.aiExpired,
-                  _ => l.aiFailed,
-                },
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
-              if (failed == null && _long) ...[
-                const SizedBox(height: BcSpace.sm),
-                Text(
-                  l.aiWorkingLong,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: box.maxHeight * 0.75),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(height: BcSpace.xl),
+                        Text(
+                          switch (failed) {
+                            null => l.aiWorking,
+                            'blocked' => l.aiBlockedSafety,
+                            'expired' => l.aiExpired,
+                            _ => l.aiFailed,
+                          },
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        if (failed == null && _long) ...[
+                          const SizedBox(height: BcSpace.sm),
+                          Text(
+                            l.aiWorkingLong,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                          ),
+                        ],
+                        if (failed == null) ...[
+                          const SizedBox(height: BcSpace.lg),
+                          OutlinedButton.icon(
+                            key: const ValueKey('ai.job.stop'),
+                            onPressed: _stopping ? null : () => unawaited(_stop()),
+                            icon: const Icon(Icons.stop_rounded),
+                            label: Text(l.aiStopButton),
+                          ),
+                        ],
+                        if (failed != null) ...[
+                          const SizedBox(height: BcSpace.lg),
+                          FilledButton(
+                            key: const ValueKey('ai.job.retry'),
+                            onPressed: _retry,
+                            child: Text(l.aiRegenerate),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ],
-              if (failed != null) ...[
-                const SizedBox(height: BcSpace.lg),
-                FilledButton(
-                  key: const ValueKey('ai.job.retry'),
-                  onPressed: _retry,
-                  child: Text(l.aiRegenerate),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),

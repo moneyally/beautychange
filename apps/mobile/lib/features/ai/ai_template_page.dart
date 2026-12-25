@@ -8,6 +8,7 @@ import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
@@ -164,7 +165,8 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
       maxLength: aiPromptMaxChars,
       maxLengthEnforcement: MaxLengthEnforcement.enforced,
       minLines: options ? 4 : 1,
-      maxLines: options ? 6 : 3,
+      // 길게 적으면 칸이 늘어나고, 그보다 길면 안에서 넘긴다.
+      maxLines: options ? 8 : 6,
       keyboardType: TextInputType.multiline,
       textInputAction: TextInputAction.done,
       // 말이 꼭 있어야 하는 템플릿은 적을 때마다 만들기 단추를 다시 판단한다.
@@ -179,7 +181,6 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
         hintMaxLines: 3,
         alignLabelWithHint: options,
         suffixIcon: PromptPasteButton(controller: _prompt, onPasted: () => _typed(t)),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(BcRadius.md)),
       ),
     );
   }
@@ -192,7 +193,7 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
     final t = _t;
     if (t == null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: const BcTopBar(),
         body: Center(child: Text(l.aiErrorUnavailable)),
       );
     }
@@ -205,7 +206,7 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
     final emptyCount = _photos.where((x) => x == null).length;
 
     return Scaffold(
-      appBar: AppBar(title: Text(aiTemplateLabel(l, t.id))),
+      appBar: BcTopBar(title: aiTemplateLabel(l, t.id)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.sm, BcSpace.lg, BcSpace.xxl),
         children: [
@@ -233,6 +234,7 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
                   flex: 2,
                   child: _Slot(
                     label: aiSlotLabel(l, t.inputs[i].label),
+                    wide: t.inputs.length == 1 && t.options.isEmpty,
                     path: _photos[i],
                     onTap: () => unawaited(_pick(slot: i)),
                     onRemove: () => setState(() {
@@ -339,10 +341,19 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
 }
 
 class _Slot extends StatelessWidget {
-  const new({required this.label, required this.path, required this.onTap, required this.onRemove});
+  const new({
+    required this.label,
+    required this.path,
+    required this.onTap,
+    required this.onRemove,
+    this.wide = false,
+  });
 
   final String label;
   final String? path;
+
+  /// 사진이 한 장뿐이면 낮고 넓은 칸 (세로로 긴 빈칸은 첫 화면 밖으로 밀렸다).
+  final bool wide;
   final VoidCallback onTap;
   final VoidCallback onRemove;
 
@@ -352,21 +363,15 @@ class _Slot extends StatelessWidget {
     final p = BcTheme.of(context);
     final theme = Theme.of(context);
     final photo = path;
-    return AspectRatio(
-      aspectRatio: 3 / 4,
-      child: Semantics(
+    return _frame(
+      context,
+      Semantics(
         button: true,
         label: photo == null ? '${l.aiSlotAddButton}, $label' : label,
         child: Material(
           color: p.surface,
           clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(BcRadius.xl),
-            side: BorderSide(
-              color: photo == null ? p.border : p.accent,
-              width: photo == null ? 1 : 2,
-            ),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BcRadius.xl)),
           child: InkWell(
             onTap: onTap,
             child: photo == null
@@ -377,7 +382,7 @@ class _Slot extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.add_a_photo_outlined, color: p.accentText, size: 32),
+                          Icon(Icons.add_a_photo_outlined, color: p.textPrimary, size: 32),
                           const SizedBox(height: BcSpace.sm),
                           Text(label, style: theme.textTheme.labelLarge),
                           const SizedBox(height: BcSpace.xxs),
@@ -414,6 +419,13 @@ class _Slot extends StatelessWidget {
       ),
     );
   }
+
+  Widget _frame(BuildContext context, Widget child) => wide
+      ? SizedBox(
+          height: MediaQuery.textScalerOf(context).scale(path == null ? 132 : 260),
+          child: child,
+        )
+      : AspectRatio(aspectRatio: 3 / 4, child: child);
 }
 
 /// 템플릿 화면 맨 위 예시(표지) 사진 + '예시' 표시. 화면 높이의 40% 를 넘지 않는다 (아래 사진 칸이 첫 화면에 보이게).

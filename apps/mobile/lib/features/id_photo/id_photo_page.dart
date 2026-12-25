@@ -5,6 +5,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/id_photo_labels.g.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
@@ -105,7 +106,7 @@ class IdPhotoPage extends ConsumerWidget {
       ),
     );
     return Scaffold(
-      appBar: AppBar(title: Text(l.idPhotoTitle)),
+      appBar: BcTopBar(title: l.idPhotoTitle),
       body: CustomScrollView(
         slivers: [
           section(

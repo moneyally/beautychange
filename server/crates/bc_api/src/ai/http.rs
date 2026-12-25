@@ -148,6 +148,15 @@ pub async fn job(
     Ok(Json(ai(&state)?.view(user, id).await?))
 }
 
+/// 만들기 멈추기. 돌려받았는지는 응답의 refunded.
+pub async fn cancel(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path(id): Path<Uuid>,
+) -> Result<Json<JobView>, ApiError> {
+    Ok(Json(ai(&state)?.cancel(user, id).await?))
+}
+
 pub async fn result(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,

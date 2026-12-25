@@ -242,6 +242,32 @@ class FakeAiApi implements AiApi {
     return _job('job-1');
   }
 
+  /// 멈춘 작업 id. [cancelError] 가 있으면 그 오류로 실패, [refunds] = 크레딧을 돌려주는지.
+  final List<String> canceled = [];
+  AiApiException? cancelError;
+  bool refunds = true;
+
+  @override
+  Future<AiJob> cancel(String id) async {
+    if (cancelError case final e?) throw e;
+    if (status != 'done') {
+      canceled.add(id);
+      status = 'failed';
+      error = 'canceled';
+    }
+    return AiJob(
+      id: id,
+      template: created.lastOrNull?.template ?? 'studio_profile',
+      status: status,
+      variants: 1,
+      credits: 1,
+      results: results,
+      error: error,
+      expired: false,
+      refunded: status == 'failed' && refunds,
+    );
+  }
+
   @override
   Future<AiJob> job(String id) async {
     jobCalls++;

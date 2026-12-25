@@ -136,7 +136,7 @@ class HomePage extends ConsumerWidget {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(BcSpace.sm, BcSpace.xl, BcSpace.sm, 0),
+                padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xl, BcSpace.lg, 0),
                 sliver: SliverToBoxAdapter(
                   // 큰 여섯. 나머지 도구는 편집기 안 탭에 다 있다.
                   child: _ToolGrid(
@@ -321,8 +321,8 @@ class _ProPill extends StatelessWidget {
   }
 }
 
-/// 도구 칸 하나: 선 아이콘 + 아래 글자.
-/// 도구 칸을 한 줄로. 아주 좁은 폰이나 큰 글자에서는 이름이 쪼개지지 않게 두 줄로 나눈다.
+/// 도구 칸: 한 줄에 셋, 칸이 크고 이름이 한 줄로 다 보인다 (여섯을 한 줄에 넣으니 글자가 쪼개졌다).
+/// 글자를 아주 크게 쓰는 폰에서는 둘씩.
 class _ToolGrid extends StatelessWidget {
   const new({required this.cells});
 
@@ -332,15 +332,22 @@ class _ToolGrid extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final need = MediaQuery.textScalerOf(context).scale(BcSize.homeToolCell);
-      final half = (cells.length / 2).ceil();
-      final each = box.maxWidth / cells.length < need ? half : cells.length;
+      final each = box.maxWidth >= need * cells.length
+          ? cells.length
+          : box.maxWidth >= need * 3
+          ? 3
+          : 2;
       return Column(
         mainAxisSize: MainAxisSize.min,
+        spacing: BcSpace.sm,
         children: [
           for (var from = 0; from < cells.length; from += each)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [for (final cell in cells.skip(from).take(each)) Expanded(child: cell)],
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: BcSpace.sm,
+                children: [for (final cell in cells.skip(from).take(each)) Expanded(child: cell)],
+              ),
             ),
         ],
       );
@@ -359,24 +366,27 @@ class _ToolCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = BcTheme.of(context);
     return BcPressable(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(BcRadius.md),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxs, vertical: BcSpace.sm),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: BcSize.homeToolIcon, color: p.textPrimary),
-              const SizedBox(height: BcSpace.xs),
-              Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-            ],
+      child: Material(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(BcRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: BcSpace.xs, vertical: BcSpace.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: BcSize.homeToolIcon, color: p.textPrimary),
+                const SizedBox(height: BcSpace.sm),
+                KeepWordsText(
+                  label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: p.textPrimary),
+                ),
+              ],
+            ),
           ),
         ),
       ),

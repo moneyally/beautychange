@@ -4,6 +4,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/account/account_service.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -100,7 +101,7 @@ class _EmailLoginPageState extends ConsumerState<EmailLoginPage> {
     final busy = ref.watch(accountProvider.select((s) => s.busy));
     final canReset = ref.watch(authOptionsProvider).value?.passwordReset ?? false;
     return Scaffold(
-      appBar: AppBar(title: Text(l.emailTitle)),
+      appBar: BcTopBar(title: l.emailTitle),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(BcSpace.xl),

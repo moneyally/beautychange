@@ -254,6 +254,8 @@ void main() {
   group('목록', () {
     testWidgets('지워도 되돌릴 수 있고, 자리와 값이 그대로다', (tester) async {
       final (app, _) = await open(tester, presets: [soft, bright]);
+      await tester.ensureVisible(key('preset.manage'));
+      await tester.pumpAndSettle();
       await tester.tap(key('preset.manage'));
       await tester.pumpAndSettle();
       await tester.tap(key('preset.delete.soft'));

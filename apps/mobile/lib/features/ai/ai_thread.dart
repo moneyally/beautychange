@@ -1,0 +1,207 @@
+import 'dart:async';
+
+import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:edit_core/edit_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+enum AiTurnStatus { sending, making, done, failed, blocked, stopped }
+
+/// 대화 한 마디: 내가 보낸 사진·말과 그 결과. 결과 사진은 보관함([aiHistoryProvider])에서 [jobId] 로 찾는다.
+@immutable
+class AiTurn {
+  const new({
+    required this.id,
+    required this.photo,
+    required this.prompt,
+    this.status = AiTurnStatus.sending,
+    this.jobId,
+    this.problem,
+    this.refunded = true,
+  });
+
+  final int id;
+  final String photo;
+  final String prompt;
+  final AiTurnStatus status;
+  final String? jobId;
+
+  /// 보내지도 못했을 때의 까닭 (네트워크·크레딧 등).
+  final AiProblem? problem;
+
+  /// 멈췄을 때 크레딧을 돌려받았는지.
+  final bool refunded;
+
+  bool get active => status == AiTurnStatus.sending || status == AiTurnStatus.making;
+
+  AiTurn copyWith({AiTurnStatus? status, String? jobId, AiProblem? problem, bool? refunded}) =>
+      AiTurn(
+        id: id,
+        photo: photo,
+        prompt: prompt,
+        status: status ?? this.status,
+        jobId: jobId ?? this.jobId,
+        problem: problem ?? this.problem,
+        refunded: refunded ?? this.refunded,
+      );
+}
+
+/// AI 탭의 대화 (오너 2026-12-25). 탭을 옮겨 다녀도 이어서 만들고, 앱을 끄면 비워진다 — 만든 사진은 보관함에 남는다.
+/// 한 번에 하나만 만든다: 만드는 동안 [send] 는 받지 않고, [stop] 으로 멈춘다.
+class AiThread extends Notifier<List<AiTurn>> {
+  static const poll = Duration(seconds: 2);
+
+  Timer? _timer;
+  int _next = 0;
+  bool _checking = false;
+  final _clock = Stopwatch();
+
+  @override
+  List<AiTurn> build() {
+    ref.onDispose(() => _timer?.cancel());
+    return const [];
+  }
+
+  AiTurn? get active => state.where((t) => t.active).firstOrNull;
+
+  void _set(int id, AiTurn Function(AiTurn) f) => state = [
+    for (final t in state)
+      if (t.id == id) f(t) else t,
+  ];
+
+  AiTurn? _find(int id) => state.where((t) => t.id == id).firstOrNull;
+
+  Future<void> send({
+    required AiTemplateDef template,
+    required String photo,
+    required String prompt,
+  }) async {
+    if (active != null) return;
+    final id = _next++;
+    state = [...state, AiTurn(id: id, photo: photo, prompt: prompt)];
+    _clock
+      ..reset()
+      ..start();
+    ref.read(analyticsProvider).aiJobStart(typeValue: template.id);
+    final jobs = ref.read(aiJobsProvider);
+    try {
+      final job = await jobs.start(
+        template: template,
+        photoPaths: [photo],
+        variants: 1,
+        prompt: prompt,
+        consentOther: false,
+        clientKey: newClientKey(),
+      );
+      if (!ref.mounted) return;
+      // 보내는 사이에 멈췄다 → 서버에서도 멈춘다.
+      final now = _find(id);
+      // 대화를 비웠으면 그대로 만들게 둔다 (보관함에서 받는다).
+      if (now == null) return;
+      if (now.status != AiTurnStatus.sending) {
+        await _cancel(id, job.id);
+        return;
+      }
+      _set(id, (t) => t.copyWith(status: AiTurnStatus.making, jobId: job.id));
+      _timer?.cancel();
+      _timer = Timer.periodic(poll, (_) => unawaited(_check(id, job.id, template.id)));
+      await _check(id, job.id, template.id);
+    } on Object catch (e) {
+      if (!ref.mounted || _find(id)?.status == AiTurnStatus.stopped) return;
+      _set(id, (t) => t.copyWith(status: AiTurnStatus.failed, problem: aiProblemOf(e)));
+    }
+  }
+
+  Future<void> _check(int id, String jobId, String template) async {
+    final api = ref.read(aiApiProvider);
+    if (_checking || api == null || _find(id)?.status != AiTurnStatus.making) return;
+    _checking = true;
+    try {
+      final job = await api.job(jobId);
+      if (!ref.mounted || _find(id)?.status != AiTurnStatus.making) return;
+      final entry = await collectAiJob(api, ref.read(aiHistoryProvider.notifier), job);
+      if (!ref.mounted || entry == null || _find(id)?.status != AiTurnStatus.making) return;
+      _timer?.cancel();
+      final ms = _clock.elapsedMilliseconds;
+      final analytics = ref.read(analyticsProvider);
+      final status = switch (entry.status) {
+        'done' => AiTurnStatus.done,
+        'blocked' => AiTurnStatus.blocked,
+        _ => AiTurnStatus.failed,
+      };
+      if (status == AiTurnStatus.done) {
+        analytics.aiJobSuccess(typeValue: template, latencyMs: ms);
+      } else {
+        analytics.aiJobFail(
+          typeValue: template,
+          latencyMs: ms,
+          reason: status == AiTurnStatus.blocked ? EvReason.safety : EvReason.server,
+        );
+        ref.invalidate(aiCreditsProvider);
+      }
+      _set(id, (t) => t.copyWith(status: status));
+    } on AiApiException {
+      // 잠깐 끊김은 다음 차례에 다시 묻는다.
+    } finally {
+      _checking = false;
+    }
+  }
+
+  /// 멈추기. 누르는 순간 화면은 멈추고, 서버 멈추기는 뒤에서. 닿지 않으면 다시 만드는 중으로 되돌리고 false.
+  Future<bool> stop() async {
+    final turn = active;
+    if (turn == null) return true;
+    _set(turn.id, (t) => t.copyWith(status: AiTurnStatus.stopped));
+    final job = turn.jobId;
+    // 아직 보내는 중이면 send 가 답을 받는 즉시 멈춘다.
+    return job == null || await _cancel(turn.id, job);
+  }
+
+  Future<bool> _cancel(int id, String jobId) async {
+    try {
+      final job = await ref.read(aiJobsProvider).stop(jobId);
+      if (!ref.mounted) return true;
+      if (job.status == 'done') {
+        // 멈추기 직전에 다 됐다 → 만든 사진을 버리지 않고 보여 준다.
+        _set(id, (t) => t.copyWith(status: AiTurnStatus.making, jobId: jobId));
+        await _check(id, jobId, job.template);
+      } else {
+        _timer?.cancel();
+        _set(id, (t) => t.copyWith(jobId: jobId, refunded: job.refunded));
+      }
+      return true;
+    } on AiApiException {
+      if (!ref.mounted) return false;
+      _set(id, (t) => t.copyWith(status: AiTurnStatus.making, jobId: jobId));
+      _resume(id, jobId);
+      return false;
+    }
+  }
+
+  void _resume(int id, String jobId) {
+    final template = ref
+        .read(aiHistoryProvider)
+        .where((e) => e.jobId == jobId)
+        .firstOrNull
+        ?.template;
+    _timer?.cancel();
+    _timer = Timer.periodic(poll, (_) => unawaited(_check(id, jobId, template ?? '')));
+  }
+
+  /// 처음부터. 만드는 중이면 그 사진은 보관함에서 이어서 받는다.
+  void clear() {
+    _timer?.cancel();
+    state = const [];
+  }
+}
+
+final aiThreadProvider = NotifierProvider<AiThread, List<AiTurn>>(AiThread.new);
+
+/// 한 마디의 결과 사진 (신고해서 숨겼으면 없다).
+String? aiTurnResult(AiTurn turn, List<AiHistoryEntry> history) => turn.status != AiTurnStatus.done
+    ? null
+    : history.where((e) => e.jobId == turn.jobId).firstOrNull?.paths.firstOrNull;

@@ -12,6 +12,7 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/core/widgets/picture_queue.dart';
@@ -376,21 +377,17 @@ class _BatchPageState extends ConsumerState<BatchPage> {
       canPop: !_dirty && saving == null && context.canPop(),
       onBack: () => unawaited(_leave()),
       child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: l.commonClose,
-            icon: const Icon(Icons.close),
-            onPressed: saving == null ? () => unawaited(_leave()) : null,
-          ),
-          title: Text(l.batchTitle),
+        appBar: BcTopBar(
+          close: true,
+          closeTooltip: l.commonClose,
+          onClose: saving == null ? () => unawaited(_leave()) : null,
+          title: l.batchTitle,
+          fade: false,
           actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: BcSpace.sm),
-              child: TextButton(
-                key: const ValueKey('batch.save'),
-                onPressed: can ? () => unawaited(_save()) : null,
-                child: Text(l.commonSave),
-              ),
+            BcSaveButton(
+              key: const ValueKey('batch.save'),
+              label: l.commonSave,
+              onPressed: can ? () => unawaited(_save()) : null,
             ),
           ],
         ),

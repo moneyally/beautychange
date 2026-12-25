@@ -54,7 +54,64 @@ final FutureProvider<int> aiCreditsProvider = FutureProvider.autoDispose<int>((r
   return await api.credits();
 });
 
-/// 만들기 한 번: 사진 줄이기 → 서버에 보내기 → 보관함에 '만드는 중' 넣기.
+/// 만들기 시작·멈추기 (화면과 대화 기록이 같이 쓴다).
+class AiJobs {
+  const new(this._ref);
+
+  final Ref _ref;
+
+  /// 만들기 한 번: 사진 줄이기 → 서버에 보내기 → 보관함에 '만드는 중' 넣기.
+  Future<AiJob> start({
+    required AiTemplateDef template,
+    required List<String> photoPaths,
+    required int variants,
+    required String? prompt,
+    required bool consentOther,
+    required String clientKey,
+    List<Uint8List>? prepared,
+    Uint8List? mask,
+  }) async {
+    final api = _ref.read(aiApiProvider);
+    if (api == null) throw const AiApiException('ai_unavailable');
+    await api.ensureDevice(birthYear: _ref.read(appSettingsProvider).birthYear);
+    final images = <Uint8List>[...?prepared];
+    for (final p in prepared == null ? photoPaths : const <String>[]) {
+      try {
+        images.add(await prepareForUpload(await File(p).readAsBytes()));
+      } on Object {
+        throw const AiApiException('unsupported_media');
+      }
+    }
+    final job = await api.create(
+      AiJobRequest(
+        template: template.id,
+        images: images,
+        variants: variants,
+        prompt: template.customPrompt ? prompt : null,
+        consentOther: consentOther,
+        clientKey: clientKey,
+        mask: mask,
+      ),
+    );
+    await _ref.read(aiHistoryProvider.notifier).started(job.id, template.id);
+    _ref.invalidate(aiCreditsProvider);
+    return job;
+  }
+
+  /// 멈추기. 멈췄으면 보관함에서도 뺀다. 그 사이 다 됐으면(status done) 그대로 둔다 — 부른 쪽이 결과를 연다.
+  Future<AiJob> stop(String jobId) async {
+    final api = _ref.read(aiApiProvider);
+    if (api == null) throw const AiApiException('ai_unavailable');
+    final job = await api.cancel(jobId);
+    if (job.status == 'failed') await _ref.read(aiHistoryProvider.notifier).remove(jobId);
+    _ref.invalidate(aiCreditsProvider);
+    return job;
+  }
+}
+
+final aiJobsProvider = Provider<AiJobs>(AiJobs.new);
+
+/// 화면에서 만들기 한 번.
 Future<AiJob> startAiJob(
   WidgetRef ref, {
   required AiTemplateDef template,
@@ -67,33 +124,18 @@ Future<AiJob> startAiJob(
   /// 이미 줄여 둔 PNG (붓 화면처럼 사진 크기를 미리 알아야 할 때). 있으면 사진 경로는 안 읽는다.
   List<Uint8List>? prepared,
   Uint8List? mask,
-}) async {
-  final api = ref.read(aiApiProvider);
-  if (api == null) throw const AiApiException('ai_unavailable');
-  await api.ensureDevice(birthYear: ref.read(appSettingsProvider).birthYear);
-  final images = <Uint8List>[...?prepared];
-  for (final p in prepared == null ? photoPaths : const <String>[]) {
-    try {
-      images.add(await prepareForUpload(await File(p).readAsBytes()));
-    } on Object {
-      throw const AiApiException('unsupported_media');
-    }
-  }
-  final job = await api.create(
-    AiJobRequest(
-      template: template.id,
-      images: images,
+}) => ref
+    .read(aiJobsProvider)
+    .start(
+      template: template,
+      photoPaths: photoPaths,
       variants: variants,
-      prompt: template.customPrompt ? prompt : null,
+      prompt: prompt,
       consentOther: consentOther,
       clientKey: clientKey,
+      prepared: prepared,
       mask: mask,
-    ),
-  );
-  await ref.read(aiHistoryProvider.notifier).started(job.id, template.id);
-  ref.invalidate(aiCreditsProvider);
-  return job;
-}
+    );
 
 /// 끝난 작업의 결과를 받아 보관함에 넣는다. 아직 안 끝났으면 null.
 Future<AiHistoryEntry?> collectAiJob(AiApi api, AiHistory history, AiJob job) async {

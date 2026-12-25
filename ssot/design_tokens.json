@@ -1,10 +1,11 @@
 {
-  "$comment": "디자인 토큰 — SSOT (설계서 21.1). 생성물: apps/mobile/lib/core/design/tokens.g.dart. 위젯에 색·간격·시간 숫자를 직접 쓰지 않는다. 색 방향(2026-12-24 다시 조사, docs/research/design_2026_2027.md): 차가운 무채색 바탕(베이지·살구색 없음) + 선명한 핑크 포인트 하나 + 카메라는 늘 순검정. 라이트는 순백, 다크는 거의 검정(#0A0A0C) 위 한 단계 밝은 층. accent 는 지금 고른 것·저장 버튼에만, accentSoft 는 PRO 배지·선택 칩 바탕에만 쓴다.",
+  "$comment": "디자인 토큰 — SSOT (설계서 21.1). 생성물: apps/mobile/lib/core/design/tokens.g.dart. 위젯에 색·간격·시간 숫자를 직접 쓰지 않는다. 색 방향(2026-12-24 다시 조사, docs/research/design_2026_2027.md): 차가운 무채색 바탕(베이지·살구색 없음) + 선명한 핑크 포인트 하나 + 카메라는 늘 순검정. 라이트는 순백, 다크는 거의 검정(#0A0A0C) 위 한 단계 밝은 층. (2026-12-25 다시 손봄, ADR 0060) 누르는 단추는 검정 알약, accent 는 지금 고른 것·세기에만, accentSoft 는 PRO 배지·선택 칩 바탕에만 쓴다. 칸을 나누는 선은 안 긋고 여백으로 나눈다.",
   "color": {
     "dark": {
       "canvas": "#0A0A0C",
       "surface": "#141417",
       "surfaceRaised": "#26262B",
+      "surfaceSelected": "#2E2E34",
       "border": "#2B2B31",
       "textPrimary": "#F5F5F7",
       "textSecondary": "#A8A8B3",
@@ -32,6 +33,7 @@
       "canvas": "#FFFFFF",
       "surface": "#F5F6F8",
       "surfaceRaised": "#FFFFFF",
+      "surfaceSelected": "#ECEDF0",
       "border": "#E3E5EA",
       "textPrimary": "#0B0C0F",
       "textSecondary": "#4B5059",
@@ -186,38 +188,38 @@
   },
   "type": {
     "display": {
-      "size": 26,
-      "height": 34,
+      "size": 29,
+      "height": 38,
       "weight": 700, "tracking": -0.4
     },
     "title": {
-      "size": 20,
-      "height": 28,
+      "size": 22,
+      "height": 30,
       "weight": 600, "tracking": -0.3
     },
     "headline": {
-      "size": 17,
-      "height": 24,
+      "size": 18,
+      "height": 26,
       "weight": 600, "tracking": -0.2
     },
     "body": {
-      "size": 15,
-      "height": 22,
+      "size": 16,
+      "height": 24,
       "weight": 400
     },
     "button": {
       "size": 16,
-      "height": 22,
+      "height": 24,
       "weight": 600
     },
     "label": {
-      "size": 13,
-      "height": 18,
+      "size": 14,
+      "height": 20,
       "weight": 500
     },
     "caption": {
-      "size": 12,
-      "height": 16,
+      "size": 13,
+      "height": 18,
       "weight": 400
     }
   },
@@ -229,12 +231,27 @@
     "crossfade": 150,
     "toast": 800,
     "focusRing": 900,
+    "copied": 1500,
     "twinkle": 1600,
     "workingLoop": 2800,
     "bannerHold": 5000
   },
   "size": {
     "touchTarget": 48,
+    "roundButton": 44,
+    "backIcon": 20,
+    "tabIcon": 26,
+    "tabPillW": 60,
+    "tabPillH": 40,
+    "tabShutter": 54,
+    "topBar": 60,
+    "composerButton": 40,
+    "composerRadius": 28,
+    "composerPhoto": 72,
+    "threadPhotoW": 108,
+    "threadPhotoH": 144,
+    "threadMakingW": 210,
+    "threadMakingH": 280,
     "shutter": 76,
     "toolIcon": 24,
     "faceChip": 36,
@@ -245,7 +262,7 @@
     "edgeGestureInset": 24,
     "homeToolIcon": 30,
     "homeMark": 36,
-    "homeToolCell": 56,
+    "homeToolCell": 92,
     "contentMax": 720,
     "breakMedium": 600,
     "gridCardMax": 240,

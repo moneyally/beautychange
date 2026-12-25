@@ -12,6 +12,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
@@ -157,13 +158,11 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
     final theme = Theme.of(context);
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        leading: IconButton(
-          tooltip: l.commonClose,
-          icon: const Icon(Icons.close),
-          onPressed: () => context.popOrHome(false),
-        ),
+      appBar: BcTopBar(
+        clear: true,
+        close: true,
+        closeTooltip: l.commonClose,
+        onClose: () => context.popOrHome(false),
       ),
       body: SafeArea(
         top: false,
@@ -176,8 +175,8 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                   padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
                   children: [
                     if (box.maxHeight >= _tallScreen) ...[
-                      const _ProFilters(),
-                      const SizedBox(height: BcSpace.xxl),
+                      _ProFilters(height: box.maxHeight >= _roomyScreen ? 120 : 84),
+                      const SizedBox(height: BcSpace.lg),
                     ],
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
@@ -195,7 +194,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                       }),
                     ])
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(BcSpace.xxl, 0, BcSpace.xxl, BcSpace.md),
+                        padding: const EdgeInsets.fromLTRB(BcSpace.xxl, 0, BcSpace.xxl, BcSpace.sm),
                         child: Row(
                           children: [
                             Icon(Icons.check, color: BcTheme.of(context).accentText),
@@ -204,7 +203,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                           ],
                         ),
                       ),
-                    const SizedBox(height: BcSpace.xl),
+                    const SizedBox(height: BcSpace.md),
                     ...switch (offers) {
                       AsyncData(:final value) when _plans(value, rc).isNotEmpty => [
                         for (final o in _plans(value, rc))
@@ -288,6 +287,9 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
 
   /// 이 높이보다 짧은 화면(작은 폰·가로 화면·큰 글씨)에서는 사진을 빼서 상품 목록이 첫 화면에 보이게 한다.
   static const _tallScreen = 760.0;
+
+  /// 이보다 낮은 폰은 사진 줄을 낮춘다 (고른 이용권 칸이 결제 버튼에 가려지지 않게).
+  static const _roomyScreen = 900.0;
 
   static Widget _title(BuildContext context, AppLocalizations l) => KeepWordsText(
     l.paywallTitle,
@@ -478,10 +480,11 @@ final List<FilterDef> paywallFilters = [
 
 /// PRO 필터를 실제로 입힌 사진 줄 (묶음마다 하나). 옆으로 밀어 볼 수 있다.
 class _ProFilters extends ConsumerWidget {
-  const new();
+  const new({required this.height});
+
+  final double height;
 
   static const double _width = 96;
-  static const double _height = 120;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -493,7 +496,7 @@ class _ProFilters extends ConsumerWidget {
         .scale((label?.fontSize ?? 0) * (label?.height ?? 1));
     return SizedBox(
       key: const ValueKey('paywall.hero'),
-      height: _height + BcSpace.xs + line.ceilToDouble(),
+      height: height + BcSpace.xs + line.ceilToDouble(),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
@@ -506,7 +509,7 @@ class _ProFilters extends ConsumerWidget {
             children: [
               SizedBox(
                 width: _width,
-                height: _height,
+                height: height,
                 child: FutureBuilder(
                   future: thumbs.of(paywallFilters[i]),
                   builder: (_, s) => ColoredBox(

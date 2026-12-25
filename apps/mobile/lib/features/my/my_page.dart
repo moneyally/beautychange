@@ -11,6 +11,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/storage/temp_files.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/choice_sheet.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -37,7 +38,7 @@ class MyPage extends ConsumerWidget {
     final language = ref.watch(appSettingsProvider.select((s) => s.language));
     final temp = ref.watch(tempFilesSizeProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(l.myTitle)),
+      appBar: BcTopBar(title: l.myTitle, large: true),
       body: ListView(
         padding: const EdgeInsets.only(bottom: BcSpace.xxl),
         children: [
@@ -333,10 +334,7 @@ class _Gap extends StatelessWidget {
   const new();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: BcSpace.sm),
-    child: Divider(height: 1, indent: BcSpace.lg, endIndent: BcSpace.lg),
-  );
+  Widget build(BuildContext context) => const SizedBox(height: BcSpace.xl);
 }
 
 /// 탭은 한 번 열리면 살아 있어서, 다른 탭에서 사진을 만든 뒤 돌아오면 임시 파일 크기가 옛 숫자로 남는다.

@@ -7,6 +7,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/id_photo_labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/id_photo/id_photo_maker.dart';
@@ -202,7 +203,7 @@ class _IdPhotoEditPageState extends ConsumerState<IdPhotoEditPage> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(idPhotoLabel(l, _spec.id))),
+      appBar: BcTopBar(title: idPhotoLabel(l, _spec.id)),
       body: switch (_load) {
         _Load.working => Center(
           child: Column(

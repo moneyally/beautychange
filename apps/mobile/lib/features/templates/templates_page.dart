@@ -9,6 +9,7 @@ import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/choice_sheet.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
@@ -243,8 +244,9 @@ class _TemplatesPageState extends ConsumerState<TemplatesPage> {
       TemplateScope.all || TemplateScope.popular => l.templatesEmptySearch,
     };
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l.templatesTitle),
+      appBar: BcTopBar(
+        title: l.templatesTitle,
+        large: true,
         actions: [
           if (ai)
             IconButton(
@@ -419,10 +421,10 @@ class _Masonry extends StatelessWidget {
   }
 }
 
-/// 필터 [사용] 시트에서 고른 것. none = 아무것도 안 골라진 시작 값(✓ 없음).
+/// 필터를 눌렀을 때 시트에서 고른 것. none = 아무것도 안 골라진 시작 값(✓ 없음).
 enum _FilterUse { none, camera, photo }
 
-/// 카드 하나: 그림(AI 표지 / 필터 견본) + 아래 ☆ · [사용].
+/// 카드 하나: 그림(AI 표지 / 필터 견본) + 오른쪽 위 ☆. 카드를 누르면 쓴다 (밑에 따로 있던 [사용] 줄은 없앴다).
 class _TemplateCard extends ConsumerWidget {
   const new({required this.item});
 
@@ -478,47 +480,49 @@ class _TemplateCard extends ConsumerWidget {
       ..watch(templateShelfProvider)
       ..watch(appSettingsProvider.select((s) => s.favoriteFilters));
     final fav = ref.read(templateShelfProvider.notifier).isFavorite(item.key);
-    return Column(
+    return Stack(
       key: ValueKey('templates.card.${item.key}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        switch (item) {
-          AiItem(:final t) => AspectRatio(
-            aspectRatio: AiCoverCard.aspect,
-            child: AiCoverCard(template: t, onTap: () => _use(context, ref)),
-          ),
-          FilterItem(:final f) => AspectRatio(
-            aspectRatio: 1,
-            child: _FilterCard(filter: f, onTap: () => _use(context, ref)),
-          ),
-        },
-        Row(
-          children: [
-            IconButton(
-              key: ValueKey('templates.fav.${item.key}'),
-              tooltip: fav ? l.templatesFavoriteRemove : l.templatesFavoriteAdd,
-              isSelected: fav,
-              onPressed: () => ref.read(templateShelfProvider.notifier).toggleFavorite(item.key),
-              icon: Icon(Icons.star_border, color: p.textSecondary),
-              selectedIcon: Icon(Icons.star, color: p.accentText),
+        // 카드 전체가 [쓰기] 단추다.
+        KeyedSubtree(
+          key: ValueKey('templates.use.${item.key}'),
+          child: switch (item) {
+            AiItem(:final t) => AspectRatio(
+              aspectRatio: AiCoverCard.aspect,
+              child: AiCoverCard(template: t, onTap: () => _use(context, ref)),
             ),
-            const Spacer(),
-            Flexible(
-              flex: 4,
-              child: TextButton(
-                key: ValueKey('templates.use.${item.key}'),
-                onPressed: () => _use(context, ref),
-                child: Text(l.templatesUseButton, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
+            FilterItem(:final f) => AspectRatio(
+              aspectRatio: 1,
+              child: _FilterCard(filter: f, onTap: () => _use(context, ref)),
             ),
-          ],
+          },
+        ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: IconButton(
+            key: ValueKey('templates.fav.${item.key}'),
+            tooltip: fav ? l.templatesFavoriteRemove : l.templatesFavoriteAdd,
+            isSelected: fav,
+            style: IconButton.styleFrom(
+              backgroundColor: p.scrim.withValues(alpha: 0.28),
+              fixedSize: const Size.square(BcSize.faceChip),
+              minimumSize: const Size.square(BcSize.faceChip),
+              padding: EdgeInsets.zero,
+              iconSize: BcSize.backIcon,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            onPressed: () => ref.read(templateShelfProvider.notifier).toggleFavorite(item.key),
+            icon: Icon(Icons.star_border_rounded, color: p.onCamera),
+            selectedIcon: Icon(Icons.star_rounded, color: p.onCamera),
+          ),
         ),
       ],
     );
   }
 }
 
-/// 필터 카드: 견본 사진에 그 필터를 입힌 그림 + 이름. 오른쪽 위 ◐ 를 누르는 동안 원본.
+/// 필터 카드: 견본 사진에 그 필터를 입힌 그림 + 이름. 왼쪽 위 ◐ 를 누르는 동안 원본.
 class _FilterCard extends ConsumerStatefulWidget {
   const new({required this.filter, required this.onTap});
 
@@ -619,7 +623,7 @@ class _FilterCardState extends ConsumerState<_FilterCard> {
                 ),
                 Positioned(
                   top: 0,
-                  right: 0,
+                  left: 0,
                   child: Tooltip(
                     message: l.templatesCompareHold,
                     child: Listener(

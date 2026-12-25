@@ -1,6 +1,6 @@
-import 'dart:ui' show Tristate;
 
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/app/tab_bar.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
@@ -109,7 +109,7 @@ void main() {
       final app = TestApp(aiApi: ai ? FakeAiApi() : null);
       await app.pump(tester, location: Routes.my);
       final shutter = find.byKey(const ValueKey('tab.shutter'));
-      final width = tester.getSize(find.byType(TextTabBar)).width;
+      final width = tester.getSize(find.byType(BcTabBar)).width;
       expect(tester.getCenter(shutter).dx, closeTo(width / 2, 1));
       await tester.tap(shutter);
       await tester.pumpAndSettle();
@@ -188,19 +188,6 @@ void main() {
     final app = TestApp();
     await app.pump(tester);
     expect(find.text(en.homeBannerTitle), findsNothing);
-  });
-
-  testWidgets('아래 탭은 글자만 있고 고른 탭이 선택으로 읽힌다', (tester) async {
-    final app = TestApp();
-    await app.pump(tester);
-    expect(find.byType(NavigationBar), findsNothing);
-    final handle = tester.ensureSemantics();
-    final home = tester.getSemantics(find.text(en.tabHome)).getSemanticsData();
-    expect(home.flagsCollection.isSelected, Tristate.isTrue);
-    expect(home.flagsCollection.isButton, isTrue);
-    final other = tester.getSemantics(find.text(en.tabMy)).getSemanticsData();
-    expect(other.flagsCollection.isSelected, Tristate.isFalse);
-    handle.dispose();
   });
 
   testWidgets('결제 화면은 어두운 판이고 키 큰 화면에서는 PRO 필터 사진 줄이 있다', (tester) async {

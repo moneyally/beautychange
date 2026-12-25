@@ -34,6 +34,17 @@ pub const JOB_KIND: &str = "ai.template";
 /// 일꾼 임대 시간. OpenAI 요청 시간 상한(170초)보다 길게.
 pub const LEASE: Duration = Duration::from_secs(200);
 
+/// 이미 만들기 시작한 뒤에 멈춰도 크레딧을 돌려주는 횟수 (한 사람, 24시간). 줄 서 있을 때 멈추면 세지 않고 늘 돌려준다.
+/// 시작한 뒤엔 우리가 이미 이미지 요금을 내므로, 만들고 멈추기를 되풀이해 요금만 태우지 못하게 한다.
+pub const LATE_CANCEL_REFUNDS: i64 = 3;
+
+/// 멈춘 작업의 error 값. 뒤의 것은 크레딧을 돌려주지 않는다.
+const CANCELED: &str = "canceled";
+const CANCELED_SPENT: &str = "canceled_spent";
+
+/// 만드는 동안 멈췄는지 보는 간격.
+const STOP_POLL: Duration = Duration::from_secs(2);
+
 /// 앱이 보낸 만들기 요청 (사진은 이미 바이트로 받음).
 pub struct NewJob {
     pub template: String,
@@ -55,8 +66,10 @@ pub struct JobView {
     pub credits: i64,
     /// 다 만들었고 아직 지우지 않았으면 결과 장 수.
     pub results: u32,
-    /// blocked (안전 정책 거절) | failed. 실패하면 크레딧은 돌려받았다.
+    /// blocked (안전 정책 거절) | canceled (본인이 멈춤) | failed.
     pub error: Option<&'static str>,
+    /// 끝나지 못했고 크레딧을 돌려받았는지.
+    pub refunded: bool,
     pub expired: bool,
 }
 
@@ -317,12 +330,92 @@ impl AiService {
             },
             error: match (status.as_str(), error.as_deref()) {
                 ("failed", Some("blocked")) => Some("blocked"),
+                ("failed", Some(CANCELED | CANCELED_SPENT)) => Some("canceled"),
                 ("failed", _) => Some("failed"),
                 _ => None,
             },
+            refunded: status == "failed" && error.as_deref() != Some(CANCELED_SPENT),
             expired,
             status,
         })
+    }
+
+    /// 본인이 멈추기. 이미 끝난 작업이면 아무것도 안 바꾸고 그 상태를 돌려준다 (다 된 결과는 그대로 볼 수 있다).
+    /// 넣은 사진은 다음 정리 때 지운다 (보관 시간을 지금으로 당김).
+    pub async fn cancel(&self, user: Uuid, id: Uuid) -> Result<JobView, ApiError> {
+        let mut tx = self.db.begin().await?;
+        // 같은 사람의 멈추기 둘이 동시에 와도 횟수를 같이 세지 않게 사용자 줄부터 잠근다.
+        sqlx::query("SELECT id FROM users WHERE id = $1 FOR UPDATE")
+            .bind(user)
+            .execute(&mut *tx)
+            .await?;
+        let status: Option<String> = sqlx::query_scalar(
+            "SELECT status FROM ai_jobs WHERE id = $1 AND user_id = $2 AND kind = $3 FOR UPDATE",
+        )
+        .bind(id)
+        .bind(user)
+        .bind(JOB_KIND)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let started = match status.as_deref() {
+            None => return Err(ApiError::NotFound),
+            Some("queued") => false,
+            Some("running") => true,
+            Some(_) => {
+                tx.rollback().await?;
+                return self.view(user, id).await;
+            }
+        };
+        let late: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM ai_jobs WHERE user_id = $1 AND kind = $2 AND error = $3
+               AND attempts > 0 AND updated_at > now() - interval '24 hours'",
+        )
+        .bind(user)
+        .bind(JOB_KIND)
+        .bind(CANCELED)
+        .fetch_one(&mut *tx)
+        .await?;
+        let refund = !started || late < LATE_CANCEL_REFUNDS;
+        sqlx::query(
+            "UPDATE ai_jobs SET status = 'failed', error = $2, lease_until = NULL,
+                    expires_at = now(), updated_at = now() WHERE id = $1",
+        )
+        .bind(id)
+        .bind(if refund { CANCELED } else { CANCELED_SPENT })
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        self.refund_if_failed(id).await?;
+        self.view(user, id).await
+    }
+
+    /// 만드는 동안 본인이 멈췄는지 가끔 본다 → 멈췄으면 바깥 요청을 그 자리에서 끊는다.
+    async fn stopped(&self, id: Uuid) {
+        loop {
+            tokio::time::sleep(STOP_POLL).await;
+            let status: Result<Option<String>, _> =
+                sqlx::query_scalar("SELECT status FROM ai_jobs WHERE id = $1")
+                    .bind(id)
+                    .fetch_optional(&self.db)
+                    .await;
+            if matches!(status, Ok(Some(s)) if s == "failed") {
+                return;
+            }
+        }
+    }
+
+    /// 멈춘 작업에 늦게 온 결과를 남기지 않는다 (다른 일꾼이 다시 잡은 작업은 건드리지 않는다).
+    async fn drop_if_stopped(&self, id: Uuid) -> anyhow::Result<()> {
+        let failed: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM ai_jobs WHERE id = $1 AND status = 'failed')",
+        )
+        .bind(id)
+        .fetch_one(&self.db)
+        .await?;
+        if failed {
+            self.storage.delete_prefix(&prefix(id)).await?;
+        }
+        Ok(())
     }
 
     /// 결과 한 장 (PNG).
@@ -352,7 +445,14 @@ impl AiService {
         let Some(job) = q.claim(&[JOB_KIND], LEASE).await? else {
             return Ok(false);
         };
-        match self.run(&job).await {
+        let made = tokio::select! {
+            made = self.run(&job) => made,
+            () = self.stopped(job.id) => {
+                self.drop_if_stopped(job.id).await?;
+                return Ok(true);
+            }
+        };
+        match made {
             Ok(images) => {
                 for (i, img) in images.iter().enumerate() {
                     self.storage.put(&key_out(job.id, i as u32), img).await?;
@@ -365,7 +465,9 @@ impl AiService {
                 .bind(job.lease_until)
                 .execute(&self.db)
                 .await?;
-                q.complete(&job, Some(&prefix(job.id))).await?;
+                if !q.complete(&job, Some(&prefix(job.id))).await? {
+                    self.drop_if_stopped(job.id).await?;
+                }
             }
             Err(EditError::Transient(msg)) => {
                 let wait = Duration::from_secs(15 * u64::from(job.attempts.max(1) as u32));
@@ -456,7 +558,8 @@ impl AiService {
     pub async fn refund_if_failed(&self, id: Uuid) -> Result<(), sqlx::Error> {
         let row: Option<(Uuid, i64)> = sqlx::query_as(
             "SELECT j.user_id, j.credits FROM ai_jobs j JOIN users u ON u.id = j.user_id
-             WHERE j.id = $1 AND j.status = 'failed' AND j.credits > 0 AND u.deleted_at IS NULL",
+             WHERE j.id = $1 AND j.status = 'failed' AND j.credits > 0 AND u.deleted_at IS NULL
+               AND j.error IS DISTINCT FROM 'canceled_spent'",
         )
         .bind(id)
         .fetch_optional(&self.db)
@@ -492,6 +595,7 @@ impl AiService {
         let failed: Vec<Uuid> = sqlx::query_scalar(
             "SELECT j.id FROM ai_jobs j
              WHERE j.kind = $1 AND j.status = 'failed' AND j.credits > 0 AND j.user_id IS NOT NULL
+               AND j.error IS DISTINCT FROM 'canceled_spent'
                -- 지운 계정에는 돌려주지 않는다 (남은 크레딧은 삭제 때 0, ADR 0026)
                AND EXISTS (SELECT 1 FROM users u WHERE u.id = j.user_id AND u.deleted_at IS NULL)
                AND NOT EXISTS (SELECT 1 FROM credit_ledger c WHERE c.idem_key = 'job:' || j.id || ':refund')",

@@ -16,6 +16,7 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
@@ -347,14 +348,13 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       canPop: !busy && !_dirty && context.canPop(),
       onBack: () => unawaited(_askLeave()),
       child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            key: const ValueKey('video.close'),
-            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-            onPressed: busy ? null : () => unawaited(_askLeave()),
-            icon: const Icon(Icons.close),
-          ),
-          title: Text(l.videoEditTitle),
+        appBar: BcTopBar(
+          close: true,
+          closeKey: const ValueKey('video.close'),
+          closeTooltip: l.commonClose,
+          onClose: busy ? null : () => unawaited(_askLeave()),
+          title: l.videoEditTitle,
+          fade: false,
           actions: [
             if (stage != null) ...[
               IconButton(
@@ -363,17 +363,10 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                 onPressed: busy ? null : () => unawaited(_save(share: true)),
                 icon: const Icon(Icons.ios_share),
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: BcSpace.lg),
-                child: FilledButton(
-                  key: const ValueKey('video.save'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(BcSize.touchTarget, BcSpace.huge),
-                    padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
-                  ),
-                  onPressed: busy ? null : () => unawaited(_save(share: false)),
-                  child: Text(l.captureReviewSave),
-                ),
+              BcSaveButton(
+                key: const ValueKey('video.save'),
+                label: l.commonSave,
+                onPressed: busy ? null : () => unawaited(_save(share: false)),
               ),
             ],
           ],

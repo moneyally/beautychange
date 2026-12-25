@@ -53,6 +53,9 @@ final _shots = <(String, String, bool)>[
   ('11_onboarding', Routes.onboarding, true),
   ('12_ai_erase', Routes.aiEraseWith('/fake/sample.jpg'), false),
   ('13_id_photo', Routes.idPhoto, false),
+  ('14_ai_tab', Routes.ai, false),
+  ('15_login', Routes.emailLogin, false),
+  ('16_ai_result', Routes.aiResultWith('j-done'), false),
 ];
 
 void main() {

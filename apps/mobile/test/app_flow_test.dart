@@ -16,16 +16,16 @@ void main() {
     final app = TestApp();
     await app.pump(tester);
     expect(find.text(en.homeCamerasTitle), findsOneWidget);
-    expect(find.text(en.tabTemplates), findsWidgets);
+    expect(find.byKey(ValueKey('tab.${en.tabTemplates}')), findsOneWidget);
   });
 
   testWidgets('탭을 오가면 각 탭 화면이 열린다', (tester) async {
     final app = TestApp();
     await app.pump(tester);
-    await tester.tap(find.text(en.tabTemplates).last);
+    await tester.tap(find.byKey(ValueKey('tab.${en.tabTemplates}')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('templates.search')), findsOneWidget);
-    await tester.tap(find.text(en.tabMy));
+    await tester.tap(find.byKey(ValueKey('tab.${en.tabMy}')));
     await tester.pumpAndSettle();
     expect(find.text(en.myPassFreeBody), findsOneWidget);
   });

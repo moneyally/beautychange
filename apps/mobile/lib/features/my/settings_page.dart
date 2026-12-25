@@ -5,6 +5,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/permissions/permission_copy.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/choice_sheet.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -24,7 +25,7 @@ class SettingsPage extends ConsumerWidget {
     final s = ref.watch(appSettingsProvider);
     final n = ref.read(appSettingsProvider.notifier);
     return Scaffold(
-      appBar: AppBar(title: Text(l.mySettings)),
+      appBar: BcTopBar(title: l.mySettings),
       body: ListView(
         children: [
           _Section(l.settingsSectionDisplay),
@@ -159,7 +160,7 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, BcSpace.xs),
+    padding: const EdgeInsets.fromLTRB(BcSpace.xl, BcSpace.xxl, BcSpace.xl, BcSpace.xs),
     child: Text(title, style: Theme.of(context).textTheme.labelMedium),
   );
 }

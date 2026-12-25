@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -18,7 +19,7 @@ class ProjectTrashPage extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final trash = ref.watch(projectTrashProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(l.projectsTrashTitle)),
+      appBar: BcTopBar(title: l.projectsTrashTitle),
       body: trash.when(
         loading: () => const Center(child: CircularProgressIndicator.adaptive()),
         error: (_, _) => Center(child: Text(l.commonErrorGeneric)),

@@ -2,6 +2,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_report_sheet.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -34,7 +35,7 @@ class AiReportsPage extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final reports = ref.watch(aiMyReportsProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(l.reportsTitle)),
+      appBar: BcTopBar(title: l.reportsTitle),
       body: switch (reports) {
         AsyncData(:final value) when value.isEmpty => _Message(
           key: const ValueKey('reports.empty'),

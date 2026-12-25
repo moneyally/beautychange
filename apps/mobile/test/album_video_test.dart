@@ -285,16 +285,30 @@ void main() {
     expect(r.stage.disposed, isTrue);
   });
 
-  testWidgets('홈 도구 칸: 보통 폰은 한 줄, 아주 좁거나 글자가 크면 두 줄', (tester) async {
+  testWidgets('홈 도구 칸: 폰은 좁아도 셋씩 두 줄, 글자가 아주 크면 둘씩', (tester) async {
     double top(String id) => tester.getTopLeft(find.byKey(ValueKey('home.go.$id'))).dy;
     final r = _Rig();
     await r.app.pump(tester);
-    expect(top('edit'), top('templates'));
+    void threes() {
+      expect(top('edit'), top('video'));
+      expect(top('idPhoto'), greaterThan(top('edit')));
+      expect(top('templates'), top('idPhoto'));
+    }
+
+    threes();
     await tester.binding.setSurfaceSize(const Size(320, 860));
     await _Rig.settle(tester);
-    expect(top('edit'), top('video'));
-    expect(top('templates'), greaterThan(top('edit')));
-    expect(top('templates'), top('idPhoto'));
+    threes();
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _Rig.settle(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('home.go.video')),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(top('edit'), top('decor'));
+    expect(top('video'), greaterThan(top('edit')));
   });
 
   test('반짝이 필터는 얼굴 자리를 찾아야 해서 목록에 없다', () {

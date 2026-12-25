@@ -45,6 +45,7 @@ class AiJob {
     required this.results,
     required this.error,
     required this.expired,
+    this.refunded = false,
   });
 
   factory fromJson(Map<String, Object?> j) => AiJob(
@@ -56,6 +57,7 @@ class AiJob {
     results: (j['results']! as num).toInt(),
     error: j['error'] as String?,
     expired: j['expired'] == true,
+    refunded: j['refunded'] == true,
   );
 
   final String id;
@@ -67,9 +69,12 @@ class AiJob {
   final int credits;
   final int results;
 
-  /// blocked | failed
+  /// blocked | canceled | failed
   final String? error;
   final bool expired;
+
+  /// 끝나지 못했고 크레딧을 돌려받았는지.
+  final bool refunded;
 
   bool get finished => status == 'done' || status == 'failed';
 }
@@ -240,6 +245,9 @@ abstract interface class AiApi {
   Future<void> deleteAccount();
   Future<AiJob> create(AiJobRequest req);
   Future<AiJob> job(String id);
+
+  /// 만들기 멈추기. 이미 다 됐으면 그 상태(done)를 준다.
+  Future<AiJob> cancel(String id);
   Future<Uint8List> result(String id, int n);
 
   /// 결과 한 장 신고 (ADR 0022). [reason] 은 [aiReportReasons] 중 하나.
@@ -535,6 +543,11 @@ class HttpAiApi implements AiApi {
   @override
   Future<AiJob> job(String id) async => AiJob.fromJson(
     jsonDecode(utf8.decode(await _send('GET', '/v1/ai/jobs/$id'))) as Map<String, Object?>,
+  );
+
+  @override
+  Future<AiJob> cancel(String id) async => AiJob.fromJson(
+    jsonDecode(utf8.decode(await _send('POST', '/v1/ai/jobs/$id/cancel'))) as Map<String, Object?>,
   );
 
   @override

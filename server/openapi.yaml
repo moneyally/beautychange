@@ -476,6 +476,17 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AiJob" }
         "404": { $ref: "#/components/responses/Error" }
+  /ai/jobs/{id}/cancel:
+    post:
+      operationId: cancelAiJob
+      tags: [ai]
+      summary: 만들기 멈추기. 줄 서 있으면 크레딧을 늘 돌려주고, 이미 만들기 시작했으면 하루 3번까지 돌려준다 (refunded). 다 된 작업은 그대로 두고 그 상태를 준다
+      security: [{ deviceToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: 멈춘 뒤 상태, content: { application/json: { schema: { $ref: "#/components/schemas/AiJob" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
   /ai/jobs/{id}/results/{n}:
     get:
       operationId: getAiResult
@@ -761,7 +772,7 @@ components:
         created_at: { type: string, format: date-time }
     AiJob:
       type: object
-      required: [id, template, status, variants, credits, results, expired]
+      required: [id, template, status, variants, credits, results, expired, refunded]
       properties:
         id: { type: string, format: uuid }
         template: { type: string }
@@ -769,7 +780,8 @@ components:
         variants: { type: integer }
         credits: { type: integer, format: int64 }
         results: { type: integer, description: 받을 수 있는 결과 장 수 }
-        error: { type: [string, "null"], enum: [blocked, failed, null] }
+        error: { type: [string, "null"], enum: [blocked, canceled, failed, null] }
+        refunded: { type: boolean, description: 끝나지 못했고 크레딧을 돌려받았는지 }
         expired: { type: boolean, description: 보관 시간이 지나 사진을 지움 }
     Health:
       type: object

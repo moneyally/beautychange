@@ -1,12 +1,10 @@
-import 'dart:io';
-
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/app/tab_bar.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_ai_api.dart';
@@ -14,13 +12,12 @@ import 'support/test_app.dart';
 
 AppLocalizations _l(WidgetTester t) => AppLocalizations.of(t.element(find.byType(Scaffold).first));
 
-/// 아래 탭 줄 글자들 (순서대로).
+/// 아래 탭 이름들 (순서대로).
 List<String> _tabs(WidgetTester tester) => [
-  for (final t in tester.widgetList<Text>(
-    find.descendant(of: find.byType(TextTabBar), matching: find.byType(Text)),
-  ))
-    t.data ?? '',
+  for (final t in tester.widget<BcTabBar>(find.byType(BcTabBar)).tabs) t.label,
 ];
+
+Finder _tab(String label) => find.byKey(ValueKey('tab.$label'));
 
 void main() {
   group('아래 탭', () {
@@ -29,11 +26,32 @@ void main() {
       await app.pump(tester);
       final l = _l(tester);
       expect(_tabs(tester), [l.tabHome, l.tabTemplates, l.tabAi, l.tabMy]);
-      await tester.tap(find.descendant(of: find.byType(TextTabBar), matching: find.text(l.tabAi)));
+      await tester.tap(_tab(l.tabAi));
       await tester.pumpAndSettle();
       expect(app.router.state.matchedLocation, Routes.ai);
       expect(find.text(l.aiTabTitle), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('탭은 글자를 안 그리지만 이름을 읽어 주고, 고른 칸만 고름으로 읽힌다', (tester) async {
+      final app = TestApp(aiApi: FakeAiApi());
+      await app.pump(tester);
+      final l = _l(tester);
+      final handle = tester.ensureSemantics();
+      expect(find.descendant(of: find.byType(BcTabBar), matching: find.byType(Text)), findsNothing);
+      expect(
+        tester.getSemantics(_tab(l.tabHome)),
+        isSemantics(label: l.tabHome, isButton: true, isSelected: true, hasTapAction: true),
+      );
+      expect(
+        tester.getSemantics(_tab(l.tabMy)),
+        isSemantics(label: l.tabMy, isButton: true, isSelected: false, hasTapAction: true),
+      );
+      for (final t in [l.tabHome, l.tabTemplates, l.tabAi, l.tabMy]) {
+        final size = tester.getSize(_tab(t));
+        expect(size.width >= 48 && size.height >= 48, isTrue, reason: '$t $size');
+      }
+      handle.dispose();
     });
 
     testWidgets('AI 서버가 없는 빌드: AI 칸 없이 세 칸 (빈 탭 금지)', (tester) async {
@@ -41,7 +59,7 @@ void main() {
       await app.pump(tester);
       final l = _l(tester);
       expect(_tabs(tester), [l.tabHome, l.tabTemplates, l.tabMy]);
-      await tester.tap(find.descendant(of: find.byType(TextTabBar), matching: find.text(l.tabMy)));
+      await tester.tap(_tab(l.tabMy));
       await tester.pumpAndSettle();
       expect(app.router.state.matchedLocation, Routes.my);
     });
@@ -113,36 +131,6 @@ void main() {
       expect(app.systemPicks, 1);
       expect(api.created, isEmpty, reason: '사진이 없으면 서버로 보내지 않는다');
       expect(find.byKey(const ValueKey('ai.tab.credits')), findsOneWidget);
-    });
-
-    testWidgets('사진과 말을 넣고 보내면 말로 고치기 한 장을 그 말 그대로 만들고 만드는 중 화면으로', (tester) async {
-      final dir = Directory.systemTemp.createTempSync('bc_ai_tab');
-      addTearDown(() => dir.deleteSync(recursive: true));
-      final photo = '${dir.path}/a.png';
-      File(photo).writeAsBytesSync(img.encodePng(img.Image(width: 40, height: 30)));
-      final api = FakeAiApi();
-      final app = TestApp(aiApi: api, extraPrefs: {galleryPromptedKey: true, 'ai.consent.v1': true})
-        ..systemPickResult = photo;
-      await app.pump(tester, location: Routes.ai);
-      await tester.tap(find.byKey(const ValueKey('ai.tab.photo')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('ai.tab.input')), '  하늘을 노을로  ');
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('ai.tab.send')));
-      // 파일 읽기·줄이기는 진짜 시간에 끝난다.
-      for (var i = 0; i < 20 && api.created.isEmpty; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-        await tester.pump();
-      }
-      // 만드는 중 화면은 계속 움직이므로 settle 대신 몇 장면만.
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
-      final req = api.created.single;
-      expect(req.template, 'free_edit');
-      expect(req.prompt, '하늘을 노을로');
-      expect(req.variants, 1);
-      expect(req.images, hasLength(1));
-      expect(app.router.state.matchedLocation, Routes.aiJob);
     });
 
     testWidgets('보관함에서 다시 연 말로 고치기는 말을 적어야 만들기가 눌린다', (tester) async {

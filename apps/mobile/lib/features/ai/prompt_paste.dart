@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:beautychange/core/design/theme.dart';
+import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -45,8 +47,10 @@ class PromptPasteButton extends StatelessWidget {
         : IconButton(
             key: const ValueKey('ai.paste'),
             tooltip: AppLocalizations.of(context).aiPasteButton,
+            iconSize: BcSize.backIcon,
+            color: BcTheme.of(context).textSecondary,
             onPressed: () => unawaited(_paste(context)),
-            icon: const Icon(Icons.content_paste),
+            icon: const Icon(Icons.content_paste_rounded),
           ),
   );
 }

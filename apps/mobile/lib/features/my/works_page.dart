@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history_page.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
@@ -31,15 +32,15 @@ class WorksPage extends ConsumerWidget {
     ];
     if (!ai) {
       return Scaffold(
-        appBar: AppBar(title: Text(l.myWorks), actions: actions),
+        appBar: BcTopBar(title: l.myWorks, actions: actions),
         body: const ProjectsView(),
       );
     }
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(l.myWorks),
+        appBar: BcTopBar(
+          title: l.myWorks,
           actions: actions,
           bottom: TabBar(
             tabs: [

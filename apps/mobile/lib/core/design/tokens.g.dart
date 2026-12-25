@@ -10,6 +10,7 @@ class BcPalette {
     required this.canvas,
     required this.surface,
     required this.surfaceRaised,
+    required this.surfaceSelected,
     required this.border,
     required this.textPrimary,
     required this.textSecondary,
@@ -37,6 +38,7 @@ class BcPalette {
   final Color canvas;
   final Color surface;
   final Color surfaceRaised;
+  final Color surfaceSelected;
   final Color border;
   final Color textPrimary;
   final Color textSecondary;
@@ -66,6 +68,7 @@ abstract final class BcColors {
     canvas: Color(0xFF0A0A0C),
     surface: Color(0xFF141417),
     surfaceRaised: Color(0xFF26262B),
+    surfaceSelected: Color(0xFF2E2E34),
     border: Color(0xFF2B2B31),
     textPrimary: Color(0xFFF5F5F7),
     textSecondary: Color(0xFFA8A8B3),
@@ -93,6 +96,7 @@ abstract final class BcColors {
     canvas: Color(0xFFFFFFFF),
     surface: Color(0xFFF5F6F8),
     surfaceRaised: Color(0xFFFFFFFF),
+    surfaceSelected: Color(0xFFECEDF0),
     border: Color(0xFFE3E5EA),
     textPrimary: Color(0xFF0B0C0F),
     textSecondary: Color(0xFF4B5059),
@@ -140,6 +144,20 @@ abstract final class BcRadius {
 
 abstract final class BcSize {
   static const double touchTarget = 48;
+  static const double roundButton = 44;
+  static const double backIcon = 20;
+  static const double tabIcon = 26;
+  static const double tabPillW = 60;
+  static const double tabPillH = 40;
+  static const double tabShutter = 54;
+  static const double topBar = 60;
+  static const double composerButton = 40;
+  static const double composerRadius = 28;
+  static const double composerPhoto = 72;
+  static const double threadPhotoW = 108;
+  static const double threadPhotoH = 144;
+  static const double threadMakingW = 210;
+  static const double threadMakingH = 280;
   static const double shutter = 76;
   static const double toolIcon = 24;
   static const double faceChip = 36;
@@ -150,7 +168,7 @@ abstract final class BcSize {
   static const double edgeGestureInset = 24;
   static const double homeToolIcon = 30;
   static const double homeMark = 36;
-  static const double homeToolCell = 56;
+  static const double homeToolCell = 92;
   static const double contentMax = 720;
   static const double breakMedium = 600;
   static const double gridCardMax = 240;
@@ -177,6 +195,7 @@ abstract final class BcMotion {
   static const crossfade = Duration(milliseconds: 150);
   static const toast = Duration(milliseconds: 800);
   static const focusRing = Duration(milliseconds: 900);
+  static const copied = Duration(milliseconds: 1500);
   static const twinkle = Duration(milliseconds: 1600);
   static const workingLoop = Duration(milliseconds: 2800);
   static const bannerHold = Duration(milliseconds: 5000);
@@ -196,13 +215,13 @@ class BcTypeSpec {
 }
 
 abstract final class BcType {
-  static const display = BcTypeSpec(26, 34, FontWeight.w700, tracking: -0.4);
-  static const title = BcTypeSpec(20, 28, FontWeight.w600, tracking: -0.3);
-  static const headline = BcTypeSpec(17, 24, FontWeight.w600, tracking: -0.2);
-  static const body = BcTypeSpec(15, 22, FontWeight.w400);
-  static const button = BcTypeSpec(16, 22, FontWeight.w600);
-  static const label = BcTypeSpec(13, 18, FontWeight.w500);
-  static const caption = BcTypeSpec(12, 16, FontWeight.w400);
+  static const display = BcTypeSpec(29, 38, FontWeight.w700, tracking: -0.4);
+  static const title = BcTypeSpec(22, 30, FontWeight.w600, tracking: -0.3);
+  static const headline = BcTypeSpec(18, 26, FontWeight.w600, tracking: -0.2);
+  static const body = BcTypeSpec(16, 24, FontWeight.w400);
+  static const button = BcTypeSpec(16, 24, FontWeight.w600);
+  static const label = BcTypeSpec(14, 20, FontWeight.w500);
+  static const caption = BcTypeSpec(13, 18, FontWeight.w400);
 }
 
 /// 앱 글꼴 (pubspec.yaml fonts 와 같은 이름).

@@ -6,6 +6,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
@@ -158,20 +159,25 @@ class _AiErasePageState extends ConsumerState<AiErasePage> {
       canPop: _strokes.isEmpty && !_busy,
       onBack: () => unawaited(_askLeave()),
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(l.aiEraseTitle),
+        appBar: BcTopBar(
+          title: l.aiEraseTitle,
+          fade: false,
           actions: [
-            IconButton(
-              key: const ValueKey('ai.erase.undo'),
-              tooltip: l.aiEraseUndo,
-              icon: const Icon(Icons.undo),
-              onPressed: _strokes.isEmpty || _busy ? null : _undo,
-            ),
-            IconButton(
-              key: const ValueKey('ai.erase.redo'),
-              tooltip: l.aiEraseRedo,
-              icon: const Icon(Icons.redo),
-              onPressed: _undone.isEmpty || _busy ? null : _redo,
+            BcButtonPair(
+              children: [
+                IconButton(
+                  key: const ValueKey('ai.erase.undo'),
+                  tooltip: l.aiEraseUndo,
+                  icon: const Icon(Icons.undo),
+                  onPressed: _strokes.isEmpty || _busy ? null : _undo,
+                ),
+                IconButton(
+                  key: const ValueKey('ai.erase.redo'),
+                  tooltip: l.aiEraseRedo,
+                  icon: const Icon(Icons.redo),
+                  onPressed: _undone.isEmpty || _busy ? null : _redo,
+                ),
+              ],
             ),
             IconButton(
               key: const ValueKey('ai.erase.clear'),

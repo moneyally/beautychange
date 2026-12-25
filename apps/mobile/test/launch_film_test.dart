@@ -58,9 +58,9 @@ void main() {
     expect([for (final e in a.analytics.named('launch_film')) e['action']], ['shown', 'closed']);
 
     // 다른 탭에 갔다 와도 그대로.
-    await tester.tap(find.text(en.tabMy));
+    await tester.tap(find.byKey(ValueKey('tab.${en.tabMy}')));
     await settle(tester);
-    await tester.tap(find.text(en.tabHome));
+    await tester.tap(find.byKey(ValueKey('tab.${en.tabHome}')));
     await settle(tester);
     expect(film, findsNothing);
   });

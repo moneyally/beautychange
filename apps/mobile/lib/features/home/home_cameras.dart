@@ -37,7 +37,7 @@ class HomeCameras extends StatelessWidget {
     double line(TextStyle? s) =>
         MediaQuery.textScalerOf(context).scale(s?.fontSize ?? BcType.caption.size) *
         (s?.height ?? 1.4);
-    return _height + BcSpace.sm + (line(t.titleSmall) + line(t.bodySmall)).ceilToDouble();
+    return _height + BcSpace.sm + line(t.titleSmall).ceilToDouble();
   }
 
   @override
@@ -94,12 +94,6 @@ class HomeCameras extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.titleSmall,
-                      ),
-                      Text(
-                        note,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.bodySmall?.copyWith(color: p.textSecondary),
                       ),
                     ],
                   ),

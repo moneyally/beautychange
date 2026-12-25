@@ -39,7 +39,8 @@ flutter test integration_test/device_test.dart -d "$device" --reporter expanded 
     esac
   done
 code=${PIPESTATUS[0]}
-[ "$os" = android ] && adb -s "$device" logcat -d >"$out/logcat.txt" 2>/dev/null
+# 흉내 폰이 멈추면 adb 도 답이 없다 → 끊고 그때까지의 기록이라도 올린다 (2026-12-25 에 35분 매달려 있었다).
+[ "$os" = android ] && limit 60 adb -s "$device" logcat -d >"$out/logcat.txt" 2>/dev/null
 # 앱이 통째로 꺼졌으면(시험은 'did not complete' 만 남긴다) 꺼진 기록을 함께 남긴다.
 if [ "$os" = ios ]; then
   cp ~/Library/Logs/DiagnosticReports/Runner*.ips "$out/" 2>/dev/null

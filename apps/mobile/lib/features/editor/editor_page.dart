@@ -453,19 +453,23 @@ class _PreviewAreaState extends State<_PreviewArea> {
               : null,
           // 글자·스티커는 도구를 열지 않았어도 누르면 다시 고칠 수 있다. 다른 도구 중엔 손대지 않는다.
           decor: (draft == null || layering) && !state.comparing
-              ? DecorEdit(
-                  tool: tool,
-                  picked: state.picked,
-                  zoom: zoom,
-                  hold: _hold,
-                  onSpace: controller.noteSpace,
-                  onPick: (tool, n) => unawaited(controller.pickLayer(tool, n)),
-                  onChange: controller.changeLayer,
-                  onDelete: controller.deleteLayer,
-                  onDuplicate: () => addDecor(context, controller, controller.duplicateLayer),
-                  onCorner: () => tool == textTool
-                      ? unawaited(writeText(context, controller, again: true))
-                      : controller.flipLayer(),
+              ? (space, layers) => DecorStage(
+                  space: space,
+                  layers: layers,
+                  edit: DecorEdit(
+                    tool: tool,
+                    picked: state.picked,
+                    zoom: zoom,
+                    hold: _hold,
+                    onSpace: controller.noteSpace,
+                    onPick: (tool, n) => unawaited(controller.pickLayer(tool, n)),
+                    onChange: controller.changeLayer,
+                    onDelete: controller.deleteLayer,
+                    onDuplicate: () => addDecor(context, controller, controller.duplicateLayer),
+                    onCorner: () => tool == textTool
+                        ? unawaited(writeText(context, controller, again: true))
+                        : controller.flipLayer(),
+                  ),
                 )
               : null,
         ),

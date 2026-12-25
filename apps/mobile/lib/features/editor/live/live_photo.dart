@@ -4,9 +4,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
-import 'package:beautychange/features/editor/decor_stage.dart';
 import 'package:beautychange/features/editor/live/baked.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
@@ -630,8 +628,9 @@ class LivePhoto extends StatefulWidget {
   /// 손으로 다듬는 붓 (push_layer.dart). null 이면 손가락을 받지 않는다.
   final PushBrush? brush;
 
-  /// 글자·스티커를 만지는 방법 (decor_stage.dart). null 이면 그리기만.
-  final DecorEdit? decor;
+  /// 글자·스티커를 만지는 층 (decor_stage.dart). null 이면 그리기만. 이 폴더는 화면 코드를 모른다
+  /// (그리기만 떼어 내 맥 그래픽에서 돌린다, tool/device/gpu_probe).
+  final Widget Function(DecorSpace space, List<Placed> layers)? decor;
 
   /// 풀어 둔 스티커 그림 (기본 = 앱 전체가 함께 쓰는 것).
   final StickerImages? stickers;
@@ -1271,7 +1270,7 @@ class _LivePhotoState extends State<LivePhoto> {
             if (r.frame != null)
               IgnorePointer(
                 child: DecoratedBox(
-                  decoration: BoxDecoration(border: Border.all(color: BcTheme.of(context).border)),
+                  decoration: BoxDecoration(border: Border.all(color: const Color(0x33808080))),
                 ),
               ),
             if (r.decor.isNotEmpty)
@@ -1286,13 +1285,10 @@ class _LivePhotoState extends State<LivePhoto> {
                   ),
                 ),
               ),
-            if (widget.decor case final edit?)
+            if (widget.decor case final stage?)
               LayoutBuilder(
-                builder: (context, box) => DecorStage(
-                  space: _spaceOf(r, base, box.biggest, frame: r.frame),
-                  layers: r.decor,
-                  edit: edit,
-                ),
+                builder: (context, box) =>
+                    stage(_spaceOf(r, base, box.biggest, frame: r.frame), r.decor),
               ),
           ],
         ),

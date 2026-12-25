@@ -125,4 +125,27 @@ void main() {
       }
     });
   });
+
+  test('그리기 코드(live/)는 화면 코드를 모른다 — 그리기만 떼어 맥 그래픽에서 점검한다 (tool/device/gpu_probe)', () {
+    final outside = <String>{};
+    final seen = <String>{};
+    void walk(String path) {
+      if (!seen.add(path)) return;
+      for (final m in RegExp(
+        "^import 'package:beautychange/([^']+)'",
+        multiLine: true,
+      ).allMatches(File('lib/$path').readAsStringSync())) {
+        final to = m.group(1)!;
+        if (to.startsWith('features/editor/live/')) {
+          walk(to);
+        } else if (to != 'core/design/tokens.g.dart') {
+          outside.add('$path → $to');
+        }
+      }
+    }
+
+    walk('features/editor/live/dart_exporter.dart');
+    expect(seen.length, greaterThan(10));
+    expect(outside, isEmpty);
+  });
 }

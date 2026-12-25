@@ -1,7 +1,9 @@
 import 'package:beautychange/features/camera/live/camera_source.dart';
+import 'package:camera/camera.dart' show CameraPreview;
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_camera_platform.dart';
 
@@ -24,5 +26,25 @@ void main() {
     final info = await s.open(CameraLens.front);
     expect(info.lens, CameraLens.front);
     await s.close();
+  });
+
+  testWidgets('미리보기가 떠 있는 채로 카메라를 닫아도 꺼진 카메라를 그리지 않는다', (tester) async {
+    final s = PluginCameraSource();
+    await tester.runAsync(() async {
+      await s.open(CameraLens.front);
+      await s.startFrames((_) {});
+    });
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(child: s.preview()),
+      ),
+    );
+    expect(find.byType(CameraPreview), findsOneWidget);
+    // 닫는 동안 프레임 멈춤으로 값이 바뀌고(다시 그리기 예약) 곧바로 꺼진다. 바깥 화면은 아직 모른다.
+    await tester.runAsync(s.close);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CameraPreview), findsNothing);
   });
 }

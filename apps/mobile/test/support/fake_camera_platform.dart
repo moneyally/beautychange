@@ -91,6 +91,16 @@ class FakeCameraPlatform extends CameraPlatform with MockPlatformInterfaceMixin 
   Future<void> setZoomLevel(int cameraId, double zoom) async {}
 
   @override
+  bool supportsImageStreaming() => true;
+
+  @override
+  Stream<CameraImageData> onStreamedFrameAvailable(
+    int cameraId, {
+    CameraImageStreamOptions? options,
+  }) => _frames.stream;
+  final _frames = StreamController<CameraImageData>.broadcast();
+
+  @override
   Future<void> dispose(int cameraId) async {}
 
   @override

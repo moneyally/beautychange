@@ -49,7 +49,10 @@ class CameraSourceInfo {
 
 /// 공식 camera 플러그인 (0.12.x). 소리 녹음은 끈다(마이크 권한을 묻지 않게).
 class PluginCameraSource implements CameraSource {
-  cam.CameraController? _c;
+  /// 열린 카메라. 닫을 때 먼저 비워 화면에서 미리보기를 뺀다 — 플러그인 미리보기는 카메라가 값을 바꾸면
+  /// 스스로 다시 그리는데, 그 사이 카메라가 꺼지면 '꺼진 카메라를 그렸다'는 오류가 난다 (2026-12-25 안드로이드 기기 시험).
+  final _open = ValueNotifier<cam.CameraController?>(null);
+  cam.CameraController? get _c => _open.value;
   cam.CameraDescription? _desc;
   bool _busy = false;
 
@@ -78,7 +81,7 @@ class PluginCameraSource implements CameraSource {
     } on Object {
       // 플래시 없는 렌즈(전면 등).
     }
-    _c = c;
+    _open.value = c;
     _desc = desc;
     final size = c.value.previewSize;
     final maxZoom = await c.getMaxZoomLevel();
@@ -98,9 +101,13 @@ class PluginCameraSource implements CameraSource {
 
   @override
   Widget preview() {
-    final c = _c;
-    if (c == null || !c.value.isInitialized) return const SizedBox.shrink();
-    return cam.CameraPreview(c);
+    if (_c == null) return const SizedBox.shrink();
+    return ValueListenableBuilder(
+      valueListenable: _open,
+      builder: (_, c, _) => c == null || !c.value.isInitialized
+          ? const SizedBox.shrink()
+          : cam.CameraPreview(c, key: ObjectKey(c)),
+    );
   }
 
   @override
@@ -181,7 +188,7 @@ class PluginCameraSource implements CameraSource {
   @override
   Future<void> close() async {
     final c = _c;
-    _c = null;
+    _open.value = null;
     _desc = null;
     if (c == null) return;
     if (c.value.isStreamingImages) await c.stopImageStream();

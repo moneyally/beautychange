@@ -332,11 +332,11 @@ class CollageFilterPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final id = photo.filter;
-    final def = builtInFilters.where((f) => f.id == id).firstOrNull;
+    final own = filterAmountOf(id);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (def != null)
+        if (own != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
             child: SliderDeck(
@@ -348,7 +348,7 @@ class CollageFilterPanel extends ConsumerWidget {
                   icon: Icons.tune,
                   min: 0,
                   max: 100,
-                  defaultValue: def.rearIntensity,
+                  defaultValue: own,
                   value: photo.amount,
                 ),
               ],
@@ -361,10 +361,7 @@ class CollageFilterPanel extends ConsumerWidget {
           face: ref.read(faceStoreProvider).cached(photo.path)?.firstOrNull,
           luts: ref.read(lutCacheProvider),
           selected: id,
-          onSelect: (x) => onChanged(
-            x,
-            builtInFilters.where((f) => f.id == x).firstOrNull?.rearIntensity ?? 100,
-          ),
+          onSelect: (x) => onChanged(x, filterAmountOf(x) ?? 100),
         ),
       ],
     );

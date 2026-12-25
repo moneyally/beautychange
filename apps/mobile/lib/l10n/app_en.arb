@@ -1259,5 +1259,10 @@
   "rotateRight": "Right",
   "rotateRightTip": "Rotate right",
   "rotateFlipH": "Mirror",
-  "rotateFlipV": "Flip"
+  "rotateFlipV": "Flip",
+  "lookFollow": "Copy a photo",
+  "lookName": "My tone",
+  "lookTab": "My tones",
+  "lookRemove": "Remove this tone",
+  "lookFailed": "Could not read the tones"
 }

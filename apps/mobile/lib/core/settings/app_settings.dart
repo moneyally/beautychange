@@ -22,6 +22,7 @@ class AppSettings {
     this.retouchedLabel = false,
     this.keepLocation = false,
     this.favoriteFilters = const [],
+    this.myLooks = const [],
     this.intensities = const {},
     this.beautyOn = true,
     this.cameraGrid = false,
@@ -45,6 +46,10 @@ class AppSettings {
       keepLocation: b('keepLocation', false),
       favoriteFilters: [
         for (final v in (j['favoriteFilters'] as List<Object?>? ?? const []))
+          if (v is String) v,
+      ],
+      myLooks: [
+        for (final v in (j['myLooks'] as List<Object?>? ?? const []))
           if (v is String) v,
       ],
       intensities: {
@@ -88,6 +93,9 @@ class AppSettings {
   /// 기본값 false: 저장본에서 위치 메타데이터를 지운다.
   final bool keepLocation;
   final List<String> favoriteFilters;
+
+  /// 사진에서 따라 한 색감 (필터 id 꼴, 새 것부터 — ADR 0054).
+  final List<String> myLooks;
 
   /// FilterIntensityStore.toJson().
   final Map<String, int> intensities;
@@ -135,6 +143,7 @@ class AppSettings {
     bool? retouchedLabel,
     bool? keepLocation,
     List<String>? favoriteFilters,
+    List<String>? myLooks,
     Map<String, int>? intensities,
     bool? beautyOn,
     bool? cameraGrid,
@@ -153,6 +162,7 @@ class AppSettings {
     retouchedLabel: retouchedLabel ?? this.retouchedLabel,
     keepLocation: keepLocation ?? this.keepLocation,
     favoriteFilters: favoriteFilters ?? this.favoriteFilters,
+    myLooks: myLooks ?? this.myLooks,
     intensities: intensities ?? this.intensities,
     beautyOn: beautyOn ?? this.beautyOn,
     cameraGrid: cameraGrid ?? this.cameraGrid,
@@ -174,6 +184,7 @@ class AppSettings {
     'retouchedLabel': retouchedLabel,
     'keepLocation': keepLocation,
     'favoriteFilters': favoriteFilters,
+    'myLooks': myLooks,
     'intensities': intensities,
     'beautyOn': beautyOn,
     'cameraGrid': cameraGrid,
@@ -211,6 +222,16 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     favs.contains(filterId) ? favs.remove(filterId) : favs.insert(0, filterId);
     return s.copyWith(favoriteFilters: favs);
   });
+
+  /// 따라 한 색감 기억하기 (같은 것은 앞으로, 오래된 것부터 빠진다).
+  void addLook(String id) => update(
+    (s) => s.copyWith(myLooks: [id, ...s.myLooks.where((x) => x != id)].take(maxLooks).toList()),
+  );
+
+  void removeLook(String id) =>
+      update((s) => s.copyWith(myLooks: [...s.myLooks.where((x) => x != id)]));
+
+  static const maxLooks = 12;
 }
 
 final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettings>(

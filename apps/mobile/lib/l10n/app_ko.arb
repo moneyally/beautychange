@@ -5305,5 +5305,25 @@
   "rotateFlipV": "상하",
   "@rotateFlipV": {
     "description": "상하 뒤집기 버튼"
+  },
+  "lookFollow": "사진 따라하기",
+  "@lookFollow": {
+    "description": "고른 사진의 색감을 따라 하는 칸 이름"
+  },
+  "lookName": "내 색감",
+  "@lookName": {
+    "description": "사진에서 따라 한 색감 칸 이름"
+  },
+  "lookTab": "내 색감",
+  "@lookTab": {
+    "description": "따라 한 색감 묶음 이름"
+  },
+  "lookRemove": "내 색감에서 빼기",
+  "@lookRemove": {
+    "description": "따라 한 색감 지우기 버튼"
+  },
+  "lookFailed": "이 사진은 색감을 읽기 어려워요",
+  "@lookFailed": {
+    "description": "색감을 못 잰 사진 안내"
   }
 }

@@ -12,6 +12,7 @@ import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_heal.dart';
+import 'package:beautychange/features/editor/live/live_look.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
@@ -32,12 +33,15 @@ import 'package:material_ui/material_ui.dart';
 class LutCache {
   final _tables = <String, Future<LutTable>>{};
 
+  /// 따라 한 색감이면([ColorLook]) 그 사진 [photo] 에 맞춘 표를 만든다.
   /// [lens] 가 전면이면 전면 전용 LUT 가 있는 필터는 그것 (카메라 찍기 — 미리보기와 같은 색).
   Future<LutTable> table(
     String filterId, {
     AssetBundle? bundle,
     CameraLens lens = CameraLens.rear,
+    String? photo,
   }) {
+    if (ColorLook.isLook(filterId)) return _lookTable(filterId, photo);
     final f = builtInFilters.where((d) => d.id == filterId).firstOrNull;
     if (f == null) return Future.error(ArgumentError('모르는 필터: $filterId'));
     final asset = f.lutAsset(lens);
@@ -47,6 +51,32 @@ class LutCache {
       // 피부 보호까지 표에 구워 둔다 (filters.yaml skin_protect, 흑백·톤 필터는 0).
       return await _decodeInIsolate(data.buffer.asUint8List(), skin);
     });
+  }
+
+  final _looks = <(String, String?), Future<LutTable>>{};
+  final _photos = <String, Future<ColorLook?>>{};
+
+  /// 따라 한 색감 표는 사진마다 하나씩이라, 마지막 몇 개만 든다 (표 하나 0.4MB).
+  static const _keepLooks = 40;
+
+  Future<LutTable> _lookTable(String id, String? photo) {
+    final look = ColorLook.parse(id);
+    if (look == null) return Future.error(ArgumentError('모르는 색감: $id'));
+    if (_looks.length >= _keepLooks && !_looks.containsKey((id, photo))) {
+      _looks.remove(_looks.keys.first)?.ignore();
+    }
+    return _looks[(id, photo)] ??= () async {
+      final own = photo == null ? null : await lookOf(photo);
+      return await lookTableInIsolate(look, own ?? ColorLook.plain);
+    }();
+  }
+
+  /// 사진 한 장의 색감 (사진마다 한 번 잰다).
+  Future<ColorLook?> lookOf(String path) {
+    if (_photos.length >= _keepLooks && !_photos.containsKey(path)) {
+      _photos.remove(_photos.keys.first)?.ignore();
+    }
+    return _photos[path] ??= lookOfPhoto(path);
   }
 }
 
@@ -1133,7 +1163,7 @@ class _LivePhotoState extends State<LivePhoto> {
     if (base == null || id == null || id == _filteredFor) return;
     _filteredFor = id;
     try {
-      final lut = await widget.luts.table(id);
+      final lut = await widget.luts.table(id, photo: widget.sourcePath);
       // 먼저 작은 그림으로 바로 보여 주고(수십 ms), 선명한 그림이 구워지면 바꾼다 — 필터 바꿀 때 멈칫 줄이기.
       final small = _small;
       if (small != null) {

@@ -632,13 +632,13 @@ class _BatchPageState extends ConsumerState<BatchPage> {
 
   Widget _filters(AppLocalizations l) {
     final id = _look.filter;
-    final def = builtInFilters.where((f) => f.id == id).firstOrNull;
+    final own = filterAmountOf(id);
     // 고르기 그림은 첫 사진으로 (사진을 넘길 때마다 백 장 넘게 다시 만들지 않게).
     final first = _shots.first;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (def != null)
+        if (own != null)
           SliderDeck(
             key: ValueKey('batch.amount.$id'),
             items: [
@@ -648,7 +648,7 @@ class _BatchPageState extends ConsumerState<BatchPage> {
                 icon: Icons.tune,
                 min: 0,
                 max: 100,
-                defaultValue: def.rearIntensity,
+                defaultValue: own,
                 value: _look.amount,
               ),
             ],
@@ -660,12 +660,7 @@ class _BatchPageState extends ConsumerState<BatchPage> {
           face: first.faces.firstOrNull,
           luts: ref.read(lutCacheProvider),
           selected: id,
-          onSelect: (x) => _set(
-            _look.withFilter(
-              x,
-              builtInFilters.where((f) => f.id == x).firstOrNull?.rearIntensity ?? 100,
-            ),
-          ),
+          onSelect: (x) => _set(_look.withFilter(x, filterAmountOf(x) ?? 100)),
         ),
       ],
     );

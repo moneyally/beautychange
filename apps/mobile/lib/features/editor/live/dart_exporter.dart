@@ -99,7 +99,7 @@ class DartExporter {
     }
     ui.Image? filtered;
     if (r.filterId case final id?) {
-      filtered = await bakeLut(base, await luts.table(id, lens: lens));
+      filtered = await bakeLut(base, await luts.table(id, lens: lens, photo: request.sourcePath));
     }
     // 창고 그림이라 우리가 놓지 않게 복사해 쓴다.
     var mask = r.depth.isNone ? null : (await person?.call(request.sourcePath))?.clone();

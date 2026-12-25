@@ -6,8 +6,10 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_look.dart';
 import 'package:beautychange/features/editor/live/live_makeup.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/open_photo.dart';
@@ -59,6 +61,15 @@ Future<ui.Image> _cut(ui.Image photo, Rect crop, int width) async {
   pic.dispose();
   return out;
 }
+
+/// 따라 한 색감의 처음 세기 (흑백은 색이 비치지 않게 끝까지).
+const lookAmount = 85;
+const _monoAmount = 100;
+
+/// 필터 id 의 처음 세기 (따라 한 색감도). 원본이거나 모르는 필터면 null.
+int? filterAmountOf(String? id) => ColorLook.isLook(id)
+    ? ((ColorLook.parse(id)?.mono ?? false) ? _monoAmount : lookAmount)
+    : builtInFilters.where((f) => f.id == id).firstOrNull?.rearIntensity;
 
 /// 필터 그림 하나의 픽셀 (화면 64dp × 2~3배 사이 — 131개를 다 넘겨도 가볍게).
 const _filterPixels = 160;
@@ -170,7 +181,11 @@ class _Fit extends StatelessWidget {
   Widget build(BuildContext context) => RawImage(image: image, fit: BoxFit.cover);
 }
 
+/// 필터 줄의 한 칸: 원본 · 사진 따라하기 · 따라 한 색감 · 필터.
+typedef _Item = ({String? id, bool pick, FilterDef? filter, String? tab});
+
 /// 필터 고르기: 분류 탭 + 내 사진에 입힌 그림 줄 + ☆ (즐겨찾기는 카메라·템플릿 탭과 같은 별).
+/// 맨 앞 [사진 따라하기] 는 고른 사진의 색감을 재서 이 사진에 입힌다 (ADR 0054). 잰 색감은 뒤에 칸으로 남는다.
 class FilterChoices extends ConsumerStatefulWidget {
   const new({
     super.key,
@@ -206,18 +221,35 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
   String? _tab;
 
   List<FilterSlot> _slots = const [];
+  List<_Item> _items = const [];
+
+  /// 고른 사진의 색감을 재는 중.
+  bool _reading = false;
+
+  void _lineUp(List<String> looks) => _items = [
+    (id: null, pick: false, filter: null, tab: null),
+    (id: null, pick: true, filter: null, tab: _lookTab),
+    for (final id in looks) (id: id, pick: false, filter: null, tab: _lookTab),
+    // 다른 데서 가져온 색감(내 보정 등)이라 목록에 없어도 고른 것은 보인다.
+    if (widget.selected case final id? when ColorLook.isLook(id) && !looks.contains(id))
+      (id: id, pick: false, filter: null, tab: _lookTab),
+    for (final s in _slots)
+      if (s.filter case final f?)
+        (id: f.id, pick: false, filter: f, tab: s.favorite ? _favoriteTab : f.category),
+  ];
 
   @override
   void initState() {
     super.initState();
     _slots = _order();
+    _lineUp(ref.read(appSettingsProvider).myLooks);
     _scroll.addListener(_onScroll);
     unawaited(_load());
     // 이미 고른 필터가 있으면 그 자리부터 보인다.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
-      final i = _slots.indexWhere((s) => s.id == widget.selected);
-      if (i > 1) _scroll.jumpTo(_offsetOf(i));
+      final i = widget.selected == null ? 0 : _items.indexWhere((s) => s.id == widget.selected);
+      if (i > 2) _scroll.jumpTo(_offsetOf(i)); // 앞 세 칸은 그냥도 보인다
       _onScroll();
     });
   }
@@ -273,24 +305,24 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
   }
 
   /// 보이는 칸만, 한 번에 하나씩 굽는다 (편집기·저장과 같은 색 계산).
-  ui.Image? _imageOf(FilterDef f) {
-    final hit = _done[f.id];
+  ui.Image? _imageOf(String id, int amount) {
+    final hit = _done[id];
     final base = _base;
-    if (hit != null || base == null || !_asked.add(f.id)) return hit;
+    if (hit != null || base == null || !_asked.add(id)) return hit;
     final gen = _gen;
     _queue = (_queue ?? Future<void>.value()).then((_) async {
       if (!mounted || gen != _gen) return;
       try {
         final out = await bakeLut(
           base,
-          await widget.luts.table(f.id),
-          amount: f.rearIntensity / 100,
+          await widget.luts.table(id, photo: widget.sourcePath),
+          amount: amount / 100,
         );
         if (!mounted || gen != _gen) {
           out.dispose();
           return;
         }
-        setState(() => _done[f.id] = out);
+        setState(() => _done[id] = out);
       } on Object {
         return; // 색 표를 못 읽으면 원본 그림 그대로.
       }
@@ -302,17 +334,16 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
 
   /// 넘기는 대로 위 탭이 따라간다.
   void _onScroll() {
-    final i = ((_scroll.offset + _cell / 2) / (_cell + _gap)).floor().clamp(0, _slots.length - 1);
-    final tab = _tabOf(_slots[i == 0 && _slots.length > 1 ? 1 : i]);
+    final i = ((_scroll.offset + _cell / 2) / (_cell + _gap)).floor().clamp(0, _items.length - 1);
+    final tab = _items[i == 0 ? 1 : i].tab;
     if (tab != _tab) setState(() => _tab = tab);
   }
 
   static const _favoriteTab = 'favorite';
-
-  String? _tabOf(FilterSlot s) => s.favorite ? _favoriteTab : s.filter?.category;
+  static const _lookTab = 'look';
 
   void _jump(String tab) {
-    final i = _slots.indexWhere((s) => _tabOf(s) == tab);
+    final i = _items.indexWhere((s) => s.tab == tab);
     if (i < 0) return;
     _scroll.animateTo(
       i == 1 ? 0 : _offsetOf(i),
@@ -321,13 +352,35 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
     );
   }
 
+  /// 따라 할 사진을 고르고, 색감만 재서 입힌다 (고른 사진은 남기지 않는다).
+  Future<void> _follow() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = AppLocalizations.of(context).lookFailed;
+    final path = (await pickPhotos(context, ref)).firstOrNull;
+    if (path == null || !mounted) return;
+    setState(() => _reading = true);
+    final look = await lookOfPhoto(path);
+    if (!mounted) return;
+    setState(() => _reading = false);
+    if (look == null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failed)));
+      return;
+    }
+    ref.read(appSettingsProvider.notifier).addLook(look.id);
+    widget.onSelect(look.id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
     final favorites = ref.watch(appSettingsProvider.select((s) => s.favoriteFilters));
+    _lineUp(ref.watch(appSettingsProvider.select((s) => s.myLooks)));
     final id = widget.selected;
     final starred = favorites.contains(id);
+    final following = ColorLook.isLook(id);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -338,6 +391,7 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
                 keyPrefix: 'editor.filter.tab',
                 small: true,
                 labels: [
+                  (_lookTab, l.lookTab),
                   if (_slots.any((s) => s.favorite)) (_favoriteTab, l.templatesScopeFavorites),
                   for (final c in builtInFilterCategories) (c.id, filterCategoryLabel(l, c.id)),
                 ],
@@ -345,17 +399,28 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
                 onSelect: _jump,
               ),
             ),
-            IconButton(
-              key: const ValueKey('editor.filter.star'),
-              tooltip: starred ? l.filterFavoriteRemove : l.filterFavoriteAdd,
-              onPressed: id == null
-                  ? null
-                  : () => ref.read(appSettingsProvider.notifier).toggleFavorite(id),
-              icon: Icon(
-                starred ? Icons.star_rounded : Icons.star_border_rounded,
-                color: starred ? p.accent : null,
+            if (following)
+              IconButton(
+                key: const ValueKey('editor.filter.look.remove'),
+                tooltip: l.lookRemove,
+                onPressed: () {
+                  ref.read(appSettingsProvider.notifier).removeLook(id!);
+                  widget.onSelect(null);
+                },
+                icon: const Icon(Icons.delete_outline),
+              )
+            else
+              IconButton(
+                key: const ValueKey('editor.filter.star'),
+                tooltip: starred ? l.filterFavoriteRemove : l.filterFavoriteAdd,
+                onPressed: id == null
+                    ? null
+                    : () => ref.read(appSettingsProvider.notifier).toggleFavorite(id),
+                icon: Icon(
+                  starred ? Icons.star_rounded : Icons.star_border_rounded,
+                  color: starred ? p.accent : null,
+                ),
               ),
-            ),
           ],
         ),
         SizedBox(
@@ -365,20 +430,42 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
             controller: _scroll,
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
-            itemCount: _slots.length,
+            itemCount: _items.length,
             separatorBuilder: (_, _) => const SizedBox(width: _gap),
             itemBuilder: (context, i) {
-              final f = _slots[i].filter;
+              final item = _items[i];
+              if (item.pick) {
+                return ChoiceCard(
+                  key: const ValueKey('editor.filter.follow'),
+                  label: l.lookFollow,
+                  selected: false,
+                  width: _cell,
+                  height: _cell,
+                  onTap: _reading ? () {} : () => unawaited(_follow()),
+                  child: Center(
+                    child: _reading
+                        ? const SizedBox.square(
+                            dimension: BcSize.toolIcon,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(Icons.add_photo_alternate_outlined, color: p.accentText),
+                  ),
+                );
+              }
+              final f = item.filter;
               final base = _base;
-              final image = f == null ? base : _imageOf(f) ?? base;
+              final image = switch (item.id) {
+                null => base,
+                final id => _imageOf(id, filterAmountOf(id) ?? lookAmount) ?? base,
+              };
               return ChoiceCard(
-                key: ValueKey('editor.filter.${f?.id ?? 'none'}'),
-                label: filterLabel(l, f?.id),
-                selected: f?.id == widget.selected,
+                key: ValueKey('editor.filter.${item.id ?? 'none'}'),
+                label: ColorLook.isLook(item.id) ? l.lookName : filterLabel(l, item.id),
+                selected: item.id == widget.selected,
                 pro: f?.isPro ?? false,
                 width: _cell,
                 height: _cell,
-                onTap: () => widget.onSelect(f?.id),
+                onTap: () => widget.onSelect(item.id),
                 child: image == null ? const SizedBox.expand() : _Fit(image),
               );
             },

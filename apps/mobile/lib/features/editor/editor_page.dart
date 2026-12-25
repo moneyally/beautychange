@@ -24,6 +24,7 @@ import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/face_picker.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_draw.dart';
+import 'package:beautychange/features/editor/live/live_look.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
@@ -1247,7 +1248,13 @@ class _ParamControl extends StatelessWidget {
           face: c.focusFace,
           luts: c.luts,
           selected: value as String?,
-          onSelect: (id) => c.setParam(param.name, id),
+          onSelect: (id) {
+            // 따라 한 색감은 제 세기부터 (흑백은 끝까지). 보통 필터로 돌아오면 그 필터의 세기로.
+            if (ColorLook.isLook(id) || ColorLook.isLook(value)) {
+              c.setParam('amount', filterAmountOf(id) ?? draft.tool.defaults['amount']);
+            }
+            c.setParam(param.name, id);
+          },
         );
       case ParamType.curve:
         return CurveEditor(value: value, onChanged: (v) => c.setParam(param.name, v));

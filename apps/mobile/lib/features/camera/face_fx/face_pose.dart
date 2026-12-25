@@ -178,6 +178,30 @@ class OneEuro {
   }
 }
 
+/// 두 시각 사이의 얼굴 (0 = [a], 1 = [b]). 얼굴 수나 점 수가 다르면 가까운 쪽을 그대로 — 동영상을 구울 때
+/// 얼굴 찾기(1초에 열 번쯤)보다 촘촘한 프레임을 채운다 (ADR 0048).
+List<FaceGeometry> lerpFaces(List<FaceGeometry> a, List<FaceGeometry> b, double t) {
+  final near = t < 0.5 ? a : b;
+  if (a.length != b.length) return near;
+  final out = <FaceGeometry>[];
+  for (var i = 0; i < a.length; i++) {
+    final from = FaceSmoother._flatten(a[i]);
+    final to = FaceSmoother._flatten(b[i]);
+    // 차례가 바뀌어 다른 사람끼리 짝지어졌으면 가로질러 날아가지 않게.
+    final same =
+        from.length == to.length &&
+        from.isNotEmpty &&
+        (FaceGeometry.meanOf(from) - FaceGeometry.meanOf(to)).distance < 0.2;
+    if (!same) return near;
+    out.add(
+      FaceSmoother._unflatten(a[i], [
+        for (var k = 0; k < from.length; k++) Offset.lerp(from[k], to[k], t)!,
+      ]),
+    );
+  }
+  return out;
+}
+
 /// 미리보기 얼굴 점 흔들림 줄이기: 같은 얼굴(가운데가 가까운 것)의 점마다 1€ 필터 (MediaPipe 얼굴·몸 점과 같은 값).
 /// 얼굴이 잠깐 안 보이면 [hold] 동안 앞 얼굴을 그대로 둔다 (효과가 깜빡이지 않게).
 class FaceSmoother {

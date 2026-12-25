@@ -12,7 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 사진 보관함 저장. minSdk 29 라서 MediaStore(RELATIVE_PATH, IS_PENDING)만 쓰고
+ * 사진·동영상 보관함 저장 (확장자로 가른다). minSdk 29 라서 MediaStore(RELATIVE_PATH, IS_PENDING)만 쓰고
  * WRITE_EXTERNAL_STORAGE 권한은 선언하지 않는다 (ssot/permissions.yaml never 목록).
  *
  * IS_PENDING 으로 넣고 다 쓴 뒤 0 으로 바꿔서, 쓰는 도중의 파일이 갤러리에 보이지 않게 한다.
@@ -24,15 +24,20 @@ internal class MediaHost(private val context: Context) : MediaHostApi {
             val file = File(path)
             if (!file.isFile) throw FlutterError("decode", "file not found", null)
             val resolver = context.contentResolver
-            val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val mime = mimeOf(file)
+            val video = mime.startsWith("video/")
+            // 동영상은 Movies, 사진은 Pictures 아래에만 넣을 수 있다 (MediaStore 규칙).
+            val collection = if (video) {
+                MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            } else {
+                MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            }
+            val folder = if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
             val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
-                put(MediaStore.Images.Media.MIME_TYPE, mimeOf(file))
-                put(
-                    MediaStore.Images.Media.RELATIVE_PATH,
-                    "${Environment.DIRECTORY_PICTURES}/${safeAlbum(album)}",
-                )
-                put(MediaStore.Images.Media.IS_PENDING, 1)
+                put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/${safeAlbum(album)}")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val uri = resolver.insert(collection, values)
                 ?: throw FlutterError("unknown", "MediaStore insert failed", null)
@@ -42,7 +47,7 @@ internal class MediaHost(private val context: Context) : MediaHostApi {
                 out.use { o -> file.inputStream().use { it.copyTo(o) } }
                 resolver.update(
                     uri,
-                    ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },
+                    ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
                     null,
                     null,
                 )
@@ -56,6 +61,8 @@ internal class MediaHost(private val context: Context) : MediaHostApi {
     private fun mimeOf(file: File): String = when (file.extension.lowercase()) {
         "png" -> "image/png"
         "heic", "heif" -> "image/heic"
+        "mp4" -> "video/mp4"
+        "mov" -> "video/quicktime"
         else -> "image/jpeg"
     }
 

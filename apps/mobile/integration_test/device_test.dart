@@ -583,6 +583,27 @@ void main() {
         expect(camera().status, CameraStatus.ready, reason: '앞뒤 바꾸기 ${camera().error}');
       }
       expect(tester.takeException(), isNull);
+
+      // 동영상 (ADR 0048): 찍기 → 확인 화면 → 굽기 → 앨범. 마이크는 허락하지 않은 채라 소리 없이.
+      final started = Stopwatch()..start();
+      expect(await cam.startVideo(sound: false), isTrue, reason: '녹화 시작 ${camera().error}');
+      _say('MEASURE: 녹화 시작까지 ${started.elapsedMilliseconds}ms');
+      await shot(tester, '32_video_recording');
+      await wait(tester, 2500);
+      await cam.finishVideo();
+      expect(camera().lastVideo, isNotNull, reason: '녹화 끝 ${camera().error}');
+      await until(
+        tester,
+        '확인 화면 재생',
+        () => find.byKey(const ValueKey('camera.videoReview.play')).evaluate().isNotEmpty,
+      );
+      await shot(tester, '33_video_review');
+      final baking = Stopwatch()..start();
+      await tester.tap(find.byKey(const ValueKey('camera.videoReview.save')));
+      await until(tester, '동영상 저장', () => camera().lastVideo == null, sec: 180);
+      _say('MEASURE: 동영상 굽고 앨범에 넣기 ${baking.elapsedMilliseconds}ms');
+      await until(tester, '카메라 다시 켜짐', () => camera().status == CameraStatus.ready);
+      expect(tester.takeException(), isNull);
       router.go(Routes.home);
       await wait(tester);
     }

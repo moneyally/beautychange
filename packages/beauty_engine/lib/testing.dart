@@ -253,14 +253,14 @@ class FakeSharer implements Sharer {
   new({this.targets = const []});
 
   final List<ShareTarget> targets;
-  final List<({String path, ShareTarget? target})> shared = [];
+  final List<({String path, String mime, ShareTarget? target})> shared = [];
 
   @override
   Future<List<ShareTarget>> installedTargets() async => targets;
 
   @override
   Future<bool> share(String path, {String mime = 'image/png', ShareTarget? target}) async {
-    shared.add((path: path, target: target));
+    shared.add((path: path, mime: mime, target: target));
     return true;
   }
 }
@@ -283,5 +283,35 @@ class FakeDeviceInfo implements DeviceInfoSource {
   Future<DeviceInfo> info() async {
     if (fail) throw const EngineException(EngineErrorCode.unsupported);
     return value;
+  }
+}
+
+/// 가짜 동영상 굽기. 부탁받은 일을 적어 두고 [gate] 가 있으면 그때까지 기다린다.
+class FakeVideoRenderer implements VideoRenderer {
+  final List<VideoRenderJob> jobs = [];
+  Completer<void>? gate;
+  EngineErrorCode? failWith;
+  int cancels = 0;
+  void Function(double value)? progress;
+
+  @override
+  Future<VideoFile> render(VideoRenderJob job, {void Function(double value)? onProgress}) async {
+    jobs.add(job);
+    progress = onProgress;
+    await gate?.future;
+    if (failWith case final code?) throw EngineException(code, 'fake');
+    return VideoFile(
+      path: job.outPath,
+      width: job.width,
+      height: job.height,
+      duration: const Duration(seconds: 7),
+    );
+  }
+
+  @override
+  Future<void> cancel() async {
+    cancels++;
+    failWith = EngineErrorCode.cancelled;
+    gate?.complete();
   }
 }

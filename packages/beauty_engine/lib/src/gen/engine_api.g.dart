@@ -239,6 +239,16 @@ Stream<T> _pigeonChannelStream<T>({
   return controller.stream;
 }
 
+
+List<Object?> wrapResponse({Object? result, PlatformException? error, bool empty = false}) {
+  if (empty) {
+    return <Object?>[];
+  }
+  if (error == null) {
+    return <Object?>[result];
+  }
+  return <Object?>[error.code, error.message, error.details];
+}
 bool _deepEquals(Object? a, Object? b) {
   if (identical(a, b)) {
     return true;
@@ -1223,6 +1233,257 @@ class PhotoAssetMsg {
   }
 }
 
+/// RGBA 8888 그림 한 장 (위에서 아래로, 줄 사이 빈칸 없음).
+class PixelsMsg {
+  PixelsMsg({
+    required this.width,
+    required this.height,
+    required this.rgba,
+  });
+
+  int width;
+
+  int height;
+
+  Uint8List rgba;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      width,
+      height,
+      rgba,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static PixelsMsg decode(Object result) {
+    result as List<Object?>;
+    return PixelsMsg(
+      width: result[0]! as int,
+      height: result[1]! as int,
+      rgba: result[2]! as Uint8List,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PixelsMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(rgba, other.rgba);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PixelsMsg(width: $width, height: $height, rgba: $rgba)';
+  }
+}
+
+/// 찍은 동영상에 카메라 느낌을 입히는 일 하나 (ADR 0048).
+///
+/// 셰이더는 shaders/video_look.frag.in 하나에서 두 기기 것을 만든다. 값 묶음([params])은 셰이더의 vec4 순서 그대로.
+class VideoRenderMsg {
+  VideoRenderMsg({
+    required this.sourcePath,
+    required this.outPath,
+    required this.width,
+    required this.height,
+    required this.crop,
+    required this.inner,
+    required this.mirror,
+    required this.params,
+    required this.lut,
+    required this.dodge,
+    required this.tone,
+    required this.stamp,
+    required this.grainGray,
+    required this.grainColor,
+    required this.overlayFps,
+    required this.bitrate,
+    required this.sound,
+  });
+
+  String sourcePath;
+
+  String outPath;
+
+  /// 나가는 크기 (짝수).
+  int width;
+
+  int height;
+
+  /// 바로 선 원본에서 쓸 자리 0~1: 왼쪽, 위, 너비, 높이.
+  Float64List crop;
+
+  /// 나가는 그림에서 영상이 놓일 자리 0~1: 왼쪽, 위, 너비, 높이 (종이 테두리가 있으면 그 안쪽).
+  Float64List inner;
+
+  /// 좌우를 뒤집는다 (안드로이드 전면 카메라 파일은 거울이 아니라서).
+  bool mirror;
+
+  /// 셰이더 값: uMain.z(번들거림) · uLeft · uSkin · uFx · uGrain 순서로 1 + 4 + 4 + 4 + 3 칸.
+  Float64List params;
+
+  PixelsMsg lut;
+
+  PixelsMsg dodge;
+
+  PixelsMsg tone;
+
+  PixelsMsg stamp;
+
+  PixelsMsg grainGray;
+
+  PixelsMsg grainColor;
+
+  /// 0 이면 움직이는 겹침(얼굴 효과·반짝이)이 없다. 있으면 1초에 이만큼 [VideoFlutterApi.overlayAt] 으로 묻는다.
+  int overlayFps;
+
+  int bitrate;
+
+  /// false 면 소리를 빼고 저장한다.
+  bool sound;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      sourcePath,
+      outPath,
+      width,
+      height,
+      crop,
+      inner,
+      mirror,
+      params,
+      lut,
+      dodge,
+      tone,
+      stamp,
+      grainGray,
+      grainColor,
+      overlayFps,
+      bitrate,
+      sound,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static VideoRenderMsg decode(Object result) {
+    result as List<Object?>;
+    return VideoRenderMsg(
+      sourcePath: result[0]! as String,
+      outPath: result[1]! as String,
+      width: result[2]! as int,
+      height: result[3]! as int,
+      crop: result[4]! as Float64List,
+      inner: result[5]! as Float64List,
+      mirror: result[6]! as bool,
+      params: result[7]! as Float64List,
+      lut: result[8]! as PixelsMsg,
+      dodge: result[9]! as PixelsMsg,
+      tone: result[10]! as PixelsMsg,
+      stamp: result[11]! as PixelsMsg,
+      grainGray: result[12]! as PixelsMsg,
+      grainColor: result[13]! as PixelsMsg,
+      overlayFps: result[14]! as int,
+      bitrate: result[15]! as int,
+      sound: result[16]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! VideoRenderMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(sourcePath, other.sourcePath) && _deepEquals(outPath, other.outPath) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(crop, other.crop) && _deepEquals(inner, other.inner) && _deepEquals(mirror, other.mirror) && _deepEquals(params, other.params) && _deepEquals(lut, other.lut) && _deepEquals(dodge, other.dodge) && _deepEquals(tone, other.tone) && _deepEquals(stamp, other.stamp) && _deepEquals(grainGray, other.grainGray) && _deepEquals(grainColor, other.grainColor) && _deepEquals(overlayFps, other.overlayFps) && _deepEquals(bitrate, other.bitrate) && _deepEquals(sound, other.sound);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'VideoRenderMsg(sourcePath: $sourcePath, outPath: $outPath, width: $width, height: $height, crop: $crop, inner: $inner, mirror: $mirror, params: $params, lut: $lut, dodge: $dodge, tone: $tone, stamp: $stamp, grainGray: $grainGray, grainColor: $grainColor, overlayFps: $overlayFps, bitrate: $bitrate, sound: $sound)';
+  }
+}
+
+class VideoResultMsg {
+  VideoResultMsg({
+    required this.path,
+    required this.width,
+    required this.height,
+    required this.durationMs,
+  });
+
+  String path;
+
+  int width;
+
+  int height;
+
+  int durationMs;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      path,
+      width,
+      height,
+      durationMs,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static VideoResultMsg decode(Object result) {
+    result as List<Object?>;
+    return VideoResultMsg(
+      path: result[0]! as String,
+      width: result[1]! as int,
+      height: result[2]! as int,
+      durationMs: result[3]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! VideoResultMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(path, other.path) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(durationMs, other.durationMs);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'VideoResultMsg(path: $path, width: $width, height: $height, durationMs: $durationMs)';
+  }
+}
+
 
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
@@ -1288,6 +1549,15 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is PhotoAssetMsg) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
+    }    else if (value is PixelsMsg) {
+      buffer.putUint8(148);
+      writeValue(buffer, value.encode());
+    }    else if (value is VideoRenderMsg) {
+      buffer.putUint8(149);
+      writeValue(buffer, value.encode());
+    }    else if (value is VideoResultMsg) {
+      buffer.putUint8(150);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -1339,6 +1609,12 @@ class _PigeonCodec extends StandardMessageCodec {
         return ExportResultMsg.decode(readValue(buffer)!);
       case 147:
         return PhotoAssetMsg.decode(readValue(buffer)!);
+      case 148:
+        return PixelsMsg.decode(readValue(buffer)!);
+      case 149:
+        return VideoRenderMsg.decode(readValue(buffer)!);
+      case 150:
+        return VideoResultMsg.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -1756,7 +2032,7 @@ class MediaHostApi {
   final String pigeonVar_messageChannelSuffix;
 
 
-  /// 저장한 항목 id (iOS localIdentifier, Android content URI).
+  /// 저장한 항목 id (iOS localIdentifier, Android content URI). 확장자가 mp4·mov 면 동영상으로 넣는다.
   Future<String> saveToLibrary(String path, String album) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.MediaHostApi.saveToLibrary$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1913,5 +2189,120 @@ class ShareHostApi {
     )
     ;
     return pigeonVar_replyValue! as bool;
+  }
+}
+
+class VideoHostApi {
+  /// Constructor for [VideoHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  VideoHostApi({
+      BinaryMessenger? binaryMessenger, 
+      String messageChannelSuffix = '', 
+      })
+      : pigeonVar_binaryMessenger = binaryMessenger,
+        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+
+  /// 한 번에 하나. 도는 중이면 `busy`, [cancel] 로 멈추면 `cancelled` 오류.
+  Future<VideoResultMsg> render(VideoRenderMsg request) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.VideoHostApi.render$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[request]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as VideoResultMsg;
+  }
+
+  /// 굽던 것을 멈춘다. 없으면 아무 일도 없다.
+  Future<void> cancel() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.VideoHostApi.cancel$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+}
+
+abstract class VideoFlutterApi {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// 0~1.
+  void onProgress(double value);
+
+  /// [timeMs] 때의 겹침 그림 (왼쪽 반 검은 바탕, 오른쪽 반 흰 바탕).
+  Future<PixelsMsg> overlayAt(int timeMs);
+
+  static void setUp(VideoFlutterApi? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) 
+{
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.beauty_engine.VideoFlutterApi.onProgress$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final double arg_value = args[0]! as double;
+          try {
+            api.onProgress(arg_value);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.beauty_engine.VideoFlutterApi.overlayAt$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final int arg_timeMs = args[0]! as int;
+          try {
+            final PixelsMsg output = await api.overlayAt(arg_timeMs);
+            return wrapResponse(result: output);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
   }
 }

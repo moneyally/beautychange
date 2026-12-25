@@ -14,10 +14,16 @@ dependencies:
     sdk: flutter
 
 dev_dependencies:
+  crypto: any
   flutter_test:
     sdk: flutter
+  # 진짜 기기에서 동영상 굽기 시험 (integration_test/video_probe_test.dart).
+  integration_test:
+    sdk: flutter
+  path_provider: ^2.1.7
   pigeon: ^31.1.0
   very_good_analysis: ^11.1.0
+  video_player: ^2.14.0
 
 flutter:
   plugin:

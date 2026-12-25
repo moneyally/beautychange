@@ -1,0 +1,93 @@
+# 동영상 굽기(안드로이드 Media3 · 아이폰 Metal)를 흉내 폰에서 돌리고 구운 영상을 픽셀로 견준다 (ADR 0048). 비밀값은 쓰지 않는다.
+name: video
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/video.yml
+      - tool/device/video_probe/**
+      - packages/beauty_engine/integration_test/**
+      - packages/beauty_engine/lib/src/video.dart
+      - packages/beauty_engine/android/**
+      - packages/beauty_engine/ios/**
+      - packages/beauty_engine/shaders/video_look.frag.in
+permissions:
+  contents: read
+env:
+  FLUTTER_VERSION: 3.50.3
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - run: tool/device/video_probe/make.sh "$RUNNER_TEMP/probe"
+      - name: 앱 굽기
+        working-directory: ${{ runner.temp }}/probe
+        run: |
+          build() { flutter build apk --debug --target-platform android-x64 -t integration_test/video_probe_test.dart; }
+          build || { sleep 30; build; }
+      - uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: tool/device/video_probe/run.sh emulator-5554 android "$RUNNER_TEMP/probe" out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: {name: android, path: out, if-no-files-found: ignore}
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: tool/device/video_probe/make.sh "$RUNNER_TEMP/probe"
+      - name: 앱 굽기
+        working-directory: ${{ runner.temp }}/probe
+        run: flutter build ios --simulator --debug -t integration_test/video_probe_test.dart
+      - name: 아이폰 켜기
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(r,x['name'],x['udid']) for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')]
+          print(c[-1][2])")
+          echo "DEVICE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+      - run: tool/device/video_probe/run.sh "$DEVICE" ios "$RUNNER_TEMP/probe" out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: {name: ios, path: out, if-no-files-found: ignore}
+
+  check:
+    needs: [android, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with: {path: got}
+      - run: sudo apt-get install -y -q ffmpeg python3-numpy >/dev/null
+      - run: tool/device/video_probe/check.py got/android tool/device/video_probe/clip.mp4
+      - if: always()
+        run: tool/device/video_probe/check.py got/ios tool/device/video_probe/clip.mp4

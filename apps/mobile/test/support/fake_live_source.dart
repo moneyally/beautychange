@@ -14,6 +14,17 @@ class FakeCameraSource implements CameraSource {
   CameraLens? opened;
   void Function(CameraFrame frame)? onFrame;
   int pictures = 0;
+
+  /// 마지막으로 연 카메라가 소리를 담나.
+  bool sound = false;
+
+  /// 찍는 중인가, 찍기 시작·끝 횟수, 돌려줄 파일.
+  bool recording = false;
+  int videos = 0;
+  int stops = 0;
+  bool framesWhileRecording = false;
+  VideoClip clip = (path: '/fake/clip.mp4', mirrored: false);
+  Exception? videoError;
   bool closed = false;
 
   /// 연 횟수 (껐다 켰는지 보려고).
@@ -22,7 +33,8 @@ class FakeCameraSource implements CameraSource {
   Exception? openError;
 
   @override
-  Future<CameraSourceInfo> open(CameraLens lens) async {
+  Future<CameraSourceInfo> open(CameraLens lens, {bool sound = false}) async {
+    this.sound = sound;
     if (openError case final e?) throw e;
     opened = lens;
     opens++;
@@ -51,6 +63,22 @@ class FakeCameraSource implements CameraSource {
   Future<String> takePicture() async {
     pictures++;
     return picturePath;
+  }
+
+  @override
+  Future<void> startVideo({void Function(CameraFrame frame)? onFrame}) async {
+    if (videoError case final e?) throw e;
+    this.onFrame = onFrame;
+    framesWhileRecording = onFrame != null;
+    recording = true;
+    videos++;
+  }
+
+  @override
+  Future<VideoClip> stopVideo() async {
+    recording = false;
+    stops++;
+    return clip;
   }
 
   @override

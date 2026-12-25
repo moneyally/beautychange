@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:edit_core/edit_core.dart';
 
 /// 네이티브 카메라 엔진 먼저, 이 빌드에 없으면(unsupported) 실시간 카메라 엔진 (ADR 0023).
 /// 저장기의 LiveFallbackRenderEngine 과 같은 생각: 엔진이 붙으면 코드 수정 없이 그쪽으로 간다.
-class FallbackCameraEngine implements CameraEngine, LiveCameraView {
+class FallbackCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngine {
   new(this.native, this.live);
 
   final CameraEngine native;
@@ -63,6 +64,18 @@ class FallbackCameraEngine implements CameraEngine, LiveCameraView {
 
   @override
   Future<CaptureResult> capture() => _current.capture();
+
+  /// 동영상은 실시간 엔진만 찍는다.
+  @override
+  bool get canRecord => identical(_active, live) && live.canRecord;
+
+  @override
+  Future<void> startVideo() =>
+      canRecord ? live.startVideo() : throw const EngineException(EngineErrorCode.unsupported);
+
+  @override
+  Future<VideoShot> stopVideo() =>
+      canRecord ? live.stopVideo() : throw const EngineException(EngineErrorCode.unsupported);
 
   @override
   Future<void> setZoom(double ratio) => _current.setZoom(ratio);

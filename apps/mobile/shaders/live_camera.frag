@@ -27,6 +27,9 @@ uniform sampler2D uLutRight;
 
 out vec4 fragColor;
 
+// [video:begin] 여기부터 [video:end] 까지는 동영상 저장 셰이더도 그대로 쓴다 (packages/beauty_engine/tool/video_shader.sh, ADR 0048).
+// 고치면 그 스크립트를 다시 돌린다 — 안 돌리면 beauty_engine 시험이 막는다.
+
 // LUT 띠: 가로 size², 세로 size. x = r + b·size, y = g.
 // 스키아(SkSL) 번역은 sampler 를 함수 인자로 못 받아서, 같은 몸통을 매크로로 두 번 만든다 (왼쪽·오른쪽 LUT).
 #define LUT_AT(S, size, r, g, b) \
@@ -67,7 +70,9 @@ out vec4 fragColor;
   }
 
 DEFINE_SAMPLE_LUT(sampleLeft, uLutLeft)
+// [video:skip]
 DEFINE_SAMPLE_LUT(sampleRight, uLutRight)
+// [video:keep]
 
 // ───── 색 공간 (tool/lib/src/lut/color.dart 와 같은 상수) ─────
 
@@ -226,6 +231,7 @@ vec3 bloomAt(vec2 uv, vec2 frag) {
   vec3 keep = 1.0 - tint * (near / 12.0) * 0.55 * uBloom.x;
   return keep * (1.0 - tint * (wide / 12.0) * 0.4 * uBloom.x);
 }
+// [video:end]
 
 void main() {
   // 안드로이드(OpenGLES)도 그림이 위에서 아래로 놓인다 (Flutter 3.47 부터). 예전처럼 여기서 뒤집으면 거꾸로 보인다

@@ -38,6 +38,11 @@
       "default": 280
     },
     {
+      "key": "video_max_seconds",
+      "type": "int",
+      "default": 60
+    },
+    {
       "key": "filter_name_toast_ms",
       "type": "int",
       "default": 800

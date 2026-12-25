@@ -1,0 +1,111 @@
+#version 450
+// 동영상 저장 셰이더 (ADR 0048). 카메라 미리보기 셰이더(apps/mobile/shaders/live_camera.frag)의 몸통을 그대로 끼워 넣는다
+// → 찍을 때 보이던 색·피부·뽀샤시와 저장된 영상이 같은 식에서 나온다.
+// 만들기: packages/beauty_engine/tool/video_shader.sh (안드로이드 GLES 1.00, 아이폰 MSL). 만든 것은 손으로 고치지 않는다.
+precision highp float;
+
+#ifdef BC_METAL
+#define BC_TEX(n) layout(binding = n)
+layout(std140, binding = 0) uniform Params {
+  vec4 uMain;
+  vec4 uFrom;
+  vec4 uDown;
+  vec4 uLeft;
+  vec4 uSkin;
+  vec4 uFx;
+  vec4 uGrain;
+  vec4 uPair;
+  vec4 uInner;
+};
+#else
+#define BC_TEX(n)
+// x·y = 영상이 놓일 자리의 크기(px), z = 번들거림.
+uniform vec4 uMain;
+// 들어온 프레임에서 읽을 자리: uv = uFrom.xy + pos.x·uFrom.zw + pos.y·uDown.xy. 자르기·거울·돌리기가 모두 여기 들어 있다.
+uniform vec4 uFrom;
+uniform vec4 uDown;
+// LUT 한 변 칸 수, 강도, 피부 보호.
+uniform vec4 uLeft;
+uniform vec4 uSkin;
+// 살짝 흐리게(섞기·폭), 뽀샤시(세기·퍼짐).
+uniform vec4 uFx;
+// 알갱이: 회색 진하기, 색 진하기, 무늬 한 칸 크기(px), 프레임 번호.
+uniform vec4 uGrain;
+// 겹침 그림 세 장의 1/너비.
+uniform vec4 uPair;
+// 나가는 그림에서 영상이 놓일 자리 0~1 (왼쪽·위·너비·높이). 종이 테두리가 있으면 그만큼 안쪽.
+uniform vec4 uInner;
+#endif
+
+BC_TEX(1) uniform sampler2D uImage;
+BC_TEX(2) uniform sampler2D uLutLeft;
+// 플래시 닷지 값 (어두운 바탕에 그린 회색).
+BC_TEX(3) uniform sampler2D uDodge;
+// 겹침 그림: 왼쪽 반 = 검은 바탕에, 오른쪽 반 = 흰 바탕에 그린 것. 곱하기·더하기·화면 섞기·보통 겹침이 모두
+// 결과 = 원래색 × (흰 − 검) + 검 으로 풀린다. 앱의 그리기 함수를 그대로 써서 만든다.
+BC_TEX(4) uniform sampler2D uTone;
+BC_TEX(5) uniform sampler2D uStamp;
+BC_TEX(6) uniform sampler2D uOver;
+BC_TEX(7) uniform sampler2D uGrainGray;
+BC_TEX(8) uniform sampler2D uGrainColor;
+
+layout(location = 0) in vec2 vPos;
+layout(location = 0) out vec4 fragColor;
+
+#define uSize uMain.xy
+#define uShine uMain.z
+#define uSoft uFx.xy
+#define uBloom uFx.zw
+
+vec4 source(vec2 p) {
+  p = clamp(p, 0.0, 1.0);
+  return vec4(texture(uImage, uFrom.xy + p.x * uFrom.zw + p.y * uDown.xy).rgb, 1.0);
+}
+
+//#body
+
+#define DEFINE_PAIR(NAME, S)                                              \
+  vec3 NAME(vec3 c, vec2 p, float px) {                                   \
+    float x = clamp(p.x * 0.5, px * 0.5, 0.5 - px * 0.5);                 \
+    vec3 k = texture(S, vec2(x, p.y)).rgb;                                \
+    vec3 w = texture(S, vec2(x + 0.5, p.y)).rgb;                          \
+    return clamp(c * (w - k) + k, 0.0, 1.0);                              \
+  }
+DEFINE_PAIR(tonePair, uTone)
+DEFINE_PAIR(stampPair, uStamp)
+DEFINE_PAIR(overPair, uOver)
+
+// 알갱이 무늬(256칸)는 되풀이한다. 프레임마다 자리를 옮겨 필름처럼 흐른다 — 멈춰 있으면 렌즈에 낀 때처럼 보인다.
+vec2 grainUv(vec2 p) {
+  vec2 cell = floor(p * uSize / max(uGrain.z, 0.01)) + floor(vec2(83.0, 47.0) * uGrain.w);
+  return (mod(cell, 256.0) + 0.5) / 256.0;
+}
+vec3 overlay(vec3 d, vec3 s, float a) {
+  vec3 lo = 2.0 * s * d;
+  vec3 hi = 1.0 - 2.0 * (1.0 - s) * (1.0 - d);
+  return mix(d, mix(lo, hi, step(vec3(0.5), d)), a);
+}
+
+void main() {
+  vec2 pos = (vPos - uInner.xy) / uInner.zw;
+  bool inside = all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, vec2(1.0)));
+  pos = clamp(pos, 0.0, 1.0);
+  vec3 src = source(pos).rgb;
+  vec3 c = src;
+  if (uLeft.x >= 2.0 && uLeft.y > 0.0) c = finish(uLeft, src, sampleLeft(uLeft.x, src));
+  if (uSkin.x > 0.0 || uSkin.z != 0.0 || uSkin.w != 0.0 || uShine > 0.0) {
+    vec3 blur = clamp(blurAt(pos, 1.0 / 200.0) + (c - src), 0.0, 1.0);
+    c = applySkin(c, blur);
+  }
+  if (uSoft.x > 0.0) c = mix(c, clamp(blurAt(pos, uSoft.y) + (c - src), 0.0, 1.0), uSoft.x);
+  if (uBloom.x > 0.0) c = 1.0 - (1.0 - c) * bloomAt(pos, floor(pos * uSize) + 0.5);
+  // 효과 (live_effects.dart paintEffects 순서): 플래시 닷지 → 곱하기·빛 샘·비네트 → 알갱이 → 먼지·날짜 → 얼굴 효과·반짝이.
+  c = clamp(c / max(1.0 - texture(uDodge, pos).rgb, vec3(0.05)), 0.0, 1.0);
+  c = tonePair(c, pos, uPair.x);
+  if (uGrain.x > 0.0) c = overlay(c, texture(uGrainGray, grainUv(pos)).rgb, uGrain.x);
+  if (uGrain.y > 0.0) c = overlay(c, texture(uGrainColor, grainUv(pos)).rgb, uGrain.y);
+  // 날짜·종이는 나가는 그림 전체 자리에 그려 온다.
+  c = stampPair(c, vPos, uPair.y);
+  if (inside) c = overPair(c, pos, uPair.z);
+  fragColor = vec4(c, 1.0);
+}

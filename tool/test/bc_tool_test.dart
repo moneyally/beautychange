@@ -914,14 +914,17 @@ $base  - id: x
   group('플랫폼 파일', () {
     test('안 쓰는 권한은 선언하지 않고, 라이브러리가 넣는 것도 뺀다', () {
       final region = manifestRegion(Ssot.load(Repo.find()).permissions);
-      for (final n in ['RECORD_AUDIO', 'WRITE_EXTERNAL_STORAGE']) {
-        final lines = region
-            .split('\n')
-            .where((l) => l.contains('android.permission.$n"'))
-            .toList();
-        expect(lines, hasLength(1), reason: n);
-        expect(lines.single, contains('tools:node="remove"'), reason: n);
-      }
+      final storage = region
+          .split('\n')
+          .where((l) => l.contains('android.permission.WRITE_EXTERNAL_STORAGE"'))
+          .toList();
+      expect(storage, hasLength(1));
+      expect(storage.single, contains('tools:node="remove"'));
+      // 동영상 소리 (ADR 0048): 선언은 하고, 처음 찍을 때 한 번만 묻는다.
+      expect(
+        region,
+        contains('<uses-permission android:name="android.permission.RECORD_AUDIO" />'),
+      );
       for (final n in ['POST_NOTIFICATIONS', 'READ_MEDIA_VIDEO', 'FOREGROUND_SERVICE']) {
         expect(region, isNot(contains(n)));
       }

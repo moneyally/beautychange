@@ -351,6 +351,35 @@ Future<GrainTiles> grainFor(Effects e) async => (
   color: e.grain > 0 && e.grainColor > 0 ? await grainTile(color: true) : null,
 );
 
+/// 알갱이 겹의 무늬 크기와 진하기 (회색·색). 무늬 한 칸 크기는 긴 변 비율 — 미리보기(작은 칸)와 저장(큰 그림),
+/// 동영상 셰이더가 같은 결로 보인다.
+({double scale, double gray, double color}) grainMix(Effects e, double long) => (
+  scale: long / 1400 * (0.6 + e.grainSize * 1.4),
+  gray: (e.grain * 0.55 * (1 - e.grainColor)).clamp(0, 1),
+  color: (e.grain * 0.55 * e.grainColor).clamp(0, 1),
+);
+
+/// [e] 에서 고른 갈래만 남긴 것 (동영상은 갈래마다 다른 겹에 그린다, ADR 0048).
+/// [light] = 플래시·빛 샘·비네트, [dust] = 먼지, [sparkle] = 반짝이.
+Effects onlyEffects(Effects e, {bool light = false, bool dust = false, bool sparkle = false}) => (
+  grain: 0,
+  grainSize: e.grainSize,
+  grainColor: 0,
+  vignette: light ? e.vignette : 0,
+  halation: 0,
+  sparkle: sparkle ? e.sparkle : 0,
+  sparkleSize: e.sparkleSize,
+  sparkleStyle: e.sparkleStyle,
+  sparkleSource: e.sparkleSource,
+  leak: light ? e.leak : 'none',
+  dust: dust ? e.dust : 0,
+  bloom: 0,
+  bloomSize: e.bloomSize,
+  flash: light ? e.flash : 0,
+  soft: 0,
+  softSize: e.softSize,
+);
+
 /// 두 무늬를 다 준비할 때 (미리보기는 막대를 움직이는 중에 기다리지 않게 미리 만들어 둔다).
 final Effects allGrain = grainOnly(1, color: 1);
 
@@ -538,15 +567,15 @@ void paintEffects(
     );
   }
   if (e.grain > 0) {
-    // 무늬 한 칸 크기를 긴 변 비율로 — 미리보기(작은 칸)와 저장(큰 그림)이 같은 결로 보인다.
-    final scale = long / 1400 * (0.6 + e.grainSize * 1.4);
-    for (final (tile, share) in [(grain.gray, 1 - e.grainColor), (grain.color, e.grainColor)]) {
-      if (tile == null || share <= 0) continue;
+    final g = grainMix(e, long);
+    final scale = g.scale;
+    for (final (tile, alpha) in [(grain.gray, g.gray), (grain.color, g.color)]) {
+      if (tile == null || alpha <= 0) continue;
       canvas.drawRect(
         area,
         Paint()
           ..blendMode = BlendMode.overlay
-          ..color = Color.fromRGBO(0, 0, 0, (e.grain * 0.55 * share).clamp(0, 1))
+          ..color = Color.fromRGBO(0, 0, 0, alpha)
           ..shader = ImageShader(
             tile,
             TileMode.repeated,
@@ -587,41 +616,53 @@ void _paintFlash(Canvas canvas, Rect area, double long, double amount) {
   int gray(double v) => (255 * v).round().clamp(0, 255);
   final edge = gray(1 - 0.78 * a);
   final mid = gray(1 - 0.3 * a);
+  paintFlashDodge(canvas, area, long, a);
+  canvas.drawRect(
+    area,
+    Paint()
+      ..blendMode = BlendMode.multiply
+      ..shader = ui.Gradient.radial(
+        c,
+        long * 0.72,
+        [
+          const Color(0xFFFFFFFF),
+          const Color(0xFFFFFFFF),
+          Color.fromRGBO(mid, mid, mid, 1),
+          Color.fromRGBO(edge, edge, edge, 1),
+        ],
+        const [0, 0.34, 0.64, 1],
+      ),
+  );
+}
+
+/// 플래시의 밝히는 겹. 동영상은 닷지를 셰이더가 하니 값만 필요해 [blend] 를 바꿔 검은 바탕에 그린다 (ADR 0048).
+void paintFlashDodge(
+  Canvas canvas,
+  Rect area,
+  double long,
+  double amount, {
+  BlendMode blend = BlendMode.colorDodge,
+}) {
+  final a = amount.clamp(0.0, 1.0);
+  int gray(double v) => (255 * v).round().clamp(0, 255);
   // 닷지 s → 밝기 1/(1-s) 배. 0.36 이면 가운데 약 1.56배.
   final hot = gray(0.36 * a);
   final warm = gray(0.17 * a);
-  canvas
-    ..drawRect(
-      area,
-      Paint()
-        ..blendMode = BlendMode.colorDodge
-        ..shader = ui.Gradient.radial(
-          c,
-          long * 0.46,
-          [
-            Color.fromRGBO(hot, hot, hot, 1),
-            Color.fromRGBO(warm, warm, warm, 1),
-            const Color(0xFF000000),
-          ],
-          const [0, 0.55, 1],
-        ),
-    )
-    ..drawRect(
-      area,
-      Paint()
-        ..blendMode = BlendMode.multiply
-        ..shader = ui.Gradient.radial(
-          c,
-          long * 0.72,
-          [
-            const Color(0xFFFFFFFF),
-            const Color(0xFFFFFFFF),
-            Color.fromRGBO(mid, mid, mid, 1),
-            Color.fromRGBO(edge, edge, edge, 1),
-          ],
-          const [0, 0.34, 0.64, 1],
-        ),
-    );
+  canvas.drawRect(
+    area,
+    Paint()
+      ..blendMode = blend
+      ..shader = ui.Gradient.radial(
+        Offset(area.width * 0.5, area.height * 0.42),
+        long * 0.46,
+        [
+          Color.fromRGBO(hot, hot, hot, 1),
+          Color.fromRGBO(warm, warm, warm, 1),
+          const Color(0xFF000000),
+        ],
+        const [0, 0.55, 1],
+      ),
+  );
 }
 
 /// 먼지: 크기는 긴 변 비율이라 미리보기와 저장이 같은 결로 보인다.

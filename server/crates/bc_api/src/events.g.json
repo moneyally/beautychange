@@ -155,6 +155,44 @@
         "type": "string"
       }
     },
+    "camera_video": {
+      "lens": {
+        "type": "enum",
+        "values": [
+          "front",
+          "rear"
+        ]
+      },
+      "seconds": {
+        "type": "int"
+      },
+      "sound": {
+        "type": "bool"
+      },
+      "locked": {
+        "type": "bool"
+      },
+      "filter_id": {
+        "type": "string"
+      }
+    },
+    "camera_video_save": {
+      "seconds": {
+        "type": "int"
+      },
+      "wait_ms": {
+        "type": "int"
+      },
+      "ending": {
+        "type": "enum",
+        "values": [
+          "saved",
+          "shared",
+          "cancelled",
+          "failed"
+        ]
+      }
+    },
     "camera_switch_lens": {
       "lens": {
         "type": "enum",

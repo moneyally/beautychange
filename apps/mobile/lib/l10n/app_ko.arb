@@ -333,6 +333,59 @@
   "@cameraEditFromGallery": {
     "description": "카메라를 쓸 수 없을 때 대안 버튼"
   },
+  "cameraVideoHint": "꾹 누르면 동영상",
+  "@cameraVideoHint": {
+    "description": "셔터 위에 처음 몇 번만 보이는 안내 (한 번 찍으면 사라진다)"
+  },
+  "cameraVideoStart": "동영상 찍기",
+  "@cameraVideoStart": {
+    "description": "화면 읽기로 셔터를 길게 누를 때의 이름"
+  },
+  "cameraVideoStop": "그만 찍기",
+  "@cameraVideoStop": {
+    "description": "동영상을 찍는 중 셔터의 이름 (화면 읽기)"
+  },
+  "cameraVideoLock": "밀어서 고정",
+  "@cameraVideoLock": {
+    "description": "셔터를 누른 채 옆 자물쇠로 밀면 손을 떼도 계속 찍힌다"
+  },
+  "cameraVideoNoSound": "소리 없음",
+  "@cameraVideoNoSound": {
+    "description": "마이크를 허락하지 않아 소리 없이 찍는 중"
+  },
+  "cameraVideoAgain": "다시 꾹 누르면 찍혀요",
+  "@cameraVideoAgain": {
+    "description": "처음 마이크를 묻고 난 뒤 토스트"
+  },
+  "cameraVideoFailed": "동영상을 찍지 못했어요. 다시 꾹 눌러 주세요.",
+  "@cameraVideoFailed": {
+    "description": "녹화 시작·끝이 실패했을 때"
+  },
+  "videoSoundOn": "소리 켜짐",
+  "@videoSoundOn": {
+    "description": "찍은 동영상 확인 화면: 소리를 담아 저장 (누르면 끈다)"
+  },
+  "videoSoundOff": "소리 꺼짐",
+  "@videoSoundOff": {
+    "description": "찍은 동영상 확인 화면: 소리를 빼고 저장 (누르면 켠다)"
+  },
+  "videoSaveFailed": "동영상을 저장하지 못했어요. 폰에 남은 공간을 확인하고 다시 눌러 주세요.",
+  "@videoSaveFailed": {
+    "description": "굽기 실패"
+  },
+  "videoCancel": "그만두기",
+  "@videoCancel": {
+    "description": "동영상을 저장하는 동안 멈추는 버튼"
+  },
+  "videoSaving": "저장하는 중 {percent}%",
+  "@videoSaving": {
+    "description": "동영상을 굽는 동안 저장 버튼 글자",
+    "placeholders": {"percent": {"type": "int"}}
+  },
+  "videoProFaceBody": "이 얼굴 효과로 찍은 동영상은 PRO 로 저장할 수 있어요. 무료 효과로 다시 찍어도 돼요.",
+  "@videoProFaceBody": {
+    "description": "PRO 얼굴 효과로 찍은 동영상을 무료 사용자가 저장하려 할 때"
+  },
   "cameraRecentPhoto": "최근 사진 보기",
   "@cameraRecentPhoto": {
     "description": "카메라 왼쪽 아래 최근 사진 썸네일 버튼 (접근성 라벨)"

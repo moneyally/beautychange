@@ -11,6 +11,7 @@ const remoteConfigDefaults = <String, Object>{
   'filter_swipe_commit_progress': 0.35,
   'filter_swipe_commit_velocity': 600.0,
   'filter_swipe_spring_ms': 280,
+  'video_max_seconds': 60,
   'filter_name_toast_ms': 800,
   'credits_weekly': 3,
   'credits_monthly': 10,
@@ -53,6 +54,9 @@ class RemoteConfigValues {
 
   /// 되돌림 스프링 시간
   int get filterSwipeSpringMs => _typed<num>('filter_swipe_spring_ms')?.toInt() ?? 280;
+
+  /// 셔터를 꾹 눌러 찍는 동영상의 최대 길이 (ADR 0048)
+  int get videoMaxSeconds => _typed<num>('video_max_seconds')?.toInt() ?? 60;
 
   /// 필터 이름 표시 시간
   int get filterNameToastMs => _typed<num>('filter_name_toast_ms')?.toInt() ?? 800;

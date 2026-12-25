@@ -19,6 +19,9 @@ enum EngineErrorCode {
   decode,
   noActivity,
   busy,
+
+  /// 사용자가 멈췄다 (동영상 굽기) — 알리지 않는다.
+  cancelled,
   unknown;
 
   static EngineErrorCode fromWire(String code) => switch (code) {
@@ -31,6 +34,7 @@ enum EngineErrorCode {
     'decode' => decode,
     'no_activity' => noActivity,
     'busy' => busy,
+    'cancelled' => cancelled,
     _ => unknown,
   };
 }

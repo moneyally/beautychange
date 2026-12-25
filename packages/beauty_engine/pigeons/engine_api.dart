@@ -5,6 +5,7 @@
 //   ios/beauty_engine/Sources/beauty_engine/gen/EngineApi.g.swift
 //
 // 규칙: 픽셀은 채널로 넘기지 않는다. 텍스처 id·파일 경로·JSON 렌더 계획만 오간다.
+// 예외 하나: 동영상 굽기의 겹침 그림(색표·알갱이·날짜·얼굴 효과, ADR 0048) — 영상 프레임 자체는 넘기지 않는다.
 import 'package:pigeon/pigeon.dart';
 
 @ConfigurePigeon(
@@ -342,7 +343,7 @@ abstract class RenderHostApi {
 /// [album] 은 Android 에서만 쓴다. Android 10 이상은 MediaStore 로 권한 없이 Pictures/[album] 에 넣는다.
 @HostApi()
 abstract class MediaHostApi {
-  /// 저장한 항목 id (iOS localIdentifier, Android content URI).
+  /// 저장한 항목 id (iOS localIdentifier, Android content URI). 확장자가 mp4·mov 면 동영상으로 넣는다.
   @async
   String saveToLibrary(String path, String album);
 }
@@ -401,4 +402,107 @@ abstract class ShareHostApi {
   /// [target] 이 null 이면 시스템 공유 창. 창을 열었으면 true.
   @async
   bool share(String path, String mime, String? target);
+}
+
+// ───────────────────────── 동영상 ─────────────────────────
+
+/// RGBA 8888 그림 한 장 (위에서 아래로, 줄 사이 빈칸 없음).
+class PixelsMsg {
+  PixelsMsg({required this.width, required this.height, required this.rgba});
+
+  int width;
+  int height;
+  Uint8List rgba;
+}
+
+/// 찍은 동영상에 카메라 느낌을 입히는 일 하나 (ADR 0048).
+///
+/// 셰이더는 shaders/video_look.frag.in 하나에서 두 기기 것을 만든다. 값 묶음([params])은 셰이더의 vec4 순서 그대로.
+class VideoRenderMsg {
+  VideoRenderMsg({
+    required this.sourcePath,
+    required this.outPath,
+    required this.width,
+    required this.height,
+    required this.crop,
+    required this.inner,
+    required this.mirror,
+    required this.params,
+    required this.lut,
+    required this.dodge,
+    required this.tone,
+    required this.stamp,
+    required this.grainGray,
+    required this.grainColor,
+    required this.overlayFps,
+    required this.bitrate,
+    required this.sound,
+  });
+
+  String sourcePath;
+  String outPath;
+
+  /// 나가는 크기 (짝수).
+  int width;
+  int height;
+
+  /// 바로 선 원본에서 쓸 자리 0~1: 왼쪽, 위, 너비, 높이.
+  Float64List crop;
+
+  /// 나가는 그림에서 영상이 놓일 자리 0~1: 왼쪽, 위, 너비, 높이 (종이 테두리가 있으면 그 안쪽).
+  Float64List inner;
+
+  /// 좌우를 뒤집는다 (안드로이드 전면 카메라 파일은 거울이 아니라서).
+  bool mirror;
+
+  /// 셰이더 값: uMain.z(번들거림) · uLeft · uSkin · uFx · uGrain 순서로 1 + 4 + 4 + 4 + 3 칸.
+  Float64List params;
+
+  PixelsMsg lut;
+  PixelsMsg dodge;
+  PixelsMsg tone;
+  PixelsMsg stamp;
+  PixelsMsg grainGray;
+  PixelsMsg grainColor;
+
+  /// 0 이면 움직이는 겹침(얼굴 효과·반짝이)이 없다. 있으면 1초에 이만큼 [VideoFlutterApi.overlayAt] 으로 묻는다.
+  int overlayFps;
+  int bitrate;
+
+  /// false 면 소리를 빼고 저장한다.
+  bool sound;
+}
+
+class VideoResultMsg {
+  VideoResultMsg({
+    required this.path,
+    required this.width,
+    required this.height,
+    required this.durationMs,
+  });
+
+  String path;
+  int width;
+  int height;
+  int durationMs;
+}
+
+@HostApi()
+abstract class VideoHostApi {
+  /// 한 번에 하나. 도는 중이면 `busy`, [cancel] 로 멈추면 `cancelled` 오류.
+  @async
+  VideoResultMsg render(VideoRenderMsg request);
+
+  /// 굽던 것을 멈춘다. 없으면 아무 일도 없다.
+  void cancel();
+}
+
+@FlutterApi()
+abstract class VideoFlutterApi {
+  /// 0~1.
+  void onProgress(double value);
+
+  /// [timeMs] 때의 겹침 그림 (왼쪽 반 검은 바탕, 오른쪽 반 흰 바탕).
+  @async
+  PixelsMsg overlayAt(int timeMs);
 }

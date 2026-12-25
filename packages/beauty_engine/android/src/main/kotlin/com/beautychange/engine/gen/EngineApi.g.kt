@@ -23,6 +23,9 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 private object EngineApiPigeonUtils {
 
+  fun createConnectionError(channelName: String): FlutterError {
+    return FlutterError("channel-error",  "Unable to establish connection on channel: '$channelName'.", "")  }
+
   fun wrapResult(result: Any?): List<Any?> {
     return listOf(result)
   }
@@ -1226,6 +1229,218 @@ data class PhotoAssetMsg (
     return "PhotoAssetMsg(id=$id, width=$width, height=$height, takenAtMs=$takenAtMs)"
   }
 }
+
+/**
+ * RGBA 8888 그림 한 장 (위에서 아래로, 줄 사이 빈칸 없음).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class PixelsMsg (
+  val width: Long,
+  val height: Long,
+  val rgba: ByteArray
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PixelsMsg {
+      val width = pigeonVar_list[0] as Long
+      val height = pigeonVar_list[1] as Long
+      val rgba = pigeonVar_list[2] as ByteArray
+      return PixelsMsg(width, height, rgba)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      width,
+      height,
+      rgba,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PixelsMsg
+    return EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.rgba, other.rgba)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.rgba)
+    return result
+  }
+  override fun toString(): String {
+    return "PixelsMsg(width=$width, height=$height, rgba=${rgba.contentToString()})"
+  }
+}
+
+/**
+ * 찍은 동영상에 카메라 느낌을 입히는 일 하나 (ADR 0048).
+ *
+ * 셰이더는 shaders/video_look.frag.in 하나에서 두 기기 것을 만든다. 값 묶음([params])은 셰이더의 vec4 순서 그대로.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class VideoRenderMsg (
+  val sourcePath: String,
+  val outPath: String,
+  /** 나가는 크기 (짝수). */
+  val width: Long,
+  val height: Long,
+  /** 바로 선 원본에서 쓸 자리 0~1: 왼쪽, 위, 너비, 높이. */
+  val crop: DoubleArray,
+  /** 나가는 그림에서 영상이 놓일 자리 0~1: 왼쪽, 위, 너비, 높이 (종이 테두리가 있으면 그 안쪽). */
+  val inner: DoubleArray,
+  /** 좌우를 뒤집는다 (안드로이드 전면 카메라 파일은 거울이 아니라서). */
+  val mirror: Boolean,
+  /** 셰이더 값: uMain.z(번들거림) · uLeft · uSkin · uFx · uGrain 순서로 1 + 4 + 4 + 4 + 3 칸. */
+  val params: DoubleArray,
+  val lut: PixelsMsg,
+  val dodge: PixelsMsg,
+  val tone: PixelsMsg,
+  val stamp: PixelsMsg,
+  val grainGray: PixelsMsg,
+  val grainColor: PixelsMsg,
+  /** 0 이면 움직이는 겹침(얼굴 효과·반짝이)이 없다. 있으면 1초에 이만큼 [VideoFlutterApi.overlayAt] 으로 묻는다. */
+  val overlayFps: Long,
+  val bitrate: Long,
+  /** false 면 소리를 빼고 저장한다. */
+  val sound: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): VideoRenderMsg {
+      val sourcePath = pigeonVar_list[0] as String
+      val outPath = pigeonVar_list[1] as String
+      val width = pigeonVar_list[2] as Long
+      val height = pigeonVar_list[3] as Long
+      val crop = pigeonVar_list[4] as DoubleArray
+      val inner = pigeonVar_list[5] as DoubleArray
+      val mirror = pigeonVar_list[6] as Boolean
+      val params = pigeonVar_list[7] as DoubleArray
+      val lut = pigeonVar_list[8] as PixelsMsg
+      val dodge = pigeonVar_list[9] as PixelsMsg
+      val tone = pigeonVar_list[10] as PixelsMsg
+      val stamp = pigeonVar_list[11] as PixelsMsg
+      val grainGray = pigeonVar_list[12] as PixelsMsg
+      val grainColor = pigeonVar_list[13] as PixelsMsg
+      val overlayFps = pigeonVar_list[14] as Long
+      val bitrate = pigeonVar_list[15] as Long
+      val sound = pigeonVar_list[16] as Boolean
+      return VideoRenderMsg(sourcePath, outPath, width, height, crop, inner, mirror, params, lut, dodge, tone, stamp, grainGray, grainColor, overlayFps, bitrate, sound)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      sourcePath,
+      outPath,
+      width,
+      height,
+      crop,
+      inner,
+      mirror,
+      params,
+      lut,
+      dodge,
+      tone,
+      stamp,
+      grainGray,
+      grainColor,
+      overlayFps,
+      bitrate,
+      sound,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as VideoRenderMsg
+    return EngineApiPigeonUtils.deepEquals(this.sourcePath, other.sourcePath) && EngineApiPigeonUtils.deepEquals(this.outPath, other.outPath) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.crop, other.crop) && EngineApiPigeonUtils.deepEquals(this.inner, other.inner) && EngineApiPigeonUtils.deepEquals(this.mirror, other.mirror) && EngineApiPigeonUtils.deepEquals(this.params, other.params) && EngineApiPigeonUtils.deepEquals(this.lut, other.lut) && EngineApiPigeonUtils.deepEquals(this.dodge, other.dodge) && EngineApiPigeonUtils.deepEquals(this.tone, other.tone) && EngineApiPigeonUtils.deepEquals(this.stamp, other.stamp) && EngineApiPigeonUtils.deepEquals(this.grainGray, other.grainGray) && EngineApiPigeonUtils.deepEquals(this.grainColor, other.grainColor) && EngineApiPigeonUtils.deepEquals(this.overlayFps, other.overlayFps) && EngineApiPigeonUtils.deepEquals(this.bitrate, other.bitrate) && EngineApiPigeonUtils.deepEquals(this.sound, other.sound)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.sourcePath)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.outPath)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.crop)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.inner)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.mirror)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.params)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.lut)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.dodge)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.tone)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.stamp)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.grainGray)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.grainColor)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.overlayFps)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.bitrate)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.sound)
+    return result
+  }
+  override fun toString(): String {
+    return "VideoRenderMsg(sourcePath=$sourcePath, outPath=$outPath, width=$width, height=$height, crop=${crop.contentToString()}, inner=${inner.contentToString()}, mirror=$mirror, params=${params.contentToString()}, lut=$lut, dodge=$dodge, tone=$tone, stamp=$stamp, grainGray=$grainGray, grainColor=$grainColor, overlayFps=$overlayFps, bitrate=$bitrate, sound=$sound)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class VideoResultMsg (
+  val path: String,
+  val width: Long,
+  val height: Long,
+  val durationMs: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): VideoResultMsg {
+      val path = pigeonVar_list[0] as String
+      val width = pigeonVar_list[1] as Long
+      val height = pigeonVar_list[2] as Long
+      val durationMs = pigeonVar_list[3] as Long
+      return VideoResultMsg(path, width, height, durationMs)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      path,
+      width,
+      height,
+      durationMs,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as VideoResultMsg
+    return EngineApiPigeonUtils.deepEquals(this.path, other.path) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.durationMs, other.durationMs)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.path)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.durationMs)
+    return result
+  }
+  override fun toString(): String {
+    return "VideoResultMsg(path=$path, width=$width, height=$height, durationMs=$durationMs)"
+  }
+}
 private open class EngineApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -1324,6 +1539,21 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
           PhotoAssetMsg.fromList(it)
         }
       }
+      148.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PixelsMsg.fromList(it)
+        }
+      }
+      149.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          VideoRenderMsg.fromList(it)
+        }
+      }
+      150.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          VideoResultMsg.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -1403,6 +1633,18 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       is PhotoAssetMsg -> {
         stream.write(147)
+        writeValue(stream, value.toList())
+      }
+      is PixelsMsg -> {
+        stream.write(148)
+        writeValue(stream, value.toList())
+      }
+      is VideoRenderMsg -> {
+        stream.write(149)
+        writeValue(stream, value.toList())
+      }
+      is VideoResultMsg -> {
+        stream.write(150)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -1832,7 +2074,7 @@ interface RenderHostApi {
  * Generated interface from Pigeon that represents a handler of messages from Flutter.
  */
 interface MediaHostApi {
-  /** 저장한 항목 id (iOS localIdentifier, Android content URI). */
+  /** 저장한 항목 id (iOS localIdentifier, Android content URI). 확장자가 mp4·mov 면 동영상으로 넣는다. */
   suspend fun saveToLibrary(path: String, album: String): String
 
   companion object {
@@ -2013,6 +2255,112 @@ interface ShareHostApi {
         } else {
           channel.setMessageHandler(null)
         }
+      }
+    }
+  }
+}
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
+interface VideoHostApi {
+  /** 한 번에 하나. 도는 중이면 `busy`, [cancel] 로 멈추면 `cancelled` 오류. */
+  suspend fun render(request: VideoRenderMsg): VideoResultMsg
+  /** 굽던 것을 멈춘다. 없으면 아무 일도 없다. */
+  fun cancel()
+
+  companion object {
+    /** The codec used by VideoHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      EngineApiPigeonCodec()
+    }
+    /** Sets up an instance of `VideoHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: VideoHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.VideoHostApi.render$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val requestArg = args[0] as VideoRenderMsg
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.render(requestArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.VideoHostApi.cancel$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.cancel()
+              listOf(null)
+            } catch (exception: Throwable) {
+              EngineApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated class from Pigeon that represents Flutter messages that can be called from Kotlin. */
+class VideoFlutterApi(private val binaryMessenger: BinaryMessenger, private val messageChannelSuffix: String = "") {
+  companion object {
+    /** The codec used by VideoFlutterApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      EngineApiPigeonCodec()
+    }
+  }
+  /** 0~1. */
+  suspend fun onProgress(valueArg: Double)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.beauty_engine.VideoFlutterApi.onProgress$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(valueArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(EngineApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+  /** [timeMs] 때의 겹침 그림 (왼쪽 반 검은 바탕, 오른쪽 반 흰 바탕). */
+  suspend fun overlayAt(timeMsArg: Long): PixelsMsg
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.beauty_engine.VideoFlutterApi.overlayAt$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(timeMsArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else if (it[0] == null) {
+            continuation.resumeWithException(FlutterError("null-error", "Flutter api returned null value for non-null return value.", ""))
+          } else {
+            val output = it[0] as PixelsMsg
+            continuation.resume(output)
+          }
+        } else {
+          continuation.resumeWithException(EngineApiPigeonUtils.createConnectionError(channelName))
+        } 
       }
     }
   }

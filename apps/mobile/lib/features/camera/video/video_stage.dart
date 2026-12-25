@@ -1,0 +1,100 @@
+import 'dart:io';
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_player/video_player.dart';
+
+/// 찍은 동영상을 되풀이해 틀어 주는 것 (시험은 가짜).
+abstract interface class VideoStage {
+  /// 파일을 연다. 못 열면 예외.
+  Future<void> load();
+
+  /// 바로 선 크기·길이 ([load] 뒤).
+  Size get size;
+  Duration get length;
+
+  /// 지금 재생 시각 (화면 프레임마다). 얼굴 효과·반짝이가 이걸 따라간다.
+  ValueNotifier<Duration> get position;
+
+  Widget view();
+  Future<void> setSound({required bool on});
+  Future<void> play();
+  Future<void> pause();
+  Future<void> dispose();
+}
+
+final videoStageProvider = Provider<VideoStage Function(String path)>(
+  (ref) => PluginVideoStage.new,
+);
+
+/// 공식 video_player 플러그인.
+class PluginVideoStage implements VideoStage {
+  new(String path) : _player = VideoPlayerController.file(File(path));
+
+  final VideoPlayerController _player;
+  late final Ticker _ticker = Ticker(_tick);
+
+  /// 플러그인은 시각을 가끔만 알려 준다 → 그 사이는 흐른 시간으로 채운다.
+  Duration _base = Duration.zero;
+  Duration _reported = Duration.zero;
+  Duration _baseAt = Duration.zero;
+
+  @override
+  final ValueNotifier<Duration> position = ValueNotifier(Duration.zero);
+
+  @override
+  Future<void> load() async {
+    await _player.initialize();
+    await _player.setLooping(true);
+  }
+
+  void _tick(Duration now) {
+    final v = _player.value;
+    if (v.position != _reported) {
+      _reported = _base = v.position;
+      _baseAt = now;
+    }
+    if (!v.isPlaying) {
+      _baseAt = now;
+      return;
+    }
+    final at = _base + (now - _baseAt);
+    position.value = at > length ? length : at;
+  }
+
+  @override
+  Size get size {
+    final s = _player.value.size;
+    // 늘 세로로 찍는다. 돌려 담긴 파일을 눕혀 알려 주는 기기가 있어도 바로 세운다.
+    return s.width > s.height ? s.flipped : s;
+  }
+
+  @override
+  Duration get length => _player.value.duration;
+
+  @override
+  Widget view() => VideoPlayer(_player);
+
+  @override
+  Future<void> setSound({required bool on}) => _player.setVolume(on ? 1 : 0);
+
+  @override
+  Future<void> play() async {
+    await _player.play();
+    if (!_ticker.isActive) _ticker.start();
+  }
+
+  @override
+  Future<void> pause() async {
+    _ticker.stop();
+    await _player.pause();
+  }
+
+  @override
+  Future<void> dispose() async {
+    _ticker.dispose();
+    position.dispose();
+    await _player.dispose();
+  }
+}

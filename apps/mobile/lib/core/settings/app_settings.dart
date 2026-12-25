@@ -29,6 +29,8 @@ class AppSettings {
     this.themeMode = AppThemeMode.system,
     this.language = '',
     this.launchFilmSeen = false,
+    this.micAsked = false,
+    this.videoTried = false,
   });
 
   factory fromJson(Map<String, Object?> j) {
@@ -58,6 +60,8 @@ class AppSettings {
       themeMode: AppThemeMode.values.asNameMap()[j['themeMode']] ?? AppThemeMode.system,
       language: j['language'] is String ? j['language']! as String : '',
       launchFilmSeen: b('launchFilmSeen', false),
+      micAsked: b('micAsked', false),
+      videoTried: b('videoTried', false),
     );
   }
 
@@ -65,6 +69,12 @@ class AppSettings {
 
   /// 출시 기념 필름 창을 보았다 (한 번만 뜬다).
   final bool launchFilmSeen;
+
+  /// 동영상 소리를 위해 마이크를 물어봤다. 거절했으면 다시 묻지 않고 소리 없이 찍는다.
+  final bool micAsked;
+
+  /// 동영상을 한 번 찍어 봤다 ('꾹 누르면 동영상' 안내를 거둔다).
+  final bool videoTried;
 
   /// 태어난 해. 나이대 판단에만 쓰고 서버로 보내지 않는다.
   final int? birthYear;
@@ -116,6 +126,8 @@ class AppSettings {
   AppSettings copyWith({
     bool? onboardingDone,
     bool? launchFilmSeen,
+    bool? micAsked,
+    bool? videoTried,
     int? birthYear,
     bool? highQualityCapture,
     bool? mirrorFront,
@@ -132,6 +144,8 @@ class AppSettings {
   }) => AppSettings(
     onboardingDone: onboardingDone ?? this.onboardingDone,
     launchFilmSeen: launchFilmSeen ?? this.launchFilmSeen,
+    micAsked: micAsked ?? this.micAsked,
+    videoTried: videoTried ?? this.videoTried,
     birthYear: birthYear ?? this.birthYear,
     highQualityCapture: highQualityCapture ?? this.highQualityCapture,
     mirrorFront: mirrorFront ?? this.mirrorFront,
@@ -151,6 +165,8 @@ class AppSettings {
     'v': 1,
     'onboardingDone': onboardingDone,
     'launchFilmSeen': launchFilmSeen,
+    'micAsked': micAsked,
+    'videoTried': videoTried,
     'birthYear': birthYear,
     'highQualityCapture': highQualityCapture,
     'mirrorFront': mirrorFront,

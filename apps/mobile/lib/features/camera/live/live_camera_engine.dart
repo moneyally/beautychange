@@ -10,6 +10,7 @@ import 'package:beautychange/features/camera/face_fx/face_pose.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
+import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
@@ -21,6 +22,7 @@ import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Canvas, Size;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Widget;
 import 'package:image/image.dart' as img;
 
 /// 바로 세운 가운데 정사각형 RGBA (`side`×`side`), 몇 번째인지, 어느 렌즈인지 (셀카면 전면용 색표).
@@ -35,9 +37,48 @@ abstract interface class LiveCameraView {
   bool setAspectRatio(double ratio);
 }
 
+/// 동영상을 찍을 수 있는 카메라 엔진 (ADR 0048). 네이티브 카메라 엔진이면 아직 없다.
+abstract interface class VideoCameraEngine {
+  bool get canRecord;
+
+  /// 찍기 시작. 이미 찍는 중이거나 카메라가 꺼져 있으면 `busy`.
+  Future<void> startVideo();
+
+  /// 그만 찍고 찍은 것을 돌려준다. 시작이 아직 안 끝났으면 끝나길 기다렸다 멈춘다.
+  Future<VideoShot> stopVideo();
+}
+
 /// 지금 미리보기에 그릴 모양 (필터 두 장·경계·효과). 필터를 바꾸면 알린다.
 class LiveLook extends ChangeNotifier {
-  CameraSource? _source;
+  new();
+
+  /// 찍은 동영상을 다시 볼 때: [player] 화면 위에 찍을 때와 같은 필터·효과를 그린다 (굽기 전에 바로 보여 준다).
+  /// 얼굴·반짝이 자리는 부르는 쪽이 재생 시각에 맞춰 [faces]·[sparkles] 에 넣는다.
+  factory replay(VideoShot shot, Widget Function() player) {
+    final recipe = LiveRecipe.from(capturePlan(shot.layer, beauty: shot.beauty));
+    return LiveLook()
+      .._preview = player
+      .._info = CameraSourceInfo(
+        lens: shot.lens,
+        width: shot.frame.width.round(),
+        height: shot.frame.height.round(),
+      )
+      .._left = shot.layer
+      .._effects = recipe.effects
+      .._stamp = recipe.stamp
+      .._skin = recipe.skin
+      .._faceEffect = shot.faceEffect
+      .._faceParts = shot.faceParts;
+  }
+
+  /// 원본 보기를 누르는 동안 필터·효과를 걷는다 (다시 보기 화면).
+  void showOriginal(VideoShot shot, {required bool original}) {
+    final layer = original ? FilterLayer.original : shot.layer;
+    final recipe = LiveRecipe.from(capturePlan(layer, beauty: shot.beauty));
+    _setFilter(layer, null, 1, recipe.effects, recipe.stamp);
+  }
+
+  Widget Function()? _preview;
   CameraSourceInfo? _info;
   FilterLayer _left = FilterLayer.original;
   FilterLayer? _right;
@@ -85,7 +126,8 @@ class LiveLook extends ChangeNotifier {
     notifyListeners();
   }
 
-  CameraSource? get source => _source;
+  /// 카메라 화면(다시 보기면 재생 화면) 위젯. 없으면 아직 안 열렸다.
+  Widget Function()? get preview => _preview;
   CameraSourceInfo? get info => _info;
   FilterLayer get left => _left;
   FilterLayer? get right => _right;
@@ -93,7 +135,7 @@ class LiveLook extends ChangeNotifier {
   Effects get effects => _effects;
 
   void _attach(CameraSource? source, CameraSourceInfo? info) {
-    _source = source;
+    _preview = source?.preview;
     _info = info;
     notifyListeners();
   }
@@ -189,7 +231,7 @@ List<SparklePoint> trackSparkles(
 ///   고화질 촬영을 켰을 때만 기기 사진 찍기 (셔터음이 날 수 있다 — 설정 화면이 알린다).
 /// - 피부 보정(매끈·톤)은 미리보기 셰이더가 그리고 찍은 사진에도 같은 계획으로 넣는다. 얼굴형은 그리지 않는다 ([drawsTool]).
 /// - 얼굴 효과는 얼굴 점 위에 그린다 (ADR 0034).
-class LiveCameraEngine implements CameraEngine, LiveCameraView {
+class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngine {
   new({
     required this.source,
     required this.exporter,
@@ -199,6 +241,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     this.thumbEvery = const Duration(seconds: 2),
     this.heat,
     this.heatEvery = const Duration(seconds: 10),
+    this.soundAllowed,
     Future<Directory> Function()? captureDir,
     DateTime Function()? clock,
   }) : _captureDir = captureDir ?? _defaultDir,
@@ -221,6 +264,9 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   /// (developer.android.com/games/optimize/adpf/thermal). 상태가 바뀌면 [ThermalChanged] 를 보낸다.
   final Future<int> Function()? heat;
   final Duration heatEvery;
+
+  /// 마이크를 이미 허락받았나 (카메라를 열 때마다 본다). 묻는 건 화면이 한다. 없으면 소리 없이.
+  final Future<bool> Function()? soundAllowed;
 
   /// 동그라미 프레임 한 변 (동그라미 52dp 를 2배 남짓으로).
   static const thumbSide = 120;
@@ -266,6 +312,12 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   List<FaceGeometry> _faceGeo = const [];
   final FaceSmoother _smooth = FaceSmoother();
   bool _open = false;
+  bool _sound = false;
+
+  /// 찍는 중이면 시작 작업과 그동안 본 얼굴·반짝이.
+  Future<void>? _starting;
+  OverlayTrack? _track;
+  bool _sawFace = false;
   Timer? _heatTimer;
   int _heat = 0;
 
@@ -330,7 +382,10 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
   Future<CameraSession> _start(CameraLens lens) async {
     final CameraSourceInfo info;
     try {
-      info = await source.open(lens);
+      _sound = await (soundAllowed?.call() ?? Future.syncValue(false)).catchError(
+        (Object _) => false,
+      );
+      info = await source.open(lens, sound: _sound);
       await source.startFrames(_onFrame);
     } on MissingPluginException {
       throw const EngineException(EngineErrorCode.unsupported);
@@ -422,7 +477,9 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
     _last = frame;
     final now = _clock();
     final hot = _heat;
-    if (_lastThumb == null || now.difference(_lastThumb!) >= slowed(thumbEvery, hot)) {
+    // 찍는 동안엔 띠를 가려 두니 동그라미도 굽지 않는다.
+    if (_track == null &&
+        (_lastThumb == null || now.difference(_lastThumb!) >= slowed(thumbEvery, hot))) {
       _lastThumb = now;
       _look.thumb.value = (
         rgba: uprightSquareRgba(frame, side: thumbSide),
@@ -438,6 +495,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
       final (luma, w, h) = uprightLuma(frame);
       final found = findSparklesLuma(luma, w, h, source: effects.sparkleSource, faces: _faceGeo);
       _look.sparkles.value = trackSparkles(_look.sparkles.value, found);
+      _track?.addSparkles(now, _look.sparkles.value);
     } else if (effects.sparkle <= 0 && _look.sparkles.value.isNotEmpty) {
       _look.sparkles.value = const [];
     }
@@ -460,6 +518,9 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
                   found,
                   Duration(microseconds: _clock().microsecondsSinceEpoch),
                 );
+                // 찾는 데 걸린 시간만큼 늦게 나온 답이다 → 그 얼굴이 찍힌 때로 적어야 저장본에서 안 밀린다.
+                _track?.addFaces(now, _look.faces.value);
+                if (_look.faces.value.isNotEmpty) _sawFace = true;
               }
               _events.add(FacesDetected([for (final (i, f) in found.indexed) _boxOf(i, f)]));
             }, onError: (Object _) {})
@@ -606,6 +667,75 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView {
       filterAmount: filterId == null ? 0 : layer.intensity,
       ops: filterId == null ? const {} : layer.ops,
     );
+  }
+
+  @override
+  bool get canRecord => true;
+
+  @override
+  Future<void> startVideo() {
+    if (!_open || _starting != null) {
+      throw const EngineException(EngineErrorCode.busy);
+    }
+    _track = OverlayTrack();
+    _sawFace = _look.faces.value.isNotEmpty;
+    final needsFrames = _look.effects.sparkle > 0 || _look.faceEffect != null;
+    return _starting = _camera(() => source.startVideo(onFrame: needsFrames ? _onFrame : null))
+        .onError((e, s) {
+          _starting = null;
+          _track = null;
+          // 못 찍어도 사진은 계속 찍을 수 있게 프레임을 되살린다.
+          if (_open) unawaited(source.startFrames(_onFrame).catchError((Object _) {}));
+          Error.throwWithStackTrace(e!, s);
+        });
+  }
+
+  @override
+  Future<VideoShot> stopVideo() async {
+    final starting = _starting;
+    final track = _track;
+    final config = _config;
+    if (starting == null || track == null || config == null) {
+      throw const EngineException(EngineErrorCode.busy);
+    }
+    try {
+      await starting;
+      track.close(_clock());
+      final clip = await _camera(source.stopVideo);
+      final front = _lens == CameraLens.front;
+      final info = _look.info;
+      final layer = _look.left;
+      final id = filterIdOfAsset(layer.lutAsset);
+      final faces = _look.faceEffect != null && _sawFace;
+      return VideoShot(
+        path: clip.path,
+        lens: _lens,
+        // 화면은 전면을 거울로 보여 준다. '보이는 그대로 저장'을 끄면 거울을 푼다.
+        flip: clip.mirrored != (front && config.mirrorFront),
+        frame: Size((info?.width ?? 9).toDouble(), (info?.height ?? 16).toDouble()),
+        aspectRatio: config.aspectRatio,
+        layer: layer,
+        beauty: _beauty,
+        track: front && !config.mirrorFront ? track.flipped() : track,
+        takenAt: _clock(),
+        hasSound: _sound,
+        filterId: layer.intensity <= 0 && layer.ops.isEmpty ? null : id,
+        faceEffect: faces ? _look.faceEffect : null,
+        faceParts: faces ? _look.faceParts : const [],
+      );
+    } finally {
+      _starting = null;
+      _track = null;
+      if (_open) await source.startFrames(_onFrame).catchError((Object _) {});
+    }
+  }
+
+  static Future<T> _camera<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on PlatformException catch (e) {
+      throw EngineException(_codeOf(e.code), e.message);
+    }
   }
 
   Future<void> _stop() async {

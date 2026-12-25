@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show Size;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
@@ -8,6 +10,8 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/video/video_look_bake.dart';
+import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
     show SaveDone, SaveFailed, SaveNeedsPro, SaveOutcome;
 import 'package:edit_core/edit_core.dart';
@@ -15,6 +19,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum CameraStatus { idle, opening, ready, needsPermission, failed }
+
+/// 동영상을 찍는 중 (ADR 0048).
+@immutable
+class Recording {
+  const new({this.locked = false, this.sound = false});
+
+  /// 손을 떼도 계속 찍는다 (옆 자물쇠로 밀었다).
+  final bool locked;
+
+  /// 소리도 담고 있나.
+  final bool sound;
+}
 
 @immutable
 class CameraViewState {
@@ -30,6 +46,8 @@ class CameraViewState {
     this.thermalLevel = 0,
     this.capturing = false,
     this.lastCapture,
+    this.recording,
+    this.lastVideo,
     this.capturedFaceEffect,
     this.error,
     this.aspectRatio = 3 / 4,
@@ -47,6 +65,12 @@ class CameraViewState {
   final int thermalLevel;
   final bool capturing;
   final CaptureResult? lastCapture;
+
+  /// 동영상을 찍는 중이면 그 상태.
+  final Recording? recording;
+
+  /// 방금 찍은 동영상 (확인 화면).
+  final VideoShot? lastVideo;
 
   /// 찍을 때 얼굴에 그려진 얼굴 효과 (얼굴이 보였을 때만). 저장 판정에 쓴다 — 사진에 구워져 뺄 수 없다.
   final FaceEffectDef? capturedFaceEffect;
@@ -93,6 +117,8 @@ class CameraViewState {
     int? thermalLevel,
     bool? capturing,
     CaptureResult? Function()? lastCapture,
+    Recording? Function()? recording,
+    VideoShot? Function()? lastVideo,
     FaceEffectDef? Function()? capturedFaceEffect,
     EngineErrorCode? Function()? error,
     double? aspectRatio,
@@ -109,6 +135,8 @@ class CameraViewState {
     thermalLevel: thermalLevel ?? this.thermalLevel,
     capturing: capturing ?? this.capturing,
     lastCapture: lastCapture != null ? lastCapture() : this.lastCapture,
+    recording: recording != null ? recording() : this.recording,
+    lastVideo: lastVideo != null ? lastVideo() : this.lastVideo,
     capturedFaceEffect: capturedFaceEffect != null ? capturedFaceEffect() : this.capturedFaceEffect,
     error: error != null ? error() : this.error,
     aspectRatio: aspectRatio ?? this.aspectRatio,
@@ -132,6 +160,8 @@ class CameraController extends Notifier<CameraViewState> {
     // onDispose 안에서는 ref 를 쓸 수 없어서 엔진을 미리 잡아 둔다.
     final engine = _engine;
     ref.onDispose(() {
+      _keepTimer?.cancel();
+      _limitTimer?.cancel();
       unawaited(_events?.cancel());
       unawaited(engine.close().catchError((Object _) {}));
     });
@@ -195,6 +225,8 @@ class CameraController extends Notifier<CameraViewState> {
       return;
     }
     if (state.status != CameraStatus.ready) return;
+    // 찍는 중에 앱이 뒤로 가면 거기까지 찍은 것으로 끝낸다 (버리지 않는다).
+    if (state.recording != null) await finishVideo();
     await _engine.close().catchError((Object _) {});
     state = state.copyWith(status: CameraStatus.idle);
   }
@@ -308,7 +340,9 @@ class CameraController extends Notifier<CameraViewState> {
   }
 
   Future<CaptureResult?> capture() async {
-    if (state.status != CameraStatus.ready || state.capturing) return null;
+    if (state.status != CameraStatus.ready || state.capturing || state.recording != null) {
+      return null;
+    }
     state = state.copyWith(capturing: true);
     try {
       final f = state.filter;
@@ -345,6 +379,194 @@ class CameraController extends Notifier<CameraViewState> {
       return null;
     }
   }
+
+  // ---- 동영상 (ADR 0048) ----
+
+  Timer? _keepTimer;
+  Timer? _limitTimer;
+
+  /// [videoKeepFrom] 을 넘겼나. 그 전에 손을 떼면 동영상이 아니라 사진으로 본다.
+  bool _longEnough = false;
+  final Stopwatch _since = Stopwatch();
+  Future<void>? _finishing;
+
+  /// 이보다 짧으면 사진. 눌렀다 바로 뗀 사람은 사진을 찍으려던 것이다.
+  static const videoKeepFrom = Duration(seconds: 1);
+
+  /// 이 엔진이 동영상을 찍을 수 있나 (셔터 꾹 누르기·안내를 보일지).
+  bool get canRecord => switch (_engine) {
+    final VideoCameraEngine v => v.canRecord,
+    _ => false,
+  };
+
+  /// 최대 길이 (다 차면 저절로 끝난다).
+  Duration get videoLimit =>
+      Duration(seconds: ref.read(remoteConfigProvider).videoMaxSeconds.clamp(3, 600));
+
+  /// 찍기 시작. 못 시작했으면 false.
+  Future<bool> startVideo({required bool sound}) async {
+    if (state.status != CameraStatus.ready ||
+        state.capturing ||
+        state.recording != null ||
+        _finishing != null ||
+        !canRecord) {
+      return false;
+    }
+    _longEnough = false;
+    _since
+      ..reset()
+      ..start();
+    state = state.copyWith(
+      recording: () => Recording(sound: sound),
+      error: () => null,
+    );
+    _keepTimer = Timer(videoKeepFrom, () => _longEnough = true);
+    _limitTimer = Timer(videoLimit, () => unawaited(finishVideo()));
+    try {
+      await (_engine as VideoCameraEngine).startVideo();
+      return true;
+    } on EngineException catch (e) {
+      _stopTimers();
+      state = state.copyWith(recording: () => null, error: () => e.code);
+      return false;
+    }
+  }
+
+  void _stopTimers() {
+    _keepTimer?.cancel();
+    _limitTimer?.cancel();
+  }
+
+  /// 손을 떼도 계속 찍는다.
+  void lockVideo() {
+    final r = state.recording;
+    if (r == null || r.locked) return;
+    state = state.copyWith(recording: () => Recording(locked: true, sound: r.sound));
+  }
+
+  /// 그만 찍는다 (손 떼기·다시 누르기·시간 다 참·앱이 뒤로 감 — 겹쳐 불려도 한 번만).
+  Future<void> finishVideo() => _finishing ??= _finishOnce().whenComplete(() => _finishing = null);
+
+  Future<void> _finishOnce() async {
+    final r = state.recording;
+    if (r == null) return;
+    _stopTimers();
+    final keep = _longEnough;
+    final started = _since;
+    try {
+      final shot = await (_engine as VideoCameraEngine).stopVideo();
+      if (!keep) {
+        // 너무 짧다 → 동영상은 버리고 사진 한 장.
+        unawaited(File(shot.path).delete().then((_) {}, onError: (Object _) {}));
+        state = state.copyWith(recording: () => null);
+        await capture();
+        return;
+      }
+      _analytics.cameraVideo(
+        lens: EvCameraVideoLens.values.byName(shot.lens.name),
+        seconds: started.elapsed.inSeconds,
+        sound: shot.hasSound,
+        locked: r.locked,
+        filterId: state.slot.id ?? 'original',
+      );
+      state = state.copyWith(recording: () => null, lastVideo: () => shot);
+    } on EngineException catch (e) {
+      state = state.copyWith(recording: () => null, error: () => e.code);
+    }
+  }
+
+  /// 확인 화면을 닫는다. 구운 파일·원본 파일도 지운다 (저장한 것은 앨범에 따로 있다).
+  void clearVideo() {
+    final shot = state.lastVideo;
+    if (shot == null) return;
+    state = state.copyWith(lastVideo: () => null);
+    for (final path in [shot.path, ?_baked?.path]) {
+      unawaited(File(path).delete().then((_) {}, onError: (Object _) {}));
+    }
+    _baked = null;
+  }
+
+  /// 마지막으로 구운 것 (저장한 뒤 공유하면 다시 굽지 않는다).
+  ({String path, VideoShot shot, bool filter, bool sound, int width, int height})? _baked;
+
+  /// 확인 화면 [저장]·[공유]. 사진 저장과 같은 판정 → 굽기 → 보관함 순서.
+  Future<SaveOutcome> saveVideo({
+    required Size file,
+    required Duration length,
+    required bool toLibrary,
+    required bool sound,
+    required String album,
+    bool withoutPro = false,
+    void Function(double value)? onProgress,
+  }) async {
+    final shot = state.lastVideo;
+    if (shot == null) return const SaveFailed(EngineErrorCode.decode);
+    final rights = ref.read(entitlementsProvider);
+    // PRO 얼굴 효과는 빼면 다른 영상이 된다 → 사진과 같은 규칙 (PRO 로만).
+    if (shot.faceEffect?.tier == ToolTier.pro && !rights.isPro) {
+      return const SaveNeedsPro({proFaceEffectLock}, canSaveWithout: false);
+    }
+    final withFilter = !withoutPro;
+    final plan = capturePlan(withFilter ? shot.layer : FilterLayer.original, beauty: shot.beauty);
+    final decision = ref.read(paywallGateProvider).export(plan, rights);
+    if (!decision.allowed) {
+      return SaveNeedsPro(decision.lockedProTools, canSaveWithout: !withoutPro);
+    }
+    final watch = Stopwatch()..start();
+    void log(EvEnding ending) => _analytics.cameraVideoSave(
+      seconds: length.inSeconds,
+      waitMs: watch.elapsedMilliseconds,
+      ending: ending,
+    );
+    try {
+      var baked = _baked;
+      if (baked == null ||
+          !identical(baked.shot, shot) ||
+          baked.filter != withFilter ||
+          baked.sound != sound) {
+        final dirs = await ref.read(appDirsProvider.future);
+        final out =
+            '${(await dirs.exports).path}/video_${DateTime.now().microsecondsSinceEpoch}.mp4';
+        final made = await ref
+            .read(videoRendererProvider)
+            .render(
+              await videoJobOf(
+                shot,
+                file: file,
+                length: length,
+                outPath: out,
+                withFilter: withFilter,
+                sound: sound && shot.hasSound,
+                watermark: decision.watermark,
+              ),
+              onProgress: onProgress,
+            );
+        _baked = baked = (
+          path: made.path,
+          shot: shot,
+          filter: withFilter,
+          sound: sound,
+          width: made.width,
+          height: made.height,
+        );
+      }
+      final result = ExportResult(
+        path: baked.path,
+        width: baked.width,
+        height: baked.height,
+        renderHash: plan.hash,
+      );
+      final saved = toLibrary && await _toLibrary(baked.path, album);
+      log(toLibrary ? (saved ? EvEnding.saved : EvEnding.failed) : EvEnding.shared);
+      return SaveDone(result, inLibrary: saved);
+    } on EngineException catch (e) {
+      log(e.code == EngineErrorCode.cancelled ? EvEnding.cancelled : EvEnding.failed);
+      return SaveFailed(e.code);
+    }
+  }
+
+  Future<void> cancelVideoSave() =>
+      ref.read(videoRendererProvider).cancel().catchError((Object _) {});
 
   /// 두 손가락 확대. 1 ~ 렌즈 최대 배율로 자른다. 엔진이 확대를 못 하면(최대 1배) 아무것도 안 한다.
   Future<void> setZoom(double ratio) async {
@@ -588,6 +810,8 @@ class CameraController extends Notifier<CameraViewState> {
           _analytics.thermalState(level: EvLevel.values[level.clamp(0, EvLevel.values.length - 1)]);
         }
         state = state.copyWith(thermalLevel: level);
+        // 위험할 만큼 뜨거우면 거기까지 찍고 끝낸다 (폰이 스스로 꺼지면 다 잃는다).
+        if (level >= 3 && state.recording != null) unawaited(finishVideo());
       case EngineFault(:final code):
         state = state.copyWith(status: CameraStatus.failed, error: () => code);
     }

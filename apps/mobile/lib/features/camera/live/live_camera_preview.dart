@@ -193,7 +193,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     return ListenableBuilder(
       listenable: look,
       builder: (context, _) {
-        final source = look.source;
+        final source = look.preview;
         final info = look.info;
         if (source == null || info == null) return const SizedBox.shrink();
         final w = info.width.toDouble();
@@ -205,8 +205,8 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
         );
         final filter = _filter(look);
         final camera = filter == null
-            ? cover(source.preview())
-            : ImageFiltered(imageFilter: filter, child: cover(source.preview()));
+            ? cover(source())
+            : ImageFiltered(imageFilter: filter, child: cover(source()));
         final fx = look.effects;
         final tone = (
           grain: fx.grain,

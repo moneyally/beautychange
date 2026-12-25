@@ -1,0 +1,176 @@
+// 동영상 굽기가 진짜 기기 그래픽에서 계산대로 되나 (tool/device/video_probe/make.sh 가 만든 작은 앱에서 돈다, ADR 0048).
+// 구운 영상은 바깥으로 꺼내 tool/device/video_probe/check.py 가 픽셀로 견준다.
+import 'dart:io';
+
+import 'package:beauty_engine/beauty_engine.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:video_player/video_player.dart';
+
+// 결과는 기기 로그로만 나간다 (시험 전용 파일).
+// ignore: avoid_print
+void say(String s) => print(s);
+
+/// [w]×[h] 를 색 함수로 채운다.
+Pixels paint(int w, int h, (int, int, int) Function(int x, int y) color) {
+  final px = Uint8List(w * h * 4);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final (r, g, b) = color(x, y);
+      px.setAll((y * w + x) * 4, [r, g, b, 255]);
+    }
+  }
+  return Pixels(w, h, px);
+}
+
+/// 검은 바탕(왼쪽)·흰 바탕(오른쪽) 한 벌. null = 바탕 그대로.
+Pixels pair(int w, int h, (int, int, int)? Function(int x, int y) color) =>
+    paint(w * 2, h, (x, y) => color(x % w, y) ?? (x < w ? (0, 0, 0) : (255, 255, 255)));
+
+VideoLook lookOf({Pixels? lut, int lutSize = 0, Pixels? tone, Pixels? stamp}) => VideoLook(
+  lut: lut ?? Pixels.solid(0, 0, 0),
+  lutSize: lutSize,
+  intensity: lut == null ? 0 : 1,
+  dodge: Pixels.solid(0, 0, 0),
+  tone: tone ?? Pixels.plainPair(),
+  stamp: stamp ?? Pixels.plainPair(),
+  grainGray: Pixels.solid(128, 128, 128),
+  grainColor: Pixels.solid(128, 128, 128),
+);
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('굽기', (tester) async {
+    final dir = await getTemporaryDirectory();
+    final data = await rootBundle.load('assets/clip.mp4');
+    final clip = File('${dir.path}/clip.mp4')
+      ..writeAsBytesSync(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+    final renderer = PigeonVideoRenderer();
+
+    Future<void> hand(String name, String path) async {
+      say('PROBE_FILE:$name=$path');
+      final end = DateTime.now().add(const Duration(seconds: 30));
+      while (!File('$path.copied').existsSync() && DateTime.now().isBefore(end)) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    }
+
+    // 1) 아무것도 안 입히고: 색·방향·소리가 그대로여야 한다.
+    final seen = <double>[];
+    var watch = Stopwatch()..start();
+    final plain = await renderer.render(
+      VideoRenderJob(
+        sourcePath: clip.path,
+        outPath: '${dir.path}/plain.mp4',
+        width: 360,
+        height: 640,
+        look: lookOf(),
+      ),
+      onProgress: seen.add,
+    );
+    say(
+      'PROBE: 그대로 ${watch.elapsedMilliseconds}ms · 길이 ${plain.duration.inMilliseconds}ms · 진행 ${seen.length}번',
+    );
+    expect(plain.duration.inMilliseconds, closeTo(2000, 300));
+    await hand('plain', plain.path);
+
+    // 2) 빨강·파랑을 바꾸는 색표 + 밝기 0.8 + 거울 + 3:4 자르기 + 종이 + 도장 + 움직이는 네모, 소리 없이.
+    const n = 9;
+    final times = <int>[];
+    watch = Stopwatch()..start();
+    final look = await renderer.render(
+      VideoRenderJob(
+        sourcePath: clip.path,
+        outPath: '${dir.path}/look.mp4',
+        width: 400,
+        height: 560,
+        crop: const Rect.fromLTWH(0, 0.125, 1, 0.75),
+        inner: const Rect.fromLTWH(20 / 400, 20 / 560, 360 / 400, 480 / 560),
+        mirror: true,
+        sound: false,
+        look: lookOf(
+          lutSize: n,
+          lut: paint(n * n, n, (x, y) {
+            int v(int i) => (i * 255 / (n - 1)).round();
+            return (v(x ~/ n), v(y), v(x % n)); // r 자리에 b, b 자리에 r
+          }),
+          tone: paint(4, 2, (x, _) => x < 2 ? (0, 0, 0) : (204, 204, 204)),
+          stamp: pair(400, 560, (x, y) {
+            if (x >= 300 && x < 360 && y >= 440 && y < 480) return (0, 255, 0);
+            final photo = x >= 20 && x < 380 && y >= 20 && y < 500;
+            return photo ? null : (255, 255, 255);
+          }),
+        ),
+        overlay: (at) async {
+          times.add(at.inMilliseconds);
+          final left = at.inMilliseconds / 1000 * 0.5;
+          return pair(180, 240, (x, y) {
+            final (u, v) = (x / 180, y / 240);
+            return u >= left && u < left + 0.1 && v >= 0.1 && v < 0.2 ? (255, 255, 255) : null;
+          });
+        },
+      ),
+    );
+    say(
+      'PROBE: 느낌 ${watch.elapsedMilliseconds}ms · 겹침 ${times.length}장 ${times.take(4).toList()}…${times.last}',
+    );
+    expect(times.length, greaterThan(40), reason: '2초에 30장씩');
+    expect(times.last, greaterThan(1800));
+    await hand('look', look.path);
+
+    // 3) 도는 중엔 새 일을 거절하고, 멈추면 cancelled 로 끝나고, 그 뒤 다시 구울 수 있다.
+    VideoRenderJob again(String name) => VideoRenderJob(
+      sourcePath: clip.path,
+      outPath: '${dir.path}/$name.mp4',
+      width: 360,
+      height: 640,
+      look: lookOf(),
+      overlay: (_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        return Pixels.plainPair();
+      },
+    );
+    Matcher code(EngineErrorCode c) =>
+        throwsA(isA<EngineException>().having((e) => e.code, 'code', c));
+    final slow = expectLater(renderer.render(again('cancelled')), code(EngineErrorCode.cancelled));
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    await expectLater(renderer.render(again('second')), code(EngineErrorCode.busy));
+    await renderer.cancel();
+    await slow;
+    expect(File('${dir.path}/cancelled.mp4').existsSync(), isFalse, reason: '굽다 만 파일은 지운다');
+    await renderer.render(
+      VideoRenderJob(
+        sourcePath: clip.path,
+        outPath: '${dir.path}/after.mp4',
+        width: 360,
+        height: 640,
+        look: lookOf(),
+      ),
+    );
+
+    // 4) 못 여는 파일은 decode.
+    await expectLater(
+      renderer.render(
+        VideoRenderJob(
+          sourcePath: '${dir.path}/none.mp4',
+          outPath: '${dir.path}/x.mp4',
+          width: 360,
+          height: 640,
+          look: lookOf(),
+        ),
+      ),
+      code(EngineErrorCode.decode),
+    );
+
+    // 5) 구운 파일이 재생기에서 세로로 열린다.
+    final player = VideoPlayerController.file(File(plain.path));
+    await player.initialize();
+    say('PROBE: 재생기 ${player.value.size} ${player.value.duration.inMilliseconds}ms');
+    expect(player.value.size.aspectRatio, closeTo(360 / 640, 0.02));
+    await player.dispose();
+    say('PROBE_DONE');
+  }, timeout: const Timeout(Duration(minutes: 10)));
+}

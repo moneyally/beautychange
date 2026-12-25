@@ -114,6 +114,26 @@ enum EvCameraCaptureLens {
   final String wire;
 }
 
+enum EvCameraVideoLens {
+  front('front'),
+  rear('rear');
+
+  const EvCameraVideoLens(this.wire);
+
+  final String wire;
+}
+
+enum EvEnding {
+  saved('saved'),
+  shared('shared'),
+  cancelled('cancelled'),
+  failed('failed');
+
+  const EvEnding(this.wire);
+
+  final String wire;
+}
+
 enum EvCameraSwitchLensLens {
   front('front'),
   rear('rear');
@@ -271,6 +291,27 @@ class Analytics {
     'beauty_on': beautyOn,
     'filter_id': filterId,
   });
+
+  void cameraVideo({
+    required EvCameraVideoLens lens,
+    required int seconds,
+    required bool sound,
+    required bool locked,
+    required String filterId,
+  }) => _sink.track('camera_video', {
+    'lens': lens.wire,
+    'seconds': seconds,
+    'sound': sound,
+    'locked': locked,
+    'filter_id': filterId,
+  });
+
+  void cameraVideoSave({required int seconds, required int waitMs, required EvEnding ending}) =>
+      _sink.track('camera_video_save', {
+        'seconds': seconds,
+        'wait_ms': waitMs,
+        'ending': ending.wire,
+      });
 
   void cameraSwitchLens({required EvCameraSwitchLensLens lens}) =>
       _sink.track('camera_switch_lens', {'lens': lens.wire});

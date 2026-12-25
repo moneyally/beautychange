@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
@@ -24,12 +25,15 @@ import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/live_thumbs.dart';
 import 'package:beautychange/features/camera/look_bake.dart';
+import 'package:beautychange/features/camera/video/recording_hud.dart';
+import 'package:beautychange/features/camera/video/video_review.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
-    show SaveAlreadySaved, SaveDone, SaveFailed, SaveNeedsPro;
+    show SaveAlreadySaved, SaveDone, SaveFailed, SaveNeedsPro, SaveOutcome;
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -61,6 +65,19 @@ class _CameraPageState extends ConsumerState<CameraPage>
   double _settleVelocity = 0;
 
   late final AnimationController _toast;
+
+  /// 동영상을 찍는 동안 0 → 1 (최대 길이). 위 시간 글씨와 셔터 둘레 띠가 같이 본다.
+  /// '동작 줄이기'를 켜도 시간은 그대로 흘러야 한다.
+  late final AnimationController _clock;
+
+  /// 셔터를 누른 채 옆으로 민 정도 (0 = 제자리, 1 = 고정).
+  double _lockNear = 0;
+
+  /// 누르기 시작할 때의 배율 (위로 밀면 확대).
+  double _holdZoom = 1;
+
+  /// 동영상을 굽는 중이면 0~1.
+  double? _videoProgress;
   Timer? _toastTimer;
 
   int _timerSeconds = 0;
@@ -128,6 +145,11 @@ class _CameraPageState extends ConsumerState<CameraPage>
           ..addListener(_onSettleTick)
           ..addStatusListener(_onSettleStatus);
     _toast = AnimationController(vsync: this, duration: BcMotion.crossfade);
+    _clock = AnimationController(
+      vsync: this,
+      duration: _camera.videoLimit,
+      animationBehavior: AnimationBehavior.preserve,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
   }
 
@@ -136,6 +158,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
     WidgetsBinding.instance.removeObserver(this);
     _settle.dispose();
     _toast.dispose();
+    _clock.dispose();
     _toastTimer?.cancel();
     _countdownTimer?.cancel();
     _focusTimer?.cancel();
@@ -371,7 +394,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
       _beginZoom();
       return;
     }
-    if (_pinching) return;
+    // 찍는 중엔 필터를 못 바꾼다 (저장본은 한 필터로 굽는다).
+    if (_pinching || ref.read(cameraControllerProvider).recording != null) return;
     if (_settle.isAnimating) _settle.stop();
     _trackerFor(width).start(d.localFocalPoint.dx, d.localFocalPoint.dy);
   }
@@ -519,6 +543,11 @@ class _CameraPageState extends ConsumerState<CameraPage>
   // ---- 촬영 ----
 
   Future<void> _onShutter() async {
+    // 고정해 두고 찍는 중이면 셔터 = 그만 찍기.
+    if (ref.read(cameraControllerProvider).recording != null) {
+      await _camera.finishVideo();
+      return;
+    }
     if (_countdown != null) {
       _cancelCountdown();
       return;
@@ -539,6 +568,166 @@ class _CameraPageState extends ConsumerState<CameraPage>
         setState(() => _countdown = left);
       }
     });
+  }
+
+  // ---- 동영상 (ADR 0048): 꾹 = 찍기, 떼면 끝, 옆으로 밀면 고정, 위아래로 밀면 확대 ----
+
+  late final ShutterHold _hold = ShutterHold(
+    onStart: () => unawaited(_onHoldStart()),
+    onMove: _onHoldMove,
+    onEnd: _onHoldEnd,
+  );
+
+  Future<void> _onHoldStart({bool lock = false}) async {
+    if (_countdown != null) return;
+    final s = ref.read(cameraControllerProvider);
+    if (s.status != CameraStatus.ready || s.capturing || s.recording != null) return;
+    final settings = ref.read(appSettingsProvider);
+    final gateway = ref.read(permissionGatewayProvider);
+    var mic = await gateway.status(PermissionKind.microphone);
+    if (!mounted) return;
+    if (!mic.usable && !settings.micAsked) {
+      // 처음 한 번만 묻는다. 안내창이 뜨면 손가락은 이미 떨어졌으니, 답을 듣고 다시 누르게 한다.
+      final l = AppLocalizations.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      mic = await ensurePermission(context, ref, PermissionKind.microphone);
+      if (!mounted) return;
+      ref.read(appSettingsProvider.notifier).update((x) => x.copyWith(micAsked: true));
+      // 소리를 담으려면 카메라를 다시 열어야 한다.
+      if (mic.usable) {
+        await _starting;
+        if (!mounted) return;
+        await _camera.pause();
+        if (!mounted) return;
+        await _start();
+      }
+      messenger.showSnackBar(SnackBar(content: Text(l.cameraVideoAgain)));
+      return;
+    }
+    _holdZoom = s.zoom;
+    setState(() {
+      _lockNear = 0;
+      _spins = 0;
+      _beautyOpen = false;
+    });
+    unawaited(HapticFeedback.mediumImpact());
+    final starting = _camera.startVideo(sound: mic.usable);
+    if (lock) _camera.lockVideo();
+    await starting;
+  }
+
+  void _onHoldMove(Offset by) {
+    final r = ref.read(cameraControllerProvider).recording;
+    if (r == null || r.locked) return;
+    final near = (by.dx.abs() / videoLockDrag).clamp(0.0, 1.0);
+    if (near >= 1) {
+      unawaited(HapticFeedback.selectionClick());
+      _camera.lockVideo();
+    }
+    if (near != _lockNear) setState(() => _lockNear = near);
+    // 위로 180dp = 두 배.
+    unawaited(_camera.setZoom(_holdZoom * math.pow(2, -by.dy / 180)));
+  }
+
+  void _onHoldEnd() {
+    final r = ref.read(cameraControllerProvider).recording;
+    if (r == null || r.locked) return;
+    unawaited(_camera.finishVideo());
+  }
+
+  /// 찍기가 시작·끝났을 때 (손 떼기 말고도 시간 다 참·뜨거움으로 끝난다).
+  void _onRecording(Recording? before, Recording? now) {
+    if (before == null && now != null) {
+      _clock.duration = _camera.videoLimit;
+      _clock.forward(from: 0);
+      return;
+    }
+    if (before == null || now != null) return;
+    _clock.stop();
+    unawaited(HapticFeedback.lightImpact());
+    final s = ref.read(cameraControllerProvider);
+    if (s.lastVideo != null) {
+      ref.read(appSettingsProvider.notifier).update((x) => x.copyWith(videoTried: true));
+    } else if (s.error != null && s.status == CameraStatus.ready) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).cameraVideoFailed)));
+    }
+  }
+
+  /// 확인 화면이 뜨면 카메라를 놓고(마이크 표시도 꺼진다), 닫으면 다시 켠다.
+  void _onVideo({required bool shown}) {
+    _away = shown;
+    unawaited(shown ? _camera.pause() : _start());
+  }
+
+  Future<void> _saveVideo({
+    required Size file,
+    required Duration length,
+    required bool sound,
+    required bool share,
+    bool withoutPro = false,
+  }) async {
+    if (_videoProgress != null) return;
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final permission = share
+        ? PermissionState.denied
+        : await ensurePermission(context, ref, PermissionKind.photosAdd);
+    if (!mounted) return;
+    setState(() => _videoProgress = 0);
+    final SaveOutcome outcome;
+    try {
+      outcome = await _camera.saveVideo(
+        file: file,
+        length: length,
+        toLibrary: permission.usable,
+        sound: sound,
+        album: l.appName,
+        withoutPro: withoutPro,
+        onProgress: (v) {
+          if (mounted && _videoProgress != null) setState(() => _videoProgress = v);
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _videoProgress = null);
+    }
+    if (!mounted) return;
+    Future<void> again({required bool withoutPro}) =>
+        _saveVideo(file: file, length: length, sound: sound, share: share, withoutPro: withoutPro);
+    switch (outcome) {
+      case SaveNeedsPro(:final canSaveWithout, :final lockedTools):
+        final face = lockedTools.contains(proFaceEffectLock);
+        final choice = await showBcSheet(
+          context,
+          title: face ? l.captureProFaceTitle : l.captureProTitle,
+          body: face ? l.videoProFaceBody : l.captureProBody,
+          primary: canSaveWithout ? l.captureWithoutProButton : l.exportSeeProButton,
+          secondary: canSaveWithout ? l.exportSeeProButton : null,
+        );
+        if (!mounted || choice == null) return;
+        if (canSaveWithout && choice) return await again(withoutPro: true);
+        await context.push(Routes.paywallFor(EvTrigger.proToolSave));
+        if (mounted && ref.read(entitlementsProvider).isPro) await again(withoutPro: false);
+      case SaveDone(inLibrary: true):
+        unawaited(HapticFeedback.mediumImpact());
+        _camera.clearVideo();
+        messenger.showSnackBar(SnackBar(content: Text(l.captureSavedToast)));
+      case SaveDone(:final result) when share:
+        try {
+          await ref.read(sharerProvider).share(result.path, mime: 'video/mp4');
+        } on Object {
+          messenger.showSnackBar(SnackBar(content: Text(l.aiShareFailedToast)));
+        }
+      case SaveDone():
+        if (permission != PermissionState.permanentlyDenied) {
+          messenger.showSnackBar(SnackBar(content: Text(l.permPhotosAddDeniedBody)));
+        }
+      case SaveFailed(code: EngineErrorCode.cancelled):
+      case SaveAlreadySaved():
+        break;
+      case SaveFailed():
+        messenger.showSnackBar(SnackBar(content: Text(l.videoSaveFailed)));
+    }
   }
 
   void _cancelCountdown() {
@@ -587,202 +776,289 @@ class _CameraPageState extends ConsumerState<CameraPage>
       _ => null,
     };
 
-    ref.listen(cameraControllerProvider.select((v) => v.index), (prev, next) {
-      _tracker?.index = next;
-    });
+    ref
+      ..listen(cameraControllerProvider.select((v) => v.index), (prev, next) {
+        _tracker?.index = next;
+      })
+      ..listen<Recording?>(cameraControllerProvider.select((v) => v.recording), _onRecording)
+      ..listen(
+        cameraControllerProvider.select((v) => v.lastVideo != null),
+        (_, shown) => _onVideo(shown: shown),
+      );
+    final recording = s.recording;
+    final hold = s.status == CameraStatus.ready && _camera.canRecord ? _hold : null;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            // 찍은 사진을 보는 동안엔 뒤 화면을 그리지 않는다 (카메라는 켜 둬 바로 다시 찍게).
-            Offstage(
-              offstage: s.lastCapture != null,
-              child: SafeArea(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: ClipRRect(
-                        // 인스타처럼 미리보기 아래 모서리를 둥글게, 그 밑은 까만 단추 줄.
-                        borderRadius: const BorderRadius.vertical(
-                          bottom: Radius.circular(BcRadius.xl),
-                        ),
-                        child: LayoutBuilder(
-                          builder: (context, box) => Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              GestureDetector(
-                                key: const ValueKey('camera.preview'),
-                                behavior: HitTestBehavior.opaque,
-                                onScaleStart: (d) => _onScaleStart(d, box.maxWidth),
-                                onScaleUpdate: _onScaleUpdate,
-                                onScaleEnd: _onScaleEnd,
-                                onTapUp: (d) => _onTapUp(d, box.biggest),
-                                onDoubleTap: s.status == CameraStatus.ready
-                                    ? () => unawaited(_camera.flip())
-                                    : null,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    Center(
-                                      child: _Preview(
-                                        state: s,
-                                        live: live,
-                                        grid: settings.cameraGrid,
-                                        spins: _spins,
-                                        onRetry: _start,
-                                      ),
-                                    ),
-                                    if (_focusRing case final at?) _FocusRing(at: at),
-                                    if (s.status == CameraStatus.ready) ...[
-                                      _FilterNameToast(animation: _toast, state: s),
-                                      _StatusBanners(
-                                        state: s,
-                                        highQuality: settings.highQualityCapture,
-                                      ),
-                                      if (_countdown != null)
-                                        Center(
-                                          child: Text(
-                                            '$_countdown',
-                                            style: Theme.of(context).textTheme.headlineMedium
-                                                ?.copyWith(color: Colors.white, fontSize: 72),
-                                          ),
+    return PopScope(
+      // 동영상을 찍거나 보는 중이면 뒤로 = 그만 찍기·다시 찍기 (실수로 다 잃지 않게).
+      canPop: recording == null && s.lastVideo == null,
+      onPopInvokedWithResult: (done, _) {
+        if (done || _videoProgress != null) return;
+        recording != null ? unawaited(_camera.finishVideo()) : _camera.clearVideo();
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 찍은 사진을 보는 동안엔 뒤 화면을 그리지 않는다 (카메라는 켜 둬 바로 다시 찍게).
+              Offstage(
+                offstage: s.lastCapture != null || s.lastVideo != null,
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          // 인스타처럼 미리보기 아래 모서리를 둥글게, 그 밑은 까만 단추 줄.
+                          borderRadius: const BorderRadius.vertical(
+                            bottom: Radius.circular(BcRadius.xl),
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, box) => Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                GestureDetector(
+                                  key: const ValueKey('camera.preview'),
+                                  behavior: HitTestBehavior.opaque,
+                                  onScaleStart: (d) => _onScaleStart(d, box.maxWidth),
+                                  onScaleUpdate: _onScaleUpdate,
+                                  onScaleEnd: _onScaleEnd,
+                                  onTapUp: (d) => _onTapUp(d, box.biggest),
+                                  onDoubleTap: s.status == CameraStatus.ready && recording == null
+                                      ? () => unawaited(_camera.flip())
+                                      : null,
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Center(
+                                        child: _Preview(
+                                          state: s,
+                                          live: live,
+                                          grid: settings.cameraGrid,
+                                          spins: _spins,
+                                          onRetry: _start,
                                         ),
-                                      if (s.capturing)
-                                        ColoredBox(color: p.scrim.withValues(alpha: 0.25)),
+                                      ),
+                                      if (_focusRing case final at?) _FocusRing(at: at),
+                                      if (s.status == CameraStatus.ready) ...[
+                                        _FilterNameToast(animation: _toast, state: s),
+                                        if (recording == null)
+                                          _StatusBanners(
+                                            state: s,
+                                            highQuality: settings.highQualityCapture,
+                                          )
+                                        else
+                                          Align(
+                                            alignment: Alignment.topCenter,
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(BcSpace.md),
+                                              child: RecordingTime(
+                                                clock: _clock,
+                                                sound: recording.sound,
+                                              ),
+                                            ),
+                                          ),
+                                        if (_countdown != null)
+                                          Center(
+                                            child: Text(
+                                              '$_countdown',
+                                              style: Theme.of(context).textTheme.headlineMedium
+                                                  ?.copyWith(color: Colors.white, fontSize: 72),
+                                            ),
+                                          ),
+                                        if (s.capturing)
+                                          ColoredBox(color: p.scrim.withValues(alpha: 0.25)),
+                                      ],
                                     ],
-                                  ],
-                                ),
-                              ),
-                              // 인스타처럼 왼쪽 위: 닫기, 그 밑 세로 도구 줄.
-                              if (!_picking)
-                                Positioned(
-                                  left: BcSpace.xs,
-                                  top: BcSpace.xs,
-                                  child: _SideTools(
-                                    state: s,
-                                    timerSeconds: _timerSeconds,
-                                    beautyOn: settings.beautyOn,
-                                    grid: settings.cameraGrid,
-                                    onClose: () => context.popOrHome(),
-                                    beautyOpen: _beautyOpen,
-                                    drawsFaceEffects: live == null || live.canDrawFaces,
-                                    onBeauty: () => setState(() => _beautyOpen = !_beautyOpen),
-                                    onFaceEffects: _openFaceEffects,
-                                    onTimer: () => setState(() {
-                                      _timerSeconds = switch (_timerSeconds) {
-                                        0 => 3,
-                                        3 => 10,
-                                        _ => 0,
-                                      };
-                                    }),
-                                    more: _moreTools,
-                                    onMore: () => setState(() => _moreTools = !_moreTools),
-                                    spins: _spins,
-                                    onRotate: () => setState(() => _spins++),
-                                    onRatio: () {
-                                      final i = _ratios.indexOf(s.aspectRatio);
-                                      unawaited(
-                                        _camera.setAspectRatio(_ratios[(i + 1) % _ratios.length]),
-                                      );
-                                    },
-                                    onGrid: () => ref
-                                        .read(appSettingsProvider.notifier)
-                                        .update((x) => x.copyWith(cameraGrid: !x.cameraGrid)),
                                   ),
                                 ),
-                              if (s.status == CameraStatus.ready && s.zoom > 1 && !_picking)
-                                Positioned(
-                                  bottom: BcSpace.md + FilterCarousel.height + BcSpace.sm,
-                                  left: 0,
-                                  right: 0,
-                                  child: Center(
-                                    child: _ZoomBadge(
-                                      zoom: s.zoom,
-                                      onReset: () => _camera.setZoom(1),
+                                // 인스타처럼 왼쪽 위: 닫기, 그 밑 세로 도구 줄.
+                                if (!_picking && recording == null)
+                                  Positioned(
+                                    left: BcSpace.xs,
+                                    top: BcSpace.xs,
+                                    child: _SideTools(
+                                      state: s,
+                                      timerSeconds: _timerSeconds,
+                                      beautyOn: settings.beautyOn,
+                                      grid: settings.cameraGrid,
+                                      onClose: () => context.popOrHome(),
+                                      beautyOpen: _beautyOpen,
+                                      drawsFaceEffects: live == null || live.canDrawFaces,
+                                      onBeauty: () => setState(() => _beautyOpen = !_beautyOpen),
+                                      onFaceEffects: _openFaceEffects,
+                                      onTimer: () => setState(() {
+                                        _timerSeconds = switch (_timerSeconds) {
+                                          0 => 3,
+                                          3 => 10,
+                                          _ => 0,
+                                        };
+                                      }),
+                                      more: _moreTools,
+                                      onMore: () => setState(() => _moreTools = !_moreTools),
+                                      spins: _spins,
+                                      onRotate: () => setState(() => _spins++),
+                                      onRatio: () {
+                                        final i = _ratios.indexOf(s.aspectRatio);
+                                        unawaited(
+                                          _camera.setAspectRatio(_ratios[(i + 1) % _ratios.length]),
+                                        );
+                                      },
+                                      onGrid: () => ref
+                                          .read(appSettingsProvider.notifier)
+                                          .update((x) => x.copyWith(cameraGrid: !x.cameraGrid)),
                                     ),
                                   ),
-                                ),
-                              // 필터 띠: 미리보기 아래쪽 전체 너비. 가운데 = 셔터 고리 안 = 지금 필터.
-                              if (!_picking)
-                                Positioned(
-                                  left: 0,
-                                  right: 0,
-                                  bottom: BcSpace.md,
-                                  child: FilterCarousel(
-                                    liveThumbs: _liveThumbsFor(live),
-                                    state: s,
-                                    countingDown: _countdown != null,
-                                    onShutter: s.status == CameraStatus.ready ? _onShutter : null,
-                                    onPreview: (i) => _camera.previewSplit(
-                                      SplitFrame(leftIndex: i, rightIndex: i, split: 1),
+                                if (s.status == CameraStatus.ready && s.zoom > 1 && !_picking)
+                                  Positioned(
+                                    bottom: BcSpace.md + FilterCarousel.height + BcSpace.sm,
+                                    left: 0,
+                                    right: 0,
+                                    child: Center(
+                                      child: _ZoomBadge(
+                                        zoom: s.zoom,
+                                        onReset: () => _camera.setZoom(1),
+                                      ),
                                     ),
-                                    onSelect: (i) {
-                                      unawaited(HapticFeedback.selectionClick());
-                                      unawaited(_jumpTo(i));
-                                    },
                                   ),
-                                ),
-                            ],
+                                if (hold != null &&
+                                    recording == null &&
+                                    s.zoom <= 1 &&
+                                    _countdown == null &&
+                                    !_picking &&
+                                    !settings.videoTried)
+                                  const Positioned(
+                                    bottom: BcSpace.md + FilterCarousel.height + BcSpace.sm,
+                                    left: 0,
+                                    right: 0,
+                                    child: _VideoHint(),
+                                  ),
+                                // 필터 띠: 미리보기 아래쪽 전체 너비. 가운데 = 셔터 고리 안 = 지금 필터.
+                                if (!_picking)
+                                  Positioned(
+                                    // 찍기 시작하면 위 칸들이 빠진다. 열쇠가 없으면 셔터가 새로 만들어져 누르고 있던 손가락을 놓친다.
+                                    key: const ValueKey('camera.shutterRow'),
+                                    left: 0,
+                                    right: 0,
+                                    bottom: BcSpace.md,
+                                    child: FilterCarousel(
+                                      liveThumbs: _liveThumbsFor(live),
+                                      state: s,
+                                      countingDown: _countdown != null,
+                                      onShutter: s.status == CameraStatus.ready ? _onShutter : null,
+                                      hold: hold,
+                                      onRecordHandsFree: hold == null
+                                          ? null
+                                          : () => unawaited(_onHoldStart(lock: true)),
+                                      clock: _clock,
+                                      lockNear: _lockNear,
+                                      onPreview: (i) => _camera.previewSplit(
+                                        SplitFrame(leftIndex: i, rightIndex: i, split: 1),
+                                      ),
+                                      onSelect: (i) {
+                                        unawaited(HapticFeedback.selectionClick());
+                                        unawaited(_jumpTo(i));
+                                      },
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    if (_picking)
-                      SizedBox(
-                        height: cameraPickerHeight(context) - MediaQuery.paddingOf(context).bottom,
-                      )
-                    else ...[
-                      if (s.status == CameraStatus.ready && _beautyOpen) const _BeautyPanel(),
-                      _BottomBar(
-                        state: s,
-                        onFlip: s.status == CameraStatus.ready
-                            ? () => unawaited(_camera.flip())
-                            : null,
-                        onGallery: () => unawaited(_openGallery()),
-                        recentThumb: _photoAccess?.usable ?? false ? _recentThumb : null,
-                        onPick: () => unawaited(_pickCamera(live)),
-                        onOriginal: () {
-                          final i = s.order.slots.indexWhere((x) => x.filter == null);
-                          if (i < 0 || i == s.index) return;
-                          unawaited(HapticFeedback.selectionClick());
-                          unawaited(_jumpTo(i));
-                        },
-                      ),
+                      if (_picking)
+                        SizedBox(
+                          height:
+                              cameraPickerHeight(context) - MediaQuery.paddingOf(context).bottom,
+                        )
+                      else ...[
+                        if (s.status == CameraStatus.ready && _beautyOpen) const _BeautyPanel(),
+                        // 찍는 동안엔 자리만 남기고 감춘다 (미리보기 크기가 바뀌지 않게).
+                        Visibility(
+                          visible: recording == null,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: _BottomBar(
+                            state: s,
+                            onFlip: s.status == CameraStatus.ready
+                                ? () => unawaited(_camera.flip())
+                                : null,
+                            onGallery: () => unawaited(_openGallery()),
+                            recentThumb: _photoAccess?.usable ?? false ? _recentThumb : null,
+                            onPick: () => unawaited(_pickCamera(live)),
+                            onOriginal: () {
+                              final i = s.order.slots.indexWhere((x) => x.filter == null);
+                              if (i < 0 || i == s.index) return;
+                              unawaited(HapticFeedback.selectionClick());
+                              unawaited(_jumpTo(i));
+                            },
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-            if (s.lastCapture case final shot?)
-              CaptureReview(
-                capture: shot,
-                spins: _spins,
-                busy: _saving,
-                onRetake: _camera.clearCapture,
-                onRotate: () => setState(() => _spins++),
-                onSave: () => unawaited(_saveCapture()),
-                onShare: () => unawaited(_saveCapture(share: true)),
-                onEdit: (tool) {
-                  final raw = shot.rawPath;
-                  _camera.clearCapture();
-                  unawaited(
-                    _openEditor(
-                      raw ?? shot.path,
-                      EvFirstEditStartSource.camera,
-                      turns: _turns,
-                      filterId: raw == null ? null : shot.filterId,
-                      filterAmount: raw == null ? null : shot.filterAmount,
-                      ops: raw == null ? const {} : shot.ops,
-                      openTool: tool,
-                    ),
-                  );
-                },
-              ),
-          ],
+              if (s.lastVideo case final shot?)
+                VideoReview(
+                  key: ObjectKey(shot),
+                  shot: shot,
+                  progress: _videoProgress,
+                  onRetake: _camera.clearVideo,
+                  onSave: ({required file, required length, required sound, required share}) =>
+                      unawaited(_saveVideo(file: file, length: length, sound: sound, share: share)),
+                  onCancel: () => unawaited(_camera.cancelVideoSave()),
+                ),
+              if (s.lastCapture case final shot?)
+                CaptureReview(
+                  capture: shot,
+                  spins: _spins,
+                  busy: _saving,
+                  onRetake: _camera.clearCapture,
+                  onRotate: () => setState(() => _spins++),
+                  onSave: () => unawaited(_saveCapture()),
+                  onShare: () => unawaited(_saveCapture(share: true)),
+                  onEdit: (tool) {
+                    final raw = shot.rawPath;
+                    _camera.clearCapture();
+                    unawaited(
+                      _openEditor(
+                        raw ?? shot.path,
+                        EvFirstEditStartSource.camera,
+                        turns: _turns,
+                        filterId: raw == null ? null : shot.filterId,
+                        filterAmount: raw == null ? null : shot.filterAmount,
+                        ops: raw == null ? const {} : shot.ops,
+                        openTool: tool,
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 처음 몇 번만: 셔터를 꾹 누르면 동영상이라는 안내.
+class _VideoHint extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    return IgnorePointer(
+      child: Text(
+        AppLocalizations.of(context).cameraVideoHint,
+        key: const ValueKey('camera.video.hint'),
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: p.onCamera,
+          shadows: [Shadow(color: p.camera.withValues(alpha: 0.6), blurRadius: BcSpace.xs)],
         ),
       ),
     );
@@ -1455,8 +1731,22 @@ class FilterCarousel extends StatefulWidget {
     required this.onShutter,
     required this.onPreview,
     required this.onSelect,
+    required this.clock,
+    this.hold,
+    this.onRecordHandsFree,
+    this.lockNear = 0,
     this.liveThumbs,
   });
+
+  /// 셔터를 꾹 누르면 동영상 (못 찍는 엔진이면 null).
+  final ShutterHold? hold;
+
+  /// 화면 읽기로 셔터를 길게 누를 때: 손을 떼도 찍히게 바로 고정해서 시작한다.
+  final VoidCallback? onRecordHandsFree;
+
+  /// 찍은 시간 0~1 과 자물쇠까지 민 정도.
+  final AnimationController clock;
+  final double lockNear;
 
   final CameraViewState state;
   final bool countingDown;
@@ -1534,6 +1824,7 @@ class _FilterCarouselState extends State<FilterCarousel> {
     final p = BcTheme.of(context);
     final s = widget.state;
     final ready = s.status == CameraStatus.ready;
+    final recording = s.recording;
     return SizedBox(
       height: FilterCarousel.height,
       child: LayoutBuilder(
@@ -1550,28 +1841,37 @@ class _FilterCarouselState extends State<FilterCarousel> {
                     child: PageView.builder(
                       key: const ValueKey('camera.filterStrip'),
                       controller: pages,
+                      physics: recording == null ? null : const NeverScrollableScrollPhysics(),
                       itemCount: s.order.length,
                       onPageChanged: (i) {
                         if (_dragging) widget.onPreview(i);
                       },
                       itemBuilder: (_, i) => Center(
-                        child: _FilterDot(
-                          slot: s.order.slots[i],
-                          layer: s.layerAt(i),
-                          live: widget.liveThumbs,
-                          label: slotLabel(l, s.order.slots[i]),
-                          selected: i == s.index,
-                          // 가운데 동그라미 = 셔터 자리. 누르면 찍는다.
-                          onTap: i == s.index
-                              ? widget.onShutter
-                              : () {
-                                  pages.animateToPage(
-                                    i,
-                                    duration: BcMotion.baseValue,
-                                    curve: Curves.easeOutCubic,
-                                  );
-                                  widget.onSelect(i);
-                                },
+                        // 찍는 동안엔 옆 동그라미를 감춘다. 가운데는 남긴다 — 누르고 있는 손가락이 그 위에 있다.
+                        child: Visibility(
+                          visible: recording == null || i == s.index,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: _FilterDot(
+                            slot: s.order.slots[i],
+                            layer: s.layerAt(i),
+                            live: widget.liveThumbs,
+                            label: slotLabel(l, s.order.slots[i]),
+                            selected: i == s.index,
+                            // 가운데 동그라미 = 셔터 자리. 누르면 찍는다.
+                            onTap: i == s.index
+                                ? widget.onShutter
+                                : () {
+                                    pages.animateToPage(
+                                      i,
+                                      duration: BcMotion.baseValue,
+                                      curve: Curves.easeOutCubic,
+                                    );
+                                    widget.onSelect(i);
+                                  },
+                            hold: i == s.index ? widget.hold : null,
+                          ),
                         ),
                       ),
                     ),
@@ -1582,35 +1882,45 @@ class _FilterCarouselState extends State<FilterCarousel> {
               // 띠가 없을 때(카메라 준비 전)는 고리가 직접 받는다.
               Semantics(
                 button: true,
-                label: l.cameraShutter,
+                label: recording == null ? l.cameraShutter : l.cameraVideoStop,
+                hint: recording == null && widget.hold != null ? l.cameraVideoHint : null,
                 onTap: widget.onShutter,
+                onLongPressHint: widget.hold == null ? null : l.cameraVideoStart,
+                onLongPress: recording == null ? widget.onRecordHandsFree : null,
                 child: IgnorePointer(
                   ignoring: ready,
-                  child: GestureDetector(
-                    key: const ValueKey('camera.shutter'),
-                    onTap: widget.onShutter,
-                    child: AnimatedContainer(
-                      duration: BcMotion.fast,
-                      width: BcSize.shutter,
-                      height: BcSize.shutter,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: widget.onShutter == null ? p.onCameraMuted : p.onCamera,
-                          width: 4,
+                  child: recording != null
+                      ? RecordingRing(clock: widget.clock, locked: recording.locked)
+                      : GestureDetector(
+                          key: const ValueKey('camera.shutter'),
+                          onTap: widget.onShutter,
+                          child: AnimatedContainer(
+                            duration: BcMotion.fast,
+                            width: BcSize.shutter,
+                            height: BcSize.shutter,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: widget.onShutter == null ? p.onCameraMuted : p.onCamera,
+                                width: 4,
+                              ),
+                              color: widget.countingDown
+                                  ? p.onCamera.withValues(alpha: 0.24)
+                                  : s.capturing
+                                  ? p.onCamera.withValues(alpha: 0.5)
+                                  : ready
+                                  ? Colors.transparent
+                                  : p.onCamera.withValues(alpha: 0.9),
+                            ),
+                          ),
                         ),
-                        color: widget.countingDown
-                            ? p.onCamera.withValues(alpha: 0.24)
-                            : s.capturing
-                            ? p.onCamera.withValues(alpha: 0.5)
-                            : ready
-                            ? Colors.transparent
-                            : p.onCamera.withValues(alpha: 0.9),
-                      ),
-                    ),
-                  ),
                 ),
               ),
+              if (recording != null && !recording.locked)
+                Positioned(
+                  left: box.maxWidth / 2 + BcSize.shutter / 2 + BcSpace.sm,
+                  child: IgnorePointer(child: RecordingLock(near: widget.lockNear)),
+                ),
             ],
           );
         },
@@ -1629,7 +1939,11 @@ class _FilterDot extends ConsumerStatefulWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.hold,
   });
+
+  /// 가운데(셔터 자리)면 꾹 누르기 = 동영상.
+  final ShutterHold? hold;
 
   final FilterSlot slot;
 
@@ -1709,8 +2023,9 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
       selected: selected,
       label: widget.label,
       excludeSemantics: true,
-      child: GestureDetector(
+      child: _DotTouch(
         onTap: widget.onTap,
+        hold: widget.hold,
         child: AnimatedContainer(
           duration: BcMotion.fast,
           width: selected ? _FilterDot.size + 4 : _FilterDot.size,
@@ -1742,6 +2057,45 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
                   ),
                 ),
         ),
+      ),
+    );
+  }
+}
+
+/// 동그라미 누르기: 톡 = [onTap], 꾹 = [hold].
+class _DotTouch extends StatelessWidget {
+  const new({required this.onTap, required this.hold, required this.child});
+
+  final VoidCallback? onTap;
+  final ShutterHold? hold;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final hold = this.hold;
+    return Listener(
+      // 시스템이 손가락을 가져가면(알림창 등) 길게 누르기는 '끝났다'고 알려 주지 않는다 → 여기서 끝낸다.
+      onPointerCancel: hold == null ? null : (_) => hold.onEnd(),
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        gestures: {
+          if (onTap != null)
+            TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+              TapGestureRecognizer.new,
+              (r) => r.onTap = onTap,
+            ),
+          if (hold != null)
+            LongPressGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                  () => LongPressGestureRecognizer(duration: videoHoldFor),
+                  (r) => r
+                    ..onLongPressStart = ((_) => hold.onStart())
+                    ..onLongPressMoveUpdate = ((d) => hold.onMove(d.localOffsetFromOrigin))
+                    ..onLongPressEnd = ((_) => hold.onEnd()),
+                ),
+        },
+        child: child,
       ),
     );
   }

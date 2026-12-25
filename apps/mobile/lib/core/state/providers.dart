@@ -37,6 +37,8 @@ final cameraEngineProvider = Provider<CameraEngine>(
       ),
       faces: MlKitFrameFaceFinder(),
       heat: () async => (await ref.read(deviceInfoSourceProvider).info()).thermalLevel,
+      soundAllowed: () async =>
+          (await ref.read(permissionGatewayProvider).status(PermissionKind.microphone)).usable,
     ),
   ),
 );
@@ -66,6 +68,9 @@ final renderEngineProvider = Provider<RenderEngine>(
 /// 이 빌드에 네이티브 사진 엔진(bc_engine, ADR 0007)이 붙었는지. 붙기 전(false)에는 실시간 렌더러가
 /// 그리는 도구·값만 홈·편집기에 보인다 (ADR 0016 — 눌러도 안 바뀌는 버튼 금지). 엔진이 붙으면 true 로.
 final fullEngineProvider = Provider<bool>((ref) => false);
+
+/// 찍은 동영상에 느낌을 입혀 굽는 것 (ADR 0048).
+final videoRendererProvider = Provider<VideoRenderer>((ref) => PigeonVideoRenderer());
 
 final mediaLibraryProvider = Provider<MediaLibrary>((ref) => PigeonMediaLibrary());
 

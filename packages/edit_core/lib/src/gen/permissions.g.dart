@@ -7,8 +7,8 @@ enum PermissionKind {
   /// 카메라 탭 첫 진입
   camera(enabled: true, hasRationale: true, hasDeniedCopy: true),
 
-  /// 영상 모드 첫 녹화
-  microphone(enabled: false, hasRationale: true, hasDeniedCopy: true),
+  /// 셔터를 꾹 눌러 처음 동영상을 찍을 때 한 번 (거절해도 소리 없이 찍힌다, ADR 0048)
+  microphone(enabled: true, hasRationale: true, hasDeniedCopy: true),
 
   /// 자체 갤러리의 '전체 사진 보기'를 켤 때만
   photosFull(enabled: true, hasRationale: true, hasDeniedCopy: true),

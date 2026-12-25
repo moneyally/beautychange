@@ -221,7 +221,7 @@ class DartExporter {
       final space = DecorSpace(recipe: r, baseW: base.width, baseH: base.height, outer: photo);
       paintDraw(canvas, photo, r.draw, toOut: space.toOut, unit: space.unit);
     }
-    if (request.watermark) _watermark(canvas, Size(w.toDouble(), h.toDouble()));
+    if (request.watermark) paintWatermark(canvas, Size(w.toDouble(), h.toDouble()));
     if (r.frame case final frame?) {
       canvas.restore();
       paintFrameFront(canvas, outer, inner, frame);
@@ -302,7 +302,7 @@ class DartExporter {
   }
 
   /// 무료 저장 표시: 오른쪽 아래 작은 앱 이름 (PaywallGate 가 정한 경우만).
-  static void _watermark(Canvas canvas, Size size) {
+  static void paintWatermark(Canvas canvas, Size size) {
     final fontSize = math.max(12, size.shortestSide / 40).toDouble();
     final tp = TextPainter(
       text: TextSpan(

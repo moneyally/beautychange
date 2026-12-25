@@ -127,28 +127,7 @@ class _CaptureReviewState extends State<CaptureReview> {
                               icon: const Icon(Icons.rotate_90_degrees_cw_outlined),
                             ),
                             if (raw != null)
-                              Semantics(
-                                button: true,
-                                label: l.captureReviewCompare,
-                                child: GestureDetector(
-                                  key: const ValueKey('camera.review.compare'),
-                                  onTapDown: (_) => setState(() => _raw = true),
-                                  onTapUp: (_) => setState(() => _raw = false),
-                                  onTapCancel: () => setState(() => _raw = false),
-                                  child: Container(
-                                    width: BcSize.touchTarget,
-                                    height: BcSize.touchTarget,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: _raw ? p.onCamera : p.camera.withValues(alpha: 0.35),
-                                    ),
-                                    child: Icon(
-                                      Icons.contrast,
-                                      color: _raw ? p.camera : p.onCamera,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              ReviewCompare(on: _raw, onChanged: (v) => setState(() => _raw = v)),
                           ],
                         ),
                       ),
@@ -161,7 +140,7 @@ class _CaptureReviewState extends State<CaptureReview> {
               padding: const EdgeInsets.all(BcSpace.lg),
               child: Row(
                 children: [
-                  _Side(
+                  ReviewSide(
                     key: const ValueKey('camera.review.edit'),
                     icon: Icons.tune,
                     label: l.captureReviewEdit,
@@ -181,7 +160,7 @@ class _CaptureReviewState extends State<CaptureReview> {
                     ),
                   ),
                   const SizedBox(width: BcSpace.md),
-                  _Side(
+                  ReviewSide(
                     key: const ValueKey('camera.review.share'),
                     icon: Icons.ios_share,
                     label: l.captureReviewShare,
@@ -197,8 +176,40 @@ class _CaptureReviewState extends State<CaptureReview> {
   }
 }
 
+/// 누르고 있는 동안 원본을 보여 주는 동그라미.
+class ReviewCompare extends StatelessWidget {
+  const new({super.key, required this.on, required this.onChanged});
+
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    return Semantics(
+      button: true,
+      label: AppLocalizations.of(context).captureReviewCompare,
+      child: GestureDetector(
+        key: const ValueKey('camera.review.compare'),
+        onTapDown: (_) => onChanged(true),
+        onTapUp: (_) => onChanged(false),
+        onTapCancel: () => onChanged(false),
+        child: Container(
+          width: BcSize.touchTarget,
+          height: BcSize.touchTarget,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: on ? p.onCamera : p.camera.withValues(alpha: 0.35),
+          ),
+          child: Icon(Icons.contrast, color: on ? p.camera : p.onCamera),
+        ),
+      ),
+    );
+  }
+}
+
 /// 양옆 단추: 그림 밑에 이름 (무엇을 하는지 바로 읽히게).
-class _Side extends StatelessWidget {
+class ReviewSide extends StatelessWidget {
   const new({super.key, required this.icon, required this.label, required this.onTap});
 
   final IconData icon;

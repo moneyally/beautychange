@@ -9,8 +9,8 @@ import 'package:flutter/widgets.dart';
 
 /// 실시간 카메라가 쓰는 기기 카메라 (ADR 0023). 진짜는 공식 camera 플러그인, 시험은 가짜.
 abstract interface class CameraSource {
-  /// 렌즈를 연다. 이미 열려 있으면 닫고 다시.
-  Future<CameraSourceInfo> open(CameraLens lens);
+  /// 렌즈를 연다. 이미 열려 있으면 닫고 다시. [sound] 면 동영상에 소리도 담는다 (마이크를 이미 허락받았을 때만 — 여기서 묻지 않는다).
+  Future<CameraSourceInfo> open(CameraLens lens, {bool sound = false});
 
   /// 미리보기 위젯 (Android 는 회전·거울 보정이 들어간 플러그인 미리보기).
   Widget preview();
@@ -25,8 +25,18 @@ abstract interface class CameraSource {
   /// 기기 사진 찍기 (셔터음이 날 수 있다 — 고화질 촬영을 켰을 때만).
   Future<String> takePicture();
 
+  /// 동영상을 찍기 시작한다. 받던 프레임은 멈추고, onFrame 을 주면 찍는 동안에도 준다 (얼굴 효과·반짝이가 켜졌을 때만 —
+  /// 셋을 한꺼번에 돌리면 뜨거워진다).
+  Future<void> startVideo({void Function(CameraFrame frame)? onFrame});
+
+  /// 그만 찍고 파일 자리를 돌려준다. 프레임은 다시 startFrames 로 받는다.
+  Future<VideoClip> stopVideo();
+
   Future<void> close();
 }
+
+/// 찍은 파일. mirrored = 전면 카메라가 화면처럼 거울로 담겼나.
+typedef VideoClip = ({String path, bool mirrored});
 
 @immutable
 class CameraSourceInfo {
@@ -47,7 +57,7 @@ class CameraSourceInfo {
   final bool hasFlash;
 }
 
-/// 공식 camera 플러그인 (0.12.x). 소리 녹음은 끈다(마이크 권한을 묻지 않게).
+/// 공식 camera 플러그인 (0.12.x). 소리는 마이크를 허락받았을 때만 켠다 — 켜고 열면 플러그인이 바로 권한을 묻기 때문.
 class PluginCameraSource implements CameraSource {
   /// 열린 카메라. 닫을 때 먼저 비워 화면에서 미리보기를 뺀다 — 플러그인 미리보기는 카메라가 값을 바꾸면
   /// 스스로 다시 그리는데, 그 사이 카메라가 꺼지면 '꺼진 카메라를 그렸다'는 오류가 난다 (2026-12-25 안드로이드 기기 시험).
@@ -57,7 +67,7 @@ class PluginCameraSource implements CameraSource {
   bool _busy = false;
 
   @override
-  Future<CameraSourceInfo> open(CameraLens lens) async {
+  Future<CameraSourceInfo> open(CameraLens lens, {bool sound = false}) async {
     await close();
     final all = await _plugin(cam.availableCameras);
     if (all.isEmpty) throw PlatformException(code: 'cameraNotFound');
@@ -68,7 +78,7 @@ class PluginCameraSource implements CameraSource {
     final c = cam.CameraController(
       desc,
       cam.ResolutionPreset.veryHigh,
-      enableAudio: false,
+      enableAudio: sound,
       // Android 는 NV21 한 덩어리, iOS 는 BGRA (ML Kit 공식 예제와 같은 고르기).
       imageFormatGroup: Platform.isIOS ? cam.ImageFormatGroup.bgra8888 : cam.ImageFormatGroup.nv21,
     );
@@ -174,6 +184,45 @@ class PluginCameraSource implements CameraSource {
     final c = _c;
     if (c == null) throw StateError('camera closed');
     return (await _plugin(c.takePicture)).path;
+  }
+
+  @override
+  Future<void> startVideo({void Function(CameraFrame frame)? onFrame}) async {
+    final c = _c;
+    final desc = _desc;
+    if (c == null || desc == null) throw PlatformException(code: 'cameraClosed');
+    // 안드로이드는 프레임 받기와 녹화를 같이 묶어야 해서(플러그인 startVideoCapturing) 먼저 멈춘다.
+    await stopFrames();
+    await _plugin(
+      () => c.startVideoRecording(
+        // 찍는 동안 렌즈를 바꾸지 않는다.
+        enablePersistentRecording: false,
+        onAvailable: onFrame == null
+            ? null
+            : (img) {
+                if (_busy) return;
+                _busy = true;
+                try {
+                  onFrame(_frameOf(img, desc));
+                } finally {
+                  _busy = false;
+                }
+              },
+      ),
+    );
+  }
+
+  @override
+  Future<VideoClip> stopVideo() async {
+    final c = _c;
+    final desc = _desc;
+    if (c == null || desc == null) throw PlatformException(code: 'cameraClosed');
+    final file = await _plugin(c.stopVideoRecording);
+    return (
+      path: file.path,
+      // iOS 플러그인은 전면을 거울로 담고(DefaultCamera isVideoMirrored), 안드로이드(CameraX)는 거울 없이 담는다.
+      mirrored: Platform.isIOS && desc.lensDirection == cam.CameraLensDirection.front,
+    );
   }
 
   /// 플러그인 CameraException 을 엔진이 아는 PlatformException 으로 (코드·설명 그대로).

@@ -68,9 +68,9 @@
 		<string>en</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Beautychange uses the camera so you can take photos with filters and retouching on. For example, you can see skin smoothing live while you take a selfie.</string>
+	<string>Beautychange uses the camera so you can take photos and videos with filters and retouching on. For example, you can see skin smoothing live while you take a selfie.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Beautychange only takes photos and does not record sound. This notice is here because the camera feature also includes the microphone.</string>
+	<string>Beautychange uses the microphone to record sound with your videos. For example, your friends' voices are kept in the clip. You can still record silent videos without it.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Beautychange uses your photo library so you can browse and edit photos in its own gallery. For example, you can pick several recent selfies and retouch them together.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

@@ -428,6 +428,8 @@ void main() {
       final cam = container.read(cameraControllerProvider.notifier);
       Future<void> pick(String? id) async {
         await cam.selectIndex(id == null ? 0 : camera().order.indexOf(id));
+        // 셀카는 처음 세기가 80 이라(front_scale) 색이 조금 남는 게 맞다 → 끝까지 올려서 잰다.
+        await cam.setIntensity(100);
         await wait(tester, 1500);
       }
 

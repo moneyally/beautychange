@@ -225,10 +225,10 @@ void paintRecipeMakeup(
 }) {
   if (!r.hasMakeup) return;
   final after = _pushWarps(push, baseW, baseH);
+  final stage = MakeupStage();
   for (final f in faces) {
-    paintMakeup(
-      canvas,
-      size,
+    addMakeup(
+      stage,
       r.makeupOwn.of(f, r.makeup),
       [f],
       baseW: baseW,
@@ -238,6 +238,7 @@ void paintRecipeMakeup(
       after: after,
     );
   }
+  stage.paint(canvas, size);
 }
 
 List<LocalWarp> _pushWarps(PushField? push, int w, int h) => [

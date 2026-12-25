@@ -15,7 +15,7 @@
   iOS 는 bgra8888 이고 이미 기기 방향대로 돌아 있으며 전면은 거울이다. 줄 끝 여백이 있을 수 있다.
   iOS `takePicture` 는 시스템 셔터음이 난다 (AVCapturePhotoOutput). 프레임 저장에는 소리가 없다.
 - `ui.ImageFilter.shader` (Flutter 3.50 dart:ui): **Impeller 에서만** 된다(`isShaderFilterSupported`). 첫 float 칸(vec2)과
-  첫 sampler 는 엔진이 넣는다. GLES 는 입력 그림의 y 가 뒤집혀 있다.
+  첫 sampler 는 엔진이 넣는다. GLES 도 입력 그림이 위에서 아래로 놓인다 (Flutter 3.47 부터, 그 전엔 뒤집혀 있었다 — 2026-12-25 안드로이드 흉내 폰에서 미리보기가 거꾸로인 것을 보고 셰이더의 뒤집기를 뺐다. docs.flutter.dev/release/breaking-changes/opengles-render-to-texture-top-down).
 - Flutter 실행 셰이더는 두 인자 `texture()` 만 쓸 수 있다 (docs.flutter.dev fragment-shaders). 스키아 번역(SkSL)은 sampler 를
   함수 인자로 못 받는다 (impellerc 로 확인).
 - 플러그인 Android 매니페스트는 `camera.any` 를 필수 기능으로 넣는다. `required` 는 OR 로 합쳐지므로

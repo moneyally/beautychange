@@ -18,7 +18,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [looks, brow, lashes, gradient, radial, blend]
+        # 'gradient'(기운 그라데이션 + 번짐 + 섞기)는 폰을 멈추게 하는 것으로 확인돼 뺐다 (실행 51706760406, ADR 0035).
+        # 플러터를 올린 뒤 다시 되는지 볼 때만 손으로 돌린다.
+        what: [looks, brow, lashes, radial, blend]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

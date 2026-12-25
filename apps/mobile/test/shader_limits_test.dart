@@ -21,4 +21,12 @@ void main() {
       expect(n, lessThanOrEqualTo(24), reason: '${f.path}: $n칸 — vec4 배열로 묶는다');
     }
   });
+
+  test('안드로이드에서만 위아래를 뒤집는 줄이 없다', () {
+    // 플러터 3.47 부터 OpenGLES 도 그림이 위에서 아래로 놓인다. 옛 뒤집기가 남아 카메라 미리보기가 거꾸로였다 (2026-12-25).
+    for (final f in Directory('shaders').listSync().whereType<File>()) {
+      if (!f.path.endsWith('.frag')) continue;
+      expect(f.readAsStringSync(), isNot(contains('IMPELLER_TARGET_OPENGLES')), reason: f.path);
+    }
+  });
 }

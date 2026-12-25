@@ -42,7 +42,78 @@ Future<_Shot> _draw(MakeupRecipe m, {void Function(Canvas c)? under}) async {
   return _Shot((await im.toByteData())!.buffer.asUint8List());
 }
 
+/// 사진과 섞는 층(saveLayer)이 몇 번인지 센다.
+class _Counter implements Canvas {
+  new(this._to);
+
+  final Canvas _to;
+  int layers = 0;
+
+  @override
+  void saveLayer(Rect? bounds, Paint paint) {
+    layers++;
+    _to.saveLayer(bounds, paint);
+  }
+
+  @override
+  void save() => _to.save();
+  @override
+  void restore() => _to.restore();
+  @override
+  void clipRect(Rect rect, {ui.ClipOp clipOp = ui.ClipOp.intersect, bool doAntiAlias = true}) =>
+      _to.clipRect(rect);
+  @override
+  void clipPath(Path path, {bool doAntiAlias = true}) => _to.clipPath(path);
+  @override
+  void drawPath(Path path, Paint paint) {
+    // 그라데이션 + 번짐을 섞는 층 안에서 같이 쓰면 안드로이드(OpenGLES) 흉내 폰이 통째로 멈춘다.
+    expect(paint.shader != null && paint.maskFilter != null, isFalse, reason: '그라데이션 + 번짐');
+    _to.drawPath(path, paint);
+  }
+
+  @override
+  void drawOval(Rect rect, Paint paint) => _to.drawOval(rect, paint);
+  @override
+  void drawCircle(Offset c, double radius, Paint paint) => _to.drawCircle(c, radius, paint);
+  @override
+  void drawLine(Offset p1, Offset p2, Paint paint) => _to.drawLine(p1, p2, paint);
+
+  @override
+  Object? noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 void main() {
+  test('부위를 다 켜고 여러 명이어도 사진과 섞는 층은 다섯을 넘지 않는다 (발열·아이폰 시간 초과)', () {
+    final counter = _Counter(Canvas(ui.PictureRecorder()));
+    const part = MakeupPart(Color(0xFF8A4A38), 0.8);
+    const all = MakeupRecipe(
+      lip: part,
+      lipFinish: LipFinish.glossy,
+      blush: part,
+      shadow: part,
+      brow: part,
+      lens: part,
+      darkCircle: 1,
+      aegyo: 1,
+      contourShade: 1,
+      contourHighlight: 1,
+      eyeliner: MakeupStyle('wing', 1),
+      lashes: MakeupStyle('volume', 1),
+      glitter: GlitterLook('eyelid', Color(0xFFF2D4A8), 1, 0.5),
+    );
+    paintMakeup(
+      counter,
+      const Size(2000, 2000),
+      all,
+      [testFace(cx: 0.3, size: 0.5), testFace(cx: 0.7, size: 0.5), testFace(size: 0.4)],
+      baseW: _n,
+      baseH: _n,
+      toOut: (x, y) => Offset(x * _n, y * _n),
+    );
+    expect(counter.layers, inInclusiveRange(3, MakeupStage.layers));
+    expect(MakeupStage.layers, 5);
+  });
+
   test('속눈썹은 빗살이 아니다: 간격이 들쭉날쭉하고 끝으로 갈수록 가늘다', () async {
     final s = await _draw(const MakeupRecipe(lashes: MakeupStyle('volume', 1)));
     final skin = await _draw(MakeupRecipe.none).then((b) => b.lum(10, 10));

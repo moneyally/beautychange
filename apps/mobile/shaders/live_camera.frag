@@ -175,9 +175,6 @@ vec3 unpremul(vec4 p) { return p.a > 0.0 ? p.rgb / p.a : p.rgb; }
 vec3 blurAt(vec2 uv) {
   float sigma = max(uSize.x, uSize.y) / 200.0;
   vec2 px = vec2(1.0) / uSize;
-#ifdef IMPELLER_TARGET_OPENGLES
-  px.y = -px.y;
-#endif
   vec3 sum = unpremul(texture(uImage, uv));
   float wsum = 1.0;
   for (int i = 0; i < 6; i++) {
@@ -205,11 +202,10 @@ vec3 applySkin(vec3 c, vec3 blur) {
 }
 
 void main() {
+  // 안드로이드(OpenGLES)도 그림이 위에서 아래로 놓인다 (Flutter 3.47 부터). 예전처럼 여기서 뒤집으면 거꾸로 보인다
+  // (docs.flutter.dev/release/breaking-changes/opengles-render-to-texture-top-down).
   vec2 pos = FlutterFragCoord().xy / uSize;
   vec2 uv = pos;
-#ifdef IMPELLER_TARGET_OPENGLES
-  uv.y = 1.0 - uv.y;
-#endif
   vec4 px = texture(uImage, uv);
   vec3 src = px.a > 0.0 ? px.rgb / px.a : px.rgb;
   vec3 c = src;

@@ -23,6 +23,9 @@
 #   credits       결과 한 장마다 드는 크레딧 (실패·거절이면 돌려줌)
 #   size          portrait | square | landscape
 #   custom_prompt true 면 '원하는 내용 더 적기' 칸을 연다 (limits.prompt_max_chars)
+#   options       고르기 단추 묶음 (custom_prompt 가 true 일 때만). 단추에 적힌 말이 그대로 '더 적기' 칸에 들어가고,
+#                 처음엔 묶음마다 첫 번째가 골라져 있다. 고른 말은 scene 의 같은 기본값보다 앞선다 (서버 final_prompt).
+#                 scene 의 기본값은 첫 번째 선택과 같게 적는다 (글을 다 지워도 같은 사진이 나오게)
 #   cover         표지(예시 결과) 사진. 꼭 apps/mobile/assets/ai_covers/<id>.webp (200KB 안, bc_tool check 가 본다)
 #                 표지는 그 템플릿 프롬프트로 나올 결과와 같은 장면이어야 한다 (오너 2026-12-21: 클링처럼 '이렇게 나와요')
 
@@ -79,12 +82,17 @@ templates:
     credits: 1
     size: portrait
     custom_prompt: true
+    options:
+      - {id: outfit, label: aiOptOutfit, choices: [aiOptOutfitNavy, aiOptOutfitBlack, aiOptOutfitShirt, aiOptOutfitKnit, aiOptOutfitKeep]}
+      - {id: backdrop, label: aiOptBackdrop, choices: [aiOptBackdropWhite, aiOptBackdropGray, aiOptBackdropSky, aiOptBackdropPink]}
+      - {id: hair, label: aiOptHair, choices: [aiOptHairNeat, aiOptHairTied, aiOptHairTucked, aiOptHairKeep]}
+      - {id: expression, label: aiOptExpression, choices: [aiOptExpressionSoft, aiOptExpressionCalm, aiOptExpressionBright]}
     scene:
-      subject: a front-facing head-and-shoulders resume photo of the person in image 1, eyes level, shoulders square to the camera, mouth closed in a light natural smile, hair neatly tidied without changing its length or color
-      place: a seamless plain light-gray studio backdrop
+      subject: a front-facing head-and-shoulders resume photo of the person in image 1, clearly the same person seen straight from the front, head upright and facing the camera even if it is tilted or turned in image 1, eyes level, shoulders level and square to the camera, mouth closed in a light natural smile, hair neatly tidied without changing its length or color
+      place: a seamless plain white studio backdrop
       light: even soft studio light from both sides, no shadow on the backdrop
       look: clean honest Korean studio ID photo, realistic skin texture kept
-      camera: 85mm lens at eye level, full head with some space above and both shoulders visible, centered
+      camera: 85mm lens at eye level, centered, the head from chin to crown a little over a third of the frame height, clear backdrop above the hair, both shoulders inside the frame
       wardrobe: a well-fitted dark navy suit jacket over a plain white shirt or blouse
 
   - id: yearbook_y2k

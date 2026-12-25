@@ -17,6 +17,14 @@ class AiSlotSpec {
   final bool otherPerson;
 }
 
+/// 고르기 단추 한 묶음 (옷·배경…). [choices] 는 ARB 키이고, 그 말이 그대로 프롬프트 칸에 들어간다.
+class AiOptionSpec {
+  const new(this.id, this.label, this.choices);
+  final String id;
+  final String label;
+  final List<String> choices;
+}
+
 class AiTemplateSpec {
   const new({
     required this.id,
@@ -33,6 +41,7 @@ class AiTemplateSpec {
     this.promptRequired = false,
     this.minorOnly = false,
     this.mask = false,
+    this.options = const [],
   });
 
   final String id;
@@ -59,6 +68,8 @@ class AiTemplateSpec {
 
   /// true 면 붓으로 칠한 마스크(PNG, 알파 0 = 고칠 곳)가 꼭 있어야 한다 (지우기). 사진 칸은 하나만.
   final bool mask;
+
+  final List<AiOptionSpec> options;
 
   /// 옷을 바꾸는 템플릿은 만 14세 미만에게 숨긴다 (AI 기능 이용 정책 제2조).
   bool get minorHidden => minorOnly || scene.containsKey('wardrobe');
@@ -137,6 +148,7 @@ class AiTemplatesSpec {
           'prompt_required',
           'minor_hidden',
           'mask',
+          'options',
         })
         ..str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$'));
       if (!seen.add(id)) errors.add('$w: id 가 겹쳐요');
@@ -193,6 +205,28 @@ class AiTemplatesSpec {
       if (mask && customPrompt) {
         errors.add('$w.mask: 마스크 템플릿은 더 적는 말을 받지 않아요 (칠한 곳이 할 일이다)');
       }
+      final options = <AiOptionSpec>[];
+      if (m.containsKey('options')) {
+        for (final o in f.objects('options')) {
+          final s = Fields('$w.options', o, errors)..onlyKeys({'id', 'label', 'choices'});
+          final key = RegExp(r'^aiOpt[A-Z][A-Za-z0-9]*$');
+          final choices = s.strings('choices');
+          final option = AiOptionSpec(
+            s.str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$')),
+            s.str('label', pattern: key),
+            choices,
+          );
+          if (options.any((x) => x.id == option.id)) {
+            errors.add('$w.options: id ${option.id} 가 겹쳐요');
+          }
+          if (choices.length < 2) errors.add('$w.options[${option.id}]: 고를 것이 둘 이상이어야 해요');
+          if (choices.any((c) => !key.hasMatch(c)) || choices.toSet().length != choices.length) {
+            errors.add('$w.options[${option.id}].choices: 겹치지 않는 aiOpt… ARB 키여야 해요');
+          }
+          options.add(option);
+        }
+        if (!customPrompt) errors.add('$w.options: custom_prompt 가 true 여야 해요');
+      }
       templates.add(
         AiTemplateSpec(
           id: id,
@@ -209,6 +243,7 @@ class AiTemplatesSpec {
           promptRequired: promptRequired,
           minorOnly: f.flag('minor_hidden', fallback: false),
           mask: mask,
+          options: options,
         ),
       );
     }
@@ -329,7 +364,18 @@ String _dart(AiTemplatesSpec s) {
       ..writeln('    promptRequired: ${t.promptRequired},')
       ..writeln('    listed: ${t.listed},')
       ..writeln('    minorHidden: ${t.minorHidden},')
-      ..writeln('    mask: ${t.mask},')
+      ..writeln('    mask: ${t.mask},');
+    if (t.options.isNotEmpty) {
+      b.writeln('    options: [');
+      for (final o in t.options) {
+        b.writeln(
+          '      AiOptionDef(id: ${dartStr(o.id)}, label: ${dartStr(o.label)}, '
+          'choices: [${o.choices.map(dartStr).join(', ')}]),',
+        );
+      }
+      b.writeln('    ],');
+    }
+    b
       ..writeln('    cover: ${t.cover == null ? 'null' : dartStr(t.cover!)},')
       ..writeln('  ),');
   }
@@ -359,6 +405,18 @@ String _labels(AiTemplatesSpec s) {
     ..writeln()
     ..writeln('String aiSlotLabel(AppLocalizations l, String labelKey) => switch (labelKey) {');
   for (final k in {for (final t in s.templates) ...t.inputs.map((i) => i.label)}) {
+    b.writeln('  ${dartStr(k)} => l.$k,');
+  }
+  b
+    ..writeln('  _ => labelKey,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('/// 고르기 단추의 묶음 이름과 말.')
+    ..writeln('String aiOptionLabel(AppLocalizations l, String labelKey) => switch (labelKey) {');
+  for (final k in {
+    for (final t in s.templates)
+      for (final o in t.options) ...[o.label, ...o.choices],
+  }) {
     b.writeln('  ${dartStr(k)} => l.$k,');
   }
   b
@@ -396,6 +454,7 @@ String serverJson(AiTemplatesSpec s) {
           'prompt_required': t.promptRequired,
           'minor_hidden': t.minorHidden,
           'mask': t.mask,
+          'options': t.options.isNotEmpty,
           'prompt': s.promptOf(t),
         },
     },

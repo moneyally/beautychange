@@ -52,6 +52,39 @@ const builtInAiTemplates = <AiTemplateDef>[
     listed: true,
     minorHidden: true,
     mask: false,
+    options: [
+      AiOptionDef(
+        id: 'outfit',
+        label: 'aiOptOutfit',
+        choices: [
+          'aiOptOutfitNavy',
+          'aiOptOutfitBlack',
+          'aiOptOutfitShirt',
+          'aiOptOutfitKnit',
+          'aiOptOutfitKeep',
+        ],
+      ),
+      AiOptionDef(
+        id: 'backdrop',
+        label: 'aiOptBackdrop',
+        choices: [
+          'aiOptBackdropWhite',
+          'aiOptBackdropGray',
+          'aiOptBackdropSky',
+          'aiOptBackdropPink',
+        ],
+      ),
+      AiOptionDef(
+        id: 'hair',
+        label: 'aiOptHair',
+        choices: ['aiOptHairNeat', 'aiOptHairTied', 'aiOptHairTucked', 'aiOptHairKeep'],
+      ),
+      AiOptionDef(
+        id: 'expression',
+        label: 'aiOptExpression',
+        choices: ['aiOptExpressionSoft', 'aiOptExpressionCalm', 'aiOptExpressionBright'],
+      ),
+    ],
     cover: null,
   ),
   AiTemplateDef(

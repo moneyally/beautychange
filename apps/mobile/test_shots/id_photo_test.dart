@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../test/support/fake_ai_api.dart';
 import '../test/support/test_app.dart';
 
 FaceGeometry _geom(Map<String, dynamic> g) {
@@ -120,53 +121,74 @@ void main() {
     });
   });
 
-  for (final spec in ['resume_3x4', 'passport']) {
-    testWidgets('맞추기 화면 $spec', skip: facesJson == null || masksJson == null, (tester) async {
-      Future<void> font(String family, List<String> files) async {
-        final loader = FontLoader(family);
-        for (final f in files) {
-          loader.addFont(Future.syncValue(ByteData.sublistView(File(f).readAsBytesSync())));
+  for (final (spec, make) in [('resume_3x4', false), ('passport', false), ('resume_3x4', true)]) {
+    testWidgets(
+      '맞추기 화면 $spec${make ? ' → AI' : ''}',
+      skip: facesJson == null || masksJson == null,
+      (tester) async {
+        Future<void> font(String family, List<String> files) async {
+          final loader = FontLoader(family);
+          for (final f in files) {
+            loader.addFont(Future.syncValue(ByteData.sublistView(File(f).readAsBytesSync())));
+          }
+          await loader.load();
         }
-        await loader.load();
-      }
 
-      await font('MaterialIcons', [
-        '/opt/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      ]);
-      await font('Pretendard', [
-        for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) 'assets/fonts/Pretendard-$w.otf',
-      ]);
-      final shots = (jsonDecode(File(facesJson!).readAsStringSync()) as List)
-          .cast<Map<String, dynamic>>();
-      final masks = jsonDecode(File(masksJson!).readAsStringSync()) as Map<String, dynamic>;
-      final file = masks.keys.firstWhere((k) => k.contains('yearbook'));
-      final shot = shots.firstWhere((s) => s['file'] == file);
-      tester.view.devicePixelRatio = 2;
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final app = TestApp(
-        settings: const AppSettings(
-          onboardingDone: true,
-          birthYear: 1998,
-          language: 'ko',
-          themeMode: AppThemeMode.light,
-        ),
-        faceLocator: _Faces([
-          for (final f in shot['faces'] as List) _geom((f as Map)['geom'] as Map<String, dynamic>),
-        ]),
-        extraOverrides: [
-          personSegmenterProvider.overrideWithValue(
-            _Mask(PersonMask(256, 256, Uint8List.fromList((masks[file] as List).cast<int>()))),
+        await font('MaterialIcons', [
+          '/opt/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+        ]);
+        await font('Pretendard', [
+          for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold'])
+            'assets/fonts/Pretendard-$w.otf',
+        ]);
+        final shots = (jsonDecode(File(facesJson!).readAsStringSync()) as List)
+            .cast<Map<String, dynamic>>();
+        final masks = jsonDecode(File(masksJson!).readAsStringSync()) as Map<String, dynamic>;
+        final file = masks.keys.firstWhere((k) => k.contains('yearbook'));
+        final shot = shots.firstWhere((s) => s['file'] == file);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final app = TestApp(
+          settings: const AppSettings(
+            onboardingDone: true,
+            birthYear: 1998,
+            language: 'ko',
+            themeMode: AppThemeMode.light,
           ),
-        ],
-      );
-      await app.pump(tester);
-      await tester.binding.setSurfaceSize(const Size(390, 1100));
-      app.router.go(Routes.idPhotoWith(spec: spec, source: file));
-      for (var i = 0; i < 60; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/14_id_edit_$spec.png'));
-    });
+          faceLocator: _Faces([
+            for (final f in shot['faces'] as List)
+              _geom((f as Map)['geom'] as Map<String, dynamic>),
+          ]),
+          aiApi: FakeAiApi(),
+          extraOverrides: [
+            personSegmenterProvider.overrideWithValue(
+              _Mask(PersonMask(256, 256, Uint8List.fromList((masks[file] as List).cast<int>()))),
+            ),
+          ],
+        );
+        await app.pump(tester);
+        await tester.binding.setSurfaceSize(const Size(390, 1100));
+        app.router.go(Routes.idPhotoWith(spec: spec, source: file));
+        for (var i = 0; i < 60; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        if (make) {
+          await tester.binding.setSurfaceSize(const Size(390, 844));
+          await tester.pump();
+          await tester.ensureVisible(find.byKey(const ValueKey('idPhoto.aiMake')));
+          await tester.pump();
+          await tester.tap(find.byKey(const ValueKey('idPhoto.aiMake')));
+          for (var i = 0; i < 20; i++) {
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+            await tester.pump(const Duration(milliseconds: 50));
+          }
+        }
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('out/14_id_${make ? 'ai' : 'edit'}_$spec.png'),
+        );
+      },
+    );
   }
 }

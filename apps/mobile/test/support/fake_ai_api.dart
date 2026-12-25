@@ -15,7 +15,7 @@ class FakeAiApi implements AiApi {
 
   AiJob _job(String id) => AiJob(
     id: id,
-    template: 'studio_profile',
+    template: created.lastOrNull?.template ?? 'studio_profile',
     status: status,
     variants: 1,
     credits: 1,

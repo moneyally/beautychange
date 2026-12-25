@@ -125,6 +125,12 @@ final List<SweepScreen> screens = [
     onboarding: false,
     live: false,
   ),
+  (
+    name: 'AI 증명사진 (고르기 단추)',
+    location: Routes.aiTemplateWith('id_photo_studio', photo: '/fake/p.jpg', idSpec: 'profile'),
+    onboarding: false,
+    live: false,
+  ),
   (name: 'AI 두 명', location: Routes.aiTemplateWith('film_couple'), onboarding: false, live: false),
   (name: 'AI 없는 템플릿', location: Routes.aiTemplateWith('nope'), onboarding: false, live: false),
   (name: 'AI 만드는 중', location: Routes.aiJobWith('j-run'), onboarding: false, live: false),

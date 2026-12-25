@@ -49,9 +49,12 @@ final FutureProvider<List<ShareTarget>> _installedTargetsProvider =
 
 /// 결과 보기: 여러 장이면 넘겨 보며 고르고, 고른 장을 사진첩에 저장하거나 바로 공유한다.
 class AiResultPage extends ConsumerStatefulWidget {
-  const new({super.key, required this.jobId});
+  const new({super.key, required this.jobId, this.idSpec});
 
   final String jobId;
+
+  /// 맞출 증명사진 규격. 보관함에서 열었으면 없다 → 가장 흔한 이력서 크기.
+  final String? idSpec;
 
   @override
   ConsumerState<AiResultPage> createState() => _AiResultPageState();
@@ -132,6 +135,7 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
       aiHistoryProvider.select((h) => h.where((e) => e.jobId == widget.jobId).firstOrNull),
     );
     final paths = entry?.paths ?? const <String>[];
+    final idPhoto = entry?.template == idPhotoAiTemplate;
     final targets = ref.watch(_installedTargetsProvider).value ?? const [];
     final current = paths.isEmpty ? null : paths[_index.clamp(0, paths.length - 1)];
 
@@ -218,6 +222,22 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
                       ),
                       const SizedBox(height: BcSpace.sm),
                     ],
+                    // 증명사진은 크기를 맞춰야 쓸 수 있다 → 저장·공유보다 앞.
+                    if (idPhoto) ...[
+                      FilledButton.icon(
+                        key: const ValueKey('ai.toIdPhoto'),
+                        onPressed: () => context.push(
+                          Routes.idPhotoWith(
+                            spec: widget.idSpec ?? idPhotoAiSpec,
+                            source: current,
+                            fromAi: true,
+                          ),
+                        ),
+                        icon: const Icon(Icons.badge_outlined),
+                        label: Text(l.idPhotoFromAi),
+                      ),
+                      const SizedBox(height: BcSpace.sm),
+                    ],
                     Row(
                       children: [
                         Expanded(
@@ -229,22 +249,20 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
                         ),
                         const SizedBox(width: BcSpace.md),
                         Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () => unawaited(_share(current, null)),
-                            icon: const Icon(Icons.ios_share),
-                            label: Text(l.aiShareButton),
-                          ),
+                          child: idPhoto
+                              ? OutlinedButton.icon(
+                                  onPressed: () => unawaited(_share(current, null)),
+                                  icon: const Icon(Icons.ios_share),
+                                  label: Text(l.aiShareButton),
+                                )
+                              : FilledButton.icon(
+                                  onPressed: () => unawaited(_share(current, null)),
+                                  icon: const Icon(Icons.ios_share),
+                                  label: Text(l.aiShareButton),
+                                ),
                         ),
                       ],
                     ),
-                    if (entry?.template == idPhotoAiTemplate)
-                      TextButton.icon(
-                        key: const ValueKey('ai.toIdPhoto'),
-                        onPressed: () =>
-                            context.push(Routes.idPhotoWith(spec: idPhotoAiSpec, source: current)),
-                        icon: const Icon(Icons.badge_outlined),
-                        label: Text(l.idPhotoFromAi),
-                      ),
                     TextButton(onPressed: () => context.popOrHome(), child: Text(l.aiRegenerate)),
                   ],
                 ),

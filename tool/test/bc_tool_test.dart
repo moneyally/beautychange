@@ -710,6 +710,46 @@ $base  - id: knit
       expect(t.minorHidden, isTrue);
     });
 
+    test('고르기 단추: 앱 목록·말 표·서버 표시가 같이 나오고, 잘못 적으면 막는다', () {
+      String tpl(String options, {bool custom = true}) =>
+          '''
+$base  - id: idp
+    category: profile
+    label: aiTplIdp
+    desc: aiTplIdpDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: portrait
+    custom_prompt: $custom
+    options: $options
+    scene: {subject: the person in image 1}
+''';
+      const good = '[{id: outfit, label: aiOptOutfit, choices: [aiOptA, aiOptB]}]';
+      final sp = parse(tpl(good));
+      final files = {for (final f in aiTemplateFiles(sp)) f.path: f.content};
+      expect(
+        files['packages/edit_core/lib/src/gen/ai_templates.g.dart'],
+        contains("AiOptionDef(id: 'outfit', label: 'aiOptOutfit', choices: ['aiOptA', 'aiOptB'])"),
+      );
+      expect(files['apps/mobile/lib/core/l10n/ai_labels.g.dart'], contains("'aiOptB' => l.aiOptB"));
+      final server = jsonDecode(serverJson(sp)) as Map<String, Object?>;
+      expect(((server['templates']! as Map)['idp'] as Map)['options'], isTrue);
+
+      expect(
+        () => parse(tpl(good, custom: false)),
+        throwsStateError,
+        reason: '글 칸이 없으면 단추가 갈 곳이 없다',
+      );
+      for (final bad in [
+        '[{id: outfit, label: aiOptOutfit, choices: [aiOptA]}]',
+        '[{id: outfit, label: aiOptOutfit, choices: [aiOptA, aiOptA]}]',
+        '[{id: outfit, label: aiOptOutfit, choices: [navy suit, aiOptA]}]',
+        '[{id: x, label: aiOptX, choices: [aiOptA, aiOptB]}, {id: x, label: aiOptX, choices: [aiOptC, aiOptD]}]',
+      ]) {
+        expect(() => parse(tpl(bad)), throwsStateError, reason: bad);
+      }
+    });
+
     test('말로 고치기: 목록 밖·말 필수·사진 비율 크기·만 14세 미만 숨김이 앱·서버 목록에 그대로', () {
       final sp = parse('''
 $base  - id: edit

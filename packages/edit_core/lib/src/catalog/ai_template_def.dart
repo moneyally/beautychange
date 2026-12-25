@@ -29,6 +29,20 @@ class AiSlotDef {
   final bool otherPerson;
 }
 
+/// 고르기 단추 한 묶음 (옷·배경…). 단추에 적힌 말이 그대로 프롬프트 칸에 들어간다.
+@immutable
+class AiOptionDef {
+  const new({required this.id, required this.label, required this.choices});
+
+  final String id;
+
+  /// ARB 키.
+  final String label;
+
+  /// ARB 키. 첫 번째가 처음에 골라져 있다.
+  final List<String> choices;
+}
+
 /// AI 템플릿 하나. 원본은 ssot/ai_templates.yaml. 프롬프트는 서버에만 있다.
 @immutable
 class AiTemplateDef {
@@ -46,6 +60,7 @@ class AiTemplateDef {
     this.listed = true,
     this.mask = false,
     this.cover,
+    this.options = const [],
   });
 
   final String id;
@@ -75,6 +90,9 @@ class AiTemplateDef {
 
   /// 표지(예시) 사진의 앱 에셋 경로. 없으면 null.
   final String? cover;
+
+  /// 프롬프트를 대신 적어 주는 고르기 단추들. 비어 있으면 글 칸만 있다.
+  final List<AiOptionDef> options;
 
   bool get needsOtherConsent => inputs.any((i) => i.otherPerson);
 

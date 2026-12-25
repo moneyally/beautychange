@@ -97,24 +97,31 @@ abstract final class Routes {
     },
   ).toString();
 
-  static String idPhotoWith({required String spec, required String source}) =>
-      Uri(path: idPhotoEdit, queryParameters: {'spec': spec, 'src': source}).toString();
+  /// [fromAi] = AI 가 만든 사진 → 고른 배경을 그대로 두고, 또 만들자고 권하지 않는다.
+  static String idPhotoWith({required String spec, required String source, bool fromAi = false}) =>
+      Uri(
+        path: idPhotoEdit,
+        queryParameters: {'spec': spec, 'src': source, if (fromAi) 'ai': '1'},
+      ).toString();
 
-  static String aiTemplateWith(String id) =>
-      Uri(path: aiTemplate, queryParameters: {'id': id}).toString();
+  /// [photo] = 첫 칸에 미리 넣을 사진. [idSpec] = 결과를 맞출 증명사진 규격 (결과 화면까지 따라간다).
+  static String aiTemplateWith(String id, {String? photo, String? idSpec}) => Uri(
+    path: aiTemplate,
+    queryParameters: {'id': id, 'photo': ?photo, 'spec': ?idSpec},
+  ).toString();
 
   /// 지우기 붓 화면. [photo] = 기기 안 사진 경로.
   static String aiEraseWith(String photo) =>
       Uri(path: aiErase, queryParameters: {'photo': photo}).toString();
 
   /// [fromHistory] = 보관함에서 열었음 → 실패했을 때 [다시 만들기]가 뒤(보관함)가 아니라 그 템플릿으로 간다.
-  static String aiJobWith(String jobId, {bool fromHistory = false}) => Uri(
+  static String aiJobWith(String jobId, {bool fromHistory = false, String? idSpec}) => Uri(
     path: aiJob,
-    queryParameters: {'id': jobId, if (fromHistory) 'from': 'history'},
+    queryParameters: {'id': jobId, if (fromHistory) 'from': 'history', 'spec': ?idSpec},
   ).toString();
 
-  static String aiResultWith(String jobId) =>
-      Uri(path: aiResult, queryParameters: {'job': jobId}).toString();
+  static String aiResultWith(String jobId, {String? idSpec}) =>
+      Uri(path: aiResult, queryParameters: {'job': jobId, 'spec': ?idSpec}).toString();
 
   static String paywallFor(EvTrigger trigger) =>
       Uri(path: paywall, queryParameters: {'trigger': trigger.wire}).toString();
@@ -237,6 +244,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 key: ValueKey(state.uri.toString()),
                 specId: state.uri.queryParameters['spec'] ?? '',
                 sourcePath: state.uri.queryParameters['src'] ?? '',
+                fromAi: state.uri.queryParameters['ai'] == '1',
               ),
             ),
           ),
@@ -250,7 +258,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           transitionDuration: BcMotion.sheet,
           reverseTransitionDuration: BcMotion.baseValue,
           child: PageWidth(
-            child: AiTemplatePage(templateId: state.uri.queryParameters['id'] ?? ''),
+            child: AiTemplatePage(
+              key: ValueKey(state.uri.toString()),
+              templateId: state.uri.queryParameters['id'] ?? '',
+              photo: state.uri.queryParameters['photo'],
+              idSpec: state.uri.queryParameters['spec'],
+            ),
           ),
           transitionsBuilder: (context, a, _, child) {
             if (MediaQuery.disableAnimationsOf(context)) return child;
@@ -271,13 +284,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: AiJobPage(
             jobId: state.uri.queryParameters['id'] ?? '',
             fromHistory: state.uri.queryParameters['from'] == 'history',
+            idSpec: state.uri.queryParameters['spec'],
           ),
         ),
       ),
       GoRoute(
         path: Routes.aiResult,
-        builder: (_, state) =>
-            PageWidth(child: AiResultPage(jobId: state.uri.queryParameters['job'] ?? '')),
+        builder: (_, state) => PageWidth(
+          child: AiResultPage(
+            jobId: state.uri.queryParameters['job'] ?? '',
+            idSpec: state.uri.queryParameters['spec'],
+          ),
+        ),
       ),
       GoRoute(
         path: Routes.aiErase,

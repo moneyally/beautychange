@@ -5,9 +5,14 @@ import 'dart:ui' as ui;
 
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/ai/ai_job_page.dart';
+import 'package:beautychange/features/ai/ai_result_page.dart';
+import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/ai/ai_template_page.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/solid_render.dart';
@@ -370,17 +375,23 @@ void main() {
   });
 
   group('화면', () {
-    TestApp app({PersonMask? mask, List<AiHistoryEntry> history = const [], FakeAiApi? ai}) =>
-        TestApp(
-          faceLocator: const _Face(),
-          aiApi: ai,
-          history: history,
-          extraPrefs: {galleryPromptedKey: true},
-          extraOverrides: [
-            personSegmenterProvider.overrideWithValue(_Segmenter(mask)),
-            idPhotoMakerProvider.overrideWith((ref) => maker(mask: mask)),
-          ],
-        )..systemPickResult = file;
+    TestApp app({
+      PersonMask? mask,
+      List<AiHistoryEntry> history = const [],
+      FakeAiApi? ai,
+      _Face face = const _Face(),
+      int? birthYear,
+    }) => TestApp(
+      settings: AppSettings(onboardingDone: true, birthYear: birthYear),
+      faceLocator: face,
+      aiApi: ai,
+      history: history,
+      extraPrefs: {galleryPromptedKey: true},
+      extraOverrides: [
+        personSegmenterProvider.overrideWithValue(_Segmenter(mask)),
+        idPhotoMakerProvider.overrideWith((ref) => maker(mask: mask, face: face)),
+      ],
+    )..systemPickResult = file;
 
     /// 파일·Isolate 일이 끝날 때까지 진짜 시간을 흘린다.
     Future<void> work(WidgetTester tester, bool Function() done) async {
@@ -500,6 +511,84 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('ai.toIdPhoto')));
       await tester.pump();
       await work(tester, () => find.byType(IdPhotoEditPage).evaluate().isNotEmpty);
+      // AI 가 만든 배경을 흰색으로 덮지 않고, 또 만들자고 권하지도 않는다.
+      await tester.binding.setSurfaceSize(const Size(400, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await work(tester, ready);
+      expect(
+        tester.widget<ChoiceChip>(find.byKey(const ValueKey('idPhoto.backdrop.original'))).selected,
+        isTrue,
+      );
+      expect(find.byKey(const ValueKey('idPhoto.aiMake')), findsNothing);
+    });
+
+    testWidgets('고개가 기운 이력서 사진: 이미지 생성하기 → 사진·말이 채워진 만들기 화면 → 고른 크기가 결과까지 따라간다', (tester) async {
+      final api = FakeAiApi();
+      final a = app(mask: _mask(), ai: api, face: const _Face(nose: 335));
+      await openEdit(tester, a, 'profile');
+      await tester.binding.setSurfaceSize(const Size(400, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await work(tester, ready);
+      expect(find.text(en.idPhotoAiTilted), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('idPhoto.aiMake')));
+      await tester.pumpAndSettle();
+
+      final box = tester.widget<TextField>(find.byKey(const ValueKey('ai.prompt')));
+      expect(box.controller!.text, 'navy suit, white background, neatly tidied hair, soft smile');
+      expect(find.text(en.aiSlotAddButton), findsNothing, reason: '사진이 이미 들어 있다');
+      await tester.tap(find.byKey(const ValueKey('ai.option.aiOptBackdropSky')));
+      await tester.pumpAndSettle();
+      await a.container.read(aiConsentProvider.notifier).set(on: true);
+      await tester.tap(find.text(en.aiGenerateButton));
+      await work(tester, () => api.created.isNotEmpty);
+      final sent = api.created.single;
+      expect(sent.template, idPhotoAiTemplate);
+      expect(sent.prompt, 'navy suit, sky blue background, neatly tidied hair, soft smile');
+      expect(sent.images, hasLength(1));
+      await work(tester, () => find.byType(AiJobPage).evaluate().isNotEmpty);
+      expect(tester.widget<AiJobPage>(find.byType(AiJobPage)).idSpec, 'profile');
+      api.status = 'done';
+      await work(tester, () => find.byType(AiResultPage).evaluate().isNotEmpty);
+      expect(tester.widget<AiResultPage>(find.byType(AiResultPage)).idSpec, 'profile');
+    });
+
+    testWidgets('정면 사진에는 기울었다고 하지 않는다', (tester) async {
+      await openEdit(tester, app(mask: _mask(), ai: FakeAiApi()), 'resume_3x4');
+      await tester.binding.setSurfaceSize(const Size(400, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await work(tester, ready);
+      expect(find.text(en.idPhotoAiOffer), findsOneWidget);
+      expect(find.text(en.idPhotoAiTilted), findsNothing);
+    });
+
+    for (final (name, spec, birth, ai) in [
+      ('여권 (접수처가 AI 사진을 안 받는다)', 'passport', 1998, true),
+      ('만 14세 미만 (옷을 바꾸는 AI)', 'resume_3x4', DateTime.now().year - 10, true),
+      ('AI 서버 없는 빌드', 'resume_3x4', 1998, false),
+    ]) {
+      testWidgets('이미지 생성하기가 없다: $name', (tester) async {
+        final a = app(
+          mask: _mask(),
+          ai: ai ? FakeAiApi() : null,
+          birthYear: birth,
+          face: const _Face(nose: 335),
+        );
+        await openEdit(tester, a, spec);
+        await tester.binding.setSurfaceSize(const Size(400, 2400));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await work(tester, ready);
+        expect(find.byKey(const ValueKey('idPhoto.aiMake')), findsNothing);
+      });
+    }
+
+    testWidgets('AI 스튜디오 카드: 사진을 고르면 바로 만들기 화면', (tester) async {
+      final a = app(ai: FakeAiApi());
+      await a.pump(tester, location: Routes.idPhoto);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('idPhoto.ai')));
+      await tester.pumpAndSettle();
+      final page = tester.widget<AiTemplatePage>(find.byType(AiTemplatePage));
+      expect((page.photo, page.idSpec), (file, idPhotoAiSpec));
     });
   });
 }

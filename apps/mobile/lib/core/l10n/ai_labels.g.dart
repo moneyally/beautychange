@@ -110,6 +110,31 @@ String aiSlotLabel(AppLocalizations l, String labelKey) => switch (labelKey) {
   _ => labelKey,
 };
 
+/// 고르기 단추의 묶음 이름과 말.
+String aiOptionLabel(AppLocalizations l, String labelKey) => switch (labelKey) {
+  'aiOptOutfit' => l.aiOptOutfit,
+  'aiOptOutfitNavy' => l.aiOptOutfitNavy,
+  'aiOptOutfitBlack' => l.aiOptOutfitBlack,
+  'aiOptOutfitShirt' => l.aiOptOutfitShirt,
+  'aiOptOutfitKnit' => l.aiOptOutfitKnit,
+  'aiOptOutfitKeep' => l.aiOptOutfitKeep,
+  'aiOptBackdrop' => l.aiOptBackdrop,
+  'aiOptBackdropWhite' => l.aiOptBackdropWhite,
+  'aiOptBackdropGray' => l.aiOptBackdropGray,
+  'aiOptBackdropSky' => l.aiOptBackdropSky,
+  'aiOptBackdropPink' => l.aiOptBackdropPink,
+  'aiOptHair' => l.aiOptHair,
+  'aiOptHairNeat' => l.aiOptHairNeat,
+  'aiOptHairTied' => l.aiOptHairTied,
+  'aiOptHairTucked' => l.aiOptHairTucked,
+  'aiOptHairKeep' => l.aiOptHairKeep,
+  'aiOptExpression' => l.aiOptExpression,
+  'aiOptExpressionSoft' => l.aiOptExpressionSoft,
+  'aiOptExpressionCalm' => l.aiOptExpressionCalm,
+  'aiOptExpressionBright' => l.aiOptExpressionBright,
+  _ => labelKey,
+};
+
 String aiCategoryLabel(AppLocalizations l, String id) => switch (id) {
   'selfie' => l.aiTplCatSelfie,
   'profile' => l.aiTplCatProfile,

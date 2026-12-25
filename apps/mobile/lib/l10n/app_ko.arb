@@ -3233,11 +3233,11 @@
   "@aiTplStudioProfileDesc": {
     "description": "AI 템플릿 설명"
   },
-  "aiTplIdPhotoStudio": "정장 증명사진",
+  "aiTplIdPhotoStudio": "스튜디오 증명사진",
   "@aiTplIdPhotoStudio": {
     "description": "AI 템플릿 이름 (id_photo_studio)"
   },
-  "aiTplIdPhotoStudioDesc": "정장을 입고 스튜디오에서 찍은 이력서 사진",
+  "aiTplIdPhotoStudioDesc": "정면을 보는 이력서·프로필 사진이에요. 여권·신분증에는 쓸 수 없어요",
   "@aiTplIdPhotoStudioDesc": {
     "description": "AI 템플릿 설명 (id_photo_studio)"
   },
@@ -3358,6 +3358,106 @@
   "aiPromptHint": "예: 머리를 풀고 웃는 모습으로",
   "@aiPromptHint": {
     "description": "더 적는 칸 예시"
+  },
+  "aiOptOutfit": "옷",
+  "@aiOptOutfit": {
+    "description": "AI 고르기 단추 묶음 이름"
+  },
+  "aiOptOutfitNavy": "네이비 정장",
+  "@aiOptOutfitNavy": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptOutfitBlack": "검정 정장",
+  "@aiOptOutfitBlack": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptOutfitShirt": "흰 셔츠",
+  "@aiOptOutfitShirt": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptOutfitKnit": "단정한 니트",
+  "@aiOptOutfitKnit": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptOutfitKeep": "입은 옷 그대로",
+  "@aiOptOutfitKeep": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptBackdrop": "배경",
+  "@aiOptBackdrop": {
+    "description": "AI 고르기 단추 묶음 이름"
+  },
+  "aiOptBackdropWhite": "흰색 배경",
+  "@aiOptBackdropWhite": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptBackdropGray": "연회색 배경",
+  "@aiOptBackdropGray": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptBackdropSky": "하늘색 배경",
+  "@aiOptBackdropSky": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptBackdropPink": "연분홍 배경",
+  "@aiOptBackdropPink": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptHair": "머리",
+  "@aiOptHair": {
+    "description": "AI 고르기 단추 묶음 이름"
+  },
+  "aiOptHairNeat": "단정히 정돈한 머리",
+  "@aiOptHairNeat": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptHairTied": "뒤로 묶은 머리",
+  "@aiOptHairTied": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptHairTucked": "귀 뒤로 넘긴 머리",
+  "@aiOptHairTucked": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptHairKeep": "지금 머리 그대로",
+  "@aiOptHairKeep": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptExpression": "표정",
+  "@aiOptExpression": {
+    "description": "AI 고르기 단추 묶음 이름"
+  },
+  "aiOptExpressionSoft": "옅은 미소",
+  "@aiOptExpressionSoft": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptExpressionCalm": "담담한 표정",
+  "@aiOptExpressionCalm": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptExpressionBright": "환한 미소",
+  "@aiOptExpressionBright": {
+    "description": "AI 고르기 단추. 누르면 이 말이 그대로 글 칸에 들어간다 (서버가 AI 에 전한다)"
+  },
+  "aiOptionsPromptLabel": "이렇게 만들어요",
+  "@aiOptionsPromptLabel": {
+    "description": "고르기 단추가 있는 템플릿의 글 칸 이름. 단추 말이 미리 적혀 있고 고쳐 쓸 수 있다"
+  },
+  "aiOptionsPromptHint": "예: 안경은 벗기고, 앞머리는 옆으로",
+  "@aiOptionsPromptHint": {
+    "description": "고르기 단추가 있는 템플릿의 글 칸 예시 (글을 다 지웠을 때)"
+  },
+  "idPhotoAiButton": "이미지 생성하기",
+  "@idPhotoAiButton": {
+    "description": "이력서·프로필 증명사진 화면: AI 로 정면 사진을 새로 만들러 간다"
+  },
+  "idPhotoAiTilted": "고개가 기울어 보여요. 정면을 보는 증명사진으로 새로 만들 수 있어요",
+  "@idPhotoAiTilted": {
+    "description": "고개가 기울거나 돌아간 사진일 때 AI 버튼 위 안내"
+  },
+  "idPhotoAiOffer": "정면 얼굴에 옷과 배경까지 골라 새로 만들 수 있어요",
+  "@idPhotoAiOffer": {
+    "description": "정면 사진일 때 AI 버튼 위 안내"
   },
   "aiVariantsLabel": "몇 장 만들까요",
   "@aiVariantsLabel": {

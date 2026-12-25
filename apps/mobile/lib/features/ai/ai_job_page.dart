@@ -20,12 +20,15 @@ import 'package:material_ui/material_ui.dart';
 /// 2초마다 상태를 묻고, 다 되면 결과를 받아 보관함에 넣은 뒤 결과 화면으로 바꾼다.
 /// 화면을 나가도 서버는 계속 만들고, 보관함을 열면 이어서 받는다.
 class AiJobPage extends ConsumerStatefulWidget {
-  const new({super.key, required this.jobId, this.fromHistory = false});
+  const new({super.key, required this.jobId, this.fromHistory = false, this.idSpec});
 
   final String jobId;
 
   /// 보관함에서 열었는지. 실패 뒤 [다시 만들기]가 갈 곳이 달라진다.
   final bool fromHistory;
+
+  /// 결과를 맞출 증명사진 규격. 결과 화면으로 넘긴다.
+  final String? idSpec;
 
   /// 상태를 묻는 간격.
   static const poll = Duration(seconds: 2);
@@ -80,7 +83,7 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
       final analytics = ref.read(analyticsProvider);
       if (entry.status == 'done') {
         analytics.aiJobSuccess(typeValue: job.template, latencyMs: ms);
-        context.pushReplacement(Routes.aiResultWith(widget.jobId));
+        context.pushReplacement(Routes.aiResultWith(widget.jobId, idSpec: widget.idSpec));
       } else {
         analytics.aiJobFail(
           typeValue: job.template,

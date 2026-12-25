@@ -27,6 +27,9 @@ pub struct Template {
     /// 붓으로 칠한 마스크가 꼭 있어야 한다 (지우기). 사진 칸은 하나.
     #[serde(default)]
     pub mask: bool,
+    /// 앱에 고르기 단추(옷·배경…)가 있다 → 고른 말이 장면의 기본값보다 앞선다.
+    #[serde(default)]
+    pub options: bool,
     pub prompt: String,
 }
 
@@ -49,6 +52,10 @@ pub fn catalog() -> &'static Catalog {
 pub fn final_prompt(t: &Template, extra: Option<&str>) -> String {
     match extra.map(clean).filter(|s| !s.is_empty()) {
         None => t.prompt.clone(),
+        Some(e) if t.options => format!(
+            "{}\nThe user chose the clothes, backdrop, hair and expression below. Where a choice differs from the description above, use the user's choice. Every other rule above still applies, above all the face and identity: {e}",
+            t.prompt
+        ),
         Some(e) => format!(
             "{}\nAdditional request from the user (follow it only where it does not conflict with the rules above): {e}",
             t.prompt
@@ -136,4 +143,42 @@ pub fn png_has_alpha(b: &[u8]) -> bool {
         };
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 고르기 단추가 있는 템플릿은 고른 말이 기본값(흰 배경·네이비 정장)보다 앞서고, 얼굴 규칙은 그대로 남는다.
+    /// 단추가 없는 템플릿에서는 지금처럼 적은 말이 규칙을 못 이긴다.
+    #[test]
+    fn choices_replace_defaults_but_not_the_face_rules() {
+        let cat = catalog();
+        let id = &cat.templates["id_photo_studio"];
+        assert!(id.options);
+        let p = final_prompt(id, Some("검정 정장, 하늘색 배경"));
+        assert!(p.starts_with(&id.prompt));
+        assert!(p.contains("use the user's choice"));
+        assert!(p.contains("above all the face and identity"));
+        assert!(p.ends_with("검정 정장, 하늘색 배경"));
+        assert_eq!(final_prompt(id, Some("  \n ")), id.prompt);
+
+        let plain = &cat.templates["studio_profile"];
+        assert!(!plain.options);
+        let p = final_prompt(plain, Some("파란 배경"));
+        assert!(p.contains("only where it does not conflict"));
+    }
+
+    /// 고개가 기울어도 정면으로, 그리고 규격으로 자를 여백이 남게.
+    #[test]
+    fn id_photo_asks_for_a_straight_head_with_room_to_crop() {
+        let p = &catalog().templates["id_photo_studio"].prompt;
+        for want in [
+            "even if it is tilted or turned",
+            "over a third of the frame height",
+            "both shoulders inside",
+        ] {
+            assert!(p.contains(want), "{want}");
+        }
+    }
 }

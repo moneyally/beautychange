@@ -21,6 +21,13 @@ const idPhotoAiTemplate = 'id_photo_studio';
 /// AI 결과를 맞출 규격 (자유 용도여야 한다).
 const idPhotoAiSpec = 'resume_3x4';
 
+/// AI 로 증명사진을 만들 수 있나: 서버가 있고, 이 나이에 보이는 템플릿일 때만.
+final idPhotoAiProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(aiApiProvider) != null &&
+      ref.watch(aiTemplatesProvider).any((t) => t.id == idPhotoAiTemplate),
+);
+
 /// '3.5 × 4.5 cm' 처럼. 소수점은 필요할 때만.
 String idPhotoSizeText(IdPhotoSpec s) {
   String cm(double mm) {
@@ -41,14 +48,21 @@ class IdPhotoPage extends ConsumerWidget {
     await context.push(Routes.idPhotoWith(spec: spec.id, source: path));
   }
 
+  /// AI 카드: 사진을 고르면 말이 미리 적힌 만들기 화면이 바로 열린다.
+  Future<void> _startAi(BuildContext context, WidgetRef ref) async {
+    final path = (await pickPhotos(context, ref)).firstOrNull;
+    if (path == null || !context.mounted) return;
+    await context.push(
+      Routes.aiTemplateWith(idPhotoAiTemplate, photo: path, idSpec: idPhotoAiSpec),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final p = BcTheme.of(context);
-    final ai =
-        ref.watch(aiApiProvider) != null &&
-        ref.watch(aiTemplatesProvider).any((t) => t.id == idPhotoAiTemplate);
+    final ai = ref.watch(idPhotoAiProvider);
     Widget section(String title, String body, String id, {Widget? extra}) => SliverPadding(
       padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.lg, BcSpace.lg, 0),
       sliver: SliverMainAxisGroup(
@@ -107,7 +121,7 @@ class IdPhotoPage extends ConsumerWidget {
                     ),
                     aspect: 3 / 4,
                     icon: Icons.auto_awesome_outlined,
-                    onTap: () => unawaited(context.push(Routes.aiTemplateWith(idPhotoAiTemplate))),
+                    onTap: () => unawaited(_startAi(context, ref)),
                   )
                 : null,
           ),

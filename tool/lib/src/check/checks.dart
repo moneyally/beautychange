@@ -191,6 +191,11 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
     for (final i in t.inputs) {
       need('ai_templates.yaml[${t.id}].inputs', i.label);
     }
+    for (final o in t.options) {
+      for (final k in [o.label, ...o.choices]) {
+        need('ai_templates.yaml[${t.id}].options', k);
+      }
+    }
   }
   for (final c in s.aiTemplates.categories) {
     need('ai_templates.yaml.categories[${c.id}]', c.label);

@@ -10,6 +10,7 @@ import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/id_photo/id_photo_maker.dart';
+import 'package:beautychange/features/id_photo/id_photo_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,10 +19,13 @@ import 'package:material_ui/material_ui.dart';
 
 /// 증명사진 2단계: 얼굴이 규격 자리에 맞춰진 채 열리고, 용도가 허락한 것만 고른다.
 class IdPhotoEditPage extends ConsumerStatefulWidget {
-  const new({super.key, required this.specId, required this.sourcePath});
+  const new({super.key, required this.specId, required this.sourcePath, this.fromAi = false});
 
   final String specId;
   final String sourcePath;
+
+  /// AI 가 만든 사진. 고른 배경을 덮지 않고, 또 만들자고 권하지 않는다.
+  final bool fromAi;
 
   @override
   ConsumerState<IdPhotoEditPage> createState() => _IdPhotoEditPageState();
@@ -42,7 +46,7 @@ class _IdPhotoEditPageState extends ConsumerState<IdPhotoEditPage> {
   ui.Image? _whole;
   IdBackground? _background;
 
-  IdBackdrop _backdrop = IdBackdrop.white;
+  late IdBackdrop _backdrop = widget.fromAi ? IdBackdrop.original : IdBackdrop.white;
   int _retouch = 0;
   int _dpi = idPhotoDpis.first;
   int _maxKb = 0;
@@ -264,6 +268,19 @@ class _IdPhotoEditPageState extends ConsumerState<IdPhotoEditPage> {
                       padding: const EdgeInsets.only(top: BcSpace.md),
                       child: _Line(ok: false, text: text),
                     ),
+              if (_free && !widget.fromAi && ref.watch(idPhotoAiProvider))
+                _AiOffer(
+                  tilted: issues.contains(IdPhotoIssue.notFacing),
+                  onTap: () => unawaited(
+                    context.push(
+                      Routes.aiTemplateWith(
+                        idPhotoAiTemplate,
+                        photo: widget.sourcePath,
+                        idSpec: _spec.id,
+                      ),
+                    ),
+                  ),
+                ),
               _Options(
                 title: l.idPhotoSize,
                 children: [
@@ -506,6 +523,50 @@ class _Options extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// 이력서·프로필만: AI 로 정면 사진을 새로 만들러 가는 칸. 자르기로는 기운 고개를 바로잡지 못한다.
+class _AiOffer extends StatelessWidget {
+  const new({required this.tilted, required this.onTap});
+
+  final bool tilted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    const key = ValueKey('idPhoto.aiMake');
+    const icon = Icon(Icons.auto_awesome_outlined);
+    final label = Text(l.idPhotoAiButton);
+    return Padding(
+      padding: const EdgeInsets.only(top: BcSpace.lg),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(BcRadius.lg),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(BcSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KeepWordsText(
+                tilted ? l.idPhotoAiTilted : l.idPhotoAiOffer,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: BcSpace.md),
+              // 정면 사진이면 저장이 먼저다 → 덜 튀게.
+              if (tilted)
+                FilledButton.icon(key: key, onPressed: onTap, icon: icon, label: label)
+              else
+                OutlinedButton.icon(key: key, onPressed: onTap, icon: icon, label: label),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 제출용 규격 검사 결과. 걸린 것은 할 수 있는 일을 말한다.

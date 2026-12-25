@@ -11,6 +11,7 @@ import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
+import 'package:beautychange/features/ai/ai_options.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/credit_shop.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
@@ -44,9 +45,15 @@ const aiVariantChoices = [1, 2, 4];
 
 /// AI 템플릿 하나: 사진 칸 채우기 → (더 적기) → 장 수 → 만들기. 클링처럼 한 번에.
 class AiTemplatePage extends ConsumerStatefulWidget {
-  const new({super.key, required this.templateId});
+  const new({super.key, required this.templateId, this.photo, this.idSpec});
 
   final String templateId;
+
+  /// 첫 칸에 미리 넣을 사진 (증명사진 화면에서 이어질 때).
+  final String? photo;
+
+  /// 결과를 맞출 증명사진 규격.
+  final String? idSpec;
 
   @override
   ConsumerState<AiTemplatePage> createState() => _AiTemplatePageState();
@@ -56,7 +63,10 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
   late final AiTemplateDef? _t = builtInAiTemplates
       .where((t) => t.id == widget.templateId)
       .firstOrNull;
-  late final List<String?> _photos = List.filled(_t?.inputs.length ?? 0, null);
+  late final List<String?> _photos = [
+    for (var i = 0; i < (_t?.inputs.length ?? 0); i++)
+      if (i == 0) widget.photo else null,
+  ];
   final _prompt = TextEditingController();
   int _variants = 1;
   bool _consentOther = false;
@@ -65,6 +75,18 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
   /// 같은 내용으로 다시 보내면(네트워크 끊김 뒤 재시도) 서버가 한 번만 만들고 한 번만 결제한다.
   /// 내용을 바꾸거나 작업이 만들어지면 새 열쇠.
   String _clientKey = newClientKey();
+
+  /// 고르기 단추가 있으면 우리가 고른 말을 미리 적어 둔다. 한 번만 — 지우거나 고쳐 쓴 말을 되돌리지 않는다.
+  bool _filled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final options = _t?.options ?? const [];
+    if (_filled || options.isEmpty) return;
+    _filled = true;
+    _prompt.text = AiOptionText.initial(AppLocalizations.of(context), options);
+  }
 
   void _changed() => _clientKey = newClientKey();
 
@@ -116,12 +138,39 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
       );
       if (!mounted) return;
       _changed();
-      unawaited(context.push(Routes.aiJobWith(job.id)));
+      unawaited(context.push(Routes.aiJobWith(job.id, idSpec: widget.idSpec)));
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(aiProblemText(l, aiProblemOf(e)))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Widget _promptField(AppLocalizations l, AiTemplateDef t) {
+    final options = t.options.isNotEmpty;
+    return TextField(
+      key: const ValueKey('ai.prompt'),
+      controller: _prompt,
+      maxLength: aiPromptMaxChars,
+      maxLengthEnforcement: MaxLengthEnforcement.enforced,
+      minLines: options ? 4 : 1,
+      maxLines: options ? 6 : 3,
+      keyboardType: TextInputType.multiline,
+      textInputAction: TextInputAction.done,
+      // 말이 꼭 있어야 하는 템플릿은 적을 때마다 만들기 단추를 다시 판단한다.
+      onChanged: (_) => t.promptRequired ? setState(_changed) : _changed(),
+      decoration: InputDecoration(
+        labelText: options
+            ? l.aiOptionsPromptLabel
+            : t.promptRequired
+            ? l.aiFreeEditPromptLabel
+            : l.aiPromptLabel,
+        hintText: options ? l.aiOptionsPromptHint : l.aiPromptHint,
+        hintMaxLines: 3,
+        alignLabelWithHint: options,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(BcRadius.md)),
+      ),
+    );
   }
 
   @override
@@ -164,10 +213,13 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
           ),
           const SizedBox(height: BcSpace.lg),
           Row(
+            // 고르기 단추가 있으면 사진은 작게, 글 칸을 바로 옆에 (사진이 화면을 다 차지하면 글 칸이 안 보인다).
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var i = 0; i < t.inputs.length; i++) ...[
                 if (i > 0) const SizedBox(width: BcSpace.md),
                 Expanded(
+                  flex: 2,
                   child: _Slot(
                     label: aiSlotLabel(l, t.inputs[i].label),
                     path: _photos[i],
@@ -179,8 +231,14 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
                   ),
                 ),
               ],
+              if (t.options.isNotEmpty) ...[
+                const SizedBox(width: BcSpace.md),
+                Expanded(flex: 3, child: _promptField(l, t)),
+              ],
             ],
           ),
+          if (t.options.isNotEmpty)
+            AiOptionChips(options: t.options, controller: _prompt, onChanged: _changed),
           if (t.inputs.length > 1 && emptyCount > 1) ...[
             const SizedBox(height: BcSpace.sm),
             Align(
@@ -205,24 +263,9 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
               title: Text(l.aiConsentOther, style: theme.textTheme.bodyMedium),
             ),
           ],
-          if (t.customPrompt) ...[
+          if (t.customPrompt && t.options.isEmpty) ...[
             const SizedBox(height: BcSpace.lg),
-            TextField(
-              controller: _prompt,
-              maxLength: aiPromptMaxChars,
-              maxLengthEnforcement: MaxLengthEnforcement.enforced,
-              minLines: 1,
-              maxLines: 3,
-              keyboardType: TextInputType.multiline,
-              textInputAction: TextInputAction.done,
-              // 말이 꼭 있어야 하는 템플릿은 적을 때마다 만들기 단추를 다시 판단한다.
-              onChanged: (_) => t.promptRequired ? setState(_changed) : _changed(),
-              decoration: InputDecoration(
-                labelText: t.promptRequired ? l.aiFreeEditPromptLabel : l.aiPromptLabel,
-                hintText: l.aiPromptHint,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(BcRadius.md)),
-              ),
-            ),
+            _promptField(l, t),
           ],
           const SizedBox(height: BcSpace.lg),
           Text(l.aiVariantsLabel, style: theme.textTheme.titleSmall),

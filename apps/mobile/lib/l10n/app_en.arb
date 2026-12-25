@@ -1088,6 +1088,7 @@
   "idPhotoPreview": "ID photo preview",
   "idPhotoSize": "Size",
   "idPhotoBackdrop": "Backdrop",
+  "idPhotoNoBackdrop": "We couldn't separate the background. Keep it as is or try another photo",
   "idPhotoBackdropWhite": "White",
   "idPhotoBackdropGray": "Light gray",
   "idPhotoBackdropSky": "Sky blue",

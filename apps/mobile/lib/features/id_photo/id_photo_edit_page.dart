@@ -294,6 +294,11 @@ class _IdPhotoEditPageState extends ConsumerState<IdPhotoEditPage> {
                       ),
                 ],
               ),
+              if (_free && !_canReplace)
+                _Options(
+                  title: l.idPhotoBackdrop,
+                  children: [Text(l.idPhotoNoBackdrop, key: const ValueKey('idPhoto.noBackdrop'))],
+                ),
               if (_canReplace)
                 _Options(
                   title: l.idPhotoBackdrop,

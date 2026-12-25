@@ -70,6 +70,10 @@ jobs:
           xcodebuild -version
           xcrun simctl list devices available
       - run: flutter --version && flutter pub get
+      - name: 앱 굽기
+        working-directory: apps/mobile
+        run: flutter build ios --simulator --debug -t integration_test/device_test.dart
+      # 다 구운 뒤에 켠다: 흉내 폰과 굽기가 겹치면 맥이 버티지 못한다.
       - name: 아이폰 켜기
         run: |
           id=$(xcrun simctl list devices available -j | python3 -c "
@@ -79,11 +83,8 @@ jobs:
           print(c[-1][2])")
           echo "DEVICE=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
-      - name: 앱 굽기
-        working-directory: apps/mobile
-        run: flutter build ios --simulator --debug -t integration_test/device_test.dart
       - name: 돌리기
-        # 앱 굽기가 맥에 따라 35~75분, 시험이 20분쯤. 여기서 끊어야 아래에서 기록을 올릴 수 있다 (작업 전체가 시간 초과면 아무것도 안 남는다).
+        # 앱은 위에서 구운 것을 쓰고 시험만 20분쯤. 여기서 끊어야 아래에서 기록을 올릴 수 있다 (작업 전체가 시간 초과면 아무것도 안 남는다).
         timeout-minutes: 60
         run: tool/device/run.sh "$DEVICE" ios out
       - uses: actions/upload-artifact@v6

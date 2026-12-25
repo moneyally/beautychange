@@ -374,7 +374,16 @@ void main() {
       );
       small.dispose();
     }
-    final maker = container.read(idPhotoMakerProvider);
+    // 앱은 15초만 기다린다. 여기서는 답이 맞는지 보려고 끝까지 기다린다.
+    final app = container.read(idPhotoMakerProvider);
+    final maker = IdPhotoMaker(
+      faces: app.faces,
+      segmenter: app.segmenter,
+      export: app.export,
+      media: app.media,
+      dirs: app.dirs,
+      segmentLimit: const Duration(minutes: 8),
+    );
     final idWatch = Stopwatch()..start();
     final subject = await maker.open(src.path);
     expect(subject, isNotNull);

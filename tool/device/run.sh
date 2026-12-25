@@ -20,7 +20,19 @@ shot() {
 # 흉내 폰이 느려 다른 프로그램(홈 화면)이 '응답 없음' 창을 우리 화면 위에 띄운다 → 창만 끈다.
 [ "$os" = android ] && adb -s "$device" shell settings put global hide_error_dialogs 1
 
-flutter test integration_test/device_test.dart -d "$device" --reporter expanded 2>&1 |
+# 아이폰은 미리 구운 앱을 그대로 쓴다. 'flutter test' 는 앱을 처음부터 다시 구워(15분) 켜져 있는 흉내 폰과 겹치고,
+# 빌린 맥이 두 번 연달아 연락이 끊겼다 (2026-12-25, 'starves it for CPU/Memory').
+start() {
+  if [ "$os" = ios ]; then
+    flutter drive -d "$device" --driver=test_driver/device_test.dart \
+      --use-application-binary=build/ios/iphonesimulator/Runner.app
+  else flutter test integration_test/device_test.dart -d "$device" --reporter expanded; fi
+}
+
+# 앱을 새로 굽지 않으니 시험이 앞 판의 앱으로 돌 수 없게, 없으면 바로 멈춘다.
+if [ "$os" = ios ] && [ ! -d build/ios/iphonesimulator/Runner.app ]; then echo '구운 앱이 없음'; exit 2; fi
+
+start 2>&1 |
   while IFS= read -r line; do
     printf '%s %s\n' "$(date +%T)" "$line" | tee -a "$out/log.txt"
     case $line in

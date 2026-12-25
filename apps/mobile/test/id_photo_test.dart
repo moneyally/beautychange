@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -73,6 +74,12 @@ class _Segmenter implements PersonSegmenter {
   }
 }
 
+/// 끝나지 않는 사람 가르기 (아주 느린 기기).
+class _StuckSegmenter implements PersonSegmenter {
+  @override
+  Future<PersonMask?> segment(ui.Image upright) => Completer<PersonMask?>().future;
+}
+
 /// 머리 타원에 맞춘 얼굴 점. 턱 = 450, 눈 = 300 (정수리 어림 = 150 = 타원 꼭대기).
 class _Face implements FaceLocator {
   const new({this.nose = 300});
@@ -121,11 +128,13 @@ void main() {
 
   IdPhotoMaker maker({
     PersonMask? mask,
+    PersonSegmenter? segmenter,
     FakeMediaLibrary? media,
     FaceLocator face = const _Face(),
   }) => IdPhotoMaker(
     faces: FaceStore(face),
-    segmenter: _Segmenter(mask),
+    segmenter: segmenter ?? _Segmenter(mask),
+    segmentLimit: const Duration(milliseconds: 300),
     export: (r) async => File(r.sourcePath).copySync(r.outPath),
     media: media ?? FakeMediaLibrary(),
     dirs: () async => AppDirs(dir),
@@ -243,6 +252,16 @@ void main() {
   });
 
   group('만들기', () {
+    testWidgets('사람 가르기가 끝나지 않아도 정한 시간 뒤에는 배경 바꾸기 없이 열린다', (tester) async {
+      await tester.runAsync(() async {
+        final s = await maker(segmenter: _StuckSegmenter())
+            .open(file)
+            .timeout(const Duration(seconds: 20));
+        expect(s, isNotNull);
+        expect(s!.mask, isNull);
+      });
+    });
+
     testWidgets('얼굴·머리 자리를 찾는다: 턱·정수리·정면', (tester) async {
       await tester.runAsync(() async {
         final s = (await maker(mask: _mask()).open(file))!;
@@ -453,6 +472,13 @@ void main() {
       await tester.pump();
       await work(tester, ready);
       expect(find.byKey(const ValueKey('idPhoto.backdrop.sky')), findsNothing);
+    });
+
+    testWidgets('배경을 못 가르면 고르기 대신 까닭을 말한다', (tester) async {
+      await openEdit(tester, app(), 'resume_3x4');
+      await work(tester, ready);
+      expect(find.byKey(const ValueKey('idPhoto.backdrop.white')), findsNothing);
+      expect(find.text(en.idPhotoNoBackdrop), findsOneWidget);
     });
 
     testWidgets('원본이 작으면 고화질을 못 고른다', (tester) async {

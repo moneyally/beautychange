@@ -123,10 +123,14 @@ class IdPhotoMaker {
     required this.export,
     required this.media,
     required this.dirs,
+    this.segmentLimit = const Duration(seconds: 15),
   });
 
   final FaceStore faces;
   final PersonSegmenter segmenter;
+
+  /// 사람 가르기를 기다리는 한도. 넘으면 배경 바꾸기 없이 연다 — 느린 기기에서 화면이 끝없이 멈춰 있지 않게.
+  final Duration segmentLimit;
 
   /// 피부 보정을 입혀 파일로 (편집기 저장과 같은 엔진).
   final Future<void> Function(ExportRequest request) export;
@@ -153,7 +157,7 @@ class IdPhotoMaker {
     PersonMask? mask;
     final small = await decodePhoto(path, maxLongEdge: previewLongEdge);
     try {
-      mask = await segmenter.segment(small);
+      mask = await segmenter.segment(small).timeout(segmentLimit, onTimeout: () => null);
     } finally {
       small.dispose();
     }

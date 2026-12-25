@@ -2,6 +2,7 @@
 //   flutter test integration_test/device_test.dart -d <기기>        (GitHub Actions: .github/workflows/device.yml)
 // 화면은 'SHOT:<이름>' 을 찍으면 바깥 스크립트(tool/device/run.sh)가 기기 화면을 그대로 캡처한다.
 // 'MEASURE:' 줄은 잰 값이다. 흉내 기계의 속도는 진짜 폰 속도가 아니라 참고용.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -12,6 +13,7 @@ import 'package:beautychange/app/bootstrap.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/batch/batch_look.dart';
 import 'package:beautychange/features/batch/batch_maker.dart';
 import 'package:beautychange/features/batch/batch_strip.dart';
@@ -28,6 +30,7 @@ import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:beautychange/features/id_photo/id_photo_maker.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
+import 'package:beautychange/features/video/video_page.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,7 +119,9 @@ void main() {
         ).toJson(),
       ),
     );
-    await bootstrap();
+    // 영상 고르는 창은 시스템 것이라 시험이 누를 수 없다 → 찍은 영상을 고른 것으로.
+    String? albumVideo;
+    await bootstrap(extra: [systemVideoPickerProvider.overrideWithValue(() async => albumVideo)]);
     await until(tester, '첫 화면', () => find.byType(BeautychangeApp).evaluate().isNotEmpty);
     await wait(tester, 3000);
 
@@ -657,11 +662,38 @@ void main() {
         () => find.byKey(const ValueKey('camera.videoReview.play')).evaluate().isNotEmpty,
       );
       await shot(tester, '33_video_review');
+      final recorded = camera().lastVideo!.path;
+      final copy = await File(recorded).copy('${(await getTemporaryDirectory()).path}/album.mp4');
       final baking = Stopwatch()..start();
       await tester.tap(find.byKey(const ValueKey('camera.videoReview.save')));
       await until(tester, '동영상 저장', () => camera().lastVideo == null, sec: 480);
       _say('MEASURE: 동영상 굽고 앨범에 넣기 ${baking.elapsedMilliseconds}ms');
       await until(tester, '카메라 다시 켜짐', () => camera().status == CameraStatus.ready);
+      expect(tester.takeException(), isNull);
+      router.go(Routes.home);
+      await wait(tester);
+
+      // 앨범 영상 보정 (ADR 0057): 고르기 → 필터 → 앞뒤 자르기 → 저장.
+      Finder key(String k) => find.byKey(ValueKey(k));
+      albumVideo = copy.path;
+      unawaited(router.push(Routes.video));
+      await until(tester, '앨범 영상 재생', () => key('video.save').evaluate().isNotEmpty);
+      final film = videoFilters.firstWhere((f) => !f.isPro);
+      await tester.tap(key('video.filter.${film.id}').first);
+      await wait(tester, 1500);
+      await shot(tester, '34_album_video');
+      await tester.tap(key('video.tab.trim'));
+      await wait(tester, 500);
+      await tester.drag(key('video.trim.end'), const Offset(-120, 0));
+      await wait(tester, 1500);
+      await shot(tester, '35_album_trim');
+      final album = Stopwatch()..start();
+      await tester.tap(key('video.save'));
+      await until(tester, '굽기 시작', () => key('video.progress').evaluate().isNotEmpty);
+      await until(tester, '앨범 영상 저장', () => key('video.progress').evaluate().isEmpty, sec: 480);
+      final saved = find.textContaining('저장했어요').evaluate().isNotEmpty;
+      _say('MEASURE: 앨범 영상 굽고 넣기 ${album.elapsedMilliseconds}ms');
+      expect(saved, isTrue, reason: '저장했다는 알림');
       expect(tester.takeException(), isNull);
       router.go(Routes.home);
       await wait(tester);

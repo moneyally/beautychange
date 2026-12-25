@@ -13,11 +13,13 @@ import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 첫 프레임 전에 끝나야 하는 것만 여기서 준비한다. 나머지는 화면이 필요할 때 불러온다.
-Future<void> bootstrap() async {
+/// [extra] 는 기기 시험이 시스템 창(누를 수 없다)을 바꿔 끼울 때만.
+Future<void> bootstrap({List<Override> extra = const []}) async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicense();
   final prefs = await SharedPreferences.getInstance();
@@ -42,6 +44,7 @@ Future<void> bootstrap() async {
         tokenStoreProvider.overrideWithValue(tokens),
         billingServiceProvider.overrideWithValue(billing),
         analyticsSinkProvider.overrideWith(appAnalyticsSink),
+        ...extra,
       ],
       child: const BeautychangeApp(),
     ),

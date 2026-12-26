@@ -31,6 +31,10 @@ class MyStickers {
   Future<void> sweep() async {
     final dir = await (await _ref.read(appDirsProvider.future)).stickers;
     final keep = _ref.read(appSettingsProvider).myStickers.toSet();
+    // 아이폰 백업에서 되살리면 목록(설정)만 오고 그림은 안 온다 (ADR 0069) → 빈 칸이 뜨지 않게 목록에서 뺀다.
+    for (final id in keep) {
+      if (!File('${dir.path}/$id.png').existsSync()) remove(id);
+    }
     final repo = _ref.read(projectRepositoryProvider);
     await for (final f in dir.list()) {
       if (f is! File) continue;

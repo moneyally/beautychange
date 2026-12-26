@@ -80,6 +80,8 @@ void runChecks(Ssot s, Issues issues, {required bool release, required List<GenF
   _checkCopy(s, ko, others, issues);
   _checkTracking(s, issues);
   _checkPermissions(s, issues);
+  backupErrors(s.repo).forEach((e) => issues.error('백업', e));
+  shareInErrors(s.repo).forEach((e) => issues.error('공유 받기', e));
   _checkContrast(s, issues);
   _checkFont(s, issues);
   decorAssetErrors(s.decor, s.repo).forEach((e) => issues.error('꾸미기', e));
@@ -357,6 +359,61 @@ void _checkPermissions(Ssot s, Issues issues) {
       if (plist.contains('<key>$n</key>')) issues.error('Info.plist', '$n 을 선언하면 안 돼요');
     }
   }
+}
+
+const _androidMain = 'apps/mobile/android/app/src/main';
+
+/// 백업에서 빼야 하는 자리 전부 (developer.android.com/identity/data/autobackup 의 domain 목록).
+const _backupDomains = [
+  'root',
+  'file',
+  'database',
+  'sharedpref',
+  'external',
+  'device_root',
+  'device_file',
+  'device_database',
+  'device_sharedpref',
+];
+
+/// 사진이 시스템 백업으로 폰 밖에 나가지 않는지 (개인정보 처리방침 제1조 2항, ADR 0069).
+List<String> backupErrors(Repo repo) {
+  String bare(String? xml) => (xml ?? '').replaceAll(RegExp(r'<!--[\s\S]*?-->'), '');
+  final app =
+      RegExp(r'<application\b[^>]*>')
+          .firstMatch(bare(repo.readOrNull('$_androidMain/AndroidManifest.xml')))?[0] ??
+      '';
+  final rules = bare(repo.readOrNull('$_androidMain/res/xml/data_extraction_rules.xml'));
+  final ios = repo.readOrNull('apps/mobile/ios/Runner/AppDelegate.swift') ?? '';
+  return [
+    if (!app.contains('android:allowBackup="false"'))
+      'AndroidManifest.xml 에 allowBackup="false" 가 없어요 (기본은 켜짐)',
+    if (!app.contains('android:dataExtractionRules="@xml/data_extraction_rules"'))
+      'AndroidManifest.xml 에 dataExtractionRules 가 없어요 (Android 12+ 기기 이동)',
+    for (final way in ['cloud-backup', 'device-transfer'])
+      for (final d in _backupDomains)
+        if (!(RegExp('<$way>[\\s\\S]*?</$way>').firstMatch(rules)?[0] ?? '').contains(
+          '<exclude domain="$d" path="." />',
+        ))
+          'data_extraction_rules.xml <$way> 가 $d 를 안 빼요',
+    if (!RegExp(r'\bisExcludedFromBackup = true').hasMatch(ios) ||
+        !ios.contains('Self.keepOutOfBackup()'))
+      'AppDelegate.swift 가 앱 지원 폴더를 백업에서 안 빼요',
+  ];
+}
+
+/// '공유 → 뷰티체인지'를 받겠다고 적었으면 받은 사진을 읽는 코드도 있어야 한다 (눌러도 아무 일 없는 버튼 금지).
+List<String> shareInErrors(Repo repo) {
+  final manifest = repo.readOrNull('$_androidMain/AndroidManifest.xml') ?? '';
+  final takes = RegExp(r'<intent-filter>[\s\S]*?</intent-filter>')
+      .allMatches(manifest)
+      .any((m) => m[0]!.contains('android.intent.action.SEND'));
+  final activity =
+      repo.readOrNull('$_androidMain/kotlin/com/beautychange/app/MainActivity.kt') ?? '';
+  return [
+    if (takes && !activity.contains('EXTRA_STREAM'))
+      'AndroidManifest.xml 이 다른 앱의 사진을 받겠다는데 MainActivity 에 읽는 코드가 없어요',
+  ];
 }
 
 double _luminance(String hex) {

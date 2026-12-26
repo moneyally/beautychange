@@ -713,6 +713,63 @@ void main() {
     });
   });
 
+  group('사진이 폰 밖으로 나가는 길 (ADR 0069)', () {
+    const main = 'apps/mobile/android/app/src/main';
+    const manifest = '$main/AndroidManifest.xml';
+    const rules = '$main/res/xml/data_extraction_rules.xml';
+    const ios = 'apps/mobile/ios/Runner/AppDelegate.swift';
+    late Directory tmp;
+    late Repo copy;
+
+    setUp(() {
+      tmp = Directory.systemTemp.createTempSync('bc_backup');
+      copy = Repo(tmp.path);
+      final real = Repo.find();
+      for (final f in [manifest, rules, ios]) {
+        copy.write(f, real.read(f));
+      }
+    });
+    tearDown(() => tmp.deleteSync(recursive: true));
+
+    void edit(String path, String from, String to) {
+      final text = copy.read(path);
+      expect(text, contains(from));
+      copy.write(path, text.replaceFirst(from, to));
+    }
+
+    test('지금 앱은 백업·기기 이동에서 다 빠져 있고, 하나라도 되돌리면 걸린다', () {
+      expect(backupErrors(copy), isEmpty);
+      for (final (path, from) in [
+        (manifest, 'android:allowBackup="false"'),
+        (manifest, 'android:dataExtractionRules="@xml/data_extraction_rules"'),
+        (rules, '<exclude domain="file" path="." />'),
+        (rules, '<device-transfer>'),
+        (ios, 'isExcludedFromBackup = true'),
+        (ios, 'Self.keepOutOfBackup()'),
+      ]) {
+        final before = copy.read(path);
+        edit(path, from, '');
+        expect(backupErrors(copy), isNotEmpty, reason: from);
+        copy.write(path, before);
+      }
+    });
+
+    test('받는 코드 없이 다른 앱의 공유를 받겠다고 적으면 걸린다', () {
+      expect(shareInErrors(copy), isEmpty);
+      edit(
+        manifest,
+        '        </activity>',
+        '<intent-filter><action android:name="android.intent.action.SEND" /></intent-filter></activity>',
+      );
+      expect(shareInErrors(copy), hasLength(1));
+      copy.write(
+        '$main/kotlin/com/beautychange/app/MainActivity.kt',
+        'intent.getParcelableExtra(Intent.EXTRA_STREAM)',
+      );
+      expect(shareInErrors(copy), isEmpty);
+    });
+  });
+
   group('정책 페이지', () {
     final s = Ssot.load(Repo.find());
     final files = {for (final f in legalFiles(s)) f.path: f.content};

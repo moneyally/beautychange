@@ -40,7 +40,11 @@
         android:required="false"
         tools:node="replace" />
 
+    <!-- 사진·편집 기록은 폰 밖으로 안 나간다 (개인정보 처리방침 제1조 2항, ADR 0069): allowBackup=false 는 클라우드 백업(11 이하는
+         기기 이동까지)을 끄고, 12 이상의 새 폰으로 옮기기는 dataExtractionRules 가 막는다. bc_tool check 가 지킨다. -->
     <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
@@ -66,17 +70,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-            <!-- 다른 앱의 '공유 → 뷰티체인지'로 사진 받기 (설계서 9장) -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND_MULTIPLE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
         <!-- GeneratedPluginRegistrant 생성에 필요하다. 지우지 않는다. -->

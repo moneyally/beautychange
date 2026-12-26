@@ -68,7 +68,12 @@ def face_effect():
     print('숫자:', seen.replace('&#10;', ' | '), flush=True)
     assert re.search(r'얼굴 [1-9]', seen), '카메라에 비친 얼굴을 못 찾음'
     assert '윤곽' not in seen, '얼굴 점 모델이 이 폰에서 안 켜짐'
-    shutter = next(n for n in nodes() if n[0].split('&#10;')[0].strip() == '촬영')
+    names = nodes()
+    shutter = next((n for n in names if '촬영' in n[0]), None)
+    if shutter is None:
+        # 셔터 이름을 못 읽어도 화면은 찍는다 (찍는 화면 가운데 큰 단추, 4_camera.png 에서 잰 자리).
+        print('셔터 못 읽음 | 보이는 것:', [n[0][:24] for n in names], flush=True)
+        shutter = ('촬영', 540, 2016)
     tap('효과')
     time.sleep(8)
     tap('은빛 이슬')
@@ -144,8 +149,8 @@ def main():
 
 try:
     main()
-except AssertionError as e:
-    print('끝: 안 됨 —', e)
+except Exception as e:
+    print('끝: 안 됨 —', type(e).__name__, e)
     shot('fail')
     sys.exit(1)
 finally:

@@ -32,6 +32,7 @@ import 'package:beautychange/features/editor/decor_panels.dart';
 import 'package:beautychange/features/editor/decor_stage.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/editor/live/open_photo.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
 import 'package:beautychange/features/my_effects/my_effect_store.dart';
@@ -120,17 +121,27 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   /// 마지막으로 구운 것 — 저장한 뒤 공유하면 다시 굽지 않는다.
   ({String path, Object key})? _baked;
 
+  /// 저장하는 동안 앱이 뒤로 간 적이 있나. 뒤에서는 그래픽을 못 쓰거나 얼 수 있다.
+  bool _wentAway = false;
+  late final AppLifecycleListener _life;
+
+  /// dispose 에서도 쓰려고 미리 잡아 둔다 (그때는 ref 를 못 쓴다).
+  late final VideoRenderer _renderer;
+
   @override
   void initState() {
     super.initState();
+    _renderer = ref.read(videoRendererProvider);
+    _life = AppLifecycleListener(onHide: () => _wentAway = true);
     _decor.addListener(_decorated);
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_pick()));
   }
 
   @override
   void dispose() {
+    _life.dispose();
     if (_progress != null) {
-      unawaited(ref.read(videoRendererProvider).cancel().catchError((Object _) {}));
+      unawaited(_renderer.cancel().catchError((Object _) {}));
     }
     _close();
     _at.dispose();
@@ -164,7 +175,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     _at.value = _middle;
     for (final path in [?_path, ?_baked?.path]) {
       // 고른 영상의 복사본과 구운 파일. 앨범에 있는 것은 그대로다.
-      unawaited(File(path).delete().then((_) {}, onError: (Object _) {}));
+      unawaited(_forget(path));
     }
     _path = null;
     _baked = null;
@@ -470,13 +481,59 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   /// 저장 막대에서 얼굴 찾기가 차지하는 몫.
   static const _scanShare = 0.3;
 
-  /// 얼굴을 찾는 동안 [그만두기]를 누르면 끝난다.
+  /// [그만두기]를 누르면 끝난다. 굽기가 시작되기 전(얼굴 찾기·준비)에는 이것만 보고 멈춘다.
   Completer<void>? _stopped;
 
   void _cancelSave() {
     if (_stopped case final c? when !c.isCompleted) c.complete();
-    unawaited(ref.read(videoRendererProvider).cancel().catchError((Object _) {}));
+    unawaited(_renderer.cancel().catchError((Object _) {}));
   }
+
+  void _checkStopped() {
+    if (_stopped!.isCompleted) throw const EngineException(EngineErrorCode.cancelled);
+  }
+
+  /// 얼굴을 마저 찾는다. 찾다 멈췄으면 한 번 더 해 보고, 그래도 안 되면 이대로 저장할지 묻는다.
+  Future<void> _finishScan(FaceScan scan) async {
+    await Future.any([scan.settled(), _stopped!.future]);
+    _checkStopped();
+    if (!scan.failed || !mounted) return;
+    await untilOnScreen();
+    scan.again();
+    await Future.any([scan.settled(), _stopped!.future]);
+    _checkStopped();
+    if (!scan.failed || !mounted) return;
+    final l = AppLocalizations.of(context);
+    final back = await showBcSheet(
+      context,
+      title: l.videoEditPartTitle,
+      body: l.videoEditPartBody,
+      primary: l.commonCancel,
+      secondary: l.videoEditPartButton,
+    );
+    if (back != false) throw const EngineException(EngineErrorCode.cancelled);
+  }
+
+  /// 굽는다. 그사이 앱이 뒤로 갔다가 실패했으면 돌아온 뒤 처음부터 한 번 더.
+  Future<VideoFile> _bake(VideoRenderJob job, void Function(double value) onProgress) async {
+    for (var last = false; ; last = true) {
+      _checkStopped();
+      try {
+        return await _renderer.render(job, onProgress: onProgress);
+      } on EngineException {
+        if (last || !_wentAway || _stopped!.isCompleted || !mounted) {
+          unawaited(_forget(job.outPath));
+          rethrow;
+        }
+      }
+      await untilOnScreen();
+      await _forget(job.outPath); // 굽다 만 것이 남아 있으면 같은 자리에 못 쓴다.
+      onProgress(0);
+    }
+  }
+
+  static Future<void> _forget(String path) =>
+      File(path).delete().then((_) {}, onError: (Object _) {});
 
   Future<void> _save({required bool share, bool withoutPro = false}) async {
     final stage = _stage;
@@ -540,6 +597,8 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     // 재생과 굽기가 같이 돌면 둘 다 느려지고 뜨겁다.
     unawaited(stage.pause());
     setState(() => _progress = 0);
+    _stopped = Completer<void>();
+    _wentAway = false;
     try {
       final key = (
         plan.hash,
@@ -564,12 +623,13 @@ class _VideoPageState extends ConsumerState<VideoPage> {
             }
           }
 
-          _stopped = Completer<void>();
           scan.addListener(step);
-          await Future.any([scan.settled(), _stopped!.future]);
+          try {
+            await _finishScan(scan);
+          } finally {
+            if (mounted) scan.removeListener(step);
+          }
           if (!mounted) return;
-          scan.removeListener(step);
-          if (_stopped!.isCompleted) throw const EngineException(EngineErrorCode.cancelled);
           shot = _shot(withPro: !withoutPro, track: scan.track.moved(to));
         }
         final from = scan == null ? 0.0 : _scanShare;
@@ -589,36 +649,34 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           speed: _speed,
           decor: _decor.placed,
         );
-        final made = await ref
-            .read(videoRendererProvider)
-            .render(
-              job,
-              onProgress: (v) {
-                if (mounted && _progress != null) {
-                  setState(() => _progress = from + v * (1 - from));
-                }
-              },
-            );
+        final made = await _bake(job, (v) {
+          if (mounted && _progress != null) setState(() => _progress = from + v * (1 - from));
+        });
         path = made.path;
         if (!mounted) return;
+        // 앞서 구운 것은 이제 안 쓴다 (고칠 때마다 수십 MB 씩 쌓이지 않게).
+        if (_baked case final old?) unawaited(_forget(old.path));
         _baked = (path: path, key: key);
       }
-      _kept = _choice;
       if (share) {
         log(EvEnding.shared);
         try {
           await ref.read(sharerProvider).share(path, mime: 'video/mp4');
+          _kept = _choice;
         } on Object {
           toast(l.aiShareFailedToast);
         }
       } else {
         await ref.read(mediaLibraryProvider).save(path, album: l.appName);
+        _kept = _choice;
         log(EvEnding.saved);
         unawaited(HapticFeedback.mediumImpact());
         toast(l.captureSavedToast);
       }
-    } on EngineException catch (e) {
-      final stopped = e.code == EngineErrorCode.cancelled;
+    } on Object catch (e) {
+      if (!mounted) return; // 화면이 사라지며 그만둔 것.
+      // 엔진이 아닌 까닭(준비하다 파일을 못 읽음 등)도 말없이 끝내지 않는다.
+      final stopped = e is EngineException && e.code == EngineErrorCode.cancelled;
       log(stopped ? EvEnding.cancelled : EvEnding.failed);
       if (!stopped) toast(l.videoSaveFailed);
     } finally {

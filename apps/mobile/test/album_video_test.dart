@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
@@ -29,10 +30,13 @@ class _Rig {
     this.length = const Duration(seconds: 7),
     this.picks = const ['/fake/a.mp4'],
     this.fails = false,
-  }) {
+    FakeVideoRenderer? renderer,
+    FakeMediaLibrary? media,
+  }) : renderer = renderer ?? FakeVideoRenderer() {
     app = TestApp(
+      media: media,
       extraOverrides: [
-        videoRendererProvider.overrideWithValue(renderer),
+        videoRendererProvider.overrideWithValue(this.renderer),
         videoScannerProvider.overrideWithValue(scanner),
         videoFaceFinderProvider.overrideWithValue(() => finder),
         systemVideoPickerProvider.overrideWithValue(() async {
@@ -54,7 +58,7 @@ class _Rig {
   final List<String?> picks;
   bool fails;
   int asked = 0;
-  final renderer = FakeVideoRenderer();
+  final FakeVideoRenderer renderer;
   final scanner = FakeVideoScanner();
 
   /// 영상 가운데보다 조금 왼쪽에 있는 얼굴.
@@ -85,6 +89,18 @@ class _Rig {
     await settle(tester);
   }
 
+  /// 진짜 시간이 드는 일이 [done] 될 때까지 (필터 색 풀기 등).
+  static Future<void> until(WidgetTester tester, bool Function() done) async {
+    for (var i = 0; i < 200 && !done(); i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  /// 저장이 끝났나 (저장 막대가 사라지고 아래 탭이 돌아온다).
+  static bool idle() => find.byKey(const ValueKey('video.progress')).evaluate().isEmpty;
+
   /// 굽기 그림(LUT·도장)을 만드는 일은 진짜 시간이 든다.
   static Future<void> save(WidgetTester tester, {String key = 'video.save'}) async {
     await tester.tap(find.byKey(ValueKey(key)));
@@ -93,6 +109,21 @@ class _Rig {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
     }
     await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// 구운 영상을 진짜 파일로 남긴다. [onRender] 는 굽기를 시작할 때 (앱이 뒤로 가는 일 등).
+class _FileRenderer extends FakeVideoRenderer {
+  final Directory dir = Directory.systemTemp.createTempSync('bc_video');
+  void Function(int time)? onRender;
+
+  @override
+  Future<VideoFile> render(VideoRenderJob job, {void Function(double value)? onProgress}) async {
+    onRender?.call(jobs.length);
+    final f = await super.render(job, onProgress: onProgress);
+    final path = '${dir.path}/${jobs.length}.mp4';
+    File(path).writeAsBytesSync([1]);
+    return VideoFile(path: path, width: f.width, height: f.height, duration: f.duration);
   }
 }
 
@@ -268,6 +299,102 @@ void main() {
     expect(r.app.media.saved, hasLength(1));
   });
 
+  testWidgets('굽기를 준비하는 동안 그만두면 굽지 않는다', (tester) async {
+    final r = _Rig();
+    await r.open(tester);
+    await _pickFilter(tester, _free);
+    await tester.tap(find.byKey(const ValueKey('video.save')));
+    await tester.pump();
+    expect(r.renderer.jobs, isEmpty, reason: '아직 준비 중');
+    await tester.tap(find.byKey(const ValueKey('video.cancel')));
+    r.renderer.failWith = null; // 진짜 폰: 아직 시작 안 한 굽기는 그만둘 것이 없다.
+    await _Rig.until(tester, _Rig.idle);
+    expect(r.renderer.jobs, isEmpty);
+    expect(r.app.media.saved, isEmpty);
+    expect(find.text(en.videoSaveFailed), findsNothing);
+    expect(find.byKey(const ValueKey('video.save')), findsOneWidget);
+  });
+
+  group('굽는 동안 앱이 뒤로 가면', () {
+    void go(WidgetTester tester, List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    const away = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
+    const back = [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed];
+
+    testWidgets('실패해도 돌아왔을 때 처음부터 한 번 더 굽고 저장한다', (tester) async {
+      final renderer = _FileRenderer();
+      addTearDown(() => renderer.dir.deleteSync(recursive: true));
+      final r = _Rig(renderer: renderer);
+      renderer.onRender = (time) {
+        renderer.failWith = time == 0 ? EngineErrorCode.gpuLost : null;
+        if (time == 0) go(tester, away);
+      };
+      await r.open(tester);
+      await _Rig.save(tester);
+      expect(renderer.jobs, hasLength(1), reason: '뒤에 있는 동안은 기다린다');
+      expect(find.text(en.videoSaveFailed), findsNothing);
+      go(tester, back);
+      await _Rig.until(tester, _Rig.idle);
+      expect(renderer.jobs, hasLength(2));
+      expect(r.app.media.saved, hasLength(1));
+      expect(find.text(en.videoSaveFailed), findsNothing);
+    });
+
+    testWidgets('두 번째도 실패하면 알린다', (tester) async {
+      final renderer = _FileRenderer()..failWith = EngineErrorCode.gpuLost;
+      addTearDown(() => renderer.dir.deleteSync(recursive: true));
+      final r = _Rig(renderer: renderer);
+      renderer.onRender = (time) {
+        if (time == 0) go(tester, away);
+      };
+      await r.open(tester);
+      await _Rig.save(tester);
+      go(tester, back);
+      await _Rig.until(tester, _Rig.idle);
+      expect(renderer.jobs, hasLength(2));
+      expect(r.app.media.saved, isEmpty);
+      expect(find.text(en.videoSaveFailed), findsOneWidget);
+    });
+  });
+
+  testWidgets('굽는 도중에 화면이 통째로 사라져도 굽기를 그만두고 재생기를 치운다', (tester) async {
+    final r = _Rig();
+    r.renderer.gate = Completer<void>();
+    await r.open(tester);
+    await _Rig.save(tester);
+    await _Rig.until(tester, () => r.renderer.jobs.isNotEmpty);
+    r.app.router.go(Routes.home);
+    await _Rig.settle(tester);
+    expect(find.byType(VideoPage), findsNothing);
+    expect(r.renderer.cancels, 1);
+    expect(r.stage.disposed, isTrue);
+  });
+
+  testWidgets('앨범에 못 넣었으면 저장한 것으로 치지 않는다 (나갈 때 묻는다)', (tester) async {
+    final r = _Rig(media: FakeMediaLibrary(failWith: EngineErrorCode.unknown));
+    await r.open(tester);
+    await _Rig.tap(tester, 'video.sound');
+    await _Rig.save(tester);
+    await _Rig.until(tester, _Rig.idle);
+    expect(find.text(en.videoSaveFailed), findsOneWidget);
+    await _Rig.tap(tester, 'video.close');
+    expect(find.text(en.editLeaveTitle), findsOneWidget);
+  });
+
+  testWidgets('고쳐서 다시 구우면 앞서 구운 파일은 지운다', (tester) async {
+    final renderer = _FileRenderer();
+    addTearDown(() => renderer.dir.deleteSync(recursive: true));
+    final r = _Rig(renderer: renderer);
+    await r.open(tester);
+    await _Rig.save(tester);
+    await _Rig.until(tester, _Rig.idle);
+    await _Rig.tap(tester, 'video.sound');
+    await _Rig.save(tester);
+    await _Rig.until(tester, _Rig.idle);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    expect(renderer.dir.listSync().map((f) => f.uri.pathSegments.last), ['2.mp4']);
+  });
+
   testWidgets('화면을 톡 하면 멈추고 다시 톡 하면 튼다. 나가면 재생기를 치운다', (tester) async {
     final r = _Rig();
     await r.open(tester);
@@ -432,6 +559,34 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(r.job.overlay, isNull);
+    });
+
+    testWidgets('얼굴을 찾다 멈췄으면 그렇다고 하고, 저장할 때 다시 찾는다. 또 안 되면 묻는다', (tester) async {
+      final r = _Rig();
+      r.scanner.failWith = EngineErrorCode.decode;
+      await r.open(tester);
+      await effect(tester, free.id);
+      expect(find.text(en.videoEditFindStopped), findsOneWidget);
+      expect(find.text(en.videoEditNoFace), findsNothing);
+      await _Rig.save(tester);
+      expect(r.scanner.asked, hasLength(2));
+      expect(r.renderer.jobs, isEmpty);
+      await tester.tap(find.text(en.commonCancel));
+      await _Rig.settle(tester);
+      expect(r.renderer.jobs, isEmpty);
+      expect(find.text(en.videoSaveFailed), findsNothing);
+      await _Rig.save(tester);
+      await tester.tap(find.text(en.videoEditPartButton));
+      await _Rig.settle(tester);
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(r.app.media.saved, hasLength(1));
+      // 이번엔 다시 찾으니 된다 → 묻지 않고 효과까지.
+      r.scanner.failWith = null;
+      await _Rig.save(tester);
+      expect(r.app.media.saved, hasLength(2));
     });
 
     testWidgets('얼굴이 없는 영상이면 알려 주고, 저장은 된다', (tester) async {

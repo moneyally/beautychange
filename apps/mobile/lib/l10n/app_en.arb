@@ -1430,6 +1430,10 @@
   "videoEditTabEffect": "Effects",
   "videoEditFindingFace": "Finding faces {percent}%",
   "videoEditNoFace": "No face found in this video",
+  "videoEditFindStopped": "Finding faces stopped. We'll try again when you save",
+  "videoEditPartTitle": "Some scenes have no effect",
+  "videoEditPartBody": "We couldn't find faces all the way through. If you save now, some scenes won't have the effect.",
+  "videoEditPartButton": "Save anyway",
   "videoEditProTitle": "You're using PRO",
   "videoEditProBody": "Save without the PRO effect, or keep it with PRO.",
   "videoEditWithoutPro": "Save without"

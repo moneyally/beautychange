@@ -92,6 +92,14 @@ class FaceScan extends ChangeNotifier {
     if (!_running && !_closed && !done) unawaited(_run());
   }
 
+  /// 장면 꺼내기가 실패했으면 못 본 데부터 한 번 더.
+  void again() {
+    if (!_failed || _closed) return;
+    _failed = false;
+    _part = 0;
+    if (!_running) unawaited(_run());
+  }
+
   /// 고른 구간을 다 볼 때까지 (그만두거나 실패해도 끝난다).
   Future<void> settled() async {
     while (!done && !_closed) {

@@ -6047,6 +6047,22 @@
   "@videoEditNoFace": {
     "description": "영상 보정: 다 봤는데 얼굴이 없을 때"
   },
+  "videoEditFindStopped": "얼굴을 찾다가 멈췄어요. 저장할 때 다시 찾아요",
+  "@videoEditFindStopped": {
+    "description": "영상 보정: 영상 장면을 꺼내지 못해 얼굴 찾기가 중간에 끝났을 때"
+  },
+  "videoEditPartTitle": "효과가 빠지는 장면이 있어요",
+  "@videoEditPartTitle": {
+    "description": "영상 보정: 저장하는데 얼굴을 끝까지 못 찾았을 때 묻는 판의 제목"
+  },
+  "videoEditPartBody": "영상 끝까지 얼굴을 찾지 못했어요. 이대로 저장하면 효과가 없는 장면이 생겨요.",
+  "@videoEditPartBody": {
+    "description": "영상 보정: 얼굴을 끝까지 못 찾았을 때 묻는 판의 설명"
+  },
+  "videoEditPartButton": "이대로 저장",
+  "@videoEditPartButton": {
+    "description": "영상 보정: 효과가 빠진 장면이 있어도 저장하는 단추"
+  },
   "videoEditProTitle": "PRO 를 쓰고 있어요",
   "@videoEditProTitle": {
     "description": "영상 저장: PRO 효과를 쓴 무료 사용자에게"

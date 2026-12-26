@@ -83,13 +83,13 @@ void main() {
     await tester.runAsync(
       () => precacheImage(picture, tester.element(find.byType(Scaffold).first)),
     );
-    source.onFrame!(frame);
+    source.show(frame);
     await rest(30);
     final camera = app.container.read(cameraControllerProvider.notifier);
     final effects = app.container.read(faceEffectCatalogProvider);
     Future<void> wear(String id) async {
       unawaited(camera.setFaceEffect(effects.byId(id)));
-      source.onFrame!(frame);
+      source.show(frame);
       await rest(15);
     }
 
@@ -108,7 +108,7 @@ void main() {
     }
     final all = app.container.read(cameraControllerProvider).order;
     unawaited(camera.selectIndex(all.originalIndex - 2));
-    source.onFrame!(frame);
+    source.show(frame);
     await rest(110);
     await shot('m3_swipe');
     await tester.tap(find.byKey(const ValueKey('camera.pickerOpen')));

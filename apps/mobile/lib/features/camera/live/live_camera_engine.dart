@@ -44,6 +44,15 @@ abstract interface class LiveCameraView {
   /// 껐다 켜지 않고 저장 비율만 바꾼다 (실시간 엔진은 같은 해상도로 받고 찍을 때 자른다).
   /// 그렇게 못 하는 엔진이면 false → 부르는 쪽이 카메라를 다시 연다.
   bool setAspectRatio(double ratio);
+
+  /// 곧 찍는다 (셔터에 손이 닿았다). 쉬고 있던 프레임을 미리 받아 둔다 — 손을 뗄 때 기다리지 않게.
+  void readyToShoot();
+
+  /// 미리보기가 다른 화면에 가렸다(찍은 사진 확인). 카메라는 켜 두고 프레임 받기와 얼굴 찾기만 쉰다.
+  void setCovered({required bool covered});
+
+  /// 마지막으로 찍은 사진에 실제로 그려 넣은 얼굴 효과. 얼굴이 없어 못 그렸으면 null.
+  FaceEffectDef? get drawnFaceEffect;
 }
 
 /// 왔다갔다(앞으로 갔다 되돌아오는 짧은 영상)를 찍을 수 있는 엔진.
@@ -209,6 +218,15 @@ class LiveLook extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 필터 띠를 손으로 미는 중 ([split] 이 1 보다 작을 때도 넘기는 중이다).
+  bool get moving => _moving || _split < 1;
+  bool _moving = false;
+  void setMoving({required bool on}) {
+    if (_moving == on) return;
+    _moving = on;
+    notifyListeners();
+  }
+
   /// 카메라 화면(다시 보기면 재생 화면) 위젯. 없으면 아직 안 열렸다.
   Widget Function()? get preview => _preview;
   CameraSourceInfo? get info => _info;
@@ -336,6 +354,8 @@ class LiveCameraEngine
   }) : _captureDir = captureDir ?? _defaultDir,
        _clock = clock ?? DateTime.now {
     if (views case final make?) _look._makeGuide = () => ViewGuide(make());
+    // 효과·필터·구도가 바뀌면 프레임이 필요해졌는지 본다.
+    _look.addListener(_wake);
   }
 
   final CameraSource source;
@@ -407,6 +427,7 @@ class LiveCameraEngine
   CameraConfig? _config;
   CameraLens _lens = CameraLens.rear;
   CameraFrame? _last;
+  DateTime? _lastAt;
   DateTime? _lastLook;
   DateTime? _lastFaces;
   DateTime? _lastThumb;
@@ -424,6 +445,103 @@ class LiveCameraEngine
   DateTime? _lastGuide;
   Timer? _heatTimer;
   int _heat = 0;
+
+  // ───── 프레임은 쓸 데가 있을 때만 받는다 ─────
+  //
+  // 한 장(1080p)을 Dart 로 넘기는 데 화면 스레드에서 약 32MB 를 복사한다(플러그인이 색 판 셋을 보내고 한 덩어리로 또 보낸다).
+  // 늘 받으면 1초에 1GB 라 폰이 뜨거워지고 화면이 끊긴다 (오너 갤럭시, 2026-12-26). 필터는 그래픽 칩이 카메라 그림에 바로 입히니
+  // 프레임이 필요 없다 → 얼굴 효과·눈 크기·반짝이·구도·왔다갔다 때만 이어 받고, 평소엔 동그라미용으로 [thumbEvery] 마다 한 장,
+  // 셔터에 손이 닿으면 바로 받기 시작한다.
+
+  /// 지금 받는 중인가.
+  bool _streaming = false;
+
+  /// 켜고 끄기는 한 줄로 (겹치면 플러그인이 흐름을 놓친다).
+  Future<void> _flow = Future.syncValue(null);
+  Timer? _wakeTimer;
+  bool _covered = false;
+  DateTime? _readyUntil;
+  Completer<CameraFrame>? _waiting;
+
+  /// 셔터에 손이 닿은 뒤 이만큼은 계속 받아 둔다.
+  static const _readyFor = Duration(seconds: 2);
+
+  /// 이보다 오래된 프레임은 '지금'이 아니다 → 새 장을 기다려 찍는다.
+  static const _fresh = Duration(milliseconds: 150);
+
+  /// 새 장이 이만큼 안 오면 가진 것으로 찍는다.
+  static const _frameWait = Duration(milliseconds: 700);
+
+  /// 프레임을 이어 받고 있나 (시험·점검용).
+  bool get streaming => _streaming;
+
+  bool _needsFrames(DateTime now) {
+    if (_covered) return false;
+    final guiding = _look.guide != null && _heat < 2;
+    return _look.followsFaces ||
+        _look.effects.sparkle > 0 ||
+        guiding ||
+        _loop != null ||
+        _waiting != null ||
+        (_readyUntil?.isAfter(now) ?? false) ||
+        _thumbDue(now);
+  }
+
+  bool _thumbDue(DateTime now) =>
+      _lastThumb == null || now.difference(_lastThumb!) >= slowed(thumbEvery, _heat);
+
+  /// 쉬는 중인데 필요해졌으면 받기 시작한다. 멈추는 건 [_onFrame] 이 한 장 받은 뒤에만 한다.
+  void _wake() {
+    if (!_open || _streaming || _starting != null || !_needsFrames(_clock())) return;
+    _wakeTimer?.cancel();
+    _streaming = true;
+    _flow = _flow
+        .then((_) async {
+          if (_open && _streaming && _starting == null) await source.startFrames(_onFrame);
+        })
+        .catchError((Object _) {
+          _streaming = false;
+        });
+  }
+
+  void _restIfIdle(DateTime now) {
+    if (!_open || !_streaming || _starting != null || _needsFrames(now)) return;
+    _streaming = false;
+    _flow = _flow.then((_) => source.stopFrames()).catchError((Object _) {});
+    if (_covered) return;
+    // 다음 동그라미 때 한 장.
+    _wakeTimer?.cancel();
+    _wakeTimer = Timer(slowed(thumbEvery, _heat), _wake);
+  }
+
+  @override
+  void readyToShoot() {
+    _readyUntil = _clock().add(_readyFor);
+    _wake();
+  }
+
+  @override
+  void setCovered({required bool covered}) {
+    _covered = covered;
+    _wakeTimer?.cancel();
+    _wake();
+  }
+
+  /// 지금 장면. 쉬던 중이면 새 장을 기다린다.
+  Future<CameraFrame?> _frameNow() async {
+    final last = _last;
+    final at = _lastAt;
+    if (last != null && at != null && _clock().difference(at) <= _fresh) return last;
+    final next = _waiting ??= Completer<CameraFrame>();
+    _wake();
+    try {
+      return await next.future.timeout(_frameWait);
+    } on TimeoutException {
+      return _last;
+    } finally {
+      if (identical(_waiting, next)) _waiting = null;
+    }
+  }
 
   /// 지금 발열 단계 (0 보통 · 1 조금 · 2 심함 · 3 위험).
   int get heatLevel => _heat;
@@ -491,6 +609,7 @@ class LiveCameraEngine
         (Object _) => false,
       );
       info = await source.open(lens, sound: _sound);
+      _streaming = true;
       await source.startFrames(_onFrame);
     } on MissingPluginException {
       throw const EngineException(EngineErrorCode.unsupported);
@@ -505,6 +624,9 @@ class LiveCameraEngine
       _heatTimer = Timer.periodic(heatEvery, (_) => unawaited(_readHeat()));
     }
     _last = null;
+    _lastAt = null;
+    _covered = false;
+    _readyUntil = null;
     _faceGeo = const [];
     _look.sparkles.value = const [];
     _look.faces.value = const [];
@@ -585,14 +707,17 @@ class LiveCameraEngine
   Stream<EngineEvent> get events => _events.stream;
 
   void _onFrame(CameraFrame frame) {
-    _last = frame;
+    if (!_open) return;
     final now = _clock();
+    _last = frame;
+    _lastAt = now;
+    _waiting?.complete(frame);
+    _waiting = null;
     liveReport.frames++;
     _loop?.add(now, frame);
     final hot = _heat;
     // 찍는 동안엔 띠를 가려 두니 동그라미도 굽지 않는다.
-    if (_track == null &&
-        (_lastThumb == null || now.difference(_lastThumb!) >= slowed(thumbEvery, hot))) {
+    if (_track == null && !_covered && _thumbDue(now)) {
       _lastThumb = now;
       _look.thumb.value = (
         rgba: uprightSquareRgba(frame, side: thumbSide),
@@ -666,6 +791,7 @@ class LiveCameraEngine
             .whenComplete(() => _findingFaces = false),
       );
     }
+    _restIfIdle(now);
   }
 
   FaceGeometry? _squareFace(CameraFrame f) => squareFaceOf(_faceGeo, f);
@@ -695,31 +821,39 @@ class LiveCameraEngine
     final String raw;
     final bool silent;
     final fx = _look.faceFx;
+    // 찍는 순간의 것을 잡아 둔다 (파일을 만드는 동안 필터를 넘겨도 찍은 것은 그대로).
+    final effect = _look.faceEffect;
+    final layer = _look.left;
+    final beauty = _beauty;
+    _drawnFaceEffect = null;
     var shotFaces = const <FaceGeometry>[];
     // 조용한 촬영 프레임은 이미 화면 비율로 잘려 있다. 기기 사진만 아래에서 정한다.
     String? aspect;
     CropRect? crop;
     if (config.silent) {
-      // 조용한 촬영: 마지막 미리보기 프레임 (화면과 같은 방향·거울·비율).
-      var frame = _last;
+      // 조용한 촬영: 지금 미리보기 프레임 (화면과 같은 방향·거울·비율).
+      var frame = await _frameNow();
       if (frame == null) throw const EngineException(EngineErrorCode.busy);
       // 화면은 전면을 거울로 보여 준다. '보이는 그대로 저장'을 끄면 거울을 풀어 저장한다.
       final unmirror = front && !config.mirrorFront;
-      if (unmirror) frame = frame.withMirror(!frame.mirror);
       final ratio = config.aspectRatio;
       if (_look.followsFaces) {
-        // 얼굴 효과·눈 크기: 미리보기에서 찾은 얼굴(화면 방향)을 저장할 그림(거울·가운데 자르기)으로 옮긴다.
+        // 화면의 얼굴은 한 박자 앞 장면에서 찾은 것이라, 고개를 움직이며 찍으면 안경이 밀린다 → 이 프레임에서 다시 찾는다.
+        final found = await faces?.find(frame).catchError((Object _) => const <FaceGeometry>[]);
+        final seen = found == null || found.isEmpty ? _faceGeo : found;
+        // 얼굴 효과·눈 크기: 찾은 얼굴(화면 방향)을 저장할 그림(거울·가운데 자르기)으로 옮긴다.
         final uw = frame.uprightWidth;
         final uh = frame.uprightHeight;
         final box = centerCrop(uw, uh, ratio);
         shotFaces = [
-          for (final g in _faceGeo)
+          for (final g in seen)
             mapFace(g, (p) {
               final x = (unmirror ? 1 - p.dx : p.dx) * uw;
               return Offset((x - box.x) / box.w, (p.dy * uh - box.y) / box.h);
             }),
         ];
       }
+      if (unmirror) frame = frame.withMirror(!frame.mirror);
       final shot = frame;
       raw = '${dir.path}/frame_$stamp.bmp';
       final bytes = await _frameToBmp(shot, ratio);
@@ -758,12 +892,12 @@ class LiveCameraEngine
     if (fx != null && shotFaces.isNotEmpty) {
       final faces = shotFaces;
       overlay = (canvas, size) => paintFaceFx(canvas, size, faces, fx);
+      _drawnFaceEffect = effect;
     }
     // 조용한 촬영은 화면에서 보던 그 얼굴로 눈을 키운다. 기기 사진은 저장기가 그 사진에서 다시 찾는다.
     final known = silent ? shotFaces : null;
     final out = '${dir.path}/capture_$stamp.jpg';
-    final layer = _look.left;
-    final plan = capturePlan(layer, beauty: _beauty, aspect: aspect);
+    final plan = capturePlan(layer, beauty: beauty, aspect: aspect);
     final filterId =
         filterIdOfAsset(layer.lutAsset) == null || (layer.intensity <= 0 && layer.ops.isEmpty)
         ? null
@@ -776,29 +910,31 @@ class LiveCameraEngine
         : (silent || overlay != null || aspect != null
               ? '${dir.path}/capture_${stamp}_raw.jpg'
               : raw);
-    final (result, _) = await (
-      exporter.export(
-        ExportRequest(sourcePath: raw, plan: plan, outPath: out, quality: 95),
-        lens: _lens,
-        overlay: overlay,
-        known: known,
-      ),
-      keep == null || keep == raw
-          ? Future<ExportResult?>.value()
-          : exporter.export(
-              ExportRequest(
-                sourcePath: raw,
-                // 입히기 전 사진 = 필터만 뺀 것 (피부 보정은 찍을 때 정한 것이라 그대로).
-                plan: capturePlan(FilterLayer.original, beauty: _beauty, aspect: aspect),
-                outPath: keep,
-                quality: 95,
+    final (result, _) = await _dropping(
+      silent ? raw : null,
+      () => (
+        exporter.export(
+          ExportRequest(sourcePath: raw, plan: plan, outPath: out, quality: 95),
+          lens: _lens,
+          overlay: overlay,
+          known: known,
+        ),
+        keep == null || keep == raw
+            ? Future<ExportResult?>.value()
+            : exporter.export(
+                ExportRequest(
+                  sourcePath: raw,
+                  // 입히기 전 사진 = 필터만 뺀 것 (피부 보정은 찍을 때 정한 것이라 그대로).
+                  plan: capturePlan(FilterLayer.original, beauty: beauty, aspect: aspect),
+                  outPath: keep,
+                  quality: 95,
+                ),
+                lens: _lens,
+                overlay: overlay,
+                known: known,
               ),
-              lens: _lens,
-              overlay: overlay,
-              known: known,
-            ),
-    ).wait;
-    if (silent) unawaited(File(raw).delete().then((_) {}, onError: (Object _) {}));
+      ).wait,
+    );
     return CaptureResult(
       path: result.path,
       width: result.width,
@@ -810,6 +946,20 @@ class LiveCameraEngine
       filterAmount: filterId == null ? 0 : layer.intensity,
       ops: filterId == null ? const {} : layer.ops,
     );
+  }
+
+  FaceEffectDef? _drawnFaceEffect;
+
+  @override
+  FaceEffectDef? get drawnFaceEffect => _drawnFaceEffect;
+
+  /// [job] 이 끝나면(안 돼도) 다 쓴 [path] 를 지운다.
+  static Future<T> _dropping<T>(String? path, Future<T> Function() job) async {
+    try {
+      return await job();
+    } finally {
+      if (path != null) unawaited(File(path).delete().then((_) {}, onError: (Object _) {}));
+    }
   }
 
   /// 기기 사진에서 얼굴 표면 점을. 얼굴 점 부품이 못 찾으면 편집기의 얼굴 찾기로.
@@ -848,12 +998,16 @@ class LiveCameraEngine
     _track = OverlayTrack();
     _sawFace = _look.faces.value.isNotEmpty;
     final needsFrames = _look.effects.sparkle > 0 || _look.followsFaces;
-    return _starting = _camera(() => source.startVideo(onFrame: needsFrames ? _onFrame : null))
-        .onError((e, s) {
+    _wakeTimer?.cancel();
+    return _starting =
+        _camera(() async {
+          await _flow;
+          await source.startVideo(onFrame: needsFrames ? _onFrame : null);
+        }).onError((e, s) {
           _starting = null;
           _track = null;
           // 못 찍어도 사진은 계속 찍을 수 있게 프레임을 되살린다.
-          if (_open) unawaited(source.startFrames(_onFrame).catchError((Object _) {}));
+          _resumeFrames();
           Error.throwWithStackTrace(e!, s);
         });
   }
@@ -894,8 +1048,14 @@ class LiveCameraEngine
     } finally {
       _starting = null;
       _track = null;
-      if (_open) await source.startFrames(_onFrame).catchError((Object _) {});
+      _resumeFrames();
     }
+  }
+
+  /// 녹화가 끝나면(또는 못 시작하면) 플러그인은 프레임을 멈춘 채다 → 필요하면 다시.
+  void _resumeFrames() {
+    _streaming = false;
+    _wake();
   }
 
   _LoopTake? _loop;
@@ -930,7 +1090,14 @@ class LiveCameraEngine
     final sink = raw.openWrite();
     // 모으는 동안 한 장씩 바꿔 적는다 → 다 모으면 거의 끝나 있다.
     var writing = Future<void>.value();
-    final take = _loop = _LoopTake((frame) {
+    final marks = _loopMarks();
+    ({int w, int h})? size;
+    final take = _loop = _LoopTake((at, frame) {
+      if (size == null) {
+        final c = loopCrop(frame, aspect);
+        size = (w: c.w, h: c.h);
+      }
+      marks?.add(at, frame);
       writing = writing.then((_) async {
         sink.add(await loopFrame(unmirror ? frame.withMirror(!frame.mirror) : frame, aspect));
       });
@@ -938,23 +1105,24 @@ class LiveCameraEngine
       unawaited(writing.catchError((Object _) {}));
     }, most: most);
     if (_loopOver) take.finish();
+    _wake();
     try {
       final took = await take.done.future;
       _loop = null;
       onTaken?.call();
-      final frames = take.frames;
-      final (faces, sparkles) = await _marksOf(frames);
+      final shots = take.shots.length;
+      final (faces, sparkles) =
+          await marks?.done() ?? (const <List<FaceGeometry>>[], const <List<SparklePoint>>[]);
       await writing;
       await sink.close();
-      final order = loopOrder(frames.length);
-      final fps = loopFps(frames.length, took);
-      final size = loopCrop(frames.first.$2, aspect);
+      final order = loopOrder(shots);
+      final fps = loopFps(shots, took);
       final clip = await maker.clip(
         ClipJob(
           framesPath: raw.path,
           outPath: '${dir.path}/loop_$stamp.mp4',
-          width: size.w,
-          height: size.h,
+          width: size!.w,
+          height: size!.h,
           order: order,
           fps: fps,
         ),
@@ -989,34 +1157,31 @@ class LiveCameraEngine
     }
   }
 
-  /// 모은 장면마다 얼굴·반짝이 자리 (효과를 켰을 때만). 화면에서 보던 건 한 박자 늦어서 장면마다 다시 찾는다.
-  Future<(List<List<FaceGeometry>>, List<List<SparklePoint>>)> _marksOf(
-    List<(DateTime, CameraFrame)> frames,
-  ) async {
-    final geo = <List<FaceGeometry>>[];
-    final sparkles = <List<SparklePoint>>[];
-    final finder = faces;
-    if (finder != null && _look.followsFaces) {
-      final smooth = FaceSmoother();
-      for (final (at, frame) in frames) {
-        final found = await finder.find(frame).catchError((Object _) => const <FaceGeometry>[]);
-        geo.add(smooth.push(found, Duration(microseconds: at.microsecondsSinceEpoch)));
-      }
-    }
+  /// 모으는 장면마다 얼굴·반짝이 자리를 찾는 일. 켠 것이 없으면 null.
+  ///
+  /// 화면에서 보던 자리는 한 박자 늦어서 장면마다 다시 찾는다. 모으면서 바로 찾고 장면은 놓는다 — 다 모아 두면
+  /// 한 장 3MB 가 마흔 장이다.
+  _LoopMarks? _loopMarks() {
+    final finder = _look.followsFaces ? faces : null;
     final fx = _look.effects;
-    if (fx.sparkle > 0) {
-      var last = const <SparklePoint>[];
-      for (final (i, (_, frame)) in frames.indexed) {
-        final (luma, w, h) = uprightLuma(frame);
-        final near = i < geo.length ? geo[i] : _faceGeo;
-        last = trackSparkles(
-          last,
-          findSparklesLuma(luma, w, h, source: fx.sparkleSource, faces: near),
-        );
-        sparkles.add(last);
+    if (finder == null && fx.sparkle <= 0) return null;
+    final smooth = FaceSmoother();
+    return _LoopMarks((at, frame, marks) async {
+      if (finder != null) {
+        final found = await finder.find(frame).catchError((Object _) => const <FaceGeometry>[]);
+        marks.faces.add(smooth.push(found, Duration(microseconds: at.microsecondsSinceEpoch)));
       }
-    }
-    return (geo, sparkles);
+      if (fx.sparkle > 0) {
+        final (luma, w, h) = uprightLuma(frame);
+        final near = marks.faces.lastOrNull ?? _faceGeo;
+        marks.sparkles.add(
+          trackSparkles(
+            marks.sparkles.lastOrNull ?? const [],
+            findSparklesLuma(luma, w, h, source: fx.sparkleSource, faces: near),
+          ),
+        );
+      }
+    });
   }
 
   static Future<T> _camera<T>(Future<T> Function() call) async {
@@ -1032,9 +1197,13 @@ class LiveCameraEngine
     _loop?.stop();
     _heatTimer?.cancel();
     _heatTimer = null;
+    _wakeTimer?.cancel();
     await faces?.close().catchError((Object _) {});
+    await _flow;
+    _streaming = false;
+    // 프레임이 안 멈춰도 카메라는 꼭 끈다.
+    await source.stopFrames().catchError((Object _) {});
     try {
-      await source.stopFrames();
       await source.close();
     } on PlatformException {
       // 이미 닫힌 카메라 — 그대로 둔다.
@@ -1044,6 +1213,23 @@ class LiveCameraEngine
 
   @override
   Future<void> close() => _stop();
+}
+
+/// 왔다갔다로 모으는 장면마다 얼굴·반짝이 자리를 차례대로.
+class _LoopMarks {
+  new(this._mark);
+
+  final Future<void> Function(DateTime at, CameraFrame frame, _LoopMarks marks) _mark;
+  final List<List<FaceGeometry>> faces = [];
+  final List<List<SparklePoint>> sparkles = [];
+  Future<void> _line = Future.syncValue(null);
+
+  void add(DateTime at, CameraFrame frame) => _line = _line.then((_) => _mark(at, frame, this));
+
+  Future<(List<List<FaceGeometry>>, List<List<SparklePoint>>)> done() async {
+    await _line;
+    return (faces, sparkles);
+  }
 }
 
 /// 왔다갔다 찍기에서 장면을 고르게 모은다.
@@ -1056,8 +1242,10 @@ class _LoopTake {
   final Duration most;
   bool _finishing = false;
 
-  final void Function(CameraFrame frame) onFrame;
-  final List<(DateTime, CameraFrame)> frames = [];
+  final void Function(DateTime at, CameraFrame frame) onFrame;
+
+  /// 모은 장면이 찍힌 때 (장면은 [onFrame] 이 쓰고 놓는다).
+  final List<DateTime> shots = [];
 
   /// 다 모으면 걸린 시간. 카메라가 멈추면 오류.
   final Completer<Duration> done = Completer();
@@ -1067,32 +1255,32 @@ class _LoopTake {
 
   void add(DateTime at, CameraFrame frame) {
     if (done.isCompleted) return;
-    if (frames.isNotEmpty) {
-      final since = at.difference(frames.first.$1);
+    if (shots.isNotEmpty) {
+      final since = at.difference(shots.first);
       if (since > most) {
         _end();
         return;
       }
-      if (since < loopEvery * frames.length) return;
+      if (since < loopEvery * shots.length) return;
     }
-    frames.add((at, frame));
-    onFrame(frame);
+    shots.add(at);
+    onFrame(at, frame);
     if (_finishing) finish();
   }
 
   /// 손을 뗐다. 아직 몇 장 안 되면 영상이 될 만큼만 더 모은다.
   void finish() {
     _finishing = true;
-    if (frames.length >= loopLeast) _end();
+    if (shots.length >= loopLeast) _end();
   }
 
   void _end() {
     _late.cancel();
     if (done.isCompleted) return;
-    if (frames.length < loopLeast) {
+    if (shots.length < loopLeast) {
       done.completeError(const EngineException(EngineErrorCode.busy, 'too few frames'));
     } else {
-      done.complete(frames.last.$1.difference(frames.first.$1));
+      done.complete(shots.last.difference(shots.first));
     }
   }
 

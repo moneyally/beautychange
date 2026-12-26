@@ -1014,6 +1014,8 @@ void main() {
         await Future<void>.delayed(Duration.zero);
       }
 
+      // 반짝이가 있는 필터는 프레임을 쉬지 않고 받는다 (없으면 평소엔 쉰다 — camera_rest_test.dart).
+      await e.setFilter(_layer(_filterWith((f) => (f.effects['sparkle'] ?? 0) > 0)));
       await tick(0);
       expect((faces.calls, e.liveLook.thumb.value!.gen), (1, 1));
       await tick(400);
@@ -1253,7 +1255,8 @@ void main() {
       expect(e.liveLook.canDrawFaces, isTrue);
       final frame = nv21(30, 40, (x, y) => 120);
       Future<void> feed() async {
-        source.onFrame!(frame);
+        await Future<void>.delayed(Duration.zero);
+        source.onFrame?.call(frame);
         await Future<void>.delayed(Duration.zero);
       }
 

@@ -84,7 +84,7 @@ void main() {
     await tester.runAsync(
       () => precacheImage(picture, tester.element(find.byType(Scaffold).first)),
     );
-    source.onFrame!(frame);
+    source.show(frame);
     await rest(40);
     await rest(10);
     await shot('w1_ways');
@@ -93,13 +93,13 @@ void main() {
     await shot('w2_loop');
     await tester.tap(find.bySemanticsLabel(RegExp('촬영')).first);
     for (var i = 0; i < 30; i++) {
-      source.onFrame?.call(frame);
+      source.show(frame);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
       await tester.pump(const Duration(milliseconds: 25));
     }
     await shot('w3_taking');
     for (var i = 0; i < 80; i++) {
-      source.onFrame?.call(frame);
+      source.show(frame);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
       await tester.pump(const Duration(milliseconds: 25));
     }
@@ -107,21 +107,21 @@ void main() {
     await shot('w4_review');
     await tester.tap(find.byKey(const ValueKey('camera.videoReview.retake')));
     await rest(20);
-    source.onFrame?.call(frame);
+    source.show(frame);
     await tester.tap(find.byKey(const ValueKey('camera.way.four')));
     await rest(10);
     await shot('w5_four');
     await tester.tap(find.bySemanticsLabel(RegExp('촬영')).first);
     for (var k = 0; k < 2; k++) {
       for (var i = 0; i < 60; i++) {
-        source.onFrame?.call(frame);
+        source.show(frame);
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
         await tester.pump(const Duration(milliseconds: 100));
       }
     }
     await shot('w6_taking');
     for (var i = 0; i < 220; i++) {
-      source.onFrame?.call(frame);
+      source.show(frame);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 60));
     }

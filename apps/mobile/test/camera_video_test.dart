@@ -498,6 +498,7 @@ void main() {
       await e.startVideo();
       expect(s.framesWhileRecording, isFalse);
       await e.stopVideo();
+      await pumpEventQueue();
       expect(s.onFrame, isNotNull);
     });
 

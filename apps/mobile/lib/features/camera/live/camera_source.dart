@@ -16,6 +16,11 @@ abstract interface class CameraSource {
   Widget preview();
 
   /// 프레임을 계속 받는다. [onFrame] 이 끝나기 전 프레임은 버려도 된다.
+  ///
+  /// 켜고 꺼도 미리보기는 끊기지 않는다 (플러그인·CameraX 1.6.2 코드로 확인, 2026-12-26). 안드로이드는 카메라를 다시 묶지 않고
+  /// 되풀이 주문에 프레임 칸을 넣고 뺄 뿐이고(ImageAnalysis.setAnalyzer → UseCaseManager.activate → startRepeating),
+  /// 아이폰은 넘길지 말지 표시만 바꾼다(DefaultCamera.isStreamingImages). 다만 [stopFrames] 가 끝난 다음에 다시 켜야 한다 —
+  /// 겹치면 플러그인이 새 흐름을 놓쳐 못 끈다. 켜자마자 꺼도 안 된다 (한 장은 받은 뒤에).
   Future<void> startFrames(void Function(CameraFrame frame) onFrame);
   Future<void> stopFrames();
 
@@ -86,8 +91,16 @@ class PluginCameraSource implements CameraSource {
       // Android 는 NV21 한 덩어리, iOS 는 BGRA (ML Kit 공식 예제와 같은 고르기).
       imageFormatGroup: Platform.isIOS ? cam.ImageFormatGroup.bgra8888 : cam.ImageFormatGroup.nv21,
     );
-    await _plugin(c.initialize);
-    await _plugin(() => c.lockCaptureOrientation(DeviceOrientation.portraitUp));
+    final double maxZoom;
+    try {
+      await _plugin(c.initialize);
+      await _plugin(() => c.lockCaptureOrientation(DeviceOrientation.portraitUp));
+      maxZoom = await _plugin(c.getMaxZoomLevel);
+    } on Object {
+      // 열다 만 카메라를 쥐고 있지 않는다.
+      await c.dispose();
+      rethrow;
+    }
     // 플래시는 늘 끔: 화면에 플래시 단추가 없고, iOS 플러그인 기본값이 '자동'이라 고화질 촬영 + 어두운 곳에서
     // 묻지도 않고 터질 수 있다(camera_avfoundation DefaultCamera flashMode 기본 auto). 플래시 없는 렌즈는 거절해도 된다.
     try {
@@ -98,7 +111,6 @@ class PluginCameraSource implements CameraSource {
     _open.value = c;
     _desc = desc;
     final size = c.value.previewSize;
-    final maxZoom = await c.getMaxZoomLevel();
     // previewSize 는 센서(가로) 기준이라 세로 화면에선 바꿔 준다.
     final w = size == null ? 1080 : size.shortestSide.round();
     final h = size == null ? 1440 : size.longestSide.round();
@@ -129,15 +141,17 @@ class PluginCameraSource implements CameraSource {
     final c = _c;
     final desc = _desc;
     if (c == null || desc == null || c.value.isStreamingImages) return;
-    await c.startImageStream((img) {
-      if (_busy) return;
-      _busy = true;
-      try {
-        onFrame(_frameOf(img, desc));
-      } finally {
-        _busy = false;
-      }
-    });
+    await _plugin(
+      () => c.startImageStream((img) {
+        if (_busy) return;
+        _busy = true;
+        try {
+          onFrame(_frameOf(img, desc));
+        } finally {
+          _busy = false;
+        }
+      }),
+    );
   }
 
   static CameraFrame _frameOf(cam.CameraImage img, cam.CameraDescription desc) {
@@ -165,7 +179,7 @@ class PluginCameraSource implements CameraSource {
   @override
   Future<void> stopFrames() async {
     final c = _c;
-    if (c != null && c.value.isStreamingImages) await c.stopImageStream();
+    if (c != null && c.value.isStreamingImages) await _plugin(c.stopImageStream);
   }
 
   @override
@@ -244,7 +258,7 @@ class PluginCameraSource implements CameraSource {
     _open.value = null;
     _desc = null;
     if (c == null) return;
-    if (c.value.isStreamingImages) await c.stopImageStream();
+    if (c.value.isStreamingImages) await c.stopImageStream().catchError((Object _) {});
     await c.dispose();
   }
 }

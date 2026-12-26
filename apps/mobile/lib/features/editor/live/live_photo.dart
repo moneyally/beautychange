@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/filters/lut_files.dart';
 import 'package:beautychange/features/editor/live/baked.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_bend.dart';
@@ -43,14 +44,14 @@ class LutCache {
     String? photo,
   }) {
     if (ColorLook.isLook(filterId)) return _lookTable(filterId, photo);
-    final f = builtInFilters.where((d) => d.id == filterId).firstOrNull;
+    final f = FilterShelf.byId(filterId);
     if (f == null) return Future.error(ArgumentError('모르는 필터: $filterId'));
     final asset = f.lutAsset(lens);
     final skin = f.skinProtect / 100;
     return _tables.putIfAbsent(asset, () async {
-      final data = await (bundle ?? rootBundle).load(asset);
+      final bytes = await loadLutBytes(asset, bundle: bundle);
       // 피부 보호까지 표에 구워 둔다 (filters.yaml skin_protect, 흑백·톤 필터는 0).
-      return await _decodeInIsolate(data.buffer.asUint8List(), skin);
+      return await _decodeInIsolate(bytes, skin);
     });
   }
 
@@ -1286,7 +1287,7 @@ class _LivePhotoState extends State<LivePhoto> {
 
   /// 사진이 뜬 뒤 필터 표를 하나씩 미리 읽어 둔다 — 처음 고르는 필터도 표 읽는 시간(~0.1초) 없이 바로.
   Future<void> _prefetch(int gen) async {
-    for (final f in builtInFilters) {
+    for (final f in FilterShelf.shown) {
       if (!mounted || gen != _gen) return;
       try {
         await widget.luts.table(f.id);

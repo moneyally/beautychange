@@ -72,7 +72,7 @@ const _monoAmount = 100;
 /// 필터 id 의 처음 세기 (따라 한 색감도). 원본이거나 모르는 필터면 null.
 int? filterAmountOf(String? id) => ColorLook.isLook(id)
     ? ((ColorLook.parse(id)?.mono ?? false) ? _monoAmount : lookAmount)
-    : builtInFilters.where((f) => f.id == id).firstOrNull?.rearIntensity;
+    : FilterShelf.byId(id)?.rearIntensity;
 
 /// 필터 그림 하나의 픽셀 (화면 64dp × 2~3배 사이 — 131개를 다 넘겨도 가볍게).
 const _filterPixels = 160;
@@ -265,7 +265,7 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
   }
 
   List<FilterSlot> _order() => FilterOrder.build(
-    filters: builtInFilters,
+    filters: FilterShelf.shown,
     categories: builtInFilterCategories,
     favorites: ref.read(appSettingsProvider).favoriteFilters,
   ).slots;

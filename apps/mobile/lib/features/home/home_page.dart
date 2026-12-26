@@ -254,7 +254,7 @@ class HomePage extends ConsumerWidget {
                     separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
                     itemBuilder: (context, i) {
                       final c = builtInFilterCategories[i];
-                      final first = builtInFilters.firstWhere((f) => f.category == c.id);
+                      final first = FilterShelf.shown.firstWhere((f) => f.category == c.id);
                       return OutlinedButton(
                         onPressed: () => context.push(Routes.cameraWith(filterId: first.id)),
                         child: Text(filterCategoryLabel(l, c.id)),

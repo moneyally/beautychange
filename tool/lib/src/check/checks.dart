@@ -179,7 +179,7 @@ void _checkLabels(Ssot s, Arb arb, Issues issues) {
   for (final p in s.tools.parts) {
     need('tools.yaml.parts[${p.id}]', p.label);
   }
-  for (final f in s.filters.filters) {
+  for (final f in s.filters.filters.where((f) => !f.server)) {
     need('filters.yaml[${f.id}]', f.label);
   }
   for (final c in s.filters.categories) {
@@ -297,6 +297,12 @@ void _checkCopy(Ssot s, Arb ko, List<Arb> others, Issues issues) {
   for (final o in others) {
     for (final e in o.values.entries) {
       rules('app_${o.locale}.arb', e.key, e.value, korean: false);
+    }
+  }
+  // 서버 필터 이름도 화면에 그대로 나가니 같은 문구 규칙을 지킨다 (ADR 0071).
+  for (final f in s.filters.filters.where((f) => f.server)) {
+    for (final n in f.names.entries) {
+      rules('filters.yaml[${f.id}].name', n.key, n.value, korean: n.key == 'ko');
     }
   }
   for (final u in s.permissions.iosUsage) {

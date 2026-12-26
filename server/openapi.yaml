@@ -129,6 +129,60 @@ paths:
       responses:
         "204": { description: 지움 (없던 것이어도) }
         "401": { $ref: "#/components/responses/Error" }
+  /filters:
+    get:
+      operationId: listFilters
+      summary: 서버로 내는 필터 목록 (ADR 0071). 기기 출입증 없이
+      description: ETag 를 주고, 안 바뀌었으면 304. 앱은 켤 때 받아 두고 다음 실행부터 보여 준다. 아직 없으면 version 0.
+      responses:
+        "200":
+          description: 지금 목록 판
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FilterManifest" }
+        "304": { description: 그대로 }
+  /luts/{file}:
+    get:
+      operationId: getFilterLut
+      summary: 필터 색표 PNG (33³, 16비트). 이름이 내용의 sha256 이라 영원히 안 바뀐다
+      parameters:
+        - { name: file, in: path, required: true, schema: { type: string, pattern: "^[0-9a-f]{64}\\.png$" } }
+      responses:
+        "200":
+          description: PNG
+          content: { image/png: { schema: { type: string, format: binary } } }
+        "304": { description: 그대로 }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/luts/{file}:
+    parameters:
+      - { name: file, in: path, required: true, schema: { type: string, pattern: "^[0-9a-f]{64}\\.png$" } }
+    put:
+      operationId: adminPutFilterLut
+      summary: 색표 올리기 (운영자). 몸통이 PNG 그대로, 256KB 까지, 1089×33 16비트 RGB, 이름의 지문과 같아야 한다
+      requestBody:
+        required: true
+        content: { image/png: { schema: { type: string, format: binary } } }
+      responses:
+        "204": { description: 저장 (같은 것을 또 올려도 된다) }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+  /admin/filters:
+    put:
+      operationId: adminPutFilters
+      summary: 새 목록 판 (운영자). 번호는 지금보다 커야 하고, 전에 낸 필터는 빼지 못한다(hidden 으로 숨김만)
+      description: 가리키는 색표는 먼저 올려 두어야 한다 (lut_missing).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FilterManifest" }
+      responses:
+        "200": { description: 받은 판 번호 }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /devices:
     post:
       operationId: createDevice
@@ -748,6 +802,37 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    FilterManifest:
+      type: object
+      additionalProperties: false
+      required: [version, filters]
+      properties:
+        version: { type: integer, minimum: 0 }
+        filters:
+          type: array
+          maxItems: 300
+          items:
+            type: object
+            required: [id, version, category, name, intensity, sha256]
+            properties:
+              id: { type: string, pattern: "^[a-z]+_[a-z0-9_]+$", description: 카테고리 이름으로 시작 }
+              version: { type: string, pattern: "^\\d+\\.\\d+$" }
+              category: { type: string }
+              name: { type: object, required: [ko], additionalProperties: { type: string } }
+              intensity:
+                type: object
+                required: [rear]
+                properties:
+                  rear: { type: integer, minimum: 0, maximum: 100 }
+                  front: { type: integer, minimum: 0, maximum: 100 }
+              sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+              front_sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+              effects: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 100 } }
+              sparkle_style: { type: string }
+              sparkle_source: { type: string }
+              tonal: { type: boolean }
+              skin_protect: { type: integer, minimum: 0, maximum: 100 }
+              hidden: { type: boolean, description: 새로 고르지는 못하게. 이미 쓴 작업은 계속 그린다 }
     EffectPiece:
       type: object
       required: [from]

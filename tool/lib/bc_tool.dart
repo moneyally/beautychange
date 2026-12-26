@@ -19,6 +19,7 @@ export 'src/cameras.dart';
 export 'src/check/checks.dart';
 export 'src/collages.dart';
 export 'src/decor.dart';
+export 'src/filter_push.dart';
 export 'src/gen/legal_gen.dart';
 export 'src/gen/output.dart';
 export 'src/id_photos.dart';

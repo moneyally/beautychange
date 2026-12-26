@@ -282,7 +282,7 @@ Effects effectsOfLayer(FilterLayer layer) {
 /// LUT 자산 경로 → 필터 id (전면 전용 LUT 도 그 필터로).
 String? filterIdOfAsset(String? asset) {
   if (asset == null) return null;
-  for (final f in builtInFilters) {
+  for (final f in FilterShelf.all) {
     if (f.lutAsset(CameraLens.rear) == asset || f.lutAsset(CameraLens.front) == asset) return f.id;
   }
   return null;

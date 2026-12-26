@@ -14,6 +14,7 @@ pub mod credits;
 pub mod db;
 pub mod error;
 pub mod events;
+pub mod filters;
 pub mod health;
 pub mod jobs;
 pub mod limits;
@@ -75,6 +76,13 @@ pub fn router(state: AppState) -> Router {
             "/v1/admin/samples/{id}",
             put(samples::admin_put).delete(samples::admin_delete),
         )
+        .route("/v1/filters", get(filters::list))
+        .route("/v1/luts/{file}", get(filters::lut))
+        .route(
+            "/v1/admin/luts/{file}",
+            put(filters::admin_put_lut).layer(DefaultBodyLimit::max(filters::LUT_MAX_BYTES + 1)),
+        )
+        .route("/v1/admin/filters", put(filters::admin_put_manifest))
         .route("/v1/devices", post(ai::http::create_device))
         .route("/v1/me", get(account::me).delete(account::delete_me))
         .route("/v1/auth/google", post(account::login_google))

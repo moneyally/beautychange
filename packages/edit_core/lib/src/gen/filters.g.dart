@@ -11,6 +11,21 @@ const filterLutSize = 33;
 /// 전면 카메라 기본 강도 = 후면 × 이 값.
 const filterFrontScale = 0.8;
 
+/// 필터가 쓸 수 있는 효과·반짝이 값 (받은 필터를 고를 때 이 밖의 값이면 받지 않는다, ADR 0071).
+const filterEffectNames = <String>[
+  'grain',
+  'vignette',
+  'halation',
+  'dust',
+  'sparkle',
+  'bloom',
+  'flash',
+  'soft',
+  'chroma',
+];
+const filterSparkleStyles = <String>['star', 'cross', 'heart', 'snow', 'rainbow', 'gold'];
+const filterSparkleSources = <String>['highlights', 'glasses', 'face', 'all'];
+
 const builtInFilterCategories = <FilterCategory>[
   FilterCategory(id: 'portrait', label: 'filterCatPortrait'),
   FilterCategory(id: 'daily', label: 'filterCatDaily'),
@@ -26,7 +41,7 @@ const builtInFilterCategories = <FilterCategory>[
   FilterCategory(id: 'season', label: 'filterCatSeason'),
 ];
 
-/// ssot/filters.yaml 의 모든 필터 (135개).
+/// ssot/filters.yaml 의 앱 안 필터 (135개). 서버로 내는 것(ship: server)은 빠진다.
 const builtInFilters = <FilterDef>[
   FilterDef(
     id: 'portrait_neutral',

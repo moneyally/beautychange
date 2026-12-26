@@ -33,6 +33,10 @@ class FilterDef {
     this.sparkleSource,
     this.tonal = false,
     this.sha256,
+    this.frontSha256,
+    this.names = const {},
+    this.downloaded = false,
+    this.hidden = false,
   });
 
   final String id;
@@ -68,18 +72,43 @@ class FilterDef {
   /// 팩에 넣은 LUT PNG 해시. null 이면 아직 만들지 않음.
   final String? sha256;
 
+  /// 전면 전용 LUT 의 해시 (받은 필터가 전면 색표를 따로 가질 때).
+  final String? frontSha256;
+
+  /// 받은 필터의 이름 {언어: 이름}. 앱 안 필터는 비어 있고 [label] 의 ARB 를 쓴다.
+  final Map<String, String> names;
+
+  /// 서버에서 받은 필터 (ADR 0071). LUT 는 앱 폴더에 있다.
+  final bool downloaded;
+
+  /// 받았지만 새로 고르지는 못하는 필터 (서버가 숨겼거나 목록에서 빠짐). 이미 쓴 작업은 계속 그린다.
+  final bool hidden;
+
   /// 렌즈별 기본 강도.
   int defaultIntensity(CameraLens lens, {required double frontScale}) => switch (lens) {
     CameraLens.rear => rearIntensity,
     CameraLens.front => frontIntensity ?? (rearIntensity * frontScale).round(),
   };
 
-  /// 렌즈별 LUT 자산 경로.
+  /// 렌즈별 LUT 경로. 앱 안 필터 = 자산 경로, 받은 필터 = `dl:<해시>` ([downloadedLutSha] 로 푼다).
   String lutAsset(CameraLens lens) {
+    if (downloaded) {
+      return '$downloadedLutPrefix${lens == CameraLens.front && frontSha256 != null ? frontSha256 : sha256}';
+    }
     final lut = lens == CameraLens.front && frontLut != null ? frontLut! : id;
     return 'assets/luts/${lut}_v$version.png';
   }
 
+  /// [lang] 으로 쓴 이름 (받은 필터만). 없으면 한국어, 그것도 없으면 null.
+  String? nameIn(String lang) => names[lang] ?? names['ko'];
+
   /// 사진 메타데이터·분석 이벤트에 남기는 식별자.
   String get ref => '$id@$version';
 }
+
+/// 받은 필터의 LUT 경로 앞머리.
+const downloadedLutPrefix = 'dl:';
+
+/// `dl:<해시>` 면 그 해시, 아니면 null.
+String? downloadedLutSha(String path) =>
+    path.startsWith(downloadedLutPrefix) ? path.substring(downloadedLutPrefix.length) : null;

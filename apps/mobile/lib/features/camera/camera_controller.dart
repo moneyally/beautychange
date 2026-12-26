@@ -214,7 +214,7 @@ class CameraController extends Notifier<CameraViewState> {
 
   static FilterOrder _buildOrder(List<String> favorites, List<SavedLook> saved) =>
       FilterOrder.build(
-        filters: builtInFilters,
+        filters: FilterShelf.shown,
         categories: builtInFilterCategories,
         favorites: favorites,
         cameras: builtInCameras,

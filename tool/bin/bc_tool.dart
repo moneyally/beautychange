@@ -8,7 +8,8 @@ Future<void> main(List<String> args) async {
     ..addCommand(GenCommand())
     ..addCommand(CheckCommand())
     ..addCommand(LutCommand())
-    ..addCommand(SamplesCommand());
+    ..addCommand(SamplesCommand())
+    ..addCommand(FiltersCommand());
   try {
     exitCode = await runner.run(args) ?? 0;
   } on UsageException catch (e) {
@@ -259,6 +260,64 @@ class _SamplesPush extends Command<int> {
       adminToken: token,
     );
     stdout.writeln('올림 ${r.put} · 그대로 ${r.same} · 지움 ${r.removed}');
+    return 0;
+  }
+}
+
+class FiltersCommand extends Command<int> {
+  new() {
+    addSubcommand(_FiltersPush());
+  }
+
+  @override
+  String get name => 'filters';
+
+  @override
+  String get description => '서버로 내는 필터 (ssot/filters.yaml 의 ship: server, ADR 0071)';
+}
+
+class _FiltersPush extends Command<int> {
+  new() {
+    argParser.addOption('server', mandatory: true, help: '서버 주소, 예: https://api.example.com');
+  }
+
+  @override
+  String get name => 'push';
+
+  @override
+  String get description => '서버 필터의 색표와 목록을 우리 서버에 맞춘다. 운영자 토큰은 환경 변수 BC_ADMIN_TOKEN';
+
+  @override
+  Future<int> run() async {
+    final token = Platform.environment['BC_ADMIN_TOKEN'] ?? '';
+    if (token.isEmpty) {
+      stderr.writeln('BC_ADMIN_TOKEN 이 없어요');
+      return 64;
+    }
+    final server = Uri.parse(argResults!.option('server')!);
+    final local = const {'localhost', '127.0.0.1'}.contains(server.host);
+    if (server.scheme != 'https' && !local) {
+      stderr.writeln('토큰이 새지 않게 https 주소만 받아요');
+      return 64;
+    }
+    final s = Ssot.load(Repo.find());
+    final problems = [...s.schemaErrors, ...filterPushProblems(s)];
+    if (problems.isNotEmpty) {
+      problems.forEach(stderr.writeln);
+      stderr.writeln('고칠 것이 있어서 멈췄어요. 서버는 그대로예요');
+      return 1;
+    }
+    final r = await pushFilters(
+      filters: s.filters.filters,
+      repo: s.repo,
+      server: server,
+      adminToken: token,
+    );
+    stdout.writeln(
+      r.changed
+          ? '새 목록 ${r.version}판 · 올린 색표 ${r.luts}'
+          : '목록 그대로 (${r.version}판) · 올린 색표 ${r.luts}',
+    );
     return 0;
   }
 }

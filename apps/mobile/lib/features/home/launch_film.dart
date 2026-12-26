@@ -180,7 +180,7 @@ class _LaunchFilmState extends ConsumerState<LaunchFilm> {
     final job = _queue.then((_) async {
       if (!mounted) return null;
       try {
-        final f = builtInFilters.firstWhere((f) => f.id == c.filterId);
+        final f = FilterShelf.all.firstWhere((f) => f.id == c.filterId);
         final image = await bakeLook(
           widget.photo,
           FilterLayer.camera(c, f, CameraLens.rear),

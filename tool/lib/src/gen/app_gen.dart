@@ -104,11 +104,12 @@ String labelsDart(Ssot s) {
     ..writeln('/// 필터 이름. null 은 원본.')
     ..writeln('String filterLabel(AppLocalizations l, String? filterId) => switch (filterId) {')
     ..writeln('  null => l.filterOriginal,');
-  for (final f in s.filters.filters) {
+  for (final f in s.filters.filters.where((f) => !f.server)) {
     b.writeln('  ${dartStr(f.id)} => l.${f.label},');
   }
   b
-    ..writeln('  _ => filterId,')
+    // 서버에서 받은 필터는 받은 목록의 이름 (ADR 0071).
+    ..writeln('  _ => FilterShelf.nameOf(filterId, l.localeName) ?? filterId,')
     ..writeln('};')
     ..writeln()
     ..writeln(

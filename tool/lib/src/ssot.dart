@@ -409,12 +409,26 @@ class FilterSpec {
     this.sparkleStyle,
     this.sparkleSource,
     this.toneGuard = false,
+    this.server = false,
+    this.names = const {},
+    this.hidden = false,
   });
 
   final String id;
   final String version;
   final String category;
+
+  /// ARB 키. 서버로 내는 필터(ship: server)는 앱에 문구가 없어서 '' 이고 [names] 를 쓴다.
   final String label;
+
+  /// ship: server — 앱에 넣지 않고 서버 목록으로 내보낸다 (ADR 0071).
+  final bool server;
+
+  /// 서버 필터 이름 (언어 → 이름).
+  final Map<String, String> names;
+
+  /// 서버 필터를 새로 고르지 못하게 숨긴다. 한 번 낸 필터는 지우지 않고 이것으로 내린다 (ADR 0071).
+  final bool hidden;
   final int rear;
   final int? front;
   final String? frontLut;
@@ -435,10 +449,17 @@ class FilterSpec {
   /// 생략하면 [toneGuardCategories] 카테고리만 켠다.
   final bool toneGuard;
 
-  String get lutFile => 'apps/mobile/assets/luts/${id}_v$version.png';
-  String? get frontLutFile =>
-      frontLut == null ? null : 'apps/mobile/assets/luts/${frontLut}_v$version.png';
+  /// 색표 PNG 자리. 앱 필터는 앱 assets 에, 서버 필터는 앱에 실리지 않는 [serverLutDir] 에.
+  String get _dir => server ? serverLutDir : 'apps/mobile/assets/luts';
+  String get lutFile => '$_dir/${id}_v$version.png';
+  String? get frontLutFile => frontLut == null ? null : '$_dir/${frontLut}_v$version.png';
 }
+
+/// 서버로 내는 필터의 색표를 두는 곳 (앱 assets 밖, `bc_tool filters push` 가 올린다).
+const serverLutDir = 'design/filters/server_luts';
+
+/// 서버 필터 이름의 최대 글자 수 (필터 띠 칸에 들어가는 길이).
+const serverFilterNameMax = 10;
 
 /// 하이라이트·검정 보호를 기본으로 켜는 카테고리 — 자연스러움이 목표인 묶음.
 /// 필름·디카·무드처럼 날린 흰색·뜬 검정이 의도인 묶음은 끈다 (필터마다 tone_guard 로 바꿀 수 있다).
@@ -486,6 +507,9 @@ class FiltersSpec {
           'sparkle_source',
           'skin_protect',
           'tone_guard',
+          'ship',
+          'name',
+          'hidden',
         })
         ..str('id', pattern: RegExp(r'^[a-z]+_[a-z0-9_]+$'));
       if (!seen.add(id)) errors.add('filters.yaml[$id]: id 가 겹쳐요');
@@ -523,12 +547,34 @@ class FiltersSpec {
       for (final e in exempt) {
         if (!filterExemptions.contains(e)) errors.add('filters.yaml[$id].exempt: 모르는 예외 $e');
       }
+      final server = f.oneOf('ship', const ['app', 'server'], fallback: 'app') == 'server';
+      final names = <String, String>{};
+      if (server) {
+        if (m['label'] != null) {
+          errors.add('filters.yaml[$id]: 서버 필터는 label 대신 name: {ko, en} 을 써요');
+        }
+        final n = Fields('filters.yaml[$id].name', f.obj('name'), errors)..onlyKeys({'ko', 'en'});
+        for (final lang in const ['ko', 'en']) {
+          final v = n.str(lang);
+          if (v.runes.length > serverFilterNameMax) {
+            errors.add(
+              'filters.yaml[$id].name.$lang: $serverFilterNameMax자 이하 (지금 ${v.runes.length}자)',
+            );
+          }
+          names[lang] = v;
+        }
+      } else if (m['name'] != null || m['hidden'] != null) {
+        errors.add('filters.yaml[$id]: name·hidden 은 ship: server 필터만 써요 (앱 필터는 label)');
+      }
       filters.add(
         FilterSpec(
           id: id,
           version: f.str('version', pattern: RegExp(r'^\d+\.\d+$')),
           category: category,
-          label: f.str('label', pattern: RegExp(r'^filter[A-Z][A-Za-z0-9]*$')),
+          label: server ? '' : f.str('label', pattern: RegExp(r'^filter[A-Z][A-Za-z0-9]*$')),
+          server: server,
+          names: names,
+          hidden: f.flag('hidden', fallback: false),
           rear: intensity.integer('rear', min: 0, max: 100),
           front: intensity.optInt('front', min: 0, max: 100),
           frontLut: variants.optStr('front_lut', pattern: RegExp(r'^[a-z0-9_]+$')),

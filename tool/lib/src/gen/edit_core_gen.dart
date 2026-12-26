@@ -115,6 +115,11 @@ String filtersDart(FiltersSpec f) {
     ..writeln('/// 전면 카메라 기본 강도 = 후면 × 이 값.')
     ..writeln('const filterFrontScale = ${dartLit(f.frontScale)};')
     ..writeln()
+    ..writeln('/// 필터가 쓸 수 있는 효과·반짝이 값 (받은 필터를 고를 때 이 밖의 값이면 받지 않는다, ADR 0071).')
+    ..writeln('const filterEffectNames = <String>[${filterEffects.map(dartStr).join(', ')}];')
+    ..writeln('const filterSparkleStyles = <String>[${sparkleStyles.map(dartStr).join(', ')}];')
+    ..writeln('const filterSparkleSources = <String>[${sparkleSources.map(dartStr).join(', ')}];')
+    ..writeln()
     ..writeln('const builtInFilterCategories = <FilterCategory>[');
   for (final c in f.categories) {
     b.writeln('  FilterCategory(id: ${dartStr(c.id)}, label: ${dartStr(c.label)}),');
@@ -122,9 +127,11 @@ String filtersDart(FiltersSpec f) {
   b
     ..writeln('];')
     ..writeln()
-    ..writeln('/// ssot/filters.yaml 의 모든 필터 (${f.filters.length}개).')
+    ..writeln(
+      '/// ssot/filters.yaml 의 앱 안 필터 (${f.filters.where((x) => !x.server).length}개). 서버로 내는 것(ship: server)은 빠진다.',
+    )
     ..writeln('const builtInFilters = <FilterDef>[');
-  for (final x in f.filters) {
+  for (final x in f.filters.where((x) => !x.server)) {
     b
       ..writeln('  FilterDef(')
       ..writeln('    id: ${dartStr(x.id)},')

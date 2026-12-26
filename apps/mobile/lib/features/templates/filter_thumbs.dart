@@ -54,7 +54,7 @@ class FilterThumbs {
       // 앱 폴더를 못 읽으면 앱 안에 든 견본만.
     }
     return (
-      of: assignSamples(builtInFilters, bundled: bundledSamples, server: server),
+      of: assignSamples(FilterShelf.all, bundled: bundledSamples, server: server),
       store: kept,
     );
   }();
@@ -154,7 +154,7 @@ class FilterThumbs {
     return _line(key, null, () async {
       if (_disposed) return null;
       try {
-        final f = builtInFilters.firstWhere((f) => f.id == c.filterId);
+        final f = FilterShelf.all.firstWhere((f) => f.id == c.filterId);
         final baked = await bakeLook(
           await _asset(sample == null ? sampleAsset : '$sampleDir$sample.webp'),
           FilterLayer.camera(c, f, CameraLens.rear),

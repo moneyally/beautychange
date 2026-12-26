@@ -262,7 +262,7 @@ String filterLabel(AppLocalizations l, String? filterId) => switch (filterId) {
   'season_winter' => l.filterSeasonWinter,
   'season_holiday' => l.filterSeasonHoliday,
   'season_barley' => l.filterSeasonBarley,
-  _ => filterId,
+  _ => FilterShelf.nameOf(filterId, l.localeName) ?? filterId,
 };
 
 String filterCategoryLabel(AppLocalizations l, String categoryId) => switch (categoryId) {

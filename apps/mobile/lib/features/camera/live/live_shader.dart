@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/core/filters/lut_files.dart';
 import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
@@ -23,8 +24,7 @@ final Map<String, ui.Image> _lutReady = {};
 Future<ui.Image?> lutStripImage(String asset, {AssetBundle? bundle}) =>
     _lutImages.putIfAbsent(asset, () async {
       try {
-        final data = await (bundle ?? rootBundle).load(asset);
-        final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+        final codec = await ui.instantiateImageCodec(await loadLutBytes(asset, bundle: bundle));
         final frame = await codec.getNextFrame();
         codec.dispose();
         return _lutReady[asset] = frame.image;

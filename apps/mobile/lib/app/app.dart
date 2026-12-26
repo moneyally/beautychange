@@ -5,6 +5,7 @@ import 'package:beautychange/core/analytics/session_tracker.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
+import 'package:beautychange/features/filters/filter_store.dart';
 import 'package:beautychange/features/samples/sample_store.dart';
 import 'package:beautychange/features/sticker/my_stickers.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -18,10 +19,11 @@ class BeautychangeApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // 켤 때 한 번 원격 설정을 받아 둔다 (적용은 다음 실행).
-    // 견본 사진도 서버 것으로 맞춰 둔다 (보이는 것은 다음 실행부터).
+    // 견본 사진·필터도 서버 것으로 맞춰 둔다 (보이는 것은 다음 실행부터).
     ref
       ..listen(remoteConfigSyncProvider, (_, _) {})
       ..listen(sampleSyncProvider, (_, _) {})
+      ..listen(filterSyncProvider, (_, _) {})
       ..listen(stickerSweepProvider, (_, _) {})
       ..listen(proLinkProvider, (_, _) {});
     stickerImages.mine = ref.read(myStickersProvider).file;

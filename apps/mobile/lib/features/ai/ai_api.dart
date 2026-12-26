@@ -206,6 +206,12 @@ abstract interface class AiApi {
   /// 견본 사진 한 장 (WebP). 이름이 곧 내용 확인값이다.
   Future<Uint8List> sampleImage(String sha256);
 
+  /// 서버로 내는 필터 목록 (ADR 0071). 출입증 없이. 모양은 앱이 parseFilterDrop 으로 다시 본다.
+  Future<Object?> filters();
+
+  /// 필터 색표 한 장 (PNG). 이름이 곧 내용 확인값이다.
+  Future<Uint8List> filterLut(String sha256);
+
   /// 템플릿별 인기 수 (최근 14일 끝까지 만든 수, 적게 쓰였으면 빈 값)와 멈춘 템플릿. 출입증 없이.
   Future<TemplateStats> templateStats();
 
@@ -439,6 +445,13 @@ class HttpAiApi implements AiApi {
   @override
   Future<Uint8List> sampleImage(String sha256) =>
       _send('GET', '/v1/media/$sha256.webp', auth: false);
+
+  @override
+  Future<Object?> filters() async =>
+      jsonDecode(utf8.decode(await _send('GET', '/v1/filters', auth: false)));
+
+  @override
+  Future<Uint8List> filterLut(String sha256) => _send('GET', '/v1/luts/$sha256.png', auth: false);
 
   @override
   Future<AiMe> passwordSignup({

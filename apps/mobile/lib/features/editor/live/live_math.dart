@@ -671,12 +671,7 @@ class LiveRecipe {
     Map<String, Object?>? flashOp,
     Map<String, Object?>? softOp,
   ) {
-    FilterDef? def;
-    if (filterId != null) {
-      for (final f in builtInFilters) {
-        if (f.id == filterId) def = f;
-      }
-    }
+    final def = FilterShelf.byId(filterId);
     final k = def == null || def.rearIntensity == 0 ? 0.0 : amount / (def.rearIntensity / 100);
     double fx(String key) => ((def?.effects[key] ?? 0) / 100 * k).clamp(0.0, 1.0);
     double p(Map<String, Object?> m, String key, num fallback) =>

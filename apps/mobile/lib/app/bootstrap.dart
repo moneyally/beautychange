@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:beautychange/app/analytics_sink.dart';
 import 'package:beautychange/app/app.dart';
 import 'package:beautychange/app/app_data.dart';
@@ -6,9 +8,11 @@ import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/config/remote_config_store.dart';
 import 'package:beautychange/core/db/app_database.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/filters/lut_files.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/filters/filter_store.dart';
 import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
@@ -32,6 +36,8 @@ Future<void> bootstrap({List<Override> extra = const [], Widget Function(Widget 
     openAppData(open: AppDatabase.open, folder: getApplicationSupportDirectory),
     SecureTokenStore.load(const PlatformSecretBox(), prefs),
   ).wait;
+  // 받은 필터를 첫 화면 전에 끼워 둔다 — 띠·편집기·저장이 처음부터 같은 목록을 본다 (ADR 0071).
+  await installDownloadedFilters(getApplicationSupportDirectory);
   final billing = await RevenueCatBillingService.create().catchError(
     (Object _) => const UnavailableBillingService() as BillingService,
   );
@@ -53,6 +59,17 @@ Future<void> bootstrap({List<Override> extra = const [], Widget Function(Widget 
       child: root(const BeautychangeApp()),
     ),
   );
+}
+
+/// 받은 필터를 [FilterShelf] 에 넣는다. 못 읽어도 앱은 켜진다 (앱 안 필터만).
+Future<void> installDownloadedFilters(Future<Directory> Function() folder) async {
+  try {
+    final dir = filterDirOf(await folder());
+    LutFiles.downloaded = dir;
+    FilterShelf.install(await FilterStore(dir).load());
+  } on Object {
+    FilterShelf.install(const []);
+  }
 }
 
 /// 앱에 넣은 글꼴(OFL)·스티커(MIT)의 사용 허락을 오픈소스 라이선스 화면에 보인다 (둘 다 허락 조건).

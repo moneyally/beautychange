@@ -199,7 +199,7 @@ class _TemplatesPageState extends ConsumerState<TemplatesPage> {
     final category = ref.watch(aiTemplatesCategoryProvider);
     final all = mixTemplateItems(
       ai: ai ? ref.watch(aiTemplatesProvider) : const [],
-      filters: builtInFilters,
+      filters: FilterShelf.shown,
     );
     final made = ai
         ? {

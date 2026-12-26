@@ -81,7 +81,7 @@ const _skinTools = <String, String>{
 
 /// 영상에 입힐 수 있는 필터. 반짝이는 얼굴·빛 자리를 장면마다 찾아야 해서 뺀다.
 final List<FilterDef> videoFilters = [
-  for (final f in builtInFilters)
+  for (final f in FilterShelf.shown)
     if ((f.effects['sparkle'] ?? 0) == 0) f,
 ];
 

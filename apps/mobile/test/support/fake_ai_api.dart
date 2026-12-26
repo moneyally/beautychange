@@ -172,6 +172,20 @@ class FakeAiApi implements AiApi {
     return sampleFiles[sha256] ?? (throw const AiApiException('not_found', 404));
   }
 
+  /// 서버 필터 목록과 색표들 (목록이 없으면 서버에 못 닿은 것).
+  Object? serverFilters;
+  final Map<String, Uint8List> lutFiles = {};
+  final List<String> lutFetches = [];
+
+  @override
+  Future<Object?> filters() async => serverFilters ?? (throw const AiApiException('network'));
+
+  @override
+  Future<Uint8List> filterLut(String sha256) async {
+    lutFetches.add(sha256);
+    return lutFiles[sha256] ?? (throw const AiApiException('not_found', 404));
+  }
+
   /// 받은 이용 통계 묶음.
   final List<(String, List<Map<String, Object>>)> sentEvents = [];
 

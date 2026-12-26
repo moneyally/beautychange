@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:edit_core/src/catalog/filter_def.dart';
-import 'package:edit_core/src/gen/filters.g.dart';
+import 'package:edit_core/src/catalog/filter_shelf.dart';
 import 'package:edit_core/src/gen/tools.g.dart';
 import 'package:edit_core/src/model/edit_op.dart';
 import 'package:edit_core/src/model/edit_stack.dart';
@@ -68,7 +68,9 @@ class RenderPlan {
     Iterable<FilterDef>? filters,
   }) {
     final reg = registry ?? ToolRegistry.builtIn;
-    final catalog = filters == null ? _builtInFilters : {for (final f in filters) f.id: f};
+    final catalog = filters == null
+        ? {for (final f in FilterShelf.all) f.id: f}
+        : {for (final f in filters) f.id: f};
     final dropped = <String, DropReason>{};
     final pending = <String>[];
     final active = stack.active;
@@ -196,8 +198,6 @@ class RenderPlan {
     for (final s in [...baked, ...steps])
       if (s.tool.tier == ToolTier.pro) s.tool.id,
   };
-
-  static final Map<String, FilterDef> _builtInFilters = {for (final f in builtInFilters) f.id: f};
 
   static FilterDef? _lookup(Map<String, FilterDef> catalog, RenderStep s) =>
       s.tool.id == 'filter.lut' ? catalog[s.params['filter']] : null;

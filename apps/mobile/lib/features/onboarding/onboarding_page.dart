@@ -210,7 +210,7 @@ class _ValueStepState extends ConsumerState<_ValueStep> {
         final photo = _photo ??= await _load();
         if (!mounted) return;
         final c = builtInCameras[i];
-        final f = builtInFilters.firstWhere((f) => f.id == c.filterId);
+        final f = FilterShelf.all.firstWhere((f) => f.id == c.filterId);
         final image = await bakeLook(photo, FilterLayer.camera(c, f, CameraLens.rear), luts);
         if (!mounted) return image.dispose();
         setState(() {

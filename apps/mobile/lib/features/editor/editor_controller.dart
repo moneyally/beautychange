@@ -434,7 +434,7 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
         ),
       );
     }
-    final filter = builtInFilters.where((f) => f.id == args.filterId).firstOrNull;
+    final filter = FilterShelf.byId(args.filterId);
     if (filter != null) {
       final session = args.opsJson == null ? null : 'camera.${now.microsecondsSinceEpoch}';
       for (final op in lookOps(filter.id, _amountOf(filter), _argOps(), at: now)) {

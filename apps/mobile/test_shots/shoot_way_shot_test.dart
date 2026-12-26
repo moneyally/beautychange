@@ -86,7 +86,6 @@ void main() {
     );
     source.onFrame!(frame);
     await rest(40);
-    await tester.tap(find.byKey(const ValueKey('camera.ways')));
     await rest(10);
     await shot('w1_ways');
     await tester.tap(find.byKey(const ValueKey('camera.way.loop')));

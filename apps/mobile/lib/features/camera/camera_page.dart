@@ -89,9 +89,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
 
   int _timerSeconds = 0;
 
-  /// 셔터를 누르면 무엇을 찍나. 줄([_waysOpen])은 처음엔 접혀 있고, 사진이 아닌 걸 고르면 접어도 보인다.
+  /// 셔터를 누르면 무엇을 찍나. 왼쪽 아이콘(∞ · 칸 · ⏹)을 누르면 그것, 다시 누르면 사진.
   ShootWay _way = ShootWay.photo;
-  bool _waysOpen = false;
 
   /// 네컷을 찍는 중이면 지금까지 찍은 사진.
   List<String>? _four;
@@ -672,10 +671,9 @@ class _CameraPageState extends ConsumerState<CameraPage>
   // ---- 찍는 방식 (ADR 0063) ----
 
   void _setWay(ShootWay way) {
-    if (_way == way) return;
     unawaited(HapticFeedback.selectionClick());
     _cancelCountdown();
-    setState(() => _way = way);
+    setState(() => _way = _way == way ? ShootWay.photo : way);
   }
 
   Future<void> _shootLoop() async {
@@ -968,7 +966,6 @@ class _CameraPageState extends ConsumerState<CameraPage>
         ? _hold
         : null;
     final ways = [
-      ShootWay.photo,
       if (_camera.canLoop) ShootWay.loop,
       ShootWay.four,
       if (_camera.canRecord) ShootWay.handsFree,
@@ -1095,12 +1092,9 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                     ],
                                   ),
                                 ),
-                                // 인스타처럼 왼쪽 위: 닫기, 그 밑 세로 도구 줄.
                                 if (!_picking && !busy)
-                                  Positioned(
-                                    left: BcSpace.xs,
-                                    top: BcSpace.xs,
-                                    child: _SideTools(
+                                  Positioned.fill(
+                                    child: _Tools(
                                       state: s,
                                       timerSeconds: _timerSeconds,
                                       beautyOn: settings.beautyOn,
@@ -1117,12 +1111,9 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                           _ => 0,
                                         };
                                       }),
+                                      ways: ways,
                                       way: _way,
-                                      waysOpen: _waysOpen,
-                                      onWays: () => setState(() {
-                                        _waysOpen = !_waysOpen;
-                                        if (!_waysOpen) _way = ShootWay.photo;
-                                      }),
+                                      onWay: _setWay,
                                       more: _moreTools,
                                       onMore: () => setState(() => _moreTools = !_moreTools),
                                       spins: _spins,
@@ -1155,7 +1146,6 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                     s.zoom <= 1 &&
                                     _countdown == null &&
                                     !_picking &&
-                                    !_waysOpen &&
                                     !settings.videoTried)
                                   Positioned(
                                     bottom: BcSpace.md + FilterCarousel.height + BcSpace.sm,
@@ -1164,30 +1154,20 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                     child: _ShutterHint(l.cameraVideoHint),
                                   ),
                                 if (s.status == CameraStatus.ready &&
-                                    _waysOpen &&
+                                    _way != ShootWay.photo &&
                                     !busy &&
+                                    s.zoom <= 1 &&
                                     _countdown == null &&
                                     !_picking)
                                   Positioned(
                                     bottom: BcSpace.md + FilterCarousel.height + BcSpace.sm,
                                     left: 0,
                                     right: 0,
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      spacing: BcSpace.sm,
-                                      children: [
-                                        ShootWayRow(ways: ways, selected: _way, onSelect: _setWay),
-                                        _ShutterHint(
-                                          _way == ShootWay.photo && !_camera.canRecord
-                                              ? ''
-                                              : _way.hint(
-                                                  l,
-                                                  every: _timerSeconds == 0
-                                                      ? fourCutEvery
-                                                      : _timerSeconds,
-                                                ),
-                                        ),
-                                      ],
+                                    child: _ShutterHint(
+                                      _way.hint(
+                                        l,
+                                        every: _timerSeconds == 0 ? fourCutEvery : _timerSeconds,
+                                      ),
                                     ),
                                   ),
                                 // 필터 띠: 미리보기 아래쪽 전체 너비. 가운데 = 셔터 고리 안 = 지금 필터.
@@ -1203,6 +1183,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                       state: s,
                                       countingDown: _countdown != null,
                                       alone: _four != null,
+                                      way: _way,
                                       onShutter: s.status == CameraStatus.ready ? _onShutter : null,
                                       hold: hold,
                                       onRecordHandsFree: hold == null
@@ -1439,9 +1420,9 @@ class _Message extends StatelessWidget {
   );
 }
 
-/// 왼쪽 세로 도구 줄 (인스타 카메라 배치): 닫기 · 보정 · 얼굴 효과 · 타이머 · 비율 · 돌리기 · 구도 선.
-/// 밝은 장면에서도 보이게 반투명 검은 동그라미 위에 흰 아이콘.
-class _SideTools extends StatelessWidget {
+/// 미리보기 위 단추들 (오너가 고른 배치, 2026-12-26): 왼쪽 위 닫기 · 위 가운데 타이머 · 오른쪽 위 더 보기(비율·돌리기·구도 선),
+/// 왼쪽 가운데 세로로 얼굴 효과 · 보정 · ∞ · 네컷 · 손 떼고. 바탕 없이 아이콘만 — 화면을 덜 가린다.
+class _Tools extends StatelessWidget {
   const new({
     required this.state,
     required this.timerSeconds,
@@ -1456,17 +1437,15 @@ class _SideTools extends StatelessWidget {
     required this.onRotate,
     required this.onRatio,
     required this.onGrid,
+    required this.ways,
     required this.way,
-    required this.waysOpen,
-    required this.onWays,
+    required this.onWay,
     required this.more,
     required this.onMore,
     this.drawsFaceEffects = true,
   });
 
   final CameraViewState state;
-
-  /// 엔진이 얼굴 보정·얼굴 효과를 그리는가. 실시간 카메라 엔진(ADR 0023)은 못 그려서 그 버튼을 숨긴다.
 
   /// 얼굴 효과 버튼 (실시간 엔진도 얼굴을 찾을 수 있으면 그린다, ADR 0034).
   final bool drawsFaceEffects;
@@ -1485,12 +1464,24 @@ class _SideTools extends StatelessWidget {
   final VoidCallback onRatio;
   final VoidCallback onGrid;
 
-  /// 비율·돌리기·구도 선까지 펼쳤나. 평소엔 자주 쓰는 셋만 사진 위에 둔다.
+  /// 이 기기가 할 수 있는 찍는 방식과 지금 고른 것 (사진이면 아무것도 안 켜짐).
+  final List<ShootWay> ways;
   final ShootWay way;
-  final bool waysOpen;
-  final VoidCallback onWays;
+  final ValueChanged<ShootWay> onWay;
+
+  /// 비율·돌리기·구도 선을 펼쳤나.
   final bool more;
   final VoidCallback onMore;
+
+  static const double _iconSize = 30;
+
+  static Widget _scrolls(bool on, Widget child) => on
+      ? Align(
+          alignment: Alignment.topCenter,
+          widthFactor: 1,
+          child: SingleChildScrollView(child: child),
+        )
+      : child;
 
   @override
   Widget build(BuildContext context) {
@@ -1504,99 +1495,147 @@ class _SideTools extends StatelessWidget {
     };
     final style = IconButton.styleFrom(
       foregroundColor: p.onCamera,
-      backgroundColor: p.camera.withValues(alpha: 0.35),
       disabledForegroundColor: p.onCameraMuted,
+      iconSize: _iconSize,
     );
-    Widget gap() => const SizedBox(height: BcSpace.xs);
+    // 고른 방식은 흰 동그라미에 검은 아이콘.
+    final picked = IconButton.styleFrom(
+      foregroundColor: p.camera,
+      backgroundColor: p.onCamera,
+      iconSize: _iconSize,
+    );
+    final left = [
+      if (drawsFaceEffects)
+        IconButton(
+          tooltip: l.faceEffectTray,
+          style: style,
+          onPressed: onFaceEffects,
+          isSelected: state.faceEffect != null,
+          icon: const Icon(Icons.emoji_emotions_outlined),
+          selectedIcon: const Icon(Icons.emoji_emotions),
+        ),
+      IconButton(
+        tooltip: l.cameraBeautyAdjust,
+        style: style,
+        onPressed: onBeauty,
+        isSelected: beautyOpen || beautyOn,
+        icon: const Icon(Icons.face_retouching_off),
+        selectedIcon: const Icon(Icons.face_retouching_natural),
+      ),
+      for (final w in ways)
+        IconButton(
+          key: ValueKey('camera.way.${w.name}'),
+          tooltip: w.label(l),
+          style: w == way ? picked : style,
+          isSelected: w == way,
+          onPressed: () => onWay(w),
+          icon: Icon(w.icon, shadows: w == way ? const [] : null),
+        ),
+    ];
     return IconTheme(
-      data: IconThemeData(color: p.onCamera),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      // 밝은 배경에서도 흰 아이콘이 보이게.
+      data: IconThemeData(
+        color: p.onCamera,
+        shadows: [Shadow(color: p.camera.withValues(alpha: 0.45), blurRadius: BcSpace.sm)],
+      ),
+      child: Stack(
         children: [
-          IconButton(
-            tooltip: l.commonClose,
-            style: style,
-            onPressed: onClose,
-            icon: const Icon(Icons.close),
+          Positioned(
+            left: BcSpace.xs,
+            top: BcSpace.xs,
+            child: IconButton(
+              tooltip: l.commonClose,
+              style: style,
+              onPressed: onClose,
+              icon: const Icon(Icons.close),
+            ),
           ),
           if (ready) ...[
-            const SizedBox(height: BcSpace.md),
-            ...[
-              IconButton(
-                tooltip: l.cameraBeautyAdjust,
-                style: style,
-                onPressed: onBeauty,
-                isSelected: beautyOpen || beautyOn,
-                icon: const Icon(Icons.face_retouching_off),
-                selectedIcon: const Icon(Icons.face_retouching_natural),
+            Positioned(
+              top: BcSpace.xs,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: IconButton(
+                  tooltip: l.cameraTimer,
+                  style: style,
+                  onPressed: onTimer,
+                  icon: timerSeconds == 0
+                      ? const Icon(Icons.timer_outlined)
+                      : _Glyph('${timerSeconds}s', color: p.onCamera),
+                ),
               ),
-              gap(),
-            ],
-            if (drawsFaceEffects) ...[
-              IconButton(
-                tooltip: l.faceEffectTray,
-                style: style,
-                onPressed: onFaceEffects,
-                isSelected: state.faceEffect != null,
-                icon: const Icon(Icons.emoji_emotions_outlined),
-                selectedIcon: const Icon(Icons.emoji_emotions),
-              ),
-              gap(),
-            ],
-            IconButton(
-              tooltip: l.cameraTimer,
-              style: style,
-              onPressed: onTimer,
-              icon: timerSeconds == 0
-                  ? const Icon(Icons.timer_outlined)
-                  : _Glyph('${timerSeconds}s', color: p.onCamera),
             ),
-            gap(),
-            IconButton(
-              key: const ValueKey('camera.ways'),
-              tooltip: l.shootWays,
-              style: style,
-              onPressed: onWays,
-              isSelected: waysOpen,
-              icon: const Icon(Icons.motion_photos_on_outlined),
-              selectedIcon: const Icon(Icons.motion_photos_on),
+            Positioned(
+              right: BcSpace.xs,
+              top: BcSpace.xs,
+              // 펼쳐도 셔터 띠를 안 넘는다.
+              bottom: more ? BcSpace.md + FilterCarousel.height : null,
+              child: _scrolls(
+                more,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: BcSpace.xs,
+                  children: [
+                    IconButton(
+                      key: const ValueKey('camera.more'),
+                      tooltip: more ? l.cameraLessTools : l.cameraMoreTools,
+                      style: style,
+                      onPressed: onMore,
+                      icon: Icon(more ? Icons.keyboard_arrow_up : Icons.tune),
+                    ),
+                    if (more) ...[
+                      IconButton(
+                        tooltip: l.cameraRatio,
+                        style: style,
+                        onPressed: onRatio,
+                        icon: _Glyph(ratio, color: p.onCamera),
+                      ),
+                      // 돌리기: 누를 때마다 90° → 180° → 270° → 처음. 돌린 상태면 각도를 보여준다.
+                      IconButton(
+                        key: const ValueKey('camera.rotate'),
+                        tooltip: l.cameraRotate,
+                        style: style,
+                        onPressed: onRotate,
+                        icon: spins % 4 == 0
+                            ? const Icon(Icons.rotate_90_degrees_cw_outlined)
+                            : _Glyph('${spins % 4 * 90}°', color: p.onCamera),
+                      ),
+                      IconButton(
+                        tooltip: grid ? l.cameraGridOn : l.cameraGridOff,
+                        style: style,
+                        onPressed: onGrid,
+                        isSelected: grid,
+                        icon: const Icon(Icons.grid_off),
+                        selectedIcon: const Icon(Icons.grid_on),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-            if (more) ...[
-              gap(),
-              IconButton(
-                tooltip: l.cameraRatio,
-                style: style,
-                onPressed: onRatio,
-                icon: _Glyph(ratio, color: p.onCamera),
+            Positioned(
+              left: BcSpace.xs,
+              top: BcSize.touchTarget + BcSpace.sm,
+              // 셔터 띠와 그 위 안내 한 줄은 비워 둔다.
+              bottom: BcSpace.md + FilterCarousel.height + BcSpace.xxl,
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // 짧은 화면에서는 사이를 좁힌다.
+                  final room = (box.maxHeight - left.length * BcSize.touchTarget) / left.length;
+                  // 그래도 모자라면(가로로 든 폰) 밀어서 본다.
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: box.maxHeight),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: room.clamp(0, BcSpace.md).toDouble(),
+                        children: left,
+                      ),
+                    ),
+                  );
+                },
               ),
-              gap(),
-              // 돌리기: 누를 때마다 90° → 180° → 270° → 처음. 돌린 상태면 각도를 보여준다.
-              IconButton(
-                key: const ValueKey('camera.rotate'),
-                tooltip: l.cameraRotate,
-                style: style,
-                onPressed: onRotate,
-                icon: spins % 4 == 0
-                    ? const Icon(Icons.rotate_90_degrees_cw_outlined)
-                    : _Glyph('${spins % 4 * 90}°', color: p.onCamera),
-              ),
-              gap(),
-              IconButton(
-                tooltip: grid ? l.cameraGridOn : l.cameraGridOff,
-                style: style,
-                onPressed: onGrid,
-                isSelected: grid,
-                icon: const Icon(Icons.grid_off),
-                selectedIcon: const Icon(Icons.grid_on),
-              ),
-            ],
-            gap(),
-            IconButton(
-              key: const ValueKey('camera.more'),
-              tooltip: more ? l.cameraLessTools : l.cameraMoreTools,
-              style: style,
-              onPressed: onMore,
-              icon: Icon(more ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
             ),
           ],
         ],
@@ -1776,7 +1815,13 @@ class _StatusBanners extends StatelessWidget {
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
-        padding: const EdgeInsets.all(BcSpace.md),
+        // 위 가운데 타이머 아래.
+        padding: const EdgeInsets.fromLTRB(
+          BcSpace.md,
+          BcSize.touchTarget + BcSpace.sm,
+          BcSpace.md,
+          BcSpace.md,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2090,7 +2135,11 @@ class FilterCarousel extends StatefulWidget {
     this.liveThumbs,
     this.onEditLook,
     this.alone = false,
+    this.way = ShootWay.photo,
   });
+
+  /// 셔터 안에 보일 찍는 방식 (사진이면 지금 필터 그대로).
+  final ShootWay way;
 
   /// 옆 동그라미를 감추고 못 밀게 (네컷을 찍는 중). 동영상을 찍는 중엔 알아서 그렇게 된다.
   final bool alone;
@@ -2278,6 +2327,19 @@ class _FilterCarouselState extends State<FilterCarousel> {
                                   ? Colors.transparent
                                   : p.onCamera.withValues(alpha: 0.9),
                             ),
+                            // 무엇을 찍을지 셔터에도 보인다 (누르기 전에 헷갈리지 않게).
+                            child: widget.way == ShootWay.photo
+                                ? null
+                                : Padding(
+                                    padding: const EdgeInsets.all(BcSpace.xs),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: p.onCamera,
+                                      ),
+                                      child: Icon(widget.way.icon, color: p.camera, size: 30),
+                                    ),
+                                  ),
                           ),
                         ),
                 ),

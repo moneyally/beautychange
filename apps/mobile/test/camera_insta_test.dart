@@ -43,27 +43,24 @@ final Finder preview = find.byKey(const ValueKey('camera.preview'));
 
 void main() {
   group('배치', () {
-    testWidgets('닫기와 도구는 왼쪽 위 세로 줄, 최근 사진은 왼쪽 아래, 전환은 오른쪽 아래', (tester) async {
+    testWidgets('위: 닫기·타이머·더 보기, 왼쪽 가운데 세로로 효과·보정·찍는 방식, 최근 사진은 왼쪽 아래, 전환은 오른쪽 아래', (tester) async {
       await openCamera(tester);
-      final close = tester.getCenter(find.byTooltip(en.commonClose));
-      final tools = [
-        en.cameraBeautyAdjust,
-        en.faceEffectTray,
-        en.cameraTimer,
-        en.cameraMoreTools,
-      ].map((t) => tester.getCenter(find.byTooltip(t))).toList();
+      Offset at(String tip) => tester.getCenter(find.byTooltip(tip));
+      final close = at(en.commonClose);
+      final width = tester.getSize(find.byType(Scaffold).first).width;
       // 가끔 쓰는 셋은 펼쳤을 때만 (사진을 덮지 않게).
       for (final t in [en.cameraRatio, en.cameraRotate, en.cameraGridOff]) {
         expect(find.byTooltip(t), findsNothing);
       }
-      final width = tester.getSize(find.byType(Scaffold).first).width;
-      for (final t in tools) {
-        expect(t.dx, closeTo(close.dx, 1), reason: '세로 한 줄');
-        expect(t.dx, lessThan(width / 4));
-        expect(t.dy, greaterThan(close.dy));
+      expect(at(en.cameraTimer).dx, closeTo(width / 2, 1));
+      expect(at(en.cameraMoreTools).dx, greaterThan(width * 3 / 4));
+      for (final t in [en.cameraTimer, en.cameraMoreTools]) {
+        expect(at(t).dy, closeTo(close.dy, 1), reason: '위 한 줄');
       }
-      for (var i = 1; i < tools.length; i++) {
-        expect(tools[i].dy, greaterThan(tools[i - 1].dy));
+      final tools = [en.faceEffectTray, en.cameraBeautyAdjust, en.shootFour].map(at).toList();
+      for (final (i, t) in tools.indexed) {
+        expect(t.dx, closeTo(close.dx, 1), reason: '세로 한 줄');
+        expect(t.dy, greaterThan(i == 0 ? close.dy : tools[i - 1].dy));
       }
       final shutter = tester.getCenter(find.bySemanticsLabel(en.cameraShutter));
       final flip = tester.getCenter(find.byTooltip(en.cameraFlip));

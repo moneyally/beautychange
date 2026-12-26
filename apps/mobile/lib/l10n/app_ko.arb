@@ -5782,15 +5782,11 @@
   "@videoEditRatioHint": {
     "description": "비율을 고른 뒤 안내"
   },
-  "shootWays": "찍는 방식",
-  "@shootWays": {
-    "description": "찍기 화면 왼쪽 도구: 사진·왔다갔다·네컷·손 떼고 고르는 줄 열기"
-  },
   "shootPhoto": "사진",
   "@shootPhoto": {
     "description": "찍는 방식: 톡 = 사진, 꾹 = 동영상"
   },
-  "shootLoop": "왔다갔다",
+  "shootLoop": "무한 반복",
   "@shootLoop": {
     "description": "찍는 방식: 앞으로 갔다가 되돌아오는 짧은 영상 (다른 서비스 이름을 쓰지 않는다)"
   },

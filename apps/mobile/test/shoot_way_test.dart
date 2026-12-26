@@ -20,6 +20,7 @@ import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show IconButton;
 
 import 'camera_live_test.dart' show FakeFaces;
 import 'support/face_fixture.dart';
@@ -264,7 +265,6 @@ void main() {
 
   group('화면', () {
     Finder way(ShootWay w) => find.byKey(ValueKey('camera.way.${w.name}'));
-    final ways = find.byKey(const ValueKey('camera.ways'));
 
     Future<(TestApp, _Camera)> open(WidgetTester tester, {AppSettings? settings}) async {
       final camera = _Camera();
@@ -286,10 +286,6 @@ void main() {
     }
 
     Future<void> choose(WidgetTester tester, ShootWay w) async {
-      await tester.tap(ways);
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.ensureVisible(way(w));
-      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(way(w));
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -302,21 +298,28 @@ void main() {
 
     CameraViewState stateOf(TestApp app) => app.container.read(cameraControllerProvider);
 
-    testWidgets('처음엔 접혀 있고, 열면 네 가지 · 닫으면 사진으로 돌아온다', (tester) async {
-      final (_, _) = await open(tester);
-      expect(way(ShootWay.loop), findsNothing);
-      await tester.tap(ways);
-      await tester.pump(const Duration(milliseconds: 300));
-      for (final w in ShootWay.values) {
-        expect(way(w), findsOneWidget);
+    testWidgets('왼쪽에 ∞·칸·⏹ 아이콘이 바로 보이고, 누르면 켜지고 다시 누르면 사진으로 돌아온다', (tester) async {
+      final (_, camera) = await open(tester);
+      final shutter = find.byKey(const ValueKey('camera.shutter'));
+      Finder inShutter(ShootWay w) => find.descendant(of: shutter, matching: find.byIcon(w.icon));
+      bool on(ShootWay w) => tester.widget<IconButton>(way(w)).isSelected!;
+      for (final w in [ShootWay.loop, ShootWay.four, ShootWay.handsFree]) {
+        expect(on(w), isFalse);
+        expect(inShutter(w), findsNothing);
       }
-      final row = tester.getTopLeft(way(ShootWay.photo)).dy;
-      await tester.tap(way(ShootWay.loop));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(tester.getTopLeft(way(ShootWay.photo)).dy, row, reason: '골라도 줄이 튀지 않는다');
-      await tester.tap(ways);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(way(ShootWay.loop), findsNothing);
+      await choose(tester, ShootWay.loop);
+      expect(on(ShootWay.loop), isTrue);
+      expect(inShutter(ShootWay.loop), findsOneWidget, reason: '셔터에도 무엇을 찍을지 보인다');
+      expect(find.text(en.shootLoopHint), findsOneWidget);
+      // 다른 걸 누르면 바로 옮겨 간다.
+      await choose(tester, ShootWay.four);
+      expect((on(ShootWay.loop), on(ShootWay.four)), (false, true));
+      await choose(tester, ShootWay.four);
+      expect(on(ShootWay.four), isFalse);
+      expect(find.text(en.shootLoopHint), findsNothing);
+      await tester.tapAt(tester.getCenter(shutter));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(camera.captures, 1, reason: '사진으로 돌아왔다');
     });
 
     testWidgets('왔다갔다: 셔터 한 번 → 고리가 차고 → 확인 화면, 자물쇠와 시간은 안 보인다', (tester) async {

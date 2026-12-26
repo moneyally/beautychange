@@ -26,6 +26,13 @@ enum ShootWay {
     handsFree => l.shootHandsFree,
   };
 
+  IconData get icon => switch (this) {
+    photo => Icons.circle,
+    loop => Icons.all_inclusive,
+    four => Icons.space_dashboard_outlined,
+    handsFree => Icons.stop_circle_outlined,
+  };
+
   /// 셔터 위 한 줄 안내. [every] = 네컷이 한 장마다 세는 초.
   String hint(AppLocalizations l, {required int every}) => switch (this) {
     photo => l.cameraVideoHint,
@@ -38,77 +45,6 @@ enum ShootWay {
 /// 네컷에서 한 장마다 세는 시간 (타이머를 켜 두었으면 그 시간).
 const fourCutEvery = 3;
 const fourCuts = 4;
-
-/// 찍는 방식 줄: 검은 알약 안에 글자 몇 개, 고른 것만 하얗게.
-class ShootWayRow extends StatelessWidget {
-  const new({super.key, required this.ways, required this.selected, required this.onSelect});
-
-  final List<ShootWay> ways;
-  final ShootWay selected;
-  final ValueChanged<ShootWay> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final p = BcTheme.of(context);
-    final style = Theme.of(context).textTheme.labelLarge;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: p.camera.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(BcRadius.pill),
-          ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final w in ways)
-                  Semantics(
-                    button: true,
-                    selected: w == selected,
-                    child: GestureDetector(
-                      key: ValueKey('camera.way.${w.name}'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onSelect(w),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: BcSize.touchTarget,
-                          minWidth: BcSize.touchTarget,
-                        ),
-                        child: Center(
-                          widthFactor: 1,
-                          child: AnimatedContainer(
-                            duration: BcMotion.fast,
-                            margin: const EdgeInsets.symmetric(horizontal: BcSpace.xxs),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: BcSpace.md,
-                              vertical: BcSpace.sm,
-                            ),
-                            decoration: BoxDecoration(
-                              color: w == selected ? p.onCamera : p.onCamera.withValues(alpha: 0),
-                              borderRadius: BorderRadius.circular(BcRadius.pill),
-                            ),
-                            child: Text(
-                              w.label(l),
-                              maxLines: 1,
-                              style: style?.copyWith(color: w == selected ? p.camera : p.onCamera),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// 네컷을 찍는 동안 위에 보이는 네 칸: 찍은 칸은 사진, 찍을 칸은 테두리.
 class FourCutStrip extends StatelessWidget {

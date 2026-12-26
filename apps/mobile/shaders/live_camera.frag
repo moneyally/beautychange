@@ -30,6 +30,8 @@ uniform vec4 uEye2;
 uniform vec4 uEye3;
 uniform vec4 uEye4;
 uniform vec4 uEye5;
+// 1 = 손으로 필터를 넘기는 중 (미리보기만). 둘레를 보는 점을 반만 써서 손을 따라가게 하고, 멈추면 0 = 저장본과 같은 그림.
+uniform float uMoving;
 uniform sampler2D uImage;
 uniform sampler2D uLutLeft;
 uniform sampler2D uLutRight;
@@ -282,6 +284,41 @@ vec2 eyesSource(vec2 p) {
 }
 // [video:end]
 
+// 넘기는 동안의 흐림: blurAt 의 고리 점을 하나 걸러 (무게는 그대로).
+vec3 blurMoving(vec2 uv, float share) {
+  float sigma = max(uSize.x, uSize.y) * share;
+  vec2 px = vec2(1.0) / uSize;
+  vec3 sum = unpremul(texture(uImage, uv));
+  float wsum = 1.0;
+  for (int i = 0; i < 3; i++) {
+    float a = float(i) * 2.0943951;
+    vec2 d1 = vec2(cos(a), sin(a)) * sigma;
+    vec2 d2 = vec2(cos(a + 1.5707963), sin(a + 1.5707963)) * 2.0 * sigma;
+    sum += unpremul(texture(uImage, uv + d1 * px)) * 1.213;
+    sum += unpremul(texture(uImage, uv + d2 * px)) * 0.2706;
+    wsum += 1.4836;
+  }
+  return sum / wsum;
+}
+
+// 넘기는 동안의 번짐: 점 12개로 좁은 겹·넓은 겹을 여섯씩 (뽀샤시·빛번짐 같은 점 뿌리기).
+vec3 glowMoving(vec2 uv, vec2 frag, float spread, vec2 reach, float gain, vec3 tint, vec2 mixing) {
+  float side = max(uSize.x, uSize.y) * spread;
+  vec2 px = vec2(1.0) / uSize;
+  float turn = fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+  float near = 0.0;
+  float wide = 0.0;
+  for (int i = 0; i < 6; i++) {
+    float t = (float(i) + 0.5) / 6.0;
+    float r = sqrt(-2.0 * log(1.0 - t * 0.96));
+    float a = turn + float(i) * 2.3999632;
+    vec2 d = vec2(cos(a), sin(a)) * r * side;
+    near += clamp(gain * luma(unpremul(texture(uImage, clamp(uv + d / reach.x * px, 0.0, 1.0)))) - (gain - 1.0), 0.0, 1.0);
+    wide += clamp(gain * luma(unpremul(texture(uImage, clamp(uv - d / reach.y * px, 0.0, 1.0)))) - (gain - 1.0), 0.0, 1.0);
+  }
+  return (1.0 - tint * (near / 6.0) * mixing.x) * (1.0 - tint * (wide / 6.0) * mixing.y);
+}
+
 void main() {
   // 안드로이드(OpenGLES)도 그림이 위에서 아래로 놓인다 (Flutter 3.47 부터). 예전처럼 여기서 뒤집으면 거꾸로 보인다
   // (docs.flutter.dev/release/breaking-changes/opengles-render-to-texture-top-down).
@@ -297,12 +334,27 @@ void main() {
   }
   // 편집기 순서(필터 → 피부)와 같게. 흐린 그림은 원본 둘레로 구하고 가운데에서 필터가 바꾼 만큼 옮긴다(1차 근사).
   if (uSkin.x > 0.0 || uSkin.z != 0.0 || uSkin.w != 0.0 || uShine > 0.0) {
-    vec3 blur = clamp(blurAt(uv, 1.0 / 200.0) + (c - src), 0.0, 1.0);
+    vec3 around = uMoving > 0.5 ? blurMoving(uv, 1.0 / 200.0) : blurAt(uv, 1.0 / 200.0);
+    vec3 blur = clamp(around + (c - src), 0.0, 1.0);
     c = applySkin(c, blur);
   }
   // 저장과 같은 순서: 색·피부가 끝난 다음 살짝 흐리게 → 뽀샤시.
-  if (uSoft.x > 0.0) c = mix(c, clamp(blurAt(uv, uSoft.y) + (c - src), 0.0, 1.0), uSoft.x);
-  if (uHalation > 0.0) c = 1.0 - (1.0 - c) * halationAt(uv, FlutterFragCoord().xy);
-  if (uBloom.x > 0.0) c = 1.0 - (1.0 - c) * bloomAt(uv, FlutterFragCoord().xy);
+  vec2 frag = FlutterFragCoord().xy;
+  if (uSoft.x > 0.0) {
+    vec3 around = uMoving > 0.5 ? blurMoving(uv, uSoft.y) : blurAt(uv, uSoft.y);
+    c = mix(c, clamp(around + (c - src), 0.0, 1.0), uSoft.x);
+  }
+  if (uHalation > 0.0) {
+    c = 1.0 - (1.0 - c) * (uMoving > 0.5
+        ? glowMoving(uv, frag, 1.0, vec2(150.0, 42.0), 4.0, vec3(1.0, 0.35, 0.08),
+                     vec2(min(uHalation * 0.9, 1.0), min(uHalation * 0.55, 1.0)))
+        : halationAt(uv, frag));
+  }
+  if (uBloom.x > 0.0) {
+    c = 1.0 - (1.0 - c) * (uMoving > 0.5
+        ? glowMoving(uv, frag, uBloom.y, vec2(90.0, 28.0), 2.5, vec3(1.0, 0.98, 0.94),
+                     vec2(0.55, 0.4) * uBloom.x)
+        : bloomAt(uv, frag));
+  }
   fragColor = vec4(c * px.a, px.a);
 }

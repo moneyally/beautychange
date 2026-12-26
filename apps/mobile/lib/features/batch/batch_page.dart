@@ -145,10 +145,11 @@ class _BatchPageState extends ConsumerState<BatchPage> {
     }
   }
 
-  RenderPlan _planOf(EditStack stack) => RenderPlan.build(
+  RenderPlan _planOf(EditStack stack, {String? sourceId}) => RenderPlan.build(
     stack,
     registry: ref.read(toolRegistryProvider),
     policy: ref.read(policyContextProvider),
+    sourceId: sourceId,
   );
 
   EditStack _stack(_Shot s) => s.own ?? _look.stackFor(hasFace: s.hasFace, auto: s.tone);
@@ -205,7 +206,8 @@ class _BatchPageState extends ConsumerState<BatchPage> {
     final projects = ref.read(projectsProvider.notifier);
     var id = s.projectId;
     final before = _stack(s);
-    if (id == null || await repo.find(id) == null) {
+    final had = id == null ? null : await repo.find(id);
+    if (id == null || had == null) {
       final dirs = await ref.read(appDirsProvider.future);
       final now = DateTime.now();
       id = 'batch${now.microsecondsSinceEpoch.toRadixString(36)}';
@@ -223,6 +225,9 @@ class _BatchPageState extends ConsumerState<BatchPage> {
         if (mounted) _toast(AppLocalizations.of(context).errorDecode);
         return;
       }
+    } else if (s.own == null) {
+      // 앞서 안 바꾸고 나온 사진이다. 그 뒤에 바뀐 보정을 들고 가야 옛 모습으로 돌아가지 않는다.
+      await projects.save(had.copyWith(stack: before, updatedAt: DateTime.now()));
     }
     if (!mounted) return;
     await context.push(Routes.editorWith(project: id));
@@ -232,7 +237,7 @@ class _BatchPageState extends ConsumerState<BatchPage> {
       s.projectId = id;
       if (_planOf(after.stack).hash != _planOf(before).hash) s.own = after.stack;
       // 편집기에서 이미 저장했으면 여기서 또 넣지 않는다.
-      s.savedKey = after.exportedKey ?? s.savedKey;
+      if (_savedThere(after)) s.savedKey = _keyOf(_planOf(after.stack));
     });
     _draw();
   }
@@ -241,6 +246,13 @@ class _BatchPageState extends ConsumerState<BatchPage> {
   String _keyOf(RenderPlan plan) {
     final d = ref.read(paywallGateProvider).export(plan, ref.read(entitlementsProvider));
     return Project.exportKey(plan.hash, watermark: d.watermark, maxLongEdge: d.maxLongEdge);
+  }
+
+  /// 편집기에서 지금 모습 그대로(또는 PRO 만 빼고) 저장했나. 편집기 이름표에는 작업 번호가 들어가서 여기 것과 바로 견줄 수 없다.
+  bool _savedThere(Project p) {
+    final plan = _planOf(p.stack, sourceId: p.id);
+    return p.isSavedAs(_keyOf(plan)) ||
+        p.isSavedAs(_keyOf(_planOf(dropPro(p.stack, plan), sourceId: p.id)));
   }
 
   bool _changed(RenderPlan plan) => plan.steps.isNotEmpty;
@@ -527,7 +539,12 @@ class _BatchPageState extends ConsumerState<BatchPage> {
                       key: const ValueKey('batch.together'),
                       tooltip: l.batchTogether,
                       onPressed: () {
-                        setState(() => s.own = null);
+                        // 따로 고친 것은 '내 필름'에 남긴다 — 다시 따로 고치면 새 작업으로.
+                        setState(() {
+                          s
+                            ..own = null
+                            ..projectId = null;
+                        });
                         _draw();
                       },
                       icon: const Icon(Icons.link),

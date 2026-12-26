@@ -361,6 +361,67 @@ void main() {
     expect(key('batch.mark.0.own'), findsNothing);
   });
 
+  testWidgets('안 바꾸고 나온 뒤 보정을 바꾸고 다시 들어가면 새 보정으로 열린다', (tester) async {
+    final a = await open(tester, 2);
+    final other = builtInFilters[1];
+    await pickFilter(tester, free.id);
+    await tap(tester, 'batch.one');
+    a.router.pop();
+    await settle(tester);
+    await pickFilter(tester, other.id);
+    await tap(tester, 'batch.one');
+    final id = tester.widget<EditorPage>(find.byType(EditorPage)).projectId!;
+    final s = a.container.read(editorControllerProvider(EditorArgs(projectId: id)));
+    expect(s.stack.active.single.params['filter'], other.id);
+    a.router.pop();
+    await settle(tester);
+    expect(key('batch.mark.0.own'), findsNothing, reason: '바꾼 게 없으니 계속 같이 보정한다');
+  });
+
+  testWidgets('따로 고친 것을 같이 보정으로 돌려도 그 작업은 남고, 다시 고치면 새 작업이다', (tester) async {
+    final a = await open(tester, 1);
+    await pickFilter(tester, free.id);
+    await tap(tester, 'batch.one');
+    final first = tester.widget<EditorPage>(find.byType(EditorPage)).projectId!;
+    final c = a.container.read(editorControllerProvider(EditorArgs(projectId: first)).notifier)
+      ..openTool(ToolRegistry.builtIn[adjustTool]!)
+      ..setParam('exposure', 30);
+    await c.applyTool();
+    a.router.pop();
+    await settle(tester);
+    await tap(tester, 'batch.together');
+    await tap(tester, 'batch.one');
+    expect(tester.widget<EditorPage>(find.byType(EditorPage)).projectId, isNot(first));
+    expect((await a.repo.find(first))!.stack.active, hasLength(2));
+  });
+
+  testWidgets('편집기에서 저장하고 오면 또 저장하지 않는다. 저장한 뒤 더 고쳤으면 저장한다', (tester) async {
+    final a = await open(tester, 1);
+    await pickFilter(tester, free.id);
+    await tap(tester, 'batch.one');
+    final id = tester.widget<EditorPage>(find.byType(EditorPage)).projectId!;
+    Future<void> saveThere() async {
+      await tester.tap(key('editor.save'));
+      await settle(tester);
+      await tester.tap(find.text(en.exportContinue));
+      await settle(tester);
+    }
+
+    await saveThere();
+    a.router.pop();
+    await settle(tester);
+    expect(a.media.saved, hasLength(1));
+    expect(canSave(tester), isFalse);
+    await tap(tester, 'batch.one');
+    final c = a.container.read(editorControllerProvider(EditorArgs(projectId: id)).notifier)
+      ..openTool(ToolRegistry.builtIn[adjustTool]!)
+      ..setParam('exposure', 30);
+    await c.applyTool();
+    a.router.pop();
+    await settle(tester);
+    expect(canSave(tester), isTrue);
+  });
+
   testWidgets('빼기·더 넣기 (같은 사진은 한 번만). 다 빼면 고르기 버튼만 남는다', (tester) async {
     final a = await open(tester, 2);
     a.systemPicksResult = ['/fake/0.jpg', '/fake/9.jpg'];

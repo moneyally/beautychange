@@ -5,6 +5,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/camera_labels.g.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
+import 'package:beautychange/core/widgets/rounded_image.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_photo.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
@@ -72,21 +73,23 @@ class HomeCameras extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(BcRadius.lg),
-                        child: SizedBox(
-                          width: _width,
-                          height: _height,
-                          child: ColoredBox(
-                            color: p.surface,
-                            child: mine == null
-                                ? _CameraSample(camera: camera)
-                                : ProjectPhoto(
-                                    key: ValueKey('home.camera.mine.${mine.id}'),
-                                    project: mine,
-                                  ),
-                          ),
+                      // 바탕도 자르지 않고 둥글게 칠한다 (RoundedImage 의 까닭과 같다).
+                      Container(
+                        width: _width,
+                        height: _height,
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          borderRadius: BorderRadius.circular(BcRadius.lg),
                         ),
+                        child: mine == null
+                            ? _CameraSample(camera: camera)
+                            : ClipRRect(
+                                borderRadius: BorderRadius.circular(BcRadius.lg),
+                                child: ProjectPhoto(
+                                  key: ValueKey('home.camera.mine.${mine.id}'),
+                                  project: mine,
+                                ),
+                              ),
                       ),
                       const SizedBox(height: BcSpace.sm),
                       Text(
@@ -136,11 +139,6 @@ class _CameraSampleState extends ConsumerState<_CameraSample> {
     duration: BcMotion.crossfade,
     child: _image == null
         ? const SizedBox.expand()
-        : RawImage(
-            image: _image,
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-          ),
+        : RoundedImage(image: _image!, radius: BcRadius.lg),
   );
 }

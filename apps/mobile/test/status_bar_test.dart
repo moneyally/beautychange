@@ -1,4 +1,5 @@
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,5 +32,21 @@ void main() {
   testWidgets('처음 화면은 어두운 설정이어도 사진의 밝은 하늘 위라 검은 시계', (tester) async {
     const s = AppSettings(themeMode: AppThemeMode.dark);
     expect(await clock(tester, s, Routes.onboarding), Brightness.dark);
+  });
+
+  testWidgets('맨 아래 폰 단추 줄은 화면 바탕색이고 단추가 보인다 (시커먼 띠 없음)', (tester) async {
+    for (final (mode, color, ink) in [
+      (AppThemeMode.light, BcColors.light.canvas, Brightness.dark),
+      (AppThemeMode.dark, BcColors.dark.canvas, Brightness.light),
+    ]) {
+      for (final (route, done) in [(Routes.onboarding, false), (Routes.home, true)]) {
+        final s = AppSettings(onboardingDone: done, birthYear: done ? 1998 : null, themeMode: mode);
+        await clock(tester, s, route);
+        final bar = SystemChrome.latestStyle!;
+        expect(bar.systemNavigationBarColor, color, reason: '$route $mode');
+        expect(bar.systemNavigationBarIconBrightness, ink, reason: '$route $mode');
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
   });
 }

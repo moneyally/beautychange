@@ -43,7 +43,7 @@ class BeautychangeApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: statusBarOn(Theme.of(context).brightness),
+        value: systemBarsOn(Theme.of(context).brightness),
         child: child!,
       ),
     );

@@ -5,6 +5,8 @@
         <!-- Show a splash screen on the activity. Automatically removed when
              the Flutter engine draws its first frame -->
         <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:navigationBarColor">@color/launch_canvas</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
     <!-- Theme applied to the Android Window as soon as the process has started.
          This theme determines the color of the Android Window while your
@@ -14,5 +16,8 @@
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/launch_canvas</item>
+        <!-- 맨 아래 폰 단추 줄도 화면 바탕색으로 (안 정하면 시커멓다). 그다음은 앱이 정한다 (systemBarsOn). -->
+        <item name="android:navigationBarColor">@color/launch_canvas</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

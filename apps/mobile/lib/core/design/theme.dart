@@ -2,14 +2,18 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 맨 위 시계·배터리 글자 색: 밝은 화면엔 어두운 글자, 어두운 화면엔 흰 글자.
-/// 제목 줄(AppBar)이 있는 화면은 제목 줄이 스스로 정한다 — 이건 제목 줄이 없는 화면(홈·AI·작업)이 앞 화면 색을 물려받지 않게.
-SystemUiOverlayStyle statusBarOn(Brightness background) {
-  final ink = background == Brightness.dark ? Brightness.light : Brightness.dark;
+/// 맨 위 시계·배터리 글자와 맨 아래 폰 단추 줄(안드로이드): 밝은 화면엔 흰 바탕에 어두운 글자, 어두운 화면엔 거꾸로.
+/// 제목 줄(AppBar)이 있는 화면은 위쪽을 제목 줄이 스스로 정한다 — 이건 제목 줄이 없는 화면이 앞 화면 색을 물려받지 않게.
+/// 아래 줄을 안 정하면 안드로이드가 시커멓게 칠한다 (오너 갤럭시, 2026-12-26). [bottom] 은 위와 아래 바탕이 다를 때만.
+SystemUiOverlayStyle systemBarsOn(Brightness background, {Brightness? bottom}) {
+  Brightness ink(Brightness b) => b == Brightness.dark ? Brightness.light : Brightness.dark;
+  final foot = bottom ?? background;
   return SystemUiOverlayStyle(
     statusBarColor: const Color(0x00000000),
     statusBarBrightness: background,
-    statusBarIconBrightness: ink,
+    statusBarIconBrightness: ink(background),
+    systemNavigationBarColor: (foot == Brightness.dark ? BcColors.dark : BcColors.light).canvas,
+    systemNavigationBarIconBrightness: ink(foot),
   );
 }
 

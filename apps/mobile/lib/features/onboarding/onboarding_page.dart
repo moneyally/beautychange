@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
@@ -62,7 +63,10 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       onBack: _back,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         // 첫 단계는 사진의 밝은 하늘이 시계 뒤에 온다 → 화면이 어두워도 검은 시계.
-        value: statusBarOn(_step == _Step.value ? Brightness.light : Theme.of(context).brightness),
+        value: systemBarsOn(
+          _step == _Step.value ? Brightness.light : Theme.of(context).brightness,
+          bottom: Theme.of(context).brightness,
+        ),
         child: Scaffold(
           body: AnimatedSwitcher(
             duration: BcMotion.baseValue,
@@ -164,12 +168,17 @@ class _ValueStepState extends ConsumerState<_ValueStep> {
   ui.Image? _photo;
   int _index = 0;
   bool _original = false;
-  Future<void> _queue = Future.syncValue(null);
+
+  /// 지금 화면에 있는 필터 사진. 고른 것이 다 입혀질 때까지 앞 사진을 둔다 —
+  /// 그 사이 원본을 보이면 한 번 누를 때 두 번 바뀐다 (오너 갤럭시, 2026-12-26).
+  int? _shown;
+  final _failed = <int>{};
+  bool _baking = false;
 
   @override
   void initState() {
     super.initState();
-    _bake(0);
+    unawaited(_bake());
   }
 
   @override
@@ -181,11 +190,18 @@ class _ValueStepState extends ConsumerState<_ValueStep> {
     super.dispose();
   }
 
-  /// 한 번에 하나씩 입힌다 (빨리 넘겨도 폰이 버벅이지 않게). 넘기는 사이 필요 없어진 것은 건너뛴다.
-  void _bake(int i) {
-    _queue = _queue.then((_) async {
-      if (!mounted || i != _index || _done.containsKey(i)) return;
-      final luts = ref.read(lutCacheProvider);
+  /// 한 번에 하나씩 입힌다: 지금 고른 것 먼저, 그다음 가까운 이름부터 미리 (누르면 바로 바뀌게).
+  Future<void> _bake() async {
+    if (_baking) return;
+    _baking = true;
+    final luts = ref.read(lutCacheProvider);
+    while (mounted) {
+      final left = [
+        for (final i in builtInCameras.indexed.map((e) => e.$1))
+          if (!_done.containsKey(i) && !_failed.contains(i)) i,
+      ]..sort((a, b) => (a - _index).abs().compareTo((b - _index).abs()));
+      if (left.isEmpty) break;
+      final i = left.first;
       try {
         final photo = _photo ??= await _load();
         if (!mounted) return;
@@ -193,11 +209,16 @@ class _ValueStepState extends ConsumerState<_ValueStep> {
         final f = builtInFilters.firstWhere((f) => f.id == c.filterId);
         final image = await bakeLook(photo, FilterLayer.camera(c, f, CameraLens.rear), luts);
         if (!mounted) return image.dispose();
-        setState(() => _done[i] = image);
+        setState(() {
+          _done[i] = image;
+          if (i == _index) _shown = i;
+        });
       } on Object {
-        // 못 입히면 사진 그대로 보인다. 시작하기는 그대로 된다.
+        // 못 입히면 보이던 사진 그대로다. 시작하기는 그대로 된다.
+        _failed.add(i);
       }
-    });
+    }
+    _baking = false;
   }
 
   static Future<ui.Image> _load() async {
@@ -212,8 +233,11 @@ class _ValueStepState extends ConsumerState<_ValueStep> {
 
   void _pick(int i) {
     if (i < 0 || i >= builtInCameras.length || i == _index) return;
-    setState(() => _index = i);
-    _bake(i);
+    setState(() {
+      _index = i;
+      if (_done.containsKey(i)) _shown = i;
+    });
+    unawaited(_bake());
     if (_names[i].currentContext case final c?) {
       Scrollable.ensureVisible(c, alignment: 0.5, duration: BcMotion.baseValue);
     }
@@ -224,9 +248,9 @@ class _ValueStepState extends ConsumerState<_ValueStep> {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
     final theme = Theme.of(context).textTheme;
-    final image = _original ? null : _done[_index];
+    final image = _original ? null : _done[_shown];
     // 종이 테두리가 있는 카메라는 테두리까지 다 보이게.
-    final framed = builtInCameras[_index].ops.containsKey('overlay.frame');
+    final framed = builtInCameras[_shown ?? _index].ops.containsKey('overlay.frame');
     return LayoutBuilder(
       builder: (context, box) => CustomScrollView(
         slivers: [
@@ -249,16 +273,21 @@ class _ValueStepState extends ConsumerState<_ValueStep> {
                     height: (box.maxHeight * _share).clamp(_minPhoto, double.infinity),
                     child: AnimatedSwitcher(
                       duration: BcMotion.crossfade,
-                      child: SizedBox.expand(
+                      // 앞 사진은 그대로 두고 새 사진만 위에 떠오른다 (둘 다 옅어지면 가운데에서 바탕이 비쳐 깜빡인다).
+                      switchOutCurve: const Threshold(0),
+                      child: ColoredBox(
                         key: ValueKey(image),
-                        child: image == null
-                            ? Image.asset(
-                                _asset,
-                                fit: BoxFit.cover,
-                                excludeFromSemantics: true,
-                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                              )
-                            : RawImage(image: image, fit: framed ? BoxFit.contain : BoxFit.cover),
+                        color: p.surface,
+                        child: SizedBox.expand(
+                          child: image == null
+                              ? Image.asset(
+                                  _asset,
+                                  fit: BoxFit.cover,
+                                  excludeFromSemantics: true,
+                                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                )
+                              : RawImage(image: image, fit: framed ? BoxFit.contain : BoxFit.cover),
+                        ),
                       ),
                     ),
                   ),
@@ -352,7 +381,7 @@ class _ValueStepState extends ConsumerState<_ValueStep> {
   }
 }
 
-class _AgeStep extends StatelessWidget {
+class _AgeStep extends StatefulWidget {
   const new({required this.year, required this.onChanged, required this.onConfirm});
 
   final int year;
@@ -360,33 +389,86 @@ class _AgeStep extends StatelessWidget {
   final VoidCallback onConfirm;
 
   @override
+  State<_AgeStep> createState() => _AgeStepState();
+}
+
+class _AgeStepState extends State<_AgeStep> {
+  static const double _row = BcSize.touchTarget;
+  static const _rows = 5;
+
+  final List<int> _years = [
+    for (var y = DateTime.now().year - 4; y >= DateTime.now().year - 90; y--) y,
+  ];
+  late int _at = _years.indexOf(widget.year).clamp(0, _years.length - 1);
+  late final FixedExtentScrollController _wheel = FixedExtentScrollController(initialItem: _at);
+
+  @override
+  void dispose() {
+    _wheel.dispose();
+    super.dispose();
+  }
+
+  void _landed(int i) {
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _at = i);
+    widget.onChanged(_years[i]);
+  }
+
+  /// 위아래에 보이는 해를 누르면 그 해가 칸으로 온다 (밀어야만 하는 줄 모르는 사람도 고르게).
+  void _tap(TapUpDetails d) {
+    final to = _at + ((d.localPosition.dy - _row * _rows / 2) / _row).round();
+    if (to == _at || to < 0 || to >= _years.length) return;
+    _wheel.animateToItem(to, duration: BcMotion.baseValue, curve: Curves.easeOutCubic);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final now = DateTime.now().year;
-    final years = [for (var y = now - 4; y >= now - 90; y--) y];
+    final p = BcTheme.of(context);
+    final theme = Theme.of(context).textTheme;
     return _StepScaffold(
       title: l.onboardingAgeTitle,
       body: l.onboardingAgeBody,
       primary: l.onboardingAgeContinue,
-      onPrimary: onConfirm,
-      // 바퀴는 높이가 정해져야 한다 (밖이 스크롤일 때 크기를 못 정함).
-      child: SizedBox(
-        height: BcSize.touchTarget * 5,
-        child: ListWheelScrollView.useDelegate(
-          itemExtent: BcSize.touchTarget,
-          physics: const FixedExtentScrollPhysics(),
-          controller: FixedExtentScrollController(
-            initialItem: years.indexOf(year).clamp(0, years.length - 1),
-          ),
-          onSelectedItemChanged: (i) => onChanged(years[i]),
-          childDelegate: ListWheelChildBuilderDelegate(
-            childCount: years.length,
-            builder: (context, i) => Center(
-              child: Text(
-                l.onboardingAgeYear(years[i]),
-                style: Theme.of(context).textTheme.titleMedium,
+      onPrimary: widget.onConfirm,
+      // 다섯 줄만. Center 가 없으면 남는 자리를 다 채워 어느 해를 고른 건지 안 보인다 (오너 갤럭시, 2026-12-26).
+      child: Center(
+        child: SizedBox(
+          height: _row * _rows,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // 고른 해가 놓이는 칸.
+              Container(
+                key: const ValueKey('onboarding.year.slot'),
+                height: _row,
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(BcRadius.lg),
+                ),
               ),
-            ),
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTapUp: _tap,
+                child: ListWheelScrollView.useDelegate(
+                  itemExtent: _row,
+                  physics: const FixedExtentScrollPhysics(),
+                  controller: _wheel,
+                  onSelectedItemChanged: _landed,
+                  childDelegate: ListWheelChildBuilderDelegate(
+                    childCount: _years.length,
+                    builder: (context, i) => Center(
+                      child: Text(
+                        l.onboardingAgeYear(_years[i]),
+                        style: i == _at
+                            ? theme.titleLarge?.copyWith(color: p.textPrimary)
+                            : theme.titleMedium?.copyWith(color: p.textTertiary),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

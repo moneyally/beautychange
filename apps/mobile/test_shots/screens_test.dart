@@ -51,6 +51,7 @@ final _shots = <(String, String, bool)>[
   ('09_ai_job', Routes.aiJobWith('j-run'), false),
   ('10_ai_history', Routes.aiHistory, false),
   ('11_onboarding', Routes.onboarding, true),
+  ('11b_age', Routes.onboarding, true),
   ('12_ai_erase', Routes.aiEraseWith('/fake/sample.jpg'), false),
   ('13_id_photo', Routes.idPhoto, false),
   ('14_ai_tab', Routes.ai, false),
@@ -157,6 +158,12 @@ void main() {
           await precacheImage(image, e).timeout(const Duration(seconds: 10));
         }
       });
+      if (name == '11b_age') {
+        await tester.tap(find.byType(FilledButton));
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
       if (name == '12_ai_erase') {
         // 한 번 칠한 모습까지.
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));

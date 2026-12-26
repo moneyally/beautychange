@@ -46,6 +46,29 @@ void main() {
     expect((done.birthYear, done.onboardingDone), (year - 15, true));
   });
 
+  testWidgets('고른 해가 칸 안에 있고 나머지는 옅다. 보이는 해를 눌러도 골라진다', (tester) async {
+    final app = await toAge(tester);
+    final slot = tester.getRect(find.byKey(const ValueKey('onboarding.year.slot')));
+    Text text(int y) => tester.widget<Text>(find.text(en.onboardingAgeYear(y)));
+    int chosen() => [
+      for (final t in tester.widgetList<Text>(find.byType(Text)))
+        if (int.tryParse(t.data ?? '') case final y?)
+          if (slot.contains(tester.getCenter(find.text(t.data!)))) y,
+    ].single;
+    final first = chosen();
+    expect(text(first).style!.color, isNot(text(first - 1).style!.color));
+    expect(text(first).style!.fontSize, greaterThan(text(first - 1).style!.fontSize!));
+    // 다섯 줄 바퀴만 보인다 (화면을 다 채우면 어느 것이 고른 해인지 모른다).
+    expect(tester.getSize(find.byType(ListWheelScrollView)).height, slot.height * 5);
+
+    await tester.tapAt(slot.center + Offset(0, slot.height));
+    await tester.pumpAndSettle();
+    expect(chosen(), first - 1);
+    await tester.tap(find.text(en.onboardingAgeContinue));
+    await tester.pumpAndSettle();
+    expect(app.container.read(appSettingsProvider).birthYear, first - 1);
+  });
+
   test('태어난 해에는 천 단위 쉼표가 없다', () {
     final ko = lookupAppLocalizations(const Locale('ko'));
     expect((ko.onboardingAgeYear(2013), en.onboardingAgeYear(2013)), ('2013년', '2013'));

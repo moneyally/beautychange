@@ -8,6 +8,7 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
+import 'package:beautychange/core/widgets/pro_tag.dart';
 import 'package:beautychange/features/camera/effect_words.dart';
 import 'package:beautychange/features/camera/fx/face_fx_thumb.dart';
 import 'package:beautychange/features/camera/fx/face_model.dart';
@@ -577,22 +578,7 @@ class _PieceTile extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               child ?? Icon(Icons.block, color: p.textSecondary),
-              if (pro)
-                Positioned(
-                  top: BcSpace.xs,
-                  right: BcSpace.xs,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(color: p.textPrimary, shape: const StadiumBorder()),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: BcSpace.xs),
-                      child: Text(
-                        'PRO',
-                        textScaler: TextScaler.noScaling,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: p.canvas),
-                      ),
-                    ),
-                  ),
-                ),
+              if (pro) const Positioned(top: BcSpace.xs, right: BcSpace.xs, child: ProTag()),
             ],
           ),
         ),

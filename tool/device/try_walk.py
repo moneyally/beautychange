@@ -91,6 +91,12 @@ def turned(name):
     return best[1], best[0]
 
 
+def sheet_open(name):
+    """아래에서 올라온 흰 판이 떠 있나 (판이 없으면 그 자리는 카메라에 비친 바탕이다)."""
+    from PIL import Image
+    return min(Image.open(f'{OUT}/{name}.png').convert('RGB').getpixel((1060, 1300))) > 235
+
+
 def face_effect():
     """셀카 카메라에 비친 얼굴에 효과가 제자리에 그려지나 (카메라에 얼굴 사진을 물렸을 때만).
 
@@ -133,9 +139,14 @@ def face_effect():
             adb('shell', 'input', 'tap', str(x), str(y))
             time.sleep(12)
         shot(f'5_sheet_{k}')
-        adb('shell', 'input', 'tap', str(cell[0]), str(cell[1]))
-        time.sleep(20)
-        shot(f'5_face_{k}')
+        for _ in range(3):
+            adb('shell', 'input', 'tap', str(cell[0]), str(cell[1]))
+            time.sleep(20)
+            shot(f'5_face_{k}')
+            if not sheet_open(f'5_face_{k}'):
+                break
+        else:
+            raise AssertionError(f'{tab} 칸을 눌러도 판이 안 닫힘')
         time.sleep(5)
         shot(f'5_face_{k}b')
     adb('shell', 'input', 'tap', str(shutter[0]), str(shutter[1]))
@@ -190,7 +201,8 @@ def main():
         face_effect()
     else:
         tap('촬영')
-    time.sleep(6)
+    # 카메라 화면에도 [저장](내 효과)이 있다 → 확인 화면이 뜬 다음에 누른다.
+    assert any('다시 찍기' in n[0] for n in nodes_with('다시 찍기')), '찍은 뒤 확인 화면이 안 뜸'
     shot('6_review')
     tap('저장')
     time.sleep(6)

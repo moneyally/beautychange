@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/core/widgets/pro_tag.dart';
 import 'package:beautychange/features/camera/fx/face_fx_thumb.dart';
 import 'package:beautychange/features/camera/fx/face_model.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
@@ -228,15 +229,7 @@ class _Tile extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (pro)
-                    Positioned(
-                      top: BcSpace.xs,
-                      right: BcSpace.xs,
-                      child: Text(
-                        'PRO',
-                        style: theme.textTheme.bodySmall?.copyWith(color: p.accentText),
-                      ),
-                    ),
+                  if (pro) const Positioned(top: BcSpace.xs, right: BcSpace.xs, child: ProTag()),
                 ],
               ),
             ),

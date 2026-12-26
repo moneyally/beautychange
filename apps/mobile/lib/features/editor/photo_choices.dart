@@ -7,6 +7,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/core/widgets/pro_tag.dart';
 import 'package:beautychange/core/widgets/side_fade.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
@@ -131,25 +132,7 @@ class ChoiceCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(BcRadius.md),
                         ),
                       ),
-                    if (pro)
-                      Positioned(
-                        left: BcSpace.xs,
-                        top: BcSpace.xs,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: p.accent,
-                            borderRadius: BorderRadius.circular(BcRadius.pill),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: BcSpace.xs),
-                            child: Text(
-                              'PRO',
-                              textScaler: TextScaler.noScaling,
-                              style: theme.labelSmall?.copyWith(color: p.onAccent),
-                            ),
-                          ),
-                        ),
-                      ),
+                    if (pro) const Positioned(left: BcSpace.xs, top: BcSpace.xs, child: ProTag()),
                   ],
                 ),
               ),

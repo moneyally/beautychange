@@ -85,10 +85,13 @@ class LiveLook extends ChangeNotifier {
       .._faceFx = shot.faceFx;
   }
 
-  /// 앨범 영상 보정에서 필터·피부를 바꿨을 때.
+  /// 앨범 영상 보정에서 필터·피부·얼굴 효과를 바꿨을 때.
   void show(VideoShot shot) {
     final recipe = LiveRecipe.from(capturePlan(shot.layer, beauty: shot.beauty));
     _skin = recipe.skin;
+    _eyes = recipe.reshape[eyeTool];
+    _faceEffect = shot.faceEffect;
+    _faceFx = shot.faceFx;
     _setFilter(shot.layer, null, 1, recipe.effects, recipe.stamp);
   }
 
@@ -584,20 +587,7 @@ class LiveCameraEngine
     }
   }
 
-  /// 가장 큰 얼굴을 가운데 정사각형 그림([uprightSquareRgba]) 좌표로. 없으면 null.
-  FaceGeometry? _squareFace(CameraFrame f) {
-    double tall(FaceGeometry g) {
-      final ys = [for (final p in g.oval) p.dy];
-      return ys.isEmpty ? 0 : ys.reduce(math.max) - ys.reduce(math.min);
-    }
-
-    if (_faceGeo.isEmpty) return null;
-    final w = f.uprightWidth;
-    final h = f.uprightHeight;
-    final s = math.min(w, h);
-    final big = _faceGeo.reduce((a, b) => tall(a) >= tall(b) ? a : b);
-    return mapFace(big, (p) => Offset((p.dx * w - (w - s) / 2) / s, (p.dy * h - (h - s) / 2) / s));
-  }
+  FaceGeometry? _squareFace(CameraFrame f) => squareFaceOf(_faceGeo, f);
 
   static FaceBox _boxOf(int i, FaceGeometry f) {
     var l = 1.0;

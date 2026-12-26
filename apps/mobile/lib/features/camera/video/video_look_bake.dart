@@ -42,6 +42,8 @@ Future<VideoRenderJob> videoJobOf(
   final paper = framedSize(recipe.frame, photo);
   final out = Size(evenPixels(paper.width), evenPixels(paper.height));
   final inner = photoIn(recipe.frame, photo, out);
+  // 겹침·눈 자리를 묻는 시각은 나가는 영상 기준이고, 얼굴을 적어 둔 시각은 원본 기준이다.
+  Duration source(Duration at) => start + at * speed;
   final moving = (shot.faceFx != null || fx.sparkle > 0) && !shot.track.isEmpty;
   return VideoRenderJob(
     sourcePath: shot.path,
@@ -72,8 +74,15 @@ Future<VideoRenderJob> videoJobOf(
       watermark: watermark,
       decor: decor,
     ),
-    overlay: moving ? (at) => _movingAt(shot, fx, inner.size, at, length) : null,
-    eyes: _eyesOf(shot, recipe.reshape[eyeTool], photo, (end ?? length) - start, length, speed),
+    overlay: moving ? (at) => _movingAt(shot, fx, inner.size, at, source(at), length) : null,
+    eyes: _eyesOf(
+      shot,
+      recipe.reshape[eyeTool],
+      photo,
+      ((end ?? length) - start) * (1 / speed),
+      source,
+      length,
+    ),
   );
 }
 
@@ -83,16 +92,16 @@ Float64List? _eyesOf(
   double amount,
   Size box,
   Duration span,
+  Duration Function(Duration at) source,
   Duration length,
-  double speed,
 ) {
   if (amount <= 0 || shot.track.isEmpty) return null;
   const fps = VideoRenderJob.eyesFps;
-  final cells = (span.inMicroseconds / speed * fps / 1e6).ceil() + 1;
+  final cells = (span.inMicroseconds * fps / 1e6).ceil() + 1;
   final whole = wholeOf(box, shot);
   final out = Float64List(cells * maxEyes * 4);
   for (var i = 0; i < cells; i++) {
-    final faces = shot.track.facesAt(Duration(microseconds: i * 1000000 ~/ fps), length);
+    final faces = shot.track.facesAt(source(Duration(microseconds: i * 1000000 ~/ fps)), length);
     out.setAll(i * maxEyes * 4, eyeUniforms(faces, amount, whole: whole, box: box));
   }
   return out;
@@ -193,19 +202,28 @@ Future<VideoLook> _lookOf(
 }
 
 /// 움직이는 겹(얼굴 효과·반짝이) 한 장. 짧은 변 540 — 영상에서는 이 정도면 원래 크기와 가려지지 않는다.
-Future<Pixels> _movingAt(VideoShot shot, Effects fx, Size out, Duration at, Duration length) {
+Future<Pixels> _movingAt(
+  VideoShot shot,
+  Effects fx,
+  Size out,
+  Duration at,
+  Duration source,
+  Duration length,
+) {
   final k = out.shortestSide <= 540 ? 1.0 : 540 / out.shortestSide;
   final size = Size((out.width * k).ceilToDouble(), (out.height * k).ceilToDouble());
-  return pairOf(size, (canvas, size) => paintMoving(canvas, size, shot, fx, at, length));
+  return pairOf(size, (canvas, size) => paintMoving(canvas, size, shot, fx, at, source, length));
 }
 
-/// 확인 화면과 저장이 같이 쓰는 움직이는 겹. 자리는 자르기 전 화면 0~1 이라 가운데 자른 만큼 옮긴다.
+/// 움직이는 겹. 자리는 자르기 전 화면 0~1 이라 가운데 자른 만큼 옮긴다. [at] = 나가는 영상의 시각(반짝임 박자),
+/// [source] = 원본의 시각(얼굴 자리).
 void paintMoving(
   Canvas canvas,
   Size size,
   VideoShot shot,
   Effects fx,
   Duration at,
+  Duration source,
   Duration length,
 ) {
   // 미리보기와 같은 자르기: 자른 칸이 [size] 가 되도록 전체 화면을 키운다.
@@ -222,12 +240,12 @@ void paintMoving(
       onlyEffects(fx, sparkle: true),
       toOut: (x, y) => Offset(x * whole.width, y * whole.height),
       withBase: (_, _, _) {},
-      sparkles: shot.track.sparklesAt(at, length),
+      sparkles: shot.track.sparklesAt(source, length),
       twinkle: beat,
     );
   }
   if (shot.faceFx case final face?) {
-    paintFaceFx(canvas, whole, shot.track.facesAt(at, length), face, t: beat);
+    paintFaceFx(canvas, whole, shot.track.facesAt(source, length), face, t: beat);
   }
   canvas.restore();
 }

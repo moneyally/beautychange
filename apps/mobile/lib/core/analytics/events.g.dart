@@ -323,6 +323,7 @@ class Analytics {
     required String ratio,
     required int decor,
     required String filterId,
+    required String effectId,
     required EvEnding ending,
   }) => _sink.track('album_video_save', {
     'seconds': seconds,
@@ -332,6 +333,7 @@ class Analytics {
     'ratio': ratio,
     'decor': decor,
     'filter_id': filterId,
+    'effect_id': effectId,
     'ending': ending.wire,
   });
 

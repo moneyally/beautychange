@@ -26,13 +26,19 @@ class OverlayTrack {
   void close(DateTime end) => _end = end;
 
   /// 좌우를 뒤집은 것 ('보이는 그대로 저장'을 끈 셀카).
-  OverlayTrack flipped() {
+  OverlayTrack flipped() => moved((p) => Offset(1 - p.dx, p.dy));
+
+  /// 자리를 옮긴 것 (0~1 → 0~1).
+  OverlayTrack moved(Offset Function(Offset p) to) {
     final out = OverlayTrack().._end = _end;
     for (final (t, faces) in _faces) {
-      out.addFaces(t, [for (final f in faces) mapFace(f, (p) => Offset(1 - p.dx, p.dy))]);
+      out.addFaces(t, [for (final f in faces) mapFace(f, to)]);
     }
     for (final (t, points) in _sparkles) {
-      out.addSparkles(t, [for (final p in points) (x: 1 - p.x, y: p.y, strength: p.strength)]);
+      out.addSparkles(t, [
+        for (final s in points)
+          if (to(Offset(s.x, s.y)) case final p) (x: p.dx, y: p.dy, strength: s.strength),
+      ]);
     }
     return out;
   }

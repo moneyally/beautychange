@@ -1645,6 +1645,134 @@ struct ClipMsg: Hashable, CustomStringConvertible {
   }
 }
 
+/// 영상을 훑으며 장면을 작게 줄여 차례로 넘겨 달라 (앨범 영상에서 얼굴 찾기, ADR 0065).
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct VideoScanMsg: Hashable, CustomStringConvertible {
+  var sourcePath: String
+  var startMs: Int64
+  var endMs: Int64
+  /// 1초에 많아야 이만큼.
+  var fps: Int64
+  /// 줄인 장면의 긴 변.
+  var longEdge: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> VideoScanMsg? {
+    let sourcePath = pigeonVar_list[0] as! String
+    let startMs = pigeonVar_list[1] as! Int64
+    let endMs = pigeonVar_list[2] as! Int64
+    let fps = pigeonVar_list[3] as! Int64
+    let longEdge = pigeonVar_list[4] as! Int64
+
+    return VideoScanMsg(
+      sourcePath: sourcePath,
+      startMs: startMs,
+      endMs: endMs,
+      fps: fps,
+      longEdge: longEdge
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      sourcePath,
+      startMs,
+      endMs,
+      fps,
+      longEdge,
+    ]
+  }
+  static func == (lhs: VideoScanMsg, rhs: VideoScanMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.sourcePath, rhs.sourcePath) && EngineApiPigeonInternal.deepEquals(lhs.startMs, rhs.startMs) && EngineApiPigeonInternal.deepEquals(lhs.endMs, rhs.endMs) && EngineApiPigeonInternal.deepEquals(lhs.fps, rhs.fps) && EngineApiPigeonInternal.deepEquals(lhs.longEdge, rhs.longEdge)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("VideoScanMsg")
+    EngineApiPigeonInternal.deepHash(value: sourcePath, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: startMs, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: endMs, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: fps, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: longEdge, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "VideoScanMsg(sourcePath: \(String(describing: sourcePath)), startMs: \(String(describing: startMs)), endMs: \(String(describing: endMs)), fps: \(String(describing: fps)), longEdge: \(String(describing: longEdge)))"
+  }
+}
+
+/// 장면 하나. 파일에 담긴 방향 그대로다 — 바로 세우려면 [rotation] 만큼 시계 방향으로.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct VideoSceneMsg: Hashable, CustomStringConvertible {
+  var timeMs: Int64
+  var width: Int64
+  var height: Int64
+  var bytesPerRow: Int64
+  /// 0·90·180·270.
+  var rotation: Int64
+  /// true = BGRA (iOS), false = NV21 (안드로이드).
+  var bgra: Bool
+  var bytes: FlutterStandardTypedData
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> VideoSceneMsg? {
+    let timeMs = pigeonVar_list[0] as! Int64
+    let width = pigeonVar_list[1] as! Int64
+    let height = pigeonVar_list[2] as! Int64
+    let bytesPerRow = pigeonVar_list[3] as! Int64
+    let rotation = pigeonVar_list[4] as! Int64
+    let bgra = pigeonVar_list[5] as! Bool
+    let bytes = pigeonVar_list[6] as! FlutterStandardTypedData
+
+    return VideoSceneMsg(
+      timeMs: timeMs,
+      width: width,
+      height: height,
+      bytesPerRow: bytesPerRow,
+      rotation: rotation,
+      bgra: bgra,
+      bytes: bytes
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      timeMs,
+      width,
+      height,
+      bytesPerRow,
+      rotation,
+      bgra,
+      bytes,
+    ]
+  }
+  static func == (lhs: VideoSceneMsg, rhs: VideoSceneMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.timeMs, rhs.timeMs) && EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height) && EngineApiPigeonInternal.deepEquals(lhs.bytesPerRow, rhs.bytesPerRow) && EngineApiPigeonInternal.deepEquals(lhs.rotation, rhs.rotation) && EngineApiPigeonInternal.deepEquals(lhs.bgra, rhs.bgra) && EngineApiPigeonInternal.deepEquals(lhs.bytes, rhs.bytes)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("VideoSceneMsg")
+    EngineApiPigeonInternal.deepHash(value: timeMs, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: width, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: height, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: bytesPerRow, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: rotation, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: bgra, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: bytes, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "VideoSceneMsg(timeMs: \(String(describing: timeMs)), width: \(String(describing: width)), height: \(String(describing: height)), bytesPerRow: \(String(describing: bytesPerRow)), rotation: \(String(describing: rotation)), bgra: \(String(describing: bgra)), bytes: \(String(describing: bytes)))"
+  }
+}
+
 private class EngineApiPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -1716,6 +1844,10 @@ private class EngineApiPigeonCodecReader: FlutterStandardReader {
       return VideoResultMsg.fromList(self.readValue() as! [Any?])
     case 152:
       return ClipMsg.fromList(self.readValue() as! [Any?])
+    case 153:
+      return VideoScanMsg.fromList(self.readValue() as! [Any?])
+    case 154:
+      return VideoSceneMsg.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -1795,6 +1927,12 @@ private class EngineApiPigeonCodecWriter: FlutterStandardWriter {
       super.writeValue(value.toList())
     } else if let value = value as? ClipMsg {
       super.writeByte(152)
+      super.writeValue(value.toList())
+    } else if let value = value as? VideoScanMsg {
+      super.writeByte(153)
+      super.writeValue(value.toList())
+    } else if let value = value as? VideoSceneMsg {
+      super.writeByte(154)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2515,6 +2653,79 @@ class VideoFlutterApi: VideoFlutterApiProtocol {
           continuation.resume(throwing: PigeonError(code: "null-error", message: "Flutter api returned null value for non-null return value.", details: ""))
         } else {
           let result = listResponse[0] as! PixelsMsg
+          continuation.resume(returning: result)
+        }
+      }
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol VideoScanHostApi {
+  /// 넘긴 장면 수. 못 여는 파일은 `decode`.
+  func scan(request: VideoScanMsg) async throws -> Int64
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class VideoScanHostApiSetup {
+  static var codec: FlutterStandardMessageCodec { EngineApiPigeonCodec.shared }
+  /// Sets up an instance of `VideoScanHostApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: VideoScanHostApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// 넘긴 장면 수. 못 여는 파일은 `decode`.
+    let scanChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.VideoScanHostApi.scan\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      scanChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let requestArg = args[0] as! VideoScanMsg
+        Task { @MainActor in
+          do {
+            let result = try await api.scan(request: requestArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      scanChannel.setMessageHandler(nil)
+    }
+  }
+}
+
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol VideoScanFlutterApiProtocol {
+  /// 다 보고 나서 답한다(그동안 기기는 기다린다). false = 그만.
+  @MainActor func sceneAt(scene sceneArg: VideoSceneMsg) async throws -> Bool
+}
+class VideoScanFlutterApi: VideoScanFlutterApiProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: EngineApiPigeonCodec {
+    return EngineApiPigeonCodec.shared
+  }
+  /// 다 보고 나서 답한다(그동안 기기는 기다린다). false = 그만.
+  @MainActor func sceneAt(scene sceneArg: VideoSceneMsg) async throws -> Bool {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.beauty_engine.VideoScanFlutterApi.sceneAt\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage([sceneArg] as [Any?]) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else if EngineApiPigeonInternal.isNullish(listResponse[0]) {
+          continuation.resume(throwing: PigeonError(code: "null-error", message: "Flutter api returned null value for non-null return value.", details: ""))
+        } else {
+          let result = listResponse[0] as! Bool
           continuation.resume(returning: result)
         }
       }

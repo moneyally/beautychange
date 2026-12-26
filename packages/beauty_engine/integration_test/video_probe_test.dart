@@ -227,6 +227,66 @@ void main() {
       throwsA(isA<EngineException>().having((e) => e.code, 'code', EngineErrorCode.decode)),
     );
 
+    // 2-5) 장면 꺼내기 (앨범 영상에서 얼굴 찾기, ADR 0065): 0.4초부터 1초에 다섯 장, 긴 변 320.
+    final scanner = PigeonVideoScanner();
+    final scenes = <VideoScene>[];
+    Future<int> scan({int most = 99}) => scanner.scan(
+      clip.path,
+      start: const Duration(milliseconds: 400),
+      end: const Duration(milliseconds: 1600),
+      fps: 5,
+      longEdge: 320,
+      onScene: (x) async {
+        scenes.add(x);
+        return scenes.length < most;
+      },
+    );
+    watch = Stopwatch()..start();
+    expect(await scan(), scenes.length);
+    final at = [for (final x in scenes) x.at.inMilliseconds];
+    say(
+      'PROBE: 장면 ${watch.elapsedMilliseconds}ms · $at · ${scenes.first.width}×${scenes.first.height}',
+    );
+    expect(at, hasLength(6));
+    for (final (i, t) in at.indexed) {
+      expect(t, closeTo(400 + 200 * i, 40));
+    }
+    final mid = scenes[3];
+    expect((mid.width, mid.height, mid.rotation), (180, 320, 0));
+    // 색을 견주게 바로 세운 PPM 으로 꺼낸다.
+    final ppm = BytesBuilder()..add('P6\n${mid.width} ${mid.height}\n255\n'.codeUnits);
+    for (var y = 0; y < mid.height; y++) {
+      for (var x = 0; x < mid.width; x++) {
+        final i = y * mid.bytesPerRow;
+        if (mid.bgra) {
+          final p = i + x * 4;
+          ppm.add([mid.bytes[p + 2], mid.bytes[p + 1], mid.bytes[p]]);
+        } else {
+          // 좁은 범위 BT.709 (영상이 담고 있는 그대로).
+          final c = mid.width * mid.height + (y ~/ 2) * mid.width + (x & ~1);
+          final l = (mid.bytes[i + x] - 16) * 255 / 219;
+          final v = (mid.bytes[c] - 128) * 255 / 224;
+          final u = (mid.bytes[c + 1] - 128) * 255 / 224;
+          int byte(double n) => n.round().clamp(0, 255);
+          ppm.add([byte(l + 1.5748 * v), byte(l - 0.1873 * u - 0.4681 * v), byte(l + 1.8556 * u)]);
+        }
+      }
+    }
+    await hand('scene', (File('${dir.path}/scene.ppm')..writeAsBytesSync(ppm.takeBytes())).path);
+    scenes.clear();
+    expect(await scan(most: 2), 2, reason: '그만하라면 거기서 멈춘다');
+    await expectLater(
+      scanner.scan(
+        '${dir.path}/none.mp4',
+        start: Duration.zero,
+        end: const Duration(seconds: 1),
+        fps: 5,
+        longEdge: 320,
+        onScene: (_) async => true,
+      ),
+      throwsA(isA<EngineException>().having((e) => e.code, 'code', EngineErrorCode.decode)),
+    );
+
     // 3) 도는 중엔 새 일을 거절하고, 멈추면 cancelled 로 끝나고, 그 뒤 다시 구울 수 있다.
     VideoRenderJob again(String name) => VideoRenderJob(
       sourcePath: clip.path,

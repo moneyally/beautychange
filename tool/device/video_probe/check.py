@@ -114,6 +114,13 @@ for i, k in enumerate((0, 1, 2, 3, 4, 3, 2, 1)):
     want[96:160, k * 32:k * 32 + 48] = (255, 0, 0)
     same(f"왔다갔다 {i}번째 = 장면 {k}", frame(f"{out}/loop.mp4", max(0, i / 10 - 0.05)), want, 6.0)
 
+# 꺼낸 장면: 반으로 줄인 원본과 견준다 (가까운 점을 골라 줄이니 가장자리는 조금 다르다).
+head, rest = open(f"{out}/scene.mp4", "rb").read().split(b"\n255\n", 1)
+w, h = map(int, head.split()[1:3])
+got = np.frombuffer(rest, np.uint8).reshape(h, w, 3).astype(float)
+half = src.reshape(320, 2, 180, 2, 3).mean((1, 3))
+same("꺼낸 장면", got, half, 6.0)
+
 if bad:
     print("실패:\n - " + "\n - ".join(bad))
     sys.exit(1)

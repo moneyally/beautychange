@@ -6,7 +6,9 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
+import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
+import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/camera/video/video_stage.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/video/trim_bar.dart';
@@ -15,6 +17,8 @@ import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'camera_live_test.dart' show FakeFaces;
+import 'support/face_fixture.dart';
 import 'support/fake_video.dart';
 import 'support/test_app.dart';
 
@@ -29,6 +33,8 @@ class _Rig {
     app = TestApp(
       extraOverrides: [
         videoRendererProvider.overrideWithValue(renderer),
+        videoScannerProvider.overrideWithValue(scanner),
+        videoFaceFinderProvider.overrideWithValue(() => finder),
         systemVideoPickerProvider.overrideWithValue(() async {
           final p = picks[asked < picks.length ? asked : picks.length - 1];
           asked++;
@@ -49,6 +55,10 @@ class _Rig {
   bool fails;
   int asked = 0;
   final renderer = FakeVideoRenderer();
+  final scanner = FakeVideoScanner();
+
+  /// 영상 가운데보다 조금 왼쪽에 있는 얼굴.
+  FakeFaces finder = FakeFaces([testFace(cx: 0.4)]);
   final stages = <FakeVideoStage>[];
   late final TestApp app;
 
@@ -219,8 +229,8 @@ void main() {
     await _pickFilter(tester, _pro);
     await _Rig.save(tester);
     expect(r.renderer.jobs, isEmpty);
-    expect(find.text(en.captureProTitle), findsOneWidget);
-    await tester.tap(find.text(en.captureWithoutProButton));
+    expect(find.text(en.videoEditProTitle), findsOneWidget);
+    await tester.tap(find.text(en.videoEditWithoutPro));
     await _Rig.settle(tester);
     for (var i = 0; i < 12; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
@@ -321,7 +331,7 @@ void main() {
     await _Rig.tap(tester, 'video.tab.skin');
     final skin = find.byKey(const ValueKey('video.slider.skin'));
     final deck = tester.widget<SliderDeck>(skin);
-    expect([for (final i in deck.items) i.id], ['skin.smooth', 'skin.tone', 'skin.shine']);
+    expect([for (final i in deck.items) i.id], ['skin.smooth', 'skin.tone', 'skin.shine', eyeTool]);
     expect(deck.items.every((i) => i.value == 0), isTrue, reason: '고르기 전엔 원본 그대로');
     for (final (id, v) in [('skin.smooth', 40), ('skin.tone', 20), ('skin.shine', 60)]) {
       tester.widget<SliderDeck>(skin).onChanged(id, v);
@@ -332,6 +342,100 @@ void main() {
     expect(look.smooth, greaterThan(0));
     expect(look.brightness, greaterThan(0));
     expect(look.shine, greaterThan(0));
+  });
+
+  group('얼굴 효과 (ADR 0065)', () {
+    LiveLook look(WidgetTester tester) =>
+        tester.widget<LiveCameraPreview>(find.byType(LiveCameraPreview)).look;
+
+    Future<void> effect(WidgetTester tester, String id) async {
+      await _Rig.tap(tester, 'video.tab.effect');
+      await tester.dragUntilVisible(
+        find.byKey(ValueKey('video.effect.$id')),
+        find.byKey(const ValueKey('video.effects')),
+        const Offset(-200, 0),
+      );
+      await _Rig.tap(tester, 'video.effect.$id');
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    final free = builtInFaceEffects.firstWhere((e) => e.tier == ToolTier.free && !e.isGlasses);
+    final paid = builtInFaceEffects.firstWhere((e) => e.tier == ToolTier.pro && !e.isGlasses);
+
+    testWidgets('고르면 영상에서 얼굴을 찾아 그 자리에 붙고, 저장본에도 원본 시각 그대로 들어간다', (tester) async {
+      final r = _Rig(length: const Duration(seconds: 6));
+      await r.open(tester);
+      expect(r.scanner.asked, isEmpty, reason: '안 쓰면 안 찾는다');
+      await effect(tester, free.id);
+      expect(r.scanner.asked, hasLength(3), reason: '6초 = 2초씩 셋');
+      expect(look(tester).faceEffect?.id, free.id);
+      expect(look(tester).faces.value.single.center.dx, closeTo(0.4, 0.03));
+      expect(look(tester).skin.smooth, greaterThan(0), reason: '매끈·눈 크기도 같이');
+      await _Rig.save(tester);
+      expect(r.job.overlay, isNotNull);
+      expect(r.job.eyes, isNotNull);
+      final e = r.app.analytics.named('album_video_save').single;
+      expect(e['effect_id'], free.id);
+      // 다시 [효과 없음] 이면 깨끗하다.
+      await _Rig.tap(tester, 'video.effect.tab.${builtInFaceEffectGroups.first.id}');
+      await effect(tester, 'none');
+      expect(look(tester).faceEffect, isNull);
+      expect(look(tester).skin.smooth, 0);
+    });
+
+    testWidgets('비율을 바꾸면 얼굴 자리도 잘린 칸 기준으로 옮긴다', (tester) async {
+      final r = _Rig();
+      await r.open(tester);
+      await effect(tester, free.id);
+      final before = look(tester).faces.value.single.center;
+      await _Rig.tap(tester, 'video.tab.ratio');
+      await _Rig.tap(tester, 'video.ratio.1:1');
+      final after = look(tester).faces.value.single.center;
+      expect(after.dx, closeTo(before.dx, 0.01));
+      // 9:16 → 1:1: 세로 1920 가운데 1080.
+      expect(after.dy, closeTo((before.dy * 1920 - 420) / 1080, 0.01));
+    });
+
+    testWidgets('PRO 효과는 저장할 때 묻고, 빼고 저장하면 효과 없이', (tester) async {
+      final r = _Rig();
+      await r.open(tester);
+      await effect(tester, paid.id);
+      await _Rig.save(tester);
+      expect(r.renderer.jobs, isEmpty);
+      await tester.tap(find.text(en.videoEditWithoutPro));
+      await _Rig.settle(tester);
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(r.job.overlay, isNull);
+    });
+
+    testWidgets('얼굴이 없는 영상이면 알려 주고, 저장은 된다', (tester) async {
+      final r = _Rig()..finder = FakeFaces(const []);
+      await r.open(tester);
+      await effect(tester, free.id);
+      expect(find.text(en.videoEditNoFace), findsOneWidget);
+      await _Rig.save(tester);
+      expect(r.app.media.saved, hasLength(1));
+    });
+
+    testWidgets('숨은 줄은 손가락을 안 받는다: 피부 탭 빈 곳을 눌러도 필터·효과가 안 바뀐다', (tester) async {
+      final r = _Rig();
+      await r.open(tester);
+      await _Rig.tap(tester, 'video.tab.speed');
+      final panel = tester.getRect(find.byKey(const ValueKey('video.panel')));
+      for (var x = panel.left + 40; x < panel.right; x += 60) {
+        await tester.tapAt(Offset(x, panel.center.dy + 30));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(look(tester).left.lutAsset, isNull);
+      expect(look(tester).faceEffect, isNull);
+      expect(r.scanner.asked, isEmpty);
+    });
   });
 
   testWidgets('속도: 바로 그 빠르기로 틀고, 저장될 길이가 보이고, 그대로 굽는다', (tester) async {

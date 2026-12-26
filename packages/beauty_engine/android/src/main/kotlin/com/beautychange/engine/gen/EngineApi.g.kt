@@ -1589,6 +1589,132 @@ data class ClipMsg (
     return "ClipMsg(framesPath=$framesPath, outPath=$outPath, width=$width, height=$height, order=${order.contentToString()}, fps=$fps, bitrate=$bitrate)"
   }
 }
+
+/**
+ * 영상을 훑으며 장면을 작게 줄여 차례로 넘겨 달라 (앨범 영상에서 얼굴 찾기, ADR 0065).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class VideoScanMsg (
+  val sourcePath: String,
+  val startMs: Long,
+  val endMs: Long,
+  /** 1초에 많아야 이만큼. */
+  val fps: Long,
+  /** 줄인 장면의 긴 변. */
+  val longEdge: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): VideoScanMsg {
+      val sourcePath = pigeonVar_list[0] as String
+      val startMs = pigeonVar_list[1] as Long
+      val endMs = pigeonVar_list[2] as Long
+      val fps = pigeonVar_list[3] as Long
+      val longEdge = pigeonVar_list[4] as Long
+      return VideoScanMsg(sourcePath, startMs, endMs, fps, longEdge)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      sourcePath,
+      startMs,
+      endMs,
+      fps,
+      longEdge,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as VideoScanMsg
+    return EngineApiPigeonUtils.deepEquals(this.sourcePath, other.sourcePath) && EngineApiPigeonUtils.deepEquals(this.startMs, other.startMs) && EngineApiPigeonUtils.deepEquals(this.endMs, other.endMs) && EngineApiPigeonUtils.deepEquals(this.fps, other.fps) && EngineApiPigeonUtils.deepEquals(this.longEdge, other.longEdge)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.sourcePath)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.startMs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.endMs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.fps)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.longEdge)
+    return result
+  }
+  override fun toString(): String {
+    return "VideoScanMsg(sourcePath=$sourcePath, startMs=$startMs, endMs=$endMs, fps=$fps, longEdge=$longEdge)"
+  }
+}
+
+/**
+ * 장면 하나. 파일에 담긴 방향 그대로다 — 바로 세우려면 [rotation] 만큼 시계 방향으로.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class VideoSceneMsg (
+  val timeMs: Long,
+  val width: Long,
+  val height: Long,
+  val bytesPerRow: Long,
+  /** 0·90·180·270. */
+  val rotation: Long,
+  /** true = BGRA (iOS), false = NV21 (안드로이드). */
+  val bgra: Boolean,
+  val bytes: ByteArray
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): VideoSceneMsg {
+      val timeMs = pigeonVar_list[0] as Long
+      val width = pigeonVar_list[1] as Long
+      val height = pigeonVar_list[2] as Long
+      val bytesPerRow = pigeonVar_list[3] as Long
+      val rotation = pigeonVar_list[4] as Long
+      val bgra = pigeonVar_list[5] as Boolean
+      val bytes = pigeonVar_list[6] as ByteArray
+      return VideoSceneMsg(timeMs, width, height, bytesPerRow, rotation, bgra, bytes)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      timeMs,
+      width,
+      height,
+      bytesPerRow,
+      rotation,
+      bgra,
+      bytes,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as VideoSceneMsg
+    return EngineApiPigeonUtils.deepEquals(this.timeMs, other.timeMs) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.bytesPerRow, other.bytesPerRow) && EngineApiPigeonUtils.deepEquals(this.rotation, other.rotation) && EngineApiPigeonUtils.deepEquals(this.bgra, other.bgra) && EngineApiPigeonUtils.deepEquals(this.bytes, other.bytes)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.timeMs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.bytesPerRow)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.rotation)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.bgra)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.bytes)
+    return result
+  }
+  override fun toString(): String {
+    return "VideoSceneMsg(timeMs=$timeMs, width=$width, height=$height, bytesPerRow=$bytesPerRow, rotation=$rotation, bgra=$bgra, bytes=${bytes.contentToString()})"
+  }
+}
 private open class EngineApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -1712,6 +1838,16 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
           ClipMsg.fromList(it)
         }
       }
+      153.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          VideoScanMsg.fromList(it)
+        }
+      }
+      154.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          VideoSceneMsg.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -1811,6 +1947,14 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       is ClipMsg -> {
         stream.write(152)
+        writeValue(stream, value.toList())
+      }
+      is VideoScanMsg -> {
+        stream.write(153)
+        writeValue(stream, value.toList())
+      }
+      is VideoSceneMsg -> {
+        stream.write(154)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -2584,6 +2728,74 @@ class VideoFlutterApi(private val binaryMessenger: BinaryMessenger, private val 
             continuation.resumeWithException(FlutterError("null-error", "Flutter api returned null value for non-null return value.", ""))
           } else {
             val output = it[0] as PixelsMsg
+            continuation.resume(output)
+          }
+        } else {
+          continuation.resumeWithException(EngineApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+}
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
+interface VideoScanHostApi {
+  /** 넘긴 장면 수. 못 여는 파일은 `decode`. */
+  suspend fun scan(request: VideoScanMsg): Long
+
+  companion object {
+    /** The codec used by VideoScanHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      EngineApiPigeonCodec()
+    }
+    /** Sets up an instance of `VideoScanHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: VideoScanHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.VideoScanHostApi.scan$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val requestArg = args[0] as VideoScanMsg
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.scan(requestArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated class from Pigeon that represents Flutter messages that can be called from Kotlin. */
+class VideoScanFlutterApi(private val binaryMessenger: BinaryMessenger, private val messageChannelSuffix: String = "") {
+  companion object {
+    /** The codec used by VideoScanFlutterApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      EngineApiPigeonCodec()
+    }
+  }
+  /** 다 보고 나서 답한다(그동안 기기는 기다린다). false = 그만. */
+  suspend fun sceneAt(sceneArg: VideoSceneMsg): Boolean
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.beauty_engine.VideoScanFlutterApi.sceneAt$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(sceneArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else if (it[0] == null) {
+            continuation.resumeWithException(FlutterError("null-error", "Flutter api returned null value for non-null return value.", ""))
+          } else {
+            val output = it[0] as Boolean
             continuation.resume(output)
           }
         } else {

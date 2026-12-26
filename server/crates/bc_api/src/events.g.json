@@ -218,6 +218,9 @@
       "filter_id": {
         "type": "string"
       },
+      "effect_id": {
+        "type": "string"
+      },
       "ending": {
         "type": "enum",
         "values": [

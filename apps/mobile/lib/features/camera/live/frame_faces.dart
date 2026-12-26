@@ -1,7 +1,8 @@
-import 'dart:math' show Point;
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:beautychange/features/camera/fx/face_smooth.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:flutter/painting.dart';
@@ -16,6 +17,21 @@ abstract interface class FrameFaceFinder {
   Future<List<FaceGeometry>> still(ui.Image upright);
 
   Future<void> close();
+}
+
+/// 가장 큰 얼굴을 [f] 의 가운데 정사각형 그림([uprightSquareRgba]) 자리로. 없으면 null.
+FaceGeometry? squareFaceOf(List<FaceGeometry> faces, CameraFrame f) {
+  double tall(FaceGeometry g) {
+    final ys = [for (final p in g.oval) p.dy];
+    return ys.isEmpty ? 0 : ys.reduce(math.max) - ys.reduce(math.min);
+  }
+
+  if (faces.isEmpty) return null;
+  final w = f.uprightWidth;
+  final h = f.uprightHeight;
+  final s = math.min(w, h);
+  final big = faces.reduce((a, b) => tall(a) >= tall(b) ? a : b);
+  return mapFace(big, (p) => Offset((p.dx * w - (w - s) / 2) / s, (p.dy * h - (h - s) / 2) / s));
 }
 
 /// ML Kit 얼굴 찾기를 프레임 바이트로 (google_mlkit_commons InputImage.fromBytes, 기기 안에서만).
@@ -36,7 +52,7 @@ class MlKitFrameFaceFinder implements FrameFaceFinder {
     final w = frame.uprightWidth.toDouble();
     final h = frame.uprightHeight.toDouble();
     List<Offset> norm(FaceContour? c) => [
-      for (final p in c?.points ?? const <Point<int>>[])
+      for (final p in c?.points ?? const <math.Point<int>>[])
         Offset(frame.mirror ? 1 - p.x / w : p.x / w, p.y / h),
     ];
     return [

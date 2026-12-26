@@ -19,8 +19,12 @@ import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
+import 'package:beautychange/features/camera/fx/face_fx.dart';
+import 'package:beautychange/features/camera/fx/face_smooth.dart';
+import 'package:beautychange/features/camera/fx/fx_glasses.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
+import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/camera/video/video_look_bake.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/camera/video/video_stage.dart';
@@ -31,6 +35,8 @@ import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
+import 'package:beautychange/features/video/effect_row.dart';
+import 'package:beautychange/features/video/face_scan.dart';
 import 'package:beautychange/features/video/trim_bar.dart';
 import 'package:beautychange/features/video/video_decor.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -57,14 +63,19 @@ class VideoPage extends ConsumerStatefulWidget {
   ConsumerState<VideoPage> createState() => _VideoPageState();
 }
 
-enum _Tab { filter, skin, text, sticker, trim, speed, ratio }
+enum _Tab { filter, effect, skin, text, sticker, trim, speed, ratio }
 
 /// 고를 수 있는 빠르기와 비율 (가로 ÷ 세로).
 const videoSpeeds = <double>[0.5, 1, 1.5, 2, 3];
 const videoRatios = <String, double?>{'original': null, '9:16': 9 / 16, '3:4': 3 / 4, '1:1': 1};
 
-/// 영상에 그릴 수 있는 피부 도구와 그 도구에서 막대로 고치는 값.
-const _skinTools = {'skin.smooth': 'amount', 'skin.tone': 'brightness', 'skin.shine': 'amount'};
+/// 영상에 그릴 수 있는 피부 도구·눈 크기와 그 도구에서 막대로 고치는 값.
+const _skinTools = <String, String>{
+  'skin.smooth': 'amount',
+  'skin.tone': 'brightness',
+  'skin.shine': 'amount',
+  eyeTool: 'amount',
+};
 
 /// 영상에 입힐 수 있는 필터. 반짝이는 얼굴·빛 자리를 장면마다 찾아야 해서 뺀다.
 final List<FilterDef> videoFilters = [
@@ -85,6 +96,10 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   FilterDef? _filter;
   int _amount = 0;
   final Map<String, int> _skin = {};
+  FaceEffectDef? _effect;
+
+  /// 이 영상에서 얼굴 찾기 (효과나 눈 크기를 처음 켤 때 시작).
+  FaceScan? _scan;
   double _speed = 1;
 
   final VideoDecor _decor = VideoDecor();
@@ -137,10 +152,14 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   void _close() {
     final stage = _stage;
     _stage = null;
-    stage?.position.removeListener(_loop);
+    stage?.position
+      ?..removeListener(_loop)
+      ..removeListener(_follow);
     if (stage != null) unawaited(stage.dispose());
     _look?.dispose();
     _look = null;
+    _scan?.dispose();
+    _scan = null;
     _at.value = _middle;
     for (final path in [?_path, ?_baked?.path]) {
       // 고른 영상의 복사본과 구운 파일. 앨범에 있는 것은 그대로다.
@@ -157,6 +176,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     final touched =
         _filter != null ||
         _skinned ||
+        _effect != null ||
         !_sound ||
         _speed != 1 ||
         _ratio != null ||
@@ -169,6 +189,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   /// 지금 고른 값과, 마지막으로 저장·공유한 값.
   Object get _choice => (
     _filter?.id,
+    _effect?.id,
     _amount,
     [for (final id in _skinTools.keys) _skin[id] ?? 0].join(','),
     _sound,
@@ -182,6 +203,67 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   Object? _kept;
 
   bool get _skinned => _skin.values.any((v) => v != 0);
+
+  /// 막대에 보일 값: 사람이 정한 값 → 얼굴 효과가 같이 켜는 값 → 0 (카메라와 같은 규칙, ADR 0064).
+  int _skinValue(String id) => _skin[id] ?? _given(id);
+
+  int _given(String id) => switch ((id, _worn?.recipe)) {
+    ('skin.smooth', final r?) => r.skin?.$1 ?? 0,
+    (eyeTool, final r?) => r.eyes,
+    _ => 0,
+  };
+
+  FaceFx? get _worn => switch (_effect) {
+    final e? => faceFxOf(e),
+    _ => null,
+  };
+
+  bool get _needsFaces => _effect != null || _skinValue(eyeTool) > 0;
+
+  /// 얼굴이 필요하면 찾기 시작한다. 구간이 늘면 더 본다.
+  void _seek() {
+    final stage = _stage;
+    if (stage == null || !_needsFaces) return;
+    (_scan ??= FaceScan(
+      path: _path!,
+      length: stage.length,
+      scanner: ref.read(videoScannerProvider),
+      finder: ref.read(videoFaceFinderProvider)(),
+    )..addListener(_found)).want(_start, _end);
+  }
+
+  void _found() {
+    if (!mounted) return;
+    _follow();
+    setState(() {});
+  }
+
+  /// 지금 장면의 얼굴 자리를 화면에 (자른 칸 0~1 로).
+  void _follow() {
+    final stage = _stage;
+    final scan = _scan;
+    final look = _look;
+    if (stage == null || scan == null || look == null || !_needsFaces) return;
+    final to = _toCell(stage);
+    look.faces.value = [
+      for (final f in scan.track.facesAt(stage.position.value, stage.length)) mapFace(f, to),
+    ];
+  }
+
+  /// 원본 0~1 → 저장될 칸 0~1.
+  Offset Function(Offset p) _toCell(VideoStage stage) {
+    final c = _shot().cropOf(stage.size);
+    return (p) => Offset((p.dx - c.left) / c.width, (p.dy - c.top) / c.height);
+  }
+
+  Future<void> _setEffect(FaceEffectDef? effect) async {
+    if (effect?.isGlasses ?? false) await FxLight.load();
+    if (!mounted) return;
+    _changed(() {
+      _raw = false;
+      _effect = effect;
+    });
+  }
 
   /// 고를 수 있는 가장 긴 구간 (원본 시각). 저장되는 길이가 [VideoPage.longest] 를 넘지 않는 만큼.
   Duration get _most => VideoPage.longest * _speed;
@@ -235,7 +317,11 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     _end = _whole(stage);
     _decor.reshape(_shape(stage));
     _look = _replay(stage);
-    stage.position.addListener(_loop);
+    // 효과는 그대로 이어 쓰니 새 영상에서도 얼굴을 찾는다.
+    _seek();
+    stage.position
+      ..addListener(_loop)
+      ..addListener(_follow);
     setState(() => _playing = true);
     await stage.play();
   }
@@ -269,6 +355,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       }
     });
     unawaited(stage.setSpeed(speed));
+    _seek();
   }
 
   void _setRatio(double? ratio) {
@@ -280,6 +367,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       _at.value = _middle;
       _look = _replay(stage);
     });
+    _follow();
     _decor.reshape(_shape(stage));
     WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
   }
@@ -296,6 +384,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       next(_at.value.dx, delta.dx, spare.dx),
       next(_at.value.dy, delta.dy, spare.dy),
     );
+    _follow();
   }
 
   /// 고른 구간만 되풀이한다.
@@ -312,11 +401,13 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   bool _dragging = false;
   bool _seeking = false;
 
-  /// 지금 고른 모양. [withFilter] 끔 = PRO 필터 없이 저장, [original] = 비교하는 동안 아무것도 안 입힘.
-  VideoShot _shot({bool withFilter = true, bool original = false}) {
+  /// 지금 고른 모양. [withPro] 끔 = PRO 필터·효과를 빼고 저장, [original] = 비교하는 동안 아무것도 안 입힘.
+  /// [track] = 저장할 때 얼굴 자리 (자른 칸 0~1).
+  VideoShot _shot({bool withPro = true, bool original = false, OverlayTrack? track}) {
     final stage = _stage!;
     final shape = _shape(stage);
-    final f = withFilter && !original ? _filter : null;
+    final f = original || (!withPro && (_filter?.isPro ?? false)) ? null : _filter;
+    final e = original || (!withPro && _effect?.tier == ToolTier.pro) ? null : _effect;
     return VideoShot(
       path: _path!,
       lens: CameraLens.rear,
@@ -328,29 +419,33 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       beauty: [
         if (!original)
           for (final MapEntry(key: id, value: param) in _skinTools.entries)
-            if ((_skin[id] ?? 0) != 0)
-              RenderStep(
-                tool: ToolRegistry.builtIn[id]!,
-                op: EditOp(
-                  id: 'video.$id',
-                  type: id,
-                  params: {param: ?_skin[id]},
-                  createdAt: DateTime.utc(2026),
-                ),
-                params: {param: ?_skin[id]},
-              ),
+            if (_skinValue(id) != 0) _stepOf(id, param),
       ],
-      track: OverlayTrack(),
+      track: track ?? OverlayTrack(),
       takenAt: DateTime.now(),
       hasSound: true,
       filterId: f?.id,
+      faceEffect: e,
+      faceFx: e == null ? null : faceFxOf(e),
       maxLongEdge: VideoPage.longEdge,
+    );
+  }
+
+  RenderStep _stepOf(String id, String param) {
+    final texture = id == 'skin.smooth' && _skin[id] == null ? _worn?.recipe.skin?.$2 : null;
+    final params = <String, Object>{param: _skinValue(id), 'texture': ?texture};
+    return RenderStep(
+      tool: ToolRegistry.builtIn[id]!,
+      op: EditOp(id: 'video.$id', type: id, params: params, createdAt: DateTime.utc(2026)),
+      params: params,
     );
   }
 
   void _changed(VoidCallback change) {
     setState(change);
     _look?.show(_shot());
+    _seek();
+    _follow();
   }
 
   void _toggle() {
@@ -358,6 +453,17 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     if (stage == null || _progress != null) return;
     setState(() => _playing = !_playing);
     unawaited(_playing ? stage.play() : stage.pause());
+  }
+
+  /// 저장 막대에서 얼굴 찾기가 차지하는 몫.
+  static const _scanShare = 0.3;
+
+  /// 얼굴을 찾는 동안 [그만두기]를 누르면 끝난다.
+  Completer<void>? _stopped;
+
+  void _cancelSave() {
+    if (_stopped case final c? when !c.isCompleted) c.complete();
+    unawaited(ref.read(videoRendererProvider).cancel().catchError((Object _) {}));
   }
 
   Future<void> _save({required bool share, bool withoutPro = false}) async {
@@ -369,15 +475,17 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
 
-    final shot = _shot(withFilter: !withoutPro);
+    final to = _toCell(stage);
+    var shot = _shot(withPro: !withoutPro);
     final plan = capturePlan(shot.layer, beauty: shot.beauty);
-    final decision = ref.read(paywallGateProvider).export(plan, ref.read(entitlementsProvider));
-    if (!decision.allowed) {
+    final rights = ref.read(entitlementsProvider);
+    final decision = ref.read(paywallGateProvider).export(plan, rights);
+    if (!decision.allowed || (shot.faceEffect?.tier == ToolTier.pro && !rights.isPro)) {
       final without = await showBcSheet(
         context,
-        title: l.captureProTitle,
-        body: l.captureProBody,
-        primary: l.captureWithoutProButton,
+        title: l.videoEditProTitle,
+        body: l.videoEditProBody,
+        primary: l.videoEditWithoutPro,
         secondary: l.exportSeeProButton,
       );
       if (!mounted || without == null) return;
@@ -407,6 +515,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           ratio: videoRatios.keys.firstWhere((k) => videoRatios[k] == _ratio),
           decor: _decor.placed.length,
           filterId: shot.filterId ?? 'original',
+          effectId: shot.faceEffect?.id ?? 'none',
           ending: ending,
         );
     _raw = false;
@@ -417,6 +526,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     try {
       final key = (
         plan.hash,
+        shot.faceEffect?.id,
         _start,
         _end,
         _sound,
@@ -428,6 +538,24 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       );
       var path = _baked?.key == key ? _baked!.path : null;
       if (path == null) {
+        // 얼굴을 아직 찾는 중이면 마저 찾고 굽는다 (앞 30%).
+        final scan = _needsFaces ? _scan : null;
+        if (scan != null) {
+          void step() {
+            if (mounted && _progress != null) {
+              setState(() => _progress = scan.progress * _scanShare);
+            }
+          }
+
+          _stopped = Completer<void>();
+          scan.addListener(step);
+          await Future.any([scan.settled(), _stopped!.future]);
+          if (!mounted) return;
+          scan.removeListener(step);
+          if (_stopped!.isCompleted) throw const EngineException(EngineErrorCode.cancelled);
+          shot = _shot(withPro: !withoutPro, track: scan.track.moved(to));
+        }
+        final from = scan == null ? 0.0 : _scanShare;
         final dirs = await ref.read(appDirsProvider.future);
         final out =
             '${(await dirs.exports).path}/video_${DateTime.now().microsecondsSinceEpoch}.mp4';
@@ -450,7 +578,9 @@ class _VideoPageState extends ConsumerState<VideoPage> {
             .render(
               job,
               onProgress: (v) {
-                if (mounted && _progress != null) setState(() => _progress = v);
+                if (mounted && _progress != null) {
+                  setState(() => _progress = from + v * (1 - from));
+                }
               },
             );
         path = made.path;
@@ -602,7 +732,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                           },
                           icon: Icon(_sound ? Icons.volume_up_outlined : Icons.volume_off_outlined),
                         ),
-                        if (_filter != null || _skinned)
+                        if (_filter != null || _effect != null || _skinned)
                           IconButton(
                             key: const ValueKey('video.compare'),
                             tooltip: l.editorCompare,
@@ -692,8 +822,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           ),
           TextButton(
             key: const ValueKey('video.cancel'),
-            onPressed: () =>
-                unawaited(ref.read(videoRendererProvider).cancel().catchError((Object _) {})),
+            onPressed: _cancelSave,
             child: Text(l.videoCancel),
           ),
         ],
@@ -715,9 +844,9 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           alignment: Alignment.center,
           children: [
             const SizedBox(height: _panelHeight),
-            Visibility.maintain(
-              visible: _tab == _Tab.filter,
-              child: Column(
+            _stay(
+              _Tab.filter,
+              Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _FilterRow(
@@ -743,6 +872,11 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                   ),
                 ],
               ),
+            ),
+            // 칸 그림과 넘긴 자리를 지키려고 다른 탭에서도 살려 둔다.
+            _stay(
+              _Tab.effect,
+              EffectRow(selected: _effect, scan: _scan, onSelect: (e) => unawaited(_setEffect(e))),
             ),
             if (_tab == _Tab.skin)
               SliderDeck(
@@ -773,6 +907,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                     _start = start;
                     _end = end;
                   });
+                  if (!moving) _seek();
                   // 미는 동안 그 장면을 보여 주고, 놓으면 처음부터 튼다.
                   unawaited(stage.seek(moving ? at : start));
                 },
@@ -805,6 +940,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           keyPrefix: 'video.tab',
           labels: [
             (_Tab.filter.name, l.videoEditTabFilter),
+            (_Tab.effect.name, l.videoEditTabEffect),
             (_Tab.skin.name, l.videoEditTabSkin),
             (_Tab.text.name, l.videoEditTabText),
             (_Tab.sticker.name, l.videoEditTabSticker),
@@ -820,6 +956,12 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     );
   }
 
+  /// 다른 탭에 있어도 살아 있는 칸. 안 보일 때는 손가락도 안 받는다 — 안 그러면 빈 곳을 눌렀는데 숨은 필터가 눌린다.
+  Widget _stay(_Tab tab, Widget child) => IgnorePointer(
+    ignoring: _tab != tab,
+    child: Visibility.maintain(visible: _tab == tab, child: child),
+  );
+
   static Widget _pad(Widget child) => Padding(
     padding: const EdgeInsets.only(left: BcSpace.lg),
     child: child,
@@ -833,8 +975,8 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       toolId: tool.id,
       min: p.min!,
       max: p.max!,
-      defaultValue: 0,
-      value: _skin[tool.id] ?? 0,
+      defaultValue: _given(tool.id),
+      value: _skinValue(tool.id),
     );
   }
 

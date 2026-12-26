@@ -333,3 +333,47 @@ class FakeVideoRenderer implements VideoRenderer, ClipMaker {
     gate?.complete();
   }
 }
+
+/// 장면을 골라 넘기는 가짜 훑기.
+class FakeVideoScanner implements VideoScanner {
+  new({this.scene, this.failWith});
+
+  /// 그 시각의 장면 (없으면 작은 회색 그림).
+  VideoScene Function(Duration at)? scene;
+  EngineErrorCode? failWith;
+
+  /// 부탁받은 구간들.
+  final List<(Duration, Duration)> asked = [];
+
+  @override
+  Future<int> scan(
+    String path, {
+    required Duration start,
+    required Duration end,
+    required int fps,
+    required int longEdge,
+    required Future<bool> Function(VideoScene scene) onScene,
+  }) async {
+    asked.add((start, end));
+    if (failWith case final code?) throw EngineException(code, 'fake');
+    var n = 0;
+    while (true) {
+      final at = start + Duration(microseconds: n * 1000000 ~/ fps);
+      if (at >= end) break;
+      n++;
+      final next =
+          scene?.call(at) ??
+          VideoScene(
+            at: at,
+            width: 8,
+            height: 8,
+            bytesPerRow: 32,
+            rotation: 0,
+            bgra: true,
+            bytes: Uint8List(8 * 8 * 4),
+          );
+      if (!await onScene(next)) break;
+    }
+    return n;
+  }
+}

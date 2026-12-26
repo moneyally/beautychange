@@ -104,6 +104,13 @@ final fullEngineProvider = Provider<bool>((ref) => false);
 /// 찍은 동영상에 느낌을 입혀 굽는 것 (ADR 0048).
 final videoRendererProvider = Provider<VideoRenderer>((ref) => PigeonVideoRenderer());
 
+/// 앨범 영상에서 얼굴을 찾는 데 쓰는 것 (ADR 0065): 장면 꺼내기와 얼굴 찾기 (영상마다 새로).
+final videoScannerProvider = Provider<VideoScanner>((ref) => PigeonVideoScanner());
+final videoFaceFinderProvider = Provider<FrameFaceFinder Function()>(
+  (ref) =>
+      () => MeshFrameFaceFinder(fallback: MlKitFrameFaceFinder()),
+);
+
 final mediaLibraryProvider = Provider<MediaLibrary>((ref) => PigeonMediaLibrary());
 
 final photoGalleryProvider = Provider<PhotoGallery>((ref) => PigeonPhotoGallery());

@@ -5846,5 +5846,34 @@
   "shootFourWithout": "빼고 찍기",
   "@shootFourWithout": {
     "description": "PRO 효과를 끄고 네컷 시작"
+  },
+  "videoEditTabEffect": "효과",
+  "@videoEditTabEffect": {
+    "description": "영상 보정 탭: 얼굴 효과"
+  },
+  "videoEditFindingFace": "얼굴 찾는 중 {percent}%",
+  "@videoEditFindingFace": {
+    "description": "영상 보정: 효과를 고르면 영상 전체에서 얼굴을 찾는 동안",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "videoEditNoFace": "이 영상에서는 얼굴을 못 찾았어요",
+  "@videoEditNoFace": {
+    "description": "영상 보정: 다 봤는데 얼굴이 없을 때"
+  },
+  "videoEditProTitle": "PRO 를 쓰고 있어요",
+  "@videoEditProTitle": {
+    "description": "영상 저장: PRO 필터나 효과를 쓴 무료 사용자에게"
+  },
+  "videoEditProBody": "PRO 필터와 효과를 빼고 저장하거나, PRO 로 그대로 저장할 수 있어요.",
+  "@videoEditProBody": {
+    "description": "영상 저장: PRO 시트 본문"
+  },
+  "videoEditWithoutPro": "빼고 저장",
+  "@videoEditWithoutPro": {
+    "description": "영상 저장: PRO 시트 첫 버튼"
   }
 }

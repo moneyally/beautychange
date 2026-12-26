@@ -10,6 +10,8 @@ import com.beautychange.engine.gen.ShareHostApi
 import com.beautychange.engine.gen.SubjectHostApi
 import com.beautychange.engine.gen.VideoFlutterApi
 import com.beautychange.engine.gen.VideoHostApi
+import com.beautychange.engine.gen.VideoScanFlutterApi
+import com.beautychange.engine.gen.VideoScanHostApi
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -38,6 +40,7 @@ class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
         val videoHost = VideoHost(binding.applicationContext, VideoFlutterApi(binding.binaryMessenger))
         video = videoHost
         VideoHostApi.setUp(binding.binaryMessenger, videoHost)
+        VideoScanHostApi.setUp(binding.binaryMessenger, VideoScan(VideoScanFlutterApi(binding.binaryMessenger)))
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -50,6 +53,7 @@ class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
         DeviceHostApi.setUp(binding.binaryMessenger, null)
         SubjectHostApi.setUp(binding.binaryMessenger, null)
         VideoHostApi.setUp(binding.binaryMessenger, null)
+        VideoScanHostApi.setUp(binding.binaryMessenger, null)
         video?.cancel()
         video = null
         permissions = null

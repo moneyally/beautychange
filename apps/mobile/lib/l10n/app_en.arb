@@ -1380,5 +1380,11 @@
   "shootFourLeft": "{done} of {total} taken",
   "shootFourProTitle": "A PRO look is on",
   "shootFourProBody": "Four cuts works right away with free filters and effects. To keep this look, you need PRO.",
-  "shootFourWithout": "Shoot without it"
+  "shootFourWithout": "Shoot without it",
+  "videoEditTabEffect": "Effects",
+  "videoEditFindingFace": "Finding faces {percent}%",
+  "videoEditNoFace": "No face found in this video",
+  "videoEditProTitle": "You're using PRO",
+  "videoEditProBody": "Save without the PRO filter and effect, or keep them with PRO.",
+  "videoEditWithoutPro": "Save without"
 }

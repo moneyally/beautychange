@@ -305,3 +305,96 @@ class _Callbacks implements VideoFlutterApi {
   Future<PixelsMsg> overlayAt(int timeMs) async =>
       (await job.overlay!(Duration(milliseconds: timeMs)))._msg();
 }
+
+/// 영상에서 줄여 꺼낸 장면 하나. 파일에 담긴 방향 그대로라 [rotation] 만큼 시계 방향으로 돌리면 바로 선다.
+@immutable
+class VideoScene {
+  const new({
+    required this.at,
+    required this.width,
+    required this.height,
+    required this.bytesPerRow,
+    required this.rotation,
+    required this.bgra,
+    required this.bytes,
+  });
+
+  final Duration at;
+  final int width;
+  final int height;
+  final int bytesPerRow;
+  final int rotation;
+
+  /// true = BGRA, false = NV21.
+  final bool bgra;
+  final Uint8List bytes;
+}
+
+/// 앨범 영상을 훑으며 장면을 차례로 꺼낸다 (얼굴 찾기, ADR 0065).
+abstract interface class VideoScanner {
+  /// [start]~[end] 를 1초에 [fps] 장까지, 긴 변 [longEdge] 로 줄여서. [onScene] 이 끝나야 다음 장면이 오고, false 를 주면 그만한다.
+  /// 한 번에 하나만.
+  Future<int> scan(
+    String path, {
+    required Duration start,
+    required Duration end,
+    required int fps,
+    required int longEdge,
+    required Future<bool> Function(VideoScene scene) onScene,
+  });
+}
+
+class PigeonVideoScanner implements VideoScanner {
+  new({VideoScanHostApi? api, BinaryMessenger? messenger})
+    : _api = api ?? VideoScanHostApi(binaryMessenger: messenger),
+      _messenger = messenger;
+
+  final VideoScanHostApi _api;
+  final BinaryMessenger? _messenger;
+
+  @override
+  Future<int> scan(
+    String path, {
+    required Duration start,
+    required Duration end,
+    required int fps,
+    required int longEdge,
+    required Future<bool> Function(VideoScene scene) onScene,
+  }) async {
+    VideoScanFlutterApi.setUp(_Scenes(onScene), binaryMessenger: _messenger);
+    try {
+      return await guardEngine(
+        () => _api.scan(
+          VideoScanMsg(
+            sourcePath: path,
+            startMs: start.inMilliseconds,
+            endMs: end.inMilliseconds,
+            fps: fps,
+            longEdge: longEdge,
+          ),
+        ),
+      );
+    } finally {
+      VideoScanFlutterApi.setUp(null, binaryMessenger: _messenger);
+    }
+  }
+}
+
+class _Scenes implements VideoScanFlutterApi {
+  new(this.onScene);
+
+  final Future<bool> Function(VideoScene scene) onScene;
+
+  @override
+  Future<bool> sceneAt(VideoSceneMsg s) => onScene(
+    VideoScene(
+      at: Duration(milliseconds: s.timeMs),
+      width: s.width,
+      height: s.height,
+      bytesPerRow: s.bytesPerRow,
+      rotation: s.rotation,
+      bgra: s.bgra,
+      bytes: s.bytes,
+    ),
+  );
+}

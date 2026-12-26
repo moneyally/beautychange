@@ -14,6 +14,7 @@ public final class BeautyEnginePlugin: NSObject, FlutterPlugin {
   private let device = DeviceHost()
   private let subject = SubjectHost()
   private var video: VideoHost?
+  private var scan: VideoScan?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let plugin = BeautyEnginePlugin()
@@ -29,6 +30,9 @@ public final class BeautyEnginePlugin: NSObject, FlutterPlugin {
     let video = VideoHost(flutter: VideoFlutterApi(binaryMessenger: messenger))
     plugin.video = video
     VideoHostApiSetup.setUp(binaryMessenger: messenger, api: video)
+    let scan = VideoScan(flutter: VideoScanFlutterApi(binaryMessenger: messenger))
+    plugin.scan = scan
+    VideoScanHostApiSetup.setUp(binaryMessenger: messenger, api: scan)
     registrar.publish(plugin)
   }
 }

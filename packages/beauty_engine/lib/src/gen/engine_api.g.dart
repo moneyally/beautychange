@@ -1654,6 +1654,152 @@ class ClipMsg {
   }
 }
 
+/// 영상을 훑으며 장면을 작게 줄여 차례로 넘겨 달라 (앨범 영상에서 얼굴 찾기, ADR 0065).
+class VideoScanMsg {
+  VideoScanMsg({
+    required this.sourcePath,
+    required this.startMs,
+    required this.endMs,
+    required this.fps,
+    required this.longEdge,
+  });
+
+  String sourcePath;
+
+  int startMs;
+
+  int endMs;
+
+  /// 1초에 많아야 이만큼.
+  int fps;
+
+  /// 줄인 장면의 긴 변.
+  int longEdge;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      sourcePath,
+      startMs,
+      endMs,
+      fps,
+      longEdge,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static VideoScanMsg decode(Object result) {
+    result as List<Object?>;
+    return VideoScanMsg(
+      sourcePath: result[0]! as String,
+      startMs: result[1]! as int,
+      endMs: result[2]! as int,
+      fps: result[3]! as int,
+      longEdge: result[4]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! VideoScanMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(sourcePath, other.sourcePath) && _deepEquals(startMs, other.startMs) && _deepEquals(endMs, other.endMs) && _deepEquals(fps, other.fps) && _deepEquals(longEdge, other.longEdge);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'VideoScanMsg(sourcePath: $sourcePath, startMs: $startMs, endMs: $endMs, fps: $fps, longEdge: $longEdge)';
+  }
+}
+
+/// 장면 하나. 파일에 담긴 방향 그대로다 — 바로 세우려면 [rotation] 만큼 시계 방향으로.
+class VideoSceneMsg {
+  VideoSceneMsg({
+    required this.timeMs,
+    required this.width,
+    required this.height,
+    required this.bytesPerRow,
+    required this.rotation,
+    required this.bgra,
+    required this.bytes,
+  });
+
+  int timeMs;
+
+  int width;
+
+  int height;
+
+  int bytesPerRow;
+
+  /// 0·90·180·270.
+  int rotation;
+
+  /// true = BGRA (iOS), false = NV21 (안드로이드).
+  bool bgra;
+
+  Uint8List bytes;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      timeMs,
+      width,
+      height,
+      bytesPerRow,
+      rotation,
+      bgra,
+      bytes,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static VideoSceneMsg decode(Object result) {
+    result as List<Object?>;
+    return VideoSceneMsg(
+      timeMs: result[0]! as int,
+      width: result[1]! as int,
+      height: result[2]! as int,
+      bytesPerRow: result[3]! as int,
+      rotation: result[4]! as int,
+      bgra: result[5]! as bool,
+      bytes: result[6]! as Uint8List,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! VideoSceneMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(timeMs, other.timeMs) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(bytesPerRow, other.bytesPerRow) && _deepEquals(rotation, other.rotation) && _deepEquals(bgra, other.bgra) && _deepEquals(bytes, other.bytes);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'VideoSceneMsg(timeMs: $timeMs, width: $width, height: $height, bytesPerRow: $bytesPerRow, rotation: $rotation, bgra: $bgra, bytes: $bytes)';
+  }
+}
+
 
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
@@ -1734,6 +1880,12 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is ClipMsg) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
+    }    else if (value is VideoScanMsg) {
+      buffer.putUint8(153);
+      writeValue(buffer, value.encode());
+    }    else if (value is VideoSceneMsg) {
+      buffer.putUint8(154);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -1795,6 +1947,10 @@ class _PigeonCodec extends StandardMessageCodec {
         return VideoResultMsg.decode(readValue(buffer)!);
       case 152:
         return ClipMsg.decode(readValue(buffer)!);
+      case 153:
+        return VideoScanMsg.decode(readValue(buffer)!);
+      case 154:
+        return VideoSceneMsg.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -2533,6 +2689,79 @@ abstract class VideoFlutterApi {
           final int arg_timeMs = args[0]! as int;
           try {
             final PixelsMsg output = await api.overlayAt(arg_timeMs);
+            return wrapResponse(result: output);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+  }
+}
+
+class VideoScanHostApi {
+  /// Constructor for [VideoScanHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  VideoScanHostApi({
+      BinaryMessenger? binaryMessenger, 
+      String messageChannelSuffix = '', 
+      })
+      : pigeonVar_binaryMessenger = binaryMessenger,
+        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+
+  /// 넘긴 장면 수. 못 여는 파일은 `decode`.
+  Future<int> scan(VideoScanMsg request) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.VideoScanHostApi.scan$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[request]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as int;
+  }
+}
+
+abstract class VideoScanFlutterApi {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// 다 보고 나서 답한다(그동안 기기는 기다린다). false = 그만.
+  Future<bool> sceneAt(VideoSceneMsg scene);
+
+  static void setUp(VideoScanFlutterApi? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) 
+{
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.beauty_engine.VideoScanFlutterApi.sceneAt$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final VideoSceneMsg arg_scene = args[0]! as VideoSceneMsg;
+          try {
+            final bool output = await api.sceneAt(arg_scene);
             return wrapResponse(result: output);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

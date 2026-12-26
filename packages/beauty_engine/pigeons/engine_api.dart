@@ -578,3 +578,63 @@ abstract class VideoFlutterApi {
   @async
   PixelsMsg overlayAt(int timeMs);
 }
+
+/// 영상을 훑으며 장면을 작게 줄여 차례로 넘겨 달라 (앨범 영상에서 얼굴 찾기, ADR 0065).
+class VideoScanMsg {
+  VideoScanMsg({
+    required this.sourcePath,
+    required this.startMs,
+    required this.endMs,
+    required this.fps,
+    required this.longEdge,
+  });
+
+  String sourcePath;
+  int startMs;
+  int endMs;
+
+  /// 1초에 많아야 이만큼.
+  int fps;
+
+  /// 줄인 장면의 긴 변.
+  int longEdge;
+}
+
+/// 장면 하나. 파일에 담긴 방향 그대로다 — 바로 세우려면 [rotation] 만큼 시계 방향으로.
+class VideoSceneMsg {
+  VideoSceneMsg({
+    required this.timeMs,
+    required this.width,
+    required this.height,
+    required this.bytesPerRow,
+    required this.rotation,
+    required this.bgra,
+    required this.bytes,
+  });
+
+  int timeMs;
+  int width;
+  int height;
+  int bytesPerRow;
+
+  /// 0·90·180·270.
+  int rotation;
+
+  /// true = BGRA (iOS), false = NV21 (안드로이드).
+  bool bgra;
+  Uint8List bytes;
+}
+
+@HostApi()
+abstract class VideoScanHostApi {
+  /// 넘긴 장면 수. 못 여는 파일은 `decode`.
+  @async
+  int scan(VideoScanMsg request);
+}
+
+@FlutterApi()
+abstract class VideoScanFlutterApi {
+  /// 다 보고 나서 답한다(그동안 기기는 기다린다). false = 그만.
+  @async
+  bool sceneAt(VideoSceneMsg scene);
+}

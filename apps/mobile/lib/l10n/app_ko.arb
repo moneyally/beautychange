@@ -1909,6 +1909,22 @@
   "@paywallRestoreDone": {
     "description": "구매 복원 완료"
   },
+  "purchaseWaiting": "결제 승인을 기다리고 있어요. 승인되면 저절로 들어오니 다시 결제하지 않아도 돼요.",
+  "@purchaseWaiting": {
+    "description": "스토어가 결제를 보류함 (가족의 구입 요청 승인 전 등). PRO·크레딧 공통"
+  },
+  "aiMissing": "지금 계정에서는 이 사진을 찾을 수 없어요. 만들 때 쓴 계정으로 로그인해 주세요.",
+  "@aiMissing": {
+    "description": "로그아웃하거나 다른 계정으로 바꿔서 서버가 모르는 AI 작업"
+  },
+  "dataResetTitle": "작업 목록을 새로 만들었어요",
+  "@dataResetTitle": {
+    "description": "앱 안 목록 파일이 깨져서 새로 시작했을 때 안내 창 제목"
+  },
+  "dataResetBody": "저장해 둔 목록을 읽지 못해서 따로 옮겨 두고 새로 시작했어요. 앨범에 저장한 사진은 그대로 있어요.",
+  "@dataResetBody": {
+    "description": "앱 안 목록 파일이 깨져서 새로 시작했을 때 안내 창 본문"
+  },
   "paywallPurchaseFailed": "결제를 마치지 못했어요. 결제되지 않았으니 다시 시도해 주세요.",
   "@paywallPurchaseFailed": {
     "description": "결제 실패"

@@ -18,6 +18,7 @@ class AiTurn {
     required this.id,
     required this.photo,
     required this.prompt,
+    required this.clientKey,
     this.status = AiTurnStatus.sending,
     this.jobId,
     this.problem,
@@ -27,6 +28,9 @@ class AiTurn {
   final int id;
   final String photo;
   final String prompt;
+
+  /// 서버가 같은 요청을 두 번 만들지 않게 하는 열쇠.
+  final String clientKey;
   final AiTurnStatus status;
   final String? jobId;
 
@@ -43,6 +47,7 @@ class AiTurn {
         id: id,
         photo: photo,
         prompt: prompt,
+        clientKey: clientKey,
         status: status ?? this.status,
         jobId: jobId ?? this.jobId,
         problem: problem ?? this.problem,
@@ -55,15 +60,37 @@ class AiTurn {
 class AiThread extends Notifier<List<AiTurn>> {
   static const poll = Duration(seconds: 2);
 
-  Timer? _timer;
+  /// 마디마다 따로 묻는다 — 멈추기 답이 늦게 와도 그 뒤에 보낸 마디를 건드리지 않게.
+  final _timers = <int, Timer>{};
   int _next = 0;
-  bool _checking = false;
+  final _checking = <int>{};
   final _clock = Stopwatch();
 
   @override
   List<AiTurn> build() {
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(_stopTimers);
     return const [];
+  }
+
+  void _stopTimers() {
+    for (final t in _timers.values) {
+      t.cancel();
+    }
+    _timers.clear();
+  }
+
+  void _poll(int id, String jobId, String template) {
+    _timers.remove(id)?.cancel();
+    _timers[id] = Timer.periodic(poll, (_) => unawaited(_check(id, jobId, template)));
+  }
+
+  /// 같은 사진·같은 말을 보내다 끊겼으면 그때 열쇠를 다시 쓴다: 서버에는 닿았을 수 있어서,
+  /// 새 열쇠로 보내면 크레딧이 두 번 나간다.
+  String _keyFor(String photo, String prompt) {
+    final last = state.where((t) => t.photo == photo && t.prompt == prompt).lastOrNull;
+    return last != null && last.jobId == null && last.problem != null
+        ? last.clientKey
+        : newClientKey();
   }
 
   AiTurn? get active => state.where((t) => t.active).firstOrNull;
@@ -82,7 +109,8 @@ class AiThread extends Notifier<List<AiTurn>> {
   }) async {
     if (active != null) return;
     final id = _next++;
-    state = [...state, AiTurn(id: id, photo: photo, prompt: prompt)];
+    final key = _keyFor(photo, prompt);
+    state = [...state, AiTurn(id: id, photo: photo, prompt: prompt, clientKey: key)];
     _clock
       ..reset()
       ..start();
@@ -95,7 +123,7 @@ class AiThread extends Notifier<List<AiTurn>> {
         variants: 1,
         prompt: prompt,
         consentOther: false,
-        clientKey: newClientKey(),
+        clientKey: key,
       );
       if (!ref.mounted) return;
       // 보내는 사이에 멈췄다 → 서버에서도 멈춘다.
@@ -107,25 +135,27 @@ class AiThread extends Notifier<List<AiTurn>> {
         return;
       }
       _set(id, (t) => t.copyWith(status: AiTurnStatus.making, jobId: job.id));
-      _timer?.cancel();
-      _timer = Timer.periodic(poll, (_) => unawaited(_check(id, job.id, template.id)));
+      _poll(id, job.id, template.id);
       await _check(id, job.id, template.id);
     } on Object catch (e) {
-      if (!ref.mounted || _find(id)?.status == AiTurnStatus.stopped) return;
-      _set(id, (t) => t.copyWith(status: AiTurnStatus.failed, problem: aiProblemOf(e)));
+      if (!ref.mounted) return;
+      // 보내는 사이에 멈췄으면 멈춘 모습 그대로, 까닭만 남긴다 (다시 보낼 때 같은 열쇠를 쓰게).
+      final stopped = _find(id)?.status == AiTurnStatus.stopped;
+      _set(
+        id,
+        (t) => t.copyWith(status: stopped ? null : AiTurnStatus.failed, problem: aiProblemOf(e)),
+      );
     }
   }
 
   Future<void> _check(int id, String jobId, String template) async {
-    final api = ref.read(aiApiProvider);
-    if (_checking || api == null || _find(id)?.status != AiTurnStatus.making) return;
-    _checking = true;
+    if (_find(id)?.status != AiTurnStatus.making || !_checking.add(id)) return;
     try {
-      final job = await api.job(jobId);
-      if (!ref.mounted || _find(id)?.status != AiTurnStatus.making) return;
-      final entry = await collectAiJob(api, ref.read(aiHistoryProvider.notifier), job);
+      final entry = await ref
+          .read(aiJobsProvider)
+          .collect(jobId, seen: (_) => ref.mounted && _find(id)?.status == AiTurnStatus.making);
       if (!ref.mounted || entry == null || _find(id)?.status != AiTurnStatus.making) return;
-      _timer?.cancel();
+      _timers.remove(id)?.cancel();
       final ms = _clock.elapsedMilliseconds;
       final analytics = ref.read(analyticsProvider);
       final status = switch (entry.status) {
@@ -141,13 +171,13 @@ class AiThread extends Notifier<List<AiTurn>> {
           latencyMs: ms,
           reason: status == AiTurnStatus.blocked ? EvReason.safety : EvReason.server,
         );
-        ref.invalidate(aiCreditsProvider);
       }
-      _set(id, (t) => t.copyWith(status: status));
+      final problem = entry.status == 'missing' ? AiProblem.missing : null;
+      _set(id, (t) => t.copyWith(status: status, problem: problem));
     } on AiApiException {
       // 잠깐 끊김은 다음 차례에 다시 묻는다.
     } finally {
-      _checking = false;
+      _checking.remove(id);
     }
   }
 
@@ -170,7 +200,7 @@ class AiThread extends Notifier<List<AiTurn>> {
         _set(id, (t) => t.copyWith(status: AiTurnStatus.making, jobId: jobId));
         await _check(id, jobId, job.template);
       } else {
-        _timer?.cancel();
+        _timers.remove(id)?.cancel();
         _set(id, (t) => t.copyWith(jobId: jobId, refunded: job.refunded));
       }
       return true;
@@ -188,13 +218,12 @@ class AiThread extends Notifier<List<AiTurn>> {
         .where((e) => e.jobId == jobId)
         .firstOrNull
         ?.template;
-    _timer?.cancel();
-    _timer = Timer.periodic(poll, (_) => unawaited(_check(id, jobId, template ?? '')));
+    _poll(id, jobId, template ?? '');
   }
 
   /// 처음부터. 만드는 중이면 그 사진은 보관함에서 이어서 받는다.
   void clear() {
-    _timer?.cancel();
+    _stopTimers();
     state = const [];
   }
 }

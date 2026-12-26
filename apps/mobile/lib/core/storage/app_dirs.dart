@@ -20,10 +20,26 @@ class AppDirs {
   Future<Directory> get stickers => Directory('${root.path}/stickers').create(recursive: true);
   Future<Directory> get thumbs => Directory('${root.path}/thumbs').create(recursive: true);
 
+  /// AI 결과 사진 폴더 이름 (만들기는 쓸 때).
+  static const aiResults = 'ai_results';
+
+  /// DB 에 적을 경로: 앱 폴더([root]) 안의 [folder] 에 있으면 그 아래 부분만 (`sources/a.jpg`).
+  /// 아이폰은 앱을 업데이트하면 앱 폴더의 앞부분이 바뀐다 — 통째로 적으면 파일이 남아 있어도 못 연다.
+  static String toStored(String root, String path, {required String folder}) =>
+      path.startsWith('$root/$folder/') ? path.substring(root.length + 1) : path;
+
+  /// DB 에 적힌 경로 → 지금 열 수 있는 경로.
+  /// 예전에 통째로 적은 경로는 폴더 이름부터 뒤만 써서 지금 앱 폴더로 옮겨 읽는다.
+  static String fromStored(String root, String stored, {required String folder}) {
+    if (stored.startsWith('$folder/')) return '$root/$stored';
+    final at = stored.lastIndexOf('/$folder/');
+    return at < 0 ? stored : '$root${stored.substring(at)}';
+  }
+
   /// [path] 를 sources 로 복사하고 새 경로를 돌려준다. 이미 sources 안이면 그대로 둔다.
   Future<String> adoptSource(String path, {required String id}) async {
     final dir = await sources;
-    if (path.startsWith(dir.path)) return path;
+    if (path.startsWith('${dir.path}/')) return path;
     final dot = path.lastIndexOf('.');
     final ext = dot < 0 ? '' : path.substring(dot).toLowerCase();
     final out = '${dir.path}/$id$ext';

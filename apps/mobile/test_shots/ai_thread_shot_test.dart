@@ -52,7 +52,7 @@ void main() {
       '가로등 불빛이 노랗게 번지고, 창문에 김이 살짝 서린 느낌이면 좋겠어. 옷은 크림색 니트 그대로, '
       '전체 색은 차분하고 포근하게, 필름 카메라로 찍은 것처럼 해 줘';
   AiTurn turn(AiTurnStatus s, {String prompt = '창밖에 눈이 오게 바꿔 줘'}) =>
-      AiTurn(id: 0, photo: before, prompt: prompt, status: s, jobId: 'j');
+      AiTurn(id: 0, photo: before, prompt: prompt, clientKey: 'k', status: s, jobId: 'j');
 
   final cases = <(String, List<AiTurn>, String)>[
     ('ai_0_empty', const [], ''),

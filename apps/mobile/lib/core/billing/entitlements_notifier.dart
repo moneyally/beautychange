@@ -11,12 +11,16 @@ class EntitlementsNotifier extends Notifier<Entitlements> {
   @override
   Entitlements build() {
     _changed = false;
+    final billing = ref.watch(billingServiceProvider);
     unawaited(
-      ref.watch(billingServiceProvider).current().then((e) {
+      billing.current().then((e) {
         // 처음 불러오는 사이에 구매·복원이 끝났으면 그 결과가 더 새롭다.
         if (!_changed) state = e;
       }, onError: (_) {}),
     );
+    // 기다리던 결제가 승인되거나 갱신·만료되면 앱을 다시 켜지 않아도 바뀐다.
+    final sub = billing.changes.listen((e) => entitlements = e);
+    ref.onDispose(sub.cancel);
     return Entitlements.free;
   }
 
@@ -28,6 +32,17 @@ class EntitlementsNotifier extends Notifier<Entitlements> {
   set entitlements(Entitlements e) {
     _changed = true;
     state = e;
+  }
+
+  /// 로그인·로그아웃으로 결제 사용자가 바뀐 뒤 다시 읽는다. 못 읽으면 앞 사람 권한을 남기지 않는다.
+  Future<void> reload() async {
+    Entitlements e;
+    try {
+      e = await ref.read(billingServiceProvider).current();
+    } on Object {
+      e = Entitlements.free;
+    }
+    if (ref.mounted) entitlements = e;
   }
 }
 

@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:beautychange/app/app_data.dart';
 import 'package:beautychange/app/tab_bar.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/ai_history_page.dart';
@@ -400,14 +403,35 @@ const _zoomFrom = 0.94;
 /// 아래 탭 4칸 [홈][템플릿][AI][나] (TABS_SPEC, 오너 2026-12-21). AI 가 없는 빌드면 3칸.
 /// 한가운데 셔터는 탭이 아니라 카메라를 전체 화면으로 연다 (오너 2026-12-25: 카메라가 주인공). 편집한 사진은 나 → 내가 만든 사진.
 /// 탭은 아이콘만, 고른 탭은 회색 알약 (오너 2026-12-25 '심플하게', ADR 0060 — 예전 글자 탭을 바꿨다).
-class _TabShell extends StatelessWidget {
+class _TabShell extends ConsumerStatefulWidget {
   const new({required this.shell, required this.ai});
 
   final StatefulNavigationShell shell;
   final bool ai;
 
   @override
+  ConsumerState<_TabShell> createState() => _TabShellState();
+}
+
+class _TabShellState extends ConsumerState<_TabShell> {
+  @override
+  void initState() {
+    super.initState();
+    if (!ref.read(dataResetProvider)) return;
+    // 목록이 깨져 새로 시작했다 → 왜 비었는지 한 번 알린다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final l = AppLocalizations.of(context);
+      unawaited(
+        showBcSheet(context, title: l.dataResetTitle, body: l.dataResetBody, primary: l.commonDone),
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final shell = widget.shell;
+    final ai = widget.ai;
     final l = AppLocalizations.of(context);
     return Scaffold(
       body: shell,

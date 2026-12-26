@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_job_page.dart';
+import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -30,6 +33,87 @@ class _SlowApi extends FakeAiApi {
   @override
   Future<Uint8List> result(String id, int n) async =>
       img.encodePng(img.Image(width: 40, height: 30));
+}
+
+/// 첫 요청은 서버가 받았지만 답이 오다 끊긴다.
+class _LostAnswerApi extends _SlowApi {
+  new() {
+    gate.complete();
+  }
+
+  final keys = <String>[];
+
+  @override
+  Future<AiJob> create(AiJobRequest req) async {
+    keys.add(req.clientKey);
+    if (keys.length == 1) throw const AiApiException('network');
+    return await super.create(req);
+  }
+}
+
+/// 멈추기 답이 [gate] 까지 늦고, [reaches] 가 false 면 끝내 안 닿는다. [doneIds] 에 든 작업은 다 됐다.
+class _LateCancelApi extends FakeAiApi {
+  new({required this.reaches});
+
+  final bool reaches;
+  final gate = Completer<void>();
+  final doneIds = <String>{};
+
+  AiJob make(String id, String status) => AiJob(
+    id: id,
+    template: 'free_edit',
+    status: status,
+    variants: 1,
+    credits: 1,
+    results: 0,
+    error: null,
+    expired: false,
+    refunded: status == 'failed',
+  );
+
+  @override
+  Future<AiJob> job(String id) async => make(id, doneIds.contains(id) ? 'done' : 'running');
+
+  @override
+  Future<AiJob> cancel(String id) async {
+    await gate.future;
+    if (!reaches) throw const AiApiException('network');
+    return make(id, 'failed');
+  }
+}
+
+/// 사진을 읽지 않고 말을 작업 번호로 쓰며, 보관함에 적지 않는다.
+class _QuickJobs extends AiJobs {
+  const new(super._ref, this.api);
+
+  final _LateCancelApi api;
+
+  @override
+  Future<AiJob> start({
+    required AiTemplateDef template,
+    required List<String> photoPaths,
+    required int variants,
+    required String? prompt,
+    required bool consentOther,
+    required String clientKey,
+    List<Uint8List>? prepared,
+    Uint8List? mask,
+  }) async => api.make(prompt!, 'running');
+
+  @override
+  Future<AiJob> stop(String jobId) => api.cancel(jobId);
+
+  @override
+  Future<AiHistoryEntry?> collect(String jobId, {bool Function(AiJob job)? seen}) async {
+    final job = await api.job(jobId);
+    if (seen != null && !seen(job) || !job.finished) return null;
+    return AiHistoryEntry(
+      jobId: jobId,
+      template: 'free_edit',
+      createdAt: DateTime.utc(2026),
+      status: 'done',
+    );
+  }
 }
 
 /// AI 탭 대화: 보내기 → 만드는 중 → 결과 → 이어서 고치기, 멈추기, 긴 글.
@@ -199,6 +283,77 @@ void main() {
       ..status = 'done'
       ..results = 1;
     await until(tester, () => turns(tester).single.status == AiTurnStatus.done);
+  });
+
+  testWidgets('답을 못 받고 끊겼으면 다시 보낼 때 같은 열쇠를 쓴다 (크레딧이 두 번 나가지 않게)', (tester) async {
+    final api = _LostAnswerApi();
+    await app(api).pump(tester, location: Routes.ai);
+    await send(tester, '바닷가로');
+    await until(tester, () => turns(tester).single.status == AiTurnStatus.failed);
+    expect(api.keys, hasLength(1));
+    await tester.pumpAndSettle();
+    await tester.tap(key('ai.turn.again.0'));
+    await until(tester, () => turns(tester).last.status == AiTurnStatus.making);
+    expect(api.keys, hasLength(2));
+    expect(api.keys.toSet(), hasLength(1), reason: '같은 부탁은 같은 열쇠');
+    // 만들어진 뒤에 '다시'는 새로 만드는 것이라 새 열쇠다.
+    api
+      ..status = 'done'
+      ..results = 1;
+    await until(tester, () => turns(tester).last.status == AiTurnStatus.done);
+    await tester.pumpAndSettle();
+    api
+      ..status = 'running'
+      ..results = 0;
+    await tester.tap(key('ai.turn.again.1'));
+    await until(tester, () => api.keys.length == 3);
+    expect(api.keys.toSet(), hasLength(2));
+    await until(tester, () => turns(tester).last.status == AiTurnStatus.making);
+    await tester.tap(key('ai.tab.stop'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('앞 마디의 멈추기 답이 늦게 와도 그 뒤에 보낸 마디는 끝까지 받는다', (tester) async {
+    for (final reaches in [true, false]) {
+      final api = _LateCancelApi(reaches: reaches);
+      final c = ProviderContainer(
+        overrides: [
+          aiApiProvider.overrideWithValue(api),
+          aiJobsProvider.overrideWith((ref) => _QuickJobs(ref, api)),
+          analyticsSinkProvider.overrideWithValue(RecordingSink()),
+          appSettingsProvider.overrideWithBuild((_, _) => const AppSettings(birthYear: 1998)),
+        ],
+      );
+      final thread = c.read(aiThreadProvider.notifier);
+      final edit = c.read(aiFreeEditProvider)!;
+      c.listen(aiThreadProvider, (_, _) {});
+      await thread.send(template: edit, photo: photo, prompt: 'A');
+      final stopping = thread.stop();
+      await thread.send(template: edit, photo: photo, prompt: 'B');
+      expect(c.read(aiThreadProvider).last.status, AiTurnStatus.making);
+      api.gate.complete();
+      expect(await stopping, reaches);
+      api.doneIds.add('B');
+      await tester.pump(AiThread.poll * 2);
+      await tester.pump();
+      expect(c.read(aiThreadProvider).last.status, AiTurnStatus.done, reason: '멈추기 닿음=$reaches');
+      c.dispose();
+    }
+  });
+
+  testWidgets('못 만들어 돌려받은 크레딧이 같은 화면의 숫자에 바로 보인다', (tester) async {
+    final api = _SlowApi()
+      ..gate.complete()
+      ..balance = 4;
+    await app(api).pump(tester, location: Routes.ai);
+    await send(tester, '바닷가로');
+    await until(tester, () => turns(tester).single.status == AiTurnStatus.making);
+    api
+      ..status = 'failed'
+      ..balance = 5;
+    await until(tester, () => turns(tester).single.status == AiTurnStatus.failed);
+    await tester.pumpAndSettle();
+    expect(find.text(en.aiCreditBadge(5)), findsOneWidget);
   });
 
   testWidgets('멈추기 직전에 다 됐으면 만든 사진을 버리지 않는다', (tester) async {

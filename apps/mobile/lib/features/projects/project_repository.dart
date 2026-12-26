@@ -28,10 +28,17 @@ class ProjectRepository {
 
   static const trashDays = 30;
 
-  static Project _project(ProjectRow r) => Project(
+  static const _folder = 'sources';
+  Future<String> get _root async => (await _sources()).parent.path;
+
+  /// 적힌 원본 경로 → 지금 경로 (DB 엔 앱 폴더 기준으로만 적는다, [AppDirs.toStored]).
+  static String _live(String root, String stored) =>
+      AppDirs.fromStored(root, stored, folder: _folder);
+
+  static Project _project(ProjectRow r, String root) => Project(
     id: r.id,
     name: r.name,
-    sourcePath: r.sourcePath,
+    sourcePath: _live(root, r.sourcePath),
     stack: EditStack.fromJson(jsonDecode(r.stackJson) as Map<String, Object?>),
     createdAt: DateTime.fromMillisecondsSinceEpoch(r.createdAt, isUtc: true),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(r.updatedAt, isUtc: true),
@@ -40,13 +47,13 @@ class ProjectRepository {
   );
 
   /// 읽지 못하는 편집 기록은 목록에서만 뺀다. 줄은 남겨 두어 나중에 고칠 수 있게 한다.
-  static List<Project> _readable(Iterable<ProjectRow> rows) => [
-    for (final r in rows) ?_tryProject(r),
+  static List<Project> _readable(Iterable<ProjectRow> rows, String root) => [
+    for (final r in rows) ?_tryProject(r, root),
   ];
 
-  static Project? _tryProject(ProjectRow r) {
+  static Project? _tryProject(ProjectRow r, String root) {
     try {
-      return _project(r);
+      return _project(r, root);
     } on Object {
       return null;
     }
@@ -60,7 +67,7 @@ class ProjectRepository {
               ..where((t) => t.deletedAt.isNull())
               ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
             .get();
-    return _readable(rows);
+    return _readable(rows, await _root);
   }
 
   /// 휴지통, 최근에 지운 것 먼저. purgeAt 에 완전히 지워진다.
@@ -71,9 +78,10 @@ class ProjectRepository {
               ..where((t) => t.deletedAt.isNotNull())
               ..orderBy([(t) => OrderingTerm.desc(t.deletedAt)]))
             .get();
+    final root = await _root;
     return [
       for (final r in rows)
-        if (_tryProject(r) case final p?)
+        if (_tryProject(r, root) case final p?)
           (
             project: p,
             purgeAt: DateTime.fromMillisecondsSinceEpoch(
@@ -88,18 +96,19 @@ class ProjectRepository {
     final row = await (_db.select(
       _db.projects,
     )..where((t) => t.id.equals(id) & t.deletedAt.isNull())).getSingleOrNull();
-    return row == null ? null : _project(row);
+    return row == null ? null : _project(row, await _root);
   }
 
   /// 저장 (새로 넣기 또는 덮어쓰기). 휴지통 표시는 건드리지 않는다 — 되살리기는 [restore] 로만.
   Future<void> save(Project p) async {
+    final root = await _root;
     await _db
         .into(_db.projects)
         .insertOnConflictUpdate(
           ProjectsCompanion.insert(
             id: p.id,
             name: Value(p.name),
-            sourcePath: p.sourcePath,
+            sourcePath: AppDirs.toStored(root, p.sourcePath, folder: _folder),
             stackJson: jsonEncode(p.stack.toJson()),
             createdAt: p.createdAt.toUtc().millisecondsSinceEpoch,
             updatedAt: p.updatedAt.toUtc().millisecondsSinceEpoch,
@@ -138,6 +147,7 @@ class ProjectRepository {
         .toUtc()
         .subtract(const Duration(days: trashDays))
         .millisecondsSinceEpoch;
+    final root = await _root;
     var gone = const <String>[];
     final orphans = await _db.transaction(() async {
       final expired = await (_db.select(
@@ -148,14 +158,12 @@ class ProjectRepository {
       await (_db.delete(
         _db.projects,
       )..where((t) => t.id.isIn([for (final r in expired) r.id]))).go();
-      final paths = {for (final r in expired) r.sourcePath};
+      final paths = {for (final r in expired) _live(root, r.sourcePath)};
       // 남은 프로젝트(휴지통 포함)가 쓰는 사진은 지우지 않는다.
-      final still =
-          await (_db.selectOnly(_db.projects)
-                ..addColumns([_db.projects.sourcePath])
-                ..where(_db.projects.sourcePath.isIn(paths)))
-              .map((r) => r.read(_db.projects.sourcePath)!)
-              .get();
+      // 예전에 통째로 적은 줄도 있어서 지금 경로로 바꾼 뒤 견준다.
+      final still = await (_db.selectOnly(_db.projects)..addColumns([_db.projects.sourcePath]))
+          .map((r) => _live(root, r.read(_db.projects.sourcePath)!))
+          .get();
       return paths.difference(still.toSet());
     });
     if (gone.isNotEmpty && _thumbs != null) {
@@ -166,10 +174,10 @@ class ProjectRepository {
       }
     }
     if (orphans.isEmpty) return;
-    final root = (await _sources()).absolute.path;
+    final sources = (await _sources()).absolute.path;
     for (final src in orphans) {
       final file = File(src).absolute;
-      if (!file.path.startsWith('$root/')) continue;
+      if (!file.path.startsWith('$sources/')) continue;
       try {
         if (file.existsSync()) await file.delete();
       } on FileSystemException {

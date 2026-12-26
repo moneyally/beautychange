@@ -9,7 +9,6 @@ import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
-import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,28 +67,33 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
 
   Future<void> _check() async {
     if (_checking || _failure != null) return;
-    final api = ref.read(aiApiProvider);
-    if (api == null) return;
+    if (ref.read(aiApiProvider) == null) return;
     _checking = true;
     try {
-      final job = await api.job(widget.jobId);
-      // 멈추는 중이면 '실패'로 읽지 않는다 (멈춤도 서버에선 끝난 작업이다).
-      if (!mounted || _stopping) return;
-      setState(() {
-        _templateId = job.template;
-        _polls++;
-      });
-      final entry = await collectAiJob(api, ref.read(aiHistoryProvider.notifier), job);
+      final entry = await ref
+          .read(aiJobsProvider)
+          .collect(
+            widget.jobId,
+            seen: (job) {
+              // 멈추는 중이면 '실패'로 읽지 않는다 (멈춤도 서버에선 끝난 작업이다).
+              if (!mounted || _stopping) return false;
+              setState(() {
+                _templateId = job.template;
+                _polls++;
+              });
+              return true;
+            },
+          );
       if (!mounted || entry == null) return;
       _timer?.cancel();
       final ms = DateTime.now().difference(_started).inMilliseconds;
       final analytics = ref.read(analyticsProvider);
       if (entry.status == 'done') {
-        analytics.aiJobSuccess(typeValue: job.template, latencyMs: ms);
+        analytics.aiJobSuccess(typeValue: entry.template, latencyMs: ms);
         context.pushReplacement(Routes.aiResultWith(widget.jobId, idSpec: widget.idSpec));
       } else {
         analytics.aiJobFail(
-          typeValue: job.template,
+          typeValue: entry.template,
           latencyMs: ms,
           reason: entry.status == 'blocked' ? EvReason.safety : EvReason.server,
         );
@@ -180,6 +184,7 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
                             null => l.aiWorking,
                             'blocked' => l.aiBlockedSafety,
                             'expired' => l.aiExpired,
+                            'missing' => l.aiMissing,
                             _ => l.aiFailed,
                           },
                           textAlign: TextAlign.center,

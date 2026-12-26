@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,12 @@ class _BrokenSharer extends FakeSharer {
   @override
   Future<bool> share(String path, {String mime = 'image/png', ShareTarget? target}) async =>
       throw const EngineException(EngineErrorCode.busy);
+}
+
+/// 이 작업을 모르는 서버 (로그아웃·다른 계정).
+class _LostApi extends FakeAiApi {
+  @override
+  Future<AiJob> job(String id) async => throw const AiApiException('not_found', 404);
 }
 
 /// 만드는 중 화면은 계속 움직여서 정해진 만큼만 흘린다.
@@ -67,6 +74,43 @@ void main() {
       );
       await app.pump(tester, location: Routes.aiHistory);
       expect(find.byKey(const ValueKey('ai.history.delete.j3')), findsNothing);
+    });
+  });
+
+  group('지금 계정으로 못 찾는 작업', () {
+    testWidgets('계속 만드는 중으로 두지 않고 지울 수 있다', (tester) async {
+      final app = TestApp(
+        aiApi: _LostApi(),
+        extraPrefs: _consent,
+        history: [_entry('j1', 'pending')],
+      );
+      await app.pump(tester, location: Routes.aiHistory);
+      expect(app.container.read(aiHistoryProvider).single.status, 'missing');
+      expect(find.textContaining(en.aiHistoryPending), findsNothing);
+      expect(find.byKey(const ValueKey('ai.history.delete.j1')), findsOneWidget);
+    });
+
+    testWidgets('만든 계정으로 돌아오면 보관함을 열 때 다시 받는다', (tester) async {
+      final app = TestApp(
+        aiApi: FakeAiApi(status: 'failed'),
+        extraPrefs: _consent,
+        history: [_entry('j1', 'missing')],
+      );
+      await app.pump(tester, location: Routes.aiHistory);
+      expect(app.container.read(aiHistoryProvider).single.status, 'failed');
+    });
+
+    testWidgets('만드는 중 화면도 멈추고 까닭을 말한다 (크레딧을 돌려줬다고 하지 않는다)', (tester) async {
+      final app = TestApp(
+        aiApi: _LostApi(),
+        extraPrefs: _consent,
+        history: [_entry('j1', 'pending')],
+      );
+      await app.pump(tester);
+      unawaited(app.router.push(Routes.aiJobWith('j1', fromHistory: true)));
+      await _settle(tester);
+      expect(find.text(en.aiMissing), findsOneWidget);
+      expect(find.text(en.aiFailed), findsNothing);
     });
   });
 

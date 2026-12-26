@@ -88,6 +88,8 @@ class ProjectThumbs {
           return null;
         }
       }
+      // 파일을 지우기 전에 기억도 지운다 — 되돌려서 앞 편집으로 오면 다시 그려야 한다 (지운 파일을 가리키지 않게).
+      _ready.removeWhere((k, _) => k != key && k.startsWith('${p.id}|'));
       await _dropOthers(d, p.id, keep: name);
       return _ready[key] = out.path;
     } on Object {

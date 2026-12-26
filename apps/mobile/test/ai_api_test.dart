@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -81,6 +82,90 @@ void main() {
     expect(tokens.token, 'tok-1');
     expect(server.seen, hasLength(1));
     expect(jsonDecode(utf8.decode(server.seen.single.body)), {'birth_year': 1998});
+  });
+
+  test('여러 화면이 한꺼번에 불러도 기기는 한 번만 등록한다', () async {
+    server
+      ..status = 201
+      ..reply = {'token': 'tok-1'};
+    await Future.wait([api.ensureDevice(), api.ensureDevice(), api.ensureDevice()]);
+    expect(server.seen, hasLength(1));
+    // 실패했으면 다음엔 다시 등록할 수 있어야 한다.
+    tokens.token = null;
+    server.status = 500;
+    await expectLater(api.ensureDevice(), throwsA(isA<AiApiException>()));
+    server.status = 201;
+    await api.ensureDevice();
+    expect(tokens.token, 'tok-1');
+  });
+
+  test('옛 출입증으로 보낸 요청의 401 은 그 사이 새로 받은 출입증을 지우지 않는다', () async {
+    tokens.token = 'old';
+    final gate = Completer<void>();
+    final slow = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => slow.close(force: true));
+    slow.listen((req) async {
+      await gate.future;
+      req.response.statusCode = 401;
+      req.response.write('{"error":{"code":"unauthorized"}}');
+      await req.response.close();
+    });
+    final a = HttpAiApi(Uri.parse('http://127.0.0.1:${slow.port}'), tokens);
+    final asked = expectLater(a.me(), throwsA(isA<AiApiException>()));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    tokens.token = 'new';
+    gate.complete();
+    await asked;
+    expect(tokens.token, 'new');
+    await expectLater(a.me(), throwsA(isA<AiApiException>()));
+    expect(tokens.token, isNull, reason: '지금 출입증이 거절당했으면 지운다');
+  });
+
+  group('통신이 멈추면', () {
+    late ServerSocket raw;
+    final got = <Socket>[];
+    late HttpAiApi short;
+    var closed = false;
+
+    /// 날것 소켓 서버: 머리만 주거나([head]) 아무 답도 안 한다.
+    Future<void> serve(String head) async {
+      raw = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      closed = false;
+      raw.listen((s) {
+        got.add(s);
+        if (head.isNotEmpty) s.write(head);
+        s.listen((_) {}, onDone: () => closed = true, onError: (Object _) => closed = true);
+      });
+      addTearDown(() {
+        for (final s in got) {
+          s.destroy();
+        }
+        got.clear();
+        return raw.close();
+      });
+      tokens.token = 't';
+      short = HttpAiApi(
+        Uri.parse('http://127.0.0.1:${raw.port}'),
+        tokens,
+        timeout: const Duration(milliseconds: 300),
+      );
+    }
+
+    final network = throwsA(isA<AiApiException>().having((e) => e.code, 'code', 'network'));
+
+    test('답을 받다가 멈춰도 끝없이 기다리지 않고 네트워크 오류가 된다', () async {
+      await serve('HTTP/1.1 200 OK\r\ncontent-length: 1000\r\n\r\n{');
+      await expectLater(short.me().timeout(const Duration(seconds: 5)), network);
+    });
+
+    test('답이 없으면 보내기도 그만둔다 (뒤에서 계속 보내 모르는 작업이 생기지 않게)', () async {
+      await serve('');
+      await expectLater(short.me(), network);
+      for (var i = 0; i < 40 && !closed; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(closed, isTrue);
+    });
   });
 
   test('말로 만들기: 적은 말과 지금 조각만 보내고, 답을 섞은 효과로 읽는다', () async {

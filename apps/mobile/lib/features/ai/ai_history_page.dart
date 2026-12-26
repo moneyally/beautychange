@@ -43,14 +43,15 @@ class _AiHistoryViewState extends ConsumerState<AiHistoryView> {
   }
 
   Future<void> _resume() async {
-    final api = ref.read(aiApiProvider);
-    if (api == null) return;
-    final history = ref.read(aiHistoryProvider.notifier);
-    for (final e in ref.read(aiHistoryProvider).where((e) => e.pending).toList()) {
+    if (ref.read(aiApiProvider) == null) return;
+    final jobs = ref.read(aiJobsProvider);
+    // 못 찾던 작업도 다시 묻는다 — 만든 계정으로 다시 로그인했으면 이제 받을 수 있다.
+    for (final e in [...ref.read(aiHistoryProvider)]) {
+      if (!e.pending && e.status != 'missing') continue;
       try {
-        await collectAiJob(api, history, await api.job(e.jobId));
+        await jobs.collect(e.jobId);
       } on AiApiException {
-        // 서버가 모르는 작업(404)이거나 끊김. 다음에 열 때 다시 묻는다.
+        // 끊김. 다음에 열 때 다시 묻는다.
       }
       if (!mounted) return;
     }

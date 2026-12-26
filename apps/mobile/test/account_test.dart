@@ -4,8 +4,10 @@ import 'dart:async';
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/account/account_service.dart';
+import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -189,6 +191,7 @@ void main() {
       expect(api.deletes, 1);
       expect(app.billing.resets, 1);
       expect(app.login.disconnects, 1, reason: '회사 쪽 연결(Google·카카오)도 끊는다');
+      expect(app.login.unlinked, {LoginProvider.google});
       expect(app.login.signOuts, 0);
       expect(app.router.state.matchedLocation, Routes.my);
       expect(find.text(en.accountDeleteDone), findsOneWidget);
@@ -372,4 +375,54 @@ void main() {
       expect(api.resetCodes, isEmpty);
     });
   });
+
+  group('PRO 는 계정을 따라간다', () {
+    testWidgets('PRO 를 산 계정으로 로그인하면 바로 켜지고, 로그아웃하면 바로 꺼진다', (tester) async {
+      final app = TestApp(
+        aiApi: FakeAiApi(),
+        login: FakeLogin(available: [LoginProvider.google]),
+      );
+      app.billing.accounts['acct-1'] = const Entitlements(isPro: true);
+      await app.pump(tester, location: Routes.my);
+      await _tap(tester, find.byKey(const ValueKey('my.login')));
+      await _tap(tester, find.byKey(const ValueKey('login.google')));
+      expect(app.container.read(entitlementsProvider).isPro, isTrue);
+      await app.container.read(accountProvider.notifier).signOut();
+      await tester.pumpAndSettle();
+      expect(app.container.read(entitlementsProvider).isPro, isFalse);
+    });
+  });
+
+  group('Google 연결 끊기 (계정 삭제)', () {
+    test('앱을 껐다 켰어도 준비하고 지난 로그인을 되살린 뒤 끊는다', () async {
+      final g = _FakeGoogle();
+      await PlatformLoginProviders(session: g).disconnect({LoginProvider.google});
+      expect(g.calls.take(3), ['initialize', 'restore', 'disconnect']);
+    });
+
+    test('Google 을 안 쓴 계정이면 건드리지 않는다 (계정 고르는 창이 뜨지 않게)', () async {
+      final g = _FakeGoogle();
+      await PlatformLoginProviders(session: g).disconnect({LoginProvider.kakao});
+      expect(g.calls, isEmpty);
+    });
+  });
+}
+
+class _FakeGoogle extends GoogleSession {
+  final calls = <String>[];
+
+  @override
+  Future<void> initialize() async => calls.add('initialize');
+
+  @override
+  Future<Object?> restore() async {
+    calls.add('restore');
+    return null;
+  }
+
+  @override
+  Future<void> disconnect() async => calls.add('disconnect');
+
+  @override
+  Future<void> signOut() async => calls.add('signOut');
 }

@@ -367,6 +367,26 @@ void main() {
     expect(thumbs.cached(f.id), same(img), reason: '한 번 구운 건 기억한다');
     expect(b.length, a.length);
   });
+
+  testWidgets('지나가 버린 카드는 굽지 않고, 다시 부탁하면 굽는다', (tester) async {
+    final thumbs = FilterThumbs(luts: LutCache());
+    final [first, passed, last] = builtInFilters.take(3).toList();
+    var there = true;
+    final out = await tester.runAsync(() async {
+      final jobs = [
+        thumbs.of(first),
+        thumbs.of(passed, wanted: () => there),
+        thumbs.of(last, wanted: () => true),
+      ];
+      there = false;
+      final done = await Future.wait(jobs);
+      return (done, await thumbs.of(passed, wanted: () => true));
+    });
+    final (done, again) = out!;
+    expect([for (final i in done) i != null], [true, false, true]);
+    expect(again, isNotNull);
+  });
+
   testWidgets('음식·풍경·밤·계절 필터는 제 사진(견본)에 입히고, 인물 필터는 기본 인물 견본', (tester) async {
     final thumbs = FilterThumbs(luts: LutCache());
     final food = _filter('food_iced');

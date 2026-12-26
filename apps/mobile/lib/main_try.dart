@@ -19,6 +19,10 @@ Future<void> main() => bootstrap(
 class TryEntitlements extends EntitlementsNotifier {
   @override
   Entitlements build() => const Entitlements(isPro: true, lifetime: true);
+
+  /// 결제 가게가 없어 다시 읽으면 무료가 된다 → 그대로 둔다.
+  @override
+  Future<void> reload() async {}
 }
 
 /// 화면 오른쪽 위의 작은 숫자 (2초마다). 찍어서 보내면 진짜 폰에서 무엇이 느린지 읽는다.

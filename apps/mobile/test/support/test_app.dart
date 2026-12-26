@@ -72,6 +72,7 @@ class FakeLogin implements LoginProviders {
   final List<LoginProvider> asked = [];
   int signOuts = 0;
   int disconnects = 0;
+  Set<LoginProvider> unlinked = {};
 
   @override
   Future<String?> credential(LoginProvider provider) async {
@@ -85,7 +86,10 @@ class FakeLogin implements LoginProviders {
   Future<void> signOut() async => signOuts++;
 
   @override
-  Future<void> disconnect() async => disconnects++;
+  Future<void> disconnect(Set<LoginProvider> linked) async {
+    disconnects++;
+    unlinked = linked;
+  }
 }
 
 class FakeBilling implements BillingService {
@@ -116,17 +120,36 @@ class FakeBilling implements BillingService {
   @override
   Future<bool> identify(String userId) async {
     identified.add(userId);
+    if (identifyOk) now = accounts[userId] ?? now;
     return identifyOk;
   }
+
+  /// 결제 사용자마다 이미 가진 권한 (다른 기기에서 산 계정).
+  final Map<String, Entitlements> accounts = {};
+
+  /// 지금 결제 사용자의 권한.
+  Entitlements now = Entitlements.free;
+
+  @override
+  Future<bool> isIdentified() async => identified.isNotEmpty && identifyOk;
+
+  /// 스토어가 알려 주는 새 권한.
+  final updates = StreamController<Entitlements>.broadcast();
+
+  @override
+  Stream<Entitlements> get changes => updates.stream;
 
   /// [reset] 을 부른 횟수 (로그아웃·계정 삭제).
   int resets = 0;
 
   @override
-  Future<void> reset() async => resets++;
+  Future<void> reset() async {
+    resets++;
+    now = Entitlements.free;
+  }
 
   @override
-  Future<Entitlements> current() async => Entitlements.free;
+  Future<Entitlements> current() async => now;
 
   @override
   Future<List<StoreOffer>> offers() async => [
@@ -383,7 +406,7 @@ class TestApp {
       await repo.delete(p.id);
     }
     // 보관함은 주어진 순서 그대로 화면에 (DB 에도 같이 넣는다 — 앱을 켤 때처럼).
-    final historyStore = AiHistoryStore(db);
+    final historyStore = AiHistoryStore(db, () async => dirs);
     for (final e in history) {
       await historyStore.put(e);
     }

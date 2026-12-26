@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,6 +9,7 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_upload.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// AI 기능 사진 전송 동의 (AI 기능 이용 정책 제1조). 설정에서 언제든 끌 수 있다.
@@ -52,8 +54,26 @@ final aiEraseProvider = Provider<AiTemplateDef?>(
   (ref) => builtInAiTemplates.where((t) => t.mask).firstOrNull,
 );
 
+/// 앱에 돌아오거나 가려졌던 화면이 다시 보이면 새로 읽는다. 탭은 한 번 열면 계속 살아 있어서,
+/// 이게 없으면 오프라인으로 켰을 때의 오류나 옛 숫자가 앱을 끌 때까지 남는다.
+void refreshOnReturn(Ref ref) {
+  var on = true;
+  // 화면을 짓는 중에 불릴 수 있어 한 박자 늦춘다.
+  void again() => scheduleMicrotask(() {
+    if (on) ref.invalidateSelf();
+  });
+  final life = AppLifecycleListener(onShow: again);
+  ref
+    ..onResume(again)
+    ..onDispose(() {
+      on = false;
+      life.dispose();
+    });
+}
+
 /// 남은 크레딧. 기기 토큰이 없으면 먼저 만든다.
 final FutureProvider<int> aiCreditsProvider = FutureProvider.autoDispose<int>((ref) async {
+  refreshOnReturn(ref);
   final api = ref.watch(aiApiProvider);
   if (api == null) throw const AiApiException('ai_unavailable');
   await api.ensureDevice(birthYear: ref.read(appSettingsProvider).birthYear);
@@ -113,6 +133,35 @@ class AiJobs {
     _ref.invalidate(aiCreditsProvider);
     return job;
   }
+
+  /// 서버에 묻고, 끝났으면 결과를 받아 보관함에 넣는다. 아직 안 끝났으면 null.
+  /// 못 만들었으면 크레딧을 돌려받았으니 남은 크레딧도 새로 읽는다.
+  ///
+  /// [seen] 은 서버 답을 본 직후 불린다. 그 사이 멈췄으면 false 를 돌려줘 아무것도 적지 않게 한다.
+  Future<AiHistoryEntry?> collect(String jobId, {bool Function(AiJob job)? seen}) async {
+    final api = _ref.read(aiApiProvider);
+    if (api == null) throw const AiApiException('ai_unavailable');
+    final history = _ref.read(aiHistoryProvider.notifier);
+    final AiJob job;
+    try {
+      // 로그아웃해서 출입증이 없으면 새로 받는다 (그러면 아래에서 '못 찾음'이 된다).
+      await api.ensureDevice(birthYear: _ref.read(appSettingsProvider).birthYear);
+      job = await api.job(jobId);
+    } on AiApiException catch (e) {
+      if (e.code != 'not_found') rethrow;
+      return await history.markMissing(jobId);
+    }
+    if (seen != null && !seen(job)) return null;
+    if (!job.finished) return null;
+    if (job.status == 'failed') {
+      final e = await history.markStatus(jobId, job.error == 'blocked' ? 'blocked' : 'failed');
+      _ref.invalidate(aiCreditsProvider);
+      return e;
+    }
+    if (job.expired) return await history.markStatus(jobId, 'expired');
+    final images = [for (var i = 0; i < job.results; i++) await api.result(jobId, i)];
+    return await history.finished(jobId, images);
+  }
 }
 
 final aiJobsProvider = Provider<AiJobs>(AiJobs.new);
@@ -143,19 +192,22 @@ Future<AiJob> startAiJob(
       mask: mask,
     );
 
-/// 끝난 작업의 결과를 받아 보관함에 넣는다. 아직 안 끝났으면 null.
-Future<AiHistoryEntry?> collectAiJob(AiApi api, AiHistory history, AiJob job) async {
-  if (!job.finished) return null;
-  if (job.status == 'failed') {
-    return await history.markStatus(job.id, job.error == 'blocked' ? 'blocked' : 'failed');
-  }
-  if (job.expired) return await history.markStatus(job.id, 'expired');
-  final images = [for (var i = 0; i < job.results; i++) await api.result(job.id, i)];
-  return await history.finished(job.id, images);
-}
-
 /// 서버 오류 코드 → 화면 문구 고르기용 종류.
-enum AiProblem { network, credits, minor, unavailable, photo, consent, prompt, mask, paused, other }
+enum AiProblem {
+  network,
+  credits,
+  minor,
+  unavailable,
+  photo,
+  consent,
+  prompt,
+  mask,
+  paused,
+
+  /// 지금 계정으로는 서버에서 못 찾는 작업.
+  missing,
+  other,
+}
 
 AiProblem aiProblemOf(Object e) => switch (e) {
   AiApiException(code: 'network') => AiProblem.network,
@@ -167,6 +219,7 @@ AiProblem aiProblemOf(Object e) => switch (e) {
   ) =>
     AiProblem.photo,
   AiApiException(code: 'template_paused') => AiProblem.paused,
+  AiApiException(code: 'not_found') => AiProblem.missing,
   AiApiException(code: 'consent_required') => AiProblem.consent,
   AiApiException(code: 'prompt_required') => AiProblem.prompt,
   AiApiException(code: 'mask_required' || 'bad_mask' || 'mask_not_allowed') => AiProblem.mask,

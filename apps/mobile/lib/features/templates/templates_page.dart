@@ -545,7 +545,7 @@ class _FilterCardState extends ConsumerState<_FilterCard> {
     _image = thumbs.cached(widget.filter.id);
     if (_image == null) {
       unawaited(
-        thumbs.of(widget.filter).then((img) {
+        thumbs.of(widget.filter, wanted: () => mounted).then((img) {
           if (mounted && img != null) setState(() => _image = img);
         }),
       );

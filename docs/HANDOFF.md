@@ -41,6 +41,7 @@
 
 - [ ] **효과 만들기·마켓** (`docs/plans/EFFECT_MAKER_PLAN_2026-12-26.md`): 재료 6개 + 계산식이라 정해진 효과 목록이 없다. 효과 공장(`.claude/skills/effect-factory/`)으로 글리터 26·안경 12 찍음. 방식 정한 표 `docs/design/effect_maker/METHODS.md`.
   ✅ 저장 + 내 얼굴 동그라미 (0059) → ✅ 앱 엔진 (0062) → ✅ 조각 골라 만들기 (0066).
+- [ ] **그림체 (폰 안에서 공짜로 다시 그리기)** `docs/plans/LOOK_MODEL_PLAN_2026-12-26.md`: 조사 끝, 아직 안 만듦. 빌린 GPU 값($4~9 어림)을 오너가 정하면 시작.
 
 ### 지금 차례 (오너 2026-12-26, 이 순서로)
 
@@ -97,4 +98,3 @@
 - 2026-12-25 다리 길이·원근(ADR 0050), 배경 흐림·인물·배경 빛(ADR 0051). 둘 다 그릴 때 바로 — 미리보기 = 저장.
 - 2026-12-25 콜라주 (ADR 0049). 틀 추가 = `ssot/collages.yaml` 한 줄. 눈 확인 = `test_shots/collage_test.dart`.
 - 2026-12-25 셔터 꾹 = 동영상 (ADR 0048). 미리보기 셰이더를 고치면 `packages/beauty_engine/tool/video_shader.sh` 를 다시 돌린다. 굽기 확인 = Actions `video.yml`.
-- 2026-12-25 이용 통계를 우리 서버로 (익명, 180일 — ADR 0047). 출시 빌드에서만 보낸다.

@@ -36,6 +36,26 @@ class ScriptedFaces implements FrameFaceFinder {
   Future<void> close() async => closed = true;
 }
 
+/// [failAt] 부터는 장면을 못 꺼낸다.
+class _Flaky extends FakeVideoScanner {
+  new({this.failAt});
+
+  Duration? failAt;
+
+  @override
+  Future<int> scan(
+    String path, {
+    required Duration start,
+    required Duration end,
+    required int fps,
+    required int longEdge,
+    required Future<bool> Function(VideoScene scene) onScene,
+  }) {
+    failWith = failAt != null && start >= failAt! ? EngineErrorCode.decode : null;
+    return super.scan(path, start: start, end: end, fps: fps, longEdge: longEdge, onScene: onScene);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const s = Duration(seconds: 1);
@@ -121,6 +141,27 @@ void main() {
     expect(scan.me!.image.width, 330);
     scan.dispose();
     expect(faces.closed, isTrue);
+  });
+
+  test('중간에 멈추면 실패로 남고, 다시 하면 못 본 데부터 이어 찾는다', () async {
+    final scanner = _Flaky(failAt: s * 2);
+    final scan = FaceScan(
+      path: 'a',
+      length: s * 6,
+      scanner: scanner,
+      finder: ScriptedFaces((_) => [testFace()]),
+    )..want(Duration.zero, s * 6);
+    await scan.settled();
+    expect((scan.failed, scan.sawFace), (true, true));
+    expect(scan.track.facesAt(s * 5, s * 6), isEmpty);
+    scanner.failAt = null;
+    scan.again();
+    expect(scan.done, isFalse);
+    await scan.settled();
+    expect((scan.failed, scan.done), (false, true));
+    expect(scan.track.facesAt(s * 5, s * 6), hasLength(1));
+    expect(scanner.asked.map((a) => a.$1), [Duration.zero, s * 2, s * 2, s * 4]);
+    scan.dispose();
   });
 
   test('못 여는 영상이면 실패로 끝나고, 닫으면 기다리던 쪽도 풀린다', () async {

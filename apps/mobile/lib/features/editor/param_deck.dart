@@ -85,6 +85,16 @@ class _SliderDeckState extends State<SliderDeck> {
   Timer? _repeat;
 
   @override
+  void didUpdateWidget(SliderDeck old) {
+    super.didUpdateWidget(old);
+    if (!_fine) return;
+    // 끌어서는 막대 밖으로 못 나간다 → 밖에 있으면 다른 도구로 옮겼거나 두 번 눌러 되돌린 것이다. 그 값에서 다시 잡는다.
+    final c = _current;
+    final (lo, hi) = _range(c);
+    if (c.value < lo || c.value > hi) _fineCenter = c.value;
+  }
+
+  @override
   void dispose() {
     _repeat?.cancel();
     super.dispose();
@@ -101,6 +111,7 @@ class _SliderDeckState extends State<SliderDeck> {
   }
 
   void _stopRepeat() {
+    if (_repeat == null) return;
     _repeat?.cancel();
     _repeat = null;
     widget.onChangeEnd?.call(_current.id);
@@ -147,15 +158,23 @@ class _SliderDeckState extends State<SliderDeck> {
     final l = AppLocalizations.of(context);
     final c = _current;
     final (lo, hi) = _range(c);
-    Widget stepper(int delta, IconData icon, String tip, String key) => GestureDetector(
-      onLongPressStart: (_) => _startRepeat(delta),
-      onLongPressEnd: (_) => _stopRepeat(),
-      child: IconButton(
-        key: ValueKey(key),
-        tooltip: tip,
-        color: fg,
-        onPressed: (delta < 0 ? c.value > c.min : c.value < c.max) ? () => _step(delta) : null,
-        icon: Icon(icon),
+    Widget stepper(int delta, IconData icon, String tip, String key) => Listener(
+      // 전화가 오는 등 손가락이 끊기면 길게 누르기가 끝났다는 소식이 안 온다.
+      onPointerCancel: (_) => _stopRepeat(),
+      child: GestureDetector(
+        onLongPressStart: (_) => _startRepeat(delta),
+        onLongPressEnd: (_) => _stopRepeat(),
+        // 이름 말풍선도 길게 누르기라 안쪽인 그쪽이 먼저 가져간다 → 말풍선은 손으로 안 띄운다 (이름은 그대로 읽어 준다).
+        child: TooltipTheme(
+          data: TooltipTheme.of(context).copyWith(triggerMode: TooltipTriggerMode.manual),
+          child: IconButton(
+            key: ValueKey(key),
+            tooltip: tip,
+            color: fg,
+            onPressed: (delta < 0 ? c.value > c.min : c.value < c.max) ? () => _step(delta) : null,
+            icon: Icon(icon),
+          ),
+        ),
       ),
     );
     return Column(

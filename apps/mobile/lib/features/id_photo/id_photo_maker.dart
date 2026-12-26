@@ -186,10 +186,38 @@ class IdPhotoMaker {
 
   static double _bottom(FaceGeometry f) => f.oval.map((p) => p.dy).reduce(math.max);
 
+  /// 지금 사진에 입혀 둔 것 (세기마다 한 장). 배경을 바꾸거나 저장할 때 다시 굽지 않는다.
+  final _retouched = <int, Future<String>>{};
+  String? _retouchedFor;
+
   /// 피부 보정(원탭)을 먼저 입힌 사진 경로. 0 이면 원본 그대로.
   Future<String> retouched(String path, int amount) async {
     if (amount <= 0) return path;
-    final out = '${(await (await dirs()).exports).path}/id_retouch_$amount.png';
+    if (_retouchedFor != path) {
+      _retouchedFor = path;
+      _retouched.clear();
+    }
+    if (_retouched[amount] case final made?) {
+      final out = await made;
+      // '임시 파일 지우기' 로 없어졌으면 다시 만든다.
+      if (File(out).existsSync()) return out;
+      if (identical(_retouched[amount], made)) unawaited(_retouched.remove(amount));
+      return await retouched(path, amount);
+    }
+    final made = _retouch(path, amount);
+    _retouched[amount] = made;
+    try {
+      return await made;
+    } on Object {
+      if (identical(_retouched[amount], made)) _retouched.remove(amount)?.ignore();
+      rethrow;
+    }
+  }
+
+  Future<String> _retouch(String path, int amount) async {
+    // 사진이 다르면 이름도 다르게 — 앞 사진의 늦은 굽기가 이 사진 파일을 덮지 않게.
+    final photo = path.hashCode.toUnsigned(32).toRadixString(16);
+    final out = '${(await (await dirs()).exports).path}/id_retouch_${photo}_$amount.png';
     final plan = RenderPlan.build(
       EditStack.empty.apply(
         EditOp(

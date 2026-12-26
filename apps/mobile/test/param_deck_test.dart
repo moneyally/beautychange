@@ -208,6 +208,92 @@ void main() {
     expect(v, 60);
   });
 
+  /// 막대 하나 (값은 [read]·[write] 로).
+  Widget deck(int Function() read, void Function(int v) write) => MaterialApp(
+    theme: buildTheme(Brightness.light),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    home: Scaffold(
+      body: StatefulBuilder(
+        builder: (context, set) => SliderDeck(
+          items: [
+            DeckItem(
+              id: 'a',
+              label: 'A',
+              icon: Icons.tune,
+              min: 0,
+              max: 100,
+              defaultValue: 0,
+              value: read(),
+            ),
+          ],
+          onChanged: (_, x) => set(() => write(x)),
+        ),
+      ),
+    ),
+  );
+
+  testWidgets('세밀하게를 켠 채 다른 도구로 가면 그 도구의 값에서 다시 잡는다. 두 번 눌러 되돌려도', (tester) async {
+    final (app, args) = await open(
+      tester,
+      full: true,
+      category: ToolCategory.beauty,
+      tool: 'skin.smooth',
+    );
+    final c = app.container.read(editorControllerProvider(args).notifier);
+    final one = c
+        .toolsIn(ToolCategory.beauty)
+        .where((t) => c.paramsOf(t).length == 1 && c.paramsOf(t).single.name == 'amount')
+        .toList();
+    c
+      ..openTool(one[0])
+      ..setParam('amount', 90);
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('deck.fine')));
+    await _settle(tester);
+    await c.switchTool(one[1]);
+    c.setParam('amount', 20);
+    await _settle(tester);
+    Slider slider() => tester.widget<Slider>(find.byKey(const ValueKey('deck.slider')));
+    expect((slider().min, slider().value, slider().max), (10.0, 20.0, 30.0));
+    await tester.pumpWidget(const SizedBox());
+
+    var v = 60;
+    await tester.pumpWidget(deck(() => v, (x) => v = x));
+    await tester.tap(find.byKey(const ValueKey('deck.fine')));
+    await tester.pump();
+    final at = tester.getCenter(find.byKey(const ValueKey('deck.slider')));
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(at);
+    await _settle(tester);
+    expect(v, 0);
+    expect((slider().min, slider().value, slider().max), (0.0, 0.0, 20.0));
+  });
+
+  testWidgets('− / + 를 꾹 누르고 있으면 이어서 바뀌고, 놓거나 손가락이 끊기면 멈춘다', (tester) async {
+    var v = 50;
+    await tester.pumpWidget(deck(() => v, (x) => v = x));
+    final plus = find.byKey(const ValueKey('deck.plus'));
+    Future<void> hold(Future<void> Function(TestGesture g) end) async {
+      final g = await tester.startGesture(tester.getCenter(plus));
+      await tester.pump(const Duration(milliseconds: 600));
+      final from = v;
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(stepRepeat);
+      }
+      expect(v, greaterThanOrEqualTo(from + 4));
+      await end(g);
+      await tester.pump();
+      final to = v;
+      await tester.pump(const Duration(seconds: 1));
+      expect(v, to);
+    }
+
+    await hold((g) => g.up());
+    await hold((g) => g.cancel());
+    expect(tester.widget<IconButton>(plus).tooltip, en.deckStepUp, reason: '읽어 주는 이름은 그대로');
+  });
+
   testWidgets('0 이 가운데인 막대는 0 부터 칠한다 (0 이면 안 칠해지고, 왼쪽 값이면 왼쪽으로)', (tester) async {
     Future<(double, double)> painted(int min, int value) async {
       await tester.pumpWidget(

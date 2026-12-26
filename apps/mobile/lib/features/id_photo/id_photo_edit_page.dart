@@ -14,6 +14,7 @@ import 'package:beautychange/features/id_photo/id_photo_maker.dart';
 import 'package:beautychange/features/id_photo/id_photo_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -432,39 +433,49 @@ class _IdPhotoEditPageState extends ConsumerState<IdPhotoEditPage> {
         final h = math.min(maxH, box.maxWidth / _spec.aspect).toDouble();
         final size = Size(h * _spec.aspect, h);
         final whole = _whole;
+        final media = MediaQuery.of(context);
         return Center(
           child: Semantics(
             image: true,
             label: l.idPhotoPreview,
-            child: GestureDetector(
-              key: const ValueKey('idPhoto.preview'),
-              onScaleStart: (_) {
-                _from = _crop;
-                _pan = Offset.zero;
-              },
-              onScaleUpdate: (d) {
-                _pan += d.focalPointDelta;
-                _move(d, h);
-              },
-              onScaleEnd: (_) {
-                if (!_free) unawaited(_measure());
-              },
-              onDoubleTap: () => setState(() => _crop = _auto(_subject!)),
-              child: Container(
-                width: size.width,
-                height: size.height,
-                decoration: BoxDecoration(border: Border.all(color: p.border)),
-                child: whole == null
-                    ? null
-                    : CustomPaint(
-                        painter: _Preview(
-                          whole: whole,
-                          subject: _subject!,
-                          crop: _crop!,
-                          backdrop: _shown,
-                          guide: p.accent,
+            // 옮기기는 넘기기보다 두 배 멀리 끌어야 알아본다 → 위아래로 끌면 목록이 먼저 가져간다.
+            // 반으로 줄여 같은 거리에서 알아보게 하면 안쪽인 사진이 이긴다.
+            child: MediaQuery(
+              data: media.copyWith(
+                gestureSettings: DeviceGestureSettings(
+                  touchSlop: (media.gestureSettings.touchSlop ?? kTouchSlop) / 2,
+                ),
+              ),
+              child: GestureDetector(
+                key: const ValueKey('idPhoto.preview'),
+                onScaleStart: (_) {
+                  _from = _crop;
+                  _pan = Offset.zero;
+                },
+                onScaleUpdate: (d) {
+                  _pan += d.focalPointDelta;
+                  _move(d, h);
+                },
+                onScaleEnd: (_) {
+                  if (!_free) unawaited(_measure());
+                },
+                onDoubleTap: () => setState(() => _crop = _auto(_subject!)),
+                child: Container(
+                  width: size.width,
+                  height: size.height,
+                  decoration: BoxDecoration(border: Border.all(color: p.border)),
+                  child: whole == null
+                      ? null
+                      : CustomPaint(
+                          painter: _Preview(
+                            whole: whole,
+                            subject: _subject!,
+                            crop: _crop!,
+                            backdrop: _shown,
+                            guide: p.accent,
+                          ),
                         ),
-                      ),
+                ),
               ),
             ),
           ),

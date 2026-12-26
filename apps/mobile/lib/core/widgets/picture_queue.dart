@@ -27,12 +27,12 @@ class PictureQueue<T> {
   bool _working = false;
   bool _closed = false;
 
-  /// 보여 줄 그림. 아직이면 같은 사진의 앞 그림, 그것도 없으면 null.
+  /// 보여 줄 그림. 아직이면 같은 사진의 가장 최근 그림, 그것도 없으면 null.
   ui.Image? of(T item) {
     final exact = _done[keyOf(item)];
     if (exact != null) return exact.image;
     final path = pathOf(item);
-    return _done.values.where((d) => d.path == path).firstOrNull?.image;
+    return _done.values.where((d) => d.path == path).lastOrNull?.image;
   }
 
   void want(Iterable<T> items) {
@@ -68,6 +68,7 @@ class PictureQueue<T> {
           return;
         }
         _done[keyOf(next)] = (path: path, image: image);
+        _sweep();
         onChanged();
       }
     } finally {
@@ -75,9 +76,18 @@ class PictureQueue<T> {
     }
   }
 
-  /// 이제 안 쓰는 그림을 놓는다.
+  /// 이제 안 쓰는 그림을 놓는다. 아직 만들 것이 남은 사진은 그동안 보여 줄 가장 최근 것 하나를 남긴다.
   void _sweep() {
     final keep = {for (final p in _wanted) keyOf(p)};
+    final waiting = {
+      for (final p in _wanted)
+        if (!_done.containsKey(keyOf(p))) pathOf(p),
+    };
+    final latest = {
+      for (final MapEntry(:key, :value) in _done.entries)
+        if (waiting.contains(value.path)) value.path: key,
+    };
+    keep.addAll(latest.values);
     _done.removeWhere((k, d) {
       if (keep.contains(k)) return false;
       d.image.dispose();

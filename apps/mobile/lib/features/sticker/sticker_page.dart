@@ -56,6 +56,10 @@ class _StickerPageState extends ConsumerState<StickerPage> {
   _Sticker? _made;
   bool _failed = false;
   bool _busy = true;
+
+  /// 다 만든 것을 붙이는 중 — 곧 저절로 닫힌다. 이때 말고는 언제든 나갈 수 있다.
+  bool _using = false;
+  bool _saving = false;
   bool _border = true;
   bool _touching = false;
   bool _removing = false;
@@ -86,7 +90,11 @@ class _StickerPageState extends ConsumerState<StickerPage> {
       } finally {
         photo.dispose();
       }
-      if (_mask case final m?) _veil = await _veilOf(m);
+      if (_mask case final m?) {
+        final veil = await _veilOf(m);
+        if (!mounted) return veil.dispose();
+        _veil = veil;
+      }
       if (mounted) await _cut();
     } on Object {
       if (mounted) {
@@ -173,13 +181,13 @@ class _StickerPageState extends ConsumerState<StickerPage> {
   Future<void> _use() async {
     final s = _made;
     if (s == null || _busy) return;
-    setState(() => _busy = true);
+    setState(() => _busy = _using = true);
     try {
       final id = await ref.read(myStickersProvider).add(s.png, s.width, s.height);
       if (mounted) context.pop(id);
     } on FileSystemException {
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() => _busy = _using = false);
       _say(AppLocalizations.of(context).aiSaveFailedToast);
     }
   }
@@ -200,8 +208,12 @@ class _StickerPageState extends ConsumerState<StickerPage> {
   }
 
   Future<void> _save() async {
+    // 연달아 누르면 같은 것이 두 장 들어간다.
+    if (_saving) return;
+    _saving = true;
     final l = AppLocalizations.of(context);
     final ok = await _withFile((p) => ref.read(mediaLibraryProvider).save(p, album: l.appName));
+    _saving = false;
     if (mounted) _say(ok ? l.stickerSaved : l.aiSaveFailedToast);
   }
 
@@ -217,7 +229,7 @@ class _StickerPageState extends ConsumerState<StickerPage> {
   }
 
   Future<void> _askLeave() async {
-    if (_busy) return;
+    if (_using) return;
     if (await confirmLeave(context) && mounted) context.popOrHome();
   }
 
@@ -227,7 +239,7 @@ class _StickerPageState extends ConsumerState<StickerPage> {
     final ready = _made != null && !_touching;
     return BackGuard(
       // 칠한 것이 있으면 묻고 나간다.
-      canPop: _strokes.isEmpty && !_busy,
+      canPop: _strokes.isEmpty && !_using,
       onBack: () => unawaited(_askLeave()),
       child: Scaffold(
         appBar: BcTopBar(

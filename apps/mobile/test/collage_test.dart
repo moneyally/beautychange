@@ -13,6 +13,7 @@ import 'package:beautychange/features/collage/collage_stage.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
+import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -199,6 +200,23 @@ void main() {
       await tap(tester, 'collage.cell.1');
       await tap(tester, 'editor.filter.none');
       expect(now(tester).photos.map((p) => p!.filter), [free, null]);
+    });
+
+    testWidgets('세기 막대를 끄는 동안은 굽지 않고, 멈추면 마지막 세기로 한 번만 굽는다', (tester) async {
+      await open(tester, 2);
+      await tap(tester, 'collage.tab.filter');
+      await tap(tester, 'editor.filter.$free');
+      final before = maker.pictures;
+      final deck = tester.widget<SliderDeck>(find.byType(SliderDeck));
+      for (var v = 60; v > 40; v--) {
+        deck.onChanged('amount', v);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(maker.pictures, before);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(now(tester).photos.map((p) => p!.amount), [41, 41]);
+      expect(maker.pictures, before + 2);
     });
   });
 

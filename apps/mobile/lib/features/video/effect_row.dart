@@ -95,6 +95,8 @@ class _EffectRowState extends State<EffectRow> {
         ? ''
         : !scan.done
         ? l.videoEditFindingFace((scan.progress * 100).round())
+        : scan.failed
+        ? l.videoEditFindStopped
         : scan.sawFace
         ? ''
         : l.videoEditNoFace;

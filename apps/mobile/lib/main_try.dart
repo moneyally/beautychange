@@ -91,7 +91,8 @@ class _TryMeterState extends State<TryMeter> {
         widget.child,
         Positioned(
           right: 4,
-          top: 92,
+          // 카메라 위쪽 안내 글('얼굴이 보이면 효과가 나타나요')을 가리지 않게 그 아래로.
+          top: 168,
           child: IgnorePointer(
             child: ColoredBox(
               color: const Color(0x99000000),

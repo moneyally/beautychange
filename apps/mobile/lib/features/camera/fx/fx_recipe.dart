@@ -61,8 +61,9 @@ class FxRecipe {
     switch (kind) {
       case 'scatter':
         final s = Sprinkle(j);
+        final dose = numOf(j['dose'], 1).clamp(0, 2).toDouble();
         return (c, f, t, amount, most) =>
-            s.paint(c, f, GrainAtlas.instance, t, amount: amount, most: most);
+            s.paint(c, f, GrainAtlas.instance, t, amount: amount * dose, most: most);
       case 'gems':
         final g = Gems(j);
         return (c, f, t, _, _) => g.paint(c, f, t);

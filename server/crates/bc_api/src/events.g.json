@@ -322,6 +322,27 @@
         ]
       }
     },
+    "effect_make_open": {
+      "from": {
+        "type": "enum",
+        "values": [
+          "blank",
+          "effect",
+          "saved"
+        ]
+      }
+    },
+    "effect_make_save": {
+      "pieces": {
+        "type": "int"
+      },
+      "tuned": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    },
     "my_effect_save": {
       "has_look": {
         "type": "bool"

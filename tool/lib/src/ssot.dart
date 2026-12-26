@@ -1076,14 +1076,23 @@ class FaceEffectSpec {
 }
 
 class FaceEffectsSpec {
-  new(this.groups, this.effects);
+  new(this.groups, this.effects, this.colors);
 
   factory parse(
     Map<String, Object?> y,
     List<String> errors,
     String Function(String id) readRecipe,
   ) {
-    final root = Fields('face_effects.yaml', y, errors)..onlyKeys({'groups', 'effects'});
+    final root = Fields('face_effects.yaml', y, errors)..onlyKeys({'groups', 'effects', 'colors'});
+    final colors = [for (final c in (y['colors'] as List<Object?>?) ?? const []) '$c'];
+    for (final c in colors) {
+      if (!RegExp(r'^#[0-9A-F]{6}$').hasMatch(c)) {
+        errors.add('face_effects.yaml.colors: #RRGGBB 가 아니에요 ($c)');
+      }
+    }
+    if (colors.toSet().length != colors.length) {
+      errors.add('face_effects.yaml.colors: 같은 색이 두 번 있어요');
+    }
     final groups = <CategorySpec>[];
     for (final g in root.objects('groups')) {
       final f = Fields('face_effects.yaml.groups', g, errors)..onlyKeys({'id', 'label'});
@@ -1114,7 +1123,7 @@ class FaceEffectsSpec {
         ),
       );
     }
-    return FaceEffectsSpec(groups, effects);
+    return FaceEffectsSpec(groups, effects, colors);
   }
 
   /// 값 파일이 쓸 수 있는 재료. 앱의 `FxRecipe` 와 같아야 한다.
@@ -1155,4 +1164,7 @@ class FaceEffectsSpec {
 
   final List<CategorySpec> groups;
   final List<FaceEffectSpec> effects;
+
+  /// 내 효과 만들기에서 고르는 색 `#RRGGBB`.
+  final List<String> colors;
 }

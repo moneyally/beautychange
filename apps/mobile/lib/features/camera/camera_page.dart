@@ -21,9 +21,11 @@ import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/camera_picker_sheet.dart';
 import 'package:beautychange/features/camera/capture_review.dart';
+import 'package:beautychange/features/camera/effect_maker.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
 import 'package:beautychange/features/camera/focus_point.dart';
 import 'package:beautychange/features/camera/fx/face_fx_thumb.dart';
+import 'package:beautychange/features/camera/fx/fx_mix.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/live_thumbs.dart';
@@ -41,6 +43,7 @@ import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -100,12 +103,15 @@ class _CameraPageState extends ConsumerState<CameraPage>
   bool _beautyOpen = false;
 
   /// 카메라 고르는 판이 열려 있나. 그동안 도구·띠를 치우고 미리보기를 판 위로 줄인다 (얼굴이 가리지 않게).
-  bool _picking = false;
+  bool get _picking => _sheet != null;
+
+  /// 아래 판이 열려 있으면 그 높이. 미리보기가 그만큼 위로 올라가 얼굴이 다 보이고, 못 누르는 단추는 숨는다.
+  double? _sheet;
 
   Future<void> _pickCamera(LiveLook? live) async {
-    setState(() => _picking = true);
+    setState(() => _sheet = cameraPickerHeight(context));
     await showCameraPicker(context, still: live?.still());
-    if (mounted) setState(() => _picking = false);
+    if (mounted) setState(() => _sheet = null);
   }
 
   /// 찍는 화면의 안내. 셔터 띠 위에 띄운다 — 아래에 띄우면 사라질 때까지 셔터를 덮어 못 찍는다.
@@ -132,7 +138,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
     final messenger = ScaffoldMessenger.of(context);
     final s = ref.read(cameraControllerProvider);
     final base = switch ((s.faceEffect, s.camera)) {
-      (final e?, _) => faceEffectLabel(l, e.id),
+      (final e?, _) => faceEffectName(l, e),
       (_, final c?) => cameraLabel(l, c.id),
       _ => l.myEffectTitle,
     };
@@ -157,6 +163,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
         return;
       case MyEffectRenamed(:final name):
         await ref.read(myEffectsProvider.notifier).rename(look.id, name);
+      case MyEffectRemake():
+        await _makeEffect(edit: look);
       case MyEffectDeleted():
         final bringBack = await _camera.deleteLook(look.id);
         if (!messenger.mounted) return;
@@ -931,7 +939,92 @@ class _CameraPageState extends ConsumerState<CameraPage>
       wearsGlasses: s.anyFaceWearsGlasses,
     );
     if (picked == null) return;
+    if (picked.make) {
+      await _makeEffect();
+      return;
+    }
     await _camera.setFaceEffect(picked.effect);
+  }
+
+  /// 내 효과 만들기. 쓰던 효과가 있으면 그것에서 시작하고, [edit] 면 저장해 둔 것을 다시 고친다.
+  Future<void> _makeEffect({SavedLook? edit}) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final engine = ref.read(cameraEngineProvider);
+    final catalog = ref.read(faceEffectCatalogProvider);
+    final analytics = ref.read(analyticsProvider);
+    if (edit != null) {
+      final s = ref.read(cameraControllerProvider);
+      await _camera.selectIndex(s.order.indexOf(FilterSlot.savedSlotId(edit.id)));
+      if (!mounted) return;
+    }
+    final s = ref.read(cameraControllerProvider);
+    final before = s.faceEffect;
+    final start = FxMix.of(before);
+    final clock = Stopwatch()..start();
+    analytics.effectMakeOpen(
+      from: edit != null
+          ? EvFrom.saved
+          : before == null
+          ? EvFrom.blank
+          : EvFrom.effect,
+    );
+    // 막대를 끄는 동안 카메라에는 마지막 값만 넘긴다 (손을 따라 그려지는 만큼만 일한다).
+    EffectMix? next;
+    var busy = false;
+    Future<void> show(EffectMix mix) async {
+      next = mix;
+      if (busy) return;
+      busy = true;
+      while (next != null && mounted) {
+        final now = next!;
+        next = null;
+        await _camera.tryFace(catalog.ofMix(now));
+        await SchedulerBinding.instance.endOfFrame;
+      }
+      busy = false;
+    }
+
+    setState(() => _sheet = effectMakerHeight(context));
+    final mix = await showEffectMaker(
+      context,
+      start: start,
+      catalog: catalog,
+      still: engine is LiveCameraView ? (engine as LiveCameraView).liveLook?.still() : null,
+      wearsGlasses: s.anyFaceWearsGlasses,
+      isPro: ref.read(entitlementsProvider).isPro,
+      onChanged: (m) => unawaited(show(m)),
+    );
+    if (!mounted) return;
+    setState(() => _sheet = null);
+    next = null;
+    final made = mix == null ? null : catalog.ofMix(mix);
+    if (made == null) {
+      await _camera.tryFace(before);
+      return;
+    }
+    final pieces = mix!.pieces.values;
+    analytics.effectMakeSave(
+      pieces: pieces.length,
+      tuned: pieces.where((p) => !p.asMade).length,
+      seconds: clock.elapsed.inSeconds,
+    );
+    if (edit != null) {
+      await _camera.remakeLook(edit, made);
+      if (mounted) _say(messenger, l.myEffectSavedToast);
+      return;
+    }
+    final look = await _camera.keepMade(
+      made,
+      before: before,
+      nameOf: (n) => n == 1 ? l.effectMadeName : '${l.effectMadeName} $n',
+    );
+    if (look == null || !mounted) return;
+    _say(
+      messenger,
+      l.myEffectSavedToast,
+      SnackBarAction(label: l.projectsRename, onPressed: () => unawaited(_editLook(look))),
+    );
   }
 
   @override
@@ -1207,10 +1300,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                         ),
                       ),
                       if (_picking)
-                        SizedBox(
-                          height:
-                              cameraPickerHeight(context) - MediaQuery.paddingOf(context).bottom,
-                        )
+                        SizedBox(height: _sheet! - MediaQuery.paddingOf(context).bottom)
                       else ...[
                         if (s.status == CameraStatus.ready && _beautyOpen) const _BeautyPanel(),
                         // 찍는 동안엔 자리만 남기고 감춘다 (미리보기 크기가 바뀌지 않게).
@@ -1946,7 +2036,7 @@ class _BottomBar extends ConsumerWidget {
     final look = slotLabel(l, state.slot);
     final face = state.slot.saved == null ? state.faceEffect : null;
     if (face == null) return look;
-    final worn = faceEffectLabel(l, face.id);
+    final worn = faceEffectName(l, face);
     return state.slot.isOriginal ? worn : '$look · $worn';
   }
 

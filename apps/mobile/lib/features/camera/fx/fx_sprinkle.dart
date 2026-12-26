@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
@@ -13,7 +14,8 @@ import 'package:beautychange/features/camera/fx/mesh_face.dart';
 /// 어디에 몇 개를 놓을지는 기준 얼굴에서 **한 번만** 정하고, 장면마다는 옮기고 빛만 다시 잰다.
 class Sprinkle {
   new(Json j)
-    : _seed = numOf(j['seed'], 1).toInt(),
+    : _place = jsonEncode([for (final k in _placing) j[k]]),
+      _seed = numOf(j['seed'], 1).toInt(),
       _per = numOf(j['per'], 900).clamp(0, 16000),
       _size = numOf(j['size'], 0.022),
       _vary = numOf(j['vary'], 2),
@@ -48,6 +50,13 @@ class Sprinkle {
       _air = j['air'] == true,
       _plate = j['path'] is String ? _Plate(j) : null;
 
+  /// 알갱이가 놓이는 자리를 정하는 값들. 색·크기·양·빛은 자리와 상관없다 → 이 값들이 같으면 뿌려 둔 것을 같이 쓴다
+  /// (안 그러면 만들기 판에서 색을 바꿀 때마다 0.1초씩 멈춘다).
+  static const _placing = [
+    ...['seed', 'per', 'where', 'not', 'holes', 'rim', 'clump', 'clumpSize', 'vary', 'air'],
+    ...['path', 'line', 'scale', 'sxx', 'rot', 'x', 'y', 'mirror'],
+  ];
+  final String _place;
   final int _seed;
   final double _per;
   final double _size;
@@ -81,10 +90,13 @@ class Sprinkle {
   /// 머리에 붙은 모양(귀·링) 안이나 테두리에 뿌리는 것.
   final _Plate? _plate;
 
-  late final _Grains _grains = _Grains.of(this);
+  late final _Grains _grains = _Grains.shared(this);
 
   /// 놓인 알갱이 수 (시험·성능 확인용).
   int get count => _grains.n;
+
+  /// 같은 자리에 뿌려 둔 것을 같이 쓰나 (시험용).
+  bool sharesGrainsWith(Sprinkle o) => identical(_grains, o._grains);
 
   /// [t] = 반짝임 바퀴 수 (36 바퀴 뒤엔 처음과 똑같다). [amount] = 사용자가 정한 양 (1 = 만든 그대로, 넘으면 알갱이가 커지고
   /// 더 반짝인다), [most] = 이 폰에서 한 번에 그릴 수.
@@ -301,11 +313,19 @@ class _Grains {
       star = Float32List(n),
       pick = Int32List(n);
 
+  /// 자리 값이 같은 것은 한 번만 뿌린다. 오래 안 쓴 것부터 버린다.
+  factory shared(Sprinkle s) {
+    final g = _all.remove(s._place) ?? _Grains.of(s);
+    _all[s._place] = g;
+    if (_all.length > 60) _all.remove(_all.keys.first);
+    return g;
+  }
+
   factory of(Sprinkle s) {
     final rnd = math.Random(s._seed);
-    double gauss() =>
-        math.sqrt(-2 * math.log(rnd.nextDouble() + 1e-9)) *
-        math.cos(2 * math.pi * rnd.nextDouble());
+    double bell(double a, double b) =>
+        math.sqrt(-2 * math.log(a + 1e-9)) * math.cos(2 * math.pi * b);
+    double gauss() => bell(rnd.nextDouble(), rnd.nextDouble());
     final kept = <(int, double, double, double, double, double, double, double, int, double)>[];
     final plate = s._plate;
     if (plate == null && !s._air) {
@@ -356,8 +376,10 @@ class _Grains {
             v = 1 - v;
           }
           final keep = rnd.nextDouble();
-          final gx = gauss();
-          final gy = gauss();
+          final g1 = rnd.nextDouble();
+          final g2 = rnd.nextDouble();
+          final g3 = rnd.nextDouble();
+          final g4 = rnd.nextDouble();
           final ph = rnd.nextDouble() * 6.28;
           final rs = rnd.nextDouble();
           final rot = rnd.nextDouble() * 6.28;
@@ -373,18 +395,21 @@ class _Grains {
           for (final x in where) {
             d = math.max(d, x.at(p));
           }
-          if (d <= 0) continue;
-          for (final x in not) {
-            d *= 1 - x.at(p).clamp(0.0, 1.0);
-          }
+          // 남을 수 없는 것은 비싼 계산(눈·입 비우기, 테두리) 전에 버린다. 뒤의 곱은 다 1 이하다.
+          if (d <= 0 || keep > d * 1.6) continue;
           final cs = s._clumpSize;
           final spot =
               noise(p.$1 / cs, p.$2 / cs, s._seed) * 0.65 +
               noise(p.$1 / cs * 2.3, p.$2 / cs * 2.3, s._seed + 9) * 0.35;
           d *= 1 - s._clump + s._clump * smoothstep(0.3, 0.7, spot) * 1.6;
+          if (keep > d) continue;
           if (rim > 0) d *= 1 - oval.at(p);
           if (keep > d) continue;
-          kept.add((q, u, v, gx, gy, ph, rs, rot, rc, rx));
+          for (final x in not) {
+            d *= 1 - x.at(p).clamp(0.0, 1.0);
+          }
+          if (keep > d) continue;
+          kept.add((q, u, v, bell(g1, g2), bell(g3, g4), ph, rs, rot, rc, rx));
         }
       }
       return _pack(s, kept, rnd, skin: true);
@@ -439,6 +464,8 @@ class _Grains {
     }
     return _pack(s, kept, rnd, skin: false);
   }
+
+  static final _all = <String, _Grains>{};
 
   final int n;
 

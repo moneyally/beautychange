@@ -10,6 +10,7 @@ export 'src/camera/look_ops.dart';
 export 'src/camera/saved_look.dart';
 export 'src/catalog/ai_template_def.dart';
 export 'src/catalog/camera_def.dart';
+export 'src/catalog/effect_mix.dart';
 export 'src/catalog/face_effect_def.dart';
 export 'src/catalog/filter_def.dart';
 export 'src/collage/collage.dart';

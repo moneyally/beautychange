@@ -18,6 +18,11 @@ class MyEffectDeleted extends MyEffectEdit {
   const new();
 }
 
+/// 조각을 다시 고른다 (만들기 판으로).
+class MyEffectRemake extends MyEffectEdit {
+  const new();
+}
+
 /// 이름 바꾸기와 지우기가 한 판에 있다 (동그라미를 길게 누르거나 이름 칸의 … 버튼).
 /// 아무것도 안 바꾸고 닫으면 null.
 Future<MyEffectEdit?> showMyEffectSheet(BuildContext context, SavedLook effect) =>
@@ -85,6 +90,13 @@ class _MyEffectSheetState extends State<_MyEffectSheet> {
             child: Text(l.commonDone),
           ),
           const SizedBox(height: BcSpace.xs),
+          if (widget.effect.faceEffect != null)
+            TextButton.icon(
+              key: const ValueKey('myEffect.remake'),
+              onPressed: () => Navigator.of(context).pop(const MyEffectRemake()),
+              icon: const Icon(Icons.auto_awesome_outlined),
+              label: Text(l.myEffectRemake),
+            ),
           TextButton.icon(
             key: const ValueKey('myEffect.delete'),
             onPressed: () => Navigator.of(context).pop(const MyEffectDeleted()),

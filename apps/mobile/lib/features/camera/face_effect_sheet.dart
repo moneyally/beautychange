@@ -12,9 +12,13 @@ import 'package:material_ui/material_ui.dart';
 
 /// 시트에서 고른 결과. [effect] 가 null 이면 '없음'을 고른 것.
 class FaceEffectPick {
-  const new(this.effect);
+  const new(this.effect) : make = false;
+
+  /// [만들기]를 눌렀다.
+  const new make() : effect = null, make = true;
 
   final FaceEffectDef? effect;
+  final bool make;
 }
 
 /// 얼굴 효과 고르기 (설계서 19.9). 묶음 탭 + 효과 격자.
@@ -96,9 +100,23 @@ class _FaceEffectSheetState extends State<_FaceEffectSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
-            child: Text(l.faceEffectTray, style: theme.textTheme.titleMedium),
+            child: Row(
+              children: [
+                Expanded(child: Text(l.faceEffectTray, style: theme.textTheme.titleMedium)),
+                TextButton.icon(
+                  key: const ValueKey('faceFx.make'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.square(BcSize.touchTarget),
+                    padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm),
+                  ),
+                  onPressed: () => Navigator.of(context).pop(const FaceEffectPick.make()),
+                  icon: const Icon(Icons.auto_awesome_outlined, size: BcSpace.xl),
+                  label: Text(widget.selected == null ? l.effectMakeStart : l.effectMakeFrom),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: BcSpace.md),
+          const SizedBox(height: BcSpace.xs),
           SizedBox(
             height: BcSize.touchTarget,
             child: ListView(

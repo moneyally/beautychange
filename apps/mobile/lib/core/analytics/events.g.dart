@@ -172,6 +172,16 @@ enum EvWho {
   final String wire;
 }
 
+enum EvFrom {
+  blank('blank'),
+  effect('effect'),
+  saved('saved');
+
+  const EvFrom(this.wire);
+
+  final String wire;
+}
+
 enum EvReason {
   network('network'),
   safety('safety'),
@@ -371,6 +381,12 @@ class Analytics {
 
   void presetApply({required int tools, required EvWho who}) =>
       _sink.track('preset_apply', {'tools': tools, 'who': who.wire});
+
+  void effectMakeOpen({required EvFrom from}) =>
+      _sink.track('effect_make_open', {'from': from.wire});
+
+  void effectMakeSave({required int pieces, required int tuned, required int seconds}) =>
+      _sink.track('effect_make_save', {'pieces': pieces, 'tuned': tuned, 'seconds': seconds});
 
   void myEffectSave({required bool hasLook, required bool hasEffect}) =>
       _sink.track('my_effect_save', {'has_look': hasLook, 'has_effect': hasEffect});

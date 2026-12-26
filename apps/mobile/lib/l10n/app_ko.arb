@@ -2671,6 +2671,98 @@
   "@faceEffectButterflies": {
     "description": "얼굴 효과 이름"
   },
+  "effectMakeStart": "직접 만들기",
+  "@effectMakeStart": {
+    "description": "얼굴 효과 판 오른쪽 위 버튼: 내 효과 만들기 열기"
+  },
+  "effectMakeFrom": "이걸로 만들기",
+  "@effectMakeFrom": {
+    "description": "얼굴 효과를 켠 채면: 그 효과에서 하나씩 바꿔 만들기"
+  },
+  "effectMakeTitle": "내 효과 만들기",
+  "@effectMakeTitle": {
+    "description": "만드는 판 제목"
+  },
+  "effectMakeHint": "하나씩 골라 섞으면 얼굴에 바로 보여요",
+  "@effectMakeHint": {
+    "description": "아직 아무 조각도 안 골랐을 때 안내"
+  },
+  "effectMakeShuffle": "아무거나 섞기",
+  "@effectMakeShuffle": {
+    "description": "주사위 버튼 접근성 이름"
+  },
+  "effectMakeLeaveTitle": "그만 만들까요",
+  "@effectMakeLeaveTitle": {
+    "description": "만들던 것을 두고 나갈 때 제목"
+  },
+  "effectMakeLeaveBody": "지금 만든 효과는 사라져요.",
+  "@effectMakeLeaveBody": {
+    "description": "만들던 것을 두고 나갈 때 설명"
+  },
+  "effectMadeName": "내가 만든 효과",
+  "@effectMadeName": {
+    "description": "직접 만든 효과의 기본 이름"
+  },
+  "myEffectRemake": "다시 고치기",
+  "@myEffectRemake": {
+    "description": "내 효과 관리 판: 조각을 다시 고르기"
+  },
+  "effectSlotNone": "빼기",
+  "@effectSlotNone": {
+    "description": "조각 줄 맨 앞: 이 자리를 비우기"
+  },
+  "effectSlotGlasses": "안경",
+  "@effectSlotGlasses": {
+    "description": "조각 자리"
+  },
+  "effectSlotGlitter": "글리터",
+  "@effectSlotGlitter": {
+    "description": "조각 자리"
+  },
+  "effectSlotBlush": "볼터치",
+  "@effectSlotBlush": {
+    "description": "조각 자리"
+  },
+  "effectSlotGems": "보석",
+  "@effectSlotGems": {
+    "description": "조각 자리"
+  },
+  "effectSlotCharm": "귀·장식",
+  "@effectSlotCharm": {
+    "description": "조각 자리: 귀·링·나비처럼 붙는 그림"
+  },
+  "effectSlotFalling": "흩날림",
+  "@effectSlotFalling": {
+    "description": "조각 자리: 하트·눈처럼 떨어지는 것"
+  },
+  "effectTuneColor": "색",
+  "@effectTuneColor": {
+    "description": "조각의 색"
+  },
+  "effectTuneFrame": "테 색",
+  "@effectTuneFrame": {
+    "description": "안경테 색"
+  },
+  "effectTuneLens": "알 색",
+  "@effectTuneLens": {
+    "description": "안경알 색"
+  },
+  "effectTuneAmount": "양",
+  "@effectTuneAmount": {
+    "description": "반짝이·하트의 양"
+  },
+  "effectTuneStrength": "진하기",
+  "@effectTuneStrength": {
+    "description": "볼터치 진하기"
+  },
+  "effectTuneSize": "크기",
+  "@effectTuneSize": {
+    "description": "조각 크기"
+  },
+  "effectTuneOriginal": "원래 색",
+  "@effectTuneOriginal": {
+    "description": "바꾼 색을 처음 색으로"
+  },
   "faceEffectTray": "얼굴 효과",
   "@faceEffectTray": {
     "description": "카메라 얼굴 효과 트레이 제목"

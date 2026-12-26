@@ -207,6 +207,14 @@ String faceEffectsDart(FaceEffectsSpec f) {
       ..writeln('    label: ${dartStr(e.label)},')
       ..writeln('  ),');
   }
+  b
+    ..writeln('];')
+    ..writeln()
+    ..writeln('/// 내 효과 만들기에서 고르는 색.')
+    ..writeln('const effectColors = <String>[');
+  for (final c in f.colors) {
+    b.writeln('  ${dartStr(c)},');
+  }
   b.writeln('];');
   return b.toString();
 }

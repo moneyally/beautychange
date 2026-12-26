@@ -1,3 +1,4 @@
+import 'package:edit_core/src/catalog/effect_mix.dart';
 import 'package:edit_core/src/registry/tool_def.dart';
 import 'package:meta/meta.dart';
 
@@ -23,10 +24,14 @@ class FaceEffectDef {
     required this.glitter,
     required this.tier,
     required this.label,
+    this.mix,
   });
 
   final String id;
   final String group;
+
+  /// 사람이 직접 섞은 효과면 그 조각들 (앱에 든 효과면 null).
+  final EffectMix? mix;
 
   /// 반짝이 양의 처음 값 (0 = 양을 못 바꾸는 효과). 70 이 만든 모습 그대로.
   final int glitter;
@@ -36,7 +41,7 @@ class FaceEffectDef {
   final String label;
 
   /// 안경 묶음 효과. 실제 안경을 쓴 얼굴에는 겹쳐 그리지 않는다.
-  bool get isGlasses => group == 'glasses';
+  bool get isGlasses => group == 'glasses' || (mix?.pieces.containsKey(MixSlot.glasses) ?? false);
 }
 
 /// 얼굴 효과 목록 조회.
@@ -47,7 +52,13 @@ class FaceEffectCatalog {
   final List<FaceEffectDef> effects;
   final Map<String, FaceEffectDef> _byId;
 
-  FaceEffectDef? byId(String id) => _byId[id];
+  /// 앱에 든 효과이거나, 직접 섞은 효과([EffectMix.id]).
+  FaceEffectDef? byId(String id) =>
+      _byId[id] ??
+      switch (EffectMix.tryParse(id)) {
+        final mix? => ofMix(mix),
+        null => null,
+      };
 
   List<FaceEffectDef> inGroup(String groupId) => [
     for (final e in effects)

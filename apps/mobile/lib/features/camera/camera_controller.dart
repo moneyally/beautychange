@@ -463,6 +463,34 @@ class CameraController extends Notifier<CameraViewState> {
     return same ?? made;
   }
 
+  /// 만드는 중인 효과를 화면에만 입혀 본다 (고른 것으로 치지 않는다).
+  Future<void> tryFace(FaceEffectDef? effect) => _applyFace(effect);
+
+  /// 만든 효과를 내 효과로 저장하고 그 칸으로 간다. 그 칸에서 나가면 만들기 전 얼굴([before])로 돌아간다.
+  Future<SavedLook?> keepMade(
+    FaceEffectDef made, {
+    required FaceEffectDef? before,
+    required String Function(int n) nameOf,
+  }) async {
+    await setFaceEffect(made);
+    final look = await saveLook(nameOf);
+    _faceBefore = before;
+    return look;
+  }
+
+  /// 저장해 둔 내 효과의 얼굴 효과를 다시 만든 것으로 바꾼다 (이름·색·자리는 그대로).
+  Future<void> remakeLook(SavedLook look, FaceEffectDef made) async {
+    final now = [
+      for (final m in await ref.read(myEffectsProvider.future))
+        if (m.id == look.id) m,
+    ].firstOrNull;
+    if (now == null) return;
+    await ref.read(myEffectsProvider.notifier).save(now.copyWith(faceEffect: made.id));
+    if (!ref.mounted) return;
+    _setSaved(ref.read(myEffectsProvider).value ?? const []);
+    if (state.slot.saved?.id == look.id) await _applyFace(made);
+  }
+
   /// 내 효과를 지운다. 지금 쓰고 있던 것이면 먼저 원본으로 나온다 (쓰던 얼굴 효과도 돌아온다).
   /// 돌려준 함수를 부르면 되살아난다.
   Future<Future<void> Function()> deleteLook(String id) async {
@@ -1029,7 +1057,13 @@ class CameraController extends Notifier<CameraViewState> {
         state = state.copyWith(faces: faces);
         // 실제 안경을 쓴 얼굴에는 가상 안경을 겹치지 않는다 (설계서 19.9).
         if (state.faceEffect?.isGlasses ?? false) {
-          if (state.anyFaceWearsGlasses) unawaited(setFaceEffect(null));
+          if (state.anyFaceWearsGlasses) {
+            // 직접 만든 효과면 안경 조각만 뺀다.
+            final rest = state.faceEffect!.mix?.put(MixSlot.glasses, null);
+            unawaited(
+              setFaceEffect(rest == null ? null : ref.read(faceEffectCatalogProvider).ofMix(rest)),
+            );
+          }
         }
       case ThermalChanged(:final level):
         if (level != state.thermalLevel) {

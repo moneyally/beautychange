@@ -352,3 +352,20 @@ const builtInFaceEffects = <FaceEffectDef>[
     label: 'faceEffectButterflies',
   ),
 ];
+
+/// 내 효과 만들기에서 고르는 색.
+const effectColors = <String>[
+  '#FFFFFF',
+  '#F6D9C4',
+  '#F3CB66',
+  '#F2A38C',
+  '#FF8FC4',
+  '#F0406E',
+  '#A8233C',
+  '#C6A2FF',
+  '#7E8CFF',
+  '#8FCBFF',
+  '#8FE3C8',
+  '#9AA0AA',
+  '#17161A',
+];

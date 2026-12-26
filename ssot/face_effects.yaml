@@ -15,6 +15,12 @@
 #
 # 규칙: 다른 서비스의 렌즈·캐릭터·상표를 본뜨지 않는다. 얼굴형을 바꾸는 효과는 여기 두지 않는다.
 
+# 내 효과 만들기에서 고르는 색 (ADR 0066). 앞의 것부터 보인다. 조각의 밝고 어두운 결은 남고 색만 바뀐다.
+colors: [
+  '#FFFFFF', '#F6D9C4', '#F3CB66', '#F2A38C', '#FF8FC4', '#F0406E', '#A8233C',
+  '#C6A2FF', '#7E8CFF', '#8FCBFF', '#8FE3C8', '#9AA0AA', '#17161A',
+]
+
 groups:
   - {id: glitter, label: faceEffectGroupGlitter}
   - {id: glasses, label: faceEffectGroupGlasses}

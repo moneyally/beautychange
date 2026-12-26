@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:beautychange/features/camera/fx/fx_mix.dart';
 import 'package:beautychange/features/camera/fx/fx_recipe.dart';
 import 'package:beautychange/features/camera/fx/fx_values.dart';
 import 'package:beautychange/features/camera/fx/mesh_face.dart';
@@ -37,6 +38,7 @@ final _recipes = <String, FxRecipe>{};
 
 /// 효과 → 그릴 것. 값이 없는 효과면 null.
 FaceFx? faceFxOf(FaceEffectDef e, {int? glitter}) {
+  if (e.mix case final mix?) return FaceFx(_mixed(mix), 1);
   final json = faceEffectRecipes[e.id];
   if (json == null) return null;
   final recipe = _recipes[e.id] ??= FxRecipe(jsonDecode(json) as Json);
@@ -45,6 +47,17 @@ FaceFx? faceFxOf(FaceEffectDef e, {int? glitter}) {
   final amount = e.glitter == 0 ? 1.0 : (glitter ?? e.glitter).clamp(0, 100) / _asMade;
   return FaceFx(recipe, amount < least ? least : amount);
 }
+
+/// 섞은 효과는 만드는 동안 끝없이 바뀐다 → 최근 것만 들고 있는다 (띠의 동그라미와 지금 만드는 것).
+FxRecipe _mixed(EffectMix mix) {
+  final id = mix.id;
+  final r = _mixes.remove(id) ?? FxRecipe(FxMix.recipe(mix));
+  _mixes[id] = r;
+  if (_mixes.length > 40) _mixes.remove(_mixes.keys.first);
+  return r;
+}
+
+final _mixes = <String, FxRecipe>{};
 
 /// [faces] 마다 [fx] 를 그린다. 미리보기·찍은 사진·동영상·고르는 칸이 모두 이 함수 하나를 쓴다.
 /// [t] = 반짝임 바퀴 수, [most] = 뿌리기 한 겹에서 그릴 가장 많은 알갱이 (화면은 줄이고 저장은 다).

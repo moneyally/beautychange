@@ -40,6 +40,8 @@ class SavedLook {
 
   /// 카메라 묶음의 입자 (0~100, 50 = 정해 둔 만큼).
   final int grain;
+
+  /// 얼굴 효과 id. 직접 만든 효과면 조각들이 그대로 든 id (`EffectMix.id`).
   final String? faceEffect;
 
   /// 담긴 것이 하나도 없으면 저장할 까닭이 없다.
@@ -49,13 +51,13 @@ class SavedLook {
   bool sameAs(SavedLook o) =>
       look == o.look && amount == o.amount && grain == o.grain && faceEffect == o.faceEffect;
 
-  SavedLook copyWith({String? name, int? amount, int? grain}) => SavedLook(
+  SavedLook copyWith({String? name, int? amount, int? grain, String? faceEffect}) => SavedLook(
     id: id,
     name: name ?? this.name,
     look: look,
     amount: (amount ?? this.amount).clamp(0, 100),
     grain: (grain ?? this.grain).clamp(0, 100),
-    faceEffect: faceEffect,
+    faceEffect: faceEffect ?? this.faceEffect,
   );
 
   Map<String, Object?> toJson() => {

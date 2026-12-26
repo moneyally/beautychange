@@ -27,6 +27,8 @@ class LibrarySaver {
           await _saveOriginal(original, album: album, keepLocation: keepLocation);
         } on FileSystemException {
           // 원본 파일을 못 읽었다 → 원본은 넣지 않는다 (보정한 사진은 이미 들어갔다). 위치가 남은 채로 넣지 않게.
+        } on EngineException {
+          // 원본만 거절당했다. 실패로 돌려주면 다시 저장해서 보정한 사진이 두 장이 된다.
         }
       }
       return true;

@@ -109,6 +109,19 @@ void main() {
       expect(File(keep!).existsSync(), isTrue, reason: 'p1 로 시작하는 다른 프로젝트 p11');
     });
 
+    test('편집을 바꿨다가 되돌리면 지운 그림을 가리키지 않고 다시 그린다', () async {
+      final engine = _WritingEngine();
+      final thumbs = ProjectThumbs(engine: engine, dir: () async => dir);
+      final a = project('p1', _stack('adjust.basic', 30));
+      final b = a.copyWith(stack: _stack('adjust.basic', 45));
+      await thumbs.of(a, _plan(a));
+      await thumbs.of(b, _plan(b));
+      expect(thumbs.cached('p1', _plan(a)), isNull);
+      final again = await thumbs.of(a, _plan(a));
+      expect(File(again!).existsSync(), isTrue);
+      expect(engine.exports, hasLength(3));
+    });
+
     test('줄 서는 동안 편집이 또 바뀌면 중간 계획은 건너뛰고 마지막만 그린다', () async {
       final engine = _WritingEngine();
       final thumbs = ProjectThumbs(engine: engine, dir: () async => dir);

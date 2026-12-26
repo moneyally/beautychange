@@ -1,5 +1,6 @@
 import 'package:beautychange/app/analytics_sink.dart';
 import 'package:beautychange/app/app.dart';
+import 'package:beautychange/app/app_data.dart';
 import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/config/remote_config_store.dart';
@@ -15,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 첫 프레임 전에 끝나야 하는 것만 여기서 준비한다. 나머지는 화면이 필요할 때 불러온다.
@@ -24,11 +26,10 @@ Future<void> bootstrap({List<Override> extra = const [], Widget Function(Widget 
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicense();
   final prefs = await SharedPreferences.getInstance();
-  final db = AppDatabase.open();
   // 첫 화면 전에 DB 에서 목록을 읽어 둔다 (빈 보관함이 잠깐 보였다 바뀌지 않게). 둘 다 작은 표다.
-  final (history, shelf, tokens) = await (
-    AiHistoryStore(db).load(),
-    TemplateMarkStore(db).load(),
+  // 어느 것이 안 열려도 앱은 켜진다 ([openAppData]·[SecureTokenStore.load] 가 오류를 삼키고 빈 값으로).
+  final (data, tokens) = await (
+    openAppData(open: AppDatabase.open, folder: getApplicationSupportDirectory),
     SecureTokenStore.load(const PlatformSecretBox(), prefs),
   ).wait;
   final billing = await RevenueCatBillingService.create().catchError(
@@ -40,9 +41,10 @@ Future<void> bootstrap({List<Override> extra = const [], Widget Function(Widget 
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         remoteConfigSeedProvider.overrideWithValue(RemoteConfigStore(prefs).load()),
-        appDatabaseProvider.overrideWithValue(db),
-        aiHistorySeedProvider.overrideWithValue(history),
-        templateShelfSeedProvider.overrideWithValue(shelf),
+        appDatabaseProvider.overrideWithValue(data.db),
+        aiHistorySeedProvider.overrideWithValue(data.history),
+        templateShelfSeedProvider.overrideWithValue(data.shelf),
+        dataResetProvider.overrideWithValue(data.reset),
         tokenStoreProvider.overrideWithValue(tokens),
         billingServiceProvider.overrideWithValue(billing),
         analyticsSinkProvider.overrideWith(appAnalyticsSink),

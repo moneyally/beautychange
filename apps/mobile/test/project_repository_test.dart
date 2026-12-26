@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:beautychange/core/db/app_database.dart';
+import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/projects/project.dart';
@@ -137,6 +138,56 @@ void main() {
       expect(outside.existsSync(), isTrue);
     });
 
+    /// 아이폰: 앱을 업데이트하면 앱 폴더 앞부분이 바뀌고 파일은 따라온다.
+    group('앱 폴더가 옮겨져도', () {
+      late Directory moved;
+      late ProjectRepository after;
+      setUp(() {
+        moved = Directory.systemTemp.createTempSync('bc_moved');
+        after = ProjectRepository(db, () async => Directory('${moved.path}/sources'));
+      });
+      tearDown(() => moved.deleteSync(recursive: true));
+
+      Future<void> raw(String id, String path) => db
+          .into(db.projects)
+          .insert(
+            ProjectsCompanion.insert(
+              id: id,
+              sourcePath: path,
+              stackJson: '{"schemaVersion":1,"ops":[],"cursor":0}',
+              createdAt: 0,
+              updatedAt: 0,
+            ),
+          );
+
+      test('DB 엔 앱 폴더 기준으로만 적고, 읽을 때 지금 폴더를 붙인다', () async {
+        await repo.save(project('p1', '${sources.path}/p1.jpg'));
+        expect((await db.select(db.projects).get()).single.sourcePath, 'sources/p1.jpg');
+        expect((await repo.find('p1'))!.sourcePath, '${sources.path}/p1.jpg');
+        expect((await after.list()).single.sourcePath, '${moved.path}/sources/p1.jpg');
+        await after.delete('p1');
+        expect((await after.trash()).single.project.sourcePath, '${moved.path}/sources/p1.jpg');
+      });
+
+      test('예전에 통째로 적은 경로도 지금 폴더에서 연다', () async {
+        const old =
+            '/var/mobile/Containers/Data/Application/OLD-UUID/Library/Application Support/sources/p1.jpg';
+        await repo.save(project('p1', '/x/a.jpg'));
+        await db.update(db.projects).write(const ProjectsCompanion(sourcePath: Value(old)));
+        expect((await after.find('p1'))!.sourcePath, '${moved.path}/sources/p1.jpg');
+      });
+
+      test('적힌 모양이 달라도 같은 사진이면 남은 작업의 원본을 지우지 않는다', () async {
+        final photo = File('${sources.path}/p1.jpg')..writeAsStringSync('x');
+        await repo.save(project('gone', photo.path));
+        await raw('copy', '/old/place/sources/p1.jpg');
+        await repo.delete('gone');
+        await expire('gone');
+        await repo.list();
+        expect(photo.existsSync(), isTrue);
+      });
+    });
+
     test('읽지 못하는 편집 기록은 목록에서만 빼고 줄은 남긴다', () async {
       await repo.save(project('ok', '/x/a.jpg'));
       await db
@@ -157,7 +208,7 @@ void main() {
 
   group('AI 보관함', () {
     test('사진 경로를 순서대로 저장하고 최근 것부터 읽는다', () async {
-      final store = AiHistoryStore(db);
+      final store = AiHistoryStore(db, () async => AppDirs(tmp));
       await store.put(
         AiHistoryEntry(
           jobId: 'j1',
@@ -175,8 +226,27 @@ void main() {
       expect(all.first.pending, isTrue);
     });
 
+    test('결과 사진도 앱 폴더 기준으로 적고, 예전에 통째로 적은 것까지 지금 폴더에서 연다', () async {
+      final store = AiHistoryStore(db, () async => AppDirs(tmp));
+      final e = AiHistoryEntry(
+        jobId: 'j1',
+        template: 't',
+        createdAt: DateTime.utc(2026),
+        paths: ['${tmp.path}/ai_results/j1_0.png'],
+        status: 'done',
+      );
+      await store.put(e);
+      expect((await db.select(db.aiJobImages).get()).single.path, 'ai_results/j1_0.png');
+      final after = AiHistoryStore(db, () async => AppDirs(Directory('/new/place')));
+      expect((await after.load()).single.paths, ['/new/place/ai_results/j1_0.png']);
+      await db
+          .update(db.aiJobImages)
+          .write(const AiJobImagesCompanion(path: Value('/old/uuid/ai_results/j1_0.png')));
+      expect((await after.load()).single.paths, ['/new/place/ai_results/j1_0.png']);
+    });
+
     test('다시 저장하면 사진 목록을 바꾸고, 지우면 사진 줄도 같이 지운다', () async {
-      final store = AiHistoryStore(db);
+      final store = AiHistoryStore(db, () async => AppDirs(tmp));
       final e = AiHistoryEntry(
         jobId: 'j1',
         template: 't',

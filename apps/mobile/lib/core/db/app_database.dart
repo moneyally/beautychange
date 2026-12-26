@@ -37,7 +37,7 @@ class AiJobs extends Table {
   TextColumn get template => text()();
   IntColumn get createdAt => integer()();
 
-  /// pending | done | failed | blocked | expired
+  /// pending | done | failed | blocked | expired | missing
   TextColumn get status => text()();
 
   @override
@@ -98,13 +98,17 @@ class MyEffects extends Table {
 class AppDatabase extends _$AppDatabase {
   new(super.e);
 
-  /// 앱 지원 폴더(사용자에게 안 보이는 곳)의 beautychange.sqlite.
+  /// 앱 지원 폴더(사용자에게 안 보이는 곳)의 [fileName].
   factory open() => AppDatabase(
     driftDatabase(
-      name: 'beautychange',
+      name: _name,
       native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
     ),
   );
+
+  /// DB 파일 이름 (drift_flutter 가 [_name] 뒤에 .sqlite 를 붙인다).
+  static const fileName = '$_name.sqlite';
+  static const _name = 'beautychange';
 
   @override
   int get schemaVersion => 3;

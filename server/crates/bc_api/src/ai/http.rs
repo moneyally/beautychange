@@ -80,8 +80,8 @@ pub async fn create_device(
     ))
 }
 
-/// 사진을 이 시간 안에 다 받아야 한다 (느린 통신으로 30MB 도 될 만큼).
-const UPLOAD_TIME: Duration = Duration::from_secs(180);
+/// 사진을 이 시간 안에 다 받아야 한다. 앱은 15MB 에 5분까지 기다리고(초당 50KB) 그 뒤엔 스스로 끊는다.
+const UPLOAD_TIME: Duration = Duration::from_secs(360);
 
 /// multipart: template, variants, prompt?, consent_other?, client_key?, image (1~2개, 순서대로), mask? (지우기)
 /// 사진은 메모리에 통째로 받으므로 한 번에 몇 명만, 시간 안에. 자리가 없으면 503 ai_busy.

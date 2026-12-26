@@ -82,7 +82,7 @@ impl Default for Limits {
             mails: Window::new(20, DAY),
             mails_from: Window::new(20, HOUR),
             mails_all: Window::new(2000, DAY),
-            uploads: Semaphore::new(4),
+            uploads: Semaphore::new(6),
             hashes: Semaphore::new(3),
         }
     }

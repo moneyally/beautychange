@@ -945,6 +945,257 @@ data class ErrorEventMsg (
   }
 }
 
+/** Generated class from Pigeon that represents data sent in messages. */
+data class NativeOpenMsg (
+  val lens: LensMsg,
+  /** 가로 ÷ 세로. 3:4·1:1·4:5 는 4:3 장면으로, 9:16 은 16:9 장면으로 연다. */
+  val aspectRatio: Double,
+  /** 동영상에 소리를 담을 수 있다 (마이크를 이미 허락받았을 때만 true — 여기서 묻지 않는다). */
+  val sound: Boolean,
+  /** 기기 사진 찍기(고화질 촬영)도 묶는다. */
+  val photo: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): NativeOpenMsg {
+      val lens = pigeonVar_list[0] as LensMsg
+      val aspectRatio = pigeonVar_list[1] as Double
+      val sound = pigeonVar_list[2] as Boolean
+      val photo = pigeonVar_list[3] as Boolean
+      return NativeOpenMsg(lens, aspectRatio, sound, photo)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      lens,
+      aspectRatio,
+      sound,
+      photo,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as NativeOpenMsg
+    return EngineApiPigeonUtils.deepEquals(this.lens, other.lens) && EngineApiPigeonUtils.deepEquals(this.aspectRatio, other.aspectRatio) && EngineApiPigeonUtils.deepEquals(this.sound, other.sound) && EngineApiPigeonUtils.deepEquals(this.photo, other.photo)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.lens)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.aspectRatio)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.sound)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.photo)
+    return result
+  }
+  override fun toString(): String {
+    return "NativeOpenMsg(lens=$lens, aspectRatio=$aspectRatio, sound=$sound, photo=$photo)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class NativeInfoMsg (
+  val textureId: Long,
+  /** 바로 선 미리보기 크기 (세로 화면 기준). */
+  val width: Long,
+  val height: Long,
+  val lens: LensMsg,
+  val maxZoom: Double,
+  val hasFlash: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): NativeInfoMsg {
+      val textureId = pigeonVar_list[0] as Long
+      val width = pigeonVar_list[1] as Long
+      val height = pigeonVar_list[2] as Long
+      val lens = pigeonVar_list[3] as LensMsg
+      val maxZoom = pigeonVar_list[4] as Double
+      val hasFlash = pigeonVar_list[5] as Boolean
+      return NativeInfoMsg(textureId, width, height, lens, maxZoom, hasFlash)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      textureId,
+      width,
+      height,
+      lens,
+      maxZoom,
+      hasFlash,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as NativeInfoMsg
+    return EngineApiPigeonUtils.deepEquals(this.textureId, other.textureId) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.lens, other.lens) && EngineApiPigeonUtils.deepEquals(this.maxZoom, other.maxZoom) && EngineApiPigeonUtils.deepEquals(this.hasFlash, other.hasFlash)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.textureId)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.lens)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.maxZoom)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.hasFlash)
+    return result
+  }
+  override fun toString(): String {
+    return "NativeInfoMsg(textureId=$textureId, width=$width, height=$height, lens=$lens, maxZoom=$maxZoom, hasFlash=$hasFlash)"
+  }
+}
+
+/**
+ * 바로 선(회전 0) 화면과 같은 거울의 NV21 장면. 가로는 8 의 배수, 세로는 짝수. 색은 BT.601 전범위.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class NativeFrameMsg (
+  val width: Long,
+  val height: Long,
+  /** 카메라가 장면을 찍은 때 (단조 시계, 마이크로초). */
+  val timeUs: Long,
+  val nv21: ByteArray
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): NativeFrameMsg {
+      val width = pigeonVar_list[0] as Long
+      val height = pigeonVar_list[1] as Long
+      val timeUs = pigeonVar_list[2] as Long
+      val nv21 = pigeonVar_list[3] as ByteArray
+      return NativeFrameMsg(width, height, timeUs, nv21)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      width,
+      height,
+      timeUs,
+      nv21,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as NativeFrameMsg
+    return EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.timeUs, other.timeUs) && EngineApiPigeonUtils.deepEquals(this.nv21, other.nv21)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.timeUs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.nv21)
+    return result
+  }
+  override fun toString(): String {
+    return "NativeFrameMsg(width=$width, height=$height, timeUs=$timeUs, nv21=${nv21.contentToString()})"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class NativeShotMsg (
+  val path: String,
+  val width: Long,
+  val height: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): NativeShotMsg {
+      val path = pigeonVar_list[0] as String
+      val width = pigeonVar_list[1] as Long
+      val height = pigeonVar_list[2] as Long
+      return NativeShotMsg(path, width, height)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      path,
+      width,
+      height,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as NativeShotMsg
+    return EngineApiPigeonUtils.deepEquals(this.path, other.path) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.path)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
+    return result
+  }
+  override fun toString(): String {
+    return "NativeShotMsg(path=$path, width=$width, height=$height)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class NativeClipMsg (
+  val path: String,
+  /** 전면 영상이 화면처럼 거울로 담겼나. */
+  val mirrored: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): NativeClipMsg {
+      val path = pigeonVar_list[0] as String
+      val mirrored = pigeonVar_list[1] as Boolean
+      return NativeClipMsg(path, mirrored)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      path,
+      mirrored,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as NativeClipMsg
+    return EngineApiPigeonUtils.deepEquals(this.path, other.path) && EngineApiPigeonUtils.deepEquals(this.mirrored, other.mirrored)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.path)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.mirrored)
+    return result
+  }
+  override fun toString(): String {
+    return "NativeClipMsg(path=$path, mirrored=$mirrored)"
+  }
+}
+
 /**
  * 카메라 실시간 보정 등급(q1~q3)을 고르는 데 쓰는 기기 정보 (설계서 15.1). 등급 규칙은 앱 Dart 쪽 하나.
  * platform: android | ios.
@@ -1790,60 +2041,85 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       143.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          DeviceInfoMsg.fromList(it)
+          NativeOpenMsg.fromList(it)
         }
       }
       144.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PreviewMsg.fromList(it)
+          NativeInfoMsg.fromList(it)
         }
       }
       145.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ExportRequestMsg.fromList(it)
+          NativeFrameMsg.fromList(it)
         }
       }
       146.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ExportResultMsg.fromList(it)
+          NativeShotMsg.fromList(it)
         }
       }
       147.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PhotoAssetMsg.fromList(it)
+          NativeClipMsg.fromList(it)
         }
       }
       148.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          SubjectMaskMsg.fromList(it)
+          DeviceInfoMsg.fromList(it)
         }
       }
       149.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PixelsMsg.fromList(it)
+          PreviewMsg.fromList(it)
         }
       }
       150.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          VideoRenderMsg.fromList(it)
+          ExportRequestMsg.fromList(it)
         }
       }
       151.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          VideoResultMsg.fromList(it)
+          ExportResultMsg.fromList(it)
         }
       }
       152.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ClipMsg.fromList(it)
+          PhotoAssetMsg.fromList(it)
         }
       }
       153.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          VideoScanMsg.fromList(it)
+          SubjectMaskMsg.fromList(it)
         }
       }
       154.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PixelsMsg.fromList(it)
+        }
+      }
+      155.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          VideoRenderMsg.fromList(it)
+        }
+      }
+      156.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          VideoResultMsg.fromList(it)
+        }
+      }
+      157.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          ClipMsg.fromList(it)
+        }
+      }
+      158.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          VideoScanMsg.fromList(it)
+        }
+      }
+      159.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           VideoSceneMsg.fromList(it)
         }
@@ -1909,52 +2185,72 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
         stream.write(142)
         writeValue(stream, value.toList())
       }
-      is DeviceInfoMsg -> {
+      is NativeOpenMsg -> {
         stream.write(143)
         writeValue(stream, value.toList())
       }
-      is PreviewMsg -> {
+      is NativeInfoMsg -> {
         stream.write(144)
         writeValue(stream, value.toList())
       }
-      is ExportRequestMsg -> {
+      is NativeFrameMsg -> {
         stream.write(145)
         writeValue(stream, value.toList())
       }
-      is ExportResultMsg -> {
+      is NativeShotMsg -> {
         stream.write(146)
         writeValue(stream, value.toList())
       }
-      is PhotoAssetMsg -> {
+      is NativeClipMsg -> {
         stream.write(147)
         writeValue(stream, value.toList())
       }
-      is SubjectMaskMsg -> {
+      is DeviceInfoMsg -> {
         stream.write(148)
         writeValue(stream, value.toList())
       }
-      is PixelsMsg -> {
+      is PreviewMsg -> {
         stream.write(149)
         writeValue(stream, value.toList())
       }
-      is VideoRenderMsg -> {
+      is ExportRequestMsg -> {
         stream.write(150)
         writeValue(stream, value.toList())
       }
-      is VideoResultMsg -> {
+      is ExportResultMsg -> {
         stream.write(151)
         writeValue(stream, value.toList())
       }
-      is ClipMsg -> {
+      is PhotoAssetMsg -> {
         stream.write(152)
         writeValue(stream, value.toList())
       }
-      is VideoScanMsg -> {
+      is SubjectMaskMsg -> {
         stream.write(153)
         writeValue(stream, value.toList())
       }
-      is VideoSceneMsg -> {
+      is PixelsMsg -> {
         stream.write(154)
+        writeValue(stream, value.toList())
+      }
+      is VideoRenderMsg -> {
+        stream.write(155)
+        writeValue(stream, value.toList())
+      }
+      is VideoResultMsg -> {
+        stream.write(156)
+        writeValue(stream, value.toList())
+      }
+      is ClipMsg -> {
+        stream.write(157)
+        writeValue(stream, value.toList())
+      }
+      is VideoScanMsg -> {
+        stream.write(158)
+        writeValue(stream, value.toList())
+      }
+      is VideoSceneMsg -> {
+        stream.write(159)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -2242,6 +2538,279 @@ interface CameraHostApi {
           api.events()
         },
       )
+    }
+  }
+}
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
+interface NativeCameraHostApi {
+  /** 이미 열려 있으면 닫고 다시 연다. 이 폰에서 못 열면 `unsupported`, 다른 앱이 쓰면 `camera_in_use`. */
+  suspend fun open(request: NativeOpenMsg): NativeInfoMsg
+  /** 비율을 바꾼다. 장면 모양(4:3·16:9)이 바뀌어 다시 묶었으면 새 정보, 그대로면 null. */
+  suspend fun setAspectRatio(ratio: Double): NativeInfoMsg?
+  /** 0 = 장면을 보내지 않는다. 아니면 긴 변을 이만큼으로 줄여 [NativeCameraFlutterApi.onFrame] 으로 보낸다. */
+  fun frames(longEdge: Long)
+  /**
+   * 조용한 촬영: 지금 장면을 원래 크기로 바로 세워 [aspectRatio] 로 가운데 자르고, [mirror] 면 좌우를 뒤집어
+   * [path] 에 BMP 로 쓴다 (화면은 전면을 거울로 보여 준다 — 그대로 저장하려면 false).
+   */
+  suspend fun grab(path: String, aspectRatio: Double, mirror: Boolean): NativeShotMsg
+  /** 기기 사진 (open 때 photo 였을 때만). 지역 규정이 요구하면 셔터음이 난다. */
+  suspend fun takePicture(path: String): String
+  suspend fun startVideo(path: String, sound: Boolean)
+  suspend fun stopVideo(): NativeClipMsg
+  /** 1 ~ maxZoom. */
+  fun setZoom(ratio: Double)
+  /** 미리보기 기준 0~1. */
+  fun setFocusPoint(x: Double, y: Double)
+  suspend fun close()
+
+  companion object {
+    /** The codec used by NativeCameraHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      EngineApiPigeonCodec()
+    }
+    /** Sets up an instance of `NativeCameraHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: NativeCameraHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.open$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val requestArg = args[0] as NativeOpenMsg
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.open(requestArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.setAspectRatio$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val ratioArg = args[0] as Double
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.setAspectRatio(ratioArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.frames$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val longEdgeArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              api.frames(longEdgeArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              EngineApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.grab$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val pathArg = args[0] as String
+            val aspectRatioArg = args[1] as Double
+            val mirrorArg = args[2] as Boolean
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.grab(pathArg, aspectRatioArg, mirrorArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.takePicture$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val pathArg = args[0] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.takePicture(pathArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.startVideo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val pathArg = args[0] as String
+            val soundArg = args[1] as Boolean
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.startVideo(pathArg, soundArg)
+                listOf(null)
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.stopVideo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.stopVideo())
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.setZoom$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val ratioArg = args[0] as Double
+            val wrapped: List<Any?> = try {
+              api.setZoom(ratioArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              EngineApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.setFocusPoint$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val xArg = args[0] as Double
+            val yArg = args[1] as Double
+            val wrapped: List<Any?> = try {
+              api.setFocusPoint(xArg, yArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              EngineApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.close$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.close()
+                listOf(null)
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated class from Pigeon that represents Flutter messages that can be called from Kotlin. */
+class NativeCameraFlutterApi(private val binaryMessenger: BinaryMessenger, private val messageChannelSuffix: String = "") {
+  companion object {
+    /** The codec used by NativeCameraFlutterApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      EngineApiPigeonCodec()
+    }
+  }
+  /** 다 쓴 뒤 답한다 — 답이 와야 다음 장을 보낸다. */
+  suspend fun onFrame(frameArg: NativeFrameMsg)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.beauty_engine.NativeCameraFlutterApi.onFrame$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(frameArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(EngineApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+  /** 쓰는 중 카메라가 끊겼다 (`camera_disconnected`·`camera_in_use`·`gpu_lost`). */
+  suspend fun onError(codeArg: String, messageArg: String)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.beauty_engine.NativeCameraFlutterApi.onError$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(codeArg, messageArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(EngineApiPigeonUtils.createConnectionError(channelName))
+        } 
+      }
     }
   }
 }

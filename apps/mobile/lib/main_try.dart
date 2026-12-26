@@ -76,7 +76,7 @@ class _TryMeterState extends State<TryMeter> {
     final lines = [
       '화면 ${_frames.length ~/ 2} · 계산 ${ms((f) => f.buildDuration)} · 그리기 ${ms((f) => f.rasterDuration)}',
       if (r.frames != _seen)
-        '카메라 ${(r.frames - _seen) ~/ 2} · 얼굴 $faces · ${r.meshTrouble == null ? '점' : '윤곽'}',
+        '카메라 ${r.source ?? ''} ${r.frameSize} ${(r.frames - _seen) ~/ 2} · 얼굴 $faces · ${r.meshTrouble == null ? '점' : '윤곽'}',
       if (r.meshTrouble case final t?) t.substring(0, math.min(70, t.length)),
       if (r.trouble case final t?) t.substring(0, math.min(70, t.length)),
     ];

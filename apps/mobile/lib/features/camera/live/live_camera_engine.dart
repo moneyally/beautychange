@@ -543,6 +543,11 @@ class LiveCameraEngine
     }
   }
 
+  StreamSubscription<EngineErrorCode>? _faults;
+
+  /// 왔다갔다 장면의 긴 변 (영상이 된다).
+  static const loopEdge = 1280;
+
   /// 지금 발열 단계 (0 보통 · 1 조금 · 2 심함 · 3 위험).
   int get heatLevel => _heat;
 
@@ -591,7 +596,18 @@ class LiveCameraEngine
       silent: c.silent,
       targetFps: c.targetFps,
     );
+    // 폰 카메라는 4:3·16:9 장면 중 맞는 것으로 다시 연다 (9:16 을 4:3 에서 자르면 화질이 떨어진다).
+    if (_open && _starting == null) unawaited(_reshape(ratio));
     return true;
+  }
+
+  Future<void> _reshape(double ratio) async {
+    try {
+      final info = await source.setAspect(ratio);
+      if (info != null && _open) _look._attach(source, info);
+    } on Object {
+      // 못 바꾸면 지금 장면에서 잘라 쓴다 (찍은 사진은 그대로 고른 비율).
+    }
   }
 
   static Future<Directory> _defaultDir() => Directory.systemTemp.createTemp('bc_capture');
@@ -608,7 +624,18 @@ class LiveCameraEngine
       _sound = await (soundAllowed?.call() ?? Future.syncValue(false)).catchError(
         (Object _) => false,
       );
-      info = await source.open(lens, sound: _sound);
+      final config = _config;
+      info = await source.open(
+        lens,
+        sound: _sound,
+        aspect: config?.aspectRatio ?? 3 / 4,
+        photo: !(config?.silent ?? true),
+      );
+      // 끊는 일은 기다리지 않는다 (구독 끊기는 바로 끝나고, 기다리면 시험의 가짜 시계에서 영영 안 돌아온다).
+      unawaited(_faults?.cancel());
+      _faults = source.faults.listen((code) {
+        if (_open) _events.add(EngineFault(code));
+      });
       _streaming = true;
       await source.startFrames(_onFrame);
     } on MissingPluginException {
@@ -831,13 +858,15 @@ class LiveCameraEngine
     String? aspect;
     CropRect? crop;
     if (config.silent) {
-      // 조용한 촬영: 지금 미리보기 프레임 (화면과 같은 방향·거울·비율).
-      var frame = await _frameNow();
-      if (frame == null) throw const EngineException(EngineErrorCode.busy);
+      // 조용한 촬영: 지금 장면 (화면과 같은 방향·거울·비율).
       // 화면은 전면을 거울로 보여 준다. '보이는 그대로 저장'을 끄면 거울을 풀어 저장한다.
       final unmirror = front && !config.mirrorFront;
       final ratio = config.aspectRatio;
+      raw = '${dir.path}/frame_$stamp.bmp';
+      CameraFrame? frame;
       if (_look.followsFaces) {
+        frame = await _frameNow();
+        if (frame == null) throw const EngineException(EngineErrorCode.busy);
         // 화면의 얼굴은 한 박자 앞 장면에서 찾은 것이라, 고개를 움직이며 찍으면 안경이 밀린다 → 이 프레임에서 다시 찾는다.
         final found = await faces?.find(frame).catchError((Object _) => const <FaceGeometry>[]);
         final seen = found == null || found.isEmpty ? _faceGeo : found;
@@ -853,11 +882,17 @@ class LiveCameraEngine
             }),
         ];
       }
-      if (unmirror) frame = frame.withMirror(!frame.mirror);
-      final shot = frame;
-      raw = '${dir.path}/frame_$stamp.bmp';
-      final bytes = await _frameToBmp(shot, ratio);
-      await File(raw).writeAsBytes(bytes, flush: true);
+      // 폰 카메라는 원래 크기 장면을 바로 세워 잘라 준다 (받는 장면은 얼굴 찾기용으로 작다).
+      final grabbed = await source
+          .grab(raw, aspect: ratio, flip: unmirror)
+          .then<GrabbedShot?>((g) => g, onError: (Object _) => null);
+      if (grabbed == null) {
+        var shot = frame ?? await _frameNow();
+        if (shot == null) throw const EngineException(EngineErrorCode.busy);
+        if (unmirror) shot = shot.withMirror(!shot.mirror);
+        final bytes = await _frameToBmp(shot, ratio);
+        await File(raw).writeAsBytes(bytes, flush: true);
+      }
       silent = true;
     } else {
       // 고화질 촬영: 기기 사진 (셔터음은 기기 설정에 따른다 — 우회하지 않는다).
@@ -1092,6 +1127,9 @@ class LiveCameraEngine
     var writing = Future<void>.value();
     final marks = _loopMarks();
     ({int w, int h})? size;
+    // 왔다갔다는 영상이 되니 장면을 크게 받는다 (평소엔 얼굴 찾기에 맞춰 작게).
+    final least = math.min(loopEdge, math.max(_look.info?.width ?? 0, _look.info?.height ?? 0));
+    source.setFrameEdge(loopEdge);
     final take = _loop = _LoopTake((at, frame) {
       if (size == null) {
         final c = loopCrop(frame, aspect);
@@ -1103,7 +1141,7 @@ class LiveCameraEngine
       });
       // 아래에서 기다리며 받는다. 그 전에 난 오류가 떠돌지 않게.
       unawaited(writing.catchError((Object _) {}));
-    }, most: most);
+    }, most: most, least: least);
     if (_loopOver) take.finish();
     _wake();
     try {
@@ -1153,6 +1191,7 @@ class LiveCameraEngine
     } finally {
       take.stop();
       _loop = null;
+      source.setFrameEdge(0);
       await sink.close().then((_) => raw.delete()).then((_) {}, onError: (Object _) {});
     }
   }
@@ -1194,6 +1233,8 @@ class LiveCameraEngine
 
   Future<void> _stop() async {
     _open = false;
+    unawaited(_faults?.cancel());
+    _faults = null;
     _loop?.stop();
     _heatTimer?.cancel();
     _heatTimer = null;
@@ -1234,9 +1275,15 @@ class _LoopMarks {
 
 /// 왔다갔다 찍기에서 장면을 고르게 모은다.
 class _LoopTake {
-  new(this.onFrame, {required this.most}) {
+  new(this.onFrame, {required this.most, this.least = 0}) {
     _late = Timer(most * 3, stop);
   }
+
+  /// 긴 변이 이보다 작은 장면은 건너뛴다 — 모으기를 시작하며 장면 크기를 키우는데, 그 전에 부탁해 둔 작은 장이 한 장 올 수 있다.
+  final int least;
+
+  /// 처음 받은 장면 크기. 영상 한 편은 한 크기라 다른 크기는 건너뛴다.
+  (int, int)? _size;
 
   /// 이만큼 차면 저절로 끝난다.
   final Duration most;
@@ -1255,6 +1302,10 @@ class _LoopTake {
 
   void add(DateTime at, CameraFrame frame) {
     if (done.isCompleted) return;
+    final size = (frame.uprightWidth, frame.uprightHeight);
+    if (math.max(size.$1, size.$2) < least) return;
+    if (_size != null && _size != size) return;
+    _size = size;
     if (shots.isNotEmpty) {
       final since = at.difference(shots.first);
       if (since > most) {

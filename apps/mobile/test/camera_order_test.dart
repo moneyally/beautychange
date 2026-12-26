@@ -86,9 +86,14 @@ class _SlowSource extends FakeCameraSource {
   final Completer<void> gate = Completer();
 
   @override
-  Future<CameraSourceInfo> open(CameraLens lens, {bool sound = false}) async {
+  Future<CameraSourceInfo> open(
+    CameraLens lens, {
+    bool sound = false,
+    double aspect = 3 / 4,
+    bool photo = false,
+  }) async {
     await gate.future;
-    return await super.open(lens, sound: sound);
+    return await super.open(lens, sound: sound, aspect: aspect, photo: photo);
   }
 }
 

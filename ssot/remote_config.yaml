@@ -12,6 +12,8 @@ keys:
   - {key: filter_swipe_commit_progress,   type: double, default: 0.35,  desc: 스와이프 확정 진행률}
   - {key: filter_swipe_commit_velocity,   type: double, default: 600,   desc: "스와이프 확정 속도 (dp/s)"}
   - {key: filter_swipe_spring_ms,         type: int,    default: 280,   desc: 되돌림 스프링 시간}
+  - {key: native_camera_android,          type: bool,   default: true,  desc: "안드로이드 카메라를 폰 코드로 (장면을 앱으로 통째로 안 옮김, ADR 0072). 끄면 camera 플러그인"}
+  - {key: native_camera_ios,              type: bool,   default: false, desc: "아이폰 카메라를 폰 코드로 (ADR 0072). 실제 아이폰에서 확인하기 전까지 끔"}
   - {key: video_max_seconds,              type: int,    default: 60,    desc: 셔터를 꾹 눌러 찍는 동영상의 최대 길이 (ADR 0048)}
   - {key: filter_name_toast_ms,           type: int,    default: 800,   desc: 필터 이름 표시 시간}
   - {key: credits_weekly,                 type: int,    default: 3,     desc: "주간 구독 포함 크레딧 (주, ADR 0029)"}

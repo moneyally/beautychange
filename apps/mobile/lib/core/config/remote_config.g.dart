@@ -11,6 +11,8 @@ const remoteConfigDefaults = <String, Object>{
   'filter_swipe_commit_progress': 0.35,
   'filter_swipe_commit_velocity': 600.0,
   'filter_swipe_spring_ms': 280,
+  'native_camera_android': true,
+  'native_camera_ios': false,
   'video_max_seconds': 60,
   'filter_name_toast_ms': 800,
   'credits_weekly': 3,
@@ -54,6 +56,12 @@ class RemoteConfigValues {
 
   /// 되돌림 스프링 시간
   int get filterSwipeSpringMs => _typed<num>('filter_swipe_spring_ms')?.toInt() ?? 280;
+
+  /// 안드로이드 카메라를 폰 코드로 (장면을 앱으로 통째로 안 옮김, ADR 0072). 끄면 camera 플러그인
+  bool get nativeCameraAndroid => _typed<bool>('native_camera_android') ?? true;
+
+  /// 아이폰 카메라를 폰 코드로 (ADR 0072). 실제 아이폰에서 확인하기 전까지 끔
+  bool get nativeCameraIos => _typed<bool>('native_camera_ios') ?? false;
 
   /// 셔터를 꾹 눌러 찍는 동영상의 최대 길이 (ADR 0048)
   int get videoMaxSeconds => _typed<num>('video_max_seconds')?.toInt() ?? 60;

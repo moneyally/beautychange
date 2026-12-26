@@ -234,6 +234,133 @@ abstract class CameraHostApi {
   Stream<EngineEventMsg> events();
 }
 
+// ───────────────────────── 폰 카메라 (ADR 0072) ─────────────────────────
+//
+// 장면은 폰 코드가 쥐고 바로 세워 Flutter 텍스처에 그린다. 앱(필터 셰이더·얼굴 효과)이 장면을 원할 때만
+// 작게 줄인 NV21 을 한 장씩 넘긴다 — 픽셀을 채널로 넘기는 세 번째 예외 (작게 줄인 것만, 앞 장 답이 온 뒤에만).
+
+class NativeOpenMsg {
+  NativeOpenMsg({
+    required this.lens,
+    required this.aspectRatio,
+    required this.sound,
+    required this.photo,
+  });
+
+  LensMsg lens;
+
+  /// 가로 ÷ 세로. 3:4·1:1·4:5 는 4:3 장면으로, 9:16 은 16:9 장면으로 연다.
+  double aspectRatio;
+
+  /// 동영상에 소리를 담을 수 있다 (마이크를 이미 허락받았을 때만 true — 여기서 묻지 않는다).
+  bool sound;
+
+  /// 기기 사진 찍기(고화질 촬영)도 묶는다.
+  bool photo;
+}
+
+class NativeInfoMsg {
+  NativeInfoMsg({
+    required this.textureId,
+    required this.width,
+    required this.height,
+    required this.lens,
+    required this.maxZoom,
+    required this.hasFlash,
+  });
+
+  int textureId;
+
+  /// 바로 선 미리보기 크기 (세로 화면 기준).
+  int width;
+  int height;
+  LensMsg lens;
+  double maxZoom;
+  bool hasFlash;
+}
+
+/// 바로 선(회전 0) 화면과 같은 거울의 NV21 장면. 가로는 8 의 배수, 세로는 짝수. 색은 BT.601 전범위.
+class NativeFrameMsg {
+  NativeFrameMsg({
+    required this.width,
+    required this.height,
+    required this.timeUs,
+    required this.nv21,
+  });
+
+  int width;
+  int height;
+
+  /// 카메라가 장면을 찍은 때 (단조 시계, 마이크로초).
+  int timeUs;
+  Uint8List nv21;
+}
+
+class NativeShotMsg {
+  NativeShotMsg({required this.path, required this.width, required this.height});
+
+  String path;
+  int width;
+  int height;
+}
+
+class NativeClipMsg {
+  NativeClipMsg({required this.path, required this.mirrored});
+
+  String path;
+
+  /// 전면 영상이 화면처럼 거울로 담겼나.
+  bool mirrored;
+}
+
+@HostApi()
+abstract class NativeCameraHostApi {
+  /// 이미 열려 있으면 닫고 다시 연다. 이 폰에서 못 열면 `unsupported`, 다른 앱이 쓰면 `camera_in_use`.
+  @async
+  NativeInfoMsg open(NativeOpenMsg request);
+
+  /// 비율을 바꾼다. 장면 모양(4:3·16:9)이 바뀌어 다시 묶었으면 새 정보, 그대로면 null.
+  @async
+  NativeInfoMsg? setAspectRatio(double ratio);
+
+  /// 0 = 장면을 보내지 않는다. 아니면 긴 변을 이만큼으로 줄여 [NativeCameraFlutterApi.onFrame] 으로 보낸다.
+  void frames(int longEdge);
+
+  /// 조용한 촬영: 지금 장면을 원래 크기로 바로 세워 [aspectRatio] 로 가운데 자르고, [mirror] 면 좌우를 뒤집어
+  /// [path] 에 BMP 로 쓴다 (화면은 전면을 거울로 보여 준다 — 그대로 저장하려면 false).
+  @async
+  NativeShotMsg grab(String path, double aspectRatio, bool mirror);
+
+  /// 기기 사진 (open 때 photo 였을 때만). 지역 규정이 요구하면 셔터음이 난다.
+  @async
+  String takePicture(String path);
+
+  @async
+  void startVideo(String path, bool sound);
+
+  @async
+  NativeClipMsg stopVideo();
+
+  /// 1 ~ maxZoom.
+  void setZoom(double ratio);
+
+  /// 미리보기 기준 0~1.
+  void setFocusPoint(double x, double y);
+
+  @async
+  void close();
+}
+
+@FlutterApi()
+abstract class NativeCameraFlutterApi {
+  /// 다 쓴 뒤 답한다 — 답이 와야 다음 장을 보낸다.
+  @async
+  void onFrame(NativeFrameMsg frame);
+
+  /// 쓰는 중 카메라가 끊겼다 (`camera_disconnected`·`camera_in_use`·`gpu_lost`).
+  void onError(String code, String message);
+}
+
 // ───────────────────────── 기기 ─────────────────────────
 
 /// 카메라 실시간 보정 등급(q1~q3)을 고르는 데 쓰는 기기 정보 (설계서 15.1). 등급 규칙은 앱 Dart 쪽 하나.

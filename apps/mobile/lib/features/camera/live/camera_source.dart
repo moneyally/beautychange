@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:beauty_engine/beauty_engine.dart' show EngineErrorCode;
 import 'package:beautychange/features/camera/live/camera_frame.dart';
+import 'package:beautychange/features/camera/live/live_report.dart';
 import 'package:camera/camera.dart' as cam;
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +12,26 @@ import 'package:flutter/widgets.dart';
 /// 실시간 카메라가 쓰는 기기 카메라 (ADR 0023). 진짜는 공식 camera 플러그인, 시험은 가짜.
 abstract interface class CameraSource {
   /// 렌즈를 연다. 이미 열려 있으면 닫고 다시. [sound] 면 동영상에 소리도 담는다 (마이크를 이미 허락받았을 때만 — 여기서 묻지 않는다).
-  Future<CameraSourceInfo> open(CameraLens lens, {bool sound = false});
+  /// [aspect] = 화면 비율(가로÷세로) — 그에 맞는 장면 모양으로 연다(폰 카메라). [photo] = 기기 사진 찍기도 쓴다(고화질 촬영).
+  Future<CameraSourceInfo> open(
+    CameraLens lens, {
+    bool sound = false,
+    double aspect = 3 / 4,
+    bool photo = false,
+  });
+
+  /// 화면 비율이 바뀌었다. 장면 모양이 바뀌어 다시 열었으면 새 정보, 그대로면 null.
+  Future<CameraSourceInfo?> setAspect(double aspect);
+
+  /// 받을 장면의 긴 변 (0 = 이 카메라가 고른 대로). 플러그인은 늘 미리보기 크기라 무시한다.
+  void setFrameEdge(int edge);
+
+  /// 조용한 촬영을 카메라가 원래 크기로 해 준다: 지금 장면을 바로 세워 [aspect] 로 가운데 자르고 [flip] 이면 좌우를
+  /// 뒤집어 [path] 에 그림 파일로. 못 하는 카메라면 null — 그러면 받은 장면으로 찍는다.
+  Future<GrabbedShot?> grab(String path, {required double aspect, required bool flip});
+
+  /// 쓰는 중 카메라가 끊겼다 (다른 앱이 가져감·그래픽 칩 오류).
+  Stream<EngineErrorCode> get faults;
 
   /// 미리보기 위젯 (Android 는 회전·거울 보정이 들어간 플러그인 미리보기).
   Widget preview();
@@ -43,6 +64,9 @@ abstract interface class CameraSource {
 /// 찍은 파일. mirrored = 전면 카메라가 화면처럼 거울로 담겼나.
 typedef VideoClip = ({String path, bool mirrored});
 
+/// 카메라가 원래 크기로 찍어 준 그림 파일.
+typedef GrabbedShot = ({String path, int width, int height});
+
 @immutable
 class CameraSourceInfo {
   const new({
@@ -72,7 +96,12 @@ class PluginCameraSource implements CameraSource {
   bool _busy = false;
 
   @override
-  Future<CameraSourceInfo> open(CameraLens lens, {bool sound = false}) async {
+  Future<CameraSourceInfo> open(
+    CameraLens lens, {
+    bool sound = false,
+    double aspect = 3 / 4,
+    bool photo = false,
+  }) async {
     await close();
     final all = await _plugin(cam.availableCameras);
     if (all.isEmpty) throw PlatformException(code: 'cameraNotFound');
@@ -110,6 +139,7 @@ class PluginCameraSource implements CameraSource {
     }
     _open.value = c;
     _desc = desc;
+    liveReport.source = '플러그인';
     final size = c.value.previewSize;
     // previewSize 는 센서(가로) 기준이라 세로 화면에선 바꿔 준다.
     final w = size == null ? 1080 : size.shortestSide.round();
@@ -124,6 +154,21 @@ class PluginCameraSource implements CameraSource {
       hasFlash: desc.lensDirection == cam.CameraLensDirection.back,
     );
   }
+
+  /// 플러그인은 늘 16:9 로 열어 비율이 바뀌어도 다시 열 것이 없다.
+  @override
+  Future<CameraSourceInfo?> setAspect(double aspect) async => null;
+
+  @override
+  void setFrameEdge(int edge) {}
+
+  /// 플러그인은 원래 크기 장면을 따로 줄 수 없다 → 받은 장면으로 찍는다.
+  @override
+  Future<GrabbedShot?> grab(String path, {required double aspect, required bool flip}) async =>
+      null;
+
+  @override
+  Stream<EngineErrorCode> get faults => const Stream.empty();
 
   @override
   Widget preview() {
@@ -145,6 +190,7 @@ class PluginCameraSource implements CameraSource {
       () => c.startImageStream((img) {
         if (_busy) return;
         _busy = true;
+        liveReport.frameSize = '${img.width}×${img.height}';
         try {
           onFrame(_frameOf(img, desc));
         } finally {

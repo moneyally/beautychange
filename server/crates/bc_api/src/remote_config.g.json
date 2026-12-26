@@ -38,6 +38,16 @@
       "default": 280
     },
     {
+      "key": "native_camera_android",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "native_camera_ios",
+      "type": "bool",
+      "default": false
+    },
+    {
       "key": "video_max_seconds",
       "type": "int",
       "default": 60

@@ -979,6 +979,259 @@ struct ErrorEventMsg: EngineEventMsg, Hashable, CustomStringConvertible {
   }
 }
 
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeOpenMsg: Hashable, CustomStringConvertible {
+  var lens: LensMsg
+  /// 가로 ÷ 세로. 3:4·1:1·4:5 는 4:3 장면으로, 9:16 은 16:9 장면으로 연다.
+  var aspectRatio: Double
+  /// 동영상에 소리를 담을 수 있다 (마이크를 이미 허락받았을 때만 true — 여기서 묻지 않는다).
+  var sound: Bool
+  /// 기기 사진 찍기(고화질 촬영)도 묶는다.
+  var photo: Bool
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeOpenMsg? {
+    let lens = pigeonVar_list[0] as! LensMsg
+    let aspectRatio = pigeonVar_list[1] as! Double
+    let sound = pigeonVar_list[2] as! Bool
+    let photo = pigeonVar_list[3] as! Bool
+
+    return NativeOpenMsg(
+      lens: lens,
+      aspectRatio: aspectRatio,
+      sound: sound,
+      photo: photo
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      lens,
+      aspectRatio,
+      sound,
+      photo,
+    ]
+  }
+  static func == (lhs: NativeOpenMsg, rhs: NativeOpenMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.lens, rhs.lens) && EngineApiPigeonInternal.deepEquals(lhs.aspectRatio, rhs.aspectRatio) && EngineApiPigeonInternal.deepEquals(lhs.sound, rhs.sound) && EngineApiPigeonInternal.deepEquals(lhs.photo, rhs.photo)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeOpenMsg")
+    EngineApiPigeonInternal.deepHash(value: lens, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: aspectRatio, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: sound, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: photo, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "NativeOpenMsg(lens: \(String(describing: lens)), aspectRatio: \(String(describing: aspectRatio)), sound: \(String(describing: sound)), photo: \(String(describing: photo)))"
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeInfoMsg: Hashable, CustomStringConvertible {
+  var textureId: Int64
+  /// 바로 선 미리보기 크기 (세로 화면 기준).
+  var width: Int64
+  var height: Int64
+  var lens: LensMsg
+  var maxZoom: Double
+  var hasFlash: Bool
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeInfoMsg? {
+    let textureId = pigeonVar_list[0] as! Int64
+    let width = pigeonVar_list[1] as! Int64
+    let height = pigeonVar_list[2] as! Int64
+    let lens = pigeonVar_list[3] as! LensMsg
+    let maxZoom = pigeonVar_list[4] as! Double
+    let hasFlash = pigeonVar_list[5] as! Bool
+
+    return NativeInfoMsg(
+      textureId: textureId,
+      width: width,
+      height: height,
+      lens: lens,
+      maxZoom: maxZoom,
+      hasFlash: hasFlash
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      textureId,
+      width,
+      height,
+      lens,
+      maxZoom,
+      hasFlash,
+    ]
+  }
+  static func == (lhs: NativeInfoMsg, rhs: NativeInfoMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.textureId, rhs.textureId) && EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height) && EngineApiPigeonInternal.deepEquals(lhs.lens, rhs.lens) && EngineApiPigeonInternal.deepEquals(lhs.maxZoom, rhs.maxZoom) && EngineApiPigeonInternal.deepEquals(lhs.hasFlash, rhs.hasFlash)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeInfoMsg")
+    EngineApiPigeonInternal.deepHash(value: textureId, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: width, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: height, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: lens, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: maxZoom, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: hasFlash, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "NativeInfoMsg(textureId: \(String(describing: textureId)), width: \(String(describing: width)), height: \(String(describing: height)), lens: \(String(describing: lens)), maxZoom: \(String(describing: maxZoom)), hasFlash: \(String(describing: hasFlash)))"
+  }
+}
+
+/// 바로 선(회전 0) 화면과 같은 거울의 NV21 장면. 가로는 8 의 배수, 세로는 짝수. 색은 BT.601 전범위.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeFrameMsg: Hashable, CustomStringConvertible {
+  var width: Int64
+  var height: Int64
+  /// 카메라가 장면을 찍은 때 (단조 시계, 마이크로초).
+  var timeUs: Int64
+  var nv21: FlutterStandardTypedData
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeFrameMsg? {
+    let width = pigeonVar_list[0] as! Int64
+    let height = pigeonVar_list[1] as! Int64
+    let timeUs = pigeonVar_list[2] as! Int64
+    let nv21 = pigeonVar_list[3] as! FlutterStandardTypedData
+
+    return NativeFrameMsg(
+      width: width,
+      height: height,
+      timeUs: timeUs,
+      nv21: nv21
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      width,
+      height,
+      timeUs,
+      nv21,
+    ]
+  }
+  static func == (lhs: NativeFrameMsg, rhs: NativeFrameMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height) && EngineApiPigeonInternal.deepEquals(lhs.timeUs, rhs.timeUs) && EngineApiPigeonInternal.deepEquals(lhs.nv21, rhs.nv21)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeFrameMsg")
+    EngineApiPigeonInternal.deepHash(value: width, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: height, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: timeUs, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: nv21, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "NativeFrameMsg(width: \(String(describing: width)), height: \(String(describing: height)), timeUs: \(String(describing: timeUs)), nv21: \(String(describing: nv21)))"
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeShotMsg: Hashable, CustomStringConvertible {
+  var path: String
+  var width: Int64
+  var height: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeShotMsg? {
+    let path = pigeonVar_list[0] as! String
+    let width = pigeonVar_list[1] as! Int64
+    let height = pigeonVar_list[2] as! Int64
+
+    return NativeShotMsg(
+      path: path,
+      width: width,
+      height: height
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      path,
+      width,
+      height,
+    ]
+  }
+  static func == (lhs: NativeShotMsg, rhs: NativeShotMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.path, rhs.path) && EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeShotMsg")
+    EngineApiPigeonInternal.deepHash(value: path, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: width, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: height, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "NativeShotMsg(path: \(String(describing: path)), width: \(String(describing: width)), height: \(String(describing: height)))"
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeClipMsg: Hashable, CustomStringConvertible {
+  var path: String
+  /// 전면 영상이 화면처럼 거울로 담겼나.
+  var mirrored: Bool
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeClipMsg? {
+    let path = pigeonVar_list[0] as! String
+    let mirrored = pigeonVar_list[1] as! Bool
+
+    return NativeClipMsg(
+      path: path,
+      mirrored: mirrored
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      path,
+      mirrored,
+    ]
+  }
+  static func == (lhs: NativeClipMsg, rhs: NativeClipMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.path, rhs.path) && EngineApiPigeonInternal.deepEquals(lhs.mirrored, rhs.mirrored)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeClipMsg")
+    EngineApiPigeonInternal.deepHash(value: path, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: mirrored, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "NativeClipMsg(path: \(String(describing: path)), mirrored: \(String(describing: mirrored)))"
+  }
+}
+
 /// 카메라 실시간 보정 등급(q1~q3)을 고르는 데 쓰는 기기 정보 (설계서 15.1). 등급 규칙은 앱 Dart 쪽 하나.
 /// platform: android | ios.
 /// mediaPerformanceClass: Android Build.VERSION.MEDIA_PERFORMANCE_CLASS (API 31+, 없으면 0). iOS 는 0.
@@ -1825,28 +2078,38 @@ private class EngineApiPigeonCodecReader: FlutterStandardReader {
     case 142:
       return ErrorEventMsg.fromList(self.readValue() as! [Any?])
     case 143:
-      return DeviceInfoMsg.fromList(self.readValue() as! [Any?])
+      return NativeOpenMsg.fromList(self.readValue() as! [Any?])
     case 144:
-      return PreviewMsg.fromList(self.readValue() as! [Any?])
+      return NativeInfoMsg.fromList(self.readValue() as! [Any?])
     case 145:
-      return ExportRequestMsg.fromList(self.readValue() as! [Any?])
+      return NativeFrameMsg.fromList(self.readValue() as! [Any?])
     case 146:
-      return ExportResultMsg.fromList(self.readValue() as! [Any?])
+      return NativeShotMsg.fromList(self.readValue() as! [Any?])
     case 147:
-      return PhotoAssetMsg.fromList(self.readValue() as! [Any?])
+      return NativeClipMsg.fromList(self.readValue() as! [Any?])
     case 148:
-      return SubjectMaskMsg.fromList(self.readValue() as! [Any?])
+      return DeviceInfoMsg.fromList(self.readValue() as! [Any?])
     case 149:
-      return PixelsMsg.fromList(self.readValue() as! [Any?])
+      return PreviewMsg.fromList(self.readValue() as! [Any?])
     case 150:
-      return VideoRenderMsg.fromList(self.readValue() as! [Any?])
+      return ExportRequestMsg.fromList(self.readValue() as! [Any?])
     case 151:
-      return VideoResultMsg.fromList(self.readValue() as! [Any?])
+      return ExportResultMsg.fromList(self.readValue() as! [Any?])
     case 152:
-      return ClipMsg.fromList(self.readValue() as! [Any?])
+      return PhotoAssetMsg.fromList(self.readValue() as! [Any?])
     case 153:
-      return VideoScanMsg.fromList(self.readValue() as! [Any?])
+      return SubjectMaskMsg.fromList(self.readValue() as! [Any?])
     case 154:
+      return PixelsMsg.fromList(self.readValue() as! [Any?])
+    case 155:
+      return VideoRenderMsg.fromList(self.readValue() as! [Any?])
+    case 156:
+      return VideoResultMsg.fromList(self.readValue() as! [Any?])
+    case 157:
+      return ClipMsg.fromList(self.readValue() as! [Any?])
+    case 158:
+      return VideoScanMsg.fromList(self.readValue() as! [Any?])
+    case 159:
       return VideoSceneMsg.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1898,41 +2161,56 @@ private class EngineApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? ErrorEventMsg {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? DeviceInfoMsg {
+    } else if let value = value as? NativeOpenMsg {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PreviewMsg {
+    } else if let value = value as? NativeInfoMsg {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? ExportRequestMsg {
+    } else if let value = value as? NativeFrameMsg {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? ExportResultMsg {
+    } else if let value = value as? NativeShotMsg {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? PhotoAssetMsg {
+    } else if let value = value as? NativeClipMsg {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? SubjectMaskMsg {
+    } else if let value = value as? DeviceInfoMsg {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PixelsMsg {
+    } else if let value = value as? PreviewMsg {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? VideoRenderMsg {
+    } else if let value = value as? ExportRequestMsg {
       super.writeByte(150)
       super.writeValue(value.toList())
-    } else if let value = value as? VideoResultMsg {
+    } else if let value = value as? ExportResultMsg {
       super.writeByte(151)
       super.writeValue(value.toList())
-    } else if let value = value as? ClipMsg {
+    } else if let value = value as? PhotoAssetMsg {
       super.writeByte(152)
       super.writeValue(value.toList())
-    } else if let value = value as? VideoScanMsg {
+    } else if let value = value as? SubjectMaskMsg {
       super.writeByte(153)
       super.writeValue(value.toList())
-    } else if let value = value as? VideoSceneMsg {
+    } else if let value = value as? PixelsMsg {
       super.writeByte(154)
+      super.writeValue(value.toList())
+    } else if let value = value as? VideoRenderMsg {
+      super.writeByte(155)
+      super.writeValue(value.toList())
+    } else if let value = value as? VideoResultMsg {
+      super.writeByte(156)
+      super.writeValue(value.toList())
+    } else if let value = value as? ClipMsg {
+      super.writeByte(157)
+      super.writeValue(value.toList())
+    } else if let value = value as? VideoScanMsg {
+      super.writeByte(158)
+      super.writeValue(value.toList())
+    } else if let value = value as? VideoSceneMsg {
+      super.writeByte(159)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2207,6 +2485,269 @@ class CameraHostApiSetup {
         }
       }
     )
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol NativeCameraHostApi {
+  /// 이미 열려 있으면 닫고 다시 연다. 이 폰에서 못 열면 `unsupported`, 다른 앱이 쓰면 `camera_in_use`.
+  func open(request: NativeOpenMsg) async throws -> NativeInfoMsg
+  /// 비율을 바꾼다. 장면 모양(4:3·16:9)이 바뀌어 다시 묶었으면 새 정보, 그대로면 null.
+  func setAspectRatio(ratio: Double) async throws -> NativeInfoMsg?
+  /// 0 = 장면을 보내지 않는다. 아니면 긴 변을 이만큼으로 줄여 [NativeCameraFlutterApi.onFrame] 으로 보낸다.
+  func frames(longEdge: Int64) throws
+  /// 조용한 촬영: 지금 장면을 원래 크기로 바로 세워 [aspectRatio] 로 가운데 자르고, [mirror] 면 좌우를 뒤집어
+  /// [path] 에 BMP 로 쓴다 (화면은 전면을 거울로 보여 준다 — 그대로 저장하려면 false).
+  func grab(path: String, aspectRatio: Double, mirror: Bool) async throws -> NativeShotMsg
+  /// 기기 사진 (open 때 photo 였을 때만). 지역 규정이 요구하면 셔터음이 난다.
+  func takePicture(path: String) async throws -> String
+  func startVideo(path: String, sound: Bool) async throws
+  func stopVideo() async throws -> NativeClipMsg
+  /// 1 ~ maxZoom.
+  func setZoom(ratio: Double) throws
+  /// 미리보기 기준 0~1.
+  func setFocusPoint(x: Double, y: Double) throws
+  func close() async throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class NativeCameraHostApiSetup {
+  static var codec: FlutterStandardMessageCodec { EngineApiPigeonCodec.shared }
+  /// Sets up an instance of `NativeCameraHostApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: NativeCameraHostApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// 이미 열려 있으면 닫고 다시 연다. 이 폰에서 못 열면 `unsupported`, 다른 앱이 쓰면 `camera_in_use`.
+    let openChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.open\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      openChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let requestArg = args[0] as! NativeOpenMsg
+        Task { @MainActor in
+          do {
+            let result = try await api.open(request: requestArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      openChannel.setMessageHandler(nil)
+    }
+    /// 비율을 바꾼다. 장면 모양(4:3·16:9)이 바뀌어 다시 묶었으면 새 정보, 그대로면 null.
+    let setAspectRatioChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.setAspectRatio\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setAspectRatioChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let ratioArg = args[0] as! Double
+        Task { @MainActor in
+          do {
+            let result = try await api.setAspectRatio(ratio: ratioArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      setAspectRatioChannel.setMessageHandler(nil)
+    }
+    /// 0 = 장면을 보내지 않는다. 아니면 긴 변을 이만큼으로 줄여 [NativeCameraFlutterApi.onFrame] 으로 보낸다.
+    let framesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.frames\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      framesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let longEdgeArg = args[0] as! Int64
+        do {
+          try api.frames(longEdge: longEdgeArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      framesChannel.setMessageHandler(nil)
+    }
+    /// 조용한 촬영: 지금 장면을 원래 크기로 바로 세워 [aspectRatio] 로 가운데 자르고, [mirror] 면 좌우를 뒤집어
+    /// [path] 에 BMP 로 쓴다 (화면은 전면을 거울로 보여 준다 — 그대로 저장하려면 false).
+    let grabChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.grab\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      grabChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let pathArg = args[0] as! String
+        let aspectRatioArg = args[1] as! Double
+        let mirrorArg = args[2] as! Bool
+        Task { @MainActor in
+          do {
+            let result = try await api.grab(path: pathArg, aspectRatio: aspectRatioArg, mirror: mirrorArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      grabChannel.setMessageHandler(nil)
+    }
+    /// 기기 사진 (open 때 photo 였을 때만). 지역 규정이 요구하면 셔터음이 난다.
+    let takePictureChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.takePicture\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      takePictureChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let pathArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.takePicture(path: pathArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      takePictureChannel.setMessageHandler(nil)
+    }
+    let startVideoChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.startVideo\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      startVideoChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let pathArg = args[0] as! String
+        let soundArg = args[1] as! Bool
+        Task { @MainActor in
+          do {
+            try await api.startVideo(path: pathArg, sound: soundArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      startVideoChannel.setMessageHandler(nil)
+    }
+    let stopVideoChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.stopVideo\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      stopVideoChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.stopVideo()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      stopVideoChannel.setMessageHandler(nil)
+    }
+    /// 1 ~ maxZoom.
+    let setZoomChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.setZoom\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setZoomChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let ratioArg = args[0] as! Double
+        do {
+          try api.setZoom(ratio: ratioArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setZoomChannel.setMessageHandler(nil)
+    }
+    /// 미리보기 기준 0~1.
+    let setFocusPointChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.setFocusPoint\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setFocusPointChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let xArg = args[0] as! Double
+        let yArg = args[1] as! Double
+        do {
+          try api.setFocusPoint(x: xArg, y: yArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setFocusPointChannel.setMessageHandler(nil)
+    }
+    let closeChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.close\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      closeChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            try await api.close()
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      closeChannel.setMessageHandler(nil)
+    }
+  }
+}
+
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol NativeCameraFlutterApiProtocol {
+  /// 다 쓴 뒤 답한다 — 답이 와야 다음 장을 보낸다.
+  @MainActor func onFrame(frame frameArg: NativeFrameMsg) async throws
+  /// 쓰는 중 카메라가 끊겼다 (`camera_disconnected`·`camera_in_use`·`gpu_lost`).
+  @MainActor func onError(code codeArg: String, message messageArg: String) async throws
+}
+class NativeCameraFlutterApi: NativeCameraFlutterApiProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: EngineApiPigeonCodec {
+    return EngineApiPigeonCodec.shared
+  }
+  /// 다 쓴 뒤 답한다 — 답이 와야 다음 장을 보낸다.
+  @MainActor func onFrame(frame frameArg: NativeFrameMsg) async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.beauty_engine.NativeCameraFlutterApi.onFrame\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage([frameArg] as [Any?]) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+  /// 쓰는 중 카메라가 끊겼다 (`camera_disconnected`·`camera_in_use`·`gpu_lost`).
+  @MainActor func onError(code codeArg: String, message messageArg: String) async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.beauty_engine.NativeCameraFlutterApi.onError\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage([codeArg, messageArg] as [Any?]) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
   }
 }
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.

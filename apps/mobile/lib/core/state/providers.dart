@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/analytics/debug_sink.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
@@ -12,6 +14,7 @@ import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:beautychange/features/camera/live/mlkit_frame_faces.dart';
+import 'package:beautychange/features/camera/live/native_camera_source.dart';
 import 'package:beautychange/features/editor/face_parts.dart';
 import 'package:beautychange/features/editor/live/auto_tone_sampler.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
@@ -37,7 +40,7 @@ final cameraEngineProvider = Provider<CameraEngine>(
   (ref) => FallbackCameraEngine(
     PigeonCameraEngine(),
     LiveCameraEngine(
-      source: PluginCameraSource(),
+      source: _cameraSource(ref.watch(remoteConfigProvider)),
       exporter: ref.watch(dartExporterProvider),
       faces: MeshFrameFaceFinder(fallback: MlKitFrameFaceFinder()),
       views: LiteRtViewFinder.new,
@@ -48,6 +51,13 @@ final cameraEngineProvider = Provider<CameraEngine>(
     ),
   ),
 );
+
+/// 장면을 받는 카메라: 폰 카메라(ADR 0072)를 먼저, 못 열면 camera 플러그인. 아이폰은 실제 기기에서 확인할 때까지 플러그인.
+CameraSource _cameraSource(RemoteConfigValues rc) {
+  final native = Platform.isAndroid ? rc.nativeCameraAndroid : (Platform.isIOS && rc.nativeCameraIos);
+  final plugin = PluginCameraSource();
+  return native ? PreferredCameraSource(NativeCameraSource(), plugin) : plugin;
+}
 
 /// 필터 LUT 표 (실시간 렌더러가 미리보기·저장에서 같이 쓴다).
 final lutCacheProvider = Provider<LutCache>((ref) => LutCache());

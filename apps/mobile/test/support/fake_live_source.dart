@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:beauty_engine/beauty_engine.dart' show EngineErrorCode;
 
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/widgets.dart';
+import 'package:image/image.dart' as img;
 
 class FakeCameraSource implements CameraSource {
   new({this.width = 30, this.height = 40, this.picture});
@@ -34,15 +38,60 @@ class FakeCameraSource implements CameraSource {
   String picturePath = '';
   Exception? openError;
 
+  /// 마지막으로 열 때 받은 비율·고화질 여부.
+  double aspect = 3 / 4;
+  bool photo = false;
+
+  /// 원래 크기로 찍어 줄 그림 (없으면 받은 장면으로 찍는다 — 플러그인처럼). 있으면 부탁받은 자리에 BMP 로 쓴다.
+  img.Image? grabbed;
+  int grabs = 0;
+  bool? grabFlip;
+
+  /// 받을 장면 크기를 부탁받은 차례.
+  final List<int> edges = [];
+
+  /// 비율을 바꾸면 돌려줄 새 정보 (null = 장면 모양 그대로).
+  CameraSourceInfo? reshaped;
+  final faultsOut = StreamController<EngineErrorCode>.broadcast();
+
   @override
-  Future<CameraSourceInfo> open(CameraLens lens, {bool sound = false}) async {
+  Future<CameraSourceInfo> open(
+    CameraLens lens, {
+    bool sound = false,
+    double aspect = 3 / 4,
+    bool photo = false,
+  }) async {
     this.sound = sound;
+    this.aspect = aspect;
+    this.photo = photo;
     if (openError case final e?) throw e;
     opened = lens;
     opens++;
     closed = false;
     return CameraSourceInfo(lens: lens, width: width, height: height, maxZoom: 4);
   }
+
+  @override
+  Future<CameraSourceInfo?> setAspect(double aspect) async {
+    this.aspect = aspect;
+    return reshaped;
+  }
+
+  @override
+  void setFrameEdge(int edge) => edges.add(edge);
+
+  @override
+  Future<GrabbedShot?> grab(String path, {required double aspect, required bool flip}) async {
+    grabs++;
+    grabFlip = flip;
+    final g = grabbed;
+    if (g == null) return null;
+    await File(path).writeAsBytes(img.encodeBmp(g), flush: true);
+    return (path: path, width: g.width, height: g.height);
+  }
+
+  @override
+  Stream<EngineErrorCode> get faults => faultsOut.stream;
 
   @override
   Widget preview() =>

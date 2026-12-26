@@ -40,6 +40,11 @@ android {
 dependencies {
     implementation("androidx.core:core:1.19.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    // 폰 카메라 (ADR 0072). camera 플러그인과 같은 판이라 앱이 안 커진다. Apache-2.0.
+    implementation("androidx.camera:camera-core:1.6.2")
+    implementation("androidx.camera:camera-camera2:1.6.2")
+    implementation("androidx.camera:camera-lifecycle:1.6.2")
+    implementation("androidx.camera:camera-video:1.6.2")
     // 동영상에 카메라 느낌을 입혀 다시 굽기 (ADR 0048). Apache-2.0.
     implementation("androidx.media3:media3-common:1.11.1")
     implementation("androidx.media3:media3-container:1.11.1")

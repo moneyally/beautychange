@@ -11,6 +11,7 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/widgets/rounded_image.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
+import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
@@ -444,6 +445,60 @@ void main() {
       expect(source.pictures, 1);
       expect(r.silent, isFalse);
       expect(exporter.request!.sourcePath, source.picturePath);
+    });
+
+    test('폰 카메라가 원래 크기로 찍어 주면 그 그림을 저장기에 넘긴다 (작은 장면을 늘리지 않음, ADR 0072)', () async {
+      final source = FakeCameraSource(width: 4, height: 8)
+        ..grabbed = (img.Image(width: 30, height: 40)..clear(img.ColorRgb8(200, 100, 50)));
+      final exporter = RecordingExporter();
+      final e = engine(source, exporter);
+      await e.open(const CameraConfig(lens: CameraLens.rear));
+      await e.setFilter(_layer(builtInFilters.first, intensity: 50));
+      final r = await e.capture();
+      expect(source.grabs, 1);
+      expect(source.grabFlip, isFalse);
+      expect((exporter.source!.width, exporter.source!.height), (30, 40));
+      expect(exporter.source!.getPixel(0, 0).r, 200);
+      expect(r.silent, isTrue);
+      expect(source.pictures, 0, reason: '셔터음이 날 수 있는 기기 사진 찍기를 하지 않는다');
+    });
+
+    test('폰 카메라로 찍을 때 전면을 거울 없이 저장하면 좌우를 뒤집어 달라고 한다', () async {
+      final source = FakeCameraSource()..grabbed = img.Image(width: 4, height: 4);
+      final e = engine(source, RecordingExporter());
+      await e.open(const CameraConfig(lens: CameraLens.front, mirrorFront: false));
+      await e.capture();
+      expect(source.grabFlip, isTrue);
+    });
+
+    test('열 때 화면 비율과 고화질 촬영 여부를 카메라에 알린다', () async {
+      final source = FakeCameraSource();
+      final e = engine(source, RecordingExporter());
+      await e.open(const CameraConfig(lens: CameraLens.rear, aspectRatio: 9 / 16, silent: false));
+      expect(source.aspect, 9 / 16);
+      expect(source.photo, isTrue);
+      await e.close();
+    });
+
+    test('비율을 바꿔 카메라가 장면 모양을 바꾸면 새 미리보기 크기로 갈아 끼운다', () async {
+      final source = FakeCameraSource()
+        ..reshaped = const CameraSourceInfo(lens: CameraLens.rear, width: 9, height: 16);
+      final e = engine(source, RecordingExporter());
+      await e.open(const CameraConfig(lens: CameraLens.rear));
+      expect(e.setAspectRatio(9 / 16), isTrue);
+      await pumpEventQueue();
+      expect(source.aspect, 9 / 16);
+      expect((e.liveLook.info!.width, e.liveLook.info!.height), (9, 16));
+    });
+
+    test('쓰는 중 카메라가 끊기면 엔진 오류로 알린다', () async {
+      final source = FakeCameraSource();
+      final e = engine(source, RecordingExporter());
+      await e.open(const CameraConfig(lens: CameraLens.rear));
+      final got = e.events.firstWhere((x) => x is EngineFault);
+      source.faultsOut.add(EngineErrorCode.cameraInUse);
+      expect(((await got) as EngineFault).code, EngineErrorCode.cameraInUse);
+      await e.close();
     });
 
     test('프레임이 오기 전에 찍으면 busy', () async {

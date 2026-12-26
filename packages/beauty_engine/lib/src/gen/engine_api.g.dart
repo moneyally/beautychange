@@ -894,6 +894,308 @@ class ErrorEventMsg extends EngineEventMsg {
   }
 }
 
+class NativeOpenMsg {
+  NativeOpenMsg({
+    required this.lens,
+    required this.aspectRatio,
+    required this.sound,
+    required this.photo,
+  });
+
+  LensMsg lens;
+
+  /// 가로 ÷ 세로. 3:4·1:1·4:5 는 4:3 장면으로, 9:16 은 16:9 장면으로 연다.
+  double aspectRatio;
+
+  /// 동영상에 소리를 담을 수 있다 (마이크를 이미 허락받았을 때만 true — 여기서 묻지 않는다).
+  bool sound;
+
+  /// 기기 사진 찍기(고화질 촬영)도 묶는다.
+  bool photo;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      lens,
+      aspectRatio,
+      sound,
+      photo,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static NativeOpenMsg decode(Object result) {
+    result as List<Object?>;
+    return NativeOpenMsg(
+      lens: result[0]! as LensMsg,
+      aspectRatio: result[1]! as double,
+      sound: result[2]! as bool,
+      photo: result[3]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeOpenMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(lens, other.lens) && _deepEquals(aspectRatio, other.aspectRatio) && _deepEquals(sound, other.sound) && _deepEquals(photo, other.photo);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'NativeOpenMsg(lens: $lens, aspectRatio: $aspectRatio, sound: $sound, photo: $photo)';
+  }
+}
+
+class NativeInfoMsg {
+  NativeInfoMsg({
+    required this.textureId,
+    required this.width,
+    required this.height,
+    required this.lens,
+    required this.maxZoom,
+    required this.hasFlash,
+  });
+
+  int textureId;
+
+  /// 바로 선 미리보기 크기 (세로 화면 기준).
+  int width;
+
+  int height;
+
+  LensMsg lens;
+
+  double maxZoom;
+
+  bool hasFlash;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      textureId,
+      width,
+      height,
+      lens,
+      maxZoom,
+      hasFlash,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static NativeInfoMsg decode(Object result) {
+    result as List<Object?>;
+    return NativeInfoMsg(
+      textureId: result[0]! as int,
+      width: result[1]! as int,
+      height: result[2]! as int,
+      lens: result[3]! as LensMsg,
+      maxZoom: result[4]! as double,
+      hasFlash: result[5]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeInfoMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(textureId, other.textureId) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(lens, other.lens) && _deepEquals(maxZoom, other.maxZoom) && _deepEquals(hasFlash, other.hasFlash);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'NativeInfoMsg(textureId: $textureId, width: $width, height: $height, lens: $lens, maxZoom: $maxZoom, hasFlash: $hasFlash)';
+  }
+}
+
+/// 바로 선(회전 0) 화면과 같은 거울의 NV21 장면. 가로는 8 의 배수, 세로는 짝수. 색은 BT.601 전범위.
+class NativeFrameMsg {
+  NativeFrameMsg({
+    required this.width,
+    required this.height,
+    required this.timeUs,
+    required this.nv21,
+  });
+
+  int width;
+
+  int height;
+
+  /// 카메라가 장면을 찍은 때 (단조 시계, 마이크로초).
+  int timeUs;
+
+  Uint8List nv21;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      width,
+      height,
+      timeUs,
+      nv21,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static NativeFrameMsg decode(Object result) {
+    result as List<Object?>;
+    return NativeFrameMsg(
+      width: result[0]! as int,
+      height: result[1]! as int,
+      timeUs: result[2]! as int,
+      nv21: result[3]! as Uint8List,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeFrameMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(timeUs, other.timeUs) && _deepEquals(nv21, other.nv21);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'NativeFrameMsg(width: $width, height: $height, timeUs: $timeUs, nv21: $nv21)';
+  }
+}
+
+class NativeShotMsg {
+  NativeShotMsg({
+    required this.path,
+    required this.width,
+    required this.height,
+  });
+
+  String path;
+
+  int width;
+
+  int height;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      path,
+      width,
+      height,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static NativeShotMsg decode(Object result) {
+    result as List<Object?>;
+    return NativeShotMsg(
+      path: result[0]! as String,
+      width: result[1]! as int,
+      height: result[2]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeShotMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(path, other.path) && _deepEquals(width, other.width) && _deepEquals(height, other.height);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'NativeShotMsg(path: $path, width: $width, height: $height)';
+  }
+}
+
+class NativeClipMsg {
+  NativeClipMsg({
+    required this.path,
+    required this.mirrored,
+  });
+
+  String path;
+
+  /// 전면 영상이 화면처럼 거울로 담겼나.
+  bool mirrored;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      path,
+      mirrored,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static NativeClipMsg decode(Object result) {
+    result as List<Object?>;
+    return NativeClipMsg(
+      path: result[0]! as String,
+      mirrored: result[1]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeClipMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(path, other.path) && _deepEquals(mirrored, other.mirrored);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'NativeClipMsg(path: $path, mirrored: $mirrored)';
+  }
+}
+
 /// 카메라 실시간 보정 등급(q1~q3)을 고르는 데 쓰는 기기 정보 (설계서 15.1). 등급 규칙은 앱 Dart 쪽 하나.
 /// platform: android | ios.
 /// mediaPerformanceClass: Android Build.VERSION.MEDIA_PERFORMANCE_CLASS (API 31+, 없으면 0). iOS 는 0.
@@ -1850,41 +2152,56 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is ErrorEventMsg) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    }    else if (value is DeviceInfoMsg) {
+    }    else if (value is NativeOpenMsg) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    }    else if (value is PreviewMsg) {
+    }    else if (value is NativeInfoMsg) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    }    else if (value is ExportRequestMsg) {
+    }    else if (value is NativeFrameMsg) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    }    else if (value is ExportResultMsg) {
+    }    else if (value is NativeShotMsg) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    }    else if (value is PhotoAssetMsg) {
+    }    else if (value is NativeClipMsg) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    }    else if (value is SubjectMaskMsg) {
+    }    else if (value is DeviceInfoMsg) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    }    else if (value is PixelsMsg) {
+    }    else if (value is PreviewMsg) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    }    else if (value is VideoRenderMsg) {
+    }    else if (value is ExportRequestMsg) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    }    else if (value is VideoResultMsg) {
+    }    else if (value is ExportResultMsg) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    }    else if (value is ClipMsg) {
+    }    else if (value is PhotoAssetMsg) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    }    else if (value is VideoScanMsg) {
+    }    else if (value is SubjectMaskMsg) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    }    else if (value is VideoSceneMsg) {
+    }    else if (value is PixelsMsg) {
       buffer.putUint8(154);
+      writeValue(buffer, value.encode());
+    }    else if (value is VideoRenderMsg) {
+      buffer.putUint8(155);
+      writeValue(buffer, value.encode());
+    }    else if (value is VideoResultMsg) {
+      buffer.putUint8(156);
+      writeValue(buffer, value.encode());
+    }    else if (value is ClipMsg) {
+      buffer.putUint8(157);
+      writeValue(buffer, value.encode());
+    }    else if (value is VideoScanMsg) {
+      buffer.putUint8(158);
+      writeValue(buffer, value.encode());
+    }    else if (value is VideoSceneMsg) {
+      buffer.putUint8(159);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1928,28 +2245,38 @@ class _PigeonCodec extends StandardMessageCodec {
       case 142:
         return ErrorEventMsg.decode(readValue(buffer)!);
       case 143:
-        return DeviceInfoMsg.decode(readValue(buffer)!);
+        return NativeOpenMsg.decode(readValue(buffer)!);
       case 144:
-        return PreviewMsg.decode(readValue(buffer)!);
+        return NativeInfoMsg.decode(readValue(buffer)!);
       case 145:
-        return ExportRequestMsg.decode(readValue(buffer)!);
+        return NativeFrameMsg.decode(readValue(buffer)!);
       case 146:
-        return ExportResultMsg.decode(readValue(buffer)!);
+        return NativeShotMsg.decode(readValue(buffer)!);
       case 147:
-        return PhotoAssetMsg.decode(readValue(buffer)!);
+        return NativeClipMsg.decode(readValue(buffer)!);
       case 148:
-        return SubjectMaskMsg.decode(readValue(buffer)!);
+        return DeviceInfoMsg.decode(readValue(buffer)!);
       case 149:
-        return PixelsMsg.decode(readValue(buffer)!);
+        return PreviewMsg.decode(readValue(buffer)!);
       case 150:
-        return VideoRenderMsg.decode(readValue(buffer)!);
+        return ExportRequestMsg.decode(readValue(buffer)!);
       case 151:
-        return VideoResultMsg.decode(readValue(buffer)!);
+        return ExportResultMsg.decode(readValue(buffer)!);
       case 152:
-        return ClipMsg.decode(readValue(buffer)!);
+        return PhotoAssetMsg.decode(readValue(buffer)!);
       case 153:
-        return VideoScanMsg.decode(readValue(buffer)!);
+        return SubjectMaskMsg.decode(readValue(buffer)!);
       case 154:
+        return PixelsMsg.decode(readValue(buffer)!);
+      case 155:
+        return VideoRenderMsg.decode(readValue(buffer)!);
+      case 156:
+        return VideoResultMsg.decode(readValue(buffer)!);
+      case 157:
+        return ClipMsg.decode(readValue(buffer)!);
+      case 158:
+        return VideoScanMsg.decode(readValue(buffer)!);
+      case 159:
         return VideoSceneMsg.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -2220,6 +2547,268 @@ class CameraHostApi {
       arguments: const <Object?>[],
       decodeEvent: (Object? pigeonVar_event) => pigeonVar_event! as EngineEventMsg,
     );
+  }
+}
+
+class NativeCameraHostApi {
+  /// Constructor for [NativeCameraHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  NativeCameraHostApi({
+      BinaryMessenger? binaryMessenger, 
+      String messageChannelSuffix = '', 
+      })
+      : pigeonVar_binaryMessenger = binaryMessenger,
+        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+
+  /// 이미 열려 있으면 닫고 다시 연다. 이 폰에서 못 열면 `unsupported`, 다른 앱이 쓰면 `camera_in_use`.
+  Future<NativeInfoMsg> open(NativeOpenMsg request) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.open$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[request]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as NativeInfoMsg;
+  }
+
+  /// 비율을 바꾼다. 장면 모양(4:3·16:9)이 바뀌어 다시 묶었으면 새 정보, 그대로면 null.
+  Future<NativeInfoMsg?> setAspectRatio(double ratio) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.setAspectRatio$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[ratio]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+    return pigeonVar_replyValue as NativeInfoMsg?;
+  }
+
+  /// 0 = 장면을 보내지 않는다. 아니면 긴 변을 이만큼으로 줄여 [NativeCameraFlutterApi.onFrame] 으로 보낸다.
+  Future<void> frames(int longEdge) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.frames$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[longEdge]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// 조용한 촬영: 지금 장면을 원래 크기로 바로 세워 [aspectRatio] 로 가운데 자르고, [mirror] 면 좌우를 뒤집어
+  /// [path] 에 BMP 로 쓴다 (화면은 전면을 거울로 보여 준다 — 그대로 저장하려면 false).
+  Future<NativeShotMsg> grab(String path, double aspectRatio, bool mirror) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.grab$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path, aspectRatio, mirror]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as NativeShotMsg;
+  }
+
+  /// 기기 사진 (open 때 photo 였을 때만). 지역 규정이 요구하면 셔터음이 난다.
+  Future<String> takePicture(String path) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.takePicture$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as String;
+  }
+
+  Future<void> startVideo(String path, bool sound) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.startVideo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path, sound]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<NativeClipMsg> stopVideo() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.stopVideo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as NativeClipMsg;
+  }
+
+  /// 1 ~ maxZoom.
+  Future<void> setZoom(double ratio) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.setZoom$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[ratio]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// 미리보기 기준 0~1.
+  Future<void> setFocusPoint(double x, double y) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.setFocusPoint$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[x, y]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> close() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.NativeCameraHostApi.close$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+}
+
+abstract class NativeCameraFlutterApi {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// 다 쓴 뒤 답한다 — 답이 와야 다음 장을 보낸다.
+  Future<void> onFrame(NativeFrameMsg frame);
+
+  /// 쓰는 중 카메라가 끊겼다 (`camera_disconnected`·`camera_in_use`·`gpu_lost`).
+  void onError(String code, String message);
+
+  static void setUp(NativeCameraFlutterApi? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) 
+{
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.beauty_engine.NativeCameraFlutterApi.onFrame$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final NativeFrameMsg arg_frame = args[0]! as NativeFrameMsg;
+          try {
+            await api.onFrame(arg_frame);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.beauty_engine.NativeCameraFlutterApi.onError$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_code = args[0]! as String;
+          final String arg_message = args[1]! as String;
+          try {
+            api.onError(arg_code, arg_message);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
   }
 }
 

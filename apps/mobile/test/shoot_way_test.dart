@@ -212,6 +212,20 @@ void main() {
       await e.close();
     });
 
+    test('모으는 동안 장면을 크게 받고, 그 전에 부탁해 둔 작은 장면은 건너뛴다 (ADR 0072)', () async {
+      final e = engine();
+      await e.open(const CameraConfig(lens: CameraLens.front));
+      final shot = e.takeLoop();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(source.edges, [LiveCameraEngine.loopEdge]);
+      source.onFrame?.call(nv21Of(24, 32, (_, _) => (10, 10, 10)));
+      await feed(42);
+      await shot;
+      expect((maker.clips.single.width, maker.clips.single.height), (48, 64));
+      expect(source.edges.last, 0, reason: '다 모으면 다시 작게');
+      await e.close();
+    });
+
     test('누르고 있으면 2초까지 모으고, 손을 떼면 거기서 끝난다', () async {
       final e = engine();
       await e.open(const CameraConfig(lens: CameraLens.front));

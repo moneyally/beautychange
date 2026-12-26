@@ -4,6 +4,10 @@ class LiveReport {
   /// 카메라가 준 장면 수.
   int frames = 0;
 
+  /// 장면을 주는 카메라 ('폰' = 폰 코드, ADR 0072 · '플러그인') 와 마지막 장면 크기.
+  String? source;
+  String frameSize = '';
+
   /// 얼굴 찾기를 끝낸 수와 걸린 시간 합 (ms).
   int looks = 0;
   int lookMs = 0;

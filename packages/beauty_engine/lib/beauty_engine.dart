@@ -8,6 +8,7 @@ export 'src/device.dart';
 export 'src/engine_error.dart';
 export 'src/gallery.dart';
 export 'src/media.dart';
+export 'src/native_camera.dart';
 export 'src/permissions.dart';
 export 'src/render.dart';
 export 'src/share.dart';

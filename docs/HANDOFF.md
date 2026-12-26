@@ -78,6 +78,7 @@
 
 ## 기록 (새 것부터, 한 줄)
 
+- 2026-12-26 **폰 카메라** (ADR 0072, 안드로이드): CameraX 장면을 우리 GL(`CameraGl.kt`)이 바로 세워 Flutter 텍스처에 그리고, 앱엔 원할 때만 긴 변 640 NV21(왔다갔다는 1280)을 한 장씩 — 1080p 통째 복사가 없다. 조용한 촬영은 폰이 원래 크기로 세워 잘라 BMP 로(`grab`). 3:4 는 4:3 장면이라 화각이 넓다. 못 열면 플러그인으로(`PreferredCameraSource`), 원격 설정 `native_camera_android`. 아이폰은 아직 플러그인(`native_camera_ios` 끔, 구현 전). 회전·거울 계산 시험 16(`CameraGeometryTest`, `LC_ALL=C.UTF-8 ./gradlew :beauty_engine:testDebugUnitTest`). **실제 갤럭시에서 방향·거울·찍기·영상은 미확인** (써 보기판 '카메라 폰 480×640').
 - 2026-12-26 "모든 화면이 렉"(오너 갤럭시): Flutter 는 안드로이드에 높은 주사율을 스스로 청하지 않는다(flutter/flutter#35162) → `MainActivity.kt` 가 지금 해상도의 가장 빠른 주사율을 청한다. 실제 갤럭시에서 120으로 도는지(써 보기판 '화면' 숫자)는 미확인. 남은 후보: 카메라 2초마다 장면 받기 껐다 켜기(`live_camera_engine.dart` `_restIfIdle`), 보정 막대 움직일 때마다 설정 저장(`camera_controller.dart` `setCameraBeauty`), 1080p 장면.
 - 2026-12-26 **새 필터 25개는 숨김**(서버 판 2, `hidden: true`): 오너 "다 똑같노" — 어두운 사진에서 원본과 ΔE 0.8~3.4 라 안 보였다. 값을 키우면(×1.5~3) 얼굴 가장자리가 파랗게·보라로 얼룩지고 입술이 회색(피부 보호는 입술을 안 막고, 가장자리 검사는 데일리·인물·톤만 본다). 기존 135개도 48개가 가장자리 8° 를 넘는다(디카 아이스 47°·시네 46°). 다음: 가장자리 검사를 모든 분류로, 입술 지키기, 얼굴 사진으로 고른 뒤 다시 낸다. 받기 길(ADR 0071)은 됨.
 - 2026-12-26 **필터를 서버에서 받기** (ADR 0071): `ssot/filters.yaml` 에 `ship: server` + `name: {ko, en}` 인 필터는 앱에 안 싣고 `bc_tool filters push --server …` 로 올린다(색표 `design/filters/server_luts/`). 앱은 켤 때 받아 두고 다음 실행부터 보인다(`features/filters/filter_store.dart` → `FilterShelf`). 서버 `GET /v1/filters`·`/v1/luts/{sha}.png`. 낸 필터는 빼지 못하고 숨김만. 실제 폰에서 받기는 미확인.
@@ -96,4 +97,3 @@
 - 2026-12-26 얼굴 효과 새 엔진 (ADR 0062). 효과 더하기 = `design/effects/<id>.json` + `ssot/face_effects.yaml` 한 줄 + `bc_tool gen`. 눈 확인 = `test_shots/face_fx_preview_test.dart`·`face_fx_sheet_test.dart`. 투명 뿔테 3·날개 안경 3 더함(48개), 스포티(방패형)·강아지는 별로라 뺌.
 - 2026-12-26 효과 공장 스킬: 값 묶음(`packs/*.json`)만 적으면 견본 얼굴에 그려 한 장으로. 부탁 40개 시험 = 그대로 됨 18·일부 13·AI 7·안 됨 2.
 - 2026-12-26 계정 화면(ADR 0058): 로그인 방법 연결·빼기, 로그인한 기기 끊기, 비밀번호 바꾸기. 신고 5명(성적·미성년은 3명)이면 템플릿이 멈추고, 운영자가 `POST /v1/admin/ai/templates/{id}/reports` 로 처리하면 다시 열림. 눈 확인 = `test_shots/account_shot_test.dart`.
-- 2026-12-26 홈 › [영상 보정] (ADR 0057·0061): 필터·피부·글자·스티커·길이·속도·비율. 글자·스티커 규칙은 사진과 한 벌(`decor_desk.dart`). 눈 확인 = `test_shots/album_video_shot_test.dart`.

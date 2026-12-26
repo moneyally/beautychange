@@ -2864,8 +2864,7 @@
     "description": "온보딩 나이 단계의 태어난 해 선택지",
     "placeholders": {
       "year": {
-        "type": "int",
-        "format": "decimalPattern"
+        "type": "int"
       }
     }
   },

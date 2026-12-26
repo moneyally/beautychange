@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """써 보기용(출시 방식) 안드로이드 앱을 흉내 폰에 깔고 손가락으로 누르듯 걸어 본다.
 
-  tool/device/try_walk.py <앱.apk> <그림 폴더>
+  tool/device/try_walk.py <앱.apk> <그림 폴더> <얼굴 사진>
 
 출시 방식은 안 쓰는 코드를 덜어 내서, 개발 방식에서 되던 것이 켜자마자 꺼질 수 있다. 화면의 글자만 보고 누른다.
 """
 import re, subprocess, sys, time
 
-APK, OUT = sys.argv[1:3]
+APK, OUT, FACE = sys.argv[1:4]
 APP = 'com.beautychange.app'
 
 
@@ -37,7 +37,7 @@ def nodes():
     return out
 
 
-def tap(word, wait=25, must=True):
+def tap(word, wait=25):
     end = time.time() + wait
     seen = []
     while time.time() < end:
@@ -48,16 +48,30 @@ def tap(word, wait=25, must=True):
             print('누름', word, hit[0][1:], flush=True)
             adb('shell', 'input', 'tap', str(hit[0][1]), str(hit[0][2]))
             time.sleep(3)
-            return True
+            return
         time.sleep(1)
     print('못 찾음', word, '| 보이는 것:', [n[0][:24] for n in seen][:40], flush=True)
-    assert not must, f'{word} 를 못 찾음'
-    return False
+    raise AssertionError(f'{word} 를 못 찾음')
+
+
+def edit_face():
+    """얼굴 사진을 골라 얼굴 도구를 쓴다. 얼굴 찾기 부품이 죽어 있으면 못 찾았다는 말이 뜬다."""
+    tap('사진 보정')
+    tap(' 사진')
+    time.sleep(8)
+    shot('8_editor')
+    tap('얼굴형')
+    tap('얼굴 갸름')
+    seen = ' '.join(n[0] for n in nodes())
+    shot('9_face_tool')
+    assert '얼굴이 보이는 사진' not in seen, '얼굴 사진에서 얼굴을 못 찾음'
 
 
 def main():
     print(adb('install', '-r', APK, t=300))
-    for p in ('CAMERA', 'RECORD_AUDIO'):
+    adb('push', FACE, '/sdcard/Pictures/')
+    adb('shell', 'content', 'call', '--uri', 'content://media', '--method', 'scan_volume', '--arg', 'external_primary')
+    for p in ('CAMERA', 'RECORD_AUDIO', 'READ_MEDIA_IMAGES', 'READ_MEDIA_VISUAL_USER_SELECTED'):
         adb('shell', 'pm', 'grant', APP, f'android.permission.{p}')
     adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
     adb('shell', 'cmd', 'locale', 'set-app-locales', APP, '--locales', 'ko-KR')
@@ -75,17 +89,22 @@ def main():
     tap('카메라 열기')
     time.sleep(12)
     shot('4_camera')
-    tap('효과', must=False)
-    time.sleep(3)
+    tap('효과')
+    time.sleep(15)
     shot('5_effects')
     adb('shell', 'input', 'keyevent', 'BACK')
     time.sleep(2)
-    tap('촬영', must=False)
+    tap('촬영')
     time.sleep(6)
     shot('6_review')
-    tap('저장', must=False)
+    tap('저장')
     time.sleep(6)
     shot('7_saved')
+    adb('shell', 'input', 'keyevent', 'BACK')
+    time.sleep(3)
+    edit_face()
+    broken = [l for l in adb('logcat', '-d').splitlines() if 'Could not instantiate com.google.mlkit' in l]
+    assert not broken, f'덜어 내기에서 잘린 부품: {broken[0][-90:]}'
     assert alive() == pid, '중간에 꺼졌다 다시 켜졌다'
     print('끝: 됨')
 
@@ -99,5 +118,5 @@ except AssertionError as e:
 finally:
     log = adb('logcat', '-d')
     open(f'{OUT}/logcat.txt', 'w').write(log)
-    bad = [l for l in log.splitlines() if re.search(r'FATAL|AndroidRuntime|E/flutter|E flutter|ClassNotFound|NoSuchMethod|UnsatisfiedLink', l)]
+    bad = [l for l in log.splitlines() if re.search(r'FATAL|E AndroidRuntime|E/flutter|E flutter|Could not instantiate|UnsatisfiedLink', l)]
     print('\n'.join(bad[:60]))

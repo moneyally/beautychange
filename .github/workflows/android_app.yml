@@ -47,7 +47,7 @@ jobs:
           ram-size: 4096M
           disk-size: 6000M
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
-          script: python3 tool/device/try_walk.py apps/mobile/build/app/outputs/flutter-apk/app-release.apk out
+          script: python3 tool/device/try_walk.py apps/mobile/build/app/outputs/flutter-apk/app-release.apk out apps/mobile/assets/brand/face_model.webp
       - uses: actions/upload-artifact@v6
         if: always()
         with:

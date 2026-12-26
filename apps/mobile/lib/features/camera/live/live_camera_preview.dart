@@ -28,14 +28,17 @@ class LiveCameraPreview extends StatefulWidget {
   State<LiveCameraPreview> createState() => _LiveCameraPreviewState();
 }
 
-class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTickerProviderStateMixin {
+class _LiveCameraPreviewState extends State<LiveCameraPreview> {
   ui.FragmentProgram? _prog;
   GrainTiles _grain = noGrain;
   ui.Image? _blank;
-  late final AnimationController _twinkle = AnimationController(
-    vsync: this,
-    duration: BcMotion.twinkle * faceFxTurns,
-  );
+
+  /// 반짝임 박자 (0 ~ [faceFxTurns] 바퀴). 멈춰 있으면 null.
+  final ValueNotifier<double?> _twinkle = ValueNotifier(null);
+  Timer? _beating;
+  int _perTurn = 0;
+  int _step = 0;
+  bool _shown = true;
 
   @override
   void initState() {
@@ -67,17 +70,22 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     }
   }
 
-  /// 반짝임 한 바퀴를 나눈 칸 수 (발열 단계별). 화면이 초당 120번 새로 그려져도 반짝이는 초당 30번이면 충분하고,
-  /// 뜨거워지면 20·10번으로 줄이다가 멈춘다 — 그리는 횟수가 곧 열이다.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 다른 화면이 덮고 있으면 쉰다.
+    _shown = TickerMode.valuesOf(context).enabled;
+    _onLook();
+  }
+
+  /// 반짝임 한 바퀴를 나눈 칸 수 (발열 단계별): 1초에 약 30번, 뜨거워지면 20·10번으로 줄이다가 멈춘다.
+  ///
+  /// 화면 박자(1초 60~120번)에 맞추지 않고 타이머로 돈다: 화면 박자를 걸면 그릴 것이 안 바뀌어도 카메라·필터까지
+  /// 화면 전체를 매번 다시 그린다 — 그리는 횟수가 곧 열이다 (오너 갤럭시, 2026-12-26).
   static const _beats = [48, 32, 16, 0];
 
   /// 알갱이 뿌리기 한 겹에서 그릴 가장 많은 수 (발열 단계별).
   static const _grains = [6000, 4500, 2500, 1500];
-
-  double? _beat(int heat) {
-    final n = _beats[heat.clamp(0, 3)];
-    return _twinkle.isAnimating && n > 0 ? (_twinkle.value * faceFxTurns * n).floor() / n : null;
-  }
 
   void _onLook() {
     final look = widget.look;
@@ -93,19 +101,34 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     }
     // 반짝이·얼굴 효과가 있을 때만 박자를 돌린다 (동작 줄이기면 멈춘 채로).
     final moving =
+        _shown &&
+        look.preview != null &&
         (look.effects.sparkle > 0 || look.faceFx != null) &&
-        _beats[look.heat.clamp(0, 3)] > 0 &&
         !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
-    if (moving && !_twinkle.isAnimating) {
-      _twinkle.repeat();
-    } else if (!moving && _twinkle.isAnimating) {
-      _twinkle.stop();
+    _setBeat(moving ? _beats[look.heat.clamp(0, 3)] : 0);
+  }
+
+  void _setBeat(int perTurn) {
+    if (perTurn == _perTurn) return;
+    _beating?.cancel();
+    _beating = null;
+    // 빠르기가 바뀌어도 보던 자리에서 잇는다.
+    if (_perTurn > 0) _step = _step * perTurn ~/ _perTurn;
+    _perTurn = perTurn;
+    if (perTurn == 0) {
+      _twinkle.value = null;
+      return;
     }
+    _beating = Timer.periodic(BcMotion.twinkle * (1 / perTurn), (_) {
+      _step = (_step + 1) % (perTurn * faceFxTurns);
+      _twinkle.value = _step / perTurn;
+    });
   }
 
   @override
   void dispose() {
     widget.look.removeListener(_onLook);
+    _beating?.cancel();
     _twinkle.dispose();
     super.dispose();
   }
@@ -217,8 +240,8 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                 child: cover(
                   ValueListenableBuilder(
                     valueListenable: look.sparkles,
-                    builder: (context, points, _) => AnimatedBuilder(
-                      animation: _twinkle,
+                    builder: (context, points, _) => ListenableBuilder(
+                      listenable: _twinkle,
                       builder: (context, _) => CustomPaint(
                         key: const ValueKey('camera.live.sparkles'),
                         painter: _SparklePainter(
@@ -241,7 +264,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                             softSize: 0.3,
                           ),
                           points,
-                          _beat(look.heat),
+                          _twinkle.value,
                         ),
                       ),
                     ),
@@ -254,14 +277,14 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                 child: cover(
                   ValueListenableBuilder(
                     valueListenable: look.faces,
-                    builder: (context, faces, _) => AnimatedBuilder(
-                      animation: _twinkle,
+                    builder: (context, faces, _) => ListenableBuilder(
+                      listenable: _twinkle,
                       builder: (context, _) => CustomPaint(
                         key: const ValueKey('camera.live.faceFx'),
                         painter: _FaceFxPainter(
                           faces,
                           fx,
-                          _beat(look.heat) ?? 0,
+                          _twinkle.value ?? 0,
                           _grains[look.heat.clamp(0, 3)],
                         ),
                       ),

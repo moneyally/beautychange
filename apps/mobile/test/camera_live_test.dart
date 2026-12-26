@@ -898,6 +898,29 @@ void main() {
       expect(find.byKey(const ValueKey('camera.live.sparkles')), findsOneWidget);
       expect(tester.takeException(), isNull);
 
+      // 박자는 1초에 30번만. 화면 박자(60~120번)를 걸면 아무것도 안 바뀌어도 화면 전체를 다시 그려 뜨거워진다.
+      CustomPainter painter() =>
+          tester.widget<CustomPaint>(find.byKey(const ValueKey('camera.live.sparkles'))).painter!;
+      final now = painter();
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: '다음 장을 걸어 두지 않는다');
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(painter().shouldRepaint(now), isTrue, reason: '반짝임은 계속 움직인다');
+      await tester.pumpWidget(
+        TickerMode(
+          enabled: false,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(width: 300, height: 400, child: LiveCameraPreview(look: e.liveLook)),
+            ),
+          ),
+        ),
+      );
+      final covered = painter();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(painter().shouldRepaint(covered), isFalse, reason: '다른 화면이 덮으면 쉰다');
+
       await e.setFilter(FilterLayer.original);
       await tester.pump();
       expect(find.byKey(const ValueKey('camera.live.sparkles')), findsNothing);

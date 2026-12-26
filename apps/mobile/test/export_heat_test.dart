@@ -9,9 +9,12 @@ import 'package:image/image.dart' as img;
 
 /// 폰 압축기 흉내: 원시 RGBA 파일을 받아 JPEG 로 쓴다 (실제 폰에선 Bitmap.compress · ImageIO).
 class _FakeJpeg implements JpegEncoder {
-  new({this.fail = false});
+  new({this.fail = false, this.wrote});
 
   final bool fail;
+
+  /// 폰이 이걸 써 버린다 (깨진 결과 흉내). null 이면 제대로 굽는다.
+  final List<int>? wrote;
   final calls = <(int, int, int)>[];
   final raws = <String>[];
 
@@ -26,6 +29,10 @@ class _FakeJpeg implements JpegEncoder {
     calls.add((width, height, quality));
     raws.add(rawPath);
     if (fail) throw const EngineException(EngineErrorCode.unknown, 'compress failed');
+    if (wrote case final w?) {
+      File(outPath).writeAsBytesSync(w);
+      return;
+    }
     final rgba = File(rawPath).readAsBytesSync();
     expect(rgba.length, width * height * 4, reason: '한 픽셀 4바이트, 줄 사이 빈칸 없음');
     final image = img.Image.fromBytes(
@@ -98,6 +105,36 @@ void main() {
     final out = img.decodeJpg(File(r.path).readAsBytesSync())!;
     expect((out.width, out.height), (64, 48));
     expect(leftovers(), isEmpty);
+  });
+
+  for (final (name, bytes) in [
+    ('깨진 파일', [1, 2, 3, 4]),
+    ('빈 파일', <int>[]),
+  ]) {
+    testWidgets('폰 압축기가 $name을 돌려주면 그걸 저장하지 않고 Dart 로 다시 굽는다', (tester) async {
+      final jpeg = _FakeJpeg(wrote: bytes);
+      final r = await save(tester, DartExporter(jpeg: jpeg), photo(64, 48));
+      expect(jpeg.calls, hasLength(1));
+      final out = img.decodeJpg(File(r.path).readAsBytesSync());
+      expect(out, isNotNull, reason: '저장된 건 제대로 된 JPEG');
+      expect((out!.width, out.height), (64, 48));
+      expect(leftovers(), isEmpty);
+    });
+  }
+
+  testWidgets('저장 화질 값을 폰 압축기에 그대로 넘긴다', (tester) async {
+    final jpeg = _FakeJpeg();
+    await tester.runAsync(
+      () => DartExporter(jpeg: jpeg).export(
+        ExportRequest(
+          sourcePath: photo(16, 16),
+          plan: RenderPlan.build(EditStack.empty),
+          outPath: '${dir.path}/out.jpg',
+          quality: 80,
+        ),
+      ),
+    );
+    expect(jpeg.calls.single.$3, 80);
   });
 
   testWidgets('PNG 저장은 폰 압축기를 쓰지 않는다', (tester) async {

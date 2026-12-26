@@ -2,6 +2,7 @@
 // 구운 영상은 바깥으로 꺼내 tool/device/video_probe/check.py 가 픽셀로 견준다.
 import 'dart:io';
 import 'dart:typed_data' show BytesBuilder, Float64List;
+import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:flutter/services.dart';
@@ -339,4 +340,94 @@ void main() {
     await player.dispose();
     say('PROBE_DONE');
   }, timeout: const Timeout(Duration(minutes: 10)));
+
+  // 큰 사진 JPEG 굽기 (ADR 0073): 폰 압축기(Android Bitmap.compress · iOS ImageIO)가 색·방향·크기를 그대로 두는가.
+  testWidgets('JPEG 굽기', (tester) async {
+    final dir = await getTemporaryDirectory();
+    final jpeg = PigeonJpegEncoder();
+    Matcher code(EngineErrorCode c) =>
+        throwsA(isA<EngineException>().having((e) => e.code, 'code', c));
+
+    // 네 칸 색 (가로가 더 긴 그림 — 가로세로가 바뀌면 크기에서 걸린다).
+    const w = 640;
+    const h = 480;
+    const colors = [(230, 30, 40), (30, 200, 60), (40, 60, 220), (250, 250, 250)];
+    final raw = File('${dir.path}/quad.rgba')
+      ..writeAsBytesSync(
+        paint(w, h, (x, y) => colors[(y < h ~/ 2 ? 0 : 2) + (x < w ~/ 2 ? 0 : 1)]).rgba,
+      );
+
+    Future<(ui.Image, int)> encodeAndRead(int quality, String name) async {
+      final out = '${dir.path}/$name.jpg';
+      await jpeg.encode(raw.path, width: w, height: h, quality: quality, outPath: out);
+      final bytes = File(out).readAsBytesSync();
+      expect(bytes.sublist(0, 2), [0xFF, 0xD8], reason: 'JPEG 머리');
+      final frame = await (await ui.instantiateImageCodec(bytes)).getNextFrame();
+      return (frame.image, bytes.length);
+    }
+
+    final (image, big) = await encodeAndRead(95, 'q95');
+    expect((image.width, image.height), (w, h));
+    final px = (await image.toByteData())!.buffer.asUint8List();
+    for (final (i, (r, g, b)) in colors.indexed) {
+      final x = i.isEven ? w ~/ 4 : w * 3 ~/ 4;
+      final y = i < 2 ? h ~/ 4 : h * 3 ~/ 4;
+      final o = (y * w + x) * 4;
+      say('PROBE: JPEG 칸 $i ${px.sublist(o, o + 3)} (원래 $r,$g,$b)');
+      expect(px[o], closeTo(r, 12), reason: '칸 $i 빨강');
+      expect(px[o + 1], closeTo(g, 12), reason: '칸 $i 초록');
+      expect(px[o + 2], closeTo(b, 12), reason: '칸 $i 파랑');
+    }
+    image.dispose();
+
+    // 화질 값이 먹는다: 낮은 화질은 더 작다.
+    final (low, small) = await encodeAndRead(20, 'q20');
+    low.dispose();
+    say('PROBE: JPEG 화질 95 = $big 바이트, 20 = $small 바이트');
+    expect(small, lessThan(big));
+
+    // 틀린 입력은 거절한다 (앱은 Dart 로 다시 굽는다).
+    final short = File('${dir.path}/short.rgba')..writeAsBytesSync(Uint8List(100));
+    await expectLater(
+      jpeg.encode(short.path, width: w, height: h, quality: 90, outPath: '${dir.path}/s.jpg'),
+      code(EngineErrorCode.decode),
+    );
+    await expectLater(
+      jpeg.encode(raw.path, width: 0, height: h, quality: 90, outPath: '${dir.path}/z.jpg'),
+      code(EngineErrorCode.decode),
+    );
+    expect(File('${dir.path}/s.jpg').existsSync(), isFalse, reason: '못 구운 파일은 남기지 않는다');
+
+    // 2400만 화소 한 장 시간 (흉내 폰이라 실제 폰보다 느리다 — 숫자만 남긴다).
+    const bw = 5712;
+    const bh = 4284;
+    final row = Uint8List(bw * 4);
+    for (var x = 0; x < bw; x++) {
+      row.setAll(x * 4, [(x * 7) & 255, (x * 3) & 255, 128, 255]);
+    }
+    final sink = File('${dir.path}/big.rgba').openSync(mode: FileMode.write);
+    for (var y = 0; y < bh; y++) {
+      sink.writeFromSync(row);
+    }
+    sink.closeSync();
+    final bigRaw = File('${dir.path}/big.rgba');
+    final watch = Stopwatch()..start();
+    await jpeg.encode(
+      bigRaw.path,
+      width: bw,
+      height: bh,
+      quality: 92,
+      outPath: '${dir.path}/big.jpg',
+    );
+    final ms = watch.elapsedMilliseconds;
+    final buffer = await ui.ImmutableBuffer.fromUint8List(
+      File('${dir.path}/big.jpg').readAsBytesSync(),
+    );
+    final desc = await ui.ImageDescriptor.encoded(buffer);
+    say('PROBE: JPEG 2400만 ${desc.width}x${desc.height} $ms ms');
+    expect((desc.width, desc.height), (bw, bh));
+    desc.dispose();
+    buffer.dispose();
+    bigRaw.deleteSync();
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }

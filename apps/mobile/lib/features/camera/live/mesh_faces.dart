@@ -1,125 +1,82 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'dart:ui' show Offset;
 
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
+import 'package:beautychange/features/camera/live/mesh_net.dart';
 import 'package:beautychange/features/editor/live/face_patch.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
-import 'package:mediapipe_face_mesh/mediapipe_face_mesh.dart';
+import 'package:flutter/services.dart';
 
-/// 얼굴 표면 점 478개를 카메라 프레임에서 찾는다 (MediaPipe Face Landmarker, 기기 안에서만 — ADR 0062).
-///
-/// 찾기는 딴 일꾼(isolate)에서 해서 화면이 안 끊긴다. 한 번 찾은 얼굴은 따라가기만 해서 싸다.
-/// 떨림 거르개는 끈다 — 우리 것([FrameFaceFinder] 를 쓰는 쪽의 1€)과 두 번 걸리면 늦어진다.
-/// 이 폰에서 못 켜면 [fallback] 으로 바꾼다 (입체 효과만 안 보인다).
+/// 얼굴 표면 점 478개를 카메라 프레임에서 찾는다 (기기 안에서만 — ADR 0062). 이 폰에서 못 켜면 [fallback] 으로 바꾼다
+/// (윤곽에 기준 얼굴을 맞춰 같은 효과를 그린다). 떨림은 쓰는 쪽(1€ 필터)이 거른다.
 class MeshFrameFaceFinder implements FrameFaceFinder {
-  new({required this.fallback});
+  new({required this.fallback, this.open = _start});
 
   final FrameFaceFinder fallback;
 
-  /// 한 화면에서 효과를 입힐 사람 수.
-  static const maxFaces = 3;
+  /// 모델을 여는 길 (시험이 '못 켜는 폰'을 흉내 낸다).
+  final Future<MeshWorker> Function() open;
 
-  FaceMeshIsolatePipeline? _pipe;
-  Future<FaceMeshIsolatePipeline>? _opening;
+  static const finderAsset = 'assets/models/face_find.tflite';
+  static const meshAsset = 'assets/models/face_mesh.tflite';
+
+  Future<MeshWorker>? _worker;
   bool _broken = false;
 
-  static Future<FaceMeshInferencePipeline> _create(int faces) async => FaceMeshInferencePipeline(
-    detector: await FaceDetectorProcessor.create(maxResults: faces, threads: 2),
-    mesh: await FaceMeshProcessor.create(threads: 2),
-    landmarkSmoothing: null,
-  );
+  static Future<Uint8List> _bytes(String asset) async {
+    final d = await rootBundle.load(asset);
+    return d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes);
+  }
+
+  static Future<MeshWorker> _start() async =>
+      await MeshWorker.start(await _bytes(finderAsset), await _bytes(meshAsset));
 
   @override
-  Future<List<FaceGeometry>> find(CameraFrame frame) async {
-    final input = _broken ? null : _inputOf(frame);
-    if (input == null) return await fallback.find(frame);
-    final (w, h) = (frame.uprightWidth, frame.uprightHeight);
-    final found = await _run(
-      input,
-      rotation: frame.rotation,
-      mirror: frame.mirror,
-      colorAt: (x, y) {
-        final (sx, sy) = frame.sensorAt((x * w).floor(), (y * h).floor());
-        return frame.rgbAt(sx, sy);
-      },
-    );
-    return found ?? await fallback.find(frame);
-  }
+  Future<List<FaceGeometry>> find(CameraFrame frame) async =>
+      await _run(frame) ?? await fallback.find(frame);
 
   @override
   Future<List<FaceGeometry>> still(ui.Image upright) async {
     if (_broken) return await fallback.still(upright);
     final data = await upright.toByteData();
     if (data == null) return const [];
+    // 카메라 프레임과 같은 길로 (빨강·파랑 자리만 바꾼다).
     final px = data.buffer.asUint8List();
-    final (w, h) = (upright.width, upright.height);
-    final found = await _run(
-      FaceMeshImage(pixels: px, width: w, height: h),
-      colorAt: (x, y) {
-        final i = ((y * h).floor() * w + (x * w).floor()) * 4;
-        return (px[i], px[i + 1], px[i + 2]);
-      },
+    for (var i = 0; i < px.length; i += 4) {
+      final r = px[i];
+      px[i] = px[i + 2];
+      px[i + 2] = r;
+    }
+    final frame = CameraFrame(
+      width: upright.width,
+      height: upright.height,
+      format: FrameFormat.bgra8888,
+      planes: [FramePlane(px, bytesPerRow: upright.width * 4, bytesPerPixel: 4)],
     );
-    return found ?? await fallback.still(upright);
+    return await _run(frame, fresh: true) ?? await fallback.still(upright);
   }
 
   /// 못 켜는 폰이면 null (그 뒤로는 계속 다른 찾기로).
-  Future<List<FaceGeometry>?> _run(
-    FaceMeshFrame input, {
-    required (int, int, int) Function(double x, double y) colorAt,
-    int rotation = 0,
-    bool mirror = false,
-  }) async {
+  Future<List<FaceGeometry>?> _run(CameraFrame frame, {bool fresh = false}) async {
+    if (_broken) return null;
+    final opening = _worker ??= open();
     try {
-      final pipe = _pipe ??= await (_opening ??= FaceMeshIsolatePipeline.spawn(_create, maxFaces));
-      final found = await pipe.processMultiFace(
-        input,
-        maxMeshFaces: maxFaces,
-        rotationDegrees: rotation,
-        mirrorHorizontal: mirror,
-      );
-      return [
-        for (final f in found.faces)
-          if (Float32List.fromList([
-                for (final p in f.mesh.landmarks) ...[p.x, p.y, p.z],
-              ])
-              case final m)
-            geometryOfMesh(m, patch: FacePatch.of(m, colorAt)),
-      ];
+      final found = await (await opening).find(frame, fresh: fresh);
+      return [for (final (m, patch) in found) geometryOfMesh(m, patch: patch)];
     } on Object {
-      if (_pipe?.isClosed ?? false) return const []; // 카메라를 닫는 중에 온 답.
+      if (!identical(_worker, opening)) return const []; // 카메라를 닫는 중에 온 답.
       _broken = true;
       return null;
     }
   }
 
-  static FaceMeshFrame? _inputOf(CameraFrame f) => switch (f.format) {
-    FrameFormat.nv21 => FaceMeshNv21Image.tryFromSinglePlane(
-      bytes: f.planes.first.bytes,
-      width: f.width,
-      height: f.height,
-      bytesPerRow: f.planes.first.bytesPerRow,
-    ),
-    FrameFormat.bgra8888 => FaceMeshImage(
-      pixels: f.planes.first.bytes,
-      width: f.width,
-      height: f.height,
-      pixelFormat: FaceMeshPixelFormat.bgra,
-      bytesPerRow: f.planes.first.bytesPerRow,
-    ),
-    FrameFormat.yuv420 => null,
-  };
-
   @override
   Future<void> close() async {
-    final pipe =
-        _pipe ?? await _opening?.then<FaceMeshIsolatePipeline?>((p) => p, onError: (_) => null);
-    _pipe = null;
-    _opening = null;
-    await (pipe?.close() ?? Future<void>.value());
+    final opening = _worker;
+    _worker = null;
+    await opening?.then((w) => w.close(), onError: (Object _) {});
     await fallback.close();
   }
 }

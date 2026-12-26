@@ -1,5 +1,5 @@
-// 얼굴 표면 점 찾기 (ADR 0062): 이 시험 환경엔 얼굴 점 부품이 없다 → '못 켜는 폰'에서 하는 일을 본다.
-// 진짜 얼굴에서 점 478개가 맞는지는 integration_test/device_test.dart 가 흉내 폰에서 본다.
+// 얼굴 표면 점 찾기 (ADR 0062): 못 켜는 폰에서 하는 일, 견본 얼굴, 살 지도.
+// 진짜 모델은 mesh_net_test.dart, 흉내 폰에서는 integration_test/device_test.dart.
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'dart:ui' show Size;
@@ -48,7 +48,10 @@ void main() {
 
   test('얼굴 점 부품을 못 켜는 폰에서는 다른 얼굴 찾기로 바꾸고, 닫을 때 둘 다 닫는다', () async {
     final other = _Other();
-    final f = MeshFrameFaceFinder(fallback: other);
+    final f = MeshFrameFaceFinder(
+      fallback: other,
+      open: () => Future.error(StateError('no model')),
+    );
     expect(await f.find(_frame()), hasLength(1));
     expect(await f.find(_frame()), hasLength(1));
     expect(other.found, 2);

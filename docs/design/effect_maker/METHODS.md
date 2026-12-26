@@ -12,7 +12,7 @@
 ## 2. 기술마다 고른 것
 | 할 일 | 고른 방법 | 안 되면 | 왜 / 조심 |
 |---|---|---|---|
-| 얼굴 점 | [`mediapipe_face_mesh`](https://pub.dev/packages/mediapipe_face_mesh) (BSD-3) | [`mediapipe_vision`](https://pub.dev/packages/mediapipe_vision) | 기다린 코드가 장면을 쥐고 있어 같은 장면에 그리기 쉽다. **기본으로 켜진 떨림 거르개를 끈다.** 바쁘면 그 장면은 버린다. 앱이 약 20MB 커진다 |
+| 얼굴 점 | MediaPipe 모델 두 개를 `flutter_litert` 로 직접 (`mesh_net.dart`) | [`mediapipe_face_mesh`](https://pub.dev/packages/mediapipe_face_mesh) — 염색 부품과 이름이 부딪혀 아이폰 빌드가 안 됨 | 부품을 더 얹지 않는다. 바쁘면 그 장면은 버린다. 앱이 2.8MB 커진다 |
 | 글리터·꽃잎·보석 | 얼굴 표면 위 거울 조각. 떠다니는 것은 `drawRawAtlas` 한 번, 살 위 고운 가루는 셰이더 | 미리 만든 반짝이 무늬 그림 | 색 넣은 조각은 5,300개쯤부터 엔진이 메모리를 새로 잡는다(소스 계산) → 폰은 1~2천 개로 시작. 반짝임은 최소 1.5픽셀, 더 작으면 깜빡임 잡티 ([Deliot 2023](https://arxiv.org/abs/2306.05051)) |
 | 3D 안경 | `Canvas.drawVertices` + 미리 구운 빛 (삼각형 5천 개 아래) | 좋은 폰만 [`flutter_scene`](https://github.com/bdero/flutter_scene) | 실험 기능이 필요 없고 카메라 그림과 같은 순간에 그린다. `flutter_scene` 은 A16 이 [9장/초](https://github.com/bdero/flutter_scene/issues/484), 어떤 폰은 [꺼짐](https://github.com/bdero/flutter_scene/issues/624) |
 | 안경 가림 | 얼굴 면을 깊이에만 먼저 그림 + 다리 끝을 흐려 지움 | 고개 돌린 쪽 다리 숨김 | 애플·구글 예제와 같다. 귀 옆 막대가 뜨던 것은 다리를 귀 앞에서 끝내 해결(시험판) |

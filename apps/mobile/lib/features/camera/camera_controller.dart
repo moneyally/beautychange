@@ -247,7 +247,7 @@ class CameraController extends Notifier<CameraViewState> {
           lens: state.lens,
           aspectRatio: state.aspectRatio,
           mirrorFront: settings.mirrorFront,
-          silent: !settings.highQualityCapture,
+          silent: settings.quietCapture,
         ),
       );
       // 여는 사이 화면을 나갔다: 닫기는 엔진이 줄 세워 두었다 (FallbackCameraEngine).
@@ -577,6 +577,10 @@ class CameraController extends Notifier<CameraViewState> {
       if (!ref.mounted) {
         _drop(r);
         return null;
+      }
+      // 셔터음 안내는 소리 나는 사진을 처음 찍을 때까지만 (ADR 0073).
+      if (!r.silent && !ref.read(appSettingsProvider).shutterHintSeen) {
+        ref.read(appSettingsProvider.notifier).update((s) => s.copyWith(shutterHintSeen: true));
       }
       // 엔진이 어떤 필터를 입혔는지 모르면(원본을 못 남기는 엔진) 찍는 순간의 카메라 필터로 채운다 →
       // 저장 판정(PRO 필터)이 빠지지 않게.
@@ -1001,6 +1005,17 @@ class CameraController extends Notifier<CameraViewState> {
     state = state.copyWith(aspectRatio: ratio);
     if (!wasReady) return;
     if (_engine case final LiveCameraView v when v.setAspectRatio(ratio)) return;
+    await _engine.close().catchError((Object _) {});
+    await open();
+  }
+
+  /// 소리 끔 (ADR 0073): 켜면 셔터음 없이 장면을 저장(사진이 작다), 끄면 기기 사진(가장 큰 화소, 셔터음이 날 수 있다).
+  Future<void> setQuiet({required bool quiet}) async {
+    final settings = ref.read(appSettingsProvider);
+    if (settings.quietCapture == quiet) return;
+    ref.read(appSettingsProvider.notifier).update((s) => s.copyWith(quietCapture: quiet));
+    if (state.status != CameraStatus.ready) return;
+    if (_engine case final LiveCameraView v when v.setSilent(silent: quiet)) return;
     await _engine.close().catchError((Object _) {});
     await open();
   }

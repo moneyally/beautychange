@@ -45,6 +45,9 @@ abstract interface class LiveCameraView {
   /// 그렇게 못 하는 엔진이면 false → 부르는 쪽이 카메라를 다시 연다.
   bool setAspectRatio(double ratio);
 
+  /// 껐다 켜지 않고 찍는 방식만 바꾼다 (true = 소리 없이 장면 저장, false = 기기 사진). 못 하면 false.
+  bool setSilent({required bool silent});
+
   /// 곧 찍는다 (셔터에 손이 닿았다). 쉬고 있던 프레임을 미리 받아 둔다 — 손을 뗄 때 기다리지 않게.
   void readyToShoot();
 
@@ -601,6 +604,20 @@ class LiveCameraEngine
     return true;
   }
 
+  @override
+  bool setSilent({required bool silent}) {
+    final c = _config;
+    if (c == null) return false;
+    _config = CameraConfig(
+      lens: c.lens,
+      aspectRatio: c.aspectRatio,
+      mirrorFront: c.mirrorFront,
+      silent: silent,
+      targetFps: c.targetFps,
+    );
+    return true;
+  }
+
   Future<void> _reshape(double ratio) async {
     try {
       final info = await source.setAspect(ratio);
@@ -629,7 +646,8 @@ class LiveCameraEngine
         lens,
         sound: _sound,
         aspect: config?.aspectRatio ?? 3 / 4,
-        photo: !(config?.silent ?? true),
+        // 사진 칸은 늘 묶는다 → '소리 끔'을 켜고 꺼도 다시 열지 않는다 (ADR 0073).
+        photo: true,
       );
       // 끊는 일은 기다리지 않는다 (구독 끊기는 바로 끝나고, 기다리면 시험의 가짜 시계에서 영영 안 돌아온다).
       unawaited(_faults?.cancel());

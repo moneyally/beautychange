@@ -10,12 +10,26 @@ void main() {
   testWidgets('설정 스위치는 바로 저장된다', (tester) async {
     final app = TestApp();
     await app.pump(tester, location: Routes.settings);
-    expect(find.text(en.cameraHighQualityHint), findsOneWidget);
+    expect(find.text(en.settingsQuietCapture), findsOneWidget);
+    expect(find.text(en.cameraHighQualityHint), findsOneWidget, reason: '기본은 소리 켬 = 고화질');
     final keep = find.widgetWithText(SwitchListTile, en.settingsKeepLocation);
     await tester.scrollUntilVisible(keep, 200);
+    await tester.ensureVisible(keep);
+    await tester.pumpAndSettle();
     await tester.tap(keep);
     await tester.pumpAndSettle();
     expect(app.container.read(appSettingsProvider).keepLocation, isTrue);
+  });
+
+  testWidgets('소리 끔은 기본 꺼짐(고화질)이고, 켜면 사진이 작아진다고 알려 준다 (ADR 0073)', (tester) async {
+    final app = TestApp();
+    await app.pump(tester, location: Routes.settings);
+    expect(app.container.read(appSettingsProvider).quietCapture, isFalse);
+    await tester.tap(find.byKey(const ValueKey('settings.quiet')));
+    await tester.pumpAndSettle();
+    expect(app.container.read(appSettingsProvider).quietCapture, isTrue);
+    expect(find.text(en.settingsQuietCaptureBody), findsOneWidget);
+    expect(find.text(en.cameraHighQualityHint), findsNothing);
   });
 
   testWidgets('로그인하지 않았으면 계정 삭제 항목이 없다', (tester) async {
@@ -28,7 +42,8 @@ void main() {
     const s = AppSettings(
       onboardingDone: true,
       birthYear: 2001,
-      highQualityCapture: true,
+      quietCapture: true,
+      shutterHintSeen: true,
       favoriteFilters: ['a', 'b'],
       intensities: {'a@front': 40},
     );

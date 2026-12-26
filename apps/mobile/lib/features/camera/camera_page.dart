@@ -133,6 +133,14 @@ class _CameraPageState extends ConsumerState<CameraPage>
     }
   }
 
+  /// 소리 끔 (ADR 0073): 켜면 셔터음 없이 작게, 끄면 고화질 (셔터음은 기기 설정에 따른다).
+  void _toggleQuiet({required bool quiet}) {
+    unawaited(HapticFeedback.selectionClick());
+    final l = AppLocalizations.of(context);
+    _say(ScaffoldMessenger.of(context), quiet ? l.cameraQuietOnToast : l.cameraQuietOffToast);
+    unawaited(_camera.setQuiet(quiet: quiet));
+  }
+
   /// 찍는 화면의 안내. 셔터 띠 위에 띄운다 — 아래에 띄우면 사라질 때까지 셔터를 덮어 못 찍는다.
   void _say(ScaffoldMessengerState messenger, String text, [SnackBarAction? action]) => messenger
     ..hideCurrentSnackBar()
@@ -1267,7 +1275,9 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                           else if (recording == null)
                                             _StatusBanners(
                                               state: s,
-                                              highQuality: settings.highQualityCapture,
+                                              highQuality:
+                                                  !settings.quietCapture &&
+                                                  !settings.shutterHintSeen,
                                             )
                                           else if (!recording.loop)
                                             Align(
@@ -1348,6 +1358,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                             ? settings.cameraGuide
                                             : null,
                                         onGuide: () => _toggleGuide(on: !settings.cameraGuide),
+                                        quiet: settings.quietCapture,
+                                        onQuiet: () => _toggleQuiet(quiet: !settings.quietCapture),
                                       ),
                                     ),
                                   if (live != null)
@@ -1700,8 +1712,14 @@ class _Tools extends StatelessWidget {
     required this.onWay,
     required this.more,
     required this.onMore,
+    this.quiet = false,
+    this.onQuiet,
     this.drawsFaceEffects = true,
   });
+
+  /// 소리 끔이 켜져 있나. [onQuiet] 가 없으면 버튼을 안 보인다.
+  final bool quiet;
+  final VoidCallback? onQuiet;
 
   final CameraViewState state;
 
@@ -1871,6 +1889,16 @@ class _Tools extends StatelessWidget {
                         icon: const Icon(Icons.grid_off),
                         selectedIcon: const Icon(Icons.grid_on),
                       ),
+                      if (onQuiet case final toggle?)
+                        IconButton(
+                          key: const ValueKey('camera.quiet'),
+                          tooltip: quiet ? l.cameraSoundOn : l.cameraSoundOff,
+                          style: quiet ? picked : style,
+                          isSelected: quiet,
+                          onPressed: toggle,
+                          icon: const Icon(Icons.volume_up_outlined),
+                          selectedIcon: const Icon(Icons.volume_off, shadows: []),
+                        ),
                       if (guide case final on?)
                         IconButton(
                           key: const ValueKey('camera.guide'),

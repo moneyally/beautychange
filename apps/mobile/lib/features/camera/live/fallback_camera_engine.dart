@@ -31,6 +31,9 @@ class FallbackCameraEngine
   bool setAspectRatio(double ratio) => identical(_active, live) && live.setAspectRatio(ratio);
 
   @override
+  bool setSilent({required bool silent}) => identical(_active, live) && live.setSilent(silent: silent);
+
+  @override
   void readyToShoot() => live.readyToShoot();
 
   @override

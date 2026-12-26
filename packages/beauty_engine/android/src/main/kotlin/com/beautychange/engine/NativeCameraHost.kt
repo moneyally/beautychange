@@ -300,10 +300,20 @@ internal class NativeCameraHost(
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                 .setTargetRotation(rotation)
                 .setResolutionSelector(
+                    // 2400만 화소 근처 (ADR 0073). 보통 목록에 없으면 폰이 따로 내주는 고화소 목록까지 본다 — 찍는 데 조금 더 걸릴 수
+                    // 있다(ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE 문서). 그보다 큰 것(5000만)만 있으면 그것을
+                    // 받아 저장 때 줄이고, 없으면 가장 큰 것.
                     ResolutionSelector.Builder()
+                        .setAllowedResolutionMode(ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE)
                         .setAspectRatioStrategy(
                             if (fourThree) AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
                             else AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY,
+                        )
+                        .setResolutionStrategy(
+                            ResolutionStrategy(
+                                if (fourThree) PHOTO_4_3 else PHOTO_16_9,
+                                ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                            ),
                         )
                         .build(),
                 )
@@ -541,5 +551,9 @@ internal class NativeCameraHost(
         const val OPEN_WAIT_MS = 5_000L
         const val START_WAIT_MS = 2_000L
         const val STOP_WAIT_MS = 5_000L
+
+        /** 2400만 화소 (아이폰 기본과 같은 5712×4284 근처). 16:9 는 같은 화소의 6528×3672. */
+        val PHOTO_4_3 = Size(5712, 4284)
+        val PHOTO_16_9 = Size(6528, 3672)
     }
 }

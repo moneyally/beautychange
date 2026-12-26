@@ -501,6 +501,20 @@ void main() {
       await e.close();
     });
 
+    test('소리 끔을 켜고 끄면 다시 열지 않고 다음 사진부터 찍는 방식이 바뀐다 (ADR 0073)', () async {
+      final source = FakeCameraSource(width: 4, height: 8)..picturePath = '${dir.path}/photo.jpg';
+      final e = engine(source, RecordingExporter());
+      await e.open(const CameraConfig(lens: CameraLens.rear, silent: false));
+      expect(source.photo, isTrue, reason: '사진 칸은 늘 묶는다');
+      expect(e.setSilent(silent: true), isTrue);
+      source.onFrame!(nv21(4, 8, (x, y) => 10));
+      final quiet = await e.capture();
+      expect((quiet.silent, source.pictures, source.opens), (true, 0, 1));
+      expect(e.setSilent(silent: false), isTrue);
+      final loud = await e.capture();
+      expect((loud.silent, source.pictures, source.opens), (false, 1, 1));
+    });
+
     test('프레임이 오기 전에 찍으면 busy', () async {
       final e = engine(FakeCameraSource(), RecordingExporter());
       await e.open(const CameraConfig(lens: CameraLens.rear));

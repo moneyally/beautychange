@@ -50,6 +50,9 @@ class _Slow extends FakeVideoCamera implements LiveCameraView {
   bool setAspectRatio(double ratio) => false;
 
   @override
+  bool setSilent({required bool silent}) => false;
+
+  @override
   Future<void> close() async {
     await closeGate?.future;
     await super.close();

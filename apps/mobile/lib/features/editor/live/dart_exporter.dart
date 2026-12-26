@@ -42,7 +42,14 @@ class DartExporter {
   final Future<FaceParts?> Function(String path)? parts;
 
   /// 긴 변 상한 (메모리·GPU 텍스처 한계). 요청이 더 작으면 그것.
-  static const maxLongEdge = 4096;
+  /// 기본은 [safeLongEdge](약 1200만 화소). 넉넉한 폰(보정 등급 q3)은 앱이 켤 때 [bigLongEdge](2400만 화소)로 올린다 (ADR 0073).
+  static int maxLongEdge = safeLongEdge;
+
+  /// 어느 폰이든 그래픽 칩이 받는 크기 (Vulkan 이 꼭 받아 주는 최소 텍스처 크기 4096).
+  static const safeLongEdge = 4096;
+
+  /// 2400만 화소 4:3 (5712×4284, 아이폰 기본 사진과 같은 크기).
+  static const bigLongEdge = 5712;
 
   /// [lens] 는 카메라 찍기에서만 — 전면 전용 LUT 를 쓰는 필터가 미리보기와 같은 색이 되게.
   /// [overlay] 는 카메라 얼굴 효과처럼 결과 그림 위(효과 다음, 날짜·워터마크 아래)에 그릴 것 (ADR 0034).
@@ -54,12 +61,36 @@ class DartExporter {
     List<FaceGeometry>? known,
   }) async {
     var (w, h) = (0, 0);
-    // 그래픽이 덜 그린 채 돌려준 그림은 저장하지 않고 다시 그린다 (solid_render.dart).
-    final rgba = await solidPixels(source: request.sourcePath, () async {
-      final Uint8List px;
-      (px, w, h) = await render(request, lens: lens, overlay: overlay, known: known);
-      return px;
-    });
+    Future<Uint8List> draw(ExportRequest r) =>
+        // 그래픽이 덜 그린 채 돌려준 그림은 저장하지 않고 다시 그린다 (solid_render.dart).
+        solidPixels(source: r.sourcePath, () async {
+          final Uint8List px;
+          (px, w, h) = await render(r, lens: lens, overlay: overlay, known: known);
+          return px;
+        });
+    Uint8List rgba;
+    try {
+      rgba = await draw(request);
+    } on Object {
+      // 큰 사진을 그래픽 칩이 못 받았다 → 어느 폰이든 되는 크기로 한 번 더.
+      if (maxLongEdge <= safeLongEdge ||
+          (request.maxLongEdge > 0 && request.maxLongEdge <= safeLongEdge)) {
+        rethrow;
+      }
+      rgba = await draw(
+        ExportRequest(
+          sourcePath: request.sourcePath,
+          plan: request.plan,
+          outPath: request.outPath,
+          maxLongEdge: safeLongEdge,
+          watermark: request.watermark,
+          format: request.format,
+          quality: request.quality,
+          keepLocation: request.keepLocation,
+          retouchedLabel: request.retouchedLabel,
+        ),
+      );
+    }
     final png = request.format == ImageFormat.png;
     var bytes = await _encodeInIsolate(rgba, w, h, quality: request.quality, png: png);
     if (!png) bytes = await _withMeta(bytes, request);

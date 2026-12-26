@@ -17,14 +17,30 @@ Future<void> settle(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('카메라를 열면 무음 설정으로 엔진을 연다', (tester) async {
+  testWidgets('카메라를 열면 고화질(기기 사진)로 엔진을 연다 — 소리 끔은 기본 꺼짐 (ADR 0073)', (tester) async {
     final app = TestApp();
     await app.pump(tester, location: Routes.camera);
     await settle(tester);
     expect(app.camera.config, isNotNull);
-    expect(app.camera.config!.silent, isTrue, reason: '기본은 셔터음 없는 프리뷰 프레임 저장');
+    expect(app.camera.config!.silent, isFalse, reason: '기본은 가장 큰 화소의 기기 사진');
     expect(app.camera.config!.lens, CameraLens.front);
     expect(find.byType(Texture), findsOneWidget);
+  });
+
+  testWidgets('옆 도구의 소리 끔을 누르면 무음으로 바뀌고 사진이 작아진다고 알린다', (tester) async {
+    final app = TestApp();
+    await app.pump(tester, location: Routes.camera);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('camera.more')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('camera.quiet')));
+    await tester.pump();
+    expect(app.container.read(appSettingsProvider).quietCapture, isTrue);
+    expect(find.text(en.cameraQuietOnToast), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('camera.quiet')));
+    await tester.pump();
+    expect(app.container.read(appSettingsProvider).quietCapture, isFalse);
+    await settle(tester);
   });
 
   testWidgets('왼쪽으로 밀면 다음 필터로 넘어가고 엔진에 그 필터를 건다', (tester) async {
@@ -72,7 +88,7 @@ void main() {
     expect(app.camera.captures, 1);
     expect(find.text(en.captureReviewEdit), findsOneWidget);
     final capture = app.analytics.named('camera_capture').single;
-    expect(capture['capture_mode'], 'silent');
+    expect(capture['capture_mode'], 'high_quality');
     expect(capture['beauty_on'], app.camera.beautyPlan!.steps.isNotEmpty);
   });
 

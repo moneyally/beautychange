@@ -337,11 +337,27 @@
   "@cameraRatio": {
     "description": "화면 비율 버튼"
   },
+  "cameraSoundOff": "소리 끄기",
+  "@cameraSoundOff": {
+    "description": "카메라 옆 도구: 셔터음 없이 찍기로 바꾸기 (접근성 이름)"
+  },
+  "cameraSoundOn": "소리 켜기",
+  "@cameraSoundOn": {
+    "description": "카메라 옆 도구: 고화질 찍기로 되돌리기 (접근성 이름)"
+  },
+  "cameraQuietOnToast": "소리 없이 찍어요. 사진은 작아요",
+  "@cameraQuietOnToast": {
+    "description": "소리 끔을 켰을 때 잠깐 뜨는 글"
+  },
+  "cameraQuietOffToast": "고화질로 찍어요",
+  "@cameraQuietOffToast": {
+    "description": "소리 끔을 껐을 때 잠깐 뜨는 글"
+  },
   "cameraRotate": "돌리기",
   "@cameraRotate": {
     "description": "카메라 옆 도구: 누를 때마다 90도씩 돌림 (접근성 이름)"
   },
-  "cameraHighQualityHint": "고화질 촬영은 기기 설정에 따라 셔터음이 날 수 있어요.",
+  "cameraHighQualityHint": "기기 설정에 따라 셔터음이 날 수 있어요.",
   "@cameraHighQualityHint": {
     "description": "고화질 촬영 설정 설명"
   },
@@ -2148,9 +2164,13 @@
   "@myHelp": {
     "description": "내 정보 메뉴"
   },
-  "settingsHighQualityCapture": "고화질 촬영",
-  "@settingsHighQualityCapture": {
-    "description": "설정 토글"
+  "settingsQuietCapture": "소리 끔",
+  "@settingsQuietCapture": {
+    "description": "설정 토글: 켜면 셔터음 없이 화면 장면을 저장 (화질이 낮다). 기본 꺼짐"
+  },
+  "settingsQuietCaptureBody": "셔터음 없이 찍어요. 대신 사진이 작아져요.",
+  "@settingsQuietCaptureBody": {
+    "description": "소리 끔을 켰을 때 설명"
   },
   "settingsMirrorFront": "셀카를 거울처럼 저장",
   "@settingsMirrorFront": {

@@ -16,7 +16,8 @@ class AppSettings {
   const new({
     this.onboardingDone = false,
     this.birthYear,
-    this.highQualityCapture = false,
+    this.quietCapture = false,
+    this.shutterHintSeen = false,
     this.mirrorFront = true,
     this.saveOriginal = false,
     this.retouchedLabel = false,
@@ -41,7 +42,8 @@ class AppSettings {
     return AppSettings(
       onboardingDone: b('onboardingDone', false),
       birthYear: j['birthYear'] is int ? j['birthYear']! as int : null,
-      highQualityCapture: b('highQualityCapture', false),
+      quietCapture: b('quietCapture', false),
+      shutterHintSeen: b('shutterHintSeen', false),
       mirrorFront: b('mirrorFront', true),
       saveOriginal: b('saveOriginal', false),
       retouchedLabel: b('retouchedLabel', false),
@@ -91,8 +93,12 @@ class AppSettings {
   /// 태어난 해. 나이대 판단에만 쓰고 서버로 보내지 않는다.
   final int? birthYear;
 
-  /// false 면 무음 촬영(프리뷰 프레임 저장). 셔터음이 없는 것이 기본이다.
-  final bool highQualityCapture;
+  /// 소리 끔: 장면을 그대로 저장해 셔터음이 없다. 대신 화면 크기라 화질이 낮다 (ADR 0073).
+  /// 기본은 꺼짐 = 기기 사진(가장 큰 화소). 기기·지역 규정에 따라 셔터음이 날 수 있다 — 우회하지 않는다.
+  final bool quietCapture;
+
+  /// '셔터음이 날 수 있어요' 안내를 카메라에서 한 번 보여 줬나.
+  final bool shutterHintSeen;
   final bool mirrorFront;
   final bool saveOriginal;
   final bool retouchedLabel;
@@ -150,7 +156,8 @@ class AppSettings {
     bool? micAsked,
     bool? videoTried,
     int? birthYear,
-    bool? highQualityCapture,
+    bool? quietCapture,
+    bool? shutterHintSeen,
     bool? mirrorFront,
     bool? saveOriginal,
     bool? retouchedLabel,
@@ -171,7 +178,8 @@ class AppSettings {
     micAsked: micAsked ?? this.micAsked,
     videoTried: videoTried ?? this.videoTried,
     birthYear: birthYear ?? this.birthYear,
-    highQualityCapture: highQualityCapture ?? this.highQualityCapture,
+    quietCapture: quietCapture ?? this.quietCapture,
+    shutterHintSeen: shutterHintSeen ?? this.shutterHintSeen,
     mirrorFront: mirrorFront ?? this.mirrorFront,
     saveOriginal: saveOriginal ?? this.saveOriginal,
     retouchedLabel: retouchedLabel ?? this.retouchedLabel,
@@ -195,7 +203,8 @@ class AppSettings {
     'micAsked': micAsked,
     'videoTried': videoTried,
     'birthYear': birthYear,
-    'highQualityCapture': highQualityCapture,
+    'quietCapture': quietCapture,
+    'shutterHintSeen': shutterHintSeen,
     'mirrorFront': mirrorFront,
     'saveOriginal': saveOriginal,
     'retouchedLabel': retouchedLabel,

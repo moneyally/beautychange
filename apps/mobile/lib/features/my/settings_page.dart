@@ -38,10 +38,11 @@ class SettingsPage extends ConsumerWidget {
           ),
           _Section(l.settingsSectionCamera),
           SwitchListTile(
-            title: Text(l.settingsHighQualityCapture),
-            subtitle: Text(l.cameraHighQualityHint),
-            value: s.highQualityCapture,
-            onChanged: (v) => n.update((x) => x.copyWith(highQualityCapture: v)),
+            key: const ValueKey('settings.quiet'),
+            title: Text(l.settingsQuietCapture),
+            subtitle: Text(s.quietCapture ? l.settingsQuietCaptureBody : l.cameraHighQualityHint),
+            value: s.quietCapture,
+            onChanged: (v) => n.update((x) => x.copyWith(quietCapture: v)),
           ),
           SwitchListTile(
             title: Text(l.settingsMirrorFront),

@@ -24,6 +24,9 @@ class FilterThumbs {
   static const sampleDir = 'assets/samples/';
   static const maxCached = 48;
 
+  /// 풀어 둔 견본 원본 수 (한 장 0.5MB).
+  static const maxSamples = 24;
+
   final LutCache luts;
   final AssetBundle _bundle;
 
@@ -33,6 +36,9 @@ class FilterThumbs {
   Future<({Map<String, Sample> of, SampleStore? store})>? _plan;
   final _done = <String, ui.Image>{};
   final _pending = <String, Future<ui.Image?>>{};
+
+  /// 굽기를 기다리는 그림마다, 부탁한 곳이 아직 화면에 있는지.
+  final _wanted = <String, List<bool Function()>>{};
 
   /// 굽기 줄. 처음 쓸 때 만든다 (만든 곳의 시간 흐름에 묶이지 않게).
   Future<void>? _queue;
@@ -61,15 +67,26 @@ class FilterThumbs {
     if (s == null) return await _asset(sampleAsset);
     if (s.sha256 == null) return await _asset('$sampleDir${s.id}.webp');
     try {
-      return await (_samples[s.sha256!] ??= plan.store!.file(s).readAsBytes().then(_decode));
+      return await _keepSample(s.sha256!, () => plan.store!.file(s).readAsBytes().then(_decode));
     } on Object {
       return await _asset(sampleAsset); // 쓰는 중에 앱 캐시를 지운 경우.
     }
   }
 
-  Future<ui.Image> _asset(String path) => _samples[path] ??= _bundle
-      .load(path)
-      .then((d) => _decode(d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes)));
+  Future<ui.Image> _asset(String path) => _keepSample(
+    path,
+    () => _bundle
+        .load(path)
+        .then((d) => _decode(d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes))),
+  );
+
+  /// 오래된 것은 기억에서만 뺀다 (아직 보여 주는 카드가 있을 수 있어 그림은 놓지 않는다).
+  Future<ui.Image> _keepSample(String key, Future<ui.Image> Function() load) {
+    if (_samples.length >= maxSamples && !_samples.containsKey(key)) {
+      _samples.remove(_samples.keys.first)?.ignore();
+    }
+    return _samples[key] ??= load();
+  }
 
   Future<ui.Image> _decode(Uint8List bytes) async {
     final codec = await ui.instantiateImageCodec(bytes);
@@ -106,16 +123,26 @@ class FilterThumbs {
   ui.Image? cached(String filterId) => _done[filterId];
 
   /// 굽기. 같은 필터를 여러 번 불러도 한 번만, 다른 필터는 줄을 서서 하나씩.
-  Future<ui.Image?> of(FilterDef f) {
-    final hit = _done[f.id];
+  /// [wanted] 가 거짓이면(카드가 지나가 버렸으면) 차례가 와도 굽지 않는다 → null.
+  Future<ui.Image?> of(FilterDef f, {bool Function()? wanted}) =>
+      _line(f.id, wanted, () => _bake(f));
+
+  static bool _always() => true;
+
+  Future<ui.Image?> _line(String key, bool Function()? wanted, Future<ui.Image?> Function() bake) {
+    final hit = _done[key];
     if (hit != null) return Future.syncValue(hit);
-    return _pending.putIfAbsent(f.id, () {
-      final job = (_queue ?? Future<void>.value()).then((_) => _bake(f));
+    (_wanted[key] ??= []).add(wanted ?? _always);
+    return _pending.putIfAbsent(key, () {
+      final job = (_queue ?? Future<void>.value()).then(
+        (_) async => _wanted[key]!.any((w) => w()) ? await bake() : null,
+      );
       _queue = job.then((_) {}, onError: (Object _) {});
       // 블록으로 감싼다: `=> _pending.remove(...)` 는 지운 Future(= 이 Future 자신)를 돌려주고,
       // whenComplete 는 돌려받은 Future 를 기다리므로 영원히 끝나지 않는다 (시험이 잡은 실제 버그).
       return job.whenComplete(() {
-        unawaited(_pending.remove(f.id));
+        _wanted.remove(key);
+        unawaited(_pending.remove(key));
       });
     });
   }
@@ -124,28 +151,20 @@ class FilterThumbs {
   /// [sample] 을 주면 그 견본에 (홈 카드 — 카메라마다 다른 사진).
   Future<ui.Image?> ofCamera(CameraDef c, {String? sample}) {
     final key = '${FilterSlot.cameraSlotId(c.id)}${sample == null ? '' : '#$sample'}';
-    final hit = _done[key];
-    if (hit != null) return Future.syncValue(hit);
-    return _pending.putIfAbsent(key, () {
-      final job = (_queue ?? Future<void>.value()).then((_) async {
-        if (_disposed) return null;
-        try {
-          final f = builtInFilters.firstWhere((f) => f.id == c.filterId);
-          final baked = await bakeLook(
-            await _asset(sample == null ? sampleAsset : '$sampleDir$sample.webp'),
-            FilterLayer.camera(c, f, CameraLens.rear),
-            luts,
-            bundle: _bundle,
-          );
-          return _keep(key, baked);
-        } on Object {
-          return null;
-        }
-      });
-      _queue = job.then((_) {}, onError: (Object _) {});
-      return job.whenComplete(() {
-        unawaited(_pending.remove(key));
-      });
+    return _line(key, null, () async {
+      if (_disposed) return null;
+      try {
+        final f = builtInFilters.firstWhere((f) => f.id == c.filterId);
+        final baked = await bakeLook(
+          await _asset(sample == null ? sampleAsset : '$sampleDir$sample.webp'),
+          FilterLayer.camera(c, f, CameraLens.rear),
+          luts,
+          bundle: _bundle,
+        );
+        return _keep(key, baked);
+      } on Object {
+        return null;
+      }
     });
   }
 

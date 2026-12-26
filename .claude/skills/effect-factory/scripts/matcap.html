@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf-8>
+<script type=importmap>{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type=module>
+// 안경 재질마다 구슬 하나를 구워 한 줄로: 금속(방)·금속(스튜디오)·뿔 광택(방)·뿔 광택(스튜디오)·유리. 앱은 겉면이 보는 쪽으로 이 그림에서 빛을 가져온다.
+import * as T from 'three'; import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'; import {room} from './room.js';
+const S=256,R=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});R.setPixelRatio(1);R.setSize(S,S);R.toneMapping=T.NeutralToneMapping;
+const pm=new T.PMREMGenerator(R),studio=pm.fromScene(new RoomEnvironment(),.03).texture,win=pm.fromScene(room(),.004).texture;
+const metal=()=>new T.MeshPhysicalMaterial({color:'#fff',metalness:1,roughness:.2,envMapIntensity:1.25});
+const coat=()=>new T.MeshPhysicalMaterial({color:'#000',metalness:0,roughness:.42,clearcoat:.55,clearcoatRoughness:.18,envMapIntensity:.42});
+const glass=()=>new T.MeshPhysicalMaterial({color:'#000',roughness:.035,metalness:0,ior:1.9,clearcoat:1,clearcoatRoughness:.02});
+window.bake=()=>{const out=document.createElement('canvas');out.width=S*5;out.height=S;const c=out.getContext('2d');
+  [[metal(),win,.8,1.6],[metal(),studio,.75,1.6],[coat(),win,.8,1.6],[coat(),studio,.75,1.6],[glass(),win,1,0]].forEach(([m,env,amb,key],i)=>{
+    const s=new T.Scene();s.background=new T.Color('#000');s.environment=env;s.environmentIntensity=amb;const L=new T.DirectionalLight('#fff',key);L.position.set(-400,900,900);s.add(L);
+    // 구슬이 칸을 조금 넘게 (가장자리를 읽어도 검은 바탕이 안 섞이게)
+    s.add(new T.Mesh(new T.SphereGeometry(1,192,128),m));const k=.985,cam=new T.OrthographicCamera(-k,k,k,-k,-5,5);cam.position.z=0;R.render(s,cam);c.drawImage(R.domElement,i*S,0)});
+  return out.toDataURL('image/png')};
+window.ready=1;
+</script>

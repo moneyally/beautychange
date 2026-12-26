@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
-import 'package:beautychange/features/camera/face_fx/face_model.dart';
+import 'package:beautychange/features/camera/fx/face_model.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';

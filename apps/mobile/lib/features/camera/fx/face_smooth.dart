@@ -1,146 +1,8 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:beautychange/features/editor/live/face_warp.dart';
-
-/// 얼굴 효과를 붙일 자리 (그림 픽셀 좌표). ML Kit 윤곽(0~1, 바로 선 그림)에서 계산한다.
-///
-/// 기준 길이 [s] = 두 눈 사이(눈 가운데끼리). 부품은 [u](화면에서 얼굴의 오른쪽)·[v](아래) 축으로 놓는다 —
-/// 고개를 기울이면 부품도 같이 기운다. 눈·볼 '왼쪽/오른쪽'은 화면에서의 왼쪽/오른쪽이다(ML Kit 의 사람 기준 이름과 달리).
-class FacePose {
-  const new({
-    required this.eyeL,
-    required this.eyeR,
-    required this.s,
-    required this.roll,
-    required this.headTop,
-    required this.forehead,
-    required this.noseTip,
-    required this.mouth,
-    required this.cheekL,
-    required this.cheekR,
-    required this.sideL,
-    required this.sideR,
-    required this.faceWidth,
-    this.lips = const [],
-  });
-
-  final Offset eyeL;
-  final Offset eyeR;
-
-  /// 두 눈 사이 길이 (픽셀).
-  final double s;
-
-  /// 기울기 (라디안, 화면 기준 시계 방향 +).
-  final double roll;
-
-  /// 머리 위 (얼굴 테두리에서 가장 위 점).
-  final Offset headTop;
-  final Offset forehead;
-  final Offset noseTip;
-  final Offset mouth;
-  final Offset cheekL;
-  final Offset cheekR;
-
-  /// 고개를 돌린 정도: 정면이면 둘 다 1, 왼쪽(화면)으로 돌리면 왼쪽이 작아진다 (0.35~1.25).
-  final double sideL;
-  final double sideR;
-  final double faceWidth;
-
-  /// 입술 테두리 (윗입술 위 선 → 아랫입술 아래 선을 거꾸로, 한 바퀴). 점이 모자라면 비어 있다.
-  final List<Offset> lips;
-
-  Offset get mid => (eyeL + eyeR) / 2;
-  Offset get u => Offset(math.cos(roll), math.sin(roll));
-  Offset get v => Offset(-math.sin(roll), math.cos(roll));
-
-  /// 정수리 짐작 (얼굴 테두리 맨 위는 이마 선이라 머리는 그보다 위) — 귀·머리띠 자리.
-  Offset get crown => headTop - v * (0.55 * s);
-
-  /// 눈 밑 (애교살 자리).
-  Offset underEye(bool left) => (left ? eyeL : eyeR) + v * (0.36 * s);
-
-  /// 눈두덩 (눈과 눈썹 사이, 섀도 자리).
-  Offset eyelid(bool left) => (left ? eyeL : eyeR) - v * (0.16 * s);
-
-  /// [geometry](0~1) 를 [size] 그림 위 자세로. 눈이 없으면 null.
-  static FacePose? of(FaceGeometry g, Size size) {
-    if (g.leftEye.length < 3 || g.rightEye.length < 3) return null;
-    Offset px(Offset p) => Offset(p.dx * size.width, p.dy * size.height);
-    List<Offset> all(List<Offset> ps) => [for (final p in ps) px(p)];
-    var a = px(FaceGeometry.meanOf(g.leftEye));
-    var b = px(FaceGeometry.meanOf(g.rightEye));
-    if (a.dx > b.dx) (a, b) = (b, a);
-    final d = b - a;
-    final s = d.distance;
-    if (s < 2) return null;
-    final roll = math.atan2(d.dy, d.dx);
-    final u = Offset(math.cos(roll), math.sin(roll));
-    final v = Offset(-math.sin(roll), math.cos(roll));
-    final mid = (a + b) / 2;
-    double along(Offset p, Offset axis) => (p - mid).dx * axis.dx + (p - mid).dy * axis.dy;
-
-    final oval = all(g.oval);
-    // 얼굴 테두리: 가장 위(−v 방향) 점이 머리 위, u 로 가장 먼 두 점이 얼굴 폭.
-    var headTop = mid - v * (1.25 * s);
-    var minU = -1.0 * s;
-    var maxU = 1.0 * s;
-    if (oval.length >= 8) {
-      headTop = oval.reduce((p, q) => along(p, v) <= along(q, v) ? p : q);
-      minU = oval.map((p) => along(p, u)).reduce(math.min);
-      maxU = oval.map((p) => along(p, u)).reduce(math.max);
-    }
-    final faceWidth = maxU - minU;
-    final half = faceWidth / 2;
-    final sideL = (-minU / half).clamp(0.35, 1.25);
-    final sideR = (maxU / half).clamp(0.35, 1.25);
-
-    final brows = [...all(g.leftBrow), ...all(g.rightBrow)];
-    final browMid = brows.isEmpty ? mid - v * (0.35 * s) : FaceGeometry.meanOf(brows);
-    final forehead = browMid - v * (0.45 * s);
-
-    final noseBottom = all(g.noseBottom);
-    final noseTip = noseBottom.isEmpty
-        ? mid + v * (0.8 * s)
-        : FaceGeometry.meanOf(noseBottom) - v * (0.12 * s);
-
-    final lips = [...all(g.upperLip), ...all(g.mouth)];
-    final mouth = lips.isEmpty ? mid + v * (1.35 * s) : FaceGeometry.meanOf(lips);
-
-    // 볼 점(ML Kit 볼 윤곽은 점 하나)이 있으면 그것, 없으면 눈 아래 바깥쪽으로 짐작.
-    final cheeks = [...all(g.leftCheek), ...all(g.rightCheek)];
-    Offset guess(Offset eye, double dir) => eye + v * (0.75 * s) + u * (dir * 0.12 * s);
-    var cl = guess(a, -1);
-    var cr = guess(b, 1);
-    if (cheeks.length >= 2) {
-      final sorted = [...cheeks]..sort((p, q) => along(p, u).compareTo(along(q, u)));
-      cl = sorted.first;
-      cr = sorted.last;
-    }
-    return FacePose(
-      eyeL: a,
-      eyeR: b,
-      s: s,
-      roll: roll,
-      headTop: headTop,
-      forehead: forehead,
-      noseTip: noseTip,
-      mouth: mouth,
-      cheekL: cl,
-      cheekR: cr,
-      sideL: sideL,
-      sideR: sideR,
-      faceWidth: faceWidth,
-      // 점 순서는 기기마다 달라도 되게: 윗선은 화면 왼→오, 아랫선은 오→왼으로 늘어 한 바퀴.
-      lips: g.upperLip.length >= 2 && g.mouth.length >= 2
-          ? [
-              ...(all(g.upperLip)..sort((p, q) => along(p, u).compareTo(along(q, u)))),
-              ...(all(g.mouth)..sort((p, q) => along(q, u).compareTo(along(p, u)))),
-            ]
-          : const [],
-    );
-  }
-}
 
 /// 1€ 필터 한 값 (Casiez·Roussel·Vogel 2012, 원저자 BSD 코드 · MediaPipe `one_euro_filter.cc` 와 같은 식).
 /// 가만히 있으면 세게 거르고(떨림 없음), 빨리 움직이면 덜 걸러 늦지 않게 따라간다.
@@ -277,13 +139,35 @@ class FaceSmoother {
     f.innerUpperLip, f.innerLowerLip, f.leftBrowBottom, f.rightBrowBottom,
   ];
 
-  static List<Offset> _flatten(FaceGeometry f) => [for (final p in _parts(f)) ...p];
+  /// 점을 한 줄로 (표면 점이 있으면 뒤에 잇고, 깊이는 (z, 0) 으로 따로 잇는다).
+  static List<Offset> _flatten(FaceGeometry f) {
+    final m = f.mesh;
+    return [
+      for (final p in _parts(f)) ...p,
+      if (m != null) ...[
+        for (var i = 0; i < m.length; i += 3) Offset(m[i], m[i + 1]),
+        for (var i = 2; i < m.length; i += 3) Offset(m[i], 0),
+      ],
+    ];
+  }
 
   static FaceGeometry _unflatten(FaceGeometry shape, List<Offset> ps) {
     var i = 0;
     List<Offset> take(List<Offset> like) {
       final out = ps.sublist(i, i + like.length);
       i += like.length;
+      return out;
+    }
+
+    Float32List? surface() {
+      final n = (shape.mesh?.length ?? 0) ~/ 3;
+      if (n == 0) return null;
+      final out = Float32List(n * 3);
+      for (var k = 0; k < n; k++) {
+        out[k * 3] = ps[i + k].dx;
+        out[k * 3 + 1] = ps[i + k].dy;
+        out[k * 3 + 2] = ps[i + n + k].dx;
+      }
       return out;
     }
 
@@ -302,6 +186,8 @@ class FaceSmoother {
       innerLowerLip: take(shape.innerLowerLip),
       leftBrowBottom: take(shape.leftBrowBottom),
       rightBrowBottom: take(shape.rightBrowBottom),
+      mesh: surface(),
+      patch: shape.patch,
     );
   }
 }
@@ -309,6 +195,21 @@ class FaceSmoother {
 /// 얼굴 점을 모두 [f] 로 옮긴 것 (찍은 사진의 자르기·거울에 맞출 때).
 FaceGeometry mapFace(FaceGeometry g, Offset Function(Offset p) f) {
   List<Offset> m(List<Offset> ps) => [for (final p in ps) f(p)];
+  Float32List? surface() {
+    final from = g.mesh;
+    if (from == null) return null;
+    // 깊이는 가로와 같은 자로 잰 것 → 가로가 늘어난 만큼 같이 늘린다.
+    final wide = (f(const Offset(1, 0)) - f(Offset.zero)).dx.abs();
+    final out = Float32List(from.length);
+    for (var i = 0; i < from.length; i += 3) {
+      final p = f(Offset(from[i], from[i + 1]));
+      out[i] = p.dx;
+      out[i + 1] = p.dy;
+      out[i + 2] = from[i + 2] * wide;
+    }
+    return out;
+  }
+
   return FaceGeometry(
     oval: m(g.oval),
     leftEye: m(g.leftEye),
@@ -324,5 +225,7 @@ FaceGeometry mapFace(FaceGeometry g, Offset Function(Offset p) f) {
     innerLowerLip: m(g.innerLowerLip),
     leftBrowBottom: m(g.leftBrowBottom),
     rightBrowBottom: m(g.rightBrowBottom),
+    mesh: surface(),
+    patch: g.patch?.mapped(f),
   );
 }

@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
-import 'package:beautychange/features/camera/face_fx/face_fx_paint.dart';
+import 'package:beautychange/features/camera/fx/face_fx.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
@@ -55,7 +55,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
   ui.Image? _blank;
   late final AnimationController _twinkle = AnimationController(
     vsync: this,
-    duration: BcMotion.twinkle,
+    duration: BcMotion.twinkle * faceFxTurns,
   );
 
   @override
@@ -100,6 +100,18 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     }
   }
 
+  /// 반짝임 한 바퀴를 나눈 칸 수 (발열 단계별). 화면이 초당 120번 새로 그려져도 반짝이는 초당 30번이면 충분하고,
+  /// 뜨거워지면 20·10번으로 줄이다가 멈춘다 — 그리는 횟수가 곧 열이다.
+  static const _beats = [48, 32, 16, 0];
+
+  /// 알갱이 뿌리기 한 겹에서 그릴 가장 많은 수 (발열 단계별).
+  static const _grains = [6000, 4500, 2500, 1500];
+
+  double? _beat(int heat) {
+    final n = _beats[heat.clamp(0, 3)];
+    return _twinkle.isAnimating && n > 0 ? (_twinkle.value * faceFxTurns * n).floor() / n : null;
+  }
+
   void _onLook() {
     final look = widget.look;
     for (final layer in [look.left, ?look.right]) {
@@ -114,7 +126,8 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     }
     // 반짝이·얼굴 효과가 있을 때만 박자를 돌린다 (동작 줄이기면 멈춘 채로).
     final moving =
-        (look.effects.sparkle > 0 || look.faceParts.isNotEmpty) &&
+        (look.effects.sparkle > 0 || look.faceFx != null) &&
+        _beats[look.heat.clamp(0, 3)] > 0 &&
         !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     if (moving && !_twinkle.isAnimating) {
       _twinkle.repeat();
@@ -282,7 +295,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                             softSize: 0.3,
                           ),
                           points,
-                          _twinkle.isAnimating ? _twinkle.value : null,
+                          _beat(look.heat),
                         ),
                       ),
                     ),
@@ -290,7 +303,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                 ),
               ),
             // 얼굴 효과 (귀·안경·글리터…, ADR 0034) — 필터·반짝이 위, 찍은 사진과 같은 그리기 함수.
-            if (look.faceParts.isNotEmpty)
+            if (look.faceFx case final fx?)
               IgnorePointer(
                 child: cover(
                   ValueListenableBuilder(
@@ -301,8 +314,9 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                         key: const ValueKey('camera.live.faceFx'),
                         painter: _FaceFxPainter(
                           faces,
-                          look.faceParts,
-                          _twinkle.isAnimating ? _twinkle.value : 0,
+                          fx,
+                          _beat(look.heat) ?? 0,
+                          _grains[look.heat.clamp(0, 3)],
                         ),
                       ),
                     ),
@@ -317,18 +331,19 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
 }
 
 class _FaceFxPainter extends CustomPainter {
-  const new(this.faces, this.parts, this.t);
+  const new(this.faces, this.fx, this.t, this.most);
 
   final List<FaceGeometry> faces;
-  final List<FacePart> parts;
+  final FaceFx fx;
   final double t;
+  final int most;
 
   @override
-  void paint(Canvas canvas, Size size) => paintFaceEffect(canvas, size, faces, parts, t: t);
+  void paint(Canvas canvas, Size size) => paintFaceFx(canvas, size, faces, fx, t: t, most: most);
 
   @override
   bool shouldRepaint(_FaceFxPainter old) =>
-      !identical(old.faces, faces) || !identical(old.parts, parts) || old.t != t;
+      !identical(old.faces, faces) || old.fx != fx || old.t != t || old.most != most;
 }
 
 class _EffectsPainter extends CustomPainter {

@@ -34,7 +34,11 @@ class Ssot {
       ..tracking = TrackingSpec.parse(yaml('ssot/tracking_plan.yaml'), s.schemaErrors)
       ..remoteConfig = RemoteConfigSpec.parse(yaml('ssot/remote_config.yaml'), s.schemaErrors)
       ..entitlements = EntitlementsSpec.parse(yaml('ssot/entitlements.yaml'), s.schemaErrors)
-      ..faceEffects = FaceEffectsSpec.parse(yaml('ssot/face_effects.yaml'), s.schemaErrors)
+      ..faceEffects = FaceEffectsSpec.parse(
+        yaml('ssot/face_effects.yaml'),
+        s.schemaErrors,
+        (id) => repo.read('design/effects/$id.json'),
+      )
       ..gates = yaml('ssot/quality_gates.yaml');
     try {
       s.tokens = TokensSpec.parse(
@@ -1051,47 +1055,34 @@ class TokensSpec {
 
 // ───────────────────────── face_effects.yaml ─────────────────────────
 
-const faceEffectRenders = ['anchored_3d', 'anchored_2d', 'face_texture'];
-const faceAnchors = [
-  'head_top',
-  'forehead',
-  'eyes',
-  'nose_bridge',
-  'nose_tip',
-  'cheeks',
-  'lips',
-  'chin',
-  'ears',
-];
-
 class FaceEffectSpec {
   new({
     required this.id,
     required this.group,
-    required this.render,
-    required this.anchors,
-    required this.occlusion,
     required this.glitter,
-    required this.sparkle,
     required this.tier,
     required this.label,
+    required this.recipe,
   });
 
   final String id;
   final String group;
-  final String render;
-  final List<String> anchors;
-  final bool occlusion;
   final int glitter;
-  final bool sparkle;
   final String tier;
   final String label;
+
+  /// `design/effects/<id>.json` 의 값 (줄바꿈 없는 JSON).
+  final String recipe;
 }
 
 class FaceEffectsSpec {
   new(this.groups, this.effects);
 
-  factory parse(Map<String, Object?> y, List<String> errors) {
+  factory parse(
+    Map<String, Object?> y,
+    List<String> errors,
+    String Function(String id) readRecipe,
+  ) {
     final root = Fields('face_effects.yaml', y, errors)..onlyKeys({'groups', 'effects'});
     final groups = <CategorySpec>[];
     for (final g in root.objects('groups')) {
@@ -1109,44 +1100,52 @@ class FaceEffectsSpec {
     for (final m in root.objects('effects')) {
       final id = m['id'] is String ? m['id']! as String : '?';
       final f = Fields('face_effects.yaml[$id]', m, errors)
-        ..onlyKeys({
-          'id',
-          'group',
-          'render',
-          'anchors',
-          'occlusion',
-          'glitter',
-          'sparkle',
-          'tier',
-          'label',
-        })
+        ..onlyKeys({'id', 'group', 'glitter', 'tier', 'label'})
         ..str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$'));
       if (!seen.add(id)) errors.add('face_effects.yaml[$id]: id 가 겹쳐요');
-      final anchors = f.strings('anchors');
-      for (final a in anchors) {
-        if (!faceAnchors.contains(a)) errors.add('face_effects.yaml[$id].anchors: 모르는 자리 $a');
-      }
-      if (anchors.isEmpty) errors.add('face_effects.yaml[$id].anchors: 하나 이상 필요해요');
-      final render = f.oneOf('render', faceEffectRenders);
-      final occlusion = f.oneOf('occlusion', const ['face_mesh', 'none']) == 'face_mesh';
-      if (render == 'anchored_3d' && !occlusion) {
-        errors.add('face_effects.yaml[$id]: 3D 효과는 face_mesh 가림이 필요해요 (귀 뒤·안경 다리)');
-      }
       effects.add(
         FaceEffectSpec(
           id: id,
           group: f.oneOf('group', groupIds.isEmpty ? ['?'] : groupIds),
-          render: render,
-          anchors: anchors,
-          occlusion: occlusion,
           glitter: f.integer('glitter', min: 0, max: 100),
-          sparkle: f.flag('sparkle'),
           tier: f.oneOf('tier', const ['free', 'pro']),
           label: f.str('label', pattern: RegExp(r'^faceEffect[A-Z][A-Za-z0-9]*$')),
+          recipe: _recipe(id, readRecipe, errors),
         ),
       );
     }
     return FaceEffectsSpec(groups, effects);
+  }
+
+  /// 값 파일이 쓸 수 있는 재료. 앱의 `FxRecipe` 와 같아야 한다.
+  static const materials = {'scatter', 'gems', 'tint', 'art', 'glasses'};
+
+  static String _recipe(String id, String Function(String id) read, List<String> errors) {
+    final where = 'design/effects/$id.json';
+    try {
+      final json = jsonDecode(read(id));
+      final layers = json is Map<String, Object?> ? json['layers'] : null;
+      if (layers is! List<Object?> || layers.isEmpty) {
+        errors.add('$where: layers 가 비었어요');
+        return '{}';
+      }
+      for (final l in layers) {
+        if (l is! Map<String, Object?> || l.length != 1 || !materials.contains(l.keys.first)) {
+          errors.add('$where: 모르는 재료 $l');
+        }
+      }
+      if ((json! as Map<String, Object?>)['skin'] case final skin?) {
+        final ok =
+            skin is Map<String, Object?> &&
+            skin.keys.every(const {'smooth', 'texture'}.contains) &&
+            skin.values.every((v) => v is int && v >= 0 && v <= 60);
+        if (!ok) errors.add('$where: skin 은 smooth·texture 0~60 정수예요 (그보다 세면 도자기 피부가 돼요)');
+      }
+      return jsonEncode(json);
+    } on Object catch (e) {
+      errors.add('$where: 읽을 수 없어요 ($e)');
+      return '{}';
+    }
   }
 
   final List<CategorySpec> groups;

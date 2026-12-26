@@ -32,6 +32,8 @@ dependencies:
   intl: ^0.20.2
   kakao_flutter_sdk_user: ^2.1.0
   material_ui: ^1.14.0
+  # 얼굴 표면 점 478개 (BSD-3, 모델은 Apache-2.0). 카메라 얼굴 효과가 얼굴에 딱 붙게 (ADR 0062).
+  mediapipe_face_mesh: ^3.6.0
   package_info_plus: ^10.2.2
   path_provider: ^2.1.7
   purchases_flutter: ^12.5.0
@@ -59,6 +61,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/luts/
+    - assets/fx/
     - assets/models/
     - assets/ai_covers/
     - assets/brand/

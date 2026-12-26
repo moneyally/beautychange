@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
@@ -13,7 +14,9 @@ import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/face_patch.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -90,16 +93,12 @@ void main() {
       await rest(15);
     }
 
-    await wear('cat');
+    await wear('cat_glitter');
     await shot('m1_wear');
     await tester.tap(find.byKey(const ValueKey('camera.saveLook')));
     await rest(12);
     await shot('m2_saved');
-    for (final (id, look) in const [
-      ('glitter_eyelids', 1),
-      ('cheek_hearts', 0),
-      ('glasses_heart_glitter', 3),
-    ]) {
+    for (final (id, look) in const [('eyehole', 1), ('heart_cheeks', 0), ('heart_sun', 3)]) {
       final s = app.container.read(cameraControllerProvider);
       unawaited(camera.selectIndex(s.order.originalIndex + look));
       await rest(10);
@@ -126,11 +125,33 @@ void main() {
 
 class _Faces implements FrameFaceFinder {
   @override
-  Future<List<FaceGeometry>> find(CameraFrame frame) async => [
-    shotGeom(
-      jsonDecode(File('test_shots/glow_face.json').readAsStringSync()) as Map<String, dynamic>,
-    ),
-  ];
+  Future<List<FaceGeometry>> find(CameraFrame frame) async {
+    // MESH = 효과 공장이 재 둔 표면 점 폴더 (있으면 폰과 같은 그림).
+    final dir = Platform.environment['MESH'];
+    if (dir == null) {
+      return [
+        shotGeom(
+          jsonDecode(File('test_shots/glow_face.json').readAsStringSync()) as Map<String, dynamic>,
+        ),
+      ];
+    }
+    final name = _photo.split('/').last.split('.').first;
+    final pts = (jsonDecode(File('$dir/$name.json').readAsStringSync()) as Map)['pts'] as List;
+    final m = Float32List.fromList([
+      for (final p in pts)
+        for (final v in p as List) (v as num).toDouble(),
+    ]);
+    final (w, h) = (frame.uprightWidth, frame.uprightHeight);
+    return [
+      geometryOfMesh(
+        m,
+        patch: FacePatch.of(m, (x, y) => frame.rgbAt((x * w).floor(), (y * h).floor())),
+      ),
+    ];
+  }
+
+  @override
+  Future<List<FaceGeometry>> still(ui.Image upright) async => const [];
 
   @override
   Future<void> close() async {}

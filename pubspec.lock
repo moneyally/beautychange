@@ -884,6 +884,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.14.0"
+  mediapipe_face_mesh:
+    dependency: transitive
+    description:
+      name: mediapipe_face_mesh
+      sha256: "70dabc0b841b26e86e5f1f947bd077f11e3304b462ca199c3d62aad0372437b1"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.6.0"
   meta:
     dependency: transitive
     description:

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Color, Offset, Rect, Size;
 
+import 'package:beautychange/features/editor/live/face_patch.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals, mapEquals;
 
@@ -53,6 +54,8 @@ class FaceGeometry {
     this.teeth,
     this.blemishes = const [],
     this.red,
+    this.mesh,
+    this.patch,
   });
 
   /// 얼굴 테두리 점들 (순서는 쓰지 않는다 — 각도로 고른다).
@@ -90,6 +93,13 @@ class FaceGeometry {
   /// 이 사람 피부색보다 붉은 자리 (붉은기 줄이기, live_red.dart redMapIn). 없으면 null → 도구 숨김.
   final RedMap? red;
 
+  /// 얼굴 표면 점 478개의 (x, y, z) — 카메라 효과(ADR 0062)가 쓴다. x·y 는 0~1, z 는 그림 너비가 1 (작을수록 카메라 쪽).
+  /// 사진 편집(ML Kit)에는 없다.
+  final Float32List? mesh;
+
+  /// 그 얼굴 둘레의 밝기·살 지도 (카메라 효과가 머리카락·손 위에 뜨지 않게).
+  final FacePatch? patch;
+
   FaceGeometry withLipsCovered(bool covered) => withMarks(lipsCovered: covered);
 
   /// 사진 색으로 잰 표시를 붙인 것 (얼굴을 찾을 때 한 번, FaceStore).
@@ -117,6 +127,8 @@ class FaceGeometry {
     teeth: teeth ?? this.teeth,
     blemishes: blemishes ?? this.blemishes,
     red: red ?? this.red,
+    mesh: mesh,
+    patch: patch,
   );
 
   bool get usable => oval.length >= 8 && leftEye.length >= 3 && rightEye.length >= 3;

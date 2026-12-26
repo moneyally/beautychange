@@ -14,6 +14,11 @@ List<GenFile> appFiles(Ssot s) => [
     sources: ['ssot/tools.yaml', 'ssot/filters.yaml', 'ssot/face_effects.yaml'],
   ),
   GenFile(
+    '$appLib/features/camera/fx/recipes.g.dart',
+    faceEffectRecipesDart(s.faceEffects),
+    sources: ['ssot/face_effects.yaml', 'design/effects/*.json'],
+  ),
+  GenFile(
     '$appLib/core/permissions/permission_copy.g.dart',
     permissionCopyDart(s.permissions),
     sources: ['ssot/permissions.yaml'],
@@ -596,4 +601,15 @@ String serverProductsJson(EntitlementsSpec e) {
     ],
   };
   return '${const JsonEncoder.withIndent('  ').convert(out)}\n';
+}
+
+/// 얼굴 효과 값 (`design/effects/<id>.json`). 앱은 쓸 때 읽는다 — 나중에 서버에서 받은 효과도 같은 모양이다.
+String faceEffectRecipesDart(FaceEffectsSpec f) {
+  final b = StringBuffer(dartHeader(['ssot/face_effects.yaml', 'design/effects/*.json']))
+    ..writeln('const Map<String, String> faceEffectRecipes = {');
+  for (final e in f.effects) {
+    b.writeln("  ${dartStr(e.id)}: r'${e.recipe}',");
+  }
+  b.writeln('};');
+  return b.toString();
 }

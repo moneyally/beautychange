@@ -507,6 +507,48 @@ void main() {
     });
   });
 
+  group('얼굴 효과 값 (ADR 0062)', () {
+    List<String> errorsOf(String recipe) {
+      final errors = <String>[];
+      FaceEffectsSpec.parse(
+        {
+          'groups': [
+            {'id': 'glitter', 'label': 'faceEffectGroupGlitter'},
+          ],
+          'effects': [
+            {
+              'id': 'dew',
+              'group': 'glitter',
+              'glitter': 70,
+              'tier': 'free',
+              'label': 'faceEffectDew',
+            },
+          ],
+        },
+        errors,
+        (_) => recipe,
+      );
+      return errors;
+    }
+
+    test('아는 재료와 부드러운 피부 값이면 통과', () {
+      expect(
+        errorsOf('{"skin":{"smooth":45,"texture":45},"layers":[{"scatter":{}},{"glasses":{}}]}'),
+        isEmpty,
+      );
+    });
+
+    test('빈 효과·모르는 재료·깨진 글·너무 센 피부는 막는다', () {
+      expect(errorsOf('{"layers":[]}').single, contains('비었어요'));
+      expect(errorsOf('{"layers":[{"hologlasses":{}}]}').single, contains('모르는 재료'));
+      expect(errorsOf('{"layers":').single, contains('읽을 수 없어요'));
+      expect(
+        errorsOf('{"skin":{"smooth":90},"layers":[{"scatter":{}}]}').single,
+        contains('도자기 피부'),
+      );
+    });
+  });
+
   group('사용자에게 한 약속 (ADR 0038)', () {
     const now = {
       'tools': {'a': 'free', 'b': 'pro', 'hidden': 'pro'},

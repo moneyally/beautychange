@@ -71,7 +71,7 @@ dart run tool/bin/bc_tool.dart lut bake|verify|pack|import|identity
 | 편집 도구·카테고리·렌더 단계·값 정의 | `ssot/tools.yaml` | `edit_core/.../gen/tools.g.dart`, 앱 `labels.g.dart` |
 | 필터 목록·강도·피부 보호 | `ssot/filters.yaml` | `edit_core/.../gen/filters.g.dart` |
 | 필터 색 | `design/filters/{id}.yaml` 또는 `.cube` | `apps/mobile/assets/luts/{id}_v{n}.png` (+ sha256 은 filters.yaml) |
-| 얼굴 효과 | `ssot/face_effects.yaml` | `edit_core/.../gen/face_effects.g.dart`, `labels.g.dart` |
+| 얼굴 효과 (ADR 0062) | 이름·묶음·무료/PRO `ssot/face_effects.yaml`, 그림 값 `design/effects/{id}.json` | `edit_core/.../gen/face_effects.g.dart`, `labels.g.dart`, `camera/fx/recipes.g.dart` |
 | 권한·OS 권한 문구 | `ssot/permissions.yaml` | Manifest·Info.plist 구간, `InfoPlist.strings`, Kotlin 권한 표, `PermissionKind`, `permission_copy.g.dart` |
 | 앱 이름·언어·법적 고지 주소 | `ssot/app.yaml` | `InfoPlist.strings`, `strings.xml`, `app_links.g.dart` |
 | 분석 이벤트 | `ssot/tracking_plan.yaml` | `events.g.dart` (타입 있는 함수만 쓴다) |
@@ -162,8 +162,8 @@ dart run tool/bin/bc_tool.dart lut bake|verify|pack|import|identity
 - 필터는 33³ LUT 를 16비트 PNG 로 굽고, 승인 기준(`quality_gates.yaml filters`)을 `lut verify`로 잰다.
   피부 보호(`skin_protect`)는 런타임에 OkLCh 로 적용한다. 흑백·톤 필터는 0.
 - 필터 이름은 일반 명사로 짓는다. 다른 앱의 필터 이름을 따라 쓰지 않는다.
-- 얼굴 효과: 3D(`anchored_3d`)는 얼굴 메시 가림(occlusion)이 필수(`bc_tool`이 검사). 실제 안경이 감지되면
-  가상 안경을 끈다(`CameraController._onEvent`).
+- 얼굴 효과: 코드에 효과 이름을 쓰지 않는다. 재료(뿌리기·보석·볼터치·그림·안경)와 값만으로 만든다(ADR 0062, 스킬 `effect-factory`).
+  실제 안경이 감지되면 가상 안경을 끈다(`CameraController._onEvent`).
 
 ## 9. 보안·개인정보
 

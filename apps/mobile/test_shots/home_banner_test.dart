@@ -4,13 +4,16 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
-import 'package:beautychange/features/camera/face_fx/face_fx_paint.dart';
-import 'package:beautychange/features/camera/face_fx/face_fx_recipes.dart';
+import 'package:beautychange/features/camera/fx/face_fx.dart';
+import 'package:beautychange/features/camera/fx/fx_glasses.dart';
+import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
+import 'package:beautychange/features/editor/live/face_patch.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/painting.dart';
@@ -38,6 +41,27 @@ FaceGeometry _geom(Map<String, dynamic> g) {
   );
 }
 
+/// 효과 공장(`factory.py setup`)이 재 둔 표면 점 + 그 사진의 살 지도.
+Future<FaceGeometry> _meshOf(String dir, String photo) async {
+  final pts = (jsonDecode(File('$dir/$photo.json').readAsStringSync()) as Map)['pts'] as List;
+  final m = Float32List.fromList([
+    for (final p in pts)
+      for (final v in p as List) (v as num).toDouble(),
+  ]);
+  final codec = await ui.instantiateImageCodec(
+    File('assets/ai_covers/$photo.webp').readAsBytesSync(),
+  );
+  final im = (await codec.getNextFrame()).image;
+  final px = (await im.toByteData())!;
+  return geometryOfMesh(
+    m,
+    patch: FacePatch.of(m, (x, y) {
+      final i = ((y * im.height).floor() * im.width + (x * im.width).floor()) * 4;
+      return (px.getUint8(i), px.getUint8(i + 1), px.getUint8(i + 2));
+    }),
+  );
+}
+
 class _Faces implements FaceLocator {
   new(this.faces);
   final List<FaceGeometry> faces;
@@ -49,10 +73,13 @@ typedef _Ops = List<(String, Map<String, Object>)>;
 
 void main() {
   final path = Platform.environment['FACES_JSON'];
-  testWidgets('홈 배너 사진', skip: path == null, (tester) async {
+  final mesh = Platform.environment['MESH'];
+  testWidgets('홈 배너 사진', skip: path == null && mesh == null, (tester) async {
     await tester.runAsync(() async {
-      final shots = (jsonDecode(File(path!).readAsStringSync()) as List)
-          .cast<Map<String, dynamic>>();
+      await FxLight.load();
+      final shots = path == null
+          ? const <Map<String, dynamic>>[]
+          : (jsonDecode(File(path).readAsStringSync()) as List).cast<Map<String, dynamic>>();
       final dir = Directory.systemTemp.createTempSync('hb');
       Directory('test_shots/out').createSync(recursive: true);
 
@@ -64,10 +91,20 @@ void main() {
         bool split = false,
         double face = 430,
       }) async {
-        final shot = shots.firstWhere((s) => (s['file'] as String).contains(photo));
-        final faces = [
-          for (final f in shot['faces'] as List) _geom((f as Map)['geom'] as Map<String, dynamic>),
-        ];
+        final Map<String, dynamic> shot;
+        final List<FaceGeometry> faces;
+        if (effect != null && mesh != null) {
+          // 얼굴 효과 배너는 표면 점 478개로 (카메라와 같은 그림).
+          shot = {'file': 'assets/ai_covers/$photo.webp'};
+          faces = [await _meshOf(mesh, photo)];
+        } else {
+          if (shots.isEmpty) return;
+          shot = shots.firstWhere((s) => (s['file'] as String).contains(photo));
+          faces = [
+            for (final f in shot['faces'] as List)
+              _geom((f as Map)['geom'] as Map<String, dynamic>),
+          ];
+        }
         final ex = DartExporter(faces: FaceStore(_Faces(faces)));
         Future<ui.Image> run(_Ops ops) async {
           var stack = EditStack.empty;
@@ -99,7 +136,7 @@ void main() {
           final r = ui.PictureRecorder();
           final c = ui.Canvas(r)..drawImage(after, Offset.zero, Paint());
           final def = builtInFaceEffects.firstWhere((e) => e.id == effect);
-          paintFaceEffect(c, Size(w, h), faces, facePartsOf(def), t: 0.3);
+          paintFaceFx(c, Size(w, h), faces, faceFxOf(def), t: 0.3);
           after = await r.endRecording().toImage(after.width, after.height);
         }
         final pts = [for (final f in faces) ...f.oval];
@@ -175,7 +212,7 @@ void main() {
         split: true,
         face: 520,
       );
-      await banner('effects', 'flash_night_selfie', const [], effect: 'glasses_heart_glitter');
+      await banner('effects', 'flash_night_selfie', const [], effect: 'heart_sun');
       await banner('film', 'film_couple', [
         ('filter.lut', {'filter': 'film_gold', 'amount': 90}),
       ], face: 400);

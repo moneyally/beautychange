@@ -7,7 +7,7 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/camera_page.dart';
-import 'package:beautychange/features/camera/face_fx/face_fx_thumb.dart';
+import 'package:beautychange/features/camera/fx/face_fx_thumb.dart';
 import 'package:beautychange/features/my_effects/my_effect_store.dart';
 import 'package:drift/native.dart';
 import 'package:edit_core/edit_core.dart';

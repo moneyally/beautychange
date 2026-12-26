@@ -24,7 +24,19 @@ python3 $F/scripts/factory.py make packs/glitter.json  # 26개 약 40초 → /tm
 ```
 새 룩은 `scripts/looks.py` 에 한 덩어리로 적는다. 안경은 `scripts/glasses_styles.json` 에 값 한 줄.
 
-## 부품 (엔진 `apps/mobile/test_shots/fx_lab/`)
+## 앱에 넣기 (ADR 0062)
+```bash
+python3 $F/scripts/to_app.py                         # 룩·안경 값 → design/effects/<id>.json
+# ssot/face_effects.yaml 에 한 줄(id·group·glitter·tier·label) + ARB 이름 → 
+(cd tool && dart run bin/bc_tool.dart gen && dart run bin/bc_tool.dart check)
+cd apps/mobile && flutter test test_shots/face_fx_preview_test.dart test_shots/face_fx_sheet_test.dart   # 앱이 그린 그림을 눈으로
+```
+앱 코드는 고칠 것이 없다. 앱에서만 다르게 보이는 것(코 자리 등)은 `to_app.py` 의 `tune` 에 적는다 — `design/effects` 를 손으로 고치면 다음에 덮인다.
+- `skin` = 효과가 같이 켜는 피부 매끈(글리터 45·안경 30, 60 넘으면 검사가 막는다).
+- 떨어지는 것(`air`)은 36바퀴 뒤 처음과 같아야 한다 (안 그러면 되풀이할 때 툭 끊긴다).
+- 금테는 색을 짙게 해서 곱한다 (`fx_glasses.dart _deep`). 그대로 곱하면 카키색으로 죽는다.
+
+## 부품 (시험대 엔진 `apps/mobile/test_shots/fx_lab/`)
 | 부품 | 뜻 | 자주 쓰는 값 |
 |---|---|---|
 | `scatter` | 각도가 제각각인 작은 거울 조각을 뿌린다. 대부분 은은하고 빛 맞은 몇 개만 터진다 | `per`(눈 사이² 당 개수) `size` `cols` `shape`(flake chip hex dot heart star petal foil bokeh moon) `iri`(무지개) `low`(가장 어두운 조각, .8 아래면 때처럼 보임) `cross`(별빛 비율) `clump`(뭉침) |

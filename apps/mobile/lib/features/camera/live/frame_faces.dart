@@ -12,6 +12,9 @@ abstract interface class FrameFaceFinder {
   /// 바로 세운 프레임 0~1 좌표의 얼굴들 (화면에 보이는 거울과 같게).
   Future<List<FaceGeometry>> find(CameraFrame frame);
 
+  /// 찍은 사진(바로 세운 것)에서. 못 하는 찾기면 빈 목록.
+  Future<List<FaceGeometry>> still(ui.Image upright);
+
   Future<void> close();
 }
 
@@ -56,6 +59,10 @@ class MlKitFrameFaceFinder implements FrameFaceFinder {
         ),
     ];
   }
+
+  /// 사진은 편집기의 얼굴 찾기(FaceStore)가 더 꼼꼼하다.
+  @override
+  Future<List<FaceGeometry>> still(ui.Image upright) async => const [];
 
   static InputImage? _inputOf(CameraFrame f) {
     final format = switch (f.format) {

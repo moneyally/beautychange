@@ -7,7 +7,7 @@ import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
-import 'package:beautychange/features/camera/face_fx/face_pose.dart';
+import 'package:beautychange/features/camera/fx/face_smooth.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/video/recording_hud.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';

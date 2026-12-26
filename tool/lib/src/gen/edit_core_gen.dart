@@ -202,11 +202,7 @@ String faceEffectsDart(FaceEffectsSpec f) {
       ..writeln('  FaceEffectDef(')
       ..writeln('    id: ${dartStr(e.id)},')
       ..writeln('    group: ${dartStr(e.group)},')
-      ..writeln('    render: FaceEffectRender.${camel(e.render)},')
-      ..writeln('    anchors: [${e.anchors.map((a) => 'FaceAnchor.${camel(a)}').join(', ')}],')
-      ..writeln('    faceMeshOcclusion: ${e.occlusion},')
       ..writeln('    glitter: ${e.glitter},')
-      ..writeln('    sparkle: ${e.sparkle},')
       ..writeln('    tier: ToolTier.${e.tier},')
       ..writeln('    label: ${dartStr(e.label)},')
       ..writeln('  ),');

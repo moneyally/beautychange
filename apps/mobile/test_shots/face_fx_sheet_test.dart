@@ -5,9 +5,12 @@ import 'dart:ui' as ui;
 
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
+import 'package:beautychange/features/camera/fx/face_model.dart';
+import 'package:beautychange/features/camera/fx/fx_glasses.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,23 +20,32 @@ void main() {
       tester.view.physicalSize = const Size(1179, 2556);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final model = await tester.runAsync(() async {
+        await FxLight.load();
+        return await c.read(faceModelProvider.future);
+      });
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildTheme(dark ? Brightness.dark : Brightness.light),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: const Locale('ko'),
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () => showFaceEffectSheet(
-                    context,
-                    catalog: FaceEffectCatalog(builtInFaceEffectGroups, builtInFaceEffects),
-                    selected: null,
-                    wearsGlasses: false,
+        ProviderScope(
+          overrides: [faceModelProvider.overrideWith((_) => model!)],
+          child: MaterialApp(
+            theme: buildTheme(dark ? Brightness.dark : Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('ko'),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => showFaceEffectSheet(
+                      context,
+                      catalog: FaceEffectCatalog(builtInFaceEffectGroups, builtInFaceEffects),
+                      selected: null,
+                      wearsGlasses: false,
+                    ),
+                    child: const Text('open'),
                   ),
-                  child: const Text('open'),
                 ),
               ),
             ),

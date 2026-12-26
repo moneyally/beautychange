@@ -2,11 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
-import 'package:beautychange/features/camera/face_fx/face_fx_paint.dart';
-import 'package:beautychange/features/camera/face_fx/face_fx_recipes.dart';
-import 'package:beautychange/features/camera/face_fx/face_pose.dart';
+import 'package:beautychange/features/camera/fx/face_fx.dart';
+import 'package:beautychange/features/camera/fx/face_smooth.dart';
+import 'package:beautychange/features/camera/fx/fx_glasses.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
@@ -70,7 +71,7 @@ class LiveLook extends ChangeNotifier {
       .._stamp = recipe.stamp
       .._skin = recipe.skin
       .._faceEffect = shot.faceEffect
-      .._faceParts = shot.faceParts;
+      .._faceFx = shot.faceFx;
   }
 
   /// 앨범 영상 보정에서 필터·피부를 바꿨을 때.
@@ -122,15 +123,25 @@ class LiveLook extends ChangeNotifier {
   bool canDrawFaces = false;
 
   FaceEffectDef? _faceEffect;
-  List<FacePart> _faceParts = const [];
+  FaceFx? _faceFx;
 
-  /// 지금 얼굴 효과와 그릴 부품 (ADR 0034). 없으면 null·빈 목록.
+  /// 지금 얼굴 효과와 그릴 값 (ADR 0062). 없으면 null.
   FaceEffectDef? get faceEffect => _faceEffect;
-  List<FacePart> get faceParts => _faceParts;
+  FaceFx? get faceFx => _faceFx;
+
+  /// 지금 발열 단계 0~3. 뜨거우면 미리보기만 반짝임 박자를 늦추고 알갱이를 줄인다 (찍은 결과는 그대로).
+  int get heat => _heat;
+  int _heat = 0;
+
+  void _setHeat(int level) {
+    if (level == _heat) return;
+    _heat = level;
+    notifyListeners();
+  }
 
   void _setFaceEffect(FaceEffectDef? effect, int? glitter) {
     _faceEffect = effect;
-    _faceParts = effect == null ? const [] : facePartsOf(effect, glitter: glitter);
+    _faceFx = effect == null ? null : faceFxOf(effect, glitter: glitter);
     if (effect == null) faces.value = const [];
     notifyListeners();
   }
@@ -361,6 +372,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
     }
     if (!_open || level == _heat) return;
     _heat = level;
+    _look._setHeat(level);
     _events.add(ThermalChanged(level));
   }
 
@@ -465,13 +477,34 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
       for (final s in plan.steps)
         if (drawsTool(s.tool)) s,
     ];
-    _look._setSkin(LiveRecipe.from(RenderPlan.build(_stackOf(_beauty))).skin);
+    _showSkin();
   }
+
+  /// 찍을 때 쓰는 피부 보정: 사람이 정한 값 그대로, 매끈을 안 건드렸으면 얼굴 효과가 가진 매끈을 더한다
+  /// (글리터·안경을 쓰면 피부도 같이 정돈돼 보이게 — 값은 `design/effects` 의 skin).
+  List<RenderStep> get _worn {
+    final skin = _look.faceFx?.recipe.skin;
+    if (skin == null || _beauty.any((s) => s.tool.id == 'skin.smooth')) return _beauty;
+    return RenderPlan.build(
+      _stackOf(_beauty).apply(
+        EditOp(
+          id: 'cam.fx.skin',
+          type: 'skin.smooth',
+          params: {'amount': skin.$1, 'texture': skin.$2},
+          createdAt: DateTime.utc(2026),
+        ),
+      ),
+    ).steps;
+  }
+
+  void _showSkin() => _look._setSkin(LiveRecipe.from(RenderPlan.build(_stackOf(_worn))).skin);
 
   @override
   Future<void> setFaceEffect(FaceEffectDef? effect, {int? glitter}) async {
     if (!drawsFaceEffects) return;
-    _look._setFaceEffect(effect != null && canDrawFaceEffect(effect) ? effect : null, glitter);
+    if (effect?.isGlasses ?? false) await FxLight.load();
+    _look._setFaceEffect(effect, glitter);
+    _showSkin();
   }
 
   @override
@@ -579,7 +612,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
     final front = _lens == CameraLens.front;
     final String raw;
     final bool silent;
-    final parts = _look.faceParts;
+    final fx = _look.faceFx;
     var shotFaces = const <FaceGeometry>[];
     // 조용한 촬영 프레임은 이미 화면 비율로 잘려 있다. 기기 사진만 아래에서 정한다.
     String? aspect;
@@ -592,7 +625,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
       final unmirror = front && !config.mirrorFront;
       if (unmirror) frame = frame.withMirror(!frame.mirror);
       final ratio = config.aspectRatio;
-      if (parts.isNotEmpty) {
+      if (fx != null) {
         // 얼굴 효과: 미리보기에서 찾은 얼굴(화면 방향)을 저장할 그림(거울·가운데 자르기)으로 옮긴다.
         final uw = frame.uprightWidth;
         final uh = frame.uprightHeight;
@@ -629,10 +662,8 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
         crop = c;
       }
       // 기기 사진은 미리보기와 화각이 달라 그 사진에서 얼굴을 다시 찾는다 (자른다면 자른 그림 기준으로 옮김).
-      if (parts.isNotEmpty) {
-        shotFaces = await exporter.faces
-            .facesFor(raw)
-            .catchError((Object _) => const <FaceGeometry>[]);
+      if (fx != null) {
+        shotFaces = await _facesIn(raw);
         if (crop case final k?) {
           shotFaces = [
             for (final g in shotFaces)
@@ -644,11 +675,11 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
     void Function(Canvas, Size)? overlay;
     if (shotFaces.isNotEmpty) {
       final faces = shotFaces;
-      overlay = (canvas, size) => paintFaceEffect(canvas, size, faces, parts);
+      overlay = (canvas, size) => paintFaceFx(canvas, size, faces, fx);
     }
     final out = '${dir.path}/capture_$stamp.jpg';
     final layer = _look.left;
-    final plan = capturePlan(layer, beauty: _beauty, aspect: aspect);
+    final plan = capturePlan(layer, beauty: _worn, aspect: aspect);
     final filterId =
         filterIdOfAsset(layer.lutAsset) == null || (layer.intensity <= 0 && layer.ops.isEmpty)
         ? null
@@ -673,7 +704,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
               ExportRequest(
                 sourcePath: raw,
                 // 입히기 전 사진 = 필터만 뺀 것 (피부 보정은 찍을 때 정한 것이라 그대로).
-                plan: capturePlan(FilterLayer.original, beauty: _beauty, aspect: aspect),
+                plan: capturePlan(FilterLayer.original, beauty: _worn, aspect: aspect),
                 outPath: keep,
                 quality: 95,
               ),
@@ -693,6 +724,31 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
       filterAmount: filterId == null ? 0 : layer.intensity,
       ops: filterId == null ? const {} : layer.ops,
     );
+  }
+
+  /// 기기 사진에서 얼굴 표면 점을. 얼굴 점 부품이 못 찾으면 편집기의 얼굴 찾기로.
+  Future<List<FaceGeometry>> _facesIn(String path) async {
+    try {
+      final codec = await ui.instantiateImageCodec(
+        await File(path).readAsBytes(),
+        targetWidth: 1080,
+      );
+      final image = (await codec.getNextFrame()).image;
+      codec.dispose();
+      try {
+        final found = await faces?.still(image) ?? const <FaceGeometry>[];
+        if (found.isNotEmpty) return found;
+      } finally {
+        image.dispose();
+      }
+    } on Object {
+      // 못 푸는 사진이면 아래 길로.
+    }
+    try {
+      return await exporter.faces.facesFor(path);
+    } on Object {
+      return const [];
+    }
   }
 
   @override
@@ -741,13 +797,13 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
         frame: Size((info?.width ?? 9).toDouble(), (info?.height ?? 16).toDouble()),
         aspectRatio: config.aspectRatio,
         layer: layer,
-        beauty: _beauty,
+        beauty: _worn,
         track: front && !config.mirrorFront ? track.flipped() : track,
         takenAt: _clock(),
         hasSound: _sound,
         filterId: layer.intensity <= 0 && layer.ops.isEmpty ? null : id,
         faceEffect: faces ? _look.faceEffect : null,
-        faceParts: faces ? _look.faceParts : const [],
+        faceFx: faces ? _look.faceFx : null,
       );
     } finally {
       _starting = null;

@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
-import 'package:beautychange/features/camera/face_fx/face_fx_paint.dart';
+import 'package:beautychange/features/camera/fx/face_fx.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
@@ -41,7 +41,7 @@ Future<VideoRenderJob> videoJobOf(
   final paper = framedSize(recipe.frame, photo);
   final out = Size(evenPixels(paper.width), evenPixels(paper.height));
   final inner = photoIn(recipe.frame, photo, out);
-  final moving = (shot.faceParts.isNotEmpty || fx.sparkle > 0) && !shot.track.isEmpty;
+  final moving = (shot.faceFx != null || fx.sparkle > 0) && !shot.track.isEmpty;
   return VideoRenderJob(
     sourcePath: shot.path,
     outPath: outPath,
@@ -188,8 +188,7 @@ void paintMoving(
   // 미리보기와 같은 자르기: 자른 칸이 [size] 가 되도록 전체 화면을 키운다.
   final whole = wholeOf(size, shot);
   final shift = Offset((size.width - whole.width) / 2, (size.height - whole.height) / 2);
-  final beat =
-      at.inMicroseconds % BcMotion.twinkle.inMicroseconds / BcMotion.twinkle.inMicroseconds;
+  final beat = at.inMicroseconds / BcMotion.twinkle.inMicroseconds;
   canvas
     ..save()
     ..translate(shift.dx, shift.dy);
@@ -204,8 +203,8 @@ void paintMoving(
       twinkle: beat,
     );
   }
-  if (shot.faceParts.isNotEmpty) {
-    paintFaceEffect(canvas, whole, shot.track.facesAt(at, length), shot.faceParts, t: beat);
+  if (shot.faceFx case final face?) {
+    paintFaceFx(canvas, whole, shot.track.facesAt(at, length), face, t: beat);
   }
   canvas.restore();
 }

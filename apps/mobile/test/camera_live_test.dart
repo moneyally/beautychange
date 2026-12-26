@@ -113,10 +113,16 @@ class RecordingExporter extends DartExporter {
 }
 
 class FakeFaces implements FrameFaceFinder {
-  new(this.faces);
+  new(this.faces, {this.inPhoto});
 
   final List<FaceGeometry> faces;
+
+  /// 찍은 사진 속 얼굴 (안 주면 [faces]).
+  final List<FaceGeometry>? inPhoto;
   int calls = 0;
+
+  @override
+  Future<List<FaceGeometry>> still(ui.Image upright) async => inPhoto ?? faces;
 
   @override
   Future<List<FaceGeometry>> find(CameraFrame frame) async {
@@ -917,6 +923,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 80));
       expect(heats, [2], reason: '쓰는 중 뜨거워진 걸 알아챈다');
       expect(e.heatLevel, 2);
+      expect(e.liveLook.heat, 2, reason: '미리보기 반짝임도 같이 늦춘다');
       await tick(400);
       expect(faces.calls, 2, reason: '심하면 3배 간격(1.2초)');
       await tick(800);
@@ -1123,8 +1130,8 @@ void main() {
     test('얼굴을 못 찾는 엔진은 얼굴 효과를 받지 않는다 (버튼도 숨김)', () async {
       final e = LiveCameraEngine(source: FakeCameraSource(), exporter: RecordingExporter());
       await e.open(const CameraConfig(lens: CameraLens.front));
-      await e.setFaceEffect(fx('cat'));
-      expect(e.liveLook.faceParts, isEmpty);
+      await e.setFaceEffect(fx('cat_glitter'));
+      expect(e.liveLook.faceFx, isNull);
       expect(e.liveLook.canDrawFaces, isFalse);
       await e.close();
     });
@@ -1149,15 +1156,57 @@ void main() {
       await feed();
       await feed();
       expect(finder.calls, 1, reason: '효과 없으면 정한 간격(1시간)마다');
-      await e.setFaceEffect(fx('cat'));
-      expect(e.liveLook.faceParts, isNotEmpty);
+      await e.setFaceEffect(fx('cat_glitter'));
+      expect(e.liveLook.faceFx, isNotNull);
       await feed();
       await feed();
       expect(finder.calls, 3, reason: '효과를 켜면 프레임마다 (하나 끝나면 다음)');
       expect(e.liveLook.faces.value, hasLength(1));
       await e.setFaceEffect(null);
-      expect(e.liveLook.faceParts, isEmpty);
+      expect(e.liveLook.faceFx, isNull);
       expect(e.liveLook.faces.value, isEmpty);
+      await e.close();
+    });
+
+    test('효과를 켜면 피부도 같이 매끈해지고(미리보기·찍은 사진 둘 다), 사람이 정한 매끈이 있으면 그 값이 이긴다', () async {
+      final source = FakeCameraSource(width: 40);
+      final exporter = RecordingExporter();
+      final e = LiveCameraEngine(
+        source: source,
+        exporter: exporter,
+        faces: FakeFaces([testFace()]),
+        captureDir: () async => dir,
+      );
+      await e.open(const CameraConfig(lens: CameraLens.front));
+      expect(e.liveLook.skin, noSkin);
+      await e.setFaceEffect(fx('silver_dew'));
+      final own = e.liveLook.skin.smooth;
+      expect(own, greaterThan(0.2));
+      source.onFrame!(nv21(40, 40, (x, y) => 120, mirror: true));
+      await Future<void>.delayed(Duration.zero);
+      await e.capture();
+      int? smoothOf(ExportRequest r) => [
+        for (final s in r.plan.steps)
+          if (s.tool.id == 'skin.smooth') s.params['amount'] as int?,
+      ].firstOrNull;
+      expect(smoothOf(exporter.requests.first)! / 100, closeTo(own, 1e-6), reason: '보이는 그대로 저장');
+      await e.setBeautyPlan(
+        RenderPlan.build(
+          EditStack.empty.apply(
+            EditOp(
+              id: 'u',
+              type: 'skin.smooth',
+              params: const {'amount': 12, 'texture': 35},
+              createdAt: DateTime.utc(2026),
+            ),
+          ),
+        ),
+      );
+      expect(e.liveLook.skin.smooth, closeTo(0.12, 1e-6));
+      await e.setBeautyPlan(RenderPlan.build(EditStack.empty));
+      expect(e.liveLook.skin.smooth, own);
+      await e.setFaceEffect(null);
+      expect(e.liveLook.skin, noSkin, reason: '효과를 빼면 피부도 원래대로');
       await e.close();
     });
 
@@ -1177,7 +1226,7 @@ void main() {
           CameraConfig(lens: CameraLens.front, mirrorFront: mirrorFront, aspectRatio: 1),
         );
         await e.setFilter(_layer(builtInFilters.first, lens: CameraLens.front));
-        await e.setFaceEffect(fx('glasses_clear'));
+        await e.setFaceEffect(fx('geek'));
         source.onFrame!(nv21(40, 40, (x, y) => 120, mirror: true));
         await Future<void>.delayed(Duration.zero);
         await e.capture();
@@ -1216,7 +1265,7 @@ void main() {
       );
       await e.open(const CameraConfig(lens: CameraLens.rear, silent: false));
       await e.setFilter(_layer(builtInFilters.first));
-      await e.setFaceEffect(fx('cat'));
+      await e.setFaceEffect(fx('cat_glitter'));
       final r = await e.capture();
       expect(exporter.overlays, hasLength(2));
       expect(exporter.overlays.every((o) => o != null), isTrue);
@@ -1233,16 +1282,16 @@ void main() {
         final photo = File('${dir.path}/hq.jpg')
           ..writeAsBytesSync(img.encodeJpg(img.Image(width: 300, height: 400)));
         final source = FakeCameraSource()..picturePath = photo.path;
-        final exporter = RecordingExporter(faces: _FixedFaces([testFace(cy: 0.72)]));
+        final exporter = RecordingExporter();
         final e = LiveCameraEngine(
           source: source,
           exporter: exporter,
-          faces: FakeFaces([testFace()]),
+          faces: FakeFaces([testFace()], inPhoto: [testFace(cy: 0.72)]),
           captureDir: () async => dir,
         );
         await e.open(CameraConfig(lens: CameraLens.rear, silent: false, aspectRatio: ratio));
         await e.setFilter(_layer(builtInFilters.first));
-        if (face) await e.setFaceEffect(fx('glasses_clear'));
+        if (face) await e.setFaceEffect(fx('geek'));
         final r = await e.capture();
         double? cy;
         if (face) {
@@ -1352,7 +1401,9 @@ void main() {
       expect(find.byTooltip(l.faceEffectTray), findsOneWidget);
       await tester.tap(find.byTooltip(l.faceEffectTray));
       await tester.pumpAndSettle();
-      final cat = fx('cat');
+      await tester.tap(find.text(l.faceEffectGroupAnimal));
+      await tester.pumpAndSettle();
+      final cat = fx('cat_glitter');
       await tester.tap(
         find.bySemanticsLabel(RegExp('^${RegExp.escape(faceEffectLabel(l, cat.id))}')),
       );
@@ -1360,7 +1411,7 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(engine.liveLook.faceEffect?.id, 'cat');
+      expect(engine.liveLook.faceEffect?.id, 'cat_glitter');
       source.onFrame!(nv21(30, 40, (x, y) => 120));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump();

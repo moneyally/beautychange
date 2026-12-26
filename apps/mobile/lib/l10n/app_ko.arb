@@ -2459,169 +2459,193 @@
   "@errorThermal": {
     "description": "발열 단계 하향"
   },
-  "faceEffectGroupAnimal": "동물",
-  "@faceEffectGroupAnimal": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGroupGlasses": "안경",
-  "@faceEffectGroupGlasses": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGroupGlam": "글램",
-  "@faceEffectGroupGlam": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGroupAccessory": "장식",
-  "@faceEffectGroupAccessory": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectPanda": "판다",
-  "@faceEffectPanda": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectPandaGlitter": "반짝 판다",
-  "@faceEffectPandaGlitter": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectCat": "고양이",
-  "@faceEffectCat": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectBunny": "토끼",
-  "@faceEffectBunny": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectPuppy": "강아지",
-  "@faceEffectPuppy": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectBearGlitter": "반짝 곰",
-  "@faceEffectBearGlitter": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGlassesRoundGlitter": "글리터 동글 안경",
-  "@faceEffectGlassesRoundGlitter": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGlassesHeartGlitter": "글리터 하트 안경",
-  "@faceEffectGlassesHeartGlitter": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGlassesStar": "별 안경",
-  "@faceEffectGlassesStar": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGlassesY2kTint": "Y2K 컬러 안경",
-  "@faceEffectGlassesY2kTint": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGlassesClear": "투명 안경",
-  "@faceEffectGlassesClear": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGlitterFreckles": "글리터 주근깨",
-  "@faceEffectGlitterFreckles": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGlitterTears": "반짝 눈물",
-  "@faceEffectGlitterTears": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectCheekHearts": "볼 하트",
-  "@faceEffectCheekHearts": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectGemDots": "보석 점",
-  "@faceEffectGemDots": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectCrownGlitter": "반짝 왕관",
-  "@faceEffectCrownGlitter": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectButterflies": "나비",
-  "@faceEffectButterflies": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
-  "faceEffectHairPins": "머리핀",
-  "@faceEffectHairPins": {
-    "description": "얼굴 효과 이름 (ssot/face_effects.yaml). 다른 서비스의 렌즈 이름 금지"
-  },
   "faceEffectGroupGlitter": "글리터",
   "@faceEffectGroupGlitter": {
     "description": "얼굴 효과 묶음 이름"
   },
-  "faceEffectGlassesCatEye": "캣아이 안경",
-  "@faceEffectGlassesCatEye": {
-    "description": "얼굴 효과 이름 (바깥 끝이 올라간 안경)"
+  "faceEffectGroupGlasses": "안경",
+  "@faceEffectGroupGlasses": {
+    "description": "얼굴 효과 묶음 이름"
   },
-  "faceEffectGlassesButterfly": "나비 안경",
-  "@faceEffectGlassesButterfly": {
+  "faceEffectGroupAnimal": "동물",
+  "@faceEffectGroupAnimal": {
+    "description": "얼굴 효과 묶음 이름"
+  },
+  "faceEffectGroupGlam": "보석·볼",
+  "@faceEffectGroupGlam": {
+    "description": "얼굴 효과 묶음 이름"
+  },
+  "faceEffectGroupAccessory": "장식",
+  "@faceEffectGroupAccessory": {
+    "description": "얼굴 효과 묶음 이름"
+  },
+  "faceEffectSilverDew": "은빛 이슬",
+  "@faceEffectSilverDew": {
     "description": "얼굴 효과 이름"
   },
-  "faceEffectGlassesAviator": "에비에이터",
-  "@faceEffectGlassesAviator": {
-    "description": "얼굴 효과 이름 (물방울 모양 선글라스)"
-  },
-  "faceEffectGlassesSlim": "슬림 선글라스",
-  "@faceEffectGlassesSlim": {
-    "description": "얼굴 효과 이름 (가는 타원 선글라스)"
-  },
-  "faceEffectGlassesFlower": "꽃 안경",
-  "@faceEffectGlassesFlower": {
+  "faceEffectCottonCandy": "솜사탕",
+  "@faceEffectCottonCandy": {
     "description": "얼굴 효과 이름"
   },
-  "faceEffectGlassesSquarePink": "핑크 사각 안경",
-  "@faceEffectGlassesSquarePink": {
+  "faceEffectAegyo": "애교살",
+  "@faceEffectAegyo": {
     "description": "얼굴 효과 이름"
   },
-  "faceEffectGlassesShield": "미래 고글",
-  "@faceEffectGlassesShield": {
-    "description": "얼굴 효과 이름 (두 눈을 한 장으로 덮는 고글)"
-  },
-  "faceEffectGlassesCrystal": "큐빅 안경",
-  "@faceEffectGlassesCrystal": {
-    "description": "얼굴 효과 이름 (테에 큐빅을 박은 안경)"
-  },
-  "faceEffectGlassesPearlChain": "진주 줄 안경",
-  "@faceEffectGlassesPearlChain": {
+  "faceEffectRoseAegyo": "장미 애교살",
+  "@faceEffectRoseAegyo": {
     "description": "얼굴 효과 이름"
   },
-  "faceEffectGlitterHolo": "오로라 글리터",
-  "@faceEffectGlitterHolo": {
-    "description": "얼굴 효과 이름 (무지갯빛으로 도는 가루)"
-  },
-  "faceEffectGlitterGoldDust": "골드 가루",
-  "@faceEffectGlitterGoldDust": {
+  "faceEffectEyehole": "아이홀",
+  "@faceEffectEyehole": {
     "description": "얼굴 효과 이름"
   },
-  "faceEffectGlitterEyelids": "눈두덩 글리터",
-  "@faceEffectGlitterEyelids": {
+  "faceEffectEyeCorner": "눈꼬리 반짝",
+  "@faceEffectEyeCorner": {
     "description": "얼굴 효과 이름"
   },
-  "faceEffectGlitterLips": "입술 글리터",
-  "@faceEffectGlitterLips": {
+  "faceEffectCheekbone": "광대 반짝",
+  "@faceEffectCheekbone": {
     "description": "얼굴 효과 이름"
   },
-  "faceEffectGlitterRose": "로즈 글리터",
-  "@faceEffectGlitterRose": {
-    "description": "얼굴 효과 이름 (분홍빛 볼 가루)"
+  "faceEffectLipGlitter": "입술 반짝",
+  "@faceEffectLipGlitter": {
+    "description": "얼굴 효과 이름"
   },
-  "faceEffectGlitterRain": "반짝이 비",
-  "@faceEffectGlitterRain": {
-    "description": "얼굴 효과 이름 (얼굴 둘레로 떨어지는 가루)"
+  "faceEffectGoldLeaf": "금박",
+  "@faceEffectGoldLeaf": {
+    "description": "얼굴 효과 이름"
   },
-  "faceEffectGlitterSilverSnow": "은빛 눈송이",
-  "@faceEffectGlitterSilverSnow": {
-    "description": "얼굴 효과 이름 (떨어지는 은빛 별)"
+  "faceEffectHologram": "홀로그램",
+  "@faceEffectHologram": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectTears": "눈물 반짝",
+  "@faceEffectTears": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectMermaid": "인어",
+  "@faceEffectMermaid": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectBrowline": "반테 안경",
+  "@faceEffectBrowline": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectBrowlineSun": "반테 선글라스",
+  "@faceEffectBrowlineSun": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectGeek": "긱시크 뿔테",
+  "@faceEffectGeek": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectSilverRim": "은테",
+  "@faceEffectSilverRim": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectOvalSun": "타원 선글라스",
+  "@faceEffectOvalSun": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectAviator": "에비에이터",
+  "@faceEffectAviator": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectHeartSun": "하트 선글라스",
+  "@faceEffectHeartSun": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectPinkRimless": "분홍 무테",
+  "@faceEffectPinkRimless": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectYellowTint": "노랑 틴트",
+  "@faceEffectYellowTint": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectStarSun": "별 선글라스",
+  "@faceEffectStarSun": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectTortoise": "호피 뿔테",
+  "@faceEffectTortoise": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectVioletRimless": "보라 무테",
+  "@faceEffectVioletRimless": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectCubicCat": "큐빅 캣아이",
+  "@faceEffectCubicCat": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectFlowerSun": "꽃 선글라스",
+  "@faceEffectFlowerSun": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectPandaGlitter": "판다 글리터",
+  "@faceEffectPandaGlitter": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectPandaGlasses": "안경 쓴 판다",
+  "@faceEffectPandaGlasses": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectCatGlitter": "고양이",
+  "@faceEffectCatGlitter": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectBunnyGlitter": "토끼",
+  "@faceEffectBunnyGlitter": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectBear": "곰",
+  "@faceEffectBear": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectHeartCheeks": "하트 볼",
+  "@faceEffectHeartCheeks": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectStarFreckles": "별 주근깨",
+  "@faceEffectStarFreckles": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectBlossomCheeks": "벚꽃 볼",
+  "@faceEffectBlossomCheeks": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectCubicLine": "큐빅 라인",
+  "@faceEffectCubicLine": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectPearlTears": "진주 눈물",
+  "@faceEffectPearlTears": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectGemStars": "보석 별자리",
+  "@faceEffectGemStars": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectForeheadGem": "이마 보석",
+  "@faceEffectForeheadGem": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectAngelRing": "천사 링",
+  "@faceEffectAngelRing": {
+    "description": "얼굴 효과 이름"
   },
   "faceEffectHeartRain": "하트 비",
   "@faceEffectHeartRain": {
-    "description": "얼굴 효과 이름 (떨어지는 하트)"
+    "description": "얼굴 효과 이름"
   },
-  "faceEffectStarStickers": "별 스티커",
-  "@faceEffectStarStickers": {
-    "description": "얼굴 효과 이름 (눈 밑 작은 별)"
+  "faceEffectSnowNight": "눈 오는 밤",
+  "@faceEffectSnowNight": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectButterflies": "나비",
+  "@faceEffectButterflies": {
+    "description": "얼굴 효과 이름"
   },
   "faceEffectTray": "얼굴 효과",
   "@faceEffectTray": {

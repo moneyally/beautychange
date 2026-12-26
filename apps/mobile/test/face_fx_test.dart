@@ -4,35 +4,53 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
-import 'package:beautychange/features/camera/face_fx/face_fx_paint.dart';
-import 'package:beautychange/features/camera/face_fx/face_fx_recipes.dart';
-import 'package:beautychange/features/camera/face_fx/face_pose.dart';
+import 'package:beautychange/features/camera/face_effect_sheet.dart';
+import 'package:beautychange/features/camera/fx/face_fx.dart';
+import 'package:beautychange/features/camera/fx/face_model.dart';
+import 'package:beautychange/features/camera/fx/face_smooth.dart';
+import 'package:beautychange/features/camera/fx/fx_glasses.dart';
+import 'package:beautychange/features/camera/fx/fx_recipe.dart';
+import 'package:beautychange/features/camera/fx/mesh_data.dart';
+import 'package:beautychange/features/camera/fx/mesh_face.dart';
+import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/face_patch.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/face_fixture.dart';
+import 'support/test_app.dart';
 
-/// [parts] 를 [w]×[h] 투명 그림에 그린 RGBA.
-Future<(Uint8List, int, int)> render(
-  List<FacePart> parts,
+FaceEffectDef fx(String id) => builtInFaceEffects.firstWhere((e) => e.id == id);
+
+typedef Shot = (Uint8List, int, int);
+
+/// [effect] 를 [w]×[h] 투명 그림에 그린 RGBA.
+Future<Shot> render(
+  FaceFx? effect,
   List<FaceGeometry> faces, {
   int w = 400,
   int h = 400,
   double t = 0,
 }) async {
   final rec = ui.PictureRecorder();
-  paintFaceEffect(ui.Canvas(rec), Size(w.toDouble(), h.toDouble()), faces, parts, t: t);
+  paintFaceFx(ui.Canvas(rec), Size(w.toDouble(), h.toDouble()), faces, effect, t: t);
   final im = await rec.endRecording().toImage(w, h);
   final data = (await im.toByteData())!.buffer.asUint8List();
+  im.dispose();
   return (data, w, h);
 }
 
+FaceFx made(List<Map<String, Object?>> layers, {double amount = 1}) =>
+    FaceFx(FxRecipe({'layers': layers}), amount);
+
 /// 사각형 안 그려진(불투명) 점 수.
-int inked((Uint8List, int, int) r, Rect box) {
+int inked(Shot r, Rect box) {
   final (px, w, h) = r;
   var n = 0;
   for (var y = math.max(0, box.top.floor()); y < math.min(h, box.bottom.ceil()); y++) {
@@ -43,44 +61,71 @@ int inked((Uint8List, int, int) r, Rect box) {
   return n;
 }
 
+const size = Size(400, 400);
+const whole = Rect.fromLTWH(0, 0, 400, 400);
+
 void main() {
-  group('얼굴 자세', () {
-    test('두 눈 사이가 기준 길이, 눈 이름이 바뀌어 와도 화면 왼쪽 눈이 eyeL', () {
-      final p = FacePose.of(testFace(swapEyes: true), const Size(400, 400))!;
-      expect(p.s, closeTo(80, 0.5));
-      expect(p.eyeL.dx, lessThan(p.eyeR.dx));
-      expect(p.roll, closeTo(0, 1e-6));
-      expect(p.crown.dy, lessThan(p.headTop.dy), reason: '정수리는 얼굴 테두리 맨 위보다 위');
-      expect(p.noseTip.dy, greaterThan(p.mid.dy));
-      expect(p.mouth.dy, greaterThan(p.noseTip.dy));
-      expect(p.cheekL.dx, lessThan(p.cheekR.dx));
-      expect(p.sideL, closeTo(1, 0.05));
-      expect(p.sideR, closeTo(1, 0.05));
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late FacePhoto model;
+  final container = ProviderContainer();
+
+  setUpAll(() async {
+    await FxLight.load();
+    model = await container.read(faceModelProvider.future);
+  });
+  tearDownAll(container.dispose);
+
+  /// 견본 얼굴의 표면 점 그대로, 살 지도 없이.
+  FaceGeometry bare({bool flip = false}) {
+    final m = Float32List.fromList(model.face.mesh!);
+    if (flip) {
+      for (var i = 0; i < m.length; i += 3) {
+        m[i] = 1 - m[i];
+      }
+    }
+    return geometryOfMesh(m);
+  }
+
+  group('얼굴 맞추기', () {
+    test('표면 점이 있으면 그 자리 그대로: 두 눈 사이가 크기 단위, 화면 왼쪽 눈이 eyeL', () {
+      final f = MeshFace.of(model.face, size)!;
+      expect(f.eyeL.dx, lessThan(f.eyeR.dx));
+      expect(f.e, closeTo((f.eyeR - f.eyeL).distance, 1e-6));
+      final tip = Offset(model.face.mesh![4 * 3] * 400, model.face.mesh![4 * 3 + 1] * 400);
+      expect((f.at(4) - tip).distance, lessThan(0.01));
+      expect(f.nz[4], greaterThan(0), reason: '코끝은 카메라를 본다');
     });
 
-    test('고개를 기울이면 기울기가 그만큼, 아래 방향도 같이 돈다', () {
-      final p = FacePose.of(testFace(tilt: 0.3), const Size(400, 400))!;
-      expect(p.roll, closeTo(0.3, 0.01));
-      expect(p.v.dx, closeTo(-math.sin(0.3), 0.01));
+    test('좌우로 뒤집힌 그림(거울)에서도 효과 자리는 화면 왼쪽부터 — 왼쪽 눈 번호가 화면 왼쪽', () {
+      final f = MeshFace.of(bare(), size)!;
+      final m = MeshFace.of(bare(flip: true), size)!;
+      expect(m.eyeL.dx, lessThan(m.eyeR.dx));
+      expect(m.eyeL.dx, closeTo(400 - f.eyeR.dx, 0.01));
+      expect(m.nz[4], greaterThan(0));
     });
 
-    test('눈 윤곽이 없으면 자세 없음 (그리지 않는다)', () {
-      expect(
-        FacePose.of(const FaceGeometry(oval: [], leftEye: [], rightEye: []), const Size(10, 10)),
-        isNull,
-      );
+    test('표면 점이 없는 폰: 윤곽(눈·코·입·테두리)에 기준 얼굴을 맞춘다 · 눈 이름이 바뀌어 와도 같다 · 기울기를 따른다', () {
+      final f = MeshFace.of(testFace(), size)!;
+      final s = MeshFace.of(testFace(swapEyes: true), size)!;
+      expect(f.e, closeTo(80, 8));
+      expect((f.eyeL - s.eyeL).distance, lessThan(0.5));
+      expect(f.at(4).dy, greaterThan(f.eyeL.dy));
+      expect(f.at(152).dy, greaterThan(f.at(17).dy), reason: '턱은 입술 아래');
+      final tilted = MeshFace.of(testFace(tilt: 0.3), size)!;
+      expect(tilted.roll, closeTo(0.3, 0.05));
     });
 
-    test('얼굴이 한쪽으로 돌면 (눈이 테두리 한쪽으로 치우치면) 그쪽 볼 부품을 좁힌다', () {
-      final f = testFace();
-      final turned = FaceGeometry(
-        oval: [for (final p in f.oval) Offset(p.dx < 0.5 ? 0.5 - (0.5 - p.dx) * 0.6 : p.dx, p.dy)],
-        leftEye: f.leftEye,
-        rightEye: f.rightEye,
-      );
-      final p = FacePose.of(turned, const Size(400, 400))!;
-      expect(p.sideL, lessThan(0.8));
-      expect(p.sideR, greaterThan(p.sideL));
+    test('눈 윤곽이 없거나 얼굴이 점만 하면 그리지 않는다', () {
+      expect(MeshFace.of(const FaceGeometry(oval: [], leftEye: [], rightEye: []), size), isNull);
+      expect(MeshFace.of(testFace(size: 0.02), size), isNull);
+    });
+
+    test('머리에 붙는 자리는 얼굴이 기울면 같이 기운다', () {
+      final a = MeshFace.of(testFace(), size)!;
+      final b = MeshFace.of(testFace(tilt: 0.4), size)!;
+      Offset up(MeshFace f) => f.head.project(0, -2, 0) - f.head.project(0, 0, 0);
+      expect(up(a).dy, lessThan(0));
+      expect(up(b).direction - up(a).direction, closeTo(0.4, 0.05));
     });
   });
 
@@ -159,161 +204,269 @@ void main() {
       final far = testFace(cx: 0.75);
       expect(s.push([far], const Duration(milliseconds: 30)).single, far);
     });
-  });
 
-  group('효과 부품', () {
-    test('모든 얼굴 효과에 그릴 부품이 있다', () {
-      for (final e in builtInFaceEffects) {
-        expect(canDrawFaceEffect(e), isTrue, reason: e.id);
-        expect(facePartsOf(e), isNotEmpty, reason: e.id);
+    test('표면 점도 같이 걸러지고, 살 지도는 새 것을 쓴다', () {
+      final s = FaceSmoother()..push([bare()], Duration.zero);
+      final moved = Float32List.fromList(model.face.mesh!);
+      for (var i = 0; i < moved.length; i += 3) {
+        moved[i] += 0.004;
       }
-    });
-
-    test('반짝이 양은 효과 값을 따르고, 0 이면 반짝이를 안 그린다 · 별빛은 sparkle 효과만', () {
-      final e = builtInFaceEffects.firstWhere((e) => e.id == 'glitter_tears');
-      final g = facePartsOf(e).whereType<Glitter>().single;
-      expect(g.amount, e.glitter / 100);
-      expect(g.flares, e.sparkle);
-      expect(facePartsOf(e, glitter: 30).whereType<Glitter>().single.amount, 0.3);
-      expect(facePartsOf(e, glitter: 0).whereType<Glitter>(), isEmpty);
-      final plain = builtInFaceEffects.firstWhere((e) => e.glitter == 0);
-      expect(facePartsOf(plain).whereType<Glitter>(), isEmpty);
+      final next = geometryOfMesh(moved, patch: model.face.patch);
+      final out = s.push([next], const Duration(milliseconds: 33)).single;
+      expect(out.mesh![0], greaterThan(model.face.mesh![0]));
+      expect(out.mesh![0], lessThan(moved[0]));
+      expect(identical(out.patch, model.face.patch), isTrue);
     });
   });
 
-  group('그리기', () {
-    testWidgets('고양이: 귀는 머리 위, 코는 코끝 — 얼굴 없으면 아무것도 안 그린다', (tester) async {
-      final cat = facePartsOf(builtInFaceEffects.firstWhere((e) => e.id == 'cat'));
-      final face = testFace();
-      final pose = FacePose.of(face, const Size(400, 400))!;
-      final out = await tester.runAsync(() => render(cat, [face]));
-      final none = await tester.runAsync(() => render(cat, const []));
-      final top = pose.crown.dy;
-      expect(
-        inked(out!, Rect.fromLTRB(80, top - 70, 320, top + 20)),
-        greaterThan(800),
-        reason: '귀',
-      );
-      expect(
-        inked(out, Rect.fromCenter(center: pose.noseTip, width: 30, height: 24)),
-        greaterThan(150),
-        reason: '코',
-      );
-      expect(inked(none!, const Rect.fromLTWH(0, 0, 400, 400)), 0);
+  group('효과 전부', () {
+    test('모든 얼굴 효과에 그릴 값이 있다 · 값 없는 효과는 그리지 않는다', () {
+      for (final e in builtInFaceEffects) {
+        expect(faceFxOf(e)?.recipe.isEmpty, isFalse, reason: e.id);
+      }
+      expect(builtInFaceEffects.length, greaterThanOrEqualTo(40));
     });
 
-    testWidgets('안경은 두 눈 위, 기울이면 같이 기운다', (tester) async {
-      final glasses = facePartsOf(builtInFaceEffects.firstWhere((e) => e.id == 'glasses_clear'));
-      final straight = await tester.runAsync(() => render(glasses, [testFace()]));
-      final tilted = await tester.runAsync(() => render(glasses, [testFace(tilt: 0.35)]));
-      final p = FacePose.of(testFace(), const Size(400, 400))!;
-      expect(
-        inked(straight!, Rect.fromCenter(center: p.mid, width: 200, height: 80)),
-        greaterThan(400),
-      );
-      // 기울이면 오른쪽 렌즈가 아래로 내려온다 — 바로 선 안경엔 없던 자리에 그려진다.
-      final r = Rect.fromCenter(center: p.eyeR + const Offset(0, 44), width: 60, height: 16);
-      expect(inked(straight, r), 0);
-      expect(inked(tilted!, r), greaterThan(40));
-    });
-
-    testWidgets('자연 주근깨는 콧등을 가로질러 광대 위에, 코끝·이마엔 없다 · 크기가 제각각', (tester) async {
-      final parts = [
-        const Dots(DotKind.freckle, [Color(0xFF7A4A36)], count: 75, region: DotRegion.noseBridge),
-      ];
-      final face = testFace();
-      final p = FacePose.of(face, const Size(400, 400))!;
-      final out = await tester.runAsync(() => render(parts, [face]));
-      final band = Rect.fromLTRB(p.eyeL.dx - 40, p.mid.dy + 4, p.eyeR.dx + 40, p.noseTip.dy + 8);
-      final total = inked(out!, const Rect.fromLTWH(0, 0, 400, 400));
-      expect(total, lessThan(400), reason: '작은 점들 (도장 찍은 큰 점이면 훨씬 많아진다)');
-      expect(inked(out, band), greaterThan(total * 0.8), reason: '거의 다 콧등·광대 띠 안');
-      expect(
-        inked(out, Rect.fromLTRB(p.mid.dx - 10, p.mid.dy + 4, p.mid.dx + 10, p.noseTip.dy)),
-        greaterThan(6),
-        reason: '콧등 한가운데도 (볼에만 두 무더기로 찍히지 않게)',
-      );
-      expect(
-        inked(out, Rect.fromCenter(center: p.noseTip + const Offset(0, 6), width: 16, height: 10)),
-        lessThan(4),
-      );
-      expect(inked(out, Rect.fromLTRB(0, 0, 400, p.mid.dy - 10)), 0, reason: '눈 위엔 없음');
-    });
-
-    testWidgets('눈 앞머리 반짝이는 코 쪽 눈꼬리와 애교살에 모인다', (tester) async {
-      final parts = [
-        const Glitter(1, GlitterRegion.eyeCorner, [Color(0xFFFFFFFF)]),
-      ];
-      final face = testFace();
-      final p = FacePose.of(face, const Size(400, 400))!;
-      final out = await tester.runAsync(() => render(parts, [face]));
-      final total = inked(out!, const Rect.fromLTWH(0, 0, 400, 400));
-      final near = inked(
-        out,
-        Rect.fromLTRB(p.eyeL.dx - 34, p.mid.dy - 14, p.eyeR.dx + 34, p.mid.dy + 46),
-      );
-      expect(near, greaterThan(total * 0.9));
-      expect(
-        inked(out, Rect.fromCenter(center: p.mid, width: 30, height: 20)),
-        greaterThan(0),
-        reason: '두 눈 사이(앞머리)에도',
-      );
-    });
-
-    testWidgets('블러셔는 피부와 곱해 섞는다 — 회색 피부 위에서 어느 채널도 밝아지지 않고 초록이 가장 줄어든다', (tester) async {
-      final face = testFace();
-      final p = FacePose.of(face, const Size(200, 200))!;
-      final px = await tester.runAsync(() async {
-        final rec = ui.PictureRecorder();
-        final c = ui.Canvas(rec)
-          ..drawRect(const Rect.fromLTWH(0, 0, 200, 200), Paint()..color = const Color(0xFF909090));
-        paintFaceEffect(
-          c,
-          const Size(200, 200),
-          [face],
-          const [Blush(Color(0xFFFF7A9A), alpha: 0.6)],
-        );
-        final im = await rec.endRecording().toImage(200, 200);
-        return (await im.toByteData())!.buffer.asUint8List();
+    testWidgets('기울인 얼굴·작은 얼굴·두 명·거울·표면 점 없는 폰에서도 다 그려지고, 얼굴이 없으면 아무것도 안 그린다', (tester) async {
+      final cases = {
+        '견본': [model.face],
+        '거울': [bare(flip: true)],
+        '점 없는 폰': [testFace()],
+        '기울기': [testFace(tilt: 0.5)],
+        '작은 얼굴': [testFace(size: 0.35)],
+        '두 명': [testFace(cx: 0.28, size: 0.5), testFace(cx: 0.72, size: 0.5)],
+      };
+      await tester.runAsync(() async {
+        for (final e in builtInFaceEffects) {
+          final f = faceFxOf(e);
+          expect(inked(await render(f, const []), whole), 0, reason: e.id);
+          for (final MapEntry(:key, :value) in cases.entries) {
+            expect(
+              inked(await render(f, value, t: 0.5), whole),
+              greaterThan(5),
+              reason: '${e.id} · $key',
+            );
+          }
+        }
       });
-      final i = (p.cheekL.dy.round() * 200 + p.cheekL.dx.round()) * 4;
-      final (r, g, b) = (px![i], px[i + 1], px[i + 2]);
-      expect(r, lessThanOrEqualTo(0x90));
-      expect(g, lessThan(r - 20));
-      expect(b, lessThan(r));
     });
 
     testWidgets('효과마다 다른 그림 (같은 얼굴)', (tester) async {
-      final face = testFace();
       final shots = <Uint8List>[];
       await tester.runAsync(() async {
         for (final e in builtInFaceEffects) {
-          shots.add((await render(facePartsOf(e), [face])).$1);
+          shots.add((await render(faceFxOf(e), [model.face])).$1);
         }
       });
       for (var i = 0; i < shots.length; i++) {
         for (var j = i + 1; j < shots.length; j++) {
           var diff = 0;
-          for (var k = 3; k < shots[i].length; k += 4 * 7) {
-            if ((shots[i][k] - shots[j][k]).abs() > 30) diff++;
+          for (var k = 0; k < shots[i].length; k += 4) {
+            var d = 0;
+            for (var c = 0; c < 4; c++) {
+              d = math.max(d, (shots[i][k + c] - shots[j][k + c]).abs());
+            }
+            if (d > 30) diff++;
           }
           expect(
             diff,
-            greaterThan(50),
+            greaterThan(40),
             reason: '${builtInFaceEffects[i].id} vs ${builtInFaceEffects[j].id}',
           );
         }
       }
     });
 
-    testWidgets('반짝이는 시각에 따라 밝기가 바뀐다 (자리는 그대로)', (tester) async {
-      final e = builtInFaceEffects.firstWhere((e) => e.id == 'glitter_tears');
-      final a = await tester.runAsync(() => render(facePartsOf(e), [testFace()]));
-      final b = await tester.runAsync(() => render(facePartsOf(e), [testFace()], t: 0.37));
-      final again = await tester.runAsync(() => render(facePartsOf(e), [testFace()]));
-      expect(a!.$1, again!.$1, reason: '같은 시각이면 똑같이 (프레임마다 흔들리지 않게)');
-      expect(a.$1, isNot(b!.$1));
+    testWidgets('반짝이는 시각에 따라 밝기가 바뀌고, 같은 시각이면 똑같고, 되풀이하는 끝은 처음과 같다', (tester) async {
+      for (final id in ['silver_dew', 'hologram', 'heart_rain', 'snow_night', 'butterflies']) {
+        final f = faceFxOf(fx(id));
+        final (a, b, again, end) = (await tester.runAsync(
+          () async => (
+            await render(f, [model.face]),
+            await render(f, [model.face], t: 0.37),
+            await render(f, [model.face]),
+            await render(f, [model.face], t: faceFxTurns.toDouble()),
+          ),
+        ))!;
+        expect(a.$1, again.$1, reason: '$id: 프레임마다 흔들리지 않게');
+        expect(a.$1, isNot(b.$1), reason: id);
+        var off = 0;
+        for (var i = 3; i < a.$1.length; i += 4) {
+          if ((a.$1[i] - end.$1[i]).abs() > 24) off++;
+        }
+        expect(off, lessThan(20), reason: '$id: 되풀이할 때 튀지 않게');
+      }
     });
+  });
+
+  group('반짝이 양', () {
+    test('70 이 만든 모습 그대로 · 0 이면 반짝이가 사라지되 반짝이만으로 된 효과는 조금 남는다', () {
+      expect(faceFxOf(fx('panda_glitter'), glitter: 70)!.amount, 1);
+      expect(faceFxOf(fx('panda_glitter'), glitter: 0)!.amount, 0);
+      expect(faceFxOf(fx('panda_glitter'), glitter: 100)!.amount, greaterThan(1));
+      final only = builtInFaceEffects.firstWhere((e) => faceFxOf(e)!.recipe.onlyGrains);
+      expect(faceFxOf(only, glitter: 0)!.amount, greaterThan(0));
+    });
+
+    test('조절 막대가 없는 효과(안경)는 양을 바꿔도 그대로', () {
+      expect(faceFxOf(fx('geek'), glitter: 10)!.amount, 1);
+    });
+
+    testWidgets('많이 하면 더 많이 칠해지고, 적게 하면 덜', (tester) async {
+      final n = (await tester.runAsync(
+        () async => [
+          for (final g in [20, 70, 100])
+            inked(await render(faceFxOf(fx('silver_dew'), glitter: g), [model.face]), whole),
+        ],
+      ))!;
+      expect(n[0], lessThan(n[1] * 0.6));
+      expect(n[2], greaterThan(n[1]));
+    });
+  });
+
+  group('살 위에만', () {
+    testWidgets('머리카락·손이 덮은 자리엔 글리터가 안 떠 있는다', (tester) async {
+      final m = model.face.mesh!;
+      // 얼굴 오른쪽 볼만 검은 머리가 덮은 것처럼.
+      final nose = m[4 * 3];
+      final cover = FacePatch.of(m, (x, y) => x > nose + 0.05 ? (38, 26, 28) : (232, 196, 180));
+      final f = faceFxOf(fx('silver_dew'));
+      final (free, hid) = (await tester.runAsync(
+        () async => (
+          await render(f, [geometryOfMesh(m)]),
+          await render(f, [geometryOfMesh(m, patch: cover)]),
+        ),
+      ))!;
+      final right = Rect.fromLTRB((nose + 0.09) * 400, 0, 400, 400);
+      final left = Rect.fromLTRB(0, 0, nose * 400, 400);
+      expect(inked(free, right), greaterThan(80));
+      expect(inked(hid, right), lessThan(inked(free, right) * 0.08));
+      expect(inked(hid, left), greaterThan(inked(free, left) * 0.6), reason: '안 덮인 쪽은 그대로');
+    });
+  });
+
+  group('안경', () {
+    testWidgets('두 눈 위에 걸리고, 기울이면 같이 기울고, 작은 얼굴엔 작게', (tester) async {
+      final f = faceFxOf(fx('geek'));
+      final (a, b, c) = (await tester.runAsync(
+        () async => (
+          await render(f, [testFace()]),
+          await render(f, [testFace(tilt: 0.35)]),
+          await render(f, [testFace(size: 0.4)]),
+        ),
+      ))!;
+      final p = MeshFace.of(testFace(), size)!;
+      final mid = (p.eyeL + p.eyeR) / 2;
+      final band = Rect.fromCenter(center: mid, width: 3 * p.e, height: 1.4 * p.e);
+      expect(inked(a, band), greaterThan(inked(a, whole) * 0.8));
+      final low = Rect.fromCenter(
+        center: p.eyeR + Offset(0.2 * p.e, 0.75 * p.e),
+        width: 0.5 * p.e,
+        height: 0.2 * p.e,
+      );
+      expect(inked(b, low), greaterThan(inked(a, low) + 20), reason: '기울이면 오른쪽 알이 내려온다');
+      expect(inked(c, whole), lessThan(inked(a, whole) * 0.35));
+    });
+  });
+
+  group('이상한 값 (나중에 사람이 만든 효과도 같은 길로 읽는다)', () {
+    testWidgets('모르는 재료·글자·빈 그림·터무니없는 수가 와도 멈추지 않고, 아는 것만 그린다', (tester) async {
+      final odd = [
+        made([
+          {'firework': 3, 'scatter': 'many'},
+        ]),
+        made([
+          {
+            'scatter': {'per': 1e12, 'size': 'big', 'where': 7, 'cols': <Object?>[]},
+          },
+          {
+            'gems': {'points': 'x', 'size': -4},
+          },
+          {
+            'tint': {'x': null, 'size': 0, 'color': 5},
+          },
+          {
+            'art': {'path': 'M L Q zz 3', 'on': 'nowhere', 'size': 0},
+          },
+          {
+            'glasses': {'shape': 9, 'w': 'wide'},
+          },
+        ]),
+        made([
+          {
+            'scatter': {
+              'per': -5,
+              'where': [
+                {
+                  'line': [999, -3, 'a'],
+                },
+              ],
+            },
+          },
+          {
+            'art': {'path': 'M0 0 L1 0 L1 1 Z', 'fill': 'notacolor', 'x': 1e9, 'on': 'skin'},
+          },
+        ]),
+        FaceFx(FxRecipe(const {}), 1),
+      ];
+      final watch = Stopwatch()..start();
+      await tester.runAsync(() async {
+        for (final f in odd) {
+          await render(f, [model.face]);
+          await render(f, [testFace()], t: 0.5);
+        }
+      });
+      expect(watch.elapsed, lessThan(const Duration(seconds: 20)), reason: '큰 수로 폰을 멈추지 못한다');
+      expect(odd.first.recipe.isEmpty, isTrue);
+    });
+  });
+
+  test('얼굴 그물 자료: 삼각형이 있는 점만 가리키고, 좌우 짝은 두 번 바꾸면 제자리', () {
+    expect(meshTriangles.every((i) => i >= 0 && i < MeshFace.count), isTrue);
+    expect(meshCanon, hasLength(MeshFace.count * 3));
+    expect(meshUv, hasLength(MeshFace.count * 2));
+    for (var i = 0; i < MeshFace.count; i++) {
+      expect(meshMate[meshMate[i]], i);
+    }
+    expect(meshMate[33], 263);
+  });
+
+  testWidgets('효과 판: 글리터 묶음이 있고, 칸마다 실제 효과 그림이 그려진다', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [faceModelProvider.overrideWith((_) => model)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showFaceEffectSheet(
+                context,
+                catalog: FaceEffectCatalog(builtInFaceEffectGroups, builtInFaceEffects),
+                selected: null,
+                wearsGlasses: false,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.faceEffectGroupGlitter));
+    await tester.pumpAndSettle();
+    for (final e in builtInFaceEffects.where((e) => e.group == 'glitter').take(6)) {
+      final tile = find.byKey(ValueKey('faceFx.${e.id}'));
+      expect(tile, findsOneWidget, reason: e.id);
+      expect(find.descendant(of: tile, matching: find.byType(CustomPaint)), findsWidgets);
+    }
+    expect(
+      find.byKey(const ValueKey('faceFx.cat_glitter')),
+      findsNothing,
+      reason: '다른 묶음 효과는 안 보임',
+    );
   });
 
   testWidgets('저장기는 효과 다음에 얼굴 효과를 결과 그림 위에 그린다', (tester) async {

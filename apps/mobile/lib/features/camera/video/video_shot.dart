@@ -1,6 +1,6 @@
 import 'package:beauty_engine/beauty_engine.dart';
-import 'package:beautychange/features/camera/face_fx/face_fx_paint.dart';
-import 'package:beautychange/features/camera/face_fx/face_pose.dart';
+import 'package:beautychange/features/camera/fx/face_fx.dart';
+import 'package:beautychange/features/camera/fx/face_smooth.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:edit_core/edit_core.dart';
@@ -98,7 +98,7 @@ class VideoShot {
     required this.hasSound,
     this.filterId,
     this.faceEffect,
-    this.faceParts = const [],
+    this.faceFx,
     this.maxLongEdge,
     this.cropAt = _middle,
   });
@@ -128,7 +128,7 @@ class VideoShot {
 
   /// 얼굴에 그려진 얼굴 효과 (찍는 동안 얼굴이 한 번이라도 보였을 때만).
   final FaceEffectDef? faceEffect;
-  final List<FacePart> faceParts;
+  final FaceFx? faceFx;
 
   /// 저장할 때 긴 변의 상한 (4K 앨범 영상). null 이면 원본 크기.
   final double? maxLongEdge;

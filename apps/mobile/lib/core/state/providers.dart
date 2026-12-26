@@ -9,6 +9,7 @@ import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:beautychange/features/editor/face_parts.dart';
 import 'package:beautychange/features/editor/live/auto_tone_sampler.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
@@ -36,7 +37,7 @@ final cameraEngineProvider = Provider<CameraEngine>(
     LiveCameraEngine(
       source: PluginCameraSource(),
       exporter: ref.watch(dartExporterProvider),
-      faces: MlKitFrameFaceFinder(),
+      faces: MeshFrameFaceFinder(fallback: MlKitFrameFaceFinder()),
       heat: () async => (await ref.read(deviceInfoSourceProvider).info()).thermalLevel,
       soundAllowed: () async =>
           (await ref.read(permissionGatewayProvider).status(PermissionKind.microphone)).usable,

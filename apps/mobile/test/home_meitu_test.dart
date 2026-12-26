@@ -189,7 +189,7 @@ void main() {
     expect(find.text(en.homeBannerTitle), findsNothing);
   });
 
-  testWidgets('결제 화면은 어두운 판이고 키 큰 화면에서는 PRO 필터 사진 줄이 있다', (tester) async {
+  testWidgets('결제 화면은 어두운 판이고 키 큰 화면에서는 PRO 얼굴 효과 사진 줄이 있다', (tester) async {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
     expect(find.byKey(const ValueKey('paywall.hero')), findsOneWidget);

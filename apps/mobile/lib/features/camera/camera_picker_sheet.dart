@@ -208,7 +208,6 @@ class _LookCard extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
     final label = slotLabel(l, slot);
-    final pro = slot.filter?.isPro ?? false;
     final still = cards;
     final face = switch (slot.saved?.faceEffect) {
       final id? => ref.read(faceEffectCatalogProvider).byId(id),
@@ -217,7 +216,7 @@ class _LookCard extends ConsumerWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: [label, if (pro) 'PRO'].join(', '),
+      label: label,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -256,26 +255,6 @@ class _LookCard extends ConsumerWidget {
                       decoration: BoxDecoration(
                         border: Border.all(color: p.onCamera, width: 2.5),
                         borderRadius: BorderRadius.circular(BcRadius.md),
-                      ),
-                    ),
-                  if (pro)
-                    Positioned(
-                      left: BcSpace.xs,
-                      top: BcSpace.xs,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: p.accent,
-                          borderRadius: BorderRadius.circular(BcRadius.pill),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: BcSpace.xs),
-                          child: Text(
-                            'PRO',
-                            textScaler: TextScaler.noScaling,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: p.onAccent),
-                          ),
-                        ),
                       ),
                     ),
                 ],

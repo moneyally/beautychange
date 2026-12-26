@@ -7,7 +7,6 @@ import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
-import 'package:beautychange/features/paywall/paywall_page.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,8 +19,7 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-final FilterDef proFilter = builtInFilters.firstWhere((f) => f.isPro);
-final FilterDef freeFilter = builtInFilters.firstWhere((f) => !f.isPro && f.id != 'original');
+final FilterDef freeFilter = builtInFilters.firstWhere((f) => f.id != 'original');
 
 /// 카메라를 열고 [filter] 로 찍은 확인 화면까지. [keepRaw] = 엔진이 필터 입히기 전 사진을 남김.
 Future<TestApp> shoot(
@@ -133,19 +131,6 @@ void main() {
     expect(find.text(en.captureSavedToast), findsNothing);
   });
 
-  testWidgets('무료 + PRO 필터는 공유도 저장과 같은 판정을 거친다', (tester) async {
-    final app = await shoot(tester, filter: proFilter);
-    await tester.tap(find.byKey(const ValueKey('camera.review.share')));
-    await settle(tester);
-    expect(find.text(en.captureProTitle), findsOneWidget);
-    expect(app.sharer.shared, isEmpty);
-    await tester.tap(find.text(en.captureWithoutProButton));
-    await settle(tester);
-    expect(filtersOf(app.render.exports.single), isEmpty);
-    expect(app.sharer.shared, hasLength(1));
-    expect(app.media.saved, isEmpty);
-  });
-
   testWidgets('원본 보기는 누르고 있는 동안만, 다시 찍기는 카메라로 돌아간다', (tester) async {
     final app = await shoot(tester, filter: freeFilter);
     String path() =>
@@ -212,59 +197,22 @@ void main() {
     expect(angleOf(app.render.exports.single), isNull);
   });
 
-  testWidgets('무료 + PRO 필터: 저장하면 고르게 하고, 필터 빼고 저장 = 입히기 전 사진을 그대로', (tester) async {
-    final app = await shoot(tester, filter: proFilter);
-    await tapSave(tester);
-    expect(find.text(en.captureProTitle), findsOneWidget);
-    expect(find.text(en.captureProBody), findsOneWidget);
-    expect(app.render.exports, isEmpty);
-    expect(app.media.saved, isEmpty);
-
-    await tester.tap(find.text(en.captureWithoutProButton));
-    await settle(tester);
-    final r = app.render.exports.single;
-    expect(r.sourcePath, '/fake/capture_1_raw.jpg');
-    expect(filtersOf(r), isEmpty);
-    expect(app.media.saved, [r.outPath]);
-    expect(find.text(en.captureSavedToast), findsOneWidget);
-    expect(find.byKey(const ValueKey('camera.review.save')), findsNothing); // 다시 찍을 수 있게 닫힘
-  });
-
-  testWidgets('무료 + PRO 필터: PRO 알아보기는 결제 화면으로 가고 저장은 안 한다', (tester) async {
-    final app = await shoot(tester, filter: proFilter);
-    await tapSave(tester);
-    await tester.tap(find.text(en.exportSeeProButton));
-    await settle(tester);
-    expect(find.byType(PaywallPage), findsOneWidget);
-    expect(app.media.saved, isEmpty);
-  });
-
   testWidgets('PRO 사용자는 고르지 않고 원본 위에 찍은 필터·세기 그대로 저장한다', (tester) async {
-    final app = await shoot(tester, filter: proFilter, pro: true);
+    final app = await shoot(tester, filter: freeFilter, pro: true);
     await tapSave(tester);
-    expect(find.text(en.captureProTitle), findsNothing);
     final r = app.render.exports.single;
     expect(r.sourcePath, '/fake/capture_1_raw.jpg');
-    expect(filtersOf(r), [(proFilter.id, 70)]);
+    expect(filtersOf(r), [(freeFilter.id, 70)]);
     expect(r.watermark, isFalse);
     expect(r.maxLongEdge, 0);
     expect(app.media.saved, [r.outPath]);
   });
 
-  testWidgets('무료 필터는 무료 사용자도 바로 저장된다', (tester) async {
+  testWidgets('무료 사용자도 필터 그대로 바로 저장된다 (필터는 전부 무료)', (tester) async {
     final app = await shoot(tester, filter: freeFilter);
     await tapSave(tester);
-    expect(find.text(en.captureProTitle), findsNothing);
     expect(filtersOf(app.render.exports.single), [(freeFilter.id, 70)]);
     expect(app.media.saved, hasLength(1));
-  });
-
-  testWidgets('입히기 전 사진을 못 남기는 엔진이면 필터를 뺄 수 없다고 하고 PRO 로만 안내한다', (tester) async {
-    final app = await shoot(tester, filter: proFilter, keepRaw: false);
-    await tapSave(tester);
-    expect(find.text(en.captureProBodyBaked), findsOneWidget);
-    expect(find.text(en.captureWithoutProButton), findsNothing);
-    expect(app.media.saved, isEmpty);
   });
 
   testWidgets('원본 없는 엔진이라도 무료 필터면 찍은 사진을 다시 입히지 않고 저장한다', (tester) async {
@@ -311,7 +259,7 @@ void main() {
   });
 
   testWidgets('[편집]은 필터 입히기 전 사진 + 찍은 필터·세기 한 줄로 연다 (편집기에서 바꾸거나 뺄 수 있게)', (tester) async {
-    final app = await shoot(tester, filter: proFilter);
+    final app = await shoot(tester, filter: freeFilter);
     await tester.tap(find.byKey(const ValueKey('camera.review.edit')));
     await settle(tester);
     final page = tester.widget<EditorPage>(find.byType(EditorPage));
@@ -323,12 +271,12 @@ void main() {
     );
     final ops = app.container.read(editorControllerProvider(args)).stack.active;
     expect(ops.map((o) => (o.type, o.params['filter'], o.params['amount'])), [
-      ('filter.lut', proFilter.id, 70),
+      ('filter.lut', freeFilter.id, 70),
     ]);
   });
 
   testWidgets('원본 없는 엔진이면 [편집]은 예전처럼 찍은 사진만 연다', (tester) async {
-    await shoot(tester, filter: proFilter, keepRaw: false);
+    await shoot(tester, filter: freeFilter, keepRaw: false);
     await tester.tap(find.byKey(const ValueKey('camera.review.edit')));
     await settle(tester);
     final page = tester.widget<EditorPage>(find.byType(EditorPage));
@@ -389,7 +337,6 @@ void main() {
       await tapSave(tester);
       expect(find.text(en.captureProFaceTitle), findsOneWidget);
       expect(find.text(en.captureProFaceBody), findsOneWidget);
-      expect(find.text(en.captureWithoutProButton), findsNothing, reason: '효과는 뺄 수 없다');
       expect(app.media.saved, isEmpty);
     });
 

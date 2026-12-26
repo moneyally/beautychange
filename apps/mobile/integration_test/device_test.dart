@@ -720,7 +720,7 @@ void main() {
       albumVideo = copy.path;
       unawaited(router.push(Routes.video));
       await until(tester, '앨범 영상 재생', () => key('video.save').evaluate().isNotEmpty);
-      final film = videoFilters.firstWhere((f) => !f.isPro);
+      final film = videoFilters.first;
       await tester.tap(key('video.filter.${film.id}').first);
       await wait(tester, 1500);
       await shot(tester, '34_album_video');

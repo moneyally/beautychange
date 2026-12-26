@@ -1,4 +1,3 @@
-import 'package:edit_core/src/registry/tool_def.dart';
 import 'package:meta/meta.dart';
 
 /// 카메라 렌즈 방향.
@@ -25,7 +24,6 @@ class FilterDef {
     required this.version,
     required this.category,
     required this.label,
-    required this.tier,
     required this.rearIntensity,
     required this.skinProtect,
     this.frontIntensity,
@@ -44,8 +42,6 @@ class FilterDef {
   final String category;
   final String label;
 
-  /// free 또는 pro (credit 은 쓰지 않는다).
-  final ToolTier tier;
   final int rearIntensity;
 
   /// 0~100. 엔진이 피부 마스크 위에서 결과의 색상·채도를 원래 피부 쪽으로 되돌리는 정도.
@@ -71,8 +67,6 @@ class FilterDef {
 
   /// 팩에 넣은 LUT PNG 해시. null 이면 아직 만들지 않음.
   final String? sha256;
-
-  bool get isPro => tier == ToolTier.pro;
 
   /// 렌즈별 기본 강도.
   int defaultIntensity(CameraLens lens, {required double frontScale}) => switch (lens) {

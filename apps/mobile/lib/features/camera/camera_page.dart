@@ -394,14 +394,14 @@ class _CameraPageState extends ConsumerState<CameraPage>
     if (ref.read(cameraControllerProvider).status == CameraStatus.idle) await _start();
   }
 
-  /// 확인 화면 [저장] — 편집기 저장과 같은 순서 (권한 → 판정 → 저장기 → 보관함). PRO 필터로 찍은 무료 사용자는
-  /// 결제창으로 바로 보내지 않고 고르게 한다: 필터 빼고 저장 / PRO 알아보기 (ADR 0019 보탬).
+  /// 확인 화면 [저장] — 편집기 저장과 같은 순서 (권한 → 판정 → 저장기 → 보관함). PRO 얼굴 효과로 찍은
+  /// 무료 사용자에게는 결제창으로 바로 보내지 않고 먼저 알려 준다 (ADR 0019 보탬).
   /// [share] 면 보관함에 넣지 않고 같은 결과를 시스템 공유 창으로 보낸다 (보관함 권한을 묻지 않는다).
-  Future<void> _saveCapture({bool withoutPro = false, bool share = false}) async {
+  Future<void> _saveCapture({bool share = false}) async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await _saveOnce(withoutPro: withoutPro, share: share);
+      await _saveOnce(share: share);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -409,7 +409,19 @@ class _CameraPageState extends ConsumerState<CameraPage>
 
   var _saving = false;
 
-  Future<void> _saveOnce({required bool withoutPro, required bool share}) async {
+  /// PRO 얼굴 효과로 찍었다 (사진에 같이 그려져 뺄 수 없다). PRO 를 보겠다면 true.
+  Future<bool> _askProFace(String body) async {
+    final l = AppLocalizations.of(context);
+    return await showBcSheet(
+          context,
+          title: l.captureProFaceTitle,
+          body: body,
+          primary: l.exportSeeProButton,
+        ) ??
+        false;
+  }
+
+  Future<void> _saveOnce({required bool share}) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final permission = share
@@ -419,33 +431,17 @@ class _CameraPageState extends ConsumerState<CameraPage>
     final outcome = await _camera.saveCapture(
       toLibrary: permission.usable,
       album: l.appName,
-      withoutPro: withoutPro,
       turns: _turns,
     );
     if (!mounted) return;
     switch (outcome) {
-      case SaveNeedsPro(:final canSaveWithout, :final lockedTools):
-        final face = lockedTools.contains(proFaceEffectLock);
-        final choice = await showBcSheet(
-          context,
-          title: face ? l.captureProFaceTitle : l.captureProTitle,
-          body: face
-              ? l.captureProFaceBody
-              : canSaveWithout
-              ? l.captureProBody
-              : l.captureProBodyBaked,
-          primary: canSaveWithout ? l.captureWithoutProButton : l.exportSeeProButton,
-          secondary: canSaveWithout ? l.exportSeeProButton : null,
-        );
-        if (!mounted || choice == null) return;
-        if (canSaveWithout && choice) {
-          await _saveOnce(withoutPro: true, share: share);
-          return;
-        }
+      case SaveNeedsPro():
+        if (!await _askProFace(l.captureProFaceBody)) return;
+        if (!mounted) return;
         await context.push(Routes.paywallFor(EvTrigger.proToolSave));
         // 결제했으면 바로 다시 저장한다.
         if (mounted && ref.read(entitlementsProvider).isPro) {
-          await _saveOnce(withoutPro: false, share: share);
+          await _saveOnce(share: share);
         }
       case SaveDone(inLibrary: true):
         unawaited(HapticFeedback.mediumImpact());
@@ -879,7 +875,6 @@ class _CameraPageState extends ConsumerState<CameraPage>
     required Duration length,
     required bool sound,
     required bool share,
-    bool withoutPro = false,
   }) async {
     if (_videoProgress != null) return;
     final l = AppLocalizations.of(context);
@@ -897,7 +892,6 @@ class _CameraPageState extends ConsumerState<CameraPage>
         toLibrary: permission.usable,
         sound: sound,
         album: l.appName,
-        withoutPro: withoutPro,
         onProgress: (v) {
           if (mounted && _videoProgress != null) setState(() => _videoProgress = v);
         },
@@ -906,22 +900,14 @@ class _CameraPageState extends ConsumerState<CameraPage>
       if (mounted) setState(() => _videoProgress = null);
     }
     if (!mounted) return;
-    Future<void> again({required bool withoutPro}) =>
-        _saveVideo(file: file, length: length, sound: sound, share: share, withoutPro: withoutPro);
     switch (outcome) {
-      case SaveNeedsPro(:final canSaveWithout, :final lockedTools):
-        final face = lockedTools.contains(proFaceEffectLock);
-        final choice = await showBcSheet(
-          context,
-          title: face ? l.captureProFaceTitle : l.captureProTitle,
-          body: face ? l.videoProFaceBody : l.captureProBody,
-          primary: canSaveWithout ? l.captureWithoutProButton : l.exportSeeProButton,
-          secondary: canSaveWithout ? l.exportSeeProButton : null,
-        );
-        if (!mounted || choice == null) return;
-        if (canSaveWithout && choice) return await again(withoutPro: true);
+      case SaveNeedsPro():
+        if (!await _askProFace(l.videoProFaceBody)) return;
+        if (!mounted) return;
         await context.push(Routes.paywallFor(EvTrigger.proToolSave));
-        if (mounted && ref.read(entitlementsProvider).isPro) await again(withoutPro: false);
+        if (mounted && ref.read(entitlementsProvider).isPro) {
+          await _saveVideo(file: file, length: length, sound: sound, share: share);
+        }
       case SaveDone(inLibrary: true):
         unawaited(HapticFeedback.mediumImpact());
         _camera.clearVideo();
@@ -2024,7 +2010,7 @@ class _FilterNameToast extends StatelessWidget {
               ),
               if (f != null)
                 Text(
-                  [filterCategoryLabel(l, f.category), if (f.isPro) 'PRO'].join(' · '),
+                  filterCategoryLabel(l, f.category),
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: Colors.white70,
                     shadows: const [Shadow(blurRadius: 6)],

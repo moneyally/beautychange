@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
-import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
@@ -97,8 +96,7 @@ class _Rig {
   }
 }
 
-final String _free = videoFilters.firstWhere((f) => !f.isPro).id;
-final String _pro = videoFilters.firstWhere((f) => f.isPro).id;
+final String _free = videoFilters.first.id;
 
 Future<void> _pickFilter(WidgetTester tester, String id) async {
   await tester.scrollUntilVisible(
@@ -222,24 +220,6 @@ void main() {
     await _Rig.save(tester);
     expect(r.job.look.smooth, greaterThan(0), reason: '비교 중에 저장해도 고른 대로');
     expect(look.skin.smooth, greaterThan(0));
-  });
-
-  testWidgets('PRO 필터는 저장할 때 묻고, 빼고 저장하면 피부만 남는다', (tester) async {
-    final r = _Rig();
-    await r.open(tester);
-    await _pickFilter(tester, _pro);
-    await _Rig.save(tester);
-    expect(r.renderer.jobs, isEmpty);
-    expect(find.text(en.videoEditProTitle), findsOneWidget);
-    await tester.tap(find.text(en.videoEditWithoutPro));
-    await _Rig.settle(tester);
-    for (var i = 0; i < 12; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(r.job.look.intensity, 0);
-    expect(r.app.media.saved, hasLength(1));
-    expect(r.app.container.read(entitlementsProvider).isPro, isFalse);
   });
 
   testWidgets('소리를 끄면 소리 없이 굽고, 저장한 뒤 공유는 다시 굽지 않는다', (tester) async {

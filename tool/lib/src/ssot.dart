@@ -397,7 +397,6 @@ class FilterSpec {
     required this.version,
     required this.category,
     required this.label,
-    required this.tier,
     required this.rear,
     required this.front,
     required this.frontLut,
@@ -415,7 +414,6 @@ class FilterSpec {
   final String version;
   final String category;
   final String label;
-  final String tier;
   final int rear;
   final int? front;
   final String? frontLut;
@@ -473,7 +471,6 @@ class FiltersSpec {
           'version',
           'category',
           'label',
-          'tier',
           'intensity',
           'variants',
           'effects',
@@ -528,7 +525,6 @@ class FiltersSpec {
           version: f.str('version', pattern: RegExp(r'^\d+\.\d+$')),
           category: category,
           label: f.str('label', pattern: RegExp(r'^filter[A-Z][A-Za-z0-9]*$')),
-          tier: f.oneOf('tier', const ['free', 'pro']),
           rear: intensity.integer('rear', min: 0, max: 100),
           front: intensity.optInt('front', min: 0, max: 100),
           frontLut: variants.optStr('front_lut', pattern: RegExp(r'^[a-z0-9_]+$')),

@@ -66,7 +66,6 @@ void main() {
       file: const Size(90, 160),
       length: const Duration(seconds: 2),
       outPath: 'b.mp4',
-      withFilter: true,
       sound: false,
       speed: speed,
     );

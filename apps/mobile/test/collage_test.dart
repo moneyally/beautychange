@@ -13,7 +13,6 @@ import 'package:beautychange/features/collage/collage_stage.dart';
 import 'package:beautychange/features/editor/editor_page.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
-import 'package:beautychange/features/paywall/paywall_page.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -190,8 +189,7 @@ void main() {
   });
 
   group('필터', () {
-    final free = builtInFilters.firstWhere((f) => !f.isPro).id;
-    final pro = builtInFilters.firstWhere((f) => f.isPro).id;
+    final free = builtInFilters.first.id;
 
     testWidgets('필터 탭은 모든 사진에, 사진을 고르면 그 사진에만', (tester) async {
       await open(tester, 2);
@@ -201,30 +199,6 @@ void main() {
       await tap(tester, 'collage.cell.1');
       await tap(tester, 'editor.filter.none');
       expect(now(tester).photos.map((p) => p!.filter), [free, null]);
-    });
-
-    testWidgets('PRO 필터를 입히고 저장하면 고르게 한다: 빼고 저장 / PRO 보기', (tester) async {
-      final a = await open(tester, 2);
-      await tap(tester, 'collage.tab.filter');
-      await tester.scrollUntilVisible(
-        key('editor.filter.$pro'),
-        120,
-        scrollable: find.descendant(of: key('editor.filters'), matching: find.byType(Scrollable)),
-      );
-      await tap(tester, 'editor.filter.$pro');
-      await tap(tester, 'collage.save');
-      expect(find.text(en.exportProTitle), findsOneWidget);
-      expect(maker.rendered, isEmpty);
-      await tester.tap(find.text(en.exportWithoutProButton));
-      await tester.pumpAndSettle();
-      expect(maker.rendered.single.photos.map((p) => p!.filter), [null, null]);
-      expect(a.media.saved, hasLength(1));
-      await tester.tap(find.text(en.exportContinue));
-      await tester.pumpAndSettle();
-      await tap(tester, 'collage.save');
-      await tester.tap(find.text(en.exportSeeProButton));
-      await tester.pumpAndSettle();
-      expect(find.byType(PaywallPage), findsOneWidget);
     });
   });
 

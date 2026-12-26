@@ -395,19 +395,22 @@ void main() {
       expect(find.byKey(const ValueKey('camera.videoReview.sound')), findsNothing);
     });
 
-    testWidgets('PRO 필터로 찍은 무료 사용자는 필터를 빼고 저장할 수 있다', (tester) async {
+    testWidgets('무료 사용자도 필터 그대로 바로 저장한다 (필터는 전부 무료)', (tester) async {
       final r = _Rig();
-      final pro = builtInFilters.firstWhere((f) => f.tier == ToolTier.pro);
-      r.camera.layer = FilterLayer.of(pro, CameraLens.front, 80);
+      final f = builtInFilters.firstWhere((f) => f.id == 'portrait_apricot');
+      r.camera.layer = FilterLayer.of(f, CameraLens.front, 80);
       await r.open(tester);
       await r.record(tester);
       await tester.tap(find.byKey(const ValueKey('camera.videoReview.save')));
       await tester.pumpAndSettle();
-      expect(r.renderer.jobs, isEmpty);
-      await tester.tap(find.text(en.captureWithoutProButton));
-      await tester.pumpAndSettle();
-      expect(r.renderer.jobs.single.look.lutSize, 0);
+      // 색표는 진짜 시간에 풀린다.
+      for (var i = 0; i < 100 && r.app!.media.saved.isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      expect(r.renderer.jobs.single.look.lutSize, greaterThan(0));
       expect(r.app!.media.saved, hasLength(1));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('뒤로 가기는 카메라 화면을 나가지 않고 다시 찍기로 간다', (tester) async {

@@ -7,12 +7,13 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
+import 'package:beautychange/features/camera/fx/face_model.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
-import 'package:beautychange/features/paywall/paywall_page.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -82,6 +83,7 @@ void main() {
       final t = DateTime(2026, 12, 20);
       // 카드 그림은 화면을 띄우기 전에 진짜 시간으로 다 구워 둔다 (화면 안에서 시작한 굽기는 시험 시계에 묶여 안 끝난다).
       final thumbs = FilterThumbs(luts: LutCache());
+      FacePhoto? model;
       await tester.runAsync(() async {
         await thumbs.sample();
         if (name == '02_templates' || name.startsWith('06')) {
@@ -95,9 +97,8 @@ void main() {
           }
         }
         if (name == '07_paywall') {
-          for (final f in paywallFilters) {
-            await thumbs.of(f);
-          }
+          // 견본 얼굴 (PRO 얼굴 효과를 그릴 사진).
+          model = await ProviderContainer().read(faceModelProvider.future);
         }
       });
       final app = TestApp(
@@ -123,6 +124,7 @@ void main() {
         // 지우기 화면엔 견본 사진(가상 인물)을 띄운다.
         extraOverrides: [
           filterThumbsProvider.overrideWithValue(thumbs),
+          if (model case final m?) faceModelProvider.overrideWith((_) => m),
           aiErasePhotoLoaderProvider.overrideWithValue(
             (_) async => img.encodePng(
               img.decodeWebP(File('assets/brand/filter_sample.webp').readAsBytesSync())!,

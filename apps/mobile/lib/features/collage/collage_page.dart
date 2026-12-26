@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/app/router.dart';
-import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
@@ -220,36 +219,6 @@ class _CollagePageState extends ConsumerState<CollagePage> {
     if (await _confirmLeave() && mounted) context.popOrHome();
   }
 
-  /// PRO 필터가 들어 있으면 고르게 한다 (편집기 저장과 같은 창). 그대로 갈 콜라주, 그만두면 null.
-  Future<Collage?> _allowed() async {
-    final gate = ref.read(paywallGateProvider);
-    bool locked(CollagePhoto? p) {
-      final plan = p == null ? null : CollageMaker.planOf(p);
-      return plan != null && !gate.export(plan, ref.read(entitlementsProvider)).allowed;
-    }
-
-    if (!_c.photos.any(locked)) return _c;
-    final l = AppLocalizations.of(context);
-    final without = await showBcSheet(
-      context,
-      title: l.exportProTitle,
-      body: l.exportProBody,
-      primary: l.exportWithoutProButton,
-      secondary: l.exportSeeProButton,
-    );
-    if (without == null || !mounted) return null;
-    if (without) {
-      return _c.copyWith(
-        photos: [
-          for (final p in _c.photos)
-            if (locked(p)) p!.withFilter(null, 100) else p,
-        ],
-      );
-    }
-    await context.push(Routes.paywallFor(EvTrigger.proToolSave));
-    return mounted && !_c.photos.any(locked) ? _c : null;
-  }
-
   Future<String?> _render(Collage c, {required int longEdge, required bool watermark}) async {
     setState(() => _busy = true);
     try {
@@ -269,8 +238,7 @@ class _CollagePageState extends ConsumerState<CollagePage> {
 
   Future<void> _save() async {
     final l = AppLocalizations.of(context);
-    final c = await _allowed();
-    if (c == null || !mounted) return;
+    final c = _c;
     final permission = await ensurePermission(context, ref, PermissionKind.photosAdd);
     if (!mounted) return;
     final decision = ref
@@ -306,8 +274,7 @@ class _CollagePageState extends ConsumerState<CollagePage> {
 
   /// 편집기로 넘겨 글자·스티커 붙이기. 표시·크기 제한은 편집기가 저장할 때 정한다.
   Future<void> _decorate() async {
-    final c = await _allowed();
-    if (c == null || !mounted) return;
+    final c = _c;
     final path = await _render(c, longEdge: DartExporter.maxLongEdge, watermark: false);
     if (path == null || !mounted) return;
     await context.push(Routes.editorWith(source: path, category: ToolCategory.decor));

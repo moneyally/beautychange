@@ -56,8 +56,7 @@ class RenderPlan {
     required this.pendingAiOpIds,
     required this.hash,
     this.baked = const [],
-    Map<String, FilterDef>? filters,
-  }) : _catalog = filters;
+  });
 
   /// [stack] 에서 렌더 계획을 만든다.
   factory build(
@@ -156,7 +155,6 @@ class RenderPlan {
       pendingAiOpIds: List.unmodifiable(pending),
       hash: _hash(sourceId, baseRef, steps, catalog),
       baked: List.unmodifiable(baked),
-      filters: catalog,
     );
   }
 
@@ -177,10 +175,7 @@ class RenderPlan {
   bool get isEmpty => steps.isEmpty && baseImageRef == null;
 
   /// 한 얼굴에만 건 단계가 있는 얼굴들 (`OpTarget.faceId`, ADR 0037).
-  Set<int> get faceIds => {
-    for (final s in steps)
-      ?s.op.target.faceId,
-  };
+  Set<int> get faceIds => {for (final s in steps) ?s.op.target.faceId};
 
   /// 이 얼굴에 보이는 단계: 모두에게 건 것 + 이 얼굴에만 건 것. [faceId] 가 null 이면 모두에게 건 것만.
   /// 같은 도구가 둘 다 있으면 나중에 적용한 것이 뒤에 온다 (단계 안 정렬이 적용 순서) → 읽는 쪽은 뒤의 값을 쓴다.
@@ -195,16 +190,6 @@ class RenderPlan {
     for (final s in [...baked, ...steps])
       if (s.tool.tier == ToolTier.pro) s.tool.id,
   };
-
-  /// 계획에 쓰인 PRO 필터 id (AI 결과에 구워진 것 포함).
-  Set<String> get proFilterIds => {
-    for (final s in [...baked, ...steps])
-      if (_filterOf(s)?.isPro ?? false) _filterOf(s)!.id,
-  };
-
-  final Map<String, FilterDef>? _catalog;
-
-  FilterDef? _filterOf(RenderStep s) => _lookup(_catalog ?? _builtInFilters, s);
 
   static final Map<String, FilterDef> _builtInFilters = {for (final f in builtInFilters) f.id: f};
 

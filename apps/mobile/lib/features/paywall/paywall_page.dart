@@ -15,7 +15,7 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
-import 'package:beautychange/features/templates/filter_thumbs.dart';
+import 'package:beautychange/features/camera/fx/face_fx_thumb.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -142,7 +142,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
     final rc = ref.watch(remoteConfigProvider);
     final offers = ref.watch(storeOffersProvider);
 
-    // 결제 화면은 늘 어두운 판 (메이투 배치 참고, 오너 2026-12-21): 위에 PRO 필터를 입힌 사진 줄.
+    // 결제 화면은 늘 어두운 판 (메이투 배치 참고, 오너 2026-12-21): 위에 PRO 얼굴 효과를 그린 사진 줄.
     return Theme(
       data: buildTheme(Brightness.dark),
       child: Builder(builder: (context) => _scaffold(context, l, rc, offers)),
@@ -175,7 +175,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                   padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
                   children: [
                     if (box.maxHeight >= _tallScreen) ...[
-                      _ProFilters(height: box.maxHeight >= _roomyScreen ? 120 : 84),
+                      _ProEffects(height: box.maxHeight >= _roomyScreen ? 120 : 84),
                       const SizedBox(height: BcSpace.lg),
                     ],
                     Padding(
@@ -184,9 +184,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                     ),
                     const SizedBox(height: BcSpace.lg),
                     for (final b in [
-                      l.paywallBenefitTools(
-                        builtInFilters.where((f) => f.tier == ToolTier.pro).length,
-                      ),
+                      l.paywallBenefitTools(paywallEffects.length),
                       l.paywallBenefitFullSize,
                       ?_creditsBenefit(l, rc, switch (offers) {
                         AsyncData(:final value) => _selected(_plans(value, rc)),
@@ -472,14 +470,14 @@ class _Checkout extends StatelessWidget {
   }
 }
 
-/// 결제 화면에 보여 줄 필터: 묶음마다 첫 PRO 필터.
-final List<FilterDef> paywallFilters = [
-  for (final c in {for (final f in builtInFilters) f.category})
-    ?builtInFilters.where((f) => f.category == c && f.tier == ToolTier.pro).firstOrNull,
+/// 결제 화면에 보여 줄 것: PRO 얼굴 효과 전부.
+final List<FaceEffectDef> paywallEffects = [
+  for (final e in builtInFaceEffects)
+    if (e.tier == ToolTier.pro) e,
 ];
 
-/// PRO 필터를 실제로 입힌 사진 줄 (묶음마다 하나). 옆으로 밀어 볼 수 있다.
-class _ProFilters extends ConsumerWidget {
+/// PRO 얼굴 효과를 견본 얼굴에 실제로 그린 사진 줄. 옆으로 밀어 볼 수 있다.
+class _ProEffects extends StatelessWidget {
   const new({required this.height});
 
   final double height;
@@ -487,11 +485,10 @@ class _ProFilters extends ConsumerWidget {
   static const double _width = 96;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
     final label = Theme.of(context).textTheme.labelMedium;
-    final thumbs = ref.watch(filterThumbsProvider);
     final line = MediaQuery.textScalerOf(context)
         .scale((label?.fontSize ?? 0) * (label?.height ?? 1));
     return SizedBox(
@@ -500,7 +497,7 @@ class _ProFilters extends ConsumerWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
-        itemCount: paywallFilters.length,
+        itemCount: paywallEffects.length,
         separatorBuilder: (_, _) => const SizedBox(width: BcSpace.xs),
         itemBuilder: (_, i) => SizedBox(
           width: _width,
@@ -510,17 +507,14 @@ class _ProFilters extends ConsumerWidget {
               SizedBox(
                 width: _width,
                 height: height,
-                child: FutureBuilder(
-                  future: thumbs.of(paywallFilters[i]),
-                  builder: (_, s) => ColoredBox(
-                    color: p.surface,
-                    child: s.data == null ? null : RawImage(image: s.data, fit: BoxFit.cover),
-                  ),
+                child: ColoredBox(
+                  color: p.surface,
+                  child: FaceFxThumb(effect: paywallEffects[i]),
                 ),
               ),
               const SizedBox(height: BcSpace.xs),
               Text(
-                filterLabel(l, paywallFilters[i].id),
+                faceEffectLabel(l, paywallEffects[i].id),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: label,

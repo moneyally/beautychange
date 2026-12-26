@@ -75,17 +75,13 @@ class PaywallGate {
     }
   }
 
-  /// 필터는 free/pro 두 가지다. PRO 필터도 스와이프로 미리 볼 수 있다.
-  bool canSaveFilter({required bool filterIsPro, required Entitlements e}) =>
-      !filterIsPro || e.isPro;
-
-  /// PRO 도구·필터는 계획이 직접 센다 (AI 결과에 구워진 것 포함). 화면이 따로 넘기지 않는다.
+  /// PRO 도구는 계획이 직접 센다 (AI 결과에 구워진 것 포함). 화면이 따로 넘기지 않는다.
   ExportDecision export(RenderPlan plan, Entitlements e) {
     if (e.isPro) {
       return const ExportDecision(lockedProTools: {}, maxLongEdge: null, watermark: false);
     }
     return ExportDecision(
-      lockedProTools: {...plan.proToolIds, ...plan.proFilterIds},
+      lockedProTools: plan.proToolIds,
       maxLongEdge: freeMaxLongEdge,
       watermark: watermarkEnabled,
     );

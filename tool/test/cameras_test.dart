@@ -53,16 +53,9 @@ void main() {
     );
   });
 
-  test('PRO 필터·PRO 도구는 묶음에 못 넣는다 (카메라는 전부 무료)', () {
+  test('PRO 도구는 묶음에 못 넣는다 (카메라는 전부 무료)', () {
     final ssot = Ssot.load(Repo.find());
-    final proFilter = ssot.filters.filters.firstWhere((f) => f.tier == 'pro').id;
     final proTool = ssot.tools.tools.firstWhere((t) => t.tier == 'pro' && t.presetable).id;
-    expect(
-      check({
-        'filter.lut': {'filter': proFilter, 'amount': 100},
-      }).single,
-      contains('무료 필터가 아님'),
-    );
     expect(check({'filter.lut': lut, proTool: <String, Object?>{}}).single, contains('전부 무료'));
   });
 

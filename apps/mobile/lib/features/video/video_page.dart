@@ -413,12 +413,12 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   bool _dragging = false;
   bool _seeking = false;
 
-  /// 지금 고른 모양. [withPro] 끔 = PRO 필터·효과를 빼고 저장, [original] = 비교하는 동안 아무것도 안 입힘.
+  /// 지금 고른 모양. [withPro] 끔 = PRO 효과를 빼고 저장, [original] = 비교하는 동안 아무것도 안 입힘.
   /// [track] = 저장할 때 얼굴 자리 (자른 칸 0~1).
   VideoShot _shot({bool withPro = true, bool original = false, OverlayTrack? track}) {
     final stage = _stage!;
     final shape = _shape(stage);
-    final f = original || (!withPro && (_filter?.isPro ?? false)) ? null : _filter;
+    final f = original ? null : _filter;
     final e = original || (!withPro && _effect?.tier == ToolTier.pro) ? null : _effect;
     return VideoShot(
       path: _path!,
@@ -581,7 +581,6 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           file: stage.size,
           length: stage.length,
           outPath: out,
-          withFilter: true,
           sound: _sound,
           watermark: decision.watermark,
           start: _start,
@@ -1204,7 +1203,6 @@ class _FilterRowState extends ConsumerState<_FilterRow> {
                 key: ValueKey('video.filter.${f?.id ?? 'none'}'),
                 label: filterLabel(l, f?.id),
                 selected: f?.id == widget.selected?.id,
-                pro: f?.isPro ?? false,
                 width: _cell,
                 height: _cell,
                 onTap: () => widget.onSelect(f),

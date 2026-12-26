@@ -615,7 +615,7 @@ class _FilterCardState extends ConsumerState<_FilterCard> {
                   right: BcSpace.sm,
                   bottom: BcSpace.sm,
                   child: Text(
-                    [label, if (f.isPro) 'PRO'].join(' · '),
+                    label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(color: p.onCamera),

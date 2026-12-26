@@ -131,7 +131,6 @@ String filtersDart(FiltersSpec f) {
       ..writeln('    version: ${dartStr(x.version)},')
       ..writeln('    category: ${dartStr(x.category)},')
       ..writeln('    label: ${dartStr(x.label)},')
-      ..writeln('    tier: ToolTier.${x.tier},')
       ..writeln('    rearIntensity: ${x.rear},')
       ..writeln('    skinProtect: ${x.skinProtect},');
     if (x.front != null) b.writeln('    frontIntensity: ${x.front},');

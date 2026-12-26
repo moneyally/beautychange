@@ -396,7 +396,7 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
   }
 
   /// 새 프로젝트의 첫 편집 기록. 카메라에서 돌려 찍었으면 회전 한 줄, 템플릿 탭에서 필터를 골라 왔으면
-  /// 그 필터 한 줄 (둘 다 되돌리기로 뺄 수 있다). PRO 필터도 넣고, 저장할 때 평소처럼 고르게 한다 (ADR 0019).
+  /// 그 필터 한 줄 (둘 다 되돌리기로 뺄 수 있다).
   EditStack _startStack(DateTime now) {
     var stack = EditStack.empty;
     final turns = args.rotateTurns % 4;
@@ -1179,11 +1179,11 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
   /// PRO 가 필요한 도구가 계획에 들어 있는지 (미리보기 안내용).
   bool get hasLockedPro {
     if (ref.read(entitlementsProvider).isPro) return false;
-    return previewPlan.proToolIds.isNotEmpty || previewPlan.proFilterIds.isNotEmpty;
+    return previewPlan.proToolIds.isNotEmpty;
   }
 
   /// [toLibrary] 는 화면이 보관함 저장 권한을 확인한 결과. [album] 은 Android 폴더 이름.
-  /// [withoutPro] 면 PRO 도구·필터 단계만 빼고 저장한다 (프로젝트 편집 기록은 그대로 — ADR 0019, 저장이 막히지 않게).
+  /// [withoutPro] 면 PRO 도구 단계만 빼고 저장한다 (프로젝트 편집 기록은 그대로 — ADR 0019, 저장이 막히지 않게).
   Future<SaveOutcome> save({
     required bool toLibrary,
     required String album,
@@ -1198,7 +1198,7 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
     final plan = withoutPro ? _planWithoutPro(committedPlan) : committedPlan;
     final decision = ref.read(paywallGateProvider).export(plan, ref.read(entitlementsProvider));
     if (!decision.allowed) {
-      final baked = committedPlan.baked.any((s) => isProStep(committedPlan, s));
+      final baked = committedPlan.baked.any(isProStep);
       return SaveNeedsPro(decision.lockedProTools, canSaveWithout: !withoutPro && !baked);
     }
     // 워터마크·해상도가 다르면 다른 결과다 (PRO 가 된 뒤 깨끗한 사진으로 다시 저장할 수 있게).

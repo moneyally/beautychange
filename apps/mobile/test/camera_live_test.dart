@@ -364,7 +364,7 @@ void main() {
       final exporter = RecordingExporter();
       final e = engine(source, exporter);
       await e.open(const CameraConfig(lens: CameraLens.rear, aspectRatio: 1));
-      final f = builtInFilters.firstWhere((f) => f.isPro);
+      final f = builtInFilters.first;
       await e.setFilter(_layer(f, intensity: 55));
       source.onFrame!(nv21(4, 8, (x, y) => 10 + y * 20));
       final r = await e.capture();
@@ -1543,7 +1543,7 @@ void main() {
       );
       expect(e.liveLook.skin.smooth, closeTo(0.6, 1e-9));
       expect(e.liveLook.skin.brightness, greaterThan(0));
-      final f = builtInFilters.firstWhere((d) => !d.isPro);
+      final f = builtInFilters.first;
       await e.setFilter(_layer(f));
       source.onFrame!(nv21(4, 8, (x, y) => 120));
       final r = await e.capture();

@@ -24,7 +24,6 @@ Future<VideoRenderJob> videoJobOf(
   required Size file,
   required Duration length,
   required String outPath,
-  required bool withFilter,
   required bool sound,
   bool watermark = false,
   Duration start = Duration.zero,
@@ -34,7 +33,7 @@ Future<VideoRenderJob> videoJobOf(
   List<Placed> decor = const [],
 }) async {
   final photo = shot.outputOf(file);
-  final layer = withFilter ? shot.layer : FilterLayer.original;
+  final layer = shot.layer;
   final plan = capturePlan(layer, beauty: shot.beauty);
   final recipe = LiveRecipe.from(plan);
   final fx = recipe.effects;

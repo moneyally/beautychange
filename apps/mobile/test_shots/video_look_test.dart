@@ -57,7 +57,6 @@ void main() {
           file: const Size(270, 480),
           length: const Duration(seconds: 3),
           outPath: '',
-          withFilter: true,
           sound: false,
         );
         final k = job.look;

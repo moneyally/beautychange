@@ -7,7 +7,7 @@ typedef TierTable = Map<String, String>;
 /// SSOT 에서 지금 등급을 읽은 것 (약속 파일의 묶음 이름과 같다).
 Map<String, TierTable> tiersNow(Ssot s) => {
   'tools': {for (final t in s.tools.tools) t.id: t.tier},
-  'filters': {for (final f in s.filters.filters) f.id: f.tier},
+  'filters': {for (final f in s.filters.filters) f.id: 'free'},
   'face_effects': {for (final e in s.faceEffects.effects) e.id: e.tier},
   // 증명사진 규격에는 등급 칸이 없다 = 전부 무료. 돈을 받으려면 여기부터 바뀌어야 한다.
   'id_photos': {for (final p in s.idPhotos.specs) p.id: 'free'},

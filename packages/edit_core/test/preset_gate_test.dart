@@ -174,7 +174,7 @@ void main() {
       );
       final free = gate.export(plan, Entitlements.free);
       expect(free.allowed, isFalse);
-      expect(free.lockedProTools, {'skin.wrinkle', 'portrait_rosy'});
+      expect(free.lockedProTools, {'skin.wrinkle'});
       expect(free.maxLongEdge, 2048);
       expect(free.watermark, isTrue);
       final pro = gate.export(plan, const Entitlements(isPro: true));
@@ -183,7 +183,18 @@ void main() {
       expect(pro.watermark, isFalse);
     });
 
-    test('AI 결과에 구워진 PRO 도구·필터도 무료 저장을 막는다', () {
+    test('필터는 무엇을 골라도 무료로 저장된다 (오너 2026-12-26)', () {
+      for (final f in builtInFilters) {
+        final plan = RenderPlan.build(
+          stackOf([
+            op('filter.lut', {'filter': f.id}),
+          ]),
+        );
+        expect(gate.export(plan, Entitlements.free).allowed, isTrue, reason: f.id);
+      }
+    });
+
+    test('AI 결과에 구워진 PRO 도구도 무료 저장을 막는다', () {
       final plan = RenderPlan.build(
         stackOf([
           op('skin.wrinkle', {}, face0),
@@ -193,7 +204,7 @@ void main() {
       );
       expect(plan.steps, isEmpty, reason: 'AI 앞 단계는 그리지 않는다');
       final free = gate.export(plan, Entitlements.free);
-      expect(free.lockedProTools, {'skin.wrinkle', 'portrait_rosy'});
+      expect(free.lockedProTools, {'skin.wrinkle'});
       expect(gate.export(plan, const Entitlements(isPro: true)).allowed, isTrue);
     });
 

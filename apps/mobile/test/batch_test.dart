@@ -41,8 +41,7 @@ Future<void> settle(WidgetTester tester) async {
 
 void main() {
   final en = AppLocalizationsEn();
-  final free = builtInFilters.firstWhere((f) => f.tier == ToolTier.free);
-  final pro = builtInFilters.firstWhere((f) => f.tier == ToolTier.pro);
+  final free = builtInFilters.first;
   final preset = BeautyPreset(
     id: 'mine',
     name: '내 톤',
@@ -279,25 +278,32 @@ void main() {
     expect(find.text(en.batchDoneTitle(2)), findsOneWidget);
   });
 
-  group('PRO 필터', () {
-    testWidgets('빼고 저장: 필터만 빠지고, 필터뿐인 사진은 저장하지 않는다', (tester) async {
-      script.tone = const {'exposure': 20};
-      await open(tester, 2);
-      await pickFilter(tester, pro.id);
+  // 필터는 전부 무료지만, PRO 때 저장해 둔 내 보정에는 PRO 도구가 들어 있을 수 있다.
+  group('PRO 도구가 든 내 보정', () {
+    final film = BeautyPreset(
+      id: 'film',
+      name: '필름',
+      values: const {
+        'effect.film': {'dust': 40},
+        adjustTool: {'exposure': 5},
+      },
+    );
+
+    Future<TestApp> openWith(WidgetTester tester) async {
+      expect(ToolRegistry.builtIn['effect.film']!.tier, ToolTier.pro);
+      final a = await open(tester, 2);
+      await a.container.read(presetsProvider.notifier).add(film);
+      await settle(tester);
+      await tap(tester, 'batch.tab.preset');
+      await tap(tester, 'batch.preset.film');
       await tap(tester, 'batch.save');
       expect(find.text(en.exportProTitle), findsOneWidget);
       expect(engine.exports, isEmpty);
-      await tester.tap(find.text(en.exportWithoutProButton));
-      await settle(tester);
-      expect(engine.exports, isEmpty);
-      expect(find.text(en.batchUnchanged(2)), findsOneWidget);
-      // 알림이 막대를 가리지 않을 때까지.
-      await tester.pump(const Duration(seconds: 5));
-      await settle(tester);
-      await tap(tester, 'batch.tab.beauty');
-      await tester.tap(find.byType(Slider));
-      await settle(tester);
-      await tap(tester, 'batch.save');
+      return a;
+    }
+
+    testWidgets('빼고 저장: PRO 도구만 빠진다', (tester) async {
+      await openWith(tester);
       await tester.tap(find.text(en.exportWithoutProButton));
       await settle(tester);
       expect(engine.exports, hasLength(2));
@@ -305,9 +311,7 @@ void main() {
     });
 
     testWidgets('PRO 보기로 가면 저장하지 않고 결제 화면이 열린다', (tester) async {
-      await open(tester, 2);
-      await pickFilter(tester, pro.id);
-      await tap(tester, 'batch.save');
+      await openWith(tester);
       await tester.tap(find.text(en.exportSeeProButton));
       await settle(tester);
       expect(find.byType(PaywallPage), findsOneWidget);
@@ -411,7 +415,7 @@ void main() {
     expect(a.media.saved, hasLength(2));
     await tester.tap(find.text(en.batchLeaveStay));
     await settle(tester);
-    await pickFilter(tester, builtInFilters.where((f) => f.tier == ToolTier.free).skip(1).first.id);
+    await pickFilter(tester, builtInFilters[1].id);
     await tap(tester, 'batch.save');
     expect(a.media.saved, hasLength(3));
   });

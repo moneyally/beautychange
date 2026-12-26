@@ -708,14 +708,9 @@ class CameraController extends Notifier<CameraViewState> {
     }
   }
 
-  /// 네컷은 저장한 파일을 콜라주가 쓴다 → 찍기 전에 막는다: 무료로 못 내보내는 필터·얼굴 효과가 켜져 있나.
-  bool get lookNeedsPro {
-    final rights = ref.read(entitlementsProvider);
-    if (rights.isPro) return false;
-    if (state.faceEffect?.tier == ToolTier.pro) return true;
-    final plan = capturePlan(state.layerAt(state.index));
-    return !ref.read(paywallGateProvider).export(plan, rights).allowed;
-  }
+  /// 네컷은 저장한 파일을 콜라주가 쓴다 → 찍기 전에 막는다: 무료로 못 내보내는 얼굴 효과가 켜져 있나.
+  bool get lookNeedsPro =>
+      state.faceEffect?.tier == ToolTier.pro && !ref.read(entitlementsProvider).isPro;
 
   /// 확인 화면을 닫는다. 구운 파일·원본 파일도 지운다 (저장한 것은 앨범에 따로 있다).
   void clearVideo() {
@@ -729,7 +724,7 @@ class CameraController extends Notifier<CameraViewState> {
   }
 
   /// 마지막으로 구운 것 (저장한 뒤 공유하면 다시 굽지 않는다).
-  ({String path, VideoShot shot, bool filter, bool sound, int width, int height})? _baked;
+  ({String path, VideoShot shot, bool sound, int width, int height})? _baked;
 
   /// 확인 화면 [저장]·[공유]. 사진 저장과 같은 판정 → 굽기 → 보관함 순서.
   Future<SaveOutcome> saveVideo({
@@ -738,7 +733,6 @@ class CameraController extends Notifier<CameraViewState> {
     required bool toLibrary,
     required bool sound,
     required String album,
-    bool withoutPro = false,
     void Function(double value)? onProgress,
   }) async {
     final shot = state.lastVideo;
@@ -748,12 +742,8 @@ class CameraController extends Notifier<CameraViewState> {
     if (shot.faceEffect?.tier == ToolTier.pro && !rights.isPro) {
       return const SaveNeedsPro({proFaceEffectLock}, canSaveWithout: false);
     }
-    final withFilter = !withoutPro;
-    final plan = capturePlan(withFilter ? shot.layer : FilterLayer.original, beauty: shot.beauty);
+    final plan = capturePlan(shot.layer, beauty: shot.beauty);
     final decision = ref.read(paywallGateProvider).export(plan, rights);
-    if (!decision.allowed) {
-      return SaveNeedsPro(decision.lockedProTools, canSaveWithout: !withoutPro);
-    }
     final watch = Stopwatch()..start();
     void log(EvEnding ending) => _analytics.cameraVideoSave(
       seconds: length.inSeconds,
@@ -762,10 +752,7 @@ class CameraController extends Notifier<CameraViewState> {
     );
     try {
       var baked = _baked;
-      if (baked == null ||
-          !identical(baked.shot, shot) ||
-          baked.filter != withFilter ||
-          baked.sound != sound) {
+      if (baked == null || !identical(baked.shot, shot) || baked.sound != sound) {
         final dirs = await ref.read(appDirsProvider.future);
         final out =
             '${(await dirs.exports).path}/video_${DateTime.now().microsecondsSinceEpoch}.mp4';
@@ -777,7 +764,6 @@ class CameraController extends Notifier<CameraViewState> {
                 file: file,
                 length: length,
                 outPath: out,
-                withFilter: withFilter,
                 sound: sound && shot.hasSound,
                 watermark: decision.watermark,
               ),
@@ -786,7 +772,6 @@ class CameraController extends Notifier<CameraViewState> {
         _baked = baked = (
           path: made.path,
           shot: shot,
-          filter: withFilter,
           sound: sound,
           width: made.width,
           height: made.height,
@@ -829,13 +814,10 @@ class CameraController extends Notifier<CameraViewState> {
       state = state.copyWith(lastCapture: () => null, capturedFaceEffect: () => null);
 
   /// 확인 화면 [저장]. 편집기 저장과 같은 판정(PaywallGate.export)·같은 저장기·같은 보관함 순서.
-  /// 무료 사용자가 PRO 필터로 찍었으면 막지 않고 고르게 한다: 필터를 뺀 원본으로 저장하거나 PRO 로
-  /// (ADR 0019 보탬, 오너 2026-12-22 ②). [withoutPro] = 필터 입히기 전 사진([CaptureResult.rawPath])을 저장.
-  /// 원본이 없는 엔진이면 필터를 뺄 수 없어 PRO 로만 저장된다 (canSaveWithout false).
+  /// 입히기 전 사진([CaptureResult.rawPath])이 있으면 그 위에 필터를 다시 입혀 저장한다.
   Future<SaveOutcome> saveCapture({
     required bool toLibrary,
     required String album,
-    bool withoutPro = false,
     int turns = 0,
   }) async {
     final shot = state.lastCapture;
@@ -846,22 +828,13 @@ class CameraController extends Notifier<CameraViewState> {
       return const SaveNeedsPro({proFaceEffectLock}, canSaveWithout: false);
     }
     final raw = shot.rawPath;
-    final id = withoutPro ? null : shot.filterId;
-    // 판정은 들어간 필터로 한다. 원본이 있으면 그 필터를 원본 위에 다시 입혀 저장(미리보기와 같은 계산).
+    final id = shot.filterId;
+    // 원본이 있으면 그 필터를 원본 위에 다시 입혀 저장(미리보기와 같은 계산).
     final plan = RenderPlan.build(
-      _captureStack(
-        turns: turns,
-        filterId: id,
-        amount: shot.filterAmount,
-        ops: withoutPro ? const {} : shot.ops,
-      ),
+      _captureStack(turns: turns, filterId: id, amount: shot.filterAmount, ops: shot.ops),
     );
     final decision = ref.read(paywallGateProvider).export(plan, ref.read(entitlementsProvider));
-    if (!decision.allowed) {
-      return SaveNeedsPro(decision.lockedProTools, canSaveWithout: !withoutPro && raw != null);
-    }
-    final source = withoutPro || (raw != null && id != null) ? raw : shot.path;
-    if (source == null) return const SaveFailed(EngineErrorCode.decode);
+    final source = raw != null && id != null ? raw : shot.path;
     try {
       final dirs = await ref.read(appDirsProvider.future);
       final out =

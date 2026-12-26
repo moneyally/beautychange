@@ -156,7 +156,6 @@ void main() {
         version: '2.0',
         category: v1.category,
         label: v1.label,
-        tier: v1.tier,
         rearIntensity: v1.rearIntensity,
         skinProtect: v1.skinProtect,
       );
@@ -169,21 +168,11 @@ void main() {
         version: v1.version,
         category: v1.category,
         label: v1.label,
-        tier: v1.tier,
         rearIntensity: v1.rearIntensity,
         skinProtect: v1.skinProtect,
         sha256: 'f' * 64,
       );
       expect(RenderPlan.build(s, sourceId: 'src', filters: [rebaked]).hash, isNot(plan.hash));
-      expect(plan.proFilterIds, isEmpty);
-      expect(
-        RenderPlan.build(
-          stackOf([
-            op('filter.lut', {'filter': 'portrait_rosy'}),
-          ]),
-        ).proFilterIds,
-        {'portrait_rosy'},
-      );
     });
   });
 }

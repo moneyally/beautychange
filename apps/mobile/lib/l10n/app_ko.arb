@@ -1744,7 +1744,7 @@
   "@paywallTitle": {
     "description": "페이월 제목"
   },
-  "paywallBenefitTools": "PRO 필터 {count}개와 도구 전부",
+  "paywallBenefitTools": "PRO 얼굴 효과 {count}개와 도구 전부",
   "@paywallBenefitTools": {
     "description": "PRO 혜택",
     "placeholders": {
@@ -4251,7 +4251,7 @@
   "@myPassTitle": {
     "description": "나 탭 이용권 카드 제목"
   },
-  "myPassFreeBody": "두 배 크게 저장 · PRO 필터와 도구",
+  "myPassFreeBody": "두 배 크게 저장 · PRO 얼굴 효과와 도구",
   "@myPassFreeBody": {
     "description": "무료일 때 이용권 카드 설명"
   },
@@ -4515,18 +4515,6 @@
   "@captureSavedToast": {
     "description": "카메라 확인 화면: 저장 끝 (보관함에 넣었을 때만)"
   },
-  "captureProTitle": "PRO 필터로 찍었어요",
-  "@captureProTitle": {
-    "description": "카메라 저장: 무료 사용자가 PRO 필터로 찍은 사진을 저장할 때 (결제창 대신 고르게, ADR 0019)"
-  },
-  "captureProBody": "필터를 빼고 원본으로 저장하거나, PRO 로 그대로 저장할 수 있어요.",
-  "@captureProBody": {
-    "description": "카메라 저장: 필터 빼고 저장 / PRO 알아보기 고르기 설명"
-  },
-  "captureProBodyBaked": "이 사진은 필터를 뺄 수 없어서 PRO 로 저장할 수 있어요.",
-  "@captureProBodyBaked": {
-    "description": "카메라 저장: 엔진이 필터 입히기 전 사진을 못 남겨 뺄 수 없을 때"
-  },
   "captureProFaceTitle": "PRO 얼굴 효과로 찍었어요",
   "@captureProFaceTitle": {
     "description": "카메라 저장: 무료 사용자가 PRO 얼굴 효과(귀·안경·글리터 등)를 얹어 찍은 사진을 저장할 때"
@@ -4534,10 +4522,6 @@
   "captureProFaceBody": "얼굴 효과는 사진에 같이 그려져서 PRO 로 저장할 수 있어요. 무료 효과로 다시 찍어도 돼요.",
   "@captureProFaceBody": {
     "description": "카메라 저장: 얼굴 효과는 사진에서 뺄 수 없다는 설명과 할 수 있는 일"
-  },
-  "captureWithoutProButton": "필터 빼고 저장",
-  "@captureWithoutProButton": {
-    "description": "카메라 저장 시트: PRO 필터를 뺀 원본으로 저장"
   },
   "creditShopTitle": "크레딧 사기",
   "@creditShopTitle": {
@@ -6036,7 +6020,7 @@
   },
   "shootFourProTitle": "PRO 효과가 켜져 있어요",
   "@shootFourProTitle": {
-    "description": "무료 사용자가 PRO 필터·얼굴 효과를 켠 채 네컷을 누를 때"
+    "description": "무료 사용자가 PRO 얼굴 효과를 켠 채 네컷을 누를 때"
   },
   "shootFourProBody": "네컷은 무료 필터와 효과로 바로 찍을 수 있어요. 지금 모습 그대로는 PRO 에서 돼요.",
   "@shootFourProBody": {
@@ -6065,9 +6049,9 @@
   },
   "videoEditProTitle": "PRO 를 쓰고 있어요",
   "@videoEditProTitle": {
-    "description": "영상 저장: PRO 필터나 효과를 쓴 무료 사용자에게"
+    "description": "영상 저장: PRO 효과를 쓴 무료 사용자에게"
   },
-  "videoEditProBody": "PRO 필터와 효과를 빼고 저장하거나, PRO 로 그대로 저장할 수 있어요.",
+  "videoEditProBody": "PRO 효과를 빼고 저장하거나, PRO 로 그대로 저장할 수 있어요.",
   "@videoEditProBody": {
     "description": "영상 저장: PRO 시트 본문"
   },

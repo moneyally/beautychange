@@ -58,7 +58,7 @@ List<String> cameraErrors(
   final faceOf = {for (final s in samples) s.id: s.person ?? s.id};
   final faces = <String>{};
   final toolOf = {for (final t in tools.tools) t.id: t};
-  final filterTier = {for (final f in filters.filters) f.id: f.tier};
+  final filterIds = {for (final f in filters.filters) f.id};
   for (final c in cameras) {
     final where = 'cameras.yaml.cameras[${c.id}]';
     final face = faceOf[c.sample];
@@ -85,11 +85,7 @@ List<String> cameraErrors(
           'enum' => !p!.values.contains(value) ? '없는 선택지' : null,
           'color' =>
             value is! String || !RegExp(r'^#[0-9A-F]{6}$').hasMatch(value) ? '색이 아님' : null,
-          'asset' when p!.kind == 'filter' => switch (filterTier[value]) {
-            null => '없는 필터',
-            'free' => null,
-            _ => '무료 필터가 아님',
-          },
+          'asset' when p!.kind == 'filter' => filterIds.contains(value) ? null : '없는 필터',
           _ => '묶음에 못 넣는 값',
         };
         if (bad != null) errors.add('$where.$id.$name: $value — $bad');

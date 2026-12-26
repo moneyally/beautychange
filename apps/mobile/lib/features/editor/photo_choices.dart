@@ -454,7 +454,6 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
                   ),
                 );
               }
-              final f = item.filter;
               final base = _base;
               final image = switch (item.id) {
                 null => base,
@@ -464,7 +463,6 @@ class _FilterChoicesState extends ConsumerState<FilterChoices> {
                 key: ValueKey('editor.filter.${item.id ?? 'none'}'),
                 label: ColorLook.isLook(item.id) ? l.lookName : filterLabel(l, item.id),
                 selected: item.id == widget.selected,
-                pro: f?.isPro ?? false,
                 width: _cell,
                 height: _cell,
                 onTap: () => widget.onSelect(item.id),

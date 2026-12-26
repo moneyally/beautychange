@@ -1,4 +1,3 @@
-
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/app/tab_bar.dart';
 import 'package:beautychange/core/analytics/events.g.dart';

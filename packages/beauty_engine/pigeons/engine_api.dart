@@ -461,6 +461,7 @@ class VideoRenderMsg {
     required this.startMs,
     required this.endMs,
     required this.maxFps,
+    required this.speed,
   });
 
   String sourcePath;
@@ -502,6 +503,9 @@ class VideoRenderMsg {
 
   /// 1초에 이만큼까지만 (60장짜리 앨범 영상). 0 = 원본 그대로. iOS 는 늘 30.
   int maxFps;
+
+  /// 빠르기 (1 = 그대로, 2 = 두 배 빠르게). 소리는 높낮이를 지킨다. 구간([startMs]·[endMs])은 원본 시각이다.
+  double speed;
 }
 
 class VideoResultMsg {

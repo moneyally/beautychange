@@ -9,6 +9,7 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/editor/decor_desk.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
@@ -27,7 +28,7 @@ import 'package:material_ui/material_ui.dart';
 /// 꾸미기 조절판: 글자·스티커·모자이크·프레임 (ADR 0042).
 
 /// 더 넣을 자리가 있으면 [add] 를 하고, 없으면 왜 안 되는지 알려 준다.
-void addDecor(BuildContext context, EditorController c, VoidCallback add) {
+void addDecor(BuildContext context, DecorDesk c, VoidCallback add) {
   if (c.canAddLayer) {
     add();
     return;
@@ -38,7 +39,7 @@ void addDecor(BuildContext context, EditorController c, VoidCallback add) {
 }
 
 /// 글자 쓰는 화면을 연다. [again] 이면 고른 글자를 고쳐 쓰고, 아니면 새로 넣는다.
-Future<void> writeText(BuildContext context, EditorController c, {bool again = false}) async {
+Future<void> writeText(BuildContext context, DecorDesk c, {bool again = false}) async {
   final layer = c.pickedLayer;
   if (again && layer == null) return;
   final wrote = await showGeneralDialog<_Written>(
@@ -113,81 +114,114 @@ class _TextInputState extends State<_TextInput> {
     // 사진 위에 덮는 화면이라 밝은 화면에서도 어두운 바탕에 흰 글자.
     return Material(
       color: const Color(0xC4000000),
-      child: SafeArea(
-        child: Column(
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  key: const ValueKey('decor.input.cancel'),
-                  tooltip: l.commonCancel,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close, color: white),
-                ),
-                const Spacer(),
-                TextButton(
-                  key: const ValueKey('decor.input.done'),
-                  onPressed: _done,
-                  style: TextButton.styleFrom(foregroundColor: white),
-                  child: Text(l.commonDone),
-                ),
+      // 자판이 올라와도 느낌 고르는 줄이 그 위에 보이게.
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: DecoratedBox(
+          // 아래 화면의 버튼·탭 글자가 비쳐 겹쳐 보이지 않게 위아래만 더 어둡게.
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xF5000000),
+                Color(0xF5000000),
+                Color(0x00000000),
+                Color(0x00000000),
+                Color(0xF5000000),
+                Color(0xF5000000),
               ],
+              stops: [0, 0.1, 0.2, 0.74, 0.86, 1],
             ),
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _done,
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(BcSpace.xl),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: paper == null ? null : hexColor(layer.color),
-                        borderRadius: BorderRadius.circular(paper ?? 0),
+          ),
+          child: SafeArea(
+            minimum: const EdgeInsets.only(top: BcSpace.sm),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      key: const ValueKey('decor.input.cancel'),
+                      tooltip: l.commonCancel,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close, color: white),
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      key: const ValueKey('decor.input.done'),
+                      onPressed: _done,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: white,
+                        foregroundColor: const Color(0xFF000000),
+                        minimumSize: const Size(0, BcSize.touchTarget),
+                        padding: const EdgeInsets.symmetric(horizontal: BcSpace.xl),
                       ),
-                      child: IntrinsicWidth(
-                        child: TextField(
-                          key: const ValueKey('decor.input'),
-                          controller: _text,
-                          autofocus: true,
-                          maxLines: null,
-                          keyboardType: TextInputType.multiline,
-                          textCapitalization: TextCapitalization.sentences,
-                          inputFormatters: [LengthLimitingTextInputFormatter(DecorLayer.maxText)],
-                          textAlign: switch (layer.align) {
-                            DecorAlign.left => TextAlign.left,
-                            DecorAlign.right => TextAlign.right,
-                            _ => TextAlign.center,
-                          },
-                          cursorColor: style.color,
-                          style: style,
-                          decoration: InputDecoration(
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            hintText: l.decorTextInputHint,
-                            hintMaxLines: 2,
-                            hintStyle: style.copyWith(color: style.color!.withValues(alpha: 0.6)),
+                      child: Text(l.commonDone),
+                    ),
+                    const SizedBox(width: BcSpace.md),
+                  ],
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _done,
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(BcSpace.xl),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: paper == null ? null : hexColor(layer.color),
+                            borderRadius: BorderRadius.circular(paper ?? 0),
+                          ),
+                          child: IntrinsicWidth(
+                            child: TextField(
+                              key: const ValueKey('decor.input'),
+                              controller: _text,
+                              autofocus: true,
+                              maxLines: null,
+                              keyboardType: TextInputType.multiline,
+                              textCapitalization: TextCapitalization.sentences,
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(DecorLayer.maxText),
+                              ],
+                              textAlign: switch (layer.align) {
+                                DecorAlign.left => TextAlign.left,
+                                DecorAlign.right => TextAlign.right,
+                                _ => TextAlign.center,
+                              },
+                              cursorColor: style.color,
+                              style: style,
+                              decoration: InputDecoration(
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                hintText: l.decorTextInputHint,
+                                hintMaxLines: 2,
+                                hintStyle: style.copyWith(
+                                  color: style.color!.withValues(alpha: 0.6),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: BcSpace.sm),
+                  child: TextLookRow(
+                    keyPrefix: 'decor.input.look',
+                    sourcePath: widget.sourcePath,
+                    selected: _look ?? TextLook.of(widget.like),
+                    onSelect: (look) => setState(() => _look = look),
+                    padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+                  ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: BcSpace.sm),
-              child: TextLookRow(
-                keyPrefix: 'decor.input.look',
-                sourcePath: widget.sourcePath,
-                selected: _look ?? TextLook.of(widget.like),
-                onSelect: (look) => setState(() => _look = look),
-                padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -295,7 +329,7 @@ class _LookArt extends CustomPainter {
 class _Opacity extends StatelessWidget {
   const new(this.c, this.layer);
 
-  final EditorController c;
+  final DecorDesk c;
   final DecorLayer layer;
 
   @override
@@ -312,7 +346,7 @@ class _Opacity extends StatelessWidget {
 class TextPanel extends StatefulWidget {
   const new({super.key, required this.c});
 
-  final EditorController c;
+  final DecorDesk c;
 
   @override
   State<TextPanel> createState() => _TextPanelState();
@@ -515,17 +549,18 @@ class _Chips extends StatelessWidget {
 
 /// 스티커: 묶음 탭 + 그림 두 줄. 고른 스티커가 있으면 위에 색·진하기.
 class StickerPanel extends ConsumerStatefulWidget {
-  const new({super.key, required this.c});
+  const new({super.key, required this.c, this.cell = 60});
 
-  final EditorController c;
+  final DecorDesk c;
+
+  /// 스티커 한 칸의 높이.
+  final double cell;
 
   @override
   ConsumerState<StickerPanel> createState() => _StickerPanelState();
 }
 
 class _StickerPanelState extends ConsumerState<StickerPanel> {
-  static const double _cell = 60;
-
   /// 내 사진에서 오려 낸 것들의 묶음.
   static const _mine = 'mine';
 
@@ -640,7 +675,7 @@ class _StickerPanelState extends ConsumerState<StickerPanel> {
           onSelect: (id) => setState(() => _group = id),
         ),
         SizedBox(
-          height: _cell * 2 + BcSpace.xs,
+          height: widget.cell * 2 + BcSpace.xs,
           child: GridView.builder(
             // 묶음을 바꾸면 처음부터.
             key: ValueKey('decor.stickers.$_group'),

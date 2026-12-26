@@ -317,12 +317,18 @@ class Analytics {
     required int seconds,
     required int waitMs,
     required bool trimmed,
+    required int speed,
+    required String ratio,
+    required int decor,
     required String filterId,
     required EvEnding ending,
   }) => _sink.track('album_video_save', {
     'seconds': seconds,
     'wait_ms': waitMs,
     'trimmed': trimmed,
+    'speed': speed,
+    'ratio': ratio,
+    'decor': decor,
     'filter_id': filterId,
     'ending': ending.wire,
   });

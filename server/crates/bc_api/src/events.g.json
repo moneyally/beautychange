@@ -203,6 +203,15 @@
       "trimmed": {
         "type": "bool"
       },
+      "speed": {
+        "type": "int"
+      },
+      "ratio": {
+        "type": "string"
+      },
+      "decor": {
+        "type": "int"
+      },
       "filter_id": {
         "type": "string"
       },

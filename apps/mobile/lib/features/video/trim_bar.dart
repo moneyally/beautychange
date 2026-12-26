@@ -17,12 +17,22 @@ class TrimBar extends StatefulWidget {
     required this.longest,
     required this.position,
     required this.onChanged,
+    this.speed = 1,
+    this.saves = const Duration(seconds: 60),
   });
 
   final Duration length;
   final Duration start;
   final Duration end;
+
+  /// 고를 수 있는 가장 긴 구간 (원본 시각).
   final Duration longest;
+
+  /// 빠르기. 보여 주는 길이는 저장될 길이(고른 구간 ÷ 빠르기).
+  final double speed;
+
+  /// 저장되는 가장 긴 길이 (안내 글).
+  final Duration saves;
   final ValueNotifier<Duration> position;
 
   /// 미는 동안은 moving, 놓으면 한 번 더.
@@ -144,7 +154,7 @@ class _TrimBarState extends State<TrimBar> {
         spacing: BcSpace.sm,
         children: [
           Text(
-            recordingClock(widget.end - widget.start),
+            recordingClock((widget.end - widget.start) * (1 / widget.speed)),
             key: const ValueKey('video.trim.length'),
             style: style?.copyWith(color: p.accentText),
           ),
@@ -201,7 +211,7 @@ class _TrimBarState extends State<TrimBar> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
             child: Text(
-              keepWords(l.videoEditTrimHint(widget.longest.inSeconds)),
+              keepWords(l.videoEditTrimHint(widget.saves.inSeconds)),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
             ),

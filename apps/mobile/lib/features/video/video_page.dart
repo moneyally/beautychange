@@ -24,11 +24,15 @@ import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/video/video_look_bake.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/camera/video/video_stage.dart';
+import 'package:beautychange/features/editor/decor_panels.dart';
+import 'package:beautychange/features/editor/decor_stage.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
+import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:beautychange/features/video/trim_bar.dart';
+import 'package:beautychange/features/video/video_decor.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -53,7 +57,14 @@ class VideoPage extends ConsumerStatefulWidget {
   ConsumerState<VideoPage> createState() => _VideoPageState();
 }
 
-enum _Tab { filter, skin, trim }
+enum _Tab { filter, skin, text, sticker, trim, speed, ratio }
+
+/// 고를 수 있는 빠르기와 비율 (가로 ÷ 세로).
+const videoSpeeds = <double>[0.5, 1, 1.5, 2, 3];
+const videoRatios = <String, double?>{'original': null, '9:16': 9 / 16, '3:4': 3 / 4, '1:1': 1};
+
+/// 영상에 그릴 수 있는 피부 도구와 그 도구에서 막대로 고치는 값.
+const _skinTools = {'skin.smooth': 'amount', 'skin.tone': 'brightness', 'skin.shine': 'amount'};
 
 /// 영상에 입힐 수 있는 필터. 반짝이는 얼굴·빛 자리를 장면마다 찾아야 해서 뺀다.
 final List<FilterDef> videoFilters = [
@@ -73,7 +84,17 @@ class _VideoPageState extends ConsumerState<VideoPage> {
 
   FilterDef? _filter;
   int _amount = 0;
-  int _smooth = 0;
+  final Map<String, int> _skin = {};
+  double _speed = 1;
+
+  final VideoDecor _decor = VideoDecor();
+  final ValueNotifier<double> _zoom = ValueNotifier(1);
+  final ValueNotifier<bool> _hold = ValueNotifier(false);
+
+  /// 고른 비율 (null = 원본 그대로)과 남길 자리.
+  double? _ratio;
+  final ValueNotifier<Offset> _at = ValueNotifier(_middle);
+  static const _middle = Offset(0.5, 0.5);
   Duration _start = Duration.zero;
   Duration _end = Duration.zero;
 
@@ -86,6 +107,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   @override
   void initState() {
     super.initState();
+    _decor.addListener(_decorated);
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_pick()));
   }
 
@@ -95,7 +117,21 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       unawaited(ref.read(videoRendererProvider).cancel().catchError((Object _) {}));
     }
     _close();
+    _at.dispose();
+    _decor.dispose();
+    _zoom.dispose();
+    _hold.dispose();
     super.dispose();
+  }
+
+  /// 글자·스티커가 바뀌었다. 처음 쓰는 스티커 그림은 다 풀리면 한 번 더 그린다.
+  void _decorated() {
+    setState(() {});
+    unawaited(
+      stickerImages.load(_decor.placed).then((fresh) {
+        if (fresh && mounted) setState(() {});
+      }),
+    );
   }
 
   void _close() {
@@ -105,6 +141,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     if (stage != null) unawaited(stage.dispose());
     _look?.dispose();
     _look = null;
+    _at.value = _middle;
     for (final path in [?_path, ?_baked?.path]) {
       // 고른 영상의 복사본과 구운 파일. 앨범에 있는 것은 그대로다.
       unawaited(File(path).delete().then((_) {}, onError: (Object _) {}));
@@ -117,15 +154,41 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   bool get _dirty {
     final stage = _stage;
     if (stage == null) return false;
-    final whole = stage.length < VideoPage.longest ? stage.length : VideoPage.longest;
     final touched =
-        _filter != null || _smooth > 0 || !_sound || _start > Duration.zero || _end != whole;
+        _filter != null ||
+        _skinned ||
+        !_sound ||
+        _speed != 1 ||
+        _ratio != null ||
+        !_decor.isEmpty ||
+        _start > Duration.zero ||
+        _end != _whole(stage);
     return touched && _kept != _choice;
   }
 
   /// 지금 고른 값과, 마지막으로 저장·공유한 값.
-  Object get _choice => (_filter?.id, _amount, _smooth, _sound, _start, _end);
+  Object get _choice => (
+    _filter?.id,
+    _amount,
+    [for (final id in _skinTools.keys) _skin[id] ?? 0].join(','),
+    _sound,
+    _start,
+    _end,
+    _speed,
+    _ratio,
+    _at.value,
+    _decor.signature,
+  );
   Object? _kept;
+
+  bool get _skinned => _skin.values.any((v) => v != 0);
+
+  /// 고를 수 있는 가장 긴 구간 (원본 시각). 저장되는 길이가 [VideoPage.longest] 를 넘지 않는 만큼.
+  Duration get _most => VideoPage.longest * _speed;
+  Duration _whole(VideoStage stage) => stage.length < _most ? stage.length : _most;
+
+  /// 저장될 비율 (가로 ÷ 세로).
+  double _shape(VideoStage stage) => _ratio ?? stage.size.aspectRatio;
 
   void _leave() => context.popOrHome();
 
@@ -165,12 +228,74 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       return;
     }
     _stage = stage;
+    // 다른 영상을 고르면 길이·빠르기·비율은 처음부터 (필터와 피부는 그대로 이어 쓴다).
+    _speed = 1;
+    _ratio = null;
     _start = Duration.zero;
-    _end = stage.length < VideoPage.longest ? stage.length : VideoPage.longest;
-    _look = LiveLook.replay(_shot(), stage.view);
+    _end = _whole(stage);
+    _decor.reshape(_shape(stage));
+    _look = _replay(stage);
     stage.position.addListener(_loop);
     setState(() => _playing = true);
     await stage.play();
+  }
+
+  /// 저장될 칸에 영상을 꽉 채워 틀고, 그 위에 필터를 그린다 — 자른 뒤의 모습이 곧 저장되는 모습이다.
+  LiveLook _replay(VideoStage stage) => LiveLook.replay(
+    _shot(),
+    () => ClipRect(
+      child: ValueListenableBuilder(
+        valueListenable: _at,
+        builder: (_, at, _) => FittedBox(
+          fit: BoxFit.cover,
+          alignment: Alignment(at.dx * 2 - 1, at.dy * 2 - 1),
+          child: SizedBox.fromSize(size: stage.size, child: stage.view()),
+        ),
+      ),
+    ),
+  );
+
+  void _setSpeed(double speed) {
+    final stage = _stage;
+    if (stage == null || speed == _speed) return;
+    // 안 잘랐으면 늘 고를 수 있는 만큼 다. 잘라 두었으면 그 자리를 지킨다 (너무 길어질 때만 뒤를 줄인다).
+    final untouched = _start == Duration.zero && _end == _whole(stage);
+    setState(() {
+      _speed = speed;
+      if (untouched) {
+        _end = _whole(stage);
+      } else if (_end - _start > _most) {
+        _end = _start + _most;
+      }
+    });
+    unawaited(stage.setSpeed(speed));
+  }
+
+  void _setRatio(double? ratio) {
+    final stage = _stage;
+    if (stage == null || ratio == _ratio) return;
+    final old = _look;
+    setState(() {
+      _ratio = ratio;
+      _at.value = _middle;
+      _look = _replay(stage);
+    });
+    _decor.reshape(_shape(stage));
+    WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
+  }
+
+  /// 손으로 밀어 남길 자리를 맞춘다. [size] = 화면에 보이는 칸.
+  void _pan(Offset delta, Size size) {
+    final stage = _stage;
+    if (stage == null) return;
+    final k = math.max(size.width / stage.size.width, size.height / stage.size.height);
+    final spare = Offset(stage.size.width * k - size.width, stage.size.height * k - size.height);
+    double next(double at, double by, double room) =>
+        room < 1 ? at : (at - by / room).clamp(0.0, 1.0);
+    _at.value = Offset(
+      next(_at.value.dx, delta.dx, spare.dx),
+      next(_at.value.dy, delta.dy, spare.dy),
+    );
   }
 
   /// 고른 구간만 되풀이한다.
@@ -189,27 +314,31 @@ class _VideoPageState extends ConsumerState<VideoPage> {
 
   /// 지금 고른 모양. [withFilter] 끔 = PRO 필터 없이 저장, [original] = 비교하는 동안 아무것도 안 입힘.
   VideoShot _shot({bool withFilter = true, bool original = false}) {
-    final size = _stage!.size;
+    final stage = _stage!;
+    final shape = _shape(stage);
     final f = withFilter && !original ? _filter : null;
     return VideoShot(
       path: _path!,
       lens: CameraLens.rear,
       flip: false,
-      frame: size,
-      aspectRatio: size.aspectRatio,
+      frame: Size(1000 * shape, 1000),
+      aspectRatio: shape,
+      cropAt: _at.value,
       layer: FilterLayer.of(f, CameraLens.rear, _amount),
       beauty: [
-        if (_smooth > 0 && !original)
-          RenderStep(
-            tool: ToolRegistry.builtIn['skin.smooth']!,
-            op: EditOp(
-              id: 'video.smooth',
-              type: 'skin.smooth',
-              params: {'amount': _smooth},
-              createdAt: DateTime.utc(2026),
-            ),
-            params: {'amount': _smooth},
-          ),
+        if (!original)
+          for (final MapEntry(key: id, value: param) in _skinTools.entries)
+            if ((_skin[id] ?? 0) != 0)
+              RenderStep(
+                tool: ToolRegistry.builtIn[id]!,
+                op: EditOp(
+                  id: 'video.$id',
+                  type: id,
+                  params: {param: ?_skin[id]},
+                  createdAt: DateTime.utc(2026),
+                ),
+                params: {param: ?_skin[id]},
+              ),
       ],
       track: OverlayTrack(),
       takenAt: DateTime.now(),
@@ -271,9 +400,12 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     void log(EvEnding ending) => ref
         .read(analyticsProvider)
         .albumVideoSave(
-          seconds: (_end - _start).inSeconds,
+          seconds: ((_end - _start) * (1 / _speed)).inSeconds,
           waitMs: watch.elapsedMilliseconds,
           trimmed: trimmed,
+          speed: (_speed * 100).round(),
+          ratio: videoRatios.keys.firstWhere((k) => videoRatios[k] == _ratio),
+          decor: _decor.placed.length,
           filterId: shot.filterId ?? 'original',
           ending: ending,
         );
@@ -283,7 +415,17 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     unawaited(stage.pause());
     setState(() => _progress = 0);
     try {
-      final key = (plan.hash, _start, _end, _sound, decision.watermark);
+      final key = (
+        plan.hash,
+        _start,
+        _end,
+        _sound,
+        _speed,
+        _ratio,
+        _at.value,
+        _decor.signature,
+        decision.watermark,
+      );
       var path = _baked?.key == key ? _baked!.path : null;
       if (path == null) {
         final dirs = await ref.read(appDirsProvider.future);
@@ -300,6 +442,8 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           start: _start,
           end: trimmed ? _end : null,
           maxFps: VideoPage.fps,
+          speed: _speed,
+          decor: _decor.placed,
         );
         final made = await ref
             .read(videoRendererProvider)
@@ -371,17 +515,19 @@ class _VideoPageState extends ConsumerState<VideoPage> {
             ],
           ],
         ),
+        // 글 쓰는 동안 뒤의 영상이 줄었다 늘었다 하지 않게.
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
           top: false,
+          bottom: stage == null,
           child: stage == null
               ? _Waiting(failed: _failed, onPick: () => unawaited(_pick()))
-              : Column(
-                  children: [
-                    Expanded(child: _screen(context, stage)),
-                    if (busy) _saving(context) else _panel(context, stage),
-                  ],
-                ),
+              : _screen(context, stage),
         ),
+        // 조절판을 아래 막대 자리에 둔다: 저장 알림이 탭을 덮지 않고 그 위에 뜬다.
+        bottomNavigationBar: stage == null
+            ? null
+            : SafeArea(top: false, child: busy ? _saving(context) : _panel(context, stage)),
       ),
     );
   }
@@ -397,7 +543,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg, vertical: BcSpace.sm),
       child: Center(
         child: AspectRatio(
-          aspectRatio: stage.size.aspectRatio,
+          aspectRatio: _shape(stage),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(BcRadius.lg),
             child: Stack(
@@ -406,10 +552,19 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                 Semantics(
                   button: true,
                   label: _playing ? l.videoEditPause : l.videoEditPlay,
-                  child: GestureDetector(
-                    key: const ValueKey('video.screen'),
-                    onTap: _toggle,
-                    child: LiveCameraPreview(look: _look!),
+                  child: LayoutBuilder(
+                    builder: (context, box) => GestureDetector(
+                      key: const ValueKey('video.screen'),
+                      onTap: () {
+                        // 다른 탭에서 글자를 눌렀으면 그 글자를 고치러 간다 (재생은 그대로).
+                        if (!_touched) _toggle();
+                        _touched = false;
+                      },
+                      onTapCancel: () => _touched = false,
+                      onPanUpdate: _ratio == null ? null : (d) => _pan(d.delta, box.biggest),
+                      onPanEnd: _ratio == null ? null : (_) => setState(() {}),
+                      child: LiveCameraPreview(key: ValueKey(_ratio), look: _look!),
+                    ),
                   ),
                 ),
                 if (!_playing)
@@ -422,38 +577,46 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                       ),
                     ),
                   ),
-                Positioned(
-                  right: BcSpace.xs,
-                  bottom: BcSpace.xs,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: BcSpace.xs,
-                    children: [
-                      IconButton(
-                        key: const ValueKey('video.sound'),
-                        tooltip: _sound ? l.videoSoundOn : l.videoSoundOff,
-                        style: style,
-                        onPressed: () {
-                          setState(() => _sound = !_sound);
-                          unawaited(stage.setSound(on: _sound));
-                        },
-                        icon: Icon(_sound ? Icons.volume_up_outlined : Icons.volume_off_outlined),
-                      ),
-                      if (_filter != null || _smooth > 0)
+                if (!_raw) ...[
+                  IgnorePointer(
+                    child: CustomPaint(painter: VideoDecorPainter(_decor, stickerImages)),
+                  ),
+                  if (_progress == null && (_decor.tool != null || !_decor.isEmpty)) _stageOf(),
+                ],
+                // 위에 둔다: 아래는 자막과 저장 알림 자리. 글자를 만지는 동안은 손잡이와 안 겹치게 비킨다.
+                if (_decor.pickedLayer == null)
+                  Positioned(
+                    right: BcSpace.xs,
+                    top: BcSpace.xs,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: BcSpace.xs,
+                      children: [
                         IconButton(
-                          key: const ValueKey('video.compare'),
-                          tooltip: l.editorCompare,
-                          isSelected: _raw,
+                          key: const ValueKey('video.sound'),
+                          tooltip: _sound ? l.videoSoundOn : l.videoSoundOff,
                           style: style,
                           onPressed: () {
-                            setState(() => _raw = !_raw);
-                            _look?.show(_shot(original: _raw));
+                            setState(() => _sound = !_sound);
+                            unawaited(stage.setSound(on: _sound));
                           },
-                          icon: const Icon(Icons.compare_outlined),
+                          icon: Icon(_sound ? Icons.volume_up_outlined : Icons.volume_off_outlined),
                         ),
-                    ],
+                        if (_filter != null || _skinned)
+                          IconButton(
+                            key: const ValueKey('video.compare'),
+                            tooltip: l.editorCompare,
+                            isSelected: _raw,
+                            style: style,
+                            onPressed: () {
+                              setState(() => _raw = !_raw);
+                              _look?.show(_shot(original: _raw));
+                            },
+                            icon: const Icon(Icons.compare_outlined),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -462,12 +625,55 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     );
   }
 
+  bool _touched = false;
+
+  /// 글자·스티커를 손으로 옮기고 키우는 겹.
+  Widget _stageOf() => LayoutBuilder(
+    builder: (context, box) => DecorStage(
+      space: _decor.spaceIn(box.biggest),
+      layers: _decor.placed,
+      edit: DecorEdit(
+        tool: _decor.tool,
+        picked: _decor.pickedNumber,
+        zoom: _zoom,
+        hold: _hold,
+        onSpace: (_) {},
+        onPick: (tool, n) {
+          if (_decor.tool == null) _touched = true;
+          _openTab(tool == textTool ? _Tab.text : _Tab.sticker);
+          _decor.pickNumber(n);
+        },
+        onChange: _decor.changeLayer,
+        onDelete: _decor.deleteLayer,
+        onDuplicate: () => addDecor(context, _decor, _decor.duplicateLayer),
+        onCorner: () => _decor.tool == textTool
+            ? unawaited(writeText(context, _decor, again: true))
+            : _decor.flipLayer(),
+        onBlank: _toggle,
+      ),
+    ),
+  );
+
+  void _openTab(_Tab tab) {
+    setState(() {
+      _tab = tab;
+      if (tab == _Tab.text || tab == _Tab.sticker) _raw = false;
+    });
+    _look?.show(_shot(original: _raw));
+    _decor.open(switch (tab) {
+      _Tab.text => textTool,
+      _Tab.sticker => stickerTool,
+      _ => null,
+    });
+  }
+
   Widget _saving(BuildContext context) {
     final l = AppLocalizations.of(context);
     final value = _progress!;
     return Padding(
       padding: const EdgeInsets.all(BcSpace.lg),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         spacing: BcSpace.md,
         children: [
           Semantics(
@@ -495,15 +701,20 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     );
   }
 
+  /// 스티커 판의 높이 (보통 글자 크기에서).
+  static const double _panelHeight = 212;
+
   Widget _panel(BuildContext context, VideoStage stage) {
     final l = AppLocalizations.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 탭을 옮기거나 필터를 골라도 영상 크기가 출렁이지 않게 필터 칸 높이를 늘 지킨다.
+        // 탭을 옮기거나 필터를 골라도 영상 크기가 출렁이지 않게 가장 높은 칸(필터·스티커) 높이를 늘 지킨다.
         Stack(
+          key: const ValueKey('video.panel'),
           alignment: Alignment.center,
           children: [
+            const SizedBox(height: _panelHeight),
             Visibility.maintain(
               visible: _tab == _Tab.filter,
               child: Column(
@@ -534,16 +745,26 @@ class _VideoPageState extends ConsumerState<VideoPage> {
               ),
             ),
             if (_tab == _Tab.skin)
-              _slider('smooth', l.toolSkinSmooth, _smooth, 0, (v) {
-                _raw = false;
-                _smooth = v;
-              }),
+              SliderDeck(
+                key: const ValueKey('video.slider.skin'),
+                items: [
+                  for (final MapEntry(key: id, value: name) in _skinTools.entries)
+                    _skinItem(l, ToolRegistry.builtIn[id]!, name),
+                ],
+                onChanged: (id, v) => _changed(() {
+                  _raw = false;
+                  _skin[id] = v;
+                }),
+              ),
+            if (_tab == _Tab.text) _pad(TextPanel(c: _decor)),
+            if (_tab == _Tab.sticker) _pad(StickerPanel(c: _decor, cell: BcSize.touchTarget)),
             if (_tab == _Tab.trim)
               TrimBar(
                 length: stage.length,
                 start: _start,
                 end: _end,
-                longest: VideoPage.longest,
+                longest: _most,
+                speed: _speed,
                 position: stage.position,
                 onChanged: (start, end, {required moving}) {
                   final at = start != _start ? start : end;
@@ -556,6 +777,28 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                   unawaited(stage.seek(moving ? at : start));
                 },
               ),
+            if (_tab == _Tab.speed)
+              _Choices(
+                keyPrefix: 'video.speed',
+                note: l.videoEditSpeedHint,
+                items: [
+                  for (final s in videoSpeeds)
+                    ('$s', s == 1 ? l.videoEditSpeedNormal : l.videoEditSpeedValue(_plain(s))),
+                ],
+                selected: '$_speed',
+                onSelect: (id) => _setSpeed(double.parse(id)),
+              ),
+            if (_tab == _Tab.ratio)
+              _Choices(
+                keyPrefix: 'video.ratio',
+                note: _ratio == null ? l.videoEditRatioNote : l.videoEditRatioHint,
+                items: [
+                  for (final id in videoRatios.keys)
+                    (id, id == 'original' ? l.videoEditRatioOriginal : id),
+                ],
+                selected: videoRatios.keys.firstWhere((k) => videoRatios[k] == _ratio),
+                onSelect: (id) => _setRatio(videoRatios[id]),
+              ),
           ],
         ),
         EditorTabs(
@@ -563,15 +806,40 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           labels: [
             (_Tab.filter.name, l.videoEditTabFilter),
             (_Tab.skin.name, l.videoEditTabSkin),
+            (_Tab.text.name, l.videoEditTabText),
+            (_Tab.sticker.name, l.videoEditTabSticker),
             (_Tab.trim.name, l.videoEditTabTrim),
+            (_Tab.speed.name, l.videoEditTabSpeed),
+            (_Tab.ratio.name, l.videoEditTabRatio),
           ],
           selected: _tab.name,
-          onSelect: (id) => setState(() => _tab = _Tab.values.byName(id)),
+          onSelect: (id) => _openTab(_Tab.values.byName(id)),
         ),
         const SizedBox(height: BcSpace.sm),
       ],
     );
   }
+
+  static Widget _pad(Widget child) => Padding(
+    padding: const EdgeInsets.only(left: BcSpace.lg),
+    child: child,
+  );
+
+  DeckItem _skinItem(AppLocalizations l, ToolDef tool, String name) {
+    final p = tool.params.firstWhere((p) => p.name == name);
+    return DeckItem(
+      id: tool.id,
+      label: toolLabel(l, tool.id),
+      toolId: tool.id,
+      min: p.min!,
+      max: p.max!,
+      defaultValue: 0,
+      value: _skin[tool.id] ?? 0,
+    );
+  }
+
+  /// 0.5 · 1.5 · 2 (뒤에 붙는 .0 없이).
+  static String _plain(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
 
   Widget _slider(String id, String label, int value, int usual, void Function(int v) set) =>
       SliderDeck(
@@ -581,6 +849,55 @@ class _VideoPageState extends ConsumerState<VideoPage> {
         ],
         onChanged: (_, v) => _changed(() => set(v)),
       );
+}
+
+/// 몇 개 중 하나 고르기 + 아래 한 줄 안내.
+class _Choices extends StatelessWidget {
+  const new({
+    required this.keyPrefix,
+    required this.note,
+    required this.items,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final String keyPrefix;
+  final String note;
+  final List<(String, String)> items;
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    spacing: BcSpace.md,
+    children: [
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+        child: Row(
+          spacing: BcSpace.sm,
+          children: [
+            for (final (id, label) in items)
+              ChoiceChip(
+                key: ValueKey('$keyPrefix.$id'),
+                label: Text(label),
+                selected: id == selected,
+                onSelected: (_) => onSelect(id),
+              ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+        child: Text(
+          keepWords(note),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+    ],
+  );
 }
 
 /// 고르는 동안·가져오는 동안·못 열었을 때.

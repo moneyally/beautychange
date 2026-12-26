@@ -19,6 +19,9 @@ abstract interface class VideoStage {
 
   Widget view();
   Future<void> setSound({required bool on});
+
+  /// 빠르기 (1 = 그대로). [position] 은 늘 원본 시각이다.
+  Future<void> setSpeed(double speed);
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration at);
@@ -60,7 +63,10 @@ class PluginVideoStage implements VideoStage {
     await _player.setLooping(true);
   }
 
+  Duration _now = Duration.zero;
+
   void _tick(Duration now) {
+    _now = now;
     final v = _player.value;
     if (v.position != _reported) {
       _reported = _base = v.position;
@@ -70,7 +76,7 @@ class PluginVideoStage implements VideoStage {
       _baseAt = now;
       return;
     }
-    final at = _base + (now - _baseAt);
+    final at = _base + (now - _baseAt) * _speed;
     position.value = at > length ? length : at;
   }
 
@@ -89,6 +95,17 @@ class PluginVideoStage implements VideoStage {
 
   @override
   Future<void> setSound({required bool on}) => _player.setVolume(on ? 1 : 0);
+
+  double _speed = 1;
+
+  @override
+  Future<void> setSpeed(double speed) async {
+    // 이제까지 흐른 만큼은 옛 빠르기로 셈해 두고 새로 센다 (안 그러면 재생 막대가 튄다).
+    _base = position.value;
+    _baseAt = _now;
+    _speed = speed;
+    await _player.setPlaybackSpeed(speed);
+  }
 
   @override
   Future<void> play() async {

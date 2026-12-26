@@ -11,6 +11,7 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/core/storage/library_saver.dart';
+import 'package:beautychange/features/editor/decor_desk.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_draw.dart';
@@ -24,7 +25,6 @@ import 'package:beautychange/features/editor/live/live_red.dart';
 import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
-import 'package:beautychange/features/editor/live/sticker_name.dart';
 import 'package:beautychange/features/editor/pro_steps.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
@@ -321,7 +321,7 @@ bool editorSupports(ToolDef tool) {
   return true;
 }
 
-class EditorController extends Notifier<EditorState> {
+class EditorController extends Notifier<EditorState> with DecorDesk {
   new(this.args);
 
   final EditorArgs args;
@@ -497,6 +497,7 @@ class EditorController extends Notifier<EditorState> {
   FaceParts? get parts => state.parts;
 
   /// 고르기 그림에 쓸 사진.
+  @override
   String? get sourcePath => state.project?.sourcePath;
 
   /// 고르기 그림에 넣을 얼굴: 고른 사람, 아니면 가장 큰 얼굴.
@@ -876,12 +877,18 @@ class EditorController extends Notifier<EditorState> {
   // ignore: use_setters_to_change_properties
   void noteSpace(DecorSpace space) => _space = space;
 
+  @override
+  DecorSpace? get decorSpace => _space;
+
   /// 지금 연 도구의 글자·스티커.
+  @override
   List<DecorLayer> get layers => DecorLayer.parseAll(state.draft?.params['layers']);
 
-  DecorLayer? get pickedLayer => layers.where((l) => l.n == state.picked).firstOrNull;
+  @override
+  int? get pickedNumber => state.picked;
 
-  bool get canAddLayer => layers.length < DecorLayer.maxLayers;
+  @override
+  void pickNumber(int? n) => state = state.copyWith(picked: () => n);
 
   /// 사진 위에서 누른 것을 고른다. 다른 도구의 것이면 그 도구로 넘어간다.
   Future<void> pickLayer(String tool, int? n) async {
@@ -898,144 +905,12 @@ class EditorController extends Notifier<EditorState> {
     if (ref.mounted) state = state.copyWith(picked: () => n);
   }
 
-  void _setLayers(List<DecorLayer> next) => setParam('layers', [for (final l in next) l.toJson()]);
-
-  void changeLayer(DecorLayer layer) => _setLayers([
-    for (final l in layers)
-      if (l.n == layer.n) layer else l,
-  ]);
+  @override
+  void putLayers(List<DecorLayer> next) => setParam('layers', [for (final l in next) l.toJson()]);
 
   /// 겹치는 순서의 맨 위 (글자·스티커를 함께 센다).
-  int get _topZ => [0, for (final p in decorLayersOf(previewPlan)) p.layer.z + 1].reduce(max);
-
-  /// 새 글자. [look] 을 고르지 않았으면 앞에 쓰던 글자의 모습을 이어 쓴다 (한 사진 안에서 어울리게).
-  void addText(String text, {TextLook? look}) {
-    if (text.trim().isEmpty) return;
-    final like = look == null ? pickedLayer ?? layers.lastOrNull : null;
-    final use = look ?? TextLook.of(like) ?? builtInTextLooks.first;
-    final proto = DecorLayer(n: 0, x: 0.5, y: 0.5, size: 0.07, text: text.trim());
-    _add(
-      like == null
-          ? use.dress(proto)
-          : proto.copyWith(
-              font: like.font,
-              style: like.style,
-              color: like.color,
-              align: like.align,
-            ),
-      share: use.size,
-      place: Offset(use.x, use.y),
-      turn: use.turn * pi / 180,
-    );
-  }
-
-  /// 고른 글자를 다른 느낌으로. 자리는 그대로 두고(옮겨 놓았을 수 있다) 크기·기울기는 느낌대로.
-  void dressText(TextLook look) {
-    final l = pickedLayer;
-    if (l == null || l.text == null) return;
-    var next = look.dress(l);
-    if (_space case final s?) {
-      next = _fit(next.copyWith(turn: s.angleBase(look.turn * pi / 180)), s, look.size);
-    }
-    changeLayer(next);
-  }
-
-  /// 짧은 변의 [share] 만 한 크기로, 사진을 넘으면 줄인다.
-  static DecorLayer _fit(DecorLayer l, DecorSpace s, double share) {
-    final inner = s.inner;
-    final next = l.copyWith(size: share * inner.shortestSide / s.unit);
-    final box = s.boxOf(next).size;
-    final over = max(box.width / inner.width, box.height / inner.height) / 0.86;
-    return over > 1 ? next.copyWith(size: next.size / over) : next;
-  }
-
-  void addSticker(String id) {
-    final own = MySticker.isMine(id);
-    if (StickerDef.byId(id) == null && !own) return;
-    final color = (pickedLayer ?? layers.lastOrNull)?.color ?? decorColors.first;
-    _add(
-      DecorLayer(n: 0, x: 0.5, y: 0.5, size: 0.2, sticker: id, color: color),
-      share: own ? 0.55 : 0.3,
-    );
-  }
-
-  /// [share] = 사진 짧은 변에 견준 처음 크기, [place] = 보이는 사진에서 놓을 자리 (0~1, 넘치지 않게 안으로 들인다).
-  void _add(
-    DecorLayer proto, {
-    required double share,
-    Offset place = const Offset(0.5, 0.5),
-    double turn = 0,
-  }) {
-    final all = layers;
-    if (!canAddLayer) return;
-    final n = all.fold(0, (m, l) => max(m, l.n)) + 1;
-    var layer = proto.copyWith(n: n, z: _topZ);
-    if (_space case final s?) {
-      final inner = s.inner;
-      layer = _fit(layer.copyWith(turn: s.angleBase(turn)), s, share);
-      // 가장자리에 붙이는 자리라도 여백을 두고, 상자가 사진 밖으로 나가지 않게.
-      final half = s.boxOf(layer).size / 2;
-      final edge = inner.shortestSide * 0.05;
-      double keep(double v, double from, double to, double h) {
-        final (lo, hi) = (from + h + edge, to - h - edge);
-        return lo > hi ? (from + to) / 2 : v.clamp(lo, hi);
-      }
-
-      // 여러 개를 넣어도 똑같이 겹쳐 하나처럼 보이지 않게 조금씩 비켜 놓는다 (아래에 놓는 것은 위로).
-      final step = 0.05 * (all.length % 5) * (place.dy > 0.5 ? -1 : 1);
-      final at = Offset(
-        keep(inner.left + inner.width * place.dx, inner.left, inner.right, half.width),
-        keep(
-              inner.top + inner.height * (place.dy.clamp(0, 1)),
-              inner.top,
-              inner.bottom,
-              half.height,
-            ) +
-            inner.height * step,
-      );
-      final base = s.toBase(at);
-      layer = layer.copyWith(x: base.dx, y: base.dy);
-    }
-    _setLayers([...all, layer]);
-    state = state.copyWith(picked: () => n);
-  }
-
-  /// 고른 글자를 다시 쓴다. 다 지웠으면 글자도 없앤다.
-  void rewriteText(String text, {TextLook? look}) {
-    if (look != null) dressText(look);
-    final l = pickedLayer;
-    if (l == null) return;
-    text.trim().isEmpty ? deleteLayer() : changeLayer(l.copyWith(text: text.trim()));
-  }
-
-  void deleteLayer() {
-    final n = state.picked;
-    if (n == null) return;
-    _setLayers([
-      for (final l in layers)
-        if (l.n != n) l,
-    ]);
-    state = state.copyWith(picked: () => null);
-  }
-
-  void duplicateLayer() {
-    final l = pickedLayer;
-    if (l == null || !canAddLayer) return;
-    final n = layers.fold(0, (m, e) => max(m, e.n)) + 1;
-    _setLayers([
-      ...layers,
-      l.copyWith(n: n, z: _topZ, x: min(l.x + 0.05, 1), y: min(l.y + 0.05, 1)),
-    ]);
-    state = state.copyWith(picked: () => n);
-  }
-
-  void bringToFront() {
-    if (pickedLayer case final l?) changeLayer(l.copyWith(z: _topZ));
-  }
-
-  void flipLayer() {
-    if (pickedLayer case final l?) changeLayer(l.copyWith(flip: !l.flip));
-  }
+  @override
+  int get topZ => [0, for (final p in decorLayersOf(previewPlan)) p.layer.z + 1].reduce(max);
 
   /// 손으로 다듬기·모자이크: 마지막 한 획을 뺀다.
   void undoStroke() {

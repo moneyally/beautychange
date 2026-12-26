@@ -1364,7 +1364,9 @@ data class VideoRenderMsg (
   val startMs: Long,
   val endMs: Long,
   /** 1초에 이만큼까지만 (60장짜리 앨범 영상). 0 = 원본 그대로. iOS 는 늘 30. */
-  val maxFps: Long
+  val maxFps: Long,
+  /** 빠르기 (1 = 그대로, 2 = 두 배 빠르게). 소리는 높낮이를 지킨다. 구간([startMs]·[endMs])은 원본 시각이다. */
+  val speed: Double
 )
  {
   companion object {
@@ -1389,7 +1391,8 @@ data class VideoRenderMsg (
       val startMs = pigeonVar_list[17] as Long
       val endMs = pigeonVar_list[18] as Long
       val maxFps = pigeonVar_list[19] as Long
-      return VideoRenderMsg(sourcePath, outPath, width, height, crop, inner, mirror, params, lut, dodge, tone, stamp, grainGray, grainColor, overlayFps, bitrate, sound, startMs, endMs, maxFps)
+      val speed = pigeonVar_list[20] as Double
+      return VideoRenderMsg(sourcePath, outPath, width, height, crop, inner, mirror, params, lut, dodge, tone, stamp, grainGray, grainColor, overlayFps, bitrate, sound, startMs, endMs, maxFps, speed)
     }
   }
   fun toList(): List<Any?> {
@@ -1414,6 +1417,7 @@ data class VideoRenderMsg (
       startMs,
       endMs,
       maxFps,
+      speed,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1424,7 +1428,7 @@ data class VideoRenderMsg (
       return true
     }
     val other = other as VideoRenderMsg
-    return EngineApiPigeonUtils.deepEquals(this.sourcePath, other.sourcePath) && EngineApiPigeonUtils.deepEquals(this.outPath, other.outPath) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.crop, other.crop) && EngineApiPigeonUtils.deepEquals(this.inner, other.inner) && EngineApiPigeonUtils.deepEquals(this.mirror, other.mirror) && EngineApiPigeonUtils.deepEquals(this.params, other.params) && EngineApiPigeonUtils.deepEquals(this.lut, other.lut) && EngineApiPigeonUtils.deepEquals(this.dodge, other.dodge) && EngineApiPigeonUtils.deepEquals(this.tone, other.tone) && EngineApiPigeonUtils.deepEquals(this.stamp, other.stamp) && EngineApiPigeonUtils.deepEquals(this.grainGray, other.grainGray) && EngineApiPigeonUtils.deepEquals(this.grainColor, other.grainColor) && EngineApiPigeonUtils.deepEquals(this.overlayFps, other.overlayFps) && EngineApiPigeonUtils.deepEquals(this.bitrate, other.bitrate) && EngineApiPigeonUtils.deepEquals(this.sound, other.sound) && EngineApiPigeonUtils.deepEquals(this.startMs, other.startMs) && EngineApiPigeonUtils.deepEquals(this.endMs, other.endMs) && EngineApiPigeonUtils.deepEquals(this.maxFps, other.maxFps)
+    return EngineApiPigeonUtils.deepEquals(this.sourcePath, other.sourcePath) && EngineApiPigeonUtils.deepEquals(this.outPath, other.outPath) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.crop, other.crop) && EngineApiPigeonUtils.deepEquals(this.inner, other.inner) && EngineApiPigeonUtils.deepEquals(this.mirror, other.mirror) && EngineApiPigeonUtils.deepEquals(this.params, other.params) && EngineApiPigeonUtils.deepEquals(this.lut, other.lut) && EngineApiPigeonUtils.deepEquals(this.dodge, other.dodge) && EngineApiPigeonUtils.deepEquals(this.tone, other.tone) && EngineApiPigeonUtils.deepEquals(this.stamp, other.stamp) && EngineApiPigeonUtils.deepEquals(this.grainGray, other.grainGray) && EngineApiPigeonUtils.deepEquals(this.grainColor, other.grainColor) && EngineApiPigeonUtils.deepEquals(this.overlayFps, other.overlayFps) && EngineApiPigeonUtils.deepEquals(this.bitrate, other.bitrate) && EngineApiPigeonUtils.deepEquals(this.sound, other.sound) && EngineApiPigeonUtils.deepEquals(this.startMs, other.startMs) && EngineApiPigeonUtils.deepEquals(this.endMs, other.endMs) && EngineApiPigeonUtils.deepEquals(this.maxFps, other.maxFps) && EngineApiPigeonUtils.deepEquals(this.speed, other.speed)
   }
 
   override fun hashCode(): Int {
@@ -1449,10 +1453,11 @@ data class VideoRenderMsg (
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.startMs)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.endMs)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.maxFps)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.speed)
     return result
   }
   override fun toString(): String {
-    return "VideoRenderMsg(sourcePath=$sourcePath, outPath=$outPath, width=$width, height=$height, crop=${crop.contentToString()}, inner=${inner.contentToString()}, mirror=$mirror, params=${params.contentToString()}, lut=$lut, dodge=$dodge, tone=$tone, stamp=$stamp, grainGray=$grainGray, grainColor=$grainColor, overlayFps=$overlayFps, bitrate=$bitrate, sound=$sound, startMs=$startMs, endMs=$endMs, maxFps=$maxFps)"
+    return "VideoRenderMsg(sourcePath=$sourcePath, outPath=$outPath, width=$width, height=$height, crop=${crop.contentToString()}, inner=${inner.contentToString()}, mirror=$mirror, params=${params.contentToString()}, lut=$lut, dodge=$dodge, tone=$tone, stamp=$stamp, grainGray=$grainGray, grainColor=$grainColor, overlayFps=$overlayFps, bitrate=$bitrate, sound=$sound, startMs=$startMs, endMs=$endMs, maxFps=$maxFps, speed=$speed)"
   }
 }
 

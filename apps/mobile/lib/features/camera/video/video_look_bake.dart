@@ -29,6 +29,8 @@ Future<VideoRenderJob> videoJobOf(
   Duration start = Duration.zero,
   Duration? end,
   int maxFps = 0,
+  double speed = 1,
+  List<Placed> decor = const [],
 }) async {
   final photo = shot.outputOf(file);
   final layer = withFilter ? shot.layer : FilterLayer.original;
@@ -57,9 +59,18 @@ Future<VideoRenderJob> videoJobOf(
     start: start,
     end: end,
     maxFps: maxFps,
+    speed: speed,
     // 화소마다 0.17비트 × 30장 ≈ 1080×1440 에서 8Mbps. 알갱이가 있으면 더 준다 (뭉개지지 않게).
     bitrate: (out.width * out.height * 30 * (fx.grain > 0 ? 0.26 : 0.17)).round(),
-    look: await _lookOf(layer, recipe, inner, out, shot.takenAt, watermark: watermark),
+    look: await _lookOf(
+      layer,
+      recipe,
+      inner,
+      out,
+      shot.takenAt,
+      watermark: watermark,
+      decor: decor,
+    ),
     overlay: moving ? (at) => _movingAt(shot, fx, inner.size, at, length) : null,
   );
 }
@@ -71,7 +82,9 @@ Future<VideoLook> _lookOf(
   Size out,
   DateTime date, {
   required bool watermark,
+  required List<Placed> decor,
 }) async {
+  if (decor.isNotEmpty) await stickerImages.load(decor);
   final fx = recipe.effects;
   final skin = recipe.skin;
   final photo = inner.size;
@@ -123,13 +136,23 @@ Future<VideoLook> _lookOf(
     tone: hasEffects(light)
         ? await pairOf(small, (canvas, size) => effects(canvas, size, light))
         : Pixels.plainPair(),
-    stamp: hasEffects(dust) || stamp != null || watermark || frame != null
+    stamp: hasEffects(dust) || stamp != null || watermark || frame != null || decor.isNotEmpty
         ? await pairOf(out, (canvas, size) {
             canvas
               ..save()
               ..translate(inner.left, inner.top);
             if (hasEffects(dust)) effects(canvas, photo, dust);
             if (stamp != null) paintStamp(canvas, photo, stamp, date);
+            paintDecor(
+              canvas,
+              DecorSpace(
+                recipe: const LiveRecipe(),
+                baseW: photo.width.round(),
+                baseH: photo.height.round(),
+                outer: photo,
+              ),
+              decor,
+            );
             if (watermark) DartExporter.paintWatermark(canvas, photo);
             canvas.restore();
             if (frame != null) {

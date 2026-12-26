@@ -11,6 +11,7 @@ import 'package:beautychange/features/camera/video/video_stage.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/video/trim_bar.dart';
 import 'package:beautychange/features/video/video_page.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,6 +68,9 @@ class _Rig {
   }
 
   static Future<void> tap(WidgetTester tester, String key) async {
+    // 시험 글꼴은 넓어서 옆으로 넘겨야 보이는 것이 있다.
+    await tester.ensureVisible(find.byKey(ValueKey(key)));
+    await settle(tester);
     await tester.tap(find.byKey(ValueKey(key)));
     await settle(tester);
   }
@@ -197,8 +201,8 @@ void main() {
     await r.open(tester);
     await _Rig.tap(tester, 'video.tab.skin');
     tester
-        .widget<SliderDeck>(find.byKey(const ValueKey('video.slider.smooth')))
-        .onChanged('smooth', 60);
+        .widget<SliderDeck>(find.byKey(const ValueKey('video.slider.skin')))
+        .onChanged('skin.smooth', 60);
     await _Rig.settle(tester);
     final look = tester.widget<LiveCameraPreview>(find.byType(LiveCameraPreview)).look;
     expect(look.skin.smooth, greaterThan(0));
@@ -311,6 +315,96 @@ void main() {
     expect(top('video'), greaterThan(top('edit')));
   });
 
+  testWidgets('피부 셋: 매끈·피부톤·번들거림이 같이 들어가 구워진다', (tester) async {
+    final r = _Rig();
+    await r.open(tester);
+    await _Rig.tap(tester, 'video.tab.skin');
+    final skin = find.byKey(const ValueKey('video.slider.skin'));
+    final deck = tester.widget<SliderDeck>(skin);
+    expect([for (final i in deck.items) i.id], ['skin.smooth', 'skin.tone', 'skin.shine']);
+    expect(deck.items.every((i) => i.value == 0), isTrue, reason: '고르기 전엔 원본 그대로');
+    for (final (id, v) in [('skin.smooth', 40), ('skin.tone', 20), ('skin.shine', 60)]) {
+      tester.widget<SliderDeck>(skin).onChanged(id, v);
+      await _Rig.settle(tester);
+    }
+    await _Rig.save(tester);
+    final look = r.job.look;
+    expect(look.smooth, greaterThan(0));
+    expect(look.brightness, greaterThan(0));
+    expect(look.shine, greaterThan(0));
+  });
+
+  testWidgets('속도: 바로 그 빠르기로 틀고, 저장될 길이가 보이고, 그대로 굽는다', (tester) async {
+    final r = _Rig();
+    await r.open(tester);
+    await _Rig.tap(tester, 'video.tab.speed');
+    await _Rig.tap(tester, 'video.speed.2.0');
+    expect(r.stage.speed, 2);
+    await _Rig.tap(tester, 'video.tab.trim');
+    expect(find.text('0:03'), findsOneWidget, reason: '7초를 두 배로 = 3.5초');
+    await _Rig.save(tester);
+    expect((r.job.speed, r.job.start, r.job.end), (2, Duration.zero, null));
+    final e = r.app.analytics.named('album_video_save').single;
+    expect((e['speed'], e['seconds'], e['trimmed']), (200, 3, false));
+  });
+
+  testWidgets('저장되는 길이는 빠르기를 바꿔도 60초까지', (tester) async {
+    final r = _Rig(length: const Duration(seconds: 200));
+    await r.open(tester);
+    TrimBar bar() => tester.widget<TrimBar>(find.byType(TrimBar));
+    await _Rig.tap(tester, 'video.tab.trim');
+    expect(bar().end, const Duration(seconds: 60));
+    await _Rig.tap(tester, 'video.tab.speed');
+    await _Rig.tap(tester, 'video.speed.2.0');
+    await _Rig.tap(tester, 'video.tab.trim');
+    expect(bar().end, const Duration(seconds: 120), reason: '안 잘랐으면 두 배 빠르게 = 두 배 길게 담긴다');
+    bar().onChanged(const Duration(seconds: 10), const Duration(seconds: 100), moving: false);
+    await _Rig.settle(tester);
+    await _Rig.tap(tester, 'video.tab.speed');
+    await _Rig.tap(tester, 'video.speed.0.5');
+    await _Rig.tap(tester, 'video.tab.trim');
+    expect(
+      (bar().start, bar().end),
+      (const Duration(seconds: 10), const Duration(seconds: 40)),
+      reason: '잘라 둔 시작은 지키고 뒤만 줄인다',
+    );
+    await _Rig.save(tester);
+    expect(r.job.end! - r.job.start, const Duration(seconds: 30));
+  });
+
+  testWidgets('비율: 가운데를 자르고, 밀면 그 자리로, 끝을 넘지 않는다. 원본으로 돌아온다', (tester) async {
+    final r = _Rig(size: const Size(1920, 1080));
+    await r.open(tester);
+    await _Rig.tap(tester, 'video.tab.ratio');
+    await _Rig.tap(tester, 'video.ratio.9:16');
+    final screen = find.byKey(const ValueKey('video.screen'));
+    expect(tester.getSize(screen).aspectRatio, closeTo(9 / 16, 0.01));
+    await _Rig.save(tester);
+    expect(r.job.width / r.job.height, closeTo(9 / 16, 0.01));
+    expect(r.job.crop.height, 1);
+    expect(r.job.crop.center.dx, closeTo(0.5, 0.001));
+    // 영상을 왼쪽으로 끝까지 밀면 오른쪽 끝이 남는다.
+    await tester.drag(screen, const Offset(-2000, 0));
+    await _Rig.settle(tester);
+    await _Rig.save(tester);
+    expect(r.renderer.jobs, hasLength(2), reason: '자리를 옮겼으면 다시 굽는다');
+    expect(r.job.crop.right, closeTo(1, 0.001));
+    await _Rig.tap(tester, 'video.ratio.original');
+    await _Rig.save(tester);
+    expect(r.job.crop, const Rect.fromLTWH(0, 0, 1, 1));
+    expect((r.job.width, r.job.height), (1920, 1080));
+  });
+
+  testWidgets('속도나 비율만 바꿔도 나갈 때 묻는다', (tester) async {
+    final r = _Rig();
+    await r.open(tester);
+    await _Rig.tap(tester, 'video.tab.speed');
+    await _Rig.tap(tester, 'video.speed.0.5');
+    await _Rig.tap(tester, 'video.close');
+    expect(find.byType(VideoPage), findsOneWidget);
+    expect(find.text(en.editLeaveTitle), findsOneWidget);
+  });
+
   test('반짝이 필터는 얼굴 자리를 찾아야 해서 목록에 없다', () {
     expect(videoFilters, isNotEmpty);
     expect(videoFilters.where((f) => (f.effects['sparkle'] ?? 0) > 0), isEmpty);
@@ -335,4 +429,102 @@ void main() {
       }
     });
   }
+
+  group('글자·스티커 (ADR 0061)', () {
+    Future<void> write(WidgetTester tester, String text) async {
+      await tester.enterText(find.byKey(const ValueKey('decor.input')), text);
+      await _Rig.tap(tester, 'decor.input.done');
+    }
+
+    Future<List<int>> stampOf(_Rig r) async => r.job.look.stamp.rgba;
+
+    testWidgets('글자를 넣으면 영상 위에 보이고 저장에도 들어간다', (tester) async {
+      final r = _Rig();
+      await r.open(tester);
+      await _Rig.save(tester);
+      expect(await stampOf(r), hasLength(8), reason: '안 넣었으면 도장도 없다');
+      await _Rig.tap(tester, 'video.tab.text');
+      await _Rig.tap(tester, 'decor.text.add');
+      await write(tester, 'hello');
+      expect(find.byKey(const ValueKey('decor.resize')), findsOneWidget);
+      expect(find.byKey(const ValueKey('video.sound')), findsNothing, reason: '손잡이와 안 겹치게 비킨다');
+      await _Rig.save(tester);
+      expect(r.renderer.jobs, hasLength(2), reason: '글자가 바뀌었으니 다시 굽는다');
+      final stamp = r.job.look.stamp;
+      expect((stamp.width, stamp.height), (r.job.width * 2, r.job.height));
+      final black = [
+        for (var y = 0; y < stamp.height; y++)
+          for (var x = 0; x < stamp.width ~/ 2; x += 3)
+            if (stamp.rgba[(y * stamp.width + x) * 4] > 200) y / stamp.height,
+      ];
+      expect(black, isNotEmpty);
+      expect(black.reduce((a, b) => a > b ? a : b), lessThan(0.81), reason: '아래 버튼에 가려지지 않게');
+      expect(r.app.analytics.named('album_video_save').last['decor'], 1);
+    });
+
+    testWidgets('다른 탭에서 글자를 누르면 멈추지 않고 그 글자를 고치러 간다', (tester) async {
+      final r = _Rig();
+      await r.open(tester);
+      await _Rig.tap(tester, 'video.tab.text');
+      await _Rig.tap(tester, 'decor.text.add');
+      await write(tester, 'hello');
+      final at =
+          tester.getCenter(find.byKey(const ValueKey('decor.resize'))) - const Offset(40, 30);
+      await _Rig.tap(tester, 'video.tab.trim');
+      expect(find.byType(TrimBar), findsOneWidget);
+      await tester.tapAt(at);
+      await _Rig.settle(tester);
+      expect(find.byKey(const ValueKey('decor.resize')), findsOneWidget);
+      expect(r.stage.playing, isTrue);
+      // 빈 곳: 처음엔 고른 것만 풀고, 다음엔 멈춘다.
+      final empty =
+          tester.getTopLeft(find.byKey(const ValueKey('video.screen'))) + const Offset(40, 40);
+      await tester.tapAt(empty);
+      await _Rig.settle(tester);
+      expect(find.byKey(const ValueKey('decor.resize')), findsNothing);
+      expect(r.stage.playing, isTrue);
+      await tester.tapAt(empty);
+      await _Rig.settle(tester);
+      expect(r.stage.playing, isFalse);
+    });
+
+    testWidgets('스티커를 붙이고 비율을 바꿔도 칸 안에 남는다', (tester) async {
+      final r = _Rig(size: const Size(1920, 1080));
+      await r.open(tester);
+      final before = tester.getSize(find.byKey(const ValueKey('video.panel')));
+      await _Rig.tap(tester, 'video.tab.sticker');
+      expect(
+        tester.getSize(find.byKey(const ValueKey('video.panel'))),
+        before,
+        reason: '영상 크기가 안 흔들린다',
+      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await _Rig.tap(tester, 'decor.sticker.${builtInStickers.first.id}');
+      final screen = find.byKey(const ValueKey('video.screen'));
+      final right = tester.getRect(screen).centerRight;
+      await tester.dragFrom(tester.getCenter(screen), right - tester.getCenter(screen));
+      await _Rig.settle(tester);
+      await _Rig.tap(tester, 'video.tab.ratio');
+      await _Rig.tap(tester, 'video.ratio.9:16');
+      await _Rig.tap(tester, 'video.tab.sticker');
+      await tester.tapAt(tester.getRect(screen).centerRight - const Offset(20, 0));
+      await _Rig.settle(tester);
+      expect(find.byKey(const ValueKey('decor.resize')), findsOneWidget);
+      await _Rig.tap(tester, 'decor.delete');
+      expect(find.byKey(const ValueKey('decor.resize')), findsNothing);
+    });
+
+    testWidgets('글 쓰는 동안 느낌 고르는 줄은 자판 위에 있다', (tester) async {
+      final r = _Rig();
+      await r.open(tester);
+      await _Rig.tap(tester, 'video.tab.text');
+      await _Rig.tap(tester, 'decor.text.add');
+      final ratio = tester.view.devicePixelRatio;
+      tester.view.viewInsets = FakeViewPadding(bottom: 300 * ratio);
+      addTearDown(tester.view.resetViewInsets);
+      await _Rig.settle(tester);
+      final row = tester.getRect(find.byKey(const ValueKey('decor.input.look.list')));
+      expect(row.bottom, lessThanOrEqualTo(860 - 300));
+    });
+  });
 }

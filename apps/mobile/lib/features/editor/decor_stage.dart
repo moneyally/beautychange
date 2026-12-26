@@ -23,6 +23,7 @@ class DecorEdit {
     required this.onDelete,
     required this.onDuplicate,
     required this.onCorner,
+    this.onBlank,
   });
 
   /// 지금 연 도구. null 이면 보기만 하는 중 — 누르면 그것을 고치는 도구가 열린다.
@@ -46,6 +47,9 @@ class DecorEdit {
 
   /// 오른쪽 위 손잡이: 글자는 다시 쓰기, 스티커는 뒤집기.
   final VoidCallback onCorner;
+
+  /// 고른 것이 없을 때 빈 곳을 눌렀다 (영상은 재생·멈춤).
+  final VoidCallback? onBlank;
 }
 
 /// 고른 것 둘레의 상자·손잡이와 손가락 동작.
@@ -238,6 +242,8 @@ class _DecorStageState extends State<DecorStage> {
     if (touched == null) {
       if (widget.edit.tool != null && widget.edit.picked != null) {
         widget.edit.onPick(widget.edit.tool!, null);
+      } else {
+        widget.edit.onBlank?.call();
       }
     } else if (!_same(touched)) {
       widget.edit.onPick(touched.tool, touched.layer.n);

@@ -100,6 +100,7 @@ class VideoShot {
     this.faceEffect,
     this.faceParts = const [],
     this.maxLongEdge,
+    this.cropAt = _middle,
   });
 
   final String path;
@@ -132,12 +133,15 @@ class VideoShot {
   /// 저장할 때 긴 변의 상한 (4K 앨범 영상). null 이면 원본 크기.
   final double? maxLongEdge;
 
+  /// 자를 때 어디를 남길지 0~1 (0 = 왼쪽·위 끝, 0.5 = 가운데).
+  final Offset cropAt;
+
   /// 바로 선 파일 크기 [file] 에서 쓸 자리 0~1.
   Rect cropOf(Size file) {
     final have = file.width / file.height;
-    return have > aspectRatio
-        ? Rect.fromCenter(center: _middle, width: aspectRatio / have, height: 1)
-        : Rect.fromCenter(center: _middle, width: 1, height: have / aspectRatio);
+    final w = have > aspectRatio ? aspectRatio / have : 1.0;
+    final h = have > aspectRatio ? 1.0 : have / aspectRatio;
+    return Rect.fromLTWH((1 - w) * cropAt.dx, (1 - h) * cropAt.dy, w, h);
   }
 
   static const _middle = Offset(0.5, 0.5);

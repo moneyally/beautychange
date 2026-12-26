@@ -2,8 +2,10 @@ package com.beautychange.engine
 
 import android.content.Context
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.DefaultVideoFrameProcessor
 import androidx.media3.effect.FrameDropEffect
@@ -119,10 +121,12 @@ internal class VideoHost(private val context: Context, private val flutter: Vide
                 } else {
                     emptyList()
                 }
-                val item = EditedMediaItem.Builder(clip)
+                val builder = EditedMediaItem.Builder(clip)
                     .setRemoveAudio(!request.sound)
                     .setEffects(Effects(emptyList(), drops + VideoLookEffect(request, overlay)))
-                    .build()
+                // 빠르기는 파일을 읽는 단계에서 바뀐다 (SpeedChangingMediaSource) → 장 빼기와 느낌은 바뀐 시각으로 돈다.
+                if (request.speed != 1.0) builder.setSpeed(constantSpeed(request.speed.toFloat()))
+                val item = builder.build()
                 val line = listOf(item).let {
                     if (request.sound) {
                         EditedMediaItemSequence.withAudioAndVideoFrom(it)
@@ -207,6 +211,12 @@ internal class VideoHost(private val context: Context, private val flutter: Vide
             stopped = true
             pending?.cancel(true)
         }
+    }
+
+    private fun constantSpeed(value: Float) = object : SpeedProvider {
+        override fun getSpeed(timeUs: Long) = value
+
+        override fun getNextSpeedChangeTimeUs(timeUs: Long) = C.TIME_UNSET
     }
 
     private companion object {

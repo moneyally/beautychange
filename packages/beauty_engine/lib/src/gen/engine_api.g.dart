@@ -1370,6 +1370,7 @@ class VideoRenderMsg {
     required this.startMs,
     required this.endMs,
     required this.maxFps,
+    required this.speed,
   });
 
   String sourcePath;
@@ -1421,6 +1422,9 @@ class VideoRenderMsg {
   /// 1초에 이만큼까지만 (60장짜리 앨범 영상). 0 = 원본 그대로. iOS 는 늘 30.
   int maxFps;
 
+  /// 빠르기 (1 = 그대로, 2 = 두 배 빠르게). 소리는 높낮이를 지킨다. 구간([startMs]·[endMs])은 원본 시각이다.
+  double speed;
+
   List<Object?> _toList() {
     return <Object?>[
       sourcePath,
@@ -1443,6 +1447,7 @@ class VideoRenderMsg {
       startMs,
       endMs,
       maxFps,
+      speed,
     ];
   }
 
@@ -1472,6 +1477,7 @@ class VideoRenderMsg {
       startMs: result[17]! as int,
       endMs: result[18]! as int,
       maxFps: result[19]! as int,
+      speed: result[20]! as double,
     );
   }
 
@@ -1484,7 +1490,7 @@ class VideoRenderMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(sourcePath, other.sourcePath) && _deepEquals(outPath, other.outPath) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(crop, other.crop) && _deepEquals(inner, other.inner) && _deepEquals(mirror, other.mirror) && _deepEquals(params, other.params) && _deepEquals(lut, other.lut) && _deepEquals(dodge, other.dodge) && _deepEquals(tone, other.tone) && _deepEquals(stamp, other.stamp) && _deepEquals(grainGray, other.grainGray) && _deepEquals(grainColor, other.grainColor) && _deepEquals(overlayFps, other.overlayFps) && _deepEquals(bitrate, other.bitrate) && _deepEquals(sound, other.sound) && _deepEquals(startMs, other.startMs) && _deepEquals(endMs, other.endMs) && _deepEquals(maxFps, other.maxFps);
+    return _deepEquals(sourcePath, other.sourcePath) && _deepEquals(outPath, other.outPath) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(crop, other.crop) && _deepEquals(inner, other.inner) && _deepEquals(mirror, other.mirror) && _deepEquals(params, other.params) && _deepEquals(lut, other.lut) && _deepEquals(dodge, other.dodge) && _deepEquals(tone, other.tone) && _deepEquals(stamp, other.stamp) && _deepEquals(grainGray, other.grainGray) && _deepEquals(grainColor, other.grainColor) && _deepEquals(overlayFps, other.overlayFps) && _deepEquals(bitrate, other.bitrate) && _deepEquals(sound, other.sound) && _deepEquals(startMs, other.startMs) && _deepEquals(endMs, other.endMs) && _deepEquals(maxFps, other.maxFps) && _deepEquals(speed, other.speed);
   }
 
   @override
@@ -1493,7 +1499,7 @@ class VideoRenderMsg {
 
   @override
   String toString() {
-    return 'VideoRenderMsg(sourcePath: $sourcePath, outPath: $outPath, width: $width, height: $height, crop: $crop, inner: $inner, mirror: $mirror, params: $params, lut: $lut, dodge: $dodge, tone: $tone, stamp: $stamp, grainGray: $grainGray, grainColor: $grainColor, overlayFps: $overlayFps, bitrate: $bitrate, sound: $sound, startMs: $startMs, endMs: $endMs, maxFps: $maxFps)';
+    return 'VideoRenderMsg(sourcePath: $sourcePath, outPath: $outPath, width: $width, height: $height, crop: $crop, inner: $inner, mirror: $mirror, params: $params, lut: $lut, dodge: $dodge, tone: $tone, stamp: $stamp, grainGray: $grainGray, grainColor: $grainColor, overlayFps: $overlayFps, bitrate: $bitrate, sound: $sound, startMs: $startMs, endMs: $endMs, maxFps: $maxFps, speed: $speed)';
   }
 }
 

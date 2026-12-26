@@ -90,19 +90,32 @@ final class VideoHost: VideoHostApi {
       }
     }
 
+    // 빠르기: 담은 줄을 통째로 늘이거나 줄인다. 소리는 높낮이를 지킨다 (아래 audioTimePitchAlgorithm).
+    var length = whole.duration
+    if request.speed != 1 {
+      length = CMTimeMultiplyByFloat64(whole.duration, multiplier: 1 / request.speed)
+      for track in mix.tracks {
+        let had = track.timeRange
+        track.scaleTimeRange(
+          had, toDuration: CMTimeMultiplyByFloat64(had.duration, multiplier: 1 / request.speed))
+      }
+    }
+
     let look = try VideoLookRenderer(
       request: request, natural: natural, transform: transform, overlay: overlay)
     let steps = AVMutableVideoComposition()
     steps.customVideoCompositorClass = VideoLookCompositor.self
     steps.renderSize = CGSize(width: Int(request.width), height: Int(request.height))
     steps.frameDuration = CMTime(value: 1, timescale: 30)
-    steps.sourceTrackIDForFrameTiming = picture.trackID
+    // 빠르기를 바꾸면 원본의 장 시각(1초 60장 등)을 따라가지 않고 위의 30장으로 고르게.
+    steps.sourceTrackIDForFrameTiming =
+      request.speed == 1 ? picture.trackID : kCMPersistentTrackID_Invalid
     steps.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
     steps.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
     steps.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
     steps.instructions = [
       VideoLookInstruction(
-        timeRange: CMTimeRange(start: .zero, duration: whole.duration), trackID: picture.trackID,
+        timeRange: CMTimeRange(start: .zero, duration: length), trackID: picture.trackID,
         look: look)
     ]
 
@@ -113,6 +126,7 @@ final class VideoHost: VideoHostApi {
       throw PigeonError(code: "unsupported", message: "no export session", details: nil)
     }
     session.videoComposition = steps
+    session.audioTimePitchAlgorithm = .spectral
     session.shouldOptimizeForNetworkUse = true
     let out = URL(fileURLWithPath: request.outPath)
     try? FileManager.default.removeItem(at: out)
@@ -134,7 +148,7 @@ final class VideoHost: VideoHostApi {
     }
     return VideoResultMsg(
       path: out.path, width: request.width, height: request.height,
-      durationMs: Int64((whole.duration.seconds * 1000).rounded()))
+      durationMs: Int64((length.seconds * 1000).rounded()))
   }
 }
 

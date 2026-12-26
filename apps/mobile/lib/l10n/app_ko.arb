@@ -539,7 +539,7 @@
   "@toolSkinTone": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
-  "toolShine": "번들거림 정리",
+  "toolShine": "유분 정리",
   "@toolShine": {
     "description": "도구 이름 (ssot/tools.yaml label)"
   },
@@ -4794,11 +4794,11 @@
   "@decorTextInputHint": {
     "description": "글자를 쓰는 칸의 안내"
   },
-  "decorTextIntro": "사진 위에 쓰고 싶은 말을 넣어 보세요",
+  "decorTextIntro": "쓰고 싶은 말을 넣어 보세요",
   "@decorTextIntro": {
     "description": "글자가 아직 없을 때 안내"
   },
-  "decorTextPickHint": "사진 위 글자를 누르면 다시 고칠 수 있어요",
+  "decorTextPickHint": "글자를 누르면 다시 고칠 수 있어요",
   "@decorTextPickHint": {
     "description": "글자 도구를 열었는데 고른 글자가 없을 때 안내"
   },
@@ -4806,7 +4806,7 @@
   "@decorMoveHint": {
     "description": "글자·스티커를 고른 뒤 한 줄 안내"
   },
-  "decorPickHint": "사진 위 스티커를 누르면 다시 고칠 수 있어요",
+  "decorPickHint": "스티커를 누르면 다시 고칠 수 있어요",
   "@decorPickHint": {
     "description": "스티커를 고르지 않았을 때 안내"
   },
@@ -5507,6 +5507,14 @@
   "@videoEditTabSkin": {
     "description": "영상 보정 아래 탭: 피부 매끈"
   },
+  "videoEditTabText": "글자",
+  "@videoEditTabText": {
+    "description": "영상 보정 탭: 영상 위에 글자 넣기"
+  },
+  "videoEditTabSticker": "스티커",
+  "@videoEditTabSticker": {
+    "description": "영상 보정 탭: 영상 위에 스티커 붙이기"
+  },
   "videoEditTabTrim": "길이",
   "@videoEditTabTrim": {
     "description": "영상 보정 아래 탭: 앞뒤 자르기"
@@ -5712,5 +5720,42 @@
   "aiThreadNext": "이 사진에 이어서 또 바꿀 수 있어요",
   "@aiThreadNext": {
     "description": "첫 결과 밑의 안내"
+  },
+  "videoEditTabSpeed": "속도",
+  "@videoEditTabSpeed": {
+    "description": "영상 보정 화면의 빠르기 탭"
+  },
+  "videoEditTabRatio": "비율",
+  "@videoEditTabRatio": {
+    "description": "영상 보정 화면의 화면 비율 탭"
+  },
+  "videoEditSpeedNormal": "보통",
+  "@videoEditSpeedNormal": {
+    "description": "빠르기 1배"
+  },
+  "videoEditSpeedValue": "{times}배",
+  "@videoEditSpeedValue": {
+    "description": "빠르기 (0.5배·2배)",
+    "placeholders": {
+      "times": {
+        "type": "String"
+      }
+    }
+  },
+  "videoEditSpeedHint": "느리게는 분위기 있게, 빠르게는 짧고 신나게",
+  "@videoEditSpeedHint": {
+    "description": "빠르기 고르기 아래 안내"
+  },
+  "videoEditRatioOriginal": "원본",
+  "@videoEditRatioOriginal": {
+    "description": "자르지 않은 원래 비율"
+  },
+  "videoEditRatioNote": "9:16은 폰 화면에 꽉 차고, 1:1은 반듯한 네모예요",
+  "@videoEditRatioNote": {
+    "description": "비율 고르기 아래 안내 (원본일 때)"
+  },
+  "videoEditRatioHint": "영상을 밀어서 보일 곳을 맞춰 주세요",
+  "@videoEditRatioHint": {
+    "description": "비율을 고른 뒤 안내"
   }
 }

@@ -71,6 +71,14 @@ if not audio or abs(dur - 1) > 0.15:
     bad.append("cut: 길이·소리")
 same("자르기 (0.5초부터)", frame(f"{out}/cut.mp4", 0.5), src, 4.0)
 
+v, audio, dur = probe(f"{out}/fast.mp4")
+print("fast", v["width"], v["height"], "소리", audio, f"{dur:.2f}초", v.get("nb_frames"))
+if not audio or abs(dur - 0.5) > 0.12:
+    bad.append("fast: 길이·소리")
+if int(v.get("nb_frames") or 0) > 18:
+    bad.append("fast: 1초에 30장을 넘는다")
+same("두 배 빠르게 (0.5초부터)", frame(f"{out}/fast.mp4", 0.25), src, 6.0)
+
 if bad:
     print("실패:\n - " + "\n - ".join(bad))
     sys.exit(1)

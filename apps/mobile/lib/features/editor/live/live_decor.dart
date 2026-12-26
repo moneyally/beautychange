@@ -25,12 +25,14 @@ const Set<String> layerTools = {textTool, stickerTool};
 typedef Placed = ({String tool, DecorLayer layer});
 
 /// 계획에 든 글자·스티커 전부, 아래에서 위 순서.
-List<Placed> decorLayersOf(RenderPlan plan) {
-  final all = <Placed>[
-    for (final s in plan.steps)
-      if (layerTools.contains(s.tool.id))
-        for (final l in DecorLayer.parseAll(s.params['layers'])) (tool: s.tool.id, layer: l),
-  ];
+List<Placed> decorLayersOf(RenderPlan plan) => stacked([
+  for (final s in plan.steps)
+    if (layerTools.contains(s.tool.id))
+      for (final l in DecorLayer.parseAll(s.params['layers'])) (tool: s.tool.id, layer: l),
+]);
+
+/// 겹치는 순서대로 (아래에서 위).
+List<Placed> stacked(List<Placed> all) {
   // 같은 순서 번호면 계획 순서 그대로 (List.sort 는 순서를 지켜 준다는 약속이 없다).
   final at = {for (final (i, p) in all.indexed) p: i};
   return all..sort((a, b) {

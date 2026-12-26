@@ -145,6 +145,30 @@ void main() {
     expect(cutTimes.last, lessThan(1100));
     await hand('cut', cut.path);
 
+    // 2-3) 두 배 빠르게 (소리도). 0.5~1.5초가 0.5초가 되고, 겹침 시각은 빨라진 뒤의 시각.
+    final fastTimes = <int>[];
+    final fast = await renderer.render(
+      VideoRenderJob(
+        sourcePath: clip.path,
+        outPath: '${dir.path}/fast.mp4',
+        width: 360,
+        height: 640,
+        start: const Duration(milliseconds: 500),
+        end: const Duration(milliseconds: 1500),
+        maxFps: 30,
+        speed: 2,
+        look: lookOf(),
+        overlay: (at) async {
+          fastTimes.add(at.inMilliseconds);
+          return Pixels.plainPair();
+        },
+      ),
+    );
+    say('PROBE: 두 배 ${fast.duration.inMilliseconds}ms · 겹침 $fastTimes');
+    expect(fast.duration.inMilliseconds, closeTo(500, 120));
+    expect(fastTimes.last, lessThan(620));
+    await hand('fast', fast.path);
+
     // 3) 도는 중엔 새 일을 거절하고, 멈추면 cancelled 로 끝나고, 그 뒤 다시 구울 수 있다.
     VideoRenderJob again(String name) => VideoRenderJob(
       sourcePath: clip.path,

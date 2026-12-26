@@ -89,6 +89,11 @@ class FakeVideoStage implements VideoStage {
   @override
   Future<void> setSound({required bool on}) async => sound = on;
 
+  double speed = 1;
+
+  @override
+  Future<void> setSpeed(double speed) async => this.speed = speed;
+
   @override
   Future<void> play() async => playing = true;
 

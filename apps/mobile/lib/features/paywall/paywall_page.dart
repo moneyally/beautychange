@@ -15,6 +15,7 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/camera/fx/face_fx_thumb.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -93,9 +94,11 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
     final api = ref.read(aiApiProvider);
     if (api != null) {
       try {
+        // AI 를 한 번도 안 연 사람은 아직 출입증이 없다.
+        await api.ensureDevice(birthYear: ref.read(appSettingsProvider).birthYear);
         await billing.identify(await api.userId());
       } on AiApiException {
-        // 오프라인 등: 다음 로그인·크레딧 구매 때 다시 묶는다 (RevenueCat 이 익명 구매를 옮겨 준다).
+        // 오프라인 등: PRO 가 된 뒤·앱에 돌아올 때 다시 묶는다 ([proLinkProvider]).
       }
     }
     final outcome = await billing.purchase(offer);
@@ -104,6 +107,7 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
     switch (outcome) {
       case Purchased(:final entitlements):
         ref.read(entitlementsProvider.notifier).entitlements = entitlements;
+        ref.invalidate(aiCreditsProvider);
         if (offer.trial != null) {
           analytics.trialStart(product: offer.product.id);
         } else {
@@ -112,6 +116,8 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
         context.popOrHome(true);
       case PurchaseCancelled():
         break;
+      case PurchasePending():
+        messenger.showSnackBar(SnackBar(content: Text(l.purchaseWaiting)));
       case PurchaseFailed():
         messenger.showSnackBar(SnackBar(content: Text(l.paywallPurchaseFailed)));
     }

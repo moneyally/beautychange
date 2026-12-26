@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 /// 사는 버튼을 숨긴다 (눌러도 아무 일 없는 버튼 금지).
 final FutureProvider<List<StoreOffer>> creditOffersProvider =
     FutureProvider.autoDispose<List<StoreOffer>>((ref) async {
+      refreshOnReturn(ref);
       if (ref.watch(aiApiProvider) == null) return const [];
       try {
         final all = await ref.watch(billingServiceProvider).offers();
@@ -97,6 +98,8 @@ Future<void> buyCredits(BuildContext context, WidgetRef ref, StoreOffer offer) a
   switch (await billing.purchase(offer)) {
     case PurchaseCancelled():
       return;
+    case PurchasePending():
+      return toast(l.purchaseWaiting);
     case PurchaseFailed():
       return toast(l.creditBuyFailedToast);
     case Purchased():

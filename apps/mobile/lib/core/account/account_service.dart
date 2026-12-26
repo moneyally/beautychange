@@ -43,7 +43,8 @@ abstract interface class LoginProviders {
   Future<void> signOut();
 
   /// 계정을 지울 때: 회사 쪽 연결(동의)까지 끊는다 (Google disconnect·카카오 unlink). Apple 은 서버가 끊는다.
-  Future<void> disconnect();
+  /// [linked] = 지운 계정에 붙어 있던 로그인 방법.
+  Future<void> disconnect(Set<LoginProvider> linked);
 }
 
 class LoginFailed implements Exception {
@@ -55,11 +56,30 @@ class LoginFailed implements Exception {
   String toString() => 'LoginFailed($reason)';
 }
 
+/// google_sign_in 7.2 에서 연결을 끊을 때 쓰는 것만. 시험은 가짜로 바꿔 낀다.
+class GoogleSession {
+  const new();
+
+  Future<void> initialize() => GoogleSignIn.instance.initialize(
+    clientId: !kIsWeb && Platform.isIOS ? LoginConfig.googleIosClientId : null,
+    serverClientId: LoginConfig.googleServerClientId,
+  );
+
+  /// 지난번 로그인을 되살린다. 못 되살리면 null.
+  Future<Object?> restore() async => await GoogleSignIn.instance.attemptLightweightAuthentication();
+  Future<void> disconnect() => GoogleSignIn.instance.disconnect();
+  Future<void> signOut() => GoogleSignIn.instance.signOut();
+}
+
 /// 실제 OS 로그인 창 (google_sign_in 7.2, sign_in_with_apple 8.2).
 class PlatformLoginProviders implements LoginProviders {
-  new();
+  new({this._session = const GoogleSession()});
 
+  final GoogleSession _session;
   Future<void>? _googleReady;
+
+  /// 이번 실행에서 Google 로 로그인했나 (아니면 끊기 전에 되살려야 한다).
+  bool _googleSignedIn = false;
   Future<void>? _kakaoReady;
 
   static bool get _ios => !kIsWeb && Platform.isIOS;
@@ -112,10 +132,7 @@ class PlatformLoginProviders implements LoginProviders {
   }
 
   /// google_sign_in 7: initialize 는 한 번만, 다른 호출보다 먼저.
-  Future<void> _google() => _googleReady ??= GoogleSignIn.instance.initialize(
-    clientId: _ios ? LoginConfig.googleIosClientId : null,
-    serverClientId: LoginConfig.googleServerClientId,
-  );
+  Future<void> _google() => _googleReady ??= _session.initialize();
 
   @override
   Future<String?> credential(LoginProvider provider) async {
@@ -127,6 +144,7 @@ class PlatformLoginProviders implements LoginProviders {
             throw const LoginFailed('unsupported');
           }
           final account = await GoogleSignIn.instance.authenticate();
+          _googleSignedIn = true;
           final token = account.authentication.idToken;
           if (token == null || token.isEmpty) throw const LoginFailed('no_token');
           return token;
@@ -159,7 +177,7 @@ class PlatformLoginProviders implements LoginProviders {
     // 기기 세션만 정리하는 것이라 실패해도 로그아웃은 된다.
     if (_googleReady != null) {
       try {
-        await GoogleSignIn.instance.signOut();
+        await _session.signOut();
       } on Object {
         // 위와 같음
       }
@@ -174,10 +192,15 @@ class PlatformLoginProviders implements LoginProviders {
   }
 
   @override
-  Future<void> disconnect() async {
-    if (_googleReady != null) {
+  Future<void> disconnect(Set<LoginProvider> linked) async {
+    if (_googleSignedIn || linked.contains(LoginProvider.google)) {
       try {
-        await GoogleSignIn.instance.disconnect();
+        await _google();
+        // 끊기는 플러그인이 이번 실행에서 아는 계정만 끊는다 (google_sign_in_android 7.2 `_cachedAccounts`,
+        // iOS currentUser). 앱을 껐다 켰으면 지난 로그인부터 되살린다.
+        if (!_googleSignedIn) await _session.restore();
+        await _session.disconnect();
+        _googleSignedIn = false;
       } on Object {
         // 이미 끊겼거나 오프라인 — 계정 삭제는 서버가 이미 끝냈다.
       }
@@ -299,7 +322,9 @@ class AccountNotifier extends Notifier<AccountState> {
     final p = LoginProvider.fromWire(me.provider) ?? fallback;
     await _remember(p);
     // 결제도 이 계정으로 (크레딧·PRO 가 계정을 따라오게, ADR 0025). 못 묶어도 로그인은 된다 — 사기 전에 다시 묶는다.
-    await ref.read(billingServiceProvider).identify(me.userId);
+    if (await ref.read(billingServiceProvider).identify(me.userId)) {
+      await ref.read(entitlementsProvider.notifier).reload();
+    }
     if (ref.mounted) state = AccountState(provider: p);
   }
 
@@ -414,6 +439,12 @@ class AccountNotifier extends Notifier<AccountState> {
   Future<bool> deleteAccount() async {
     final api = _api;
     if (api == null || state.busy) return false;
+    // 지우고 나면 물어볼 수 없으니 붙어 있던 로그인 방법을 먼저 적어 둔다.
+    final linked = {
+      ?state.provider,
+      for (final l in ref.read(accountInfoProvider).value?.logins ?? const <AccountLogin>[])
+        ?LoginProvider.fromWire(l.provider),
+    };
     state = AccountState(provider: state.provider, busy: true);
     try {
       await api.deleteAccount();
@@ -422,7 +453,7 @@ class AccountNotifier extends Notifier<AccountState> {
       return false;
     }
     try {
-      await _afterLeave(disconnect: true);
+      await _afterLeave(disconnect: linked);
     } finally {
       if (ref.mounted) {
         state = const AccountState();
@@ -432,11 +463,12 @@ class AccountNotifier extends Notifier<AccountState> {
     return true;
   }
 
-  Future<void> _afterLeave({bool disconnect = false}) async {
+  Future<void> _afterLeave({Set<LoginProvider>? disconnect}) async {
     await _remember(null);
     await ref.read(billingServiceProvider).reset();
+    await ref.read(entitlementsProvider.notifier).reload();
     final login = ref.read(loginProvidersProvider);
-    await (disconnect ? login.disconnect() : login.signOut());
+    await (disconnect == null ? login.signOut() : login.disconnect(disconnect));
   }
 }
 

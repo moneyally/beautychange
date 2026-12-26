@@ -1,3 +1,4 @@
+import 'package:beautychange/app/pro_link.dart';
 import 'package:beautychange/app/remote_config_sync.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/session_tracker.dart';
@@ -21,7 +22,8 @@ class BeautychangeApp extends ConsumerWidget {
     ref
       ..listen(remoteConfigSyncProvider, (_, _) {})
       ..listen(sampleSyncProvider, (_, _) {})
-      ..listen(stickerSweepProvider, (_, _) {});
+      ..listen(stickerSweepProvider, (_, _) {})
+      ..listen(proLinkProvider, (_, _) {});
     stickerImages.mine = ref.read(myStickersProvider).file;
     final mode = ref.watch(appSettingsProvider.select((s) => s.themeMode));
     final language = ref.watch(appSettingsProvider.select((s) => s.language));

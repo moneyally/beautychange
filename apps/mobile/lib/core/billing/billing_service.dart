@@ -50,6 +50,12 @@ class PurchaseFailed extends PurchaseOutcome {
   const new();
 }
 
+/// 아직 결제되지 않았고 승인을 기다린다 (가족의 구입 요청, 늦게 끝나는 결제 수단). 실패가 아니다 —
+/// 승인되면 [BillingService.changes] 로 온다. 다시 사라고 하면 두 번 산다.
+class PurchasePending extends PurchaseOutcome {
+  const new();
+}
+
 /// 환불 요청 결과.
 enum RefundOutcome {
   /// 앱 안 환불 창에서 요청을 보냈다 (iOS). 결과는 스토어가 따로 알려준다.
@@ -67,6 +73,10 @@ enum RefundOutcome {
 
 abstract interface class BillingService {
   Future<Entitlements> current();
+
+  /// 스토어가 알려 준 새 권한 (기다리던 결제가 승인됨·갱신·만료·다른 기기에서 삼).
+  Stream<Entitlements> get changes;
+
   Future<List<StoreOffer>> offers();
   Future<PurchaseOutcome> purchase(StoreOffer offer);
 
@@ -83,6 +93,9 @@ abstract interface class BillingService {
   /// 못 묶으면 false: 그때는 크레딧을 팔지 않는다 (돈은 나가고 크레딧은 줄 곳을 모르게 되니까).
   Future<bool> identify(String userId);
 
+  /// 결제 사용자가 우리 서버 사용자로 묶여 있는지 (아니면 웹훅이 누가 샀는지 모른다).
+  Future<bool> isIdentified();
+
   /// 로그아웃·계정 삭제 뒤: 결제 사용자 묶음을 푼다 (다음 사람이 이 기기에서 앞 계정으로 사지 않게).
   Future<void> reset();
 }
@@ -93,6 +106,9 @@ class UnavailableBillingService implements BillingService {
 
   @override
   Future<Entitlements> current() async => Entitlements.free;
+
+  @override
+  Stream<Entitlements> get changes => const Stream.empty();
 
   @override
   Future<List<StoreOffer>> offers() async => const [];
@@ -113,6 +129,10 @@ class UnavailableBillingService implements BillingService {
   @override
   Future<bool> identify(String userId) async => false;
 
+  /// 묶을 것이 없다.
+  @override
+  Future<bool> isIdentified() async => true;
+
   @override
   Future<void> reset() async {}
 }
@@ -132,6 +152,13 @@ class RevenueCatBillingService implements BillingService {
 
   @override
   Future<Entitlements> current() async => _map(await Purchases.getCustomerInfo());
+
+  @override
+  Stream<Entitlements> get changes => Stream.multi((out) {
+    void add(CustomerInfo info) => out.add(_map(info));
+    Purchases.addCustomerInfoUpdateListener(add);
+    out.onCancel = () => Purchases.removeCustomerInfoUpdateListener(add);
+  });
 
   @override
   Future<List<StoreOffer>> offers() async {
@@ -199,11 +226,18 @@ class RevenueCatBillingService implements BillingService {
       final r = await Purchases.purchase(PurchaseParams.package(pkg));
       return Purchased(_map(r.customerInfo));
     } on PlatformException catch (e) {
-      return PurchasesErrorHelper.getErrorCode(e) == PurchasesErrorCode.purchaseCancelledError
-          ? const PurchaseCancelled()
-          : const PurchaseFailed();
+      return purchaseError(e);
     }
   }
+
+  /// 결제 창 오류 → 결과. 승인 대기([PurchasesErrorCode.paymentPendingError])는 실패가 아니다.
+  @visibleForTesting
+  static PurchaseOutcome purchaseError(PlatformException e) =>
+      switch (PurchasesErrorHelper.getErrorCode(e)) {
+        PurchasesErrorCode.purchaseCancelledError => const PurchaseCancelled(),
+        PurchasesErrorCode.paymentPendingError => const PurchasePending(),
+        _ => const PurchaseFailed(),
+      };
 
   @override
   Future<Entitlements> restore() async => _map(await Purchases.restorePurchases());
@@ -252,6 +286,15 @@ class RevenueCatBillingService implements BillingService {
       return true;
     } on PlatformException {
       return false;
+    }
+  }
+
+  @override
+  Future<bool> isIdentified() async {
+    try {
+      return !await Purchases.isAnonymous;
+    } on PlatformException {
+      return true; // 모르면 건드리지 않는다. 다음에 다시 본다.
     }
   }
 

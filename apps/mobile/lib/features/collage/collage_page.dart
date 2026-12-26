@@ -21,6 +21,7 @@ import 'package:beautychange/features/collage/collage_pictures.dart';
 import 'package:beautychange/features/collage/collage_stage.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -62,6 +63,9 @@ class _CollagePageState extends ConsumerState<CollagePage> {
   _Tab _tab = _Tab.layout;
   bool _busy = false;
 
+  /// 세기 막대를 끄는 동안 사진을 계속 다시 굽지 않게, 멈춘 뒤에 한 번.
+  Timer? _settle;
+
   /// 나갈 때 물어볼 만큼 손댔나 (저장하면 다시 false).
   bool _touched = false;
 
@@ -89,6 +93,7 @@ class _CollagePageState extends ConsumerState<CollagePage> {
 
   @override
   void dispose() {
+    _settle?.cancel();
     _pictures.dispose();
     super.dispose();
   }
@@ -99,12 +104,18 @@ class _CollagePageState extends ConsumerState<CollagePage> {
     if (mounted) setState(() {});
   }
 
-  void _set(Collage c, {bool touched = true}) {
+  /// [settle] 이면 그림은 손이 멈춘 뒤에 다시 만든다.
+  void _set(Collage c, {bool touched = true, bool settle = false}) {
     setState(() {
       _c = c;
       _touched = _touched || touched;
     });
-    _pictures.want(_photos);
+    _settle?.cancel();
+    if (settle) {
+      _settle = Timer(LivePhoto.toneSettle, () => _pictures.want(_photos));
+    } else {
+      _pictures.want(_photos);
+    }
   }
 
   /// 얼굴이 칸 가운데 오게 (손대기 전인 사진만).
@@ -181,18 +192,23 @@ class _CollagePageState extends ConsumerState<CollagePage> {
     unawaited(_center(path));
   }
 
-  void _edit(int at, CollagePhoto Function(CollagePhoto) f) {
+  void _edit(int at, CollagePhoto Function(CollagePhoto) f, {bool settle = false}) {
     final p = _c.photos[at];
-    if (p != null) _set(_c.withPhoto(at, f(p)));
+    if (p != null) _set(_c.withPhoto(at, f(p)), settle: settle);
   }
 
   void _filter(String? id, int amount) {
     final at = _selected;
+    // 필터는 그대로고 세기만 바뀌었으면 막대를 끄는 중이다.
+    final same = (at != null ? _c.photos[at] : _photos.firstOrNull)?.filter == id;
     if (at != null) {
-      _edit(at, (p) => p.withFilter(id, amount));
+      _edit(at, (p) => p.withFilter(id, amount), settle: same);
     } else {
       _spare = [for (final p in _spare) p.withFilter(id, amount)];
-      _set(_c.copyWith(photos: [for (final p in _c.photos) p?.withFilter(id, amount)]));
+      _set(
+        _c.copyWith(photos: [for (final p in _c.photos) p?.withFilter(id, amount)]),
+        settle: same,
+      );
     }
   }
 

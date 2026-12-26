@@ -52,6 +52,21 @@ void main() {
     );
   });
 
+  test('줄인 칸이 소수 끝자리에서 사진보다 커져도 자른다 (얼굴이 크게 찍힌 사진)', () {
+    for (var i = 0; i < 20000; i++) {
+      final width = const [1080.0, 2160.0, 3000.0, 3024.0, 3456.0][i % 5];
+      final height = width * 4 / 3;
+      final top = height * 0.03;
+      final head = IdHead(
+        crownY: top,
+        chinY: top + height * (0.6 + 0.35 * (i * 0.618 % 1)),
+        centerX: width / 2,
+      );
+      final c = idPhotoCrop(passport, head, width: width, height: height);
+      expect(c.inside(width, height), isTrue, reason: '$i');
+    }
+  });
+
   test('배경을 채울 수 있는 용도는 머리 위로만 사진 밖을 쓴다', () {
     // 정수리가 사진 위에 거의 닿은 사진: 위를 채워 머리 길이를 지킨다.
     const top = IdHead(crownY: 10, chinY: 510, centerX: 800);

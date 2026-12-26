@@ -105,6 +105,50 @@ void main() {
       expect(plan.steps.map((s) => s.params['amount']), [90, toolPolicy.glassesEyeCap]);
     });
 
+    test('모두에게 건 눈 크기도, 안경 쓴 얼굴이 하나라도 있으면 상한을 둔다', () {
+      final all = stackOf([
+        op('face.eyes.size', {'amount': 90}),
+      ]);
+      Object? eyes(Set<int> glasses) => RenderPlan.build(
+        all,
+        policy: PolicyContext(glassesFaceIds: glasses),
+      ).steps.single.params['amount'];
+      expect(eyes({1}), toolPolicy.glassesEyeCap);
+      expect(eyes({}), 90);
+    });
+
+    test('해시는 물을 때만 만든다 (막대를 끄는 동안 붓 획을 다 훑지 않게)', () {
+      final plan = RenderPlan.build(
+        stackOf([
+          op('overlay.draw', {
+            'strokes': [_Trap()],
+          }),
+        ]),
+      );
+      expect(plan.steps.single.tool.id, 'overlay.draw');
+      expect(() => plan.hash, throwsA(anything), reason: '획을 읽는 건 해시뿐이다');
+    });
+
+    test('해시 값은 저장된 작업과 이어진다 (식을 바꾸면 이미 저장한 사진을 새것으로 본다)', () {
+      final s = stackOf([
+        op('skin.smooth', {'amount': 40}, face0),
+        op('overlay.draw', {
+          'strokes': [
+            {
+              'm': 'push',
+              'r': 0.0213,
+              'k': 1.0,
+              'p': [0.1, 0.25, 0.5, 1.0],
+            },
+          ],
+        }),
+      ]);
+      expect(
+        RenderPlan.build(s, sourceId: 'src').hash,
+        '8e4eb2da448844a5aa38920f20d5359a34864132c2570da67676464ae62f0627',
+      );
+    });
+
     test('해시는 실제로 그리는 내용만 본다', () {
       final a = stackOf([
         op('skin.smooth', {'amount': 40}, face0),
@@ -175,4 +219,9 @@ void main() {
       expect(RenderPlan.build(s, sourceId: 'src', filters: [rebaked]).hash, isNot(plan.hash));
     });
   });
+}
+
+/// JSON 으로 바꾸려 하면 터지는 값.
+class _Trap {
+  Object? toJson() => throw StateError('해시를 만들었다');
 }

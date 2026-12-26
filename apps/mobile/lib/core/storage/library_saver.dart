@@ -12,8 +12,17 @@ class LibrarySaver {
   final MediaLibrary media;
   final Future<AppDirs> Function() dirs;
 
+  bool _skipped = false;
+
+  /// 지난번에 물은 뒤로 위치를 지울 수 없어 넣지 않은 원본이 있나 (한 번 알려 주면 지워진다).
+  bool takeSkippedOriginal() {
+    final was = _skipped;
+    _skipped = false;
+    return was;
+  }
+
   /// [path] 를 넣는다. [original] 을 주면 원본도 같이 — '위치 정보 남기기'가 꺼져 있으면 위치만 지운 복사본으로
-  /// (원본 파일은 그대로). 보관함이 거절하면 false.
+  /// (원본 파일은 그대로). 위치를 지울 수 없는 원본은 넣지 않는다 ([takeSkippedOriginal]). 보관함이 거절하면 false.
   Future<bool> save(
     String path, {
     required String album,
@@ -42,6 +51,10 @@ class LibrarySaver {
   }) async {
     final d = await dirs();
     final copy = await d.originalForLibrary(source, keepLocation: keepLocation);
+    if (copy == null) {
+      _skipped = true;
+      return;
+    }
     try {
       await media.save(copy.path, album: album);
     } finally {

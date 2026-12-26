@@ -7,6 +7,8 @@ import 'package:image/image.dart' as img;
 ///
 /// - JPEG: APP1 `Exif\0\0` 조각 안의 TIFF.
 /// - HEIC/HEIF(아이폰 기본): `meta` 상자의 `Exif` 항목(ISO/IEC 23008-12 · 14496-12 iinf/iloc).
+/// - PNG: `eXIf` 조각 (PNG 3판 11.3.3.1.1). 조각마다 확인값(CRC)이 있어 고친 뒤 다시 적는다.
+/// - WebP: `EXIF` 조각 (developers.google.com/speed/webp/docs/riff_container).
 ///
 /// 위치 지우기는 **파일 크기를 바꾸지 않고 그 자리의 글자만 0·공백으로 덮는다** — 그림을 다시 굽지 않고
 /// (원본 화질 그대로), HEIC 의 상자 위치표(iloc)도 그대로 맞는다.
@@ -17,7 +19,29 @@ class PhotoExif {
   static (int, int)? tiffRange(Uint8List b) {
     if (b.length > 4 && b[0] == 0xFF && b[1] == 0xD8) return _jpegTiff(b);
     if (_isHeif(b)) return _heifTiff(b);
+    if (_isPng(b)) return _chunkTiff(b, _pngChunks(b), 'eXIf');
+    if (_isWebp(b)) return _chunkTiff(b, _webpChunks(b), 'EXIF');
     return null;
+  }
+
+  /// 위치가 들어 있을 수 있는 자리를 다 찾아볼 수 있는 파일인가. false 면 [stripLocation] 이 '지울 게 없다'고 해도
+  /// 믿을 수 없다 — 모르는 형식(TIFF·DNG …), 깨진 구조, 눌러 담은 사진 정보.
+  static bool canStripLocation(Uint8List b) {
+    try {
+      final whole = switch (b) {
+        _ when b.length > 4 && b[0] == 0xFF && b[1] == 0xD8 => _jpegWhole(b),
+        _ when _isHeif(b) => _heifWhole(b),
+        _ when _isPng(b) => _pngWhole(b),
+        _ when _isWebp(b) => _webpChunks(b).fold(12, (_, c) => c.$3) >= b.length - 1,
+        // 사진 정보 칸이 없는 형식.
+        _ => _starts(b, 0, 'GIF8') || _starts(b, 0, 'BM'),
+      };
+      if (!whole) return false;
+      final r = tiffRange(b);
+      return r == null || _gpsReadable(b, r.$1, r.$2);
+    } on Object {
+      return false; // 상자·조각이 파일 밖을 가리킨다 (RangeError).
+    }
   }
 
   /// 사진 정보 전체 (못 읽으면 null). 날짜·위치 읽기용.
@@ -63,7 +87,9 @@ class PhotoExif {
   static bool stripLocation(Uint8List b) {
     final r = tiffRange(b);
     final gps = r != null && _zeroGps(b, r.$1, r.$2);
-    return _blankXmpGps(b) || gps;
+    final changed = _blankXmpGps(b) || gps;
+    if (changed && _isPng(b)) _pngFixCrc(b);
+    return changed;
   }
 
   // ---- JPEG ----
@@ -99,6 +125,93 @@ class PhotoExif {
       p = end;
     }
     return null;
+  }
+
+  /// 조각을 하나씩 밟아 그림 시작(또는 끝)까지 갔나.
+  static bool _jpegWhole(Uint8List b) {
+    var p = 2;
+    while (p + 4 <= b.length) {
+      if (b[p] != 0xFF) return false;
+      final m = b[p + 1];
+      if (m == 0xDA || m == 0xD9) return true;
+      if (m == 0xFF) {
+        p++;
+      } else if (m == 0x01 || (m >= 0xD0 && m <= 0xD7)) {
+        p += 2;
+      } else {
+        p += 2 + _u16(b, p + 2);
+      }
+    }
+    return false;
+  }
+
+  // ---- PNG · WebP: (종류, 몸 시작, 몸 끝) 조각이 줄지어 있다 ----
+
+  static bool _starts(Uint8List b, int at, String s) =>
+      b.length >= at + s.length && String.fromCharCodes(b, at, at + s.length) == s;
+
+  static bool _isPng(Uint8List b) => _starts(b, 0, '\x89PNG\r\n\x1a\n');
+  static bool _isWebp(Uint8List b) => _starts(b, 0, 'RIFF') && _starts(b, 8, 'WEBP');
+
+  /// 길이(4) · 종류(4) · 몸 · 확인값(4).
+  static Iterable<(String, int, int)> _pngChunks(Uint8List b) sync* {
+    var p = 8;
+    while (p + 12 <= b.length) {
+      final end = p + 8 + _u32(b, p);
+      if (end + 4 > b.length) return;
+      yield (String.fromCharCodes(b, p + 4, p + 8), p + 8, end);
+      p = end + 4;
+    }
+  }
+
+  /// 종류(4) · 길이(4, 작은 자리 먼저) · 몸 · 홀수면 빈 바이트 하나.
+  static Iterable<(String, int, int)> _webpChunks(Uint8List b) sync* {
+    var p = 12;
+    while (p + 8 <= b.length) {
+      final size = b[p + 4] | (b[p + 5] << 8) | (b[p + 6] << 16) | (b[p + 7] << 24);
+      final end = p + 8 + size;
+      if (end > b.length) return;
+      yield (String.fromCharCodes(b, p, p + 4), p + 8, end);
+      p = end + (size & 1);
+    }
+  }
+
+  static (int, int)? _chunkTiff(Uint8List b, Iterable<(String, int, int)> chunks, String type) {
+    for (final (t, start, end) in chunks) {
+      // 어떤 앱은 JPEG 처럼 'Exif' 머리를 붙여 넣는다.
+      if (t == type) return (_starts(b, start, 'Exif\x00\x00') ? start + 6 : start, end);
+    }
+    return null;
+  }
+
+  /// 끝(IEND)까지 읽히고, 사진 정보를 글자로 바꾸거나 눌러 담은 조각이 없나.
+  static bool _pngWhole(Uint8List b) {
+    var last = '';
+    for (final (t, start, end) in _pngChunks(b)) {
+      last = t;
+      if (t != 'tEXt' && t != 'zTXt' && t != 'iTXt') continue;
+      final zero = b.indexOf(0, start);
+      if (zero < 0 || zero >= end) return false;
+      final name = latin1.decode(Uint8List.sublistView(b, start, zero));
+      final packed = t == 'zTXt' || (t == 'iTXt' && b[zero + 1] != 0);
+      // ImageMagick 의 'Raw profile type exif' 는 16진수 글자라 안 눌려 있어도 못 읽는다.
+      if (name.startsWith('Raw profile type') || (packed && name.contains('xmp'))) return false;
+    }
+    return last == 'IEND';
+  }
+
+  static void _pngFixCrc(Uint8List b) {
+    for (final (t, start, end) in _pngChunks(b)) {
+      if (t != 'eXIf' && t != 'iTXt' && t != 'tEXt') continue;
+      var c = 0xFFFFFFFF;
+      for (var i = start - 4; i < end; i++) {
+        c ^= b[i];
+        for (var k = 0; k < 8; k++) {
+          c = c.isOdd ? (c >> 1) ^ 0xEDB88320 : c >> 1;
+        }
+      }
+      ByteData.sublistView(b).setUint32(end, c ^ 0xFFFFFFFF);
+    }
   }
 
   // ---- HEIF ----
@@ -172,6 +285,17 @@ class PhotoExif {
     return null;
   }
 
+  /// `meta` 상자가 있고, 사진 정보가 있다면 그 자리도 찾았나.
+  static bool _heifWhole(Uint8List b) {
+    for (final (type, body, end) in _boxes(b, 0, b.length)) {
+      if (type != 'meta') continue;
+      for (final (t, cb, ce) in _boxes(b, body + 4, end)) {
+        if (t == 'iinf') return _exifItemId(b, cb, ce) == null || _heifTiff(b) != null;
+      }
+    }
+    return false;
+  }
+
   static int? _exifItemId(Uint8List b, int body, int end) {
     final version = b[body];
     final first = body + 4 + (version == 0 ? 2 : 4);
@@ -242,6 +366,22 @@ class PhotoExif {
     12: 8,
     13: 4,
   };
+
+  /// TIFF 머리와 첫 묶음을 읽을 수 있고, 위치 묶음이 있다면 그것도 조각 안에 있나.
+  static bool _gpsReadable(Uint8List b, int start, int end) {
+    if (end - start < 8) return false;
+    final little = b[start] == 0x49 && b[start + 1] == 0x49;
+    if (!little && !(b[start] == 0x4D && b[start + 1] == 0x4D)) return false;
+    final d = ByteData.sublistView(b, start, end);
+    final e = little ? Endian.little : Endian.big;
+    final ifd0 = d.getUint32(4, e);
+    for (var i = 0; i < d.getUint16(ifd0, e); i++) {
+      final at = ifd0 + 2 + i * 12;
+      final value = d.getUint32(at + 8, e);
+      if (d.getUint16(at, e) == 0x8825) d.getUint16(value + d.getUint16(value, e) * 12, e);
+    }
+    return true;
+  }
 
   /// TIFF 안 GPS 묶음의 값·항목을 0 으로 덮고 항목 수를 0 으로 (빈 묶음 = 올바른 TIFF).
   static bool _zeroGps(Uint8List b, int start, int end) {

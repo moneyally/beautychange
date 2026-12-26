@@ -419,4 +419,19 @@ void main() {
     await tap(tester, 'batch.save');
     expect(a.media.saved, hasLength(3));
   });
+
+  testWidgets('위치를 지울 수 없는 원본은 넣지 않고, 끝난 판에서 알린다', (tester) async {
+    final a = await open(
+      tester,
+      1,
+      with_: app(
+        settings: const AppSettings(onboardingDone: true, birthYear: 1998, saveOriginal: true),
+      ),
+    );
+    a.dirs.unreadable = true;
+    await pickFilter(tester, free.id);
+    await tap(tester, 'batch.save');
+    expect(a.media.saved, hasLength(1));
+    expect(find.text(en.saveOriginalSkipped), findsOneWidget);
+  });
 }

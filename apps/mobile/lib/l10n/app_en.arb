@@ -395,6 +395,7 @@
   "filterFavoriteRemove": "Remove from favorites",
   "exportSaving": "Saving…",
   "exportDoneTitle": "Saved",
+  "saveOriginalSkipped": "The original wasn't added because its location info couldn't be removed.",
   "exportContinue": "Keep editing",
   "exportGoHome": "Go home",
   "exportAlreadySaved": "Already saved",

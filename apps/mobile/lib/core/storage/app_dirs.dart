@@ -33,12 +33,14 @@ class AppDirs {
 
   /// 보관함에 넣을 원본. 위치를 지워야 하고(keepLocation 끔) 지울 위치가 있으면 exports 에 위치만 지운
   /// 복사본을 만들어 돌려준다(temp = 넣은 뒤 [discard]). 그림은 다시 굽지 않는다 ([PhotoExif.stripLocation]).
-  Future<({String path, bool temp})> originalForLibrary(
+  /// 위치가 남았는지 알 수 없는 사진이면 null — 넣지 않는다.
+  Future<({String path, bool temp})?> originalForLibrary(
     String source, {
     required bool keepLocation,
   }) async {
     if (keepLocation) return (path: source, temp: false);
     final bytes = await File(source).readAsBytes();
+    if (!PhotoExif.canStripLocation(bytes)) return null;
     if (!PhotoExif.stripLocation(bytes)) return (path: source, temp: false);
     final dot = source.lastIndexOf('.');
     final ext = dot < 0 ? '' : source.substring(dot).toLowerCase();

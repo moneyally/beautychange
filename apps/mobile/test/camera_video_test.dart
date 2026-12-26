@@ -285,6 +285,22 @@ void main() {
       expect(r.app!.container.read(appSettingsProvider).videoTried, isTrue);
     });
 
+    for (final size in const [Size(411, 914), Size(360, 780), Size(393, 852), Size(360, 640)]) {
+      testWidgets('안내가 미리보기 아래 모서리에 걸치지 않는다: ${size.width} × ${size.height}', (tester) async {
+        final r = _Rig();
+        await r.open(tester);
+        await tester.binding.setSurfaceSize(size);
+        await tester.pump(const Duration(milliseconds: 400));
+        final hint = tester.getRect(find.byKey(const ValueKey('camera.video.hint')));
+        final photo = tester.getRect(find.byKey(const ValueKey('camera.rotation')));
+        expect(hint.bottom, lessThan(photo.bottom), reason: '사진 안에');
+        expect(
+          hint.overlaps(tester.getRect(find.byKey(const ValueKey('camera.shutter')))),
+          isFalse,
+        );
+      });
+    }
+
     testWidgets('동영상을 못 찍는 엔진이면 안내도 꾹 누르기도 없다', (tester) async {
       final app = TestApp();
       await app.pump(tester, location: Routes.camera);

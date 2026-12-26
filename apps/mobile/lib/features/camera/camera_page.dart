@@ -288,6 +288,12 @@ class _CameraPageState extends ConsumerState<CameraPage>
   /// (권한 안내가 두 번 뜨거나 카메라를 두 번 여는 일, 알려진 버그 6).
   Future<void>? _starting;
 
+  /// 셔터 위 한 줄(배율·찍는 법)이 앉을 높이. 필터 띠 바로 위이되 미리보기 아래 모서리에 걸치지 않게 사진 안으로 올린다.
+  static double _aboveStrip(BoxConstraints box, double ratio) => math.max(
+    BcSpace.md + FilterCarousel.height + BcSpace.sm,
+    (box.maxHeight - box.maxWidth / ratio) / 2 + BcSpace.sm,
+  );
+
   /// 앱이 지금 뒤에 있나 (기다리는 사이 또 나갔을 수 있다).
   bool get _gone => switch (WidgetsBinding.instance.lifecycleState) {
     null || AppLifecycleState.resumed => false,
@@ -1361,7 +1367,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                     ),
                                   if (s.status == CameraStatus.ready && s.zoom > 1 && !_picking)
                                     Positioned(
-                                      bottom: BcSpace.md + FilterCarousel.height + BcSpace.sm,
+                                      bottom: _aboveStrip(box, s.aspectRatio),
                                       left: 0,
                                       right: 0,
                                       child: Center(
@@ -1379,7 +1385,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                       !_picking &&
                                       !settings.videoTried)
                                     Positioned(
-                                      bottom: BcSpace.md + FilterCarousel.height + BcSpace.sm,
+                                      bottom: _aboveStrip(box, s.aspectRatio),
                                       left: 0,
                                       right: 0,
                                       child: _ShutterHint(l.cameraVideoHint),
@@ -1391,7 +1397,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                       _countdown == null &&
                                       !_picking)
                                     Positioned(
-                                      bottom: BcSpace.md + FilterCarousel.height + BcSpace.sm,
+                                      bottom: _aboveStrip(box, s.aspectRatio),
                                       left: 0,
                                       right: 0,
                                       child: _ShutterHint(

@@ -16,6 +16,7 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.InAppMp4Muxer
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
@@ -101,6 +102,7 @@ internal class VideoHost(private val context: Context, private val flutter: Vide
                             )
                             .build(),
                     )
+                    .setMuxerFactory(InAppMp4Muxer.Factory(::dropPlace))
                     // 색을 바꾸지 않고(감마 그대로) 셰이더에 준다 — 미리보기 셰이더가 보는 값과 같다.
                     .setVideoFrameProcessorFactory(
                         DefaultVideoFrameProcessor.Factory.Builder()

@@ -47,7 +47,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   void _confirmAge() {
     final settings = AppSettings(birthYear: _year);
     // 올해 15살이 안 되면 시작하지 않는다 (ADR 0044). 고른 해도 저장하지 않는다 — 잘못 골랐으면 다시 고른다.
-    if (settings.ageBand(DateTime.now()) == AgeBand.under14) return _go(_Step.tooYoung);
+    if (settings.ageBand(DateTime.now()) == AgeBand.under14) {
+      _go(_Step.tooYoung);
+      // 여기까지의 사용 기록도 남기지 않는다.
+      return ref.read(minorGateProvider).drop();
+    }
     ref.read(appSettingsProvider.notifier).update((s) => s.copyWith(birthYear: _year));
     ref.read(analyticsProvider).onboardingComplete();
     // 끝났다고 적으면 라우터가 홈으로 보낸다.

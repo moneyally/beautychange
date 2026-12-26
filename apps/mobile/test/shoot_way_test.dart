@@ -412,6 +412,60 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('타이머는 부메랑·손 떼고에도 먹힌다: 3초 세고 시작, 세는 중에 셔터를 누르면 그만', (tester) async {
+      final (_, camera) = await open(tester);
+      await tester.tap(find.byTooltip(en.cameraTimer));
+      await tester.pump();
+      for (final (w, started) in [
+        (ShootWay.loop, () => camera.loops),
+        (ShootWay.handsFree, () => camera.starts),
+      ]) {
+        await choose(tester, w);
+        await shutter(tester);
+        expect(find.text('3'), findsOneWidget, reason: w.name);
+        await shutter(tester);
+        await tester.pump(const Duration(seconds: 4));
+        expect(started(), 0, reason: '${w.name}: 그만뒀다');
+        await shutter(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(started(), 0, reason: '${w.name}: 아직 세는 중');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(started(), 1, reason: w.name);
+        if (w == ShootWay.loop) {
+          // 찍고 확인 화면까지 갔다가 다시 찍기로 돌아온다.
+          camera.taken!();
+          camera.gate.complete();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.binding.handlePopRoute();
+          await tester.pump(const Duration(milliseconds: 400));
+        }
+      }
+    });
+
+    testWidgets('네컷은 타이머를 10초로 하면 한 장마다 10초씩 센다', (tester) async {
+      final (_, camera) = await open(tester);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byTooltip(en.cameraTimer));
+        await tester.pump();
+      }
+      await choose(tester, ShootWay.four);
+      await shutter(tester);
+      expect(find.text('10'), findsOneWidget);
+      for (var i = 1; i <= 2; i++) {
+        for (var s = 0; s < 9; s++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        expect(camera.captures, i - 1);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(camera.captures, i);
+      }
+      await shutter(tester);
+    });
+
     testWidgets('손 떼고: 한 번 누르면 시작, 다시 누르면 끝', (tester) async {
       final (app, camera) = await open(tester);
       await choose(tester, ShootWay.handsFree);

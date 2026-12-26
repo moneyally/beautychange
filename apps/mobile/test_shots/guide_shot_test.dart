@@ -75,6 +75,7 @@ void main() {
     final live = LiveCameraEngine(
       source: source,
       exporter: DartExporter(),
+      clips: FakeVideoRenderer(),
       views: LiteRtViewFinder.new,
     );
     final app = TestApp(

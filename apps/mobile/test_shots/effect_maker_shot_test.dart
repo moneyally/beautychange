@@ -84,7 +84,12 @@ void main() {
       aiApi: words ? api : null,
       cameraEngine: FallbackCameraEngine(
         FakeCameraEngine(failWith: EngineErrorCode.unsupported),
-        LiveCameraEngine(source: source, exporter: DartExporter(), faces: _Faces()),
+        LiveCameraEngine(
+          source: source,
+          exporter: DartExporter(),
+          clips: FakeVideoRenderer(),
+          faces: _Faces(),
+        ),
       ),
     );
     Future<void> rest([int n = 25]) async {

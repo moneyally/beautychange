@@ -1,0 +1,12 @@
+# 필터 레시피 — season_firstsnow (첫눈)
+# `dart run tool/bin/bc_tool.dart lut bake --id season_firstsnow` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 서버로 내는 필터 (ADR 0071). 근거: docs/research/filters_winter_2026-12-26.md 4장 — 수치는 제안값에서 시작해 눈으로 다듬음.
+desc: "눈 오는 날, 밝고 푸른빛 공기"
+ops:
+  - {exposure: 0.2}
+  - {highlights: -0.25}
+  - {white_balance: {temperature: -0.25, tint: -0.1}}
+  - {split_tone: {shadow_hue: 225, shadow_sat: 0.1, highlight_hue: 205, highlight_sat: 0.06}}
+  - {saturation: -0.15}
+  - {shadows: 0.1}
+  - {fade: 0.03}

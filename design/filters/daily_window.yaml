@@ -1,0 +1,10 @@
+# 필터 레시피 — daily_window (창가)
+# `dart run tool/bin/bc_tool.dart lut bake --id daily_window` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 서버로 내는 필터 (ADR 0071). 근거: docs/research/filters_winter_2026-12-26.md 4장 — 수치는 제안값에서 시작해 눈으로 다듬음.
+desc: "창가 빛처럼 밝고 부드럽게"
+ops:
+  - {exposure: 0.15}
+  - {contrast: -0.12}
+  - {highlights: -0.22}
+  - {fade: 0.02}
+  - {white_balance: {temperature: 0.05, tint: 0}}

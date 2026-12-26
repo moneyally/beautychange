@@ -1,0 +1,9 @@
+# 필터 레시피 — season_treelight (트리 불빛)
+# `dart run tool/bin/bc_tool.dart lut bake --id season_treelight` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 서버로 내는 필터 (ADR 0071). 근거: docs/research/filters_winter_2026-12-26.md 4장 — 수치는 제안값에서 시작해 눈으로 다듬음.
+desc: "금빛 전구가 번지는 트리 앞"
+ops:
+  - {white_balance: {temperature: 0.35, tint: 0.05}}
+  - {split_tone: {shadow_hue: 20, shadow_sat: 0.1, highlight_hue: 45, highlight_sat: 0.18}}
+  - {contrast: 0.05}
+  - {shadows: 0.06}

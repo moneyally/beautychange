@@ -1,0 +1,9 @@
+# 필터 레시피 — daily_matte (보송)
+# `dart run tool/bin/bc_tool.dart lut bake --id daily_matte` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 서버로 내는 필터 (ADR 0071). 근거: docs/research/filters_winter_2026-12-26.md 4장 — 수치는 제안값에서 시작해 눈으로 다듬음.
+desc: "번들거림 덜고 보송하게"
+ops:
+  - {highlights: -0.28}
+  - {contrast: -0.06}
+  - {saturation: -0.06}
+  - {fade: 0.03}

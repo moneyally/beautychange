@@ -1,0 +1,10 @@
+# 필터 레시피 — season_fireplace (벽난로)
+# `dart run tool/bin/bc_tool.dart lut bake --id season_fireplace` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 서버로 내는 필터 (ADR 0071). 근거: docs/research/filters_winter_2026-12-26.md 4장 — 수치는 제안값에서 시작해 눈으로 다듬음.
+desc: "깊은 주황빛 실내"
+ops:
+  - {white_balance: {temperature: 0.45, tint: -0.05}}
+  - {split_tone: {shadow_hue: 25, shadow_sat: 0.16, highlight_hue: 40, highlight_sat: 0.08}}
+  - {contrast: 0.08}
+  - {highlights: -0.15}
+  - {shadows: -0.05}

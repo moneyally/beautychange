@@ -1,0 +1,10 @@
+# 필터 레시피 — night_window (창밖 야경)
+# `dart run tool/bin/bc_tool.dart lut bake --id night_window` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 서버로 내는 필터 (ADR 0071). 근거: docs/research/filters_winter_2026-12-26.md 4장 — 수치는 제안값에서 시작해 눈으로 다듬음.
+desc: "어두운 방과 창밖 불빛"
+ops:
+  - {shadows: 0.15}
+  - {highlights: -0.25}
+  - {split_tone: {shadow_hue: 220, shadow_sat: 0.16, highlight_hue: 40, highlight_sat: 0.08}}
+  - {contrast: 0.04}
+  - {saturation: -0.05}

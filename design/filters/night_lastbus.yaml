@@ -1,0 +1,11 @@
+# 필터 레시피 — night_lastbus (막차)
+# `dart run tool/bin/bc_tool.dart lut bake --id night_lastbus` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 서버로 내는 필터 (ADR 0071). 근거: docs/research/filters_winter_2026-12-26.md 4장 — 수치는 제안값에서 시작해 눈으로 다듬음.
+desc: "청록으로 바랜 막차 창가"
+ops:
+  - {split_tone: {shadow_hue: 170, shadow_sat: 0.14, highlight_hue: 40, highlight_sat: 0.04}}
+  - {fade: 0.05}
+  - {saturation: -0.22}
+  - {shadows: 0.08}
+  - {contrast: -0.06}
+  - {white_balance: {temperature: -0.12, tint: -0.1}}

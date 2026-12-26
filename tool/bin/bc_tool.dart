@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
@@ -267,6 +268,7 @@ class _SamplesPush extends Command<int> {
 class FiltersCommand extends Command<int> {
   new() {
     addSubcommand(_FiltersPush());
+    addSubcommand(_FiltersDrop());
   }
 
   @override
@@ -318,6 +320,39 @@ class _FiltersPush extends Command<int> {
           ? '새 목록 ${r.version}판 · 올린 색표 ${r.luts}'
           : '목록 그대로 (${r.version}판) · 올린 색표 ${r.luts}',
     );
+    return 0;
+  }
+}
+
+class _FiltersDrop extends Command<int> {
+  @override
+  String get name => 'drop';
+
+  @override
+  String get description => '서버 필터를 앱이 받은 모양 그대로 폴더에 쓴다 (list.json + {해시}.png). 눈으로 보기·시험용';
+
+  @override
+  int run() {
+    final rest = argResults!.rest;
+    if (rest.length != 1) {
+      stderr.writeln('쓸 폴더를 하나 주세요');
+      return 64;
+    }
+    final s = Ssot.load(Repo.find());
+    final dir = Directory(rest.single)..createSync(recursive: true);
+    final mine = s.filters.filters.where((f) => f.server).toList();
+    for (final f in mine) {
+      for (final l in s.filters.lutsOf(f)) {
+        File('${dir.path}/${l.sha256}.png').writeAsBytesSync(s.repo.readBytes(l.path));
+      }
+    }
+    File('${dir.path}/list.json').writeAsStringSync(
+      jsonEncode({
+        'version': 1,
+        'filters': [for (final f in mine) filterManifestItem(f)],
+      }),
+    );
+    stdout.writeln('서버 필터 ${mine.length}개 → ${dir.path}');
     return 0;
   }
 }

@@ -47,7 +47,13 @@ filters:
     sparkle_gold, sparkle_rainbow, sparkle_heart, sparkle_snow, sparkle_dream, sparkle_firefly, food_dessert,
     food_bright, food_night, food_grill, scenery_golden, scenery_sea, scenery_forest, scenery_city,
     scenery_bluehour, scenery_mist, night_neon, night_moon, night_lamp, night_tungsten, night_deepsea,
-    night_plum, bw_highkey, bw_silver, bw_sepia, bw_cyan, season_summer, season_autumn, season_holiday
+    night_plum, bw_highkey, bw_silver, bw_sepia, bw_cyan, season_summer, season_autumn, season_holiday,
+    # 2026-12-26 서버로 내는 필터 (ADR 0071)
+    season_firstsnow, season_snowwhite, season_frost, season_treelight, season_market,
+    season_fireplace, season_knit, season_champagne, season_sunrise, season_wintersea, season_wintersun,
+    night_clear, night_pocha, night_window, night_candle, night_snow, night_store,
+    night_lastbus, daily_asis, daily_aqua, daily_window, daily_overcast,
+    daily_commute, night_home, daily_matte
   ]
 
 face_effects:

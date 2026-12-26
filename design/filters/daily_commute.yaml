@@ -1,0 +1,10 @@
+# 필터 레시피 — daily_commute (등굣길)
+# `dart run tool/bin/bc_tool.dart lut bake --id daily_commute` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 서버로 내는 필터 (ADR 0071). 근거: docs/research/filters_winter_2026-12-26.md 4장 — 수치는 제안값에서 시작해 눈으로 다듬음.
+desc: "찬 아침 공기처럼 또렷하게"
+ops:
+  - {white_balance: {temperature: -0.15, tint: 0}}
+  - {contrast: 0.12}
+  - {highlights: -0.1}
+  - {vibrance: 0.08}
+  - {saturation: -0.04}

@@ -1,0 +1,9 @@
+# 필터 레시피 — night_snow (밤눈)
+# `dart run tool/bin/bc_tool.dart lut bake --id night_snow` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# 서버로 내는 필터 (ADR 0071). 근거: docs/research/filters_winter_2026-12-26.md 4장 — 수치는 제안값에서 시작해 눈으로 다듬음.
+desc: "푸른 밤에 흩날리는 눈"
+ops:
+  - {split_tone: {shadow_hue: 225, shadow_sat: 0.2, highlight_hue: 40, highlight_sat: 0.1}}
+  - {shadows: 0.06}
+  - {saturation: -0.15}
+  - {white_balance: {temperature: -0.2, tint: 0}}

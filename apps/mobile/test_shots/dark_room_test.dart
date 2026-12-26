@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -7,10 +8,13 @@ import 'package:beautychange/features/camera/live/live_shader.dart';
 import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/lut_files.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 어두운 방 폰 화면에 카메라 묶음·필터를 전부 입혀 그림으로 (tool/dark_room/frames.py 에 쓰는 법).
+/// WHAT=drop DROP=<폴더> 면 서버로 내는 필터를 받은 것처럼 끼워 그린다 (폴더 = list.json + {해시}.png,
+/// `dart run tool/bin/bc_tool.dart filters drop <폴더>` 가 만든다).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final dir = Platform.environment['REAL'] ?? '';
@@ -27,6 +31,13 @@ void main() {
       final blank = await livePixel();
       final grain = await grainFor(allGrain);
       final luts = LutCache();
+      if (what == 'drop') {
+        final drop = Directory(Platform.environment['DROP']!);
+        LutFiles.downloaded = drop;
+        FilterShelf.install(
+          parseFilterDrop(jsonDecode(File('${drop.path}/list.json').readAsStringSync())).filters,
+        );
+      }
       for (final n in (Platform.environment['FRAMES'] ?? 'room,dark,day').split(',')) {
         final c = await ui.instantiateImageCodec(File('$dir/$n.png').readAsBytesSync());
         final photo = (await c.getNextFrame()).image;
@@ -40,8 +51,12 @@ void main() {
                 builtInFilters.firstWhere((f) => f.id == d.filterId),
                 CameraLens.front,
               ),
-          if (what == 'filters')
-            for (final f in builtInFilters)
+          if (what == 'filters' || what == 'drop')
+            for (final f in FilterShelf.all.where(
+              (f) =>
+                  (what == 'drop') == f.downloaded &&
+                  (Platform.environment['ONLY'] ?? f.id).split(',').contains(f.id),
+            ))
               f.id: FilterLayer.of(
                 f,
                 CameraLens.front,

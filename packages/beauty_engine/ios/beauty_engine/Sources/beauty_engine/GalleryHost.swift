@@ -35,9 +35,12 @@ final class GalleryHost: GalleryHostApi {
 
   func thumbnail(id: String, size: Int64) async throws -> String {
     let px = max(32, min(1024, Int(size)))
-    let file = try Self.dir("gallery_thumbs").appendingPathComponent("\(Self.hash("\(id)#\(px)")).jpg")
-    if FileManager.default.fileExists(atPath: file.path) { return file.path }
     let asset = try Self.asset(id)
+    // 사진 앱에서 고치면 id 는 그대로고 고친 시각만 바뀐다.
+    let edited = Int64((asset.modificationDate?.timeIntervalSince1970 ?? 0) * 1000)
+    let file = try Self.dir("gallery_thumbs")
+      .appendingPathComponent("\(Self.hash("\(id)#\(px)#\(edited)")).jpg")
+    if FileManager.default.fileExists(atPath: file.path) { return file.path }
     let options = PHImageRequestOptions()
     options.deliveryMode = .highQualityFormat
     options.resizeMode = .fast

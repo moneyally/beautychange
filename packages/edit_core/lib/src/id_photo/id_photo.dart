@@ -149,7 +149,13 @@ IdCrop keepInside(IdCrop c, {required double width, required double height}) {
   final h = c.height * k;
   final cx = c.left + c.width / 2;
   final cy = c.top + c.height / 2;
-  return IdCrop((cx - w / 2).clamp(0, width - w), (cy - h / 2).clamp(0, height - h), w, h);
+  // 줄인 폭이 소수 끝자리에서 사진보다 커질 수 있다 (clamp 는 위 끝이 음수면 오류).
+  return IdCrop(
+    (cx - w / 2).clamp(0, math.max(0, width - w)),
+    (cy - h / 2).clamp(0, math.max(0, height - h)),
+    w,
+    h,
+  );
 }
 
 /// 얼굴 윤곽에서 머리 자리를 어림한다. 눈은 머리(정수리~턱)의 한가운데쯤에 있다.

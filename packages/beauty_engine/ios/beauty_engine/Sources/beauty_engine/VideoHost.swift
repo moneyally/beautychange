@@ -76,7 +76,8 @@ final class VideoHost: VideoHostApi {
     guard whole.duration > .zero else {
       throw PigeonError(code: "decode", message: "empty range", details: nil)
     }
-    let (natural, transform) = try await video.load(.naturalSize, .preferredTransform)
+    let (natural, transform, rate) = try await video.load(
+      .naturalSize, .preferredTransform, .nominalFrameRate)
 
     // 소리와 그림을 한 줄에 다시 담는다 (소리가 없으면 그림만).
     let mix = AVMutableComposition()
@@ -110,10 +111,13 @@ final class VideoHost: VideoHostApi {
     let steps = AVMutableVideoComposition()
     steps.customVideoCompositorClass = VideoLookCompositor.self
     steps.renderSize = CGSize(width: Int(request.width), height: Int(request.height))
-    steps.frameDuration = CMTime(value: 1, timescale: 30)
-    // 빠르기를 바꾸면 원본의 장 시각(1초 60장 등)을 따라가지 않고 위의 30장으로 고르게.
+    steps.frameDuration = CMTime(
+      value: 1, timescale: request.maxFps > 0 ? CMTimeScale(request.maxFps) : 30)
+    // 빠르기를 바꾸거나 원본이 [maxFps] 보다 촘촘하면(1초 60장 등) 원본의 장 시각을 따라가지 않고 위의 박자로 고르게.
+    // 30장 영상은 30.02 처럼 적혀 있기도 해서 반 장은 봐준다.
+    let tooMany = request.maxFps > 0 && rate > Float(request.maxFps) + 0.5
     steps.sourceTrackIDForFrameTiming =
-      request.speed == 1 ? picture.trackID : kCMPersistentTrackID_Invalid
+      request.speed == 1 && !tooMany ? picture.trackID : kCMPersistentTrackID_Invalid
     steps.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
     steps.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
     steps.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2

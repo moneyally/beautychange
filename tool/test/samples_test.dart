@@ -162,4 +162,27 @@ void main() {
     );
     expect(log.where((l) => l.startsWith('DELETE')), isEmpty);
   });
+
+  test('ssot 를 못 읽으면 서버의 견본을 지우지 않고 멈춘다', () async {
+    final (server, log) = await _server([
+      {'id': 'keep', 'sha256': 'x', 'tags': <String>[], 'filters': <String>[]},
+    ]);
+    addTearDown(() => server.close(force: true));
+    repo
+      ..write('ssot/tools.yaml', 'tools: []')
+      ..write('ssot/samples.yaml', 'samples: [\n  - 깨진 {');
+    final r = await Process.run(
+      Platform.resolvedExecutable,
+      [
+        '--packages=${Repo.find().abs('.dart_tool/package_config.json')}',
+        Repo.find().abs('tool/bin/bc_tool.dart'),
+        ...['samples', 'push', '--server', 'http://127.0.0.1:${server.port}'],
+      ],
+      workingDirectory: tmp.path,
+      environment: {'BC_ADMIN_TOKEN': 'x', 'no_proxy': '127.0.0.1'},
+    );
+    expect(r.exitCode, 1, reason: '${r.stdout}${r.stderr}');
+    expect('${r.stderr}', contains('서버는 그대로'));
+    expect(log, isEmpty, reason: '서버에 아무것도 안 보낸다');
+  });
 }

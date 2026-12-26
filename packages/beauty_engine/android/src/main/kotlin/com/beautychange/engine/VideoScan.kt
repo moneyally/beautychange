@@ -4,6 +4,7 @@ import android.graphics.ImageFormat
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import com.beautychange.engine.gen.FlutterError
@@ -22,7 +23,14 @@ import kotlinx.coroutines.withContext
  * 시각마다 새로 찾아가지 않고 앞에서부터 한 번에 푼다 — 뒤로 갈수록 느려지지 않는다. 앱이 답할 때까지 기다려서 장면이 쌓이지 않는다.
  */
 internal class VideoScan(private val flutter: VideoScanFlutterApi) : VideoScanHostApi {
-    override suspend fun scan(request: VideoScanMsg): Long = withContext(Dispatchers.Default) {
+    private val leash = Leash()
+
+    /** 플러그인이 떨어졌다 → 훑던 것을 끊어 해독기를 놓게 한다. */
+    fun close() = leash.cut()
+
+    override suspend fun scan(request: VideoScanMsg): Long = leash.hold { read(request) }
+
+    private suspend fun read(request: VideoScanMsg): Long = withContext(Dispatchers.Default) {
         if (!File(request.sourcePath).isFile) throw FlutterError("decode", "file not found", null)
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
@@ -38,7 +46,7 @@ internal class VideoScan(private val flutter: VideoScanFlutterApi) : VideoScanHo
             val end = request.endMs * 1000
             extractor.seekTo(start, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            codec = MediaCodec.createDecoderByType(playable(format))
             codec.configure(format, null, null, 0)
             codec.start()
             val info = MediaCodec.BufferInfo()
@@ -93,6 +101,22 @@ internal class VideoScan(private val flutter: VideoScanFlutterApi) : VideoScanHo
             codec?.release()
             extractor.release()
         }
+    }
+
+    /** 이 폰이 풀 수 있는 종류. 돌비 비전 해독기가 없으면 [format] 을 바탕 그림 것으로 바꾼다. */
+    private fun playable(format: MediaFormat): String {
+        val mime = format.getString(MediaFormat.KEY_MIME)!!
+        val profile =
+            if (format.containsKey(MediaFormat.KEY_PROFILE)) format.getInteger(MediaFormat.KEY_PROFILE) else null
+        val base = ScanRules.baseOf(mime, profile) ?: return mime
+        val known = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { c ->
+            !c.isEncoder && c.supportedTypes.any { it.equals(mime, ignoreCase = true) }
+        }
+        if (known) return mime
+        format.setString(MediaFormat.KEY_MIME, base)
+        // 돌비 비전만의 값: 프로필·레벨 번호와 dvcC/dvvC 상자.
+        for (key in listOf(MediaFormat.KEY_PROFILE, MediaFormat.KEY_LEVEL, "csd-2")) format.removeKey(key)
+        return base
     }
 
     /** 보이는 자리만 골라 점을 뽑아 NV21 로. 얼굴을 찾을 만큼만이라 섞지 않고 가까운 점을 쓴다. */

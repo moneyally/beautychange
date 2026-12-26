@@ -25,6 +25,7 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
     private var permissions: PermissionHost? = null
     private var video: VideoHost? = null
+    private var scan: VideoScan? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         val host = PermissionHost(binding.applicationContext)
@@ -40,7 +41,9 @@ class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
         val videoHost = VideoHost(binding.applicationContext, VideoFlutterApi(binding.binaryMessenger))
         video = videoHost
         VideoHostApi.setUp(binding.binaryMessenger, videoHost)
-        VideoScanHostApi.setUp(binding.binaryMessenger, VideoScan(VideoScanFlutterApi(binding.binaryMessenger)))
+        val videoScan = VideoScan(VideoScanFlutterApi(binding.binaryMessenger))
+        scan = videoScan
+        VideoScanHostApi.setUp(binding.binaryMessenger, videoScan)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -56,6 +59,8 @@ class BeautyEnginePlugin : FlutterPlugin, ActivityAware {
         VideoScanHostApi.setUp(binding.binaryMessenger, null)
         video?.cancel()
         video = null
+        scan?.close()
+        scan = null
         permissions = null
     }
 

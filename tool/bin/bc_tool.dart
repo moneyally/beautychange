@@ -148,12 +148,18 @@ class _LutVerify extends Command<int> {
   @override
   int run() {
     var failed = 0;
-    for (final (id, r) in verifyAll(Ssot.load(Repo.find()), only: argResults!.option('id'))) {
+    final s = Ssot.load(Repo.find());
+    final only = argResults!.option('id');
+    for (final (id, r) in verifyAll(s, only: only)) {
       stdout.writeln('${r.ok ? '통과' : '실패'}  $id  ${r.summary()}');
       for (final f in r.failures) {
         stdout.writeln('      - $f');
       }
       if (!r.ok) failed++;
+    }
+    for (final id in staleLuts(s, only: only)) {
+      stdout.writeln('실패  $id  원본(design/filters)과 색표가 달라요 → lut bake · lut pack');
+      failed++;
     }
     return failed == 0 ? 0 : 1;
   }
@@ -240,6 +246,12 @@ class _SamplesPush extends Command<int> {
       return 64;
     }
     final s = Ssot.load(Repo.find());
+    // 못 읽은 파일은 빈 목록이 된다 → 그대로 맞추면 서버의 견본을 다 지운다.
+    if (s.schemaErrors.isNotEmpty || s.samples.isEmpty) {
+      s.schemaErrors.forEach(stderr.writeln);
+      stderr.writeln('ssot 가 틀렸거나 견본이 하나도 없어서 멈췄어요. 서버는 그대로예요');
+      return 1;
+    }
     final r = await pushSamples(
       samples: s.samples,
       repo: s.repo,

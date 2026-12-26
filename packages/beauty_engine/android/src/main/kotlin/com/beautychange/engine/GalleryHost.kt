@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Size
@@ -13,7 +14,6 @@ import com.beautychange.engine.gen.GalleryHostApi
 import com.beautychange.engine.gen.PhotoAssetMsg
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,9 +38,11 @@ internal class GalleryHost(private val context: Context) : GalleryHostApi {
                 MediaStore.Images.Media.DATE_TAKEN,
                 MediaStore.Images.Media.DATE_ADDED,
             )
+            val skip = offset.toInt().coerceAtLeast(0)
+            val most = limit.toInt().coerceIn(1, 200)
             val args = Bundle().apply {
-                putInt(ContentResolver.QUERY_ARG_OFFSET, offset.toInt().coerceAtLeast(0))
-                putInt(ContentResolver.QUERY_ARG_LIMIT, limit.toInt().coerceIn(1, 200))
+                putInt(ContentResolver.QUERY_ARG_OFFSET, skip)
+                putInt(ContentResolver.QUERY_ARG_LIMIT, most)
                 putStringArray(
                     ContentResolver.QUERY_ARG_SORT_COLUMNS,
                     arrayOf(MediaStore.Images.Media.DATE_ADDED),
@@ -59,7 +61,8 @@ internal class GalleryHost(private val context: Context) : GalleryHostApi {
                     val h = c.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
                     val taken = c.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
                     val added = c.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
-                    while (c.moveToNext()) {
+                    for (row in GalleryRules.page(Build.VERSION.SDK_INT, c.count, skip, most)) {
+                        if (!c.moveToPosition(row)) break
                         val uri = ContentUris.withAppendedId(collection, c.getLong(id))
                         val takenMs = c.getLong(taken).takeIf { it > 0 } ?: (c.getLong(added) * 1000)
                         out += PhotoAssetMsg(
@@ -78,10 +81,12 @@ internal class GalleryHost(private val context: Context) : GalleryHostApi {
 
     override suspend fun thumbnail(id: String, size: Long): String = withContext(Dispatchers.IO) {
         val px = size.toInt().coerceIn(32, 1024)
-        val file = File(dir("gallery_thumbs"), "${hash("$id#$px")}.jpg")
-        if (file.isFile && file.length() > 0) return@withContext file.path
+        val uri = Uri.parse(id)
+        val file: File
         val bitmap = try {
-            resolver.loadThumbnail(Uri.parse(id), Size(px, px), null)
+            file = File(dir("gallery_thumbs"), GalleryRules.thumbName(id, px, modifiedAt(uri)))
+            if (file.isFile && file.length() > 0) return@withContext file.path
+            resolver.loadThumbnail(uri, Size(px, px), null)
         } catch (e: IOException) {
             throw FlutterError("decode", e.message, null)
         } catch (e: SecurityException) {
@@ -108,7 +113,7 @@ internal class GalleryHost(private val context: Context) : GalleryHostApi {
             "image/webp" -> "webp"
             else -> "jpg"
         }
-        val out = File(dir, "${hash(id)}.$ext")
+        val out = File(dir, "${GalleryRules.hash(id)}.$ext")
         try {
             val input = resolver.openInputStream(uri) ?: throw IOException("openInputStream returned null")
             input.use { i -> out.outputStream().use { i.copyTo(it) } }
@@ -122,6 +127,11 @@ internal class GalleryHost(private val context: Context) : GalleryHostApi {
         out.path
     }
 
+    /** 마지막으로 고친 시각 (초). 모르면 0. */
+    private fun modifiedAt(uri: Uri): Long =
+        resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getLong(0) else 0 } ?: 0
+
     private fun dir(name: String): File = File(context.cacheDir, name).apply { mkdirs() }
 
     private fun centerSquare(src: Bitmap, px: Int): Bitmap {
@@ -134,7 +144,4 @@ internal class GalleryHost(private val context: Context) : GalleryHostApi {
         if (scaled !== cropped && cropped !== src) cropped.recycle()
         return scaled
     }
-
-    private fun hash(s: String): String =
-        MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 }

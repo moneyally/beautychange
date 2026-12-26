@@ -49,12 +49,13 @@ class RenderStep {
 /// 프리뷰·내보내기·해시·이용 권한 판정이 모두 이 계획 하나를 본다.
 @immutable
 class RenderPlan {
-  const new _({
+  new _({
     required this.baseImageRef,
     required this.steps,
     required this.dropped,
     required this.pendingAiOpIds,
-    required this.hash,
+    required this._sourceId,
+    required this._catalog,
     this.baked = const [],
   });
 
@@ -153,7 +154,8 @@ class RenderPlan {
       steps: List.unmodifiable(steps),
       dropped: Map.unmodifiable(dropped),
       pendingAiOpIds: List.unmodifiable(pending),
-      hash: _hash(sourceId, baseRef, steps, catalog),
+      sourceId: sourceId,
+      catalog: catalog,
       baked: List.unmodifiable(baked),
     );
   }
@@ -169,8 +171,12 @@ class RenderPlan {
   /// AI 결과에 구워진 단계. 그리지 않지만 그 효과는 결과 사진에 들어 있다.
   final List<RenderStep> baked;
 
+  final String? _sourceId;
+  final Map<String, FilterDef> _catalog;
+
   /// 실제로 그리는 내용만으로 만든 해시. 같은 입력 + 같은 계획 = 같은 해시.
-  final String hash;
+  /// 처음 읽을 때 만든다 — 미리보기는 막대를 끄는 동안 계획을 계속 새로 만드는데, 붓 획이 많으면 해시가 가장 오래 걸린다.
+  late final String hash = _hash(_sourceId, baseImageRef, steps, _catalog);
 
   bool get isEmpty => steps.isEmpty && baseImageRef == null;
 
@@ -222,9 +228,11 @@ class RenderPlan {
     if (policy.isUnder14 && tool.category == ToolCategory.reshape) {
       capPct = toolPolicy.minorReshapeCap;
     }
+    // 대상이 없으면 모두에게 거는 값이라, 안경 쓴 얼굴이 하나라도 있으면 같이 묶는다.
     if (tool.id == 'face.eyes.size' &&
-        target.faceId != null &&
-        policy.glassesFaceIds.contains(target.faceId)) {
+        (target.faceId == null
+            ? policy.glassesFaceIds.isNotEmpty
+            : policy.glassesFaceIds.contains(target.faceId))) {
       capPct = capPct < toolPolicy.glassesEyeCap ? capPct : toolPolicy.glassesEyeCap;
     }
     if (capPct >= 100) return v;

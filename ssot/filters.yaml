@@ -10,7 +10,7 @@
 #   category   categories 의 id
 #   label      ARB 키
 #   intensity  기본 강도 0~100. front 는 생략하면 rear × front_scale
-#   variants   front_lut: 전면 전용 LUT 를 따로 둘 때만 (피부가 민감한 룩)
+#   variants   front_lut: 전면 전용 LUT 를 따로 둘 때만 (피부가 민감한 룩). front_sha256 = 그 PNG 의 해시 (lut pack 이 적는다)
 #   effects    LUT 뒤에 기본으로 켜는 효과 0~100 (grain, chroma(색 알갱이 몫), vignette, halation, dust, sparkle, bloom, flash, soft)
 #   sparkle_style   반짝이 모양 star | cross | heart | snow | rainbow | gold (effects.sparkle 이 있을 때)
 #   sparkle_source  반짝이가 생기는 곳 highlights(기본) | glasses | face | all (effect.sparkle 의 source)
@@ -47,7 +47,7 @@ categories:
 filters:
   # ── 인물
   - {id: portrait_neutral, version: "1.0", category: portrait, label: filterPortraitNeutral, intensity: {rear: 80}, skin_protect: 90, sha256: 7213251bc1f1a4d23ffa9f1a65dace8c942ae6c5ccb1665e4da5adc89a02cd60}
-  - {id: portrait_cream, version: "1.0", category: portrait, label: filterPortraitCream, intensity: {rear: 75}, variants: {front_lut: portrait_cream_front}, skin_protect: 90, sha256: bdf8ae75068cf19aa163ddbfa06cb1c4d6f8f903e5551923d346509dd2dfee47}
+  - {id: portrait_cream, version: "1.0", category: portrait, label: filterPortraitCream, intensity: {rear: 75}, variants: {front_lut: portrait_cream_front, front_sha256: 0585c875e5222f4a6087b93baab0cf4f197f13d085726c2e13a11e44be4c942c}, skin_protect: 90, sha256: bdf8ae75068cf19aa163ddbfa06cb1c4d6f8f903e5551923d346509dd2dfee47}
   - {id: portrait_apricot, version: "1.0", category: portrait, label: filterPortraitApricot, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: 8c4840262f7af90042777297fd1cb72c6063801ad9209baa2250f67bd5433dde}
   - {id: portrait_peach, version: "1.0", category: portrait, label: filterPortraitPeach, intensity: {rear: 75}, exempt: [gray_ramp], skin_protect: 100, sha256: f01432113741976642b9c2be6a559943d3297dad68f38d9180c98c4dec1b983d}
   - {id: portrait_milk, version: "1.0", category: portrait, label: filterPortraitMilk, intensity: {rear: 70}, skin_protect: 90, sha256: 8728116099862fdd782065e688896bf8953a39f704d22f1162d74fbb0d1a5f6a}

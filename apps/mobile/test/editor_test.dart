@@ -109,7 +109,7 @@ void main() {
     final req = app.render.exports.single;
     expect(req.keepLocation, isFalse, reason: '위치 정보는 기본으로 지운다');
     expect(req.watermark, isFalse, reason: '무료 저장도 워터마크 없음 (ADR 0019)');
-    expect(req.maxLongEdge, 2048);
+    expect(req.maxLongEdge, 0, reason: '무료도 원본 크기 (ADR 0073)');
     expect(app.media.saved, [req.outPath]);
     expect(find.text(en.exportDoneTitle), findsOneWidget);
     expect((await app.repo.find('p1'))!.exportedHash, req.plan.hash);
@@ -237,21 +237,20 @@ void main() {
     expect(app.render.exports, hasLength(2));
   });
 
-  testWidgets('무료(긴 변 2048)로 저장한 뒤 PRO 가 되면 원본 크기로 다시 저장할 수 있다', (tester) async {
+  testWidgets('무료로 저장한 사진은 PRO 가 돼도 같은 결과라 다시 저장하지 않는다 (ADR 0073)', (tester) async {
     final app = TestApp(projects: [_project()]);
     await app.pump(tester, location: Routes.editorWith(project: 'p1'));
     final c = app.container.read(editorControllerProvider(_args).notifier)
       ..openTool(ToolRegistry.builtIn['skin.smooth']!);
     expect(await c.save(toLibrary: true, album: 'BeautyChange'), isA<SaveDone>());
+    expect(app.render.exports.last.maxLongEdge, 0);
     expect(await c.save(toLibrary: true, album: 'BeautyChange'), isA<SaveAlreadySaved>());
 
     app.container.read(entitlementsProvider.notifier).entitlements = const Entitlements(
       isPro: true,
     );
-    expect(await c.save(toLibrary: true, album: 'BeautyChange'), isA<SaveDone>());
-    expect(app.render.exports.last.watermark, isFalse);
-    expect(app.render.exports.last.maxLongEdge, 0);
     expect(await c.save(toLibrary: true, album: 'BeautyChange'), isA<SaveAlreadySaved>());
+    expect(app.render.exports, hasLength(1));
     await tester.pumpAndSettle();
   });
 

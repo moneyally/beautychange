@@ -13,7 +13,7 @@ const builtInFaceEffectGroups = <FaceEffectGroup>[
   FaceEffectGroup(id: 'accessory', label: 'faceEffectGroupAccessory'),
 ];
 
-/// ssot/face_effects.yaml 의 모든 얼굴 효과 (42개).
+/// ssot/face_effects.yaml 의 모든 얼굴 효과 (48개).
 const builtInFaceEffects = <FaceEffectDef>[
   FaceEffectDef(
     id: 'silver_dew',
@@ -196,6 +196,48 @@ const builtInFaceEffects = <FaceEffectDef>[
     glitter: 0,
     tier: ToolTier.pro,
     label: 'faceEffectFlowerSun',
+  ),
+  FaceEffectDef(
+    id: 'clear_frame',
+    group: 'glasses',
+    glitter: 0,
+    tier: ToolTier.free,
+    label: 'faceEffectClearFrame',
+  ),
+  FaceEffectDef(
+    id: 'pink_frame',
+    group: 'glasses',
+    glitter: 0,
+    tier: ToolTier.free,
+    label: 'faceEffectPinkFrame',
+  ),
+  FaceEffectDef(
+    id: 'grey_frame',
+    group: 'glasses',
+    glitter: 0,
+    tier: ToolTier.pro,
+    label: 'faceEffectGreyFrame',
+  ),
+  FaceEffectDef(
+    id: 'wing_blue',
+    group: 'glasses',
+    glitter: 0,
+    tier: ToolTier.free,
+    label: 'faceEffectWingBlue',
+  ),
+  FaceEffectDef(
+    id: 'wing_smoke',
+    group: 'glasses',
+    glitter: 0,
+    tier: ToolTier.free,
+    label: 'faceEffectWingSmoke',
+  ),
+  FaceEffectDef(
+    id: 'wing_white',
+    group: 'glasses',
+    glitter: 0,
+    tier: ToolTier.pro,
+    label: 'faceEffectWingWhite',
   ),
   FaceEffectDef(
     id: 'panda_glitter',

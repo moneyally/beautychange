@@ -30,6 +30,7 @@ class GlassesModel {
       metal = colorOf(j['metal'], const Color(0xFFD8A85C)),
       body = colorOf(j['body'], const Color(0xFF15100D)),
       bodyShine = numOf(j['bodyEnv'], 0.42) / 0.42,
+      clear = numOf(j['clear'], 0).clamp(0, 1),
       shine = numOf(j['shine'], 0.5).clamp(0, 1),
       y = numOf(j['y'], 0),
       z = numOf(j['z'], 0.25),
@@ -46,6 +47,9 @@ class GlassesModel {
 
   /// 뿔테 광택의 세기 (1 = 보통).
   final double bodyShine;
+
+  /// 뿔테가 비치는 정도 0~1 (투명 뿔테). 쇠테에는 안 먹는다. 앞을 보는 면은 비치고 옆으로 꺾이는 면은 진하다.
+  final double clear;
 
   /// 알에 비친 창의 세기.
   final double shine;

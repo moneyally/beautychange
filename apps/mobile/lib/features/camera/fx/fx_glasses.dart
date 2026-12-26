@@ -49,7 +49,7 @@ class Eyewear {
           null,
           Paint()
             ..blendMode = BlendMode.multiply
-            ..color = Color.fromRGBO(0, 0, 0, alpha)
+            ..color = Color.fromRGBO(0, 0, 0, alpha * (1 - 0.6 * _model.clear))
             ..imageFilter = ImageFilter.blur(
               sigmaX: e * blur,
               sigmaY: e * blur,
@@ -68,9 +68,44 @@ class Eyewear {
     for (final p in drawn) {
       if (p.part.material == GlassesMaterial.lens) p.lens(canvas, light);
     }
-    for (final p in drawn) {
-      if (p.part.arm == 0 && p.part.material != GlassesMaterial.lens) p.paint(canvas, light);
+    final front = [
+      for (final p in drawn)
+        if (p.part.arm == 0 && p.part.material != GlassesMaterial.lens) p,
+    ];
+    final see = _model.clear == 0
+        ? const <_Placed>[]
+        : [
+            for (final p in front)
+              if (p.part.material == GlassesMaterial.body) p,
+          ];
+    if (see.isNotEmpty) _seeThrough(canvas, see, light);
+    for (final p in front) {
+      if (!see.contains(p)) p.paint(canvas, light);
     }
+  }
+
+  /// 비치는 테: 겹친 데가 진해지면 이음새가 보인다 → 나중 것이 앞엣것을 갈아 치운다. 브릿지 먼저, 알 테가 위.
+  void _seeThrough(Canvas canvas, List<_Placed> front, Image light) {
+    // 색과 빛은 겹을 나눈다: 빛은 검은 바탕에 그려 더하기만 한다.
+    // 삼각형 끝은 계단이 지므로 반 픽셀만 부드럽게. 겹은 안경 크기만큼만 깐다 (화면 전체면 폰이 뜨거워진다).
+    final box = front.map((p) => p.bounds).reduce((a, b) => a.expandToInclude(b)).inflate(3);
+    final soft = ImageFilter.blur(sigmaX: 0.5, sigmaY: 0.5, tileMode: TileMode.decal);
+    canvas.saveLayer(box, Paint()..imageFilter = soft);
+    for (final p in front.reversed) {
+      p.acetate(canvas, null, BlendMode.src);
+    }
+    canvas
+      ..restore()
+      ..saveLayer(
+        box,
+        Paint()
+          ..imageFilter = soft
+          ..blendMode = BlendMode.plus,
+      );
+    for (final p in front.reversed) {
+      p.acetate(canvas, light, BlendMode.src);
+    }
+    canvas.restore();
   }
 }
 
@@ -183,9 +218,21 @@ class _Placed {
     return _show * (1 - smoothstep(0.35, 0.95, back)) * math.max(near, smoothstep(0.2, 0.7, skin));
   }
 
+  Rect get bounds {
+    var (l, t, r, b) = (_xy[0], _xy[1], _xy[0], _xy[1]);
+    for (var i = 2; i + 1 < _xy.length; i += 2) {
+      l = math.min(l, _xy[i]);
+      r = math.max(r, _xy[i]);
+      t = math.min(t, _xy[i + 1]);
+      b = math.max(b, _xy[i + 1]);
+    }
+    return Rect.fromLTRB(l, t, r, b);
+  }
+
+  int get _studio => model.kind == GlassesKind.browline ? 1 : 0;
+
   void paint(Canvas canvas, Image light) {
     if (_show <= 0.01) return;
-    final studio = model.kind == GlassesKind.browline ? 1 : 0;
     if (part.material == GlassesMaterial.metal) {
       final base = _deep(model.metal);
       final c = Int32List(_count);
@@ -193,34 +240,48 @@ class _Placed {
         final k = part.color == null ? base : _deep(Color(part.color![i]));
         c[i] = k.withValues(alpha: k.a * _fade(i)).toARGB32();
       }
-      _draw(canvas, c, light: light, cell: studio);
+      _draw(canvas, c, light: light, cell: _studio);
       return;
     }
-    // 뿔테: 바탕색에 부드러운 그늘 + 반짝이는 겉.
+    acetate(canvas, null, BlendMode.srcOver);
+    acetate(canvas, light, BlendMode.plus);
+  }
+
+  /// 뿔테의 바탕색에 부드러운 그늘 ([light] 없이) 또는 반짝이는 겉 ([light] 로).
+  void acetate(Canvas canvas, Image? light, BlendMode blend) {
     final c = Int32List(_count);
-    final shine = Int32List(_count);
+    final s = model.bodyShine.clamp(0.0, 1.0);
     for (var i = 0; i < _count; i++) {
-      final up = _n[i * 3] * -0.26 + _n[i * 3 + 1] * -0.66 + _n[i * 3 + 2] * 0.7;
-      final k = 0.62 + 0.6 * math.max(0, up);
       final own = part.color == null ? null : Color(part.color![i]);
+      final fade = _fade(i) * (own?.a ?? 1);
+      if (light != null) {
+        c[i] = Color.from(alpha: fade, red: s, green: s, blue: s).toARGB32();
+        continue;
+      }
+      final up = _n[i * 3] * -0.26 + _n[i * 3 + 1] * -0.66 + _n[i * 3 + 2] * 0.7;
+      // 비치는 테는 안쪽에서도 빛이 돌아 그늘이 덜 진다.
+      final k = 0.62 + 0.25 * model.clear + (0.6 - 0.25 * model.clear) * math.max(0, up);
       final base =
           own ??
           switch (model.tortoise) {
             (final a, final b) => _tortoise(i, a, b),
             null => model.body,
           };
-      final fade = _fade(i) * (own?.a ?? 1);
       c[i] = Color.from(
-        alpha: fade,
+        alpha: fade * _solid(i),
         red: (base.r * k).clamp(0, 1),
         green: (base.g * k).clamp(0, 1),
         blue: (base.b * k).clamp(0, 1),
       ).toARGB32();
-      final s = model.bodyShine.clamp(0.0, 1.0);
-      shine[i] = Color.from(alpha: fade, red: s, green: s, blue: s).toARGB32();
     }
-    _draw(canvas, c);
-    _draw(canvas, shine, light: light, cell: 2 + studio, blend: BlendMode.plus);
+    _draw(canvas, c, light: light, cell: light == null ? 0 : 2 + _studio, blend: blend);
+  }
+
+  /// 투명한 테: 정면은 거의 비치고, 꺾인 가장자리는 빛이 여러 번 꺾여 제 색이 보인다. 불투명하면 1.
+  double _solid(int i) {
+    if (model.clear == 0) return 1;
+    final edge = 1 - _n[i * 3 + 2].abs().clamp(0.0, 1.0);
+    return 1 - model.clear * (1 - (0.14 + 0.5 * smoothstep(0.35, 0.95, edge)));
   }
 
   /// 쇠는 빛을 제 색으로 한 번 더 물들여 되비친다. 구워 둔 빛 그림은 이미 어둡게 눌려 있어서 제 색을 그대로 곱하면

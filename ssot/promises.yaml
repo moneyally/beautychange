@@ -54,12 +54,13 @@ face_effects:
   free: [
     silver_dew, cotton_candy, aegyo, rose_aegyo, eyehole, eye_corner, cheekbone, lip_glitter, gold_leaf,
     browline, browline_sun, geek, silver_rim, oval_sun, aviator, heart_sun, pink_rimless, yellow_tint,
-    star_sun, panda_glitter, panda_glasses, cat_glitter, bunny_glitter, heart_cheeks, star_freckles,
+    star_sun, clear_frame, pink_frame, wing_blue, wing_smoke,
+    panda_glitter, panda_glasses, cat_glitter, bunny_glitter, heart_cheeks, star_freckles,
     blossom_cheeks, cubic_line, angel_ring, heart_rain, snow_night
   ]
   pro: [
     hologram, tears, mermaid, tortoise, violet_rimless, cubic_cat, flower_sun, bear, pearl_tears,
-    gem_stars, forehead_gem, butterflies
+    gem_stars, forehead_gem, butterflies, grey_frame, wing_white
   ]
 
 # 증명사진은 크기·화질·배경·인화용까지 전부 무료 (오너 결정 2026-12-24). 돈이 드는 AI 정장만 크레딧이다.

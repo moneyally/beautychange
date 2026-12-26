@@ -44,7 +44,7 @@ cd apps/mobile && flutter test test_shots/face_fx_preview_test.dart test_shots/f
 | └ 얼굴 밖 | `path`(모양 안) `line`(모양 테두리) `hair`(머리카락) `air`(공기) | 귀·링·날개·눈 |
 | `gems` | 깎은 보석·진주를 선 위에 고르게 | `kind` gem pearl drop heart marquise, `n` `size` `off` |
 | `draw` `color` `grid` … | FORMAT.md | |
-| `glasses` | 3D 안경 (`glasses.js`). 렌즈 = 뒤가 비치는 색(곱하기) + 비친 창(밝은 것만) + 테 | `pts`(모양 점) `sq` `rim` `thick` `tint` `tint2` `tintA` `fade` `shine` `tort` `studs` |
+| `glasses` | 3D 안경 (`glasses.js`). 렌즈 = 뒤가 비치는 색(곱하기) + 비친 창(밝은 것만) + 테 | `pts`(모양 점) `sq` `rim` `thick` `tint` `tint2` `tintA` `fade` `shine` `tort` `studs` `clear` |
 
 ## 참고 사진과 맞출 때 (순서대로, 건너뛰지 않는다)
 1. 크게 잘라 본다. 알갱이 모양·번짐·비어 있는 자리(눈 둘레·입)·가장자리를 말로 적는다.
@@ -64,7 +64,9 @@ cd apps/mobile && flutter test test_shots/face_fx_preview_test.dart test_shots/f
 - 안경은 그림이 아니라 3D: 두께·빛·그림자, 다리는 머리카락 뒤로, 앞면은 얼굴에 안 가려지게.
 - 점 하나하나에 붙이지 않고 **머리 자세 하나**(`pose3d.py`)에 붙인다.
 - 흔들림: 손떨림+급한 움직임 시험에서 벗어남이 눈 사이의 약 2%. 여기에 거르개를 더 얹으면 늦어져서 3배 나빠지고, 2장면 늦게 그리면 6배 나빠진다 → **찾은 그 장면에 그린다.**
-- 뺀 것: 스포티(방패형)·투명 뿔테. 두 번 고쳐도 별로였다.
+- 투명 뿔테는 `clear`(0~1)로: 정면은 비치고 꺾인 데만 제 색. 흰색을 반투명으로 칠하면 물안경이 된다. `clear` 는 앱 엔진에만 있어서 시험대에서는 막힌 테로 보인다 → 눈 확인은 `apps/mobile/test_shots/mesh_fx_shot_test.dart`.
+- 알 모양 `pts` 는 −1~1 이고 `w`·`h` 로 키운다. 납작하고 바깥이 올라간 모양(날개)에는 두꺼운 테보다 테 없는 알이 낫다.
+- 뺀 것: 스포티(방패형). 네 번 고쳐도 별로였다.
 - 반테·반테 선글라스 모양은 오너가 좋다고 했다. 값과 빛을 건드리지 않는다.
 
 ## 들어 있는 것

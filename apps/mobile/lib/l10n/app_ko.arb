@@ -2531,6 +2531,30 @@
   "@faceEffectBrowline": {
     "description": "얼굴 효과 이름"
   },
+  "faceEffectClearFrame": "투명 뿔테",
+  "@faceEffectClearFrame": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectPinkFrame": "분홍 투명 뿔테",
+  "@faceEffectPinkFrame": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectGreyFrame": "회색 투명 뿔테",
+  "@faceEffectGreyFrame": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectWingBlue": "하늘 날개 안경",
+  "@faceEffectWingBlue": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectWingSmoke": "연기 날개 안경",
+  "@faceEffectWingSmoke": {
+    "description": "얼굴 효과 이름"
+  },
+  "faceEffectWingWhite": "흰테 핑크 안경",
+  "@faceEffectWingWhite": {
+    "description": "얼굴 효과 이름"
+  },
   "faceEffectBrowlineSun": "반테 선글라스",
   "@faceEffectBrowlineSun": {
     "description": "얼굴 효과 이름"

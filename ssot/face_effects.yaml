@@ -49,6 +49,12 @@ effects:
   - {id: violet_rimless, group: glasses, glitter: 0, tier: pro, label: faceEffectVioletRimless}
   - {id: cubic_cat, group: glasses, glitter: 0, tier: pro, label: faceEffectCubicCat}
   - {id: flower_sun, group: glasses, glitter: 0, tier: pro, label: faceEffectFlowerSun}
+  - {id: clear_frame, group: glasses, glitter: 0, tier: free, label: faceEffectClearFrame}
+  - {id: pink_frame, group: glasses, glitter: 0, tier: free, label: faceEffectPinkFrame}
+  - {id: grey_frame, group: glasses, glitter: 0, tier: pro, label: faceEffectGreyFrame}
+  - {id: wing_blue, group: glasses, glitter: 0, tier: free, label: faceEffectWingBlue}
+  - {id: wing_smoke, group: glasses, glitter: 0, tier: free, label: faceEffectWingSmoke}
+  - {id: wing_white, group: glasses, glitter: 0, tier: pro, label: faceEffectWingWhite}
   - {id: panda_glitter, group: animal, glitter: 70, tier: free, label: faceEffectPandaGlitter}
   - {id: panda_glasses, group: animal, glitter: 70, tier: free, label: faceEffectPandaGlasses}
   - {id: cat_glitter, group: animal, glitter: 70, tier: free, label: faceEffectCatGlitter}

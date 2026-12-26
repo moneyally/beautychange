@@ -37,9 +37,12 @@ Future<Shot> render(
   int w = 400,
   int h = 400,
   double t = 0,
+  Color? on,
 }) async {
   final rec = ui.PictureRecorder();
-  paintFaceFx(ui.Canvas(rec), Size(w.toDouble(), h.toDouble()), faces, effect, t: t);
+  final canvas = ui.Canvas(rec);
+  if (on != null) canvas.drawColor(on, BlendMode.src);
+  paintFaceFx(canvas, Size(w.toDouble(), h.toDouble()), faces, effect, t: t);
   final im = await rec.endRecording().toImage(w, h);
   final data = (await im.toByteData())!.buffer.asUint8List();
   im.dispose();
@@ -366,6 +369,25 @@ void main() {
       );
       expect(inked(b, low), greaterThan(inked(a, low) + 20), reason: '기울이면 오른쪽 알이 내려온다');
       expect(inked(c, whole), lessThan(inked(a, whole) * 0.35));
+    });
+
+    testWidgets('투명 뿔테(clear): 같은 자리에 훨씬 옅게, 그래도 사라지지는 않는다', (tester) async {
+      Map<String, Object?> g(double clear) => {
+        'glasses': {'kind': 'acetate', 'body': '#000000', 'bodyEnv': 0, 'tintA': 0, 'clear': clear},
+      };
+      // 흰 바탕을 얼마나 어둡게 덮었나.
+      Future<int> dark(double clear) async {
+        final (px, _, _) = await render(made([g(clear)]), [testFace()], on: Colors.white);
+        var n = 0;
+        for (var i = 0; i < px.length; i += 4) {
+          n += 255 - px[i];
+        }
+        return n;
+      }
+
+      final (solid, clear) = (await tester.runAsync(() async => (await dark(0), await dark(0.9))))!;
+      expect(clear, lessThan(solid * 0.6));
+      expect(clear, greaterThan(solid * 0.05));
     });
   });
 

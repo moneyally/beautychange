@@ -68,6 +68,18 @@ const size = Size(400, 400);
 const whole = Rect.fromLTWH(0, 0, 400, 400);
 
 void main() {
+  testWidgets('알갱이 칸을 다시 써도 앞에 그린 것이 섞이지 않는다 (같은 것을 다시 그리면 같은 그림)', (tester) async {
+    await tester.runAsync(() async {
+      final little = faceFxOf(fx('cat_glitter'), glitter: 10);
+      final lots = faceFxOf(fx('cat_glitter'), glitter: 100);
+      final first = await render(little, [testFace()]);
+      final many = await render(lots, [testFace()]);
+      final again = await render(little, [testFace()]);
+      expect(again.$1, first.$1);
+      expect(many.$1, isNot(first.$1));
+    });
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   late FacePhoto model;
   final container = ProviderContainer();

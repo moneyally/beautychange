@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/widgets/side_fade.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -404,24 +405,26 @@ class _HslPanelState extends State<HslPanel> {
       children: [
         SizedBox(
           height: BcSize.touchTarget,
-          child: ListView(
-            key: const ValueKey('hsl.bands'),
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (final (i, band) in Hsl8.bands.indexed)
-                Padding(
-                  padding: const EdgeInsets.only(right: BcSpace.sm),
-                  child: ChoiceChip(
-                    key: ValueKey('hsl.band.$band'),
-                    avatar: CircleAvatar(backgroundColor: bandSwatch(i)),
-                    label: Text(bandLabel(l, band) + (_hsl.containsKey(band) ? ' ·' : '')),
-                    selected: i == _band,
-                    showCheckmark: false,
-                    side: BorderSide(color: i == _band ? p.accent : p.border),
-                    onSelected: (_) => setState(() => _band = i),
+          child: SideFade(
+            child: ListView(
+              key: const ValueKey('hsl.bands'),
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final (i, band) in Hsl8.bands.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(right: BcSpace.sm),
+                    child: ChoiceChip(
+                      key: ValueKey('hsl.band.$band'),
+                      avatar: CircleAvatar(backgroundColor: bandSwatch(i)),
+                      label: Text(bandLabel(l, band) + (_hsl.containsKey(band) ? ' ·' : '')),
+                      selected: i == _band,
+                      showCheckmark: false,
+                      side: BorderSide(color: i == _band ? p.accent : p.border),
+                      onSelected: (_) => setState(() => _band = i),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
         SliderDeck(

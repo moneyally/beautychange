@@ -9,6 +9,7 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/core/widgets/side_fade.dart';
 import 'package:beautychange/features/editor/decor_desk.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
@@ -254,55 +255,57 @@ class TextLookRow extends StatelessWidget {
     final path = sourcePath;
     return SizedBox(
       height: BcSize.touchTarget,
-      child: ListView.separated(
-        key: ValueKey('$keyPrefix.list'),
-        scrollDirection: Axis.horizontal,
-        padding: padding,
-        itemCount: builtInTextLooks.length,
-        separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
-        itemBuilder: (context, i) {
-          final look = builtInTextLooks[i];
-          final on = look.id == selected?.id;
-          return Semantics(
-            button: true,
-            selected: on,
-            label: textLookLabel(l, look.id),
-            excludeSemantics: true,
-            child: GestureDetector(
-              key: ValueKey('$keyPrefix.${look.id}'),
-              onTap: () => onSelect(look),
-              child: SizedBox(
-                width: _width,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(BcRadius.sm),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ColoredBox(color: p.scrim),
-                      if (path != null)
-                        Image.file(
-                          File(path),
-                          cacheWidth: 200,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                        ),
-                      // 밝은 사진에서도 흰 글자가 읽히게.
-                      ColoredBox(color: p.scrim.withValues(alpha: 0.35)),
-                      CustomPaint(painter: _LookArt(look, textLookLabel(l, look.id))),
-                      if (on)
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: Border.all(color: p.accent, width: 2),
-                            borderRadius: BorderRadius.circular(BcRadius.sm),
+      child: SideFade(
+        child: ListView.separated(
+          key: ValueKey('$keyPrefix.list'),
+          scrollDirection: Axis.horizontal,
+          padding: padding,
+          itemCount: builtInTextLooks.length,
+          separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+          itemBuilder: (context, i) {
+            final look = builtInTextLooks[i];
+            final on = look.id == selected?.id;
+            return Semantics(
+              button: true,
+              selected: on,
+              label: textLookLabel(l, look.id),
+              excludeSemantics: true,
+              child: GestureDetector(
+                key: ValueKey('$keyPrefix.${look.id}'),
+                onTap: () => onSelect(look),
+                child: SizedBox(
+                  width: _width,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(BcRadius.sm),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(color: p.scrim),
+                        if (path != null)
+                          Image.file(
+                            File(path),
+                            cacheWidth: 200,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           ),
-                        ),
-                    ],
+                        // 밝은 사진에서도 흰 글자가 읽히게.
+                        ColoredBox(color: p.scrim.withValues(alpha: 0.35)),
+                        CustomPaint(painter: _LookArt(look, textLookLabel(l, look.id))),
+                        if (on)
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: p.accent, width: 2),
+                              borderRadius: BorderRadius.circular(BcRadius.sm),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -523,25 +526,27 @@ class _Chips extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     height: BcSize.touchTarget,
-    child: SingleChildScrollView(
-      key: ValueKey('$keyPrefix.list'),
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        spacing: BcSpace.sm,
-        children: [
-          for (final (id, label, style) in items)
-            ChoiceChip(
-              key: ValueKey('$keyPrefix.$id'),
-              label: Text(
-                label,
-                style: style,
-                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+    child: SideFade(
+      child: SingleChildScrollView(
+        key: ValueKey('$keyPrefix.list'),
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          spacing: BcSpace.sm,
+          children: [
+            for (final (id, label, style) in items)
+              ChoiceChip(
+                key: ValueKey('$keyPrefix.$id'),
+                label: Text(
+                  label,
+                  style: style,
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                ),
+                selected: id == selected,
+                showCheckmark: false,
+                onSelected: (_) => onSelect(id),
               ),
-              selected: id == selected,
-              showCheckmark: false,
-              onSelected: (_) => onSelect(id),
-            ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -676,49 +681,51 @@ class _StickerPanelState extends ConsumerState<StickerPanel> {
         ),
         SizedBox(
           height: widget.cell * 2 + BcSpace.xs,
-          child: GridView.builder(
-            // 묶음을 바꾸면 처음부터.
-            key: ValueKey('decor.stickers.$_group'),
-            scrollDirection: Axis.horizontal,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: BcSpace.xs,
-              crossAxisSpacing: BcSpace.xs,
-            ),
-            itemCount: _group == _mine ? mine.length + 1 : all.length,
-            itemBuilder: (context, i) => _group == _mine
-                ? _MineCell(
-                    id: i == 0 ? null : mine[i - 1],
-                    label: i == 0 ? l.stickerTitle : l.stickerMineItem(i),
-                    onTap: i == 0
-                        ? () => unawaited(_make())
-                        : () => addDecor(context, c, () => c.addSticker(mine[i - 1])),
-                    onLongPress: i == 0 ? null : () => unawaited(_remove(mine[i - 1])),
-                  )
-                : Semantics(
-                    button: true,
-                    label: l.stickerItem(stickerGroupLabel(l, _group), i + 1),
-                    excludeSemantics: true,
-                    child: Material(
-                      color: t.surface,
-                      borderRadius: BorderRadius.circular(BcRadius.md),
-                      child: InkWell(
-                        key: ValueKey('decor.sticker.${all[i].id}'),
-                        onTap: () => addDecor(context, c, () => c.addSticker(all[i].id)),
+          child: SideFade(
+            child: GridView.builder(
+              // 묶음을 바꾸면 처음부터.
+              key: ValueKey('decor.stickers.$_group'),
+              scrollDirection: Axis.horizontal,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: BcSpace.xs,
+                crossAxisSpacing: BcSpace.xs,
+              ),
+              itemCount: _group == _mine ? mine.length + 1 : all.length,
+              itemBuilder: (context, i) => _group == _mine
+                  ? _MineCell(
+                      id: i == 0 ? null : mine[i - 1],
+                      label: i == 0 ? l.stickerTitle : l.stickerMineItem(i),
+                      onTap: i == 0
+                          ? () => unawaited(_make())
+                          : () => addDecor(context, c, () => c.addSticker(mine[i - 1])),
+                      onLongPress: i == 0 ? null : () => unawaited(_remove(mine[i - 1])),
+                    )
+                  : Semantics(
+                      button: true,
+                      label: l.stickerItem(stickerGroupLabel(l, _group), i + 1),
+                      excludeSemantics: true,
+                      child: Material(
+                        color: t.surface,
                         borderRadius: BorderRadius.circular(BcRadius.md),
-                        child: Padding(
-                          padding: const EdgeInsets.all(BcSpace.sm),
-                          child: Image.asset(
-                            all[i].asset,
-                            cacheWidth: 160,
-                            // 흰 낙서는 화면 글자색으로 보여 준다 (밝은 화면에서 안 보이지 않게).
-                            color: (group?.tint ?? false) ? t.textPrimary : null,
-                            fit: BoxFit.contain,
+                        child: InkWell(
+                          key: ValueKey('decor.sticker.${all[i].id}'),
+                          onTap: () => addDecor(context, c, () => c.addSticker(all[i].id)),
+                          borderRadius: BorderRadius.circular(BcRadius.md),
+                          child: Padding(
+                            padding: const EdgeInsets.all(BcSpace.sm),
+                            child: Image.asset(
+                              all[i].asset,
+                              cacheWidth: 160,
+                              // 흰 낙서는 화면 글자색으로 보여 준다 (밝은 화면에서 안 보이지 않게).
+                              color: (group?.tint ?? false) ? t.textPrimary : null,
+                              fit: BoxFit.contain,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+            ),
           ),
         ),
         const SizedBox(height: BcSpace.sm),
@@ -856,47 +863,49 @@ class FrameChoices extends StatelessWidget {
     );
     return SizedBox(
       height: _h + line + BcSpace.md,
-      child: ListView.separated(
-        key: const ValueKey('decor.frames'),
-        scrollDirection: Axis.horizontal,
-        itemCount: kinds.length,
-        separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
-        itemBuilder: (context, i) {
-          final kind = kinds[i];
-          final f = kind == 'none' ? null : (kind: kind, color: hexColor(color), size: 0.6);
-          // 어느 프레임이든 같은 칸에 꽉 차게 — 안쪽 사진 비율은 조금 달라도 된다.
-          final inner = photoIn(f, const Size(3, 3.8), framedSize(f, const Size(3, 3.8)) * 20);
-          final outer = framedSize(f, const Size(3, 3.8)) * 20;
-          return ChoiceCard(
-            key: ValueKey('decor.frame.$kind'),
-            label: paramValueLabel(l, kind),
-            selected: kind == selected,
-            width: _w,
-            height: _h,
-            onTap: () => onSelect(kind),
-            child: Padding(
-              padding: const EdgeInsets.all(BcSpace.xs),
-              child: FittedBox(
-                child: SizedBox.fromSize(
-                  size: outer,
-                  child: CustomPaint(
-                    painter: f == null ? null : _FrameArt(f, inner, front: false),
-                    foregroundPainter: f == null ? null : _FrameArt(f, inner, front: true),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        inner.left,
-                        inner.top,
-                        outer.width - inner.right,
-                        outer.height - inner.bottom,
+      child: SideFade(
+        child: ListView.separated(
+          key: const ValueKey('decor.frames'),
+          scrollDirection: Axis.horizontal,
+          itemCount: kinds.length,
+          separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+          itemBuilder: (context, i) {
+            final kind = kinds[i];
+            final f = kind == 'none' ? null : (kind: kind, color: hexColor(color), size: 0.6);
+            // 어느 프레임이든 같은 칸에 꽉 차게 — 안쪽 사진 비율은 조금 달라도 된다.
+            final inner = photoIn(f, const Size(3, 3.8), framedSize(f, const Size(3, 3.8)) * 20);
+            final outer = framedSize(f, const Size(3, 3.8)) * 20;
+            return ChoiceCard(
+              key: ValueKey('decor.frame.$kind'),
+              label: paramValueLabel(l, kind),
+              selected: kind == selected,
+              width: _w,
+              height: _h,
+              onTap: () => onSelect(kind),
+              child: Padding(
+                padding: const EdgeInsets.all(BcSpace.xs),
+                child: FittedBox(
+                  child: SizedBox.fromSize(
+                    size: outer,
+                    child: CustomPaint(
+                      painter: f == null ? null : _FrameArt(f, inner, front: false),
+                      foregroundPainter: f == null ? null : _FrameArt(f, inner, front: true),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          inner.left,
+                          inner.top,
+                          outer.width - inner.right,
+                          outer.height - inner.bottom,
+                        ),
+                        child: SizedBox.fromSize(size: inner.size, child: photo),
                       ),
-                      child: SizedBox.fromSize(size: inner.size, child: photo),
                     ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

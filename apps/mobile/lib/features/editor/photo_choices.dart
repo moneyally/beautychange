@@ -7,6 +7,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/core/widgets/side_fade.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_look.dart';
@@ -642,30 +643,32 @@ class _TriedOnState extends State<_TriedOn> {
     final p = BcTheme.of(context);
     return SizedBox(
       height: _h + choiceNameLine(context),
-      child: ListView.separated(
-        key: const ValueKey('editor.looks'),
-        scrollDirection: Axis.horizontal,
-        itemCount: widget.looks.length + 1,
-        separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
-        itemBuilder: (context, i) {
-          final look = i == 0 ? null : widget.looks[i - 1];
-          return ChoiceCard(
-            key: ValueKey('editor.look.${look ?? 'none'}'),
-            label: look == null ? l.editorLookNone : paramValueLabel(l, look),
-            selected: look == widget.selected,
-            width: _w,
-            height: _h,
-            onTap: () => widget.onSelect(look),
-            child: switch ((look, _cards[look])) {
-              (null, _) => Icon(Icons.block, color: p.textSecondary),
-              (_, null) => const SizedBox.expand(),
-              (_, final card?) => KeyedSubtree(
-                key: ValueKey('editor.look.$look.drawn'),
-                child: _Fit(card),
-              ),
-            },
-          );
-        },
+      child: SideFade(
+        child: ListView.separated(
+          key: const ValueKey('editor.looks'),
+          scrollDirection: Axis.horizontal,
+          itemCount: widget.looks.length + 1,
+          separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+          itemBuilder: (context, i) {
+            final look = i == 0 ? null : widget.looks[i - 1];
+            return ChoiceCard(
+              key: ValueKey('editor.look.${look ?? 'none'}'),
+              label: look == null ? l.editorLookNone : paramValueLabel(l, look),
+              selected: look == widget.selected,
+              width: _w,
+              height: _h,
+              onTap: () => widget.onSelect(look),
+              child: switch ((look, _cards[look])) {
+                (null, _) => Icon(Icons.block, color: p.textSecondary),
+                (_, null) => const SizedBox.expand(),
+                (_, final card?) => KeyedSubtree(
+                  key: ValueKey('editor.look.$look.drawn'),
+                  child: _Fit(card),
+                ),
+              },
+            );
+          },
+        ),
       ),
     );
   }

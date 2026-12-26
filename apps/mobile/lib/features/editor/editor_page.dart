@@ -16,6 +16,7 @@ import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/core/widgets/saved_sheet.dart';
+import 'package:beautychange/core/widgets/side_fade.dart';
 import 'package:beautychange/features/editor/bend_frame.dart';
 import 'package:beautychange/features/editor/color_panels.dart';
 import 'package:beautychange/features/editor/crop_frame.dart';
@@ -1188,25 +1189,27 @@ class _ParamControl extends StatelessWidget {
         return SizedBox(
           height: BcSize.touchTarget,
           child: Center(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                spacing: BcSpace.sm,
-                children: [
-                  for (final option in param.values)
-                    ChoiceChip(
-                      key: ValueKey(
-                        '${draft.tool.id.split('.').last.replaceFirst('liquify', 'push')}.mode.$option',
+            child: SideFade(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: BcSpace.sm,
+                  children: [
+                    for (final option in param.values)
+                      ChoiceChip(
+                        key: ValueKey(
+                          '${draft.tool.id.split('.').last.replaceFirst('liquify', 'push')}.mode.$option',
+                        ),
+                        label: Text(
+                          paramValueLabel(l, option),
+                          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                        ),
+                        selected: option == value,
+                        showCheckmark: false,
+                        onSelected: (_) => c.setParam(param.name, option),
                       ),
-                      label: Text(
-                        paramValueLabel(l, option),
-                        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
-                      ),
-                      selected: option == value,
-                      showCheckmark: false,
-                      onSelected: (_) => c.setParam(param.name, option),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

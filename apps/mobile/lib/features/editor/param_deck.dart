@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/core/widgets/side_fade.dart';
 import 'package:beautychange/features/editor/param_icons.dart';
 import 'package:beautychange/features/editor/tool_icons.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -246,77 +247,79 @@ class _SliderDeckState extends State<SliderDeck> {
               BcSize.touchTarget,
               BcSize.deckIcon + BcSpace.xxs + _labelLine(context) + BcSpace.xs,
             ),
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: widget.items.length,
-              separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
-              itemBuilder: (context, i) {
-                final item = widget.items[i];
-                final selected = item.id == c.id;
-                return Semantics(
-                  button: true,
-                  selected: selected,
-                  label: item.label,
-                  excludeSemantics: true,
-                  child: InkResponse(
-                    key: ValueKey('deck.item.${item.id}'),
-                    onTap: () => setState(() {
-                      _selected = item.id;
-                      _fineCenter = item.value;
-                    }),
-                    radius: BcSize.touchTarget / 2,
-                    child: SizedBox(
-                      width: BcSize.touchTarget + BcSpace.md,
-                      child: Column(
-                        children: [
-                          SizedBox.square(
-                            dimension: BcSize.deckIcon,
-                            child: switch (item.toolId) {
-                              final id? => ToolIcon(
-                                id,
-                                size: BcSize.toolIcon,
-                                color: selected ? picked : fg,
-                              ),
-                              null => Icon(
-                                item.icon,
-                                size: BcSize.toolIcon,
-                                color: selected ? picked : fg,
-                              ),
-                            },
-                          ),
-                          const SizedBox(height: BcSpace.xxs),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (item.changed)
-                                Container(
-                                  key: ValueKey('deck.item.${item.id}.changed'),
-                                  width: BcSpace.xs,
-                                  height: BcSpace.xs,
-                                  margin: const EdgeInsets.only(right: BcSpace.xxs),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: p.accent,
+            child: SideFade(
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: widget.items.length,
+                separatorBuilder: (_, _) => const SizedBox(width: BcSpace.sm),
+                itemBuilder: (context, i) {
+                  final item = widget.items[i];
+                  final selected = item.id == c.id;
+                  return Semantics(
+                    button: true,
+                    selected: selected,
+                    label: item.label,
+                    excludeSemantics: true,
+                    child: InkResponse(
+                      key: ValueKey('deck.item.${item.id}'),
+                      onTap: () => setState(() {
+                        _selected = item.id;
+                        _fineCenter = item.value;
+                      }),
+                      radius: BcSize.touchTarget / 2,
+                      child: SizedBox(
+                        width: BcSize.touchTarget + BcSpace.md,
+                        child: Column(
+                          children: [
+                            SizedBox.square(
+                              dimension: BcSize.deckIcon,
+                              child: switch (item.toolId) {
+                                final id? => ToolIcon(
+                                  id,
+                                  size: BcSize.toolIcon,
+                                  color: selected ? picked : fg,
+                                ),
+                                null => Icon(
+                                  item.icon,
+                                  size: BcSize.toolIcon,
+                                  color: selected ? picked : fg,
+                                ),
+                              },
+                            ),
+                            const SizedBox(height: BcSpace.xxs),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (item.changed)
+                                  Container(
+                                    key: ValueKey('deck.item.${item.id}.changed'),
+                                    width: BcSpace.xs,
+                                    height: BcSpace.xs,
+                                    margin: const EdgeInsets.only(right: BcSpace.xxs),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: p.accent,
+                                    ),
+                                  ),
+                                Flexible(
+                                  child: Text(
+                                    item.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: selected ? picked : muted,
+                                    ),
                                   ),
                                 ),
-                              Flexible(
-                                child: Text(
-                                  item.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: selected ? picked : muted,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
       ],

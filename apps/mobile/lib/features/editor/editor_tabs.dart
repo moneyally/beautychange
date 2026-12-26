@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/widgets/side_fade.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 글자 탭 한 줄 (편집기 묶음·필터 분류): 고른 것만 포인트 색 + 아래 짧은 줄. 고른 탭이 늘 보이게 스스로 넘긴다.
@@ -74,56 +75,58 @@ class _EditorTabsState extends State<EditorTabs> {
         (style?.height ?? 1.4);
     return SizedBox(
       height: math.max(BcSize.touchTarget, line.ceilToDouble() + _under + BcSpace.xs),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm),
-        child: Row(
-          children: [
-            for (final (id, label) in widget.labels)
-              Semantics(
-                key: _keys.putIfAbsent(id, GlobalKey.new),
-                button: true,
-                selected: id == widget.selected,
-                label: label,
-                excludeSemantics: true,
-                child: InkWell(
-                  key: ValueKey('${widget.keyPrefix}.$id'),
-                  onTap: () => widget.onSelect(id),
-                  borderRadius: BorderRadius.circular(BcRadius.sm),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: BcSize.touchTarget,
-                      minHeight: BcSize.touchTarget,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            label,
-                            maxLines: 1,
-                            style: style?.copyWith(
-                              color: id == widget.selected ? p.accentText : p.textSecondary,
+      child: SideFade(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm),
+          child: Row(
+            children: [
+              for (final (id, label) in widget.labels)
+                Semantics(
+                  key: _keys.putIfAbsent(id, GlobalKey.new),
+                  button: true,
+                  selected: id == widget.selected,
+                  label: label,
+                  excludeSemantics: true,
+                  child: InkWell(
+                    key: ValueKey('${widget.keyPrefix}.$id'),
+                    onTap: () => widget.onSelect(id),
+                    borderRadius: BorderRadius.circular(BcRadius.sm),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: BcSize.touchTarget,
+                        minHeight: BcSize.touchTarget,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: BcSpace.md),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              label,
+                              maxLines: 1,
+                              style: style?.copyWith(
+                                color: id == widget.selected ? p.accentText : p.textSecondary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: _under - _bar),
-                          AnimatedContainer(
-                            duration: BcMotion.fast,
-                            width: id == widget.selected ? BcSpace.lg : 0,
-                            height: _bar,
-                            decoration: BoxDecoration(
-                              color: p.accentText,
-                              borderRadius: BorderRadius.circular(BcRadius.pill),
+                            const SizedBox(height: _under - _bar),
+                            AnimatedContainer(
+                              duration: BcMotion.fast,
+                              width: id == widget.selected ? BcSpace.lg : 0,
+                              height: _bar,
+                              decoration: BoxDecoration(
+                                color: p.accentText,
+                                borderRadius: BorderRadius.circular(BcRadius.pill),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

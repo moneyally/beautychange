@@ -398,6 +398,9 @@ class _PreviewAreaState extends State<_PreviewArea> {
   /// 글자·스티커를 고른 동안 두 손가락은 그것의 크기 (사진은 가만히).
   final ValueNotifier<bool> _hold = ValueNotifier(false);
 
+  /// 자르기에 드나들어도 같은 사진 위젯 — 구워 둔 필터·염색을 버리고 원본부터 다시 보이지 않게.
+  final GlobalKey _photo = GlobalKey();
+
   late final AppLifecycleListener _life;
 
   @override
@@ -428,6 +431,7 @@ class _PreviewAreaState extends State<_PreviewArea> {
         child: Padding(
           padding: const EdgeInsets.all(BcSpace.lg),
           child: LivePhoto(
+            key: _photo,
             sourcePath: project.sourcePath,
             plan: controller.previewPlan,
             luts: controller.luts,
@@ -468,6 +472,7 @@ class _PreviewAreaState extends State<_PreviewArea> {
         key: ValueKey('editor.zoom.${project.id}'),
         hold: _hold,
         builder: (context, zoom) => LivePhoto(
+          key: _photo,
           sourcePath: project.sourcePath,
           plan: state.comparing ? controller.originalPlan : controller.previewPlan,
           luts: controller.luts,

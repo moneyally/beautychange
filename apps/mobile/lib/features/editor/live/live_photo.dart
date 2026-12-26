@@ -25,7 +25,7 @@ import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/push_layer.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -588,6 +588,10 @@ Future<(ui.Image mid, ui.Image blur)> toneInputs(
   return (mid, blur);
 }
 
+/// 톤 셰이더를 돌린 횟수 (시험이 헛일을 안 하는지 센다).
+@visibleForTesting
+int tonePasses = 0;
+
 /// 톤 셰이더로 [w]×[h] 칸을 칠한다 (미리보기·저장 공통).
 /// 곡선이 있으면 [curve] = [curveImage] 로 만든 256×1 그림 ([finish] 의 곡선과 같은 표).
 void paintTone(
@@ -602,6 +606,7 @@ void paintTone(
   Finish finish = noFinish,
   ui.Image? curve,
 }) {
+  tonePasses++;
   final useCurve = finish.curve != null && curve != null;
   final hsl = finish.hsl;
   final shader = program.fragmentShader()
@@ -708,9 +713,11 @@ class LivePhoto extends StatefulWidget {
   /// 미리보기 긴 변 상한. 폰 화면 사진 칸(긴 변 ~1300 물리 픽셀)보다 조금 크게 — 필터를 바꿀 때 굽는 시간이 픽셀 수에 비례한다.
   static const previewLongEdge = 1400;
 
-  /// 필터를 바꿀 때·톤·얼굴형 막대를 끄는 동안 쓰는 작은 그림의 긴 변.
-  /// 반짝이 자리도 이 그림에서 찾는다 (저장기와 같은 크기로 풀어야 같은 자리 — [sparkleSearchLongEdge]).
-  static const int quickLongEdge = sparkleSearchLongEdge;
+  /// 필터를 바꿀 때·막대를 끄는 동안 쓰는 작은 그림의 긴 변.
+  static const int quickLongEdge = 480;
+
+  /// 막대를 끄는 동안 화면에 굳히는 그림의 긴 변 상한. 밑그림이 [quickLongEdge] 라 이보다 커도 더 또렷하지 않다.
+  static const double quickBakeEdge = quickLongEdge * 2.0;
 
   /// 톤·얼굴형 막대가 멈추고 이만큼 지나면 선명한 그림으로 다시 그린다.
   static const toneSettle = Duration(milliseconds: 200);
@@ -726,6 +733,7 @@ class _LivePhotoState extends State<LivePhoto> {
   ui.Image? _base;
   ui.Image? _small;
   ui.Image? _filtered;
+  ui.Image? _filteredSmall;
   String? _filteredFor;
   bool _failed = false;
   bool _slow = false;
@@ -764,6 +772,9 @@ class _LivePhotoState extends State<LivePhoto> {
   ui.Image? _toneSource;
   (ui.Image, ui.Image)? _toneImages;
 
+  // 톤까지 끝난 사진 (그 위에 화장·효과·배경 흐림을 섞을 때 — 섞는 쪽이 바뀌어도 톤 셰이더를 다시 안 돌린다).
+  final _toned = _Toned();
+
   // 효과 단계: 반짝이 자리(찾은 출처·얼굴 기준) · 그레인 무늬.
   List<SparklePoint> _sparkles = const [];
   String? _sparklesFor;
@@ -775,15 +786,16 @@ class _LivePhotoState extends State<LivePhoto> {
 
   // 모자이크 칸 그림 (보정이 바뀌거나 새 칸 크기가 나오면 다시).
   MosaicTiles _tiles = const {};
-  (ui.Image, ui.Image?, LiveRecipe, ui.Image?, PushField?, int, ui.Image?)? _tilesFor;
+  (ui.Image, ui.Image?, LiveRecipe, ui.Image?, PushField?, int, ui.Image?, List<FaceGeometry>)?
+  _tilesFor;
 
   // 곡선 표 그림 (곡선 값이 바뀔 때만 새로). 바꾼 뒤 옛 그림은 다음 화면이 그려진 다음에 놓는다
   // (그리던 그림이 놓인 그림을 읽지 않게).
   ui.Image? _curveImage;
   String? _curveKey;
 
-  // 톤·얼굴형 막대를 끄는 중이면 작은 그림으로 (손을 떼고 [LivePhoto.toneSettle] 뒤 선명하게).
-  (Tone, Skin, Reshape, Heal, Own<Skin>, Own<Reshape>)? _lastTone;
+  // 밑그림을 다시 만드는 막대를 끄는 중이면 작은 그림으로 (손을 떼고 [LivePhoto.toneSettle] 뒤 선명하게).
+  Object? _lastTone;
   bool _quickTone = false;
   Timer? _settle;
 
@@ -801,6 +813,7 @@ class _LivePhotoState extends State<LivePhoto> {
         if (!_wasAway) return;
         _wasAway = false;
         setState(_forget);
+        unawaited(_shrink(_gen));
       },
     );
     _person = widget.person?.clone();
@@ -833,12 +846,23 @@ class _LivePhotoState extends State<LivePhoto> {
   }
 
   Future<void> _ensureSparkles(Effects e) async {
-    final small = _small;
-    if (e.sparkle <= 0 || small == null) return;
-    final key = '${e.sparkleSource}|${identityHashCode(widget.faces)}|${identityHashCode(small)}';
+    final path = widget.sourcePath;
+    if (e.sparkle <= 0) return;
+    final key = '${e.sparkleSource}|${identityHashCode(widget.faces)}|$path';
     if (key == _sparklesFor) return;
     _sparklesFor = key;
-    final px = await sparkleSearchPixels(small);
+    // 저장기와 똑같이 파일에서 그 크기로 풀어야 같은 자리를 고른다 (줄인 그림에서 찾으면 저장본과 달라진다).
+    final (Uint8List, int, int)? px;
+    try {
+      final small = await decodePhoto(path, maxLongEdge: sparkleSearchLongEdge);
+      try {
+        px = await sparkleSearchPixels(small);
+      } finally {
+        small.dispose();
+      }
+    } on Object {
+      return;
+    }
     if (px == null || !mounted || _sparklesFor != key) return;
     final found = findSparkles(px.$1, px.$2, px.$3, source: e.sparkleSource, faces: widget.faces);
     setState(() => _sparkles = found);
@@ -880,6 +904,8 @@ class _LivePhotoState extends State<LivePhoto> {
         old.$6 == (field?.version ?? 0) &&
         old.$3.depth == r.depth &&
         identical(old.$7, person) &&
+        // 얼굴은 사진보다 늦게 찾힌다 — 그때 화장이 칠해진 색으로 다시.
+        identical(old.$8, widget.faces) &&
         strokes.every(
           (s) =>
               s.mode == MosaicMode.erase ||
@@ -901,7 +927,7 @@ class _LivePhotoState extends State<LivePhoto> {
     final size = Size(out.w.toDouble(), out.h.toDouble());
     _tiles = mosaicTilesSync(small, strokes, size, _spaceOf(r, source, size).unit);
     small.dispose();
-    _tilesFor = (source, filtered, r, curve, field, field?.version ?? 0, person);
+    _tilesFor = (source, filtered, r, curve, field, field?.version ?? 0, person, widget.faces);
     return _tiles;
   }
 
@@ -943,6 +969,8 @@ class _LivePhotoState extends State<LivePhoto> {
     _forget();
     _base?.dispose();
     _small?.dispose();
+    _filtered?.dispose();
+    _filteredSmall?.dispose();
     _person?.dispose();
     for (final (a, b) in _layers.values) {
       a.dispose();
@@ -957,6 +985,7 @@ class _LivePhotoState extends State<LivePhoto> {
     _curveImage?.dispose();
     _curveImage = null;
     _curveKey = null;
+    _toned.drop();
     _dropTone();
     _dropTiles();
     _warpBase?.dispose();
@@ -979,7 +1008,7 @@ class _LivePhotoState extends State<LivePhoto> {
     _pushed.clear();
   }
 
-  void _noteTone((Tone, Skin, Reshape, Heal, Own<Skin>, Own<Reshape>) tone) {
+  void _noteTone(Object tone) {
     if (_lastTone != null && tone != _lastTone) {
       _quickTone = true;
       _settle?.cancel();
@@ -1197,7 +1226,8 @@ class _LivePhotoState extends State<LivePhoto> {
     // 앞 사진은 바로 치운다 — 새 사진이 늦거나 안 열려도 다른 사진을 보여 주지 않는다.
     _swap(() => _base, (i) => _base = i, null);
     _swap(() => _small, (i) => _small = i, null);
-    _filtered = null;
+    _swap(() => _filtered, (i) => _filtered = i, null);
+    _swap(() => _filteredSmall, (i) => _filteredSmall = i, null);
     _filteredFor = null;
     _setLayers(const {});
     _layersFor = null;
@@ -1216,16 +1246,35 @@ class _LivePhotoState extends State<LivePhoto> {
       return setState(() => _failed = true);
     }
     // 작은 그림은 막대를 끄는 동안만 쓴다. 사진부터 보여 준다.
-    try {
-      final small = await decodePhoto(path, maxLongEdge: LivePhoto.quickLongEdge);
-      if (!mounted || gen != _gen) return small.dispose();
-      setState(() => _small = small);
-    } on Object {
-      if (!mounted || gen != _gen) return; // 없으면 선명한 그림으로만 그린다.
-    }
+    await _shrink(gen);
+    if (!mounted || gen != _gen) return;
     await _ensureFilter();
     unawaited(_ensureTints());
     unawaited(_prefetch(gen));
+  }
+
+  /// 풀어 둔 사진을 줄여 작은 그림을 만든다 (파일을 또 풀지 않는다).
+  Future<void> _shrink(int gen) async {
+    final base = _base;
+    if (base == null) return;
+    try {
+      final k = math.min(1, LivePhoto.quickLongEdge / math.max(base.width, base.height));
+      final (w, h) = ((base.width * k).round(), (base.height * k).round());
+      final pic = _record(
+        (c) => c.drawImageRect(
+          base,
+          Rect.fromLTWH(0, 0, base.width.toDouble(), base.height.toDouble()),
+          Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+          Paint()..filterQuality = FilterQuality.medium,
+        ),
+      );
+      final small = await pic.toImage(w, h);
+      pic.dispose();
+      if (!mounted || gen != _gen) return small.dispose();
+      setState(() => _swap(() => _small, (i) => _small = i, small));
+    } on Object {
+      // 없으면 선명한 그림으로만 그린다.
+    }
   }
 
   /// 옛 그림은 다음 화면이 그려진 뒤에 놓는다 (그리던 그림이 놓인 그림을 읽지 않게).
@@ -1252,21 +1301,34 @@ class _LivePhotoState extends State<LivePhoto> {
     final id = LiveRecipe.from(widget.plan).filterId;
     if (base == null || id == null || id == _filteredFor) return;
     _filteredFor = id;
+    final gen = _gen;
+    bool stale() => !mounted || gen != _gen || _filteredFor != id;
     try {
       final lut = await widget.luts.table(id, photo: widget.sourcePath);
       // 먼저 작은 그림으로 바로 보여 주고(수십 ms), 선명한 그림이 구워지면 바꾼다 — 필터 바꿀 때 멈칫 줄이기.
       final small = _small;
       if (small != null) {
         final quick = await bakeLut(small, lut);
-        if (!mounted || _filteredFor != id) return;
-        setState(() => _filtered = quick);
+        if (stale()) return quick.dispose();
+        setState(() {
+          _swap(() => _filtered, (i) => _filtered = i, quick);
+          _swap(() => _filteredSmall, (i) => _filteredSmall = i, quick.clone());
+        });
       }
       final baked = await bakeLut(base, lut);
-      if (!mounted || _filteredFor != id) return;
-      setState(() => _filtered = baked);
+      if (stale()) return baked.dispose();
+      setState(() {
+        _swap(() => _filtered, (i) => _filtered = i, baked);
+        // 작은 그림 없이 구웠으면 앞 필터의 작은 것이 남지 않게.
+        if (small == null) _swap(() => _filteredSmall, (i) => _filteredSmall = i, null);
+      });
     } on Object {
       // 필터를 못 구우면 원본을 그대로 보여 준다 (오류 화면 없이).
-      if (mounted && _filteredFor == id) setState(() => _filtered = null);
+      if (stale()) return;
+      setState(() {
+        _swap(() => _filtered, (i) => _filtered = i, null);
+        _swap(() => _filteredSmall, (i) => _filteredSmall = i, null);
+      });
     }
   }
 
@@ -1288,17 +1350,24 @@ class _LivePhotoState extends State<LivePhoto> {
     final out = r.outputSize(base.width, base.height);
     final photo = Size(out.w.toDouble(), out.h.toDouble());
     final paper = framedSize(r.frame, photo);
-    final rawFiltered = r.filterId == _filteredFor ? _filtered : null;
-    _noteTone((r.tone, r.skin, r.reshape, r.heal, r.skinOwn, r.reshapeOwn));
+    _noteTone((
+      (r.tone, r.skin, r.reshape, r.heal, r.skinOwn, r.reshapeOwn),
+      // 밝기·필터 세기·기울기는 톤 셰이더의 밑그림과 흐린 그림까지 새로 만들 때만 (톤이 없으면 그냥 그려도 가볍다).
+      r.hasTone ? (Object.hashAll(r.matrix), r.filterAmount, r.angle, r.bend) : null,
+    ));
     // 잡티 → 얼굴형 → 톤 순서 (저장기와 같은 순서). 막대를 끄는 동안은 작은 그림으로 — 손 떼면 선명한 그림.
     final job = r.heal.jobFor(widget.faces);
     final small = _quickTone ? _small : null;
+    final smallFilter = small == null ? null : _filteredSmall;
+    final rawFiltered = r.filterId == _filteredFor ? smallFilter ?? _filtered : null;
     // 긋고 있는 획은 붓에 따라 밀기 또는 모자이크.
     final hide = widget.brush?.mosaic;
     final pen = widget.brush?.draw;
     final drawn = [...r.draw, if ((pen, _stroke) case (final f?, final s?)) f(s)];
     final hidden = [...r.mosaic, if ((hide, _stroke) case (final f?, final s?)) f(s)];
-    final field = _field.of([...r.push, if (hide == null) ?_stroke], base.width, base.height);
+    // 펜·모자이크로 긋는 획은 사진을 밀지 않는다.
+    final pushing = hide == null && pen == null ? _stroke : null;
+    final field = _field.of([...r.push, ?pushing], base.width, base.height);
     final warped = _warped(
       small != null
           ? _healed(_mixed(small, r.tints, 1), job, 1)
@@ -1312,7 +1381,9 @@ class _LivePhotoState extends State<LivePhoto> {
     final warpedFilter = rawFiltered == null
         ? null
         : _warped(
-            _healed(_mixed(rawFiltered, r.tints, 2, filtered: true), job, 2),
+            smallFilter != null
+                ? _healed(_mixed(rawFiltered, r.tints, 3, filtered: true), job, 3)
+                : _healed(_mixed(rawFiltered, r.tints, 2, filtered: true), job, 2),
             r.reshape,
             r.reshapeOwn,
             () => _warpFiltered,
@@ -1337,6 +1408,9 @@ class _LivePhotoState extends State<LivePhoto> {
           );
     final tiles = _mosaic(source, filtered, r, field, hidden, person);
     final date = _dateFor == widget.sourcePath ? _date : null;
+    // 위에 섞는 것이 있으면 사진을 여러 번 다시 그린다 → 톤 셰이더는 한 번만 돌리고 그 그림을 쓴다.
+    final blended = effects || makeup || person != null;
+    if (!blended) _toned.drop();
     final under = tone != null && program != null
         ? _TonePainter(
             program,
@@ -1348,56 +1422,66 @@ class _LivePhotoState extends State<LivePhoto> {
             baseW: base.width,
             baseH: base.height,
             push: field,
+            toned: blended ? _toned : null,
           )
         : _RecipePainter(source, filtered, r);
     final content = Stack(
       fit: StackFit.expand,
       children: [
         Baked(
+          key: const ValueKey('editor.live.baked'),
           pixelWidth: out.w,
+          maxEdge: small == null ? RenderBaked.maxLongEdge : LivePhoto.quickBakeEdge,
           epoch: _epoch,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              CustomPaint(
-                key: const ValueKey('editor.live'),
-                painter: under,
-                foregroundPainter: effects || makeup || person != null
-                    ? _EffectsPainter(
-                        source,
-                        r,
-                        _sparkles,
-                        _grain,
-                        faces: makeup ? widget.faces : const [],
-                        effects: effects,
-                        push: field,
-                        under: under,
-                        person: person,
-                      )
-                    : null,
-              ),
-              if (hidden.isNotEmpty)
-                CustomPaint(
-                  key: const ValueKey('editor.live.mosaic'),
-                  painter: _MosaicPainter(r, hidden, tiles, base.width, base.height),
-                ),
-              if ((r.stamp, date) case (final stamp?, final day?))
-                IgnorePointer(
-                  child: CustomPaint(
-                    key: const ValueKey('editor.live.stamp'),
-                    painter: _StampPainter(stamp, day),
-                  ),
-                ),
-              if (drawn.isNotEmpty)
-                IgnorePointer(
-                  child: CustomPaint(
-                    key: const ValueKey('editor.live.draw'),
-                    painter: _DrawPainter(r, drawn, base.width, base.height),
-                  ),
-                ),
-            ],
+          child: CustomPaint(
+            key: const ValueKey('editor.live'),
+            painter: under,
+            foregroundPainter: blended
+                ? _EffectsPainter(
+                    source,
+                    r,
+                    _sparkles,
+                    _grain,
+                    faces: makeup ? widget.faces : const [],
+                    effects: effects,
+                    push: field,
+                    under: under,
+                    person: person,
+                  )
+                : null,
           ),
         ),
+        // 획을 긋는 동안 점 하나마다 바뀌는 것은 따로 굳힌다 — 아래 사진의 피부·화장·효과를 다시 그리지 않게.
+        if (hidden.isNotEmpty || drawn.isNotEmpty || (r.stamp != null && date != null))
+          Baked(
+            key: const ValueKey('editor.live.over'),
+            pixelWidth: out.w,
+            epoch: _epoch,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hidden.isNotEmpty)
+                  CustomPaint(
+                    key: const ValueKey('editor.live.mosaic'),
+                    painter: _MosaicPainter(r, hidden, tiles, base.width, base.height),
+                  ),
+                if ((r.stamp, date) case (final stamp?, final day?))
+                  IgnorePointer(
+                    child: CustomPaint(
+                      key: const ValueKey('editor.live.stamp'),
+                      painter: _StampPainter(stamp, day),
+                    ),
+                  ),
+                if (drawn.isNotEmpty)
+                  IgnorePointer(
+                    child: CustomPaint(
+                      key: const ValueKey('editor.live.draw'),
+                      painter: _DrawPainter(r, drawn, base.width, base.height),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         if (widget.ring case final f?)
           _FaceRing(
             key: ValueKey('editor.live.ring.${faceIdOf(f)}'),
@@ -1781,6 +1865,29 @@ class _EffectsPainter extends CustomPainter {
   }
 }
 
+/// 톤 셰이더까지 끝난 사진 한 장. 같은 사진·같은 값이면 다시 안 만든다.
+class _Toned {
+  ui.Image? _image;
+  _TonePainter? _of;
+
+  ui.Image of(_TonePainter p) {
+    final (image, had) = (_image, _of);
+    if (image != null && had != null && !p.shouldRepaint(had)) return image;
+    image?.dispose();
+    final pic = _record(p._tone);
+    final made = pic.toImageSync(p.mid.width, p.mid.height);
+    pic.dispose();
+    _of = p;
+    return _image = made;
+  }
+
+  void drop() {
+    _image?.dispose();
+    _image = null;
+    _of = null;
+  }
+}
+
 class _TonePainter extends CustomPainter {
   new(
     this.program,
@@ -1792,6 +1899,7 @@ class _TonePainter extends CustomPainter {
     required this.baseW,
     required this.baseH,
     this.push,
+    this.toned,
   });
 
   final ui.FragmentProgram program;
@@ -1804,27 +1912,36 @@ class _TonePainter extends CustomPainter {
   final int baseH;
   final PushField? push;
 
+  /// 있으면 셰이더를 바로 돌리지 않고 여기에 만들어 둔 그림을 그린다.
+  final _Toned? toned;
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas
       ..save()
       ..scale(size.width / mid.width, size.height / mid.height);
-    paintRecipeTone(
-      canvas,
-      program,
-      mid,
-      blur,
-      recipe,
-      mid.width,
-      mid.height,
-      curve: curve,
-      faces: faces,
-      baseW: baseW,
-      baseH: baseH,
-      push: push,
-    );
+    if (toned?.of(this) case final image?) {
+      canvas.drawImage(image, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
+    } else {
+      _tone(canvas);
+    }
     canvas.restore();
   }
+
+  void _tone(Canvas canvas) => paintRecipeTone(
+    canvas,
+    program,
+    mid,
+    blur,
+    recipe,
+    mid.width,
+    mid.height,
+    curve: curve,
+    faces: faces,
+    baseW: baseW,
+    baseH: baseH,
+    push: push,
+  );
 
   @override
   bool shouldRepaint(_TonePainter old) =>

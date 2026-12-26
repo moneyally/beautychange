@@ -1,0 +1,46 @@
+# 진짜 아이폰에 바로 깔아 써 보는 앱 파일(.ipa). 서명은 안 한다 — 깔 때 자기 애플 계정으로 한다 (docs/IPHONE_TRY.md).
+# 가게에 올릴 앱이 아니다: PRO 가 열려 있고(lib/main_try.dart) 서버 주소·결제 키가 없다.
+name: ios_app
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/ios_app.yml
+      - apps/mobile/lib/main_try.dart
+permissions:
+  contents: read
+env:
+  FLUTTER_VERSION: 3.50.3
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          xcodebuild -version
+      - run: flutter pub get && (cd apps/mobile && flutter gen-l10n)
+      - name: 앱 굽기
+        working-directory: apps/mobile
+        run: flutter build ios --release --no-codesign -t lib/main_try.dart --build-number "$GITHUB_RUN_NUMBER"
+      - name: 앱 파일로 묶기
+        working-directory: apps/mobile/build/ios/iphoneos
+        run: |
+          mkdir -p Payload && cp -R Runner.app Payload/
+          zip -qry beautychange.ipa Payload
+          ls -lh beautychange.ipa
+          lipo -archs Runner.app/Runner
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' -c 'Print MinimumOSVersion' -c 'Print CFBundleVersion' Runner.app/Info.plist
+          test "$(lipo -archs Runner.app/Runner)" = arm64
+          for f in Runner.app/Frameworks/*.framework; do n=$(basename "$f" .framework); echo "$n $(lipo -archs "$f/$n" 2>/dev/null)"; done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: beautychange-ipa
+          path: apps/mobile/build/ios/iphoneos/beautychange.ipa
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error

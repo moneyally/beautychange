@@ -73,7 +73,7 @@
 - **자동 검사**: 올리면 GitHub Actions `check.yml` 이 분석·모든 시험·서버 시험을 나눠 돌린다. 화면 전수 시험(`screen_sweep_*`)은 파일 하나가 메모리 5GB 를 써서 여기 말고 거기서 본다.
 - 시험은 메모리 때문에 나눠서 (앱 전체 약 15분). 화면 크기 전수 시험은 `screen_sweep_*`.
 - 안드로이드 빌드: SDK `/opt/android-sdk`(platforms 37, build-tools 37.0.0, ndk 28.2), Maven Central 이 막히면 `~/.gradle/init.d` 에 거울. `flutter build apk --debug`.
-- 진짜 앱 확인은 GitHub Actions `device.yml` (안드로이드 에뮬레이터·아이폰 시뮬레이터). 여기선 에뮬레이터를 못 띄운다. 아이폰 설치 길은 `codemagic.yaml`.
+- 진짜 앱 확인은 GitHub Actions `device.yml` (안드로이드 에뮬레이터·아이폰 시뮬레이터). 여기선 에뮬레이터를 못 띄운다. 진짜 아이폰에 깔 앱 파일은 `ios_app.yml` (`docs/IPHONE_TRY.md`).
 - 서버 시험 DB: PostgreSQL 18 하나를 띄우고 `BC_TEST_DATABASE_URL=postgres://bc:dev@127.0.0.1:55432/bc`, `cd server && cargo test`. Docker 이미지는 `server/Dockerfile`(저장 폴더 바꾼 뒤 다시 빌드한 적 없음 — 미확인).
 
 ## 기록 (새 것부터, 한 줄)

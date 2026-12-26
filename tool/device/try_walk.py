@@ -5,7 +5,7 @@
 
 출시 방식은 안 쓰는 코드를 덜어 내서, 개발 방식에서 되던 것이 켜자마자 꺼질 수 있다. 화면의 글자만 보고 누른다.
 """
-import re, subprocess, sys, time
+import os, re, subprocess, sys, time
 
 APK, OUT, FACE = sys.argv[1:4]
 APP = 'com.beautychange.app'
@@ -54,6 +54,28 @@ def tap(word, wait=25):
     raise AssertionError(f'{word} 를 못 찾음')
 
 
+def face_effect():
+    """셀카 카메라에 비친 얼굴에 효과가 그려지나 (카메라에 얼굴 사진을 물렸을 때만). 써 보기판 구석 숫자를 읽는다."""
+    tap('효과')
+    time.sleep(8)
+    tap('은빛 이슬')
+    time.sleep(3)
+    adb('shell', 'input', 'keyevent', 'BACK')
+    seen, best = '', 0
+    end = time.time() + 75
+    while time.time() < end and best < 3:
+        seen = next((n[0] for n in nodes() if '카메라' in n[0] and '얼굴' in n[0] and '화면' in n[0]), seen)
+        m = re.search(r'얼굴 (\d+)', seen)
+        if m and int(m.group(1)) > 0:
+            best += 1
+            shot(f'5_face_{best}')
+        time.sleep(1)
+    print('숫자:', seen.replace('&#10;', ' | '), flush=True)
+    shot('5_face_last')
+    assert best, '카메라에 비친 얼굴을 못 찾음'
+    assert '윤곽' not in seen, '얼굴 점 모델이 이 폰에서 안 켜짐'
+
+
 def edit_face():
     """얼굴 사진을 골라 얼굴 도구를 쓴다. 얼굴 찾기 부품이 죽어 있으면 못 찾았다는 말이 뜬다."""
     tap('사진 보정')
@@ -99,6 +121,8 @@ def main():
     shot('5_effects')
     adb('shell', 'input', 'keyevent', 'BACK')
     time.sleep(2)
+    if os.environ.get('FRONT') == 'webcam0':
+        face_effect()
     tap('촬영')
     time.sleep(6)
     shot('6_review')

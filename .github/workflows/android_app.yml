@@ -37,6 +37,29 @@ jobs:
           build() { flutter build apk --release --target-platform android-x64 -t lib/main_try.dart; }
           build || { sleep 30; build; }
           mkdir -p "$GITHUB_WORKSPACE/out"
+      # 흉내 폰 앞 카메라에 얼굴 사진(우리 가상 인물)을 물린다. 흉내 폰이 웹캠을 옆으로 뉘어 보여 줘서 네 방향을 6초씩 돌린다.
+      - name: 얼굴이 비치는 카메라
+        run: |
+          echo "FRONT=emulated" >> "$GITHUB_ENV"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg v4l-utils v4l2loopback-dkms "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)" || true
+          sudo modprobe v4l2loopback devices=1 video_nr=0 card_label=face exclusive_caps=1 || { sudo dmesg | tail -5; exit 0; }
+          sudo chmod 666 /dev/video0
+          python3 -m pip install -q --break-system-packages pillow
+          python3 - <<'PY'
+          from PIL import Image
+          face = Image.open('apps/mobile/assets/brand/face_model.webp').convert('RGB')
+          for i in range(4):
+              im = Image.new('RGB', (640, 480), (150, 140, 135))
+              f = face.resize((440, 440)).rotate(90 * i)
+              im.paste(f, (100, 20))
+              for k in range(60):
+                  im.save(f'/tmp/face_{i * 60 + k:03d}.jpg', quality=95)
+          PY
+          nohup ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -framerate 10 -i /tmp/face_%03d.jpg -r 20 -pix_fmt yuyv422 -f v4l2 /dev/video0 > /tmp/ff.log 2>&1 &
+          sleep 4
+          cat /tmp/ff.log; v4l2-ctl -d /dev/video0 --all | head -30
+          pgrep ffmpeg && echo "FRONT=webcam0" >> "$GITHUB_ENV"
       - uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
         with:
           api-level: 36
@@ -46,7 +69,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           disk-size: 6000M
-          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front ${{ env.FRONT }}
           script: python3 tool/device/try_walk.py apps/mobile/build/app/outputs/flutter-apk/app-release.apk out apps/mobile/assets/brand/face_model.webp
       - uses: actions/upload-artifact@v6
         if: always()

@@ -348,6 +348,18 @@
         "type": "int"
       }
     },
+    "effect_make_words": {
+      "outcome": {
+        "type": "enum",
+        "values": [
+          "made",
+          "left_out",
+          "nothing",
+          "limit",
+          "failed"
+        ]
+      }
+    },
     "my_effect_save": {
       "has_look": {
         "type": "bool"

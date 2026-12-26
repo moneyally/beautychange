@@ -1,4 +1,5 @@
 import 'package:edit_core/src/catalog/effect_mix.dart';
+import 'package:edit_core/src/catalog/mix_parts.dart';
 import 'package:edit_core/src/registry/tool_def.dart';
 import 'package:meta/meta.dart';
 

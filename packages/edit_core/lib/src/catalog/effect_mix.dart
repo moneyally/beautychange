@@ -1,11 +1,9 @@
 import 'dart:convert';
 
 import 'package:edit_core/src/catalog/face_effect_def.dart';
+import 'package:edit_core/src/catalog/mix_parts.dart';
 import 'package:edit_core/src/registry/tool_def.dart';
 import 'package:meta/meta.dart';
-
-/// 얼굴 효과를 이루는 자리. 자리마다 조각을 하나씩 골라 섞는다 (ADR 0066). 순서 = 그리는 순서 (안경이 맨 위).
-enum MixSlot { blush, glitter, gems, charm, falling, glasses }
 
 /// 한 자리에 놓은 조각: 어느 효과에서 가져왔고, 무엇을 바꿨나. 50 = 만든 모습 그대로.
 @immutable
@@ -84,9 +82,17 @@ class EffectMix {
   static EffectMix? tryParse(String id) {
     if (!id.startsWith(_head)) return null;
     try {
-      final j = jsonDecode(id.substring(_head.length)) as Map<String, Object?>;
+      return fromPieces(jsonDecode(id.substring(_head.length)));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// 자리 → 조각 묶음(서버가 말을 듣고 고른 것, ADR 0068)을 읽는다. 모르는 자리·값이 있으면 null.
+  static EffectMix? fromPieces(Object? pieces) {
+    try {
       return EffectMix({
-        for (final MapEntry(:key, :value) in j.entries)
+        for (final MapEntry(:key, :value) in (pieces! as Map<String, Object?>).entries)
           MixSlot.values.byName(key): MixPiece.fromJson(value! as Map<String, Object?>),
       });
     } on Object {

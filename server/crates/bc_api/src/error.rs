@@ -41,6 +41,12 @@ pub enum ApiError {
     /// AI 키가 설정되지 않은 서버.
     #[error("ai unavailable")]
     AiUnavailable,
+    /// AI 쪽이 잠깐 안 됨 — 조금 뒤 다시.
+    #[error("ai busy")]
+    AiBusy,
+    /// 하루에 쓸 수 있는 만큼 다 씀.
+    #[error("daily limit")]
+    DailyLimit,
     /// 로그인 토큰·코드가 틀리거나 만료됨 (다시 로그인하면 됨).
     #[error("bad login")]
     BadLogin,
@@ -76,6 +82,8 @@ impl ApiError {
             ApiError::Forbidden(code) => (StatusCode::FORBIDDEN, code),
             ApiError::Gone => (StatusCode::GONE, "gone"),
             ApiError::AiUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "ai_unavailable"),
+            ApiError::AiBusy => (StatusCode::SERVICE_UNAVAILABLE, "ai_busy"),
+            ApiError::DailyLimit => (StatusCode::TOO_MANY_REQUESTS, "daily_limit"),
             ApiError::BadLogin => (StatusCode::UNAUTHORIZED, "bad_login"),
             ApiError::LoginUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "login_unavailable"),
             ApiError::Conflict(code) => (StatusCode::CONFLICT, code),

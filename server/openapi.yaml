@@ -528,6 +528,39 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /ai/effects:
+    post:
+      operationId: effectFromWords
+      summary: 말로 얼굴 효과 만들기 (ADR 0068). 앱에 든 조각 가운데 무엇을 어떤 색으로 놓을지. 바로 답하고 크레딧은 안 쓴다. 적은 말은 저장하지 않는다
+      security: [{ device: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [words]
+              properties:
+                words: { type: string, maxLength: 100 }
+                now: { type: object, description: "지금 만들던 것. 자리 → 조각", additionalProperties: { $ref: "#/components/schemas/EffectPiece" } }
+                pro: { type: boolean, default: false, description: PRO 조각도 고를지 }
+                wears_glasses: { type: boolean, default: false, description: 진짜 안경을 썼으면 안경은 안 고른다 }
+      responses:
+        "200":
+          description: 고른 조각. 알아듣지 못했으면 pieces 가 비어 있다
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pieces, left_out]
+                properties:
+                  pieces: { type: object, additionalProperties: { $ref: "#/components/schemas/EffectPiece" } }
+                  left_out: { type: boolean, description: 말한 것 중 앱에 없는 것이 있어 빼고 만들었다 }
+        "400": { $ref: "#/components/responses/Error", description: "prompt_required | prompt_too_long" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error", description: minor_restricted }
+        "429": { $ref: "#/components/responses/Error", description: daily_limit }
+        "503": { $ref: "#/components/responses/Error", description: "ai_unavailable | ai_busy" }
   /ai/reports:
     get:
       operationId: listMyAiReports
@@ -709,6 +742,15 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    EffectPiece:
+      type: object
+      required: [from]
+      properties:
+        from: { type: string, description: 조각을 가진 얼굴 효과 id }
+        color: { type: string, description: "#RRGGBB" }
+        lens: { type: string, description: 안경알 색 (안경만) }
+        amount: { type: integer, minimum: 0, maximum: 100 }
+        size: { type: integer, minimum: 0, maximum: 100 }
     Account:
       type: object
       required: [logins, devices]

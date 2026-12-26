@@ -36,6 +36,7 @@ async fn env(with_ai: bool) -> (Router, sqlx::PgPool) {
         db: db.clone(),
         storage: Arc::new(EncryptedStorage::new(disk, KEY).unwrap()),
         editor: Arc::new(NoEditor),
+        words: common::words("{}"),
         retention_hours: 24,
     });
     let app = router(AppState {

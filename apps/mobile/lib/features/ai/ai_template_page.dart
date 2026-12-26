@@ -27,16 +27,23 @@ import 'package:material_ui/material_ui.dart';
 
 /// AI 사진 전송 동의를 처음 한 번 묻는다 (AI 기능 이용 정책 제1조). 동의했으면 바로 true.
 /// 만 18세 미만일 수 있으면 단추 자체가 '보호자 동의 받았어요' 다 (ADR 0044, OpenAI 약관 3.3(c)).
-Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref, String templateId) async {
-  if (ref.read(aiConsentProvider)) return true;
+///
+/// [words] = 사진 없이 적은 말만 보내는 기능.
+Future<bool> ensureAiConsent(
+  BuildContext context,
+  WidgetRef ref,
+  String templateId, {
+  bool words = false,
+}) async {
+  if (ref.read(aiConsentProvider) || (words && ref.read(aiWordsConsentProvider))) return true;
   final l = AppLocalizations.of(context);
   ref.read(analyticsProvider).aiConsentView(tool: templateId);
   final teen = ref.read(appSettingsProvider).ageBand(DateTime.now()) == AgeBand.age14to17;
   final ok = await showBcSheet(
     context,
-    title: l.aiConsentTitle,
+    title: words ? l.aiWordsConsentTitle : l.aiConsentTitle,
     body: [
-      l.aiConsentBody,
+      if (words) l.aiWordsConsentBody else l.aiConsentBody,
       l.aiConsentProcessor('OpenAI'),
       if (teen) l.aiConsentGuardian,
     ].join('\n'),
@@ -45,7 +52,7 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref, String templat
   );
   if (ok != true) return false;
   ref.read(analyticsProvider).aiConsentAccept(tool: templateId);
-  await ref.read(aiConsentProvider.notifier).set(on: true);
+  await ref.read((words ? aiWordsConsentProvider : aiConsentProvider).notifier).set(on: true);
   return true;
 }
 

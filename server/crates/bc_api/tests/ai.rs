@@ -79,6 +79,7 @@ async fn env(free_credits: i64) -> Env {
         db: db.clone(),
         storage: Arc::new(EncryptedStorage::new(disk, KEY).unwrap()),
         editor: editor.clone(),
+        words: common::words("{}"),
         retention_hours: 24,
     });
     let app = router(AppState {

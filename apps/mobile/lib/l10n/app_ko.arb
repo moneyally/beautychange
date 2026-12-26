@@ -2711,6 +2711,70 @@
   "@effectMakeShuffle": {
     "description": "주사위 버튼 접근성 이름"
   },
+  "effectWordsOpen": "말로 만들기",
+  "@effectWordsOpen": {
+    "description": "만들기 판의 말풍선 버튼 접근성 이름"
+  },
+  "effectWordsHint": "어떤 효과가 좋아요?",
+  "@effectWordsHint": {
+    "description": "말로 만들기 칸의 흐린 글"
+  },
+  "effectWordsMore": "더 바꿀 것도 말해 봐요",
+  "@effectWordsMore": {
+    "description": "한 번 만든 뒤 칸의 흐린 글"
+  },
+  "effectWordsPrivacy": "적은 말만 보내요. 사진은 폰에 그대로 있어요",
+  "@effectWordsPrivacy": {
+    "description": "말로 만들기 위 작은 안내"
+  },
+  "effectWordsMaking": "고르는 중",
+  "@effectWordsMaking": {
+    "description": "말을 듣고 조각을 고르는 동안"
+  },
+  "effectWordsMade": "만들었어요. 더 바꿔도 돼요",
+  "@effectWordsMade": {
+    "description": "말로 만들기가 됐을 때"
+  },
+  "effectWordsLeftOut": "없는 건 빼고 비슷하게 만들었어요",
+  "@effectWordsLeftOut": {
+    "description": "말한 것 중 앱에 없는 것이 있을 때"
+  },
+  "effectWordsNothing": "안경, 반짝이, 볼 색처럼 적어 봐요",
+  "@effectWordsNothing": {
+    "description": "무엇을 만들지 알아듣지 못했을 때"
+  },
+  "effectWordsLimit": "오늘 만들 수 있는 만큼 다 썼어요. 내일 다시 돼요",
+  "@effectWordsLimit": {
+    "description": "하루 횟수를 다 썼을 때"
+  },
+  "effectWordsBusy": "지금은 안 돼요. 조금 뒤에 다시 보내 봐요",
+  "@effectWordsBusy": {
+    "description": "서버·AI 쪽 문제"
+  },
+  "effectWordsSend": "보내기",
+  "@effectWordsSend": {
+    "description": "보내기 버튼 접근성 이름"
+  },
+  "effectWordsExample1": "분홍 하트 안경에 반짝이",
+  "@effectWordsExample1": {
+    "description": "눌러서 바로 만드는 보기 1"
+  },
+  "effectWordsExample2": "눈 오는 날 느낌",
+  "@effectWordsExample2": {
+    "description": "눌러서 바로 만드는 보기 2"
+  },
+  "effectWordsExample3": "토끼 귀랑 볼터치",
+  "@effectWordsExample3": {
+    "description": "눌러서 바로 만드는 보기 3"
+  },
+  "aiWordsConsentTitle": "적은 말을 서버로 보내요",
+  "@aiWordsConsentTitle": {
+    "description": "말로 만들기 첫 동의 제목"
+  },
+  "aiWordsConsentBody": "적은 말을 AI가 읽고 효과를 골라요. 사진은 보내지 않고, 우리 서버는 적은 말을 남기지 않아요. 처리 업체는 남용 방지 확인을 위해 최대 30일 보관할 수 있어요.",
+  "@aiWordsConsentBody": {
+    "description": "말로 만들기 첫 동의 본문"
+  },
   "effectMakeLeaveTitle": "그만 만들까요",
   "@effectMakeLeaveTitle": {
     "description": "만들던 것을 두고 나갈 때 제목"
@@ -3680,7 +3744,7 @@
   "@shareInstagramDm": {
     "description": "공유 대상"
   },
-  "settingsAiConsent": "AI 기능 사진 전송 동의",
+  "settingsAiConsent": "AI로 사진·말 보내기 동의",
   "@settingsAiConsent": {
     "description": "설정 > 개인정보: AI 동의 거두기"
   },

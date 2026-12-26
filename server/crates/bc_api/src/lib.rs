@@ -107,6 +107,10 @@ pub fn router(state: AppState) -> Router {
             "/v1/ai/jobs/{id}/results/{n}/report",
             post(ai::http::report),
         )
+        .route(
+            "/v1/ai/effects",
+            post(ai::http::effect).layer(DefaultBodyLimit::max(16 * 1024)),
+        )
         .route("/v1/ai/reports", get(ai::http::my_reports))
         .route("/v1/ai/templates/popular", get(ai::http::popular))
         .route("/v1/admin/ai/reports", get(ai::http::admin_reports))

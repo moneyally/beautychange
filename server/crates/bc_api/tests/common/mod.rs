@@ -35,3 +35,35 @@ pub fn media() -> std::sync::Arc<dyn bc_api::storage::Storage> {
     let dir = std::env::temp_dir().join(format!("bc_media_{}", uuid::Uuid::now_v7().simple()));
     std::sync::Arc::new(bc_api::storage::LocalStorage::new(dir))
 }
+
+/// 늘 같은 글을 답하는 글 모델. 받은 요청은 `asked` 에.
+#[allow(dead_code)]
+pub struct FakeWords {
+    pub answer: std::sync::Mutex<Result<String, bc_api::ai::openai::EditError>>,
+    pub asked: std::sync::Mutex<Vec<serde_json::Value>>,
+}
+
+#[allow(dead_code)]
+pub fn words(answer: &str) -> std::sync::Arc<FakeWords> {
+    std::sync::Arc::new(FakeWords {
+        answer: std::sync::Mutex::new(Ok(answer.to_string())),
+        asked: Default::default(),
+    })
+}
+
+impl bc_api::ai::words::TextModel for FakeWords {
+    fn ask(
+        &self,
+        body: serde_json::Value,
+    ) -> bc_api::storage::BoxFut<'_, Result<String, bc_api::ai::openai::EditError>> {
+        self.asked.lock().unwrap().push(body);
+        let out = match &*self.answer.lock().unwrap() {
+            Ok(t) => Ok(t.clone()),
+            Err(bc_api::ai::openai::EditError::Blocked) => {
+                Err(bc_api::ai::openai::EditError::Blocked)
+            }
+            Err(e) => Err(bc_api::ai::openai::EditError::Transient(e.to_string())),
+        };
+        Box::pin(async move { out })
+    }
+}

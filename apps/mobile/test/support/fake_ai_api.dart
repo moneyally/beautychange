@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/samples/sample.dart';
+import 'package:edit_core/edit_core.dart';
 
 /// 서버 없이 정해진 대답만 하는 AI.
 class FakeAiApi implements AiApi {
@@ -27,6 +28,22 @@ class FakeAiApi implements AiApi {
 
   @override
   Future<void> ensureDevice({int? birthYear}) async {}
+
+  /// 말로 만들기: 받은 말과 지금 만들던 것, 돌려줄 답 (없으면 오류).
+  final List<(String, EffectMix, bool pro, bool glasses)> words = [];
+  Object wordsAnswer = (mix: const EffectMix({}), leftOut: true);
+
+  @override
+  Future<EffectWords> effectFromWords(
+    String words, {
+    required EffectMix now,
+    required bool pro,
+    required bool wearsGlasses,
+  }) async {
+    this.words.add((words, now, pro, wearsGlasses));
+    if (wordsAnswer case final EffectWords a) return a;
+    throw wordsAnswer as AiApiException;
+  }
 
   @override
   Future<int> credits() async => balance;

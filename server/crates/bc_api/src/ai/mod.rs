@@ -16,6 +16,7 @@ pub mod openai;
 pub mod popular;
 pub mod reports;
 pub mod templates;
+pub mod words;
 
 use crate::{
     credits,
@@ -77,6 +78,8 @@ pub struct AiService {
     pub db: PgPool,
     pub storage: Arc<dyn Storage>,
     pub editor: Arc<dyn ImageEditor>,
+    /// 말로 효과 만들기 (ADR 0068).
+    pub words: Arc<dyn words::TextModel>,
     /// 사진·결과를 서버에 두는 시간 (BC_AI_RETENTION_HOURS, 기본 24). 개인정보 처리방침과 같아야 한다.
     pub retention_hours: i32,
 }
@@ -114,6 +117,18 @@ pub fn too_young(birth_year: Option<i32>, year: i32) -> bool {
 }
 
 impl AiService {
+    async fn old_enough(&self, user: Uuid) -> Result<(), ApiError> {
+        let birth_year: Option<i32> =
+            sqlx::query_scalar("SELECT birth_year FROM users WHERE id = $1")
+                .bind(user)
+                .fetch_one(&self.db)
+                .await?;
+        if too_young(birth_year, Utc::now().year()) {
+            return Err(ApiError::Forbidden("minor_restricted"));
+        }
+        Ok(())
+    }
+
     /// 요청 검사 → 사진 저장 → (한 트랜잭션) 작업 넣기 + 크레딧 빼기. 같은 client_key 면 앞 작업을 돌려준다.
     pub async fn create(&self, user: Uuid, req: NewJob) -> Result<Uuid, ApiError> {
         let cat = templates::catalog();
@@ -174,14 +189,7 @@ impl AiService {
             .filter(|k| !k.is_empty() && k.len() <= 64)
             .map(str::to_string);
 
-        let birth_year: Option<i32> =
-            sqlx::query_scalar("SELECT birth_year FROM users WHERE id = $1")
-                .bind(user)
-                .fetch_one(&self.db)
-                .await?;
-        if too_young(birth_year, Utc::now().year()) {
-            return Err(ApiError::Forbidden("minor_restricted"));
-        }
+        self.old_enough(user).await?;
 
         if let Some(k) = &client_key
             && let Some(id) = self.find_by_client_key(user, k).await?

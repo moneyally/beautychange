@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:beautychange/features/samples/sample.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -255,7 +256,18 @@ abstract interface class AiApi {
 
   /// 내 신고 내역 (새것부터, GET /v1/ai/reports).
   Future<List<AiReportEntry>> myReports();
+
+  /// 말로 효과 만들기 (ADR 0068). 적은 말과 지금 만들던 조각만 보낸다 — 사진은 안 보낸다.
+  Future<EffectWords> effectFromWords(
+    String words, {
+    required EffectMix now,
+    required bool pro,
+    required bool wearsGlasses,
+  });
 }
+
+/// 말로 만든 효과. leftOut = 말한 것 중 앱에 없는 것이 있어 빼고 만들었다.
+typedef EffectWords = ({EffectMix mix, bool leftOut});
 
 /// 내 신고 한 줄. [status] 는 open·reviewed·actioned·dismissed.
 class AiReportEntry {
@@ -568,6 +580,27 @@ class HttpAiApi implements AiApi {
       for (final e in j['items']! as List<Object?>)
         AiReportEntry.fromJson(e! as Map<String, Object?>),
     ];
+  }
+
+  @override
+  Future<EffectWords> effectFromWords(
+    String words, {
+    required EffectMix now,
+    required bool pro,
+    required bool wearsGlasses,
+  }) async {
+    final j = jsonDecode(
+      utf8.decode(
+        await _postJson('/v1/ai/effects', {
+          'words': words,
+          'now': {for (final MapEntry(key: s, value: p) in now.pieces.entries) s.name: p.toJson()},
+          'pro': pro,
+          'wears_glasses': wearsGlasses,
+        }),
+      ),
+    ) as Map<String, Object?>;
+    final mix = EffectMix.fromPieces(j['pieces']);
+    return (mix: mix ?? const EffectMix({}), leftOut: mix == null || j['left_out'] == true);
   }
 
   Future<Uint8List> _send(

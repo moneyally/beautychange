@@ -18,10 +18,13 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_template_page.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/camera_picker_sheet.dart';
 import 'package:beautychange/features/camera/capture_review.dart';
 import 'package:beautychange/features/camera/effect_maker.dart';
+import 'package:beautychange/features/camera/effect_words.dart';
 import 'package:beautychange/features/camera/face_effect_sheet.dart';
 import 'package:beautychange/features/camera/focus_point.dart';
 import 'package:beautychange/features/camera/fx/face_fx_thumb.dart';
@@ -961,6 +964,34 @@ class _CameraPageState extends ConsumerState<CameraPage>
     await _camera.setFaceEffect(picked.effect);
   }
 
+  /// 적은 말 → 조각 (ADR 0068).
+  Future<EffectWords> _writeEffect(String words, EffectMix now) async {
+    final api = ref.read(aiApiProvider)!;
+    final analytics = ref.read(analyticsProvider);
+    try {
+      await api.ensureDevice(birthYear: ref.read(appSettingsProvider).birthYear);
+      final r = await api.effectFromWords(
+        words,
+        now: now,
+        pro: ref.read(entitlementsProvider).isPro,
+        wearsGlasses: ref.read(cameraControllerProvider).anyFaceWearsGlasses,
+      );
+      analytics.effectMakeWords(
+        outcome: r.mix.isEmpty
+            ? EvOutcome.nothing
+            : r.leftOut
+            ? EvOutcome.leftOut
+            : EvOutcome.made,
+      );
+      return r;
+    } on AiApiException catch (e) {
+      analytics.effectMakeWords(
+        outcome: e.code == 'daily_limit' ? EvOutcome.limit : EvOutcome.failed,
+      );
+      rethrow;
+    }
+  }
+
   /// 내 효과 만들기. 쓰던 효과가 있으면 그것에서 시작하고, [edit] 면 저장해 둔 것을 다시 고친다.
   Future<void> _makeEffect({SavedLook? edit}) async {
     final l = AppLocalizations.of(context);
@@ -1008,6 +1039,12 @@ class _CameraPageState extends ConsumerState<CameraPage>
       still: engine is LiveCameraView ? (engine as LiveCameraView).liveLook?.still() : null,
       wearsGlasses: s.anyFaceWearsGlasses,
       isPro: ref.read(entitlementsProvider).isPro,
+      byWords: ref.read(aiApiProvider) == null
+          ? null
+          : (
+              agree: () => ensureAiConsent(context, ref, 'effect.words', words: true),
+              write: _writeEffect,
+            ),
       onChanged: (m) => unawaited(show(m)),
     );
     if (!mounted) return;
@@ -1093,6 +1130,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
       WidgetsBinding.instance.addPostFrameCallback((_) => live.setGuide(on: guiding && mounted));
     }
 
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+
     return BackGuard(
       // 찍거나 보는 중이면 뒤로 = 그만 찍기·다시 찍기 (카메라에서 튕겨 나가지 않게). 보정 판이 열려 있으면 판만 닫는다.
       canPop:
@@ -1119,6 +1158,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
           backgroundColor: Colors.black,
+          // 키보드는 판이 스스로 피한다. 미리보기까지 줄이면 얼굴이 두 번 작아진다.
+          resizeToAvoidBottomInset: false,
           body: Stack(
             fit: StackFit.expand,
             children: [
@@ -1359,7 +1400,13 @@ class _CameraPageState extends ConsumerState<CameraPage>
                         ),
                       ),
                       if (_picking)
-                        SizedBox(height: _sheet! - MediaQuery.paddingOf(context).bottom)
+                        SizedBox(
+                          // 말로 만들 때는 키보드와 그 위 한 줄만큼.
+                          height: math.max(
+                            _sheet! - MediaQuery.paddingOf(context).bottom,
+                            keyboard > 0 ? keyboard + effectWordsHeight : 0,
+                          ),
+                        )
                       else ...[
                         if (s.status == CameraStatus.ready && _beautyOpen) const _BeautyPanel(),
                         // 찍는 동안엔 자리만 남기고 감춘다 (미리보기 크기가 바뀌지 않게).

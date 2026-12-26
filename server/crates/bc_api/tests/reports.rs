@@ -46,6 +46,7 @@ async fn env(admin: bool) -> Env {
         db: db.clone(),
         storage: Arc::new(EncryptedStorage::new(disk, KEY).unwrap()),
         editor: Arc::new(OkEditor),
+        words: common::words("{}"),
         retention_hours: 24,
     });
     let app = router(AppState {

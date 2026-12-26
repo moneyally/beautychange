@@ -13,6 +13,7 @@ export 'src/catalog/camera_def.dart';
 export 'src/catalog/effect_mix.dart';
 export 'src/catalog/face_effect_def.dart';
 export 'src/catalog/filter_def.dart';
+export 'src/catalog/mix_parts.dart';
 export 'src/collage/collage.dart';
 export 'src/color/auto_tone.dart';
 export 'src/color/curve.dart';

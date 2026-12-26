@@ -75,13 +75,19 @@ class SettingsPage extends ConsumerWidget {
             onTap: () => unawaited(_showPermissions(context, ref)),
           ),
           // 동의한 뒤에만 보인다. 켜는 것은 AI 기능을 처음 쓸 때 설명과 함께 묻는다 (AI 정책 제1조).
-          if (ref.watch(aiApiProvider) != null && ref.watch(aiConsentProvider))
+          if (ref.watch(aiApiProvider) != null &&
+              (ref.watch(aiConsentProvider) || ref.watch(aiWordsConsentProvider)))
             SwitchListTile(
               key: const ValueKey('settings.aiConsent'),
               title: Text(l.settingsAiConsent),
               subtitle: Text(l.settingsAiConsentBody),
               value: true,
-              onChanged: (_) => unawaited(ref.read(aiConsentProvider.notifier).set(on: false)),
+              // 사진이든 적은 말이든 한 번에 거둔다.
+              onChanged: (_) {
+                for (final p in [aiConsentProvider, aiWordsConsentProvider]) {
+                  unawaited(ref.read(p.notifier).set(on: false));
+                }
+              },
             ),
           _Section(l.settingsSectionAbout),
           const _VersionTile(),

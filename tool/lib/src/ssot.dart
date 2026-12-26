@@ -1076,14 +1076,22 @@ class FaceEffectSpec {
 }
 
 class FaceEffectsSpec {
-  new(this.groups, this.effects, this.colors);
+  new(this.groups, this.effects, this.colors, this.words);
 
   factory parse(
     Map<String, Object?> y,
     List<String> errors,
     String Function(String id) readRecipe,
   ) {
-    final root = Fields('face_effects.yaml', y, errors)..onlyKeys({'groups', 'effects', 'colors'});
+    final root = Fields('face_effects.yaml', y, errors)
+      ..onlyKeys({'groups', 'effects', 'colors', 'words'});
+    final w = Fields('face_effects.yaml.words', root.obj('words'), errors)
+      ..onlyKeys({'model', 'max_chars', 'daily'});
+    final words = (
+      model: w.str('model', pattern: RegExp(r'^[a-z0-9.-]+$')),
+      maxChars: w.integer('max_chars', min: 10, max: 300),
+      daily: w.integer('daily', min: 1, max: 1000),
+    );
     final colors = [for (final c in (y['colors'] as List<Object?>?) ?? const []) '$c'];
     for (final c in colors) {
       if (!RegExp(r'^#[0-9A-F]{6}$').hasMatch(c)) {
@@ -1123,7 +1131,7 @@ class FaceEffectsSpec {
         ),
       );
     }
-    return FaceEffectsSpec(groups, effects, colors);
+    return FaceEffectsSpec(groups, effects, colors, words);
   }
 
   /// 값 파일이 쓸 수 있는 재료. 앱의 `FxRecipe` 와 같아야 한다.
@@ -1167,4 +1175,7 @@ class FaceEffectsSpec {
 
   /// 내 효과 만들기에서 고르는 색 `#RRGGBB`.
   final List<String> colors;
+
+  /// 말로 만들기 (ADR 0068).
+  final ({String model, int maxChars, int daily}) words;
 }

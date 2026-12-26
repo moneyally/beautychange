@@ -8,6 +8,7 @@ import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
+import 'package:beautychange/features/camera/effect_words.dart';
 import 'package:beautychange/features/camera/fx/face_fx_thumb.dart';
 import 'package:beautychange/features/camera/fx/face_model.dart';
 import 'package:beautychange/features/camera/fx/fx_mix.dart';
@@ -33,6 +34,7 @@ Future<EffectMix?> showEffectMaker(
   required ValueChanged<EffectMix> onChanged,
   required bool wearsGlasses,
   required bool isPro,
+  EffectWriter? byWords,
   LiveThumbFrame? still,
   math.Random? luck,
 }) => showModalBottomSheet<EffectMix>(
@@ -50,6 +52,7 @@ Future<EffectMix?> showEffectMaker(
     onChanged: onChanged,
     wearsGlasses: wearsGlasses,
     isPro: isPro,
+    byWords: byWords,
     still: still,
     luck: luck,
   ),
@@ -71,6 +74,7 @@ class EffectMakerPanel extends StatefulWidget {
     required this.onChanged,
     required this.wearsGlasses,
     required this.isPro,
+    this.byWords,
     this.still,
     this.luck,
   });
@@ -80,6 +84,9 @@ class EffectMakerPanel extends StatefulWidget {
   final ValueChanged<EffectMix> onChanged;
   final bool wearsGlasses;
   final bool isPro;
+
+  /// 말로 만들기 (ADR 0068). 서버가 없으면 null → 단추가 없다.
+  final EffectWriter? byWords;
   final LiveThumbFrame? still;
   final math.Random? luck;
 
@@ -204,6 +211,14 @@ class _EffectMakerPanelState extends State<EffectMakerPanel> {
       pro: widget.isPro,
       not: _mix,
     );
+    _swap(next);
+  }
+
+  void _byWords(EffectWriter by) =>
+      unawaited(showEffectWords(context, now: _mix, by: by, onMade: _swap));
+
+  /// 여러 자리가 한 번에 바뀌었다 (주사위·말로 만들기) → 바뀐 것이 있는 자리를 연다.
+  void _swap(EffectMix next) {
     setState(() {
       _mix = next;
       _rolls++;
@@ -280,6 +295,16 @@ class _EffectMakerPanelState extends State<EffectMakerPanel> {
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
+                  if (widget.byWords case final by?) ...[
+                    IconButton(
+                      key: const ValueKey('maker.words'),
+                      style: bcRoundStyle(BcTheme.of(context)),
+                      tooltip: l.effectWordsOpen,
+                      onPressed: () => _byWords(by),
+                      icon: const Icon(Icons.chat_bubble_outline),
+                    ),
+                    const SizedBox(width: BcSpace.xs),
+                  ],
                   IconButton(
                     key: const ValueKey('maker.shuffle'),
                     style: bcRoundStyle(BcTheme.of(context)),
@@ -395,16 +420,33 @@ class _EffectMakerPanelState extends State<EffectMakerPanel> {
     if (now == null) {
       return SizedBox(
         height: height,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
-            child: Text(
-              _mix.isEmpty ? l.effectMakeHint : '',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(color: BcTheme.of(context).textSecondary),
-            ),
-          ),
-        ),
+        child: _mix.isEmpty
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
+                      child: Text(
+                        l.effectMakeHint,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: BcTheme.of(context).textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  // 말풍선만 보고는 모를 수 있어 처음엔 글자로도 둔다.
+                  if (widget.byWords case final by?)
+                    TextButton.icon(
+                      key: const ValueKey('maker.wordsFirst'),
+                      onPressed: () => _byWords(by),
+                      icon: const Icon(Icons.chat_bubble_outline, size: BcSize.backIcon),
+                      label: Text(l.effectWordsOpen),
+                    ),
+                ],
+              )
+            : null,
       );
     }
     final tunes = [

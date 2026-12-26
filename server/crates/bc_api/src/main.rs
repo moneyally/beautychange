@@ -1,6 +1,10 @@
 use bc_api::{
     AppState,
-    ai::{AiService, crypto::EncryptedStorage, openai::OpenAiImages},
+    ai::{
+        AiService,
+        crypto::EncryptedStorage,
+        openai::{OpenAiImages, OpenAiText},
+    },
     config::Config,
     db, router,
     storage::LocalStorage,
@@ -26,11 +30,14 @@ async fn main() -> anyhow::Result<()> {
                 anyhow::anyhow!("AI 를 켜려면 BC_STORAGE_KEY(사진 암호화 키)가 필요해요")
             })?;
             let editor = OpenAiImages::new(&cfg.openai_base_url, key, Duration::from_secs(170))?;
+            // 카메라 앞에서 기다리는 일이라 오래 붙잡지 않는다.
+            let words = OpenAiText::new(&cfg.openai_base_url, key, Duration::from_secs(20))?;
             let disk = Arc::new(LocalStorage::new(&cfg.storage_dir));
             Some(Arc::new(AiService {
                 db: pool.clone(),
                 storage: Arc::new(EncryptedStorage::new(disk, storage_key)?),
                 editor: Arc::new(editor),
+                words: Arc::new(words),
                 retention_hours: cfg.retention_hours,
             }))
         }

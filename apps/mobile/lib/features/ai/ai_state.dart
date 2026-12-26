@@ -12,7 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// AI 기능 사진 전송 동의 (AI 기능 이용 정책 제1조). 설정에서 언제든 끌 수 있다.
 class AiConsent extends Notifier<bool> {
-  static const _key = 'ai.consent.v1';
+  new() : _key = 'ai.consent.v1';
+  new words() : _key = 'ai.words_consent.v1';
+
+  final String _key;
 
   @override
   bool build() => ref.watch(sharedPreferencesProvider).getBool(_key) ?? false;
@@ -24,6 +27,9 @@ class AiConsent extends Notifier<bool> {
 }
 
 final aiConsentProvider = NotifierProvider<AiConsent, bool>(AiConsent.new);
+
+/// 적은 말만 보내는 기능의 동의 (ADR 0068). 사진 동의와 따로 — 말에 동의했다고 사진까지 보내면 안 된다. 사진에 동의했으면 말도 된다.
+final aiWordsConsentProvider = NotifierProvider<AiConsent, bool>(AiConsent.words);
 
 /// 템플릿 목록에 보이는 것. 신고가 쌓여 멈춘 것은 뺀다 (ADR 0058).
 final aiTemplatesProvider = Provider<List<AiTemplateDef>>((ref) {

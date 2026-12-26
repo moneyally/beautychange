@@ -148,6 +148,15 @@ pub async fn job(
     Ok(Json(ai(&state)?.view(user, id).await?))
 }
 
+/// 말로 효과 만들기 (JSON: words, now?, pro?, wears_glasses?). 바로 답한다 — 크레딧은 안 쓰고 하루 횟수만 센다.
+pub async fn effect(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Json(body): Json<super::words::Ask>,
+) -> Result<Json<super::words::Answer>, ApiError> {
+    Ok(Json(ai(&state)?.effect(user, body).await?))
+}
+
 /// 만들기 멈추기. 돌려받았는지는 응답의 refunded.
 pub async fn cancel(
     State(state): State<AppState>,

@@ -1,0 +1,259 @@
+{
+  "generated_from": "ssot/face_effects.yaml",
+  "note": "직접 수정 금지. 원본을 고친 뒤 `dart run tool/bin/bc_tool.dart gen`",
+  "model": "gpt-6-luna",
+  "max_chars": 100,
+  "daily": 30,
+  "colors": [
+    "#FFFFFF",
+    "#F6D9C4",
+    "#F3CB66",
+    "#F2A38C",
+    "#FF8FC4",
+    "#F0406E",
+    "#A8233C",
+    "#C6A2FF",
+    "#7E8CFF",
+    "#8FCBFF",
+    "#8FE3C8",
+    "#9AA0AA",
+    "#17161A"
+  ],
+  "slots": {
+    "blush": [
+      {
+        "id": "cotton_candy",
+        "name": "솜사탕"
+      },
+      {
+        "id": "rose_aegyo",
+        "name": "장미 애교살"
+      },
+      {
+        "id": "eyehole",
+        "name": "아이홀"
+      },
+      {
+        "id": "star_freckles",
+        "name": "별 주근깨"
+      }
+    ],
+    "glitter": [
+      {
+        "id": "silver_dew",
+        "name": "은빛 이슬"
+      },
+      {
+        "id": "cotton_candy",
+        "name": "솜사탕"
+      },
+      {
+        "id": "aegyo",
+        "name": "애교살"
+      },
+      {
+        "id": "rose_aegyo",
+        "name": "장미 애교살"
+      },
+      {
+        "id": "eyehole",
+        "name": "아이홀"
+      },
+      {
+        "id": "eye_corner",
+        "name": "눈꼬리 반짝"
+      },
+      {
+        "id": "cheekbone",
+        "name": "광대 반짝"
+      },
+      {
+        "id": "lip_glitter",
+        "name": "입술 반짝"
+      },
+      {
+        "id": "gold_leaf",
+        "name": "금박"
+      },
+      {
+        "id": "hologram",
+        "name": "홀로그램",
+        "pro": true
+      },
+      {
+        "id": "tears",
+        "name": "눈물 반짝",
+        "pro": true
+      },
+      {
+        "id": "mermaid",
+        "name": "인어",
+        "pro": true
+      },
+      {
+        "id": "heart_cheeks",
+        "name": "하트 볼"
+      },
+      {
+        "id": "star_freckles",
+        "name": "별 주근깨"
+      },
+      {
+        "id": "blossom_cheeks",
+        "name": "벚꽃 볼"
+      }
+    ],
+    "gems": [
+      {
+        "id": "tears",
+        "name": "눈물 반짝",
+        "pro": true
+      },
+      {
+        "id": "cubic_line",
+        "name": "큐빅 라인"
+      },
+      {
+        "id": "pearl_tears",
+        "name": "진주 눈물",
+        "pro": true
+      },
+      {
+        "id": "gem_stars",
+        "name": "보석 별자리",
+        "pro": true
+      },
+      {
+        "id": "forehead_gem",
+        "name": "이마 보석",
+        "pro": true
+      }
+    ],
+    "charm": [
+      {
+        "id": "panda_glitter",
+        "name": "판다 글리터"
+      },
+      {
+        "id": "cat_glitter",
+        "name": "고양이"
+      },
+      {
+        "id": "bunny_glitter",
+        "name": "토끼"
+      },
+      {
+        "id": "bear",
+        "name": "곰",
+        "pro": true
+      },
+      {
+        "id": "angel_ring",
+        "name": "천사 링"
+      },
+      {
+        "id": "butterflies",
+        "name": "나비",
+        "pro": true
+      }
+    ],
+    "falling": [
+      {
+        "id": "heart_rain",
+        "name": "하트 비"
+      },
+      {
+        "id": "snow_night",
+        "name": "눈 오는 밤"
+      }
+    ],
+    "glasses": [
+      {
+        "id": "browline",
+        "name": "반테 안경"
+      },
+      {
+        "id": "browline_sun",
+        "name": "반테 선글라스"
+      },
+      {
+        "id": "geek",
+        "name": "긱시크 뿔테"
+      },
+      {
+        "id": "silver_rim",
+        "name": "은테"
+      },
+      {
+        "id": "oval_sun",
+        "name": "타원 선글라스"
+      },
+      {
+        "id": "aviator",
+        "name": "에비에이터"
+      },
+      {
+        "id": "heart_sun",
+        "name": "하트 선글라스"
+      },
+      {
+        "id": "pink_rimless",
+        "name": "분홍 무테"
+      },
+      {
+        "id": "yellow_tint",
+        "name": "노랑 틴트"
+      },
+      {
+        "id": "star_sun",
+        "name": "별 선글라스"
+      },
+      {
+        "id": "tortoise",
+        "name": "호피 뿔테",
+        "pro": true
+      },
+      {
+        "id": "violet_rimless",
+        "name": "보라 무테",
+        "pro": true
+      },
+      {
+        "id": "cubic_cat",
+        "name": "큐빅 캣아이",
+        "pro": true
+      },
+      {
+        "id": "flower_sun",
+        "name": "꽃 선글라스",
+        "pro": true
+      },
+      {
+        "id": "clear_frame",
+        "name": "투명 뿔테"
+      },
+      {
+        "id": "pink_frame",
+        "name": "분홍 투명 뿔테"
+      },
+      {
+        "id": "grey_frame",
+        "name": "회색 투명 뿔테",
+        "pro": true
+      },
+      {
+        "id": "wing_blue",
+        "name": "하늘 날개 안경"
+      },
+      {
+        "id": "wing_smoke",
+        "name": "연기 날개 안경"
+      },
+      {
+        "id": "wing_white",
+        "name": "흰테 핑크 안경",
+        "pro": true
+      }
+    ]
+  }
+}

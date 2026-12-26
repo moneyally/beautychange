@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
@@ -15,10 +16,12 @@ import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_patch.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
+import '../test/support/fake_ai_api.dart';
 import '../test/support/fake_live_source.dart';
 import '../test/support/test_app.dart';
 import 'shot_kit.dart';
@@ -67,7 +70,18 @@ void main() {
         ),
       ],
     );
+    // 말로 만들기 (WORDS=1): 서버 대신 정해 둔 답.
+    final words = Platform.environment['WORDS'] != null;
+    final api = FakeAiApi()
+      ..wordsAnswer = (
+        mix: const EffectMix({
+          MixSlot.glasses: MixPiece('heart_sun', color: '#FF8FC4', lens: '#FF8FC4'),
+          MixSlot.glitter: MixPiece('silver_dew', amount: 82),
+        }),
+        leftOut: false,
+      );
     final app = TestApp(
+      aiApi: words ? api : null,
       cameraEngine: FallbackCameraEngine(
         FakeCameraEngine(failWith: EngineErrorCode.unsupported),
         LiveCameraEngine(source: source, exporter: DartExporter(), faces: _Faces()),
@@ -116,6 +130,22 @@ void main() {
     await shot('k1_tray');
     await tap('faceFx.make', 40);
     await shot('k2_blank');
+    if (words) {
+      await app.container.read(aiWordsConsentProvider.notifier).set(on: true);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+      await tap('maker.words', 40);
+      await shot('k3_words');
+      await tester.enterText(find.byKey(const ValueKey('words.input')), '분홍 하트 안경에 반짝이 많이');
+      await rest(4);
+      await shot('k4_typed');
+      await tap('words.send', 60);
+      await shot('k5_made');
+      tester.view.resetViewInsets();
+      await tap('words.close', 40);
+      await shot('k6_pieces');
+      await tester.pumpWidget(const SizedBox());
+      return;
+    }
     // 2. 안경 → 테 색, 글리터 → 양, 볼터치.
     await tap('maker.piece.clear_frame');
     await tap('editor.swatch.#8FCBFF');

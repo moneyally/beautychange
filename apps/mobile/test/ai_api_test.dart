@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_upload.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Tokens implements TokenStore {
@@ -80,6 +81,51 @@ void main() {
     expect(tokens.token, 'tok-1');
     expect(server.seen, hasLength(1));
     expect(jsonDecode(utf8.decode(server.seen.single.body)), {'birth_year': 1998});
+  });
+
+  test('말로 만들기: 적은 말과 지금 조각만 보내고, 답을 섞은 효과로 읽는다', () async {
+    tokens.token = 'tok-1';
+    server
+      ..status = 200
+      ..reply = {
+        'pieces': {
+          'glasses': {'from': 'heart_sun', 'color': '#FF8FC4'},
+          'glitter': {'from': 'silver_dew', 'amount': 82},
+        },
+        'left_out': true,
+      };
+    Future<EffectWords> ask() => api.effectFromWords(
+      '테만 분홍',
+      now: const EffectMix({MixSlot.glasses: MixPiece('heart_sun', size: 70)}),
+      pro: true,
+      wearsGlasses: false,
+    );
+    final r = await ask();
+    expect(r.leftOut, isTrue);
+    expect(
+      r.mix,
+      const EffectMix({
+        MixSlot.glasses: MixPiece('heart_sun', color: '#FF8FC4'),
+        MixSlot.glitter: MixPiece('silver_dew', amount: 82),
+      }),
+    );
+    expect(jsonDecode(utf8.decode(server.seen.single.body)), {
+      'words': '테만 분홍',
+      'now': {
+        'glasses': {'from': 'heart_sun', 'size': 70},
+      },
+      'pro': true,
+      'wears_glasses': false,
+    });
+    // 이 앱이 모르는 자리가 오면 반쪽으로 그리지 않고 못 만든 것으로 본다.
+    server.reply = {
+      'pieces': {
+        'wings': {'from': 'geek'},
+      },
+      'left_out': false,
+    };
+    final odd = await ask();
+    expect((odd.mix.isEmpty, odd.leftOut), (true, true));
   });
 
   test('만들기 요청은 토큰·글자 칸·사진을 순서대로 보낸다', () async {

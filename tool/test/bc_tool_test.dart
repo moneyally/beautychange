@@ -512,6 +512,7 @@ void main() {
       final errors = <String>[];
       FaceEffectsSpec.parse(
         {
+          'words': {'model': 'small', 'max_chars': 100, 'daily': 30},
           'groups': [
             {'id': 'glitter', 'label': 'faceEffectGroupGlitter'},
           ],
@@ -530,6 +531,21 @@ void main() {
       );
       return errors;
     }
+
+    test('서버가 읽는 조각 목록 (ADR 0068): 자리마다 이름과 함께, 혼자서 티가 안 나는 조각은 없다', () {
+      final j = jsonDecode(serverEffectWordsJson(Ssot.load(Repo.find()))) as Map<String, Object?>;
+      final slots = j['slots']! as Map<String, Object?>;
+      expect(slots.length, 6);
+      for (final MapEntry(key: slot, value: list) in slots.entries) {
+        expect(list! as List, isNotEmpty, reason: slot);
+        for (final p in list as List<Object?>) {
+          expect((p! as Map)['name'], isA<String>(), reason: '$slot $p');
+        }
+      }
+      List<Object?> ids(String slot) => [for (final p in slots[slot]! as List) (p as Map)['id']];
+      expect(ids('falling'), ['heart_rain', 'snow_night']);
+      expect(ids('glitter'), isNot(contains('bear')), reason: '곁들인 몇 알은 고르나 마나다');
+    });
 
     test('아는 재료와 부드러운 피부 값이면 통과', () {
       expect(

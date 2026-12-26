@@ -16,50 +16,22 @@ enum MixTune { color, lens, amount, size }
 abstract final class FxMix {
   static final _split = <String, Map<MixSlot, List<Json>>>{};
 
-  /// [effectId] 의 재료를 자리별로.
-  static Map<MixSlot, List<Json>> piecesOf(String effectId) => _split[effectId] ??= () {
-    final out = <MixSlot, List<Json>>{};
-    final json = faceEffectRecipes[effectId];
-    if (json == null) return out;
-    for (final l in listOf((jsonDecode(json) as Json)['layers'])) {
-      final slot = switch (l.keys.first) {
-        'glasses' => MixSlot.glasses,
-        'gems' => MixSlot.gems,
-        'tint' => MixSlot.blush,
-        'art' => MixSlot.charm,
-        // 귀·날개 모양 안에 뿌린 반짝이는 그 귀의 결이다.
-        'scatter' when (l['scatter']! as Json).containsKey('path') => MixSlot.charm,
-        'scatter' when (l['scatter']! as Json)['air'] == true => MixSlot.falling,
-        'scatter' => MixSlot.glitter,
-        _ => null,
+  /// [effectId] 의 재료를 자리별로 (나누는 규칙은 `MixParts`).
+  static Map<MixSlot, List<Json>> piecesOf(String effectId) =>
+      _split[effectId] ??= switch (faceEffectRecipes[effectId]) {
+        final json? => MixParts.split(jsonDecode(json) as Json),
+        null => const {},
       };
-      if (slot != null) (out[slot] ??= []).add(l);
-    }
-    return out;
-  }();
 
-  /// 이 자리에 놓을 수 있는 조각들 (그 조각을 가진 효과 id). 같은 조각은 한 번만.
+  /// 이 자리에 놓을 수 있는 조각들 (그 조각을 가진 효과).
   static List<FaceEffectDef> choices(MixSlot slot) => _choices[slot] ??= () {
-    final seen = <String>{};
+    final ids = MixParts.choices(slot, {for (final e in builtInFaceEffects) e.id: piecesOf(e.id)});
     return [
       for (final e in builtInFaceEffects)
-        if (piecesOf(e.id) case final p when p[slot] != null && _leads(slot, p))
-          if (seen.add(_look(slot, p[slot]!))) e,
+        if (ids.contains(e.id)) e,
     ];
   }();
   static final _choices = <MixSlot, List<FaceEffectDef>>{};
-
-  /// 혼자 골라도 티가 나는 조각인가. 귀·보석에 곁들인 몇 알짜리 반짝이나 깨알만 한 보석은 고르나 마나다.
-  static bool _leads(MixSlot slot, Map<MixSlot, List<Json>> p) => switch (slot) {
-    MixSlot.glitter =>
-      p[MixSlot.charm] == null &&
-          p[MixSlot.falling] == null &&
-          p[slot]!.fold<double>(0, (n, l) => n + numOf((l['scatter']! as Json)['per'], 0)) >= 500,
-    MixSlot.gems => p[slot]!.any(
-      (l) => numsOf((l['gems']! as Json)['size'], const [0]).reduce(math.max) > 0.055,
-    ),
-    _ => true,
-  };
 
   /// 이 자리에 어울리는 색만. 살 위의 검은 반짝이는 얼룩처럼, 회색 볼터치는 멍처럼 보인다.
   static List<String> colorsFor(MixSlot slot) => [
@@ -72,11 +44,6 @@ abstract final class FxMix {
           })
         c,
   ];
-
-  /// 같은 조각인지 보는 열쇠. 볼터치는 색을 바꿀 수 있으니 자리만 본다.
-  static String _look(MixSlot slot, List<Json> layers) => slot == MixSlot.blush
-      ? numOf((layers.first['tint']! as Json)['y'], 0).toStringAsFixed(1)
-      : jsonEncode(layers);
 
   /// 이 조각에서 바꿀 수 있는 것 (바꿔도 티가 안 나는 막대는 보이지 않는다).
   static Set<MixTune> tunesOf(MixSlot slot, String from) {

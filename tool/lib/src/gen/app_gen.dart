@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:bc_tool/src/gen/output.dart';
 import 'package:bc_tool/src/ssot.dart';
 import 'package:bc_tool/src/yaml_util.dart';
+import 'package:edit_core/mix_parts.dart';
 
 const appLib = 'apps/mobile/lib';
 const _l10nImport = "import 'package:beautychange/l10n/gen/app_localizations.dart';";
@@ -43,6 +44,12 @@ List<GenFile> appFiles(Ssot s) => [
     'server/crates/bc_api/src/products.g.json',
     serverProductsJson(s.entitlements),
     sources: ['ssot/entitlements.yaml'],
+  ),
+  // 말로 효과 만들기가 고를 수 있는 조각 (ADR 0068).
+  GenFile(
+    'server/crates/bc_api/src/ai/effect_words.g.json',
+    serverEffectWordsJson(s),
+    sources: ['ssot/face_effects.yaml', 'design/effects/*.json'],
   ),
   // 서버는 추적 계획에 있는 이벤트만 받는다 (ADR 0047).
   GenFile(
@@ -612,4 +619,30 @@ String faceEffectRecipesDart(FaceEffectsSpec f) {
   }
   b.writeln('};');
   return b.toString();
+}
+
+/// 서버가 글 모델에게 보여 줄 조각 목록. 조각을 나누는 규칙은 앱의 만들기 판과 같은 것(`MixParts`)을 쓴다.
+String serverEffectWordsJson(Ssot s) {
+  final f = s.faceEffects;
+  final names = jsonDecode(s.repo.read('apps/mobile/lib/l10n/app_ko.arb')) as Map<String, Object?>;
+  final split = {
+    for (final e in f.effects) e.id: MixParts.split(jsonDecode(e.recipe) as Map<String, Object?>),
+  };
+  final byId = {for (final e in f.effects) e.id: e};
+  final out = {
+    'generated_from': 'ssot/face_effects.yaml',
+    'note': generatedNote,
+    'model': f.words.model,
+    'max_chars': f.words.maxChars,
+    'daily': f.words.daily,
+    'colors': f.colors,
+    'slots': {
+      for (final slot in MixSlot.values)
+        slot.name: [
+          for (final id in MixParts.choices(slot, split))
+            {'id': id, 'name': names[byId[id]!.label], if (byId[id]!.tier == 'pro') 'pro': true},
+        ],
+    },
+  };
+  return '${const JsonEncoder.withIndent('  ').convert(out)}\n';
 }

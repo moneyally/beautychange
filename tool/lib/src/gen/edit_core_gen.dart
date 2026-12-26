@@ -215,6 +215,10 @@ String faceEffectsDart(FaceEffectsSpec f) {
   for (final c in f.colors) {
     b.writeln('  ${dartStr(c)},');
   }
-  b.writeln('];');
+  b
+    ..writeln('];')
+    ..writeln()
+    ..writeln('/// 말로 만들기 칸의 글자 수 (서버도 같은 값, ADR 0068).')
+    ..writeln('const effectWordsMax = ${f.words.maxChars};');
   return b.toString();
 }

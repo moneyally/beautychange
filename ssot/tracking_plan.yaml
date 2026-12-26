@@ -43,6 +43,7 @@ events:
   - {name: preset_apply, props: {tools: {type: int}, who: {type: enum, values: [all, one]}}}
   - {name: effect_make_open, props: {from: {type: enum, values: [blank, effect, saved]}}}
   - {name: effect_make_save, props: {pieces: {type: int}, tuned: {type: int}, seconds: {type: int}}}
+  - {name: effect_make_words, props: {outcome: {type: enum, values: [made, left_out, nothing, limit, failed]}}}
   - {name: my_effect_save, props: {has_look: {type: bool}, has_effect: {type: bool}}}
   - {name: ai_consent_view, props: {tool: {type: string}}}
   - {name: ai_consent_accept, props: {tool: {type: string}}}

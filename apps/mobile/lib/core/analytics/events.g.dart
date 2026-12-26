@@ -182,6 +182,18 @@ enum EvFrom {
   final String wire;
 }
 
+enum EvOutcome {
+  made('made'),
+  leftOut('left_out'),
+  nothing('nothing'),
+  limit('limit'),
+  failed('failed');
+
+  const EvOutcome(this.wire);
+
+  final String wire;
+}
+
 enum EvReason {
   network('network'),
   safety('safety'),
@@ -389,6 +401,9 @@ class Analytics {
 
   void effectMakeSave({required int pieces, required int tuned, required int seconds}) =>
       _sink.track('effect_make_save', {'pieces': pieces, 'tuned': tuned, 'seconds': seconds});
+
+  void effectMakeWords({required EvOutcome outcome}) =>
+      _sink.track('effect_make_words', {'outcome': outcome.wire});
 
   void myEffectSave({required bool hasLook, required bool hasEffect}) =>
       _sink.track('my_effect_save', {'has_look': hasLook, 'has_effect': hasEffect});

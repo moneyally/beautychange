@@ -121,6 +121,62 @@ impl OpenAiImages {
     }
 }
 
+/// 글 모델 (POST /v1/responses). 문서: https://developers.openai.com/api/docs/guides/structured-outputs
+pub struct OpenAiText {
+    http: reqwest::Client,
+    base: String,
+    key: String,
+}
+
+impl OpenAiText {
+    pub fn new(base: &str, key: &str, timeout: Duration) -> anyhow::Result<Self> {
+        let OpenAiImages { http, base, key } = OpenAiImages::new(base, key, timeout)?;
+        Ok(Self { http, base, key })
+    }
+
+    async fn ask_inner(&self, body: serde_json::Value) -> Result<String, EditError> {
+        let resp = self
+            .http
+            .post(format!("{}/v1/responses", self.base))
+            .bearer_auth(&self.key)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| EditError::Transient(e.to_string()))?;
+        let status = resp.status();
+        let v: serde_json::Value = resp
+            .json()
+            .await
+            .map_err(|e| EditError::Transient(format!("응답 읽기: {e}")))?;
+        if !status.is_success() {
+            let code = v["error"]["code"].as_str().unwrap_or_default();
+            let message = v["error"]["message"].as_str().unwrap_or_default();
+            return Err(classify(status.as_u16(), code, message));
+        }
+        // output[] 의 message → content[] 의 output_text. 거절이면 refusal 이 온다.
+        let parts = v["output"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|o| o["type"] == "message")
+            .flat_map(|o| o["content"].as_array().into_iter().flatten());
+        for p in parts {
+            match p["type"].as_str() {
+                Some("output_text") => return Ok(p["text"].as_str().unwrap_or_default().into()),
+                Some("refusal") => return Err(EditError::Blocked),
+                _ => {}
+            }
+        }
+        Err(EditError::Transient("글이 비었어요".into()))
+    }
+}
+
+impl crate::ai::words::TextModel for OpenAiText {
+    fn ask(&self, body: serde_json::Value) -> BoxFut<'_, Result<String, EditError>> {
+        Box::pin(self.ask_inner(body))
+    }
+}
+
 /// HTTP 상태·오류 코드 → 다시 할지.
 pub fn classify(status: u16, code: &str, message: &str) -> EditError {
     if code == "moderation_blocked" || code == "content_policy_violation" {

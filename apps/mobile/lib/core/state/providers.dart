@@ -10,6 +10,7 @@ import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/mesh_faces.dart';
+import 'package:beautychange/features/camera/live/mlkit_frame_faces.dart';
 import 'package:beautychange/features/editor/face_parts.dart';
 import 'package:beautychange/features/editor/live/auto_tone_sampler.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';

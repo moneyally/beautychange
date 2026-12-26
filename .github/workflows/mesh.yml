@@ -1,0 +1,52 @@
+# 얼굴 점 478개·머리카락 모델이 애플칩 흉내 아이폰에서 진짜로 도나 (ADR 0062). 앱 전체 시험(device)은 인텔 흉내 폰이라 이 부품이 없다.
+name: mesh
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/mesh.yml
+      - tool/device/mesh_probe/**
+      - apps/mobile/integration_test/mesh_probe_test.dart
+      - apps/mobile/integration_test/support/mesh_check.dart
+      - apps/mobile/lib/features/camera/live/mesh_*.dart
+      - apps/mobile/assets/models/**
+permissions:
+  contents: read
+env:
+  FLUTTER_VERSION: 3.50.3
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          uname -m
+      - run: tool/device/mesh_probe/make.sh "$RUNNER_TEMP/probe"
+      - name: 앱 굽기
+        working-directory: ${{ runner.temp }}/probe
+        run: flutter build ios --simulator --debug -t integration_test/mesh_probe_test.dart
+      - name: 아이폰 켜기
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(r,x['name'],x['udid']) for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')]
+          print(c[-1][2])")
+          echo "DEVICE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+      - name: 돌리기
+        working-directory: ${{ runner.temp }}/probe
+        run: |
+          once() { perl -e 'alarm shift; exec @ARGV' 700 flutter test integration_test/mesh_probe_test.dart -d "$DEVICE" --reporter expanded 2>&1 | tee log.txt; }
+          once || true
+          # 흉내 폰이 앱을 켜다 굳은 것이면 한 번 더.
+          if ! grep -q PROBE log.txt && ! grep -q 'Failure in method\|TestFailure' log.txt; then
+            xcrun simctl shutdown "$DEVICE"; xcrun simctl boot "$DEVICE" && xcrun simctl bootstatus "$DEVICE" -b
+            once || true
+          fi
+          grep -q 'PROBE: 끝' log.txt && grep -q 'All tests passed' log.txt

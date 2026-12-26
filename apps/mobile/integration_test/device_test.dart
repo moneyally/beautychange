@@ -4,6 +4,7 @@
 // 'MEASURE:' 줄은 잰 값이다. 흉내 기계의 속도는 진짜 폰 속도가 아니라 참고용.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show Canvas, FrameTiming, Image, ImageByteFormat, PictureRecorder;
@@ -47,6 +48,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart' hide Image;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/mesh_check.dart';
 
 // 결과는 기기 로그로만 나간다 (시험 전용 파일).
 void _say(String line) {
@@ -140,40 +143,15 @@ void main() {
     final router = container.read(routerProvider);
 
     // 얼굴 효과 (ADR 0062): 표면 점 478개를 이 기기가 진짜로 찾나. 견본 얼굴에 미리 재 둔 점과 견준다.
+    // 인텔 맥의 흉내 아이폰에는 이 부품이 없다(부품을 만든 쪽이 애플칩용만 준다) → 거기서는 윤곽으로 넘어가는지만 보고,
+    // 진짜로 도는지는 애플칩 흉내 폰에서 `mesh_probe_test.dart` 가 본다.
     final model = await container.read(faceModelProvider.future);
-    final finder = MeshFrameFaceFinder(fallback: _NoFallback());
-    double off(FaceGeometry g) {
-      final (a, b) = (g.mesh!, model.face.mesh!);
-      var sum = 0.0;
-      for (var i = 0; i < 468; i++) {
-        sum += (Offset(a[i * 3], a[i * 3 + 1]) - Offset(b[i * 3], b[i * 3 + 1])).distance;
-      }
-      return sum / 468;
+    if (Abi.current() == Abi.iosX64) {
+      final got = await MeshFrameFaceFinder(fallback: _Outline(model.face)).still(model.image);
+      expect(got.single, same(model.face), reason: '못 켜는 폰에서는 윤곽으로 그린다');
+    } else {
+      await checkMesh(model, _say);
     }
-
-    final rgba = (await model.image.toByteData())!.buffer.asUint8List();
-    final first = Stopwatch()..start();
-    final photo = await finder.still(model.image);
-    _say('MEASURE: 얼굴 점 첫 찾기 ${first.elapsedMilliseconds}ms · 어긋남 ${off(photo.single)}');
-    expect(off(photo.single), lessThan(0.012), reason: '찍은 사진에서');
-    for (final (name, frame) in [
-      ('아이폰 프레임', _bgraFrame(rgba, model.image.width)),
-      ('안드로이드 앞 카메라 프레임', _nv21Frame(rgba, model.image.width)),
-    ]) {
-      final took = <int>[];
-      late FaceGeometry g;
-      for (var i = 0; i < 20; i++) {
-        final w = Stopwatch()..start();
-        g = (await finder.find(frame)).single;
-        took.add(w.elapsedMicroseconds);
-      }
-      took.sort();
-      _say(
-        'MEASURE: 얼굴 점 $name 가운데 ${(took[10] / 1000).toStringAsFixed(1)}ms · 어긋남 ${off(g).toStringAsFixed(4)}',
-      );
-      expect(off(g), lessThan(0.015), reason: name);
-    }
-    await finder.close();
     // 이 기기 그래픽으로 그린 효과 (결과 그림은 눈으로 본다).
     await FxLight.load();
     for (final id in ['panda_glasses', 'silver_dew', 'heart_sun', 'cat_glitter']) {
@@ -185,7 +163,7 @@ void main() {
       paintFaceFx(
         canvas,
         Size(side, side),
-        photo,
+        [model.face],
         faceFxOf(builtInFaceEffects.firstWhere((e) => e.id == id)),
         t: 0.3,
       );
@@ -766,59 +744,18 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 40)));
 }
 
-/// 얼굴 점 부품이 정말 도는지 보려고, 다른 찾기로 새면 바로 실패한다.
-class _NoFallback implements FrameFaceFinder {
-  @override
-  Future<List<FaceGeometry>> find(CameraFrame frame) => fail('얼굴 점 부품이 안 켜짐');
+/// 얼굴 점 부품을 못 켤 때 대신 쓰는 찾기.
+class _Outline implements FrameFaceFinder {
+  new(this.face);
+
+  final FaceGeometry face;
 
   @override
-  Future<List<FaceGeometry>> still(Image upright) => fail('얼굴 점 부품이 안 켜짐');
+  Future<List<FaceGeometry>> find(CameraFrame frame) async => [face];
+
+  @override
+  Future<List<FaceGeometry>> still(Image upright) async => [face];
 
   @override
   Future<void> close() async {}
-}
-
-CameraFrame _bgraFrame(Uint8List rgba, int side) {
-  final px = Uint8List(rgba.length);
-  for (var i = 0; i < px.length; i += 4) {
-    px[i] = rgba[i + 2];
-    px[i + 1] = rgba[i + 1];
-    px[i + 2] = rgba[i];
-    px[i + 3] = 255;
-  }
-  return CameraFrame(
-    format: FrameFormat.bgra8888,
-    width: side,
-    height: side,
-    planes: [FramePlane(px, bytesPerRow: side * 4, bytesPerPixel: 4)],
-  );
-}
-
-/// 안드로이드 앞 카메라가 주는 모양: 옆으로 누운 NV21 + 거울.
-CameraFrame _nv21Frame(Uint8List rgba, int side) {
-  final px = Uint8List(side * side * 3 ~/ 2);
-  final frame = CameraFrame(
-    format: FrameFormat.nv21,
-    width: side,
-    height: side,
-    rotation: 270,
-    mirror: true,
-    planes: [FramePlane(px, bytesPerRow: side)],
-  );
-  int byte(double v) => v.round().clamp(0, 255);
-  for (var y = 0; y < side; y++) {
-    for (var x = 0; x < side; x++) {
-      final i = (y * side + x) * 4;
-      final (r, g, b) = (rgba[i], rgba[i + 1], rgba[i + 2]);
-      final luma = 0.299 * r + 0.587 * g + 0.114 * b;
-      final (sx, sy) = frame.sensorAt(x, y);
-      px[sy * side + sx] = byte(luma);
-      if (sx.isEven && sy.isEven) {
-        final c = side * side + (sy ~/ 2) * side + sx;
-        px[c] = byte(128 + 0.713 * (r - luma));
-        px[c + 1] = byte(128 + 0.564 * (b - luma));
-      }
-    }
-  }
-  return frame;
 }

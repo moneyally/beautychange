@@ -34,6 +34,7 @@ import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
+import 'package:beautychange/features/my_effects/my_effect_store.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
 import 'package:beautychange/features/video/effect_row.dart';
 import 'package:beautychange/features/video/face_scan.dart';
@@ -254,6 +255,17 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   Offset Function(Offset p) _toCell(VideoStage stage) {
     final c = _shot().cropOf(stage.size);
     return (p) => Offset((p.dx - c.left) / c.width, (p.dy - c.top) / c.height);
+  }
+
+  /// 카메라에서 직접 만들어 저장한 효과. 앱에 든 효과를 그대로 저장한 것은 아래 묶음에 이미 있어 뺀다.
+  List<(String, FaceEffectDef)> _mine() {
+    final catalog = ref.watch(faceEffectCatalogProvider);
+    final seen = <String>{};
+    return [
+      for (final s in ref.watch(myEffectsProvider).value ?? const <SavedLook>[])
+        if (s.faceEffect case final id?)
+          if (catalog.byId(id) case final e? when e.mix != null && seen.add(id)) (s.name, e),
+    ];
   }
 
   Future<void> _setEffect(FaceEffectDef? effect) async {
@@ -515,7 +527,12 @@ class _VideoPageState extends ConsumerState<VideoPage> {
           ratio: videoRatios.keys.firstWhere((k) => videoRatios[k] == _ratio),
           decor: _decor.placed.length,
           filterId: shot.filterId ?? 'original',
-          effectId: shot.faceEffect?.id ?? 'none',
+          // 만든 효과의 id 는 내용 전체라 이름표만 남긴다.
+          effectId: switch (shot.faceEffect) {
+            null => 'none',
+            final e when e.mix != null => 'mine',
+            final e => e.id,
+          },
           ending: ending,
         );
     _raw = false;
@@ -876,7 +893,12 @@ class _VideoPageState extends ConsumerState<VideoPage> {
             // 칸 그림과 넘긴 자리를 지키려고 다른 탭에서도 살려 둔다.
             _stay(
               _Tab.effect,
-              EffectRow(selected: _effect, scan: _scan, onSelect: (e) => unawaited(_setEffect(e))),
+              EffectRow(
+                selected: _effect,
+                scan: _scan,
+                mine: _mine(),
+                onSelect: (e) => unawaited(_setEffect(e)),
+              ),
             ),
             if (_tab == _Tab.skin)
               SliderDeck(

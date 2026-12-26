@@ -11,6 +11,7 @@ import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/camera/video/video_stage.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
+import 'package:beautychange/features/my_effects/my_effect_store.dart';
 import 'package:beautychange/features/video/trim_bar.dart';
 import 'package:beautychange/features/video/video_page.dart';
 import 'package:edit_core/edit_core.dart';
@@ -384,6 +385,45 @@ void main() {
       await effect(tester, 'none');
       expect(look(tester).faceEffect, isNull);
       expect(look(tester).skin.smooth, 0);
+    });
+
+    testWidgets('카메라에서 만들어 저장한 내 효과가 맨 앞 묶음에 있고, 고르면 저장본에도 들어간다', (tester) async {
+      const mix = EffectMix({MixSlot.glitter: MixPiece('silver_dew', color: '#FF8FC4')});
+      final r = _Rig();
+      final store = MyEffectStore(r.app.db);
+      final at = DateTime.utc(2026, 12, 26);
+      await store.add(
+        SavedLook(id: 'a', name: '내 반짝', faceEffect: mix.id),
+        at: at,
+      );
+      // 앱에 든 효과를 저장한 것과 필터만 저장한 것은 여기 안 나온다 (이미 다른 칸에 있다).
+      await store.add(
+        SavedLook(id: 'b', name: '곰돌이', faceEffect: free.id),
+        at: at,
+      );
+      await store.add(
+        SavedLook(id: 'c', name: '필터만', look: _free, amount: 60),
+        at: at,
+      );
+      await r.open(tester);
+      await _Rig.tap(tester, 'video.tab.effect');
+      expect(find.byKey(const ValueKey('video.effect.tab.mine')), findsOneWidget);
+      expect(find.text('내 반짝'), findsOneWidget);
+      expect(find.text('곰돌이'), findsNothing);
+      expect(find.text('필터만'), findsNothing);
+      await effect(tester, 'mine.0');
+      expect(look(tester).faceEffect?.id, mix.id);
+      await _Rig.save(tester);
+      expect(r.job.overlay, isNotNull);
+      final e = r.app.analytics.named('album_video_save').single;
+      expect(e['effect_id'], 'mine', reason: '만든 내용을 통계로 보내지 않는다');
+    });
+
+    testWidgets('저장해 둔 내 효과가 없으면 묶음도 없다', (tester) async {
+      final r = _Rig();
+      await r.open(tester);
+      await _Rig.tap(tester, 'video.tab.effect');
+      expect(find.byKey(const ValueKey('video.effect.tab.mine')), findsNothing);
     });
 
     testWidgets('비율을 바꾸면 얼굴 자리도 잘린 칸 기준으로 옮긴다', (tester) async {

@@ -16,6 +16,7 @@ import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/sticker/cutout.dart';
 import 'package:beautychange/features/sticker/my_stickers.dart';
+import 'package:beautychange/features/sticker/sticker_page.dart';
 import 'package:beautychange/features/sticker/subject_segmenter.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,12 @@ import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/test_app.dart';
+
+/// 끝나지 않는 사람 가르기 (아주 느린 폰).
+class _Stuck implements PersonSegmenter {
+  @override
+  Future<PersonMask?> segment(ui.Image upright) => Completer<PersonMask?>().future;
+}
 
 /// 내 사진 스티커 (ADR 0055).
 const (int, int) _photoSize = (160, 200);
@@ -344,6 +351,34 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('오리는 중에도 뒤로 가고, 저장을 연달아 눌러도 한 장만 들어간다', (tester) async {
+      final a = app(mask: _mask([big]));
+      await a.pump(tester);
+      unawaited(a.router.push(Routes.stickerWith(photo)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(en.stickerCutting), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(StickerPage), findsNothing);
+      // 하던 일이 나간 뒤에 끝나도 탈이 없다.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+      await tester.pump();
+
+      unawaited(a.router.push(Routes.stickerWith(photo)));
+      await settle(tester, () => on(tester, 'sticker.use'));
+      await tester.tap(key('sticker.save'));
+      await tester.tap(key('sticker.save'));
+      await settle(tester, () => a.media.saved.isNotEmpty);
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump();
+      }
+      expect(a.media.saved, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('못 여는 사진은 그렇다고 말한다', (tester) async {
       final a = app();
       await a.pump(tester);
@@ -373,6 +408,18 @@ void main() {
       for (final none in [null, map(0), map(10), map(9900)]) {
         expect((await found(none))!.values, [9]);
       }
+    });
+
+    test('사람 가르기가 끝나지 않으면 기다리다 못 찾은 것으로 친다', () async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawPaint(Paint());
+      final image = await recorder.endRecording().toImage(8, 8);
+      final slow = SubjectSegmenter(
+        const _Finder(null),
+        _Stuck(),
+        personLimit: const Duration(milliseconds: 20),
+      );
+      expect(await slow.segment(image).timeout(const Duration(seconds: 2)), isNull);
     });
 
     test('기기 기능이 없는 곳에서는 오류 없이 null', () async {

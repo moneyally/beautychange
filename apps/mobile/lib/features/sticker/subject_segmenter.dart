@@ -8,17 +8,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 스티커로 오려 낼 것 찾기: 눈에 띄는 것 통째로(손에 든 컵·반려동물까지) → 못 하는 폰이면 사람만 (ADR 0055).
 class SubjectSegmenter implements PersonSegmenter {
-  const new(this.finder, this.person);
+  const new(this.finder, this.person, {this.personLimit = const Duration(seconds: 15)});
 
   final SubjectFinder finder;
   final PersonSegmenter person;
+
+  /// 사람 가르기를 기다리는 한도 (증명사진과 같다). 넘으면 못 찾은 것으로 보고 칠해서 고르게 한다.
+  final Duration personLimit;
 
   /// 거의 온 사진이 잡혔으면 고른 게 아니다.
   static const maxShare = 0.97;
 
   @override
   Future<PersonMask?> segment(ui.Image upright) async =>
-      await _subject(upright) ?? await person.segment(upright);
+      await _subject(upright) ??
+      await person.segment(upright).timeout(personLimit, onTimeout: () => null);
 
   Future<PersonMask?> _subject(ui.Image upright) async {
     final png = await upright.toByteData(format: ui.ImageByteFormat.png);

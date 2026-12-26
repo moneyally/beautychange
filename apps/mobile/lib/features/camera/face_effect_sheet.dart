@@ -100,9 +100,12 @@ class _FaceEffectSheetState extends State<_FaceEffectSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: BcSpace.xxl),
-            child: Row(
+            // 글씨를 크게 쓰는 폰에서는 단추가 제목 밑으로 내려간다.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(child: Text(l.faceEffectTray, style: theme.textTheme.titleMedium)),
+                Text(l.faceEffectTray, style: theme.textTheme.titleMedium),
                 TextButton.icon(
                   key: const ValueKey('faceFx.make'),
                   style: TextButton.styleFrom(

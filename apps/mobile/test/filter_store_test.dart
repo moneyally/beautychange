@@ -2,11 +2,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:beautychange/app/bootstrap.dart';
-import 'package:beautychange/core/filters/lut_files.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/lut_files.dart';
 import 'package:beautychange/features/filters/filter_store.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:crypto/crypto.dart';

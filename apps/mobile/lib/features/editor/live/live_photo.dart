@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:beautychange/core/design/tokens.g.dart';
-import 'package:beautychange/core/filters/lut_files.dart';
 import 'package:beautychange/features/editor/live/baked.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_bend.dart';
@@ -20,6 +19,7 @@ import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/live_tint.dart';
+import 'package:beautychange/features/editor/live/lut_files.dart';
 import 'package:beautychange/features/editor/live/open_photo.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';

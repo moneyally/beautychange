@@ -3,10 +3,10 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
-import 'package:beautychange/core/filters/lut_files.dart';
 import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
+import 'package:beautychange/features/editor/live/lut_files.dart';
 import 'package:flutter/services.dart';
 
 /// 실시간 필터 셰이더(shaders/live_camera.frag)에 값을 넣는 곳. 미리보기와 필터 띠 동그라미가 같이 쓴다.

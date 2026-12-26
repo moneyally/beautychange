@@ -55,29 +55,28 @@ def tap(word, wait=25):
 
 
 def face_effect():
-    """셀카 카메라에 비친 얼굴에 효과가 그려지나 (카메라에 얼굴 사진을 물렸을 때만). 써 보기판 구석 숫자를 읽는다."""
+    """셀카 카메라에 비친 얼굴에 효과가 그려지나 (카메라에 얼굴 사진을 물렸을 때만).
+
+    글리터는 쉬지 않고 반짝여서 화면 글자를 읽는 도구(uiautomator)가 '화면이 안 멈춘다'며 옛 화면을 돌려준다.
+    → 효과를 켠 뒤로는 글자를 읽지 않고, 얼굴 숫자·셔터 자리는 켜기 전에 읽어 두고, 그다음은 찍어서 눈으로 본다.
+    """
+    seen = ''
+    end = time.time() + 60
+    while time.time() < end and not re.search(r'얼굴 [1-9]', seen):
+        time.sleep(1)
+        seen = next((n[0] for n in nodes() if '카메라' in n[0] and '얼굴' in n[0] and '화면' in n[0]), seen)
+    print('숫자:', seen.replace('&#10;', ' | '), flush=True)
+    assert re.search(r'얼굴 [1-9]', seen), '카메라에 비친 얼굴을 못 찾음'
+    assert '윤곽' not in seen, '얼굴 점 모델이 이 폰에서 안 켜짐'
+    shutter = next(n for n in nodes() if n[0].split('&#10;')[0].strip() == '촬영')
     tap('효과')
     time.sleep(8)
     tap('은빛 이슬')
-    # 고르면 판이 저절로 닫힌다. 아직 떠 있을 때만 닫는다 (그냥 누르면 카메라에서 나가 버린다).
-    if not any(n[0].split('&#10;')[0].strip() == '촬영' for n in nodes()):
-        adb('shell', 'input', 'keyevent', 'BACK')
-        time.sleep(2)
-    assert any('촬영' in n[0] for n in nodes()), '효과를 고른 뒤 카메라로 안 돌아옴'
-    seen, best = '', 0
-    end = time.time() + 100
-    # 얼굴 사진이 6초마다 90도씩 돈다 → 바로 선 것도 찍히게 넉넉히.
-    while time.time() < end and best < 8:
-        seen = next((n[0] for n in nodes() if '카메라' in n[0] and '얼굴' in n[0] and '화면' in n[0]), seen)
-        m = re.search(r'얼굴 (\d+)', seen)
-        if m and int(m.group(1)) > 0:
-            best += 1
-            shot(f'5_face_{best}')
-        time.sleep(1)
-    print('숫자:', seen.replace('&#10;', ' | '), flush=True)
-    shot('5_face_last')
-    assert best, '카메라에 비친 얼굴을 못 찾음'
-    assert '윤곽' not in seen, '얼굴 점 모델이 이 폰에서 안 켜짐'
+    # 고르면 판이 저절로 닫힌다. 얼굴 사진은 6초마다 90도씩 돈다 → 바로 선 것도 찍히게.
+    for k in range(10):
+        time.sleep(4)
+        shot(f'5_face_{k}')
+    adb('shell', 'input', 'tap', str(shutter[1]), str(shutter[2]))
 
 
 def edit_face():
@@ -127,7 +126,8 @@ def main():
     time.sleep(2)
     if os.environ.get('FRONT') == 'webcam0':
         face_effect()
-    tap('촬영')
+    else:
+        tap('촬영')
     time.sleep(6)
     shot('6_review')
     tap('저장')

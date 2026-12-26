@@ -191,7 +191,6 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                     const SizedBox(height: BcSpace.lg),
                     for (final b in [
                       l.paywallBenefitTools(paywallEffects.length),
-                      l.paywallBenefitFullSize,
                       ?_creditsBenefit(l, rc, switch (offers) {
                         AsyncData(:final value) => _selected(_plans(value, rc)),
                         _ => null,

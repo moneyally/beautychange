@@ -16,3 +16,31 @@ class PigeonMediaLibrary implements MediaLibrary {
   Future<String> save(String path, {required String album}) =>
       guardEngine(() => _api.saveToLibrary(path, album));
 }
+
+/// 큰 사진을 폰 기본 압축기로 JPEG 로 (Android Bitmap.compress · iOS ImageIO, ADR 0073).
+/// Dart 로 굽는 것보다 몇 배 빨라 덜 뜨겁다. 실패하면 [EngineException] — 호출 쪽이 Dart 로 다시 굽는다.
+abstract interface class JpegEncoder {
+  /// [rawPath] 는 premultiplied RGBA 원시 파일 (한 줄 = [width] × 4 바이트).
+  Future<void> encode(
+    String rawPath, {
+    required int width,
+    required int height,
+    required int quality,
+    required String outPath,
+  });
+}
+
+class PigeonJpegEncoder implements JpegEncoder {
+  new([MediaHostApi? api]) : _api = api ?? MediaHostApi();
+
+  final MediaHostApi _api;
+
+  @override
+  Future<void> encode(
+    String rawPath, {
+    required int width,
+    required int height,
+    required int quality,
+    required String outPath,
+  }) => guardEngine(() => _api.encodeJpeg(rawPath, width, height, quality, outPath));
+}

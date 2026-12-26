@@ -49,10 +49,7 @@ class ExportDecision {
 
 /// 이용 권한 판정 한 곳. 화면은 이 결과만 보고 페이월·크레딧 안내를 띄운다.
 class PaywallGate {
-  const new({this.freeMaxLongEdge = 2048, this.watermarkEnabled = true});
-
-  /// 무료 저장 긴 변 상한 (설계서 11.2).
-  final int freeMaxLongEdge;
+  const new({this.watermarkEnabled = true});
 
   /// 원격 설정 watermark_enabled.
   final bool watermarkEnabled;
@@ -76,13 +73,14 @@ class PaywallGate {
   }
 
   /// PRO 도구는 계획이 직접 센다 (AI 결과에 구워진 것 포함). 화면이 따로 넘기지 않는다.
+  /// 크기는 무료·PRO 똑같이 원본 그대로 (ADR 0073 — 첫 사진이 좋아야 결제한다). 기기 상한은 저장기가 정한다.
   ExportDecision export(RenderPlan plan, Entitlements e) {
     if (e.isPro) {
       return const ExportDecision(lockedProTools: {}, maxLongEdge: null, watermark: false);
     }
     return ExportDecision(
       lockedProTools: plan.proToolIds,
-      maxLongEdge: freeMaxLongEdge,
+      maxLongEdge: null,
       watermark: watermarkEnabled,
     );
   }

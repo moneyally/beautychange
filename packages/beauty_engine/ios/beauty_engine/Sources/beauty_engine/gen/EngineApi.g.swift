@@ -2871,6 +2871,10 @@ class RenderHostApiSetup {
 protocol MediaHostApi {
   /// 저장한 항목 id (iOS localIdentifier, Android content URI). 확장자가 mp4·mov 면 동영상으로 넣는다.
   func saveToLibrary(path: String, album: String) async throws -> String
+  /// RGBA 원시 파일([rawPath], 한 픽셀 4바이트 premultiplied, 줄 사이 빈칸 없음)을 폰 기본 압축기로 JPEG [outPath] 에 쓴다.
+  /// 큰 사진(2400만 화소)을 Dart 로 굽으면 CPU 한 줄이 몇 초씩 꽉 차 뜨거워진다 → Android Bitmap.compress·iOS ImageIO (ADR 0073).
+  /// 실패하면 앱이 Dart 로 다시 굽는다.
+  func encodeJpeg(rawPath: String, width: Int64, height: Int64, quality: Int64, outPath: String) async throws
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -2897,6 +2901,30 @@ class MediaHostApiSetup {
       }
     } else {
       saveToLibraryChannel.setMessageHandler(nil)
+    }
+    /// RGBA 원시 파일([rawPath], 한 픽셀 4바이트 premultiplied, 줄 사이 빈칸 없음)을 폰 기본 압축기로 JPEG [outPath] 에 쓴다.
+    /// 큰 사진(2400만 화소)을 Dart 로 굽으면 CPU 한 줄이 몇 초씩 꽉 차 뜨거워진다 → Android Bitmap.compress·iOS ImageIO (ADR 0073).
+    /// 실패하면 앱이 Dart 로 다시 굽는다.
+    let encodeJpegChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.MediaHostApi.encodeJpeg\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      encodeJpegChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let rawPathArg = args[0] as! String
+        let widthArg = args[1] as! Int64
+        let heightArg = args[2] as! Int64
+        let qualityArg = args[3] as! Int64
+        let outPathArg = args[4] as! String
+        Task { @MainActor in
+          do {
+            try await api.encodeJpeg(rawPath: rawPathArg, width: widthArg, height: heightArg, quality: qualityArg, outPath: outPathArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      encodeJpegChannel.setMessageHandler(nil)
     }
   }
 }

@@ -2975,6 +2975,26 @@ class MediaHostApi {
     ;
     return pigeonVar_replyValue! as String;
   }
+
+  /// RGBA 원시 파일([rawPath], 한 픽셀 4바이트 premultiplied, 줄 사이 빈칸 없음)을 폰 기본 압축기로 JPEG [outPath] 에 쓴다.
+  /// 큰 사진(2400만 화소)을 Dart 로 굽으면 CPU 한 줄이 몇 초씩 꽉 차 뜨거워진다 → Android Bitmap.compress·iOS ImageIO (ADR 0073).
+  /// 실패하면 앱이 Dart 로 다시 굽는다.
+  Future<void> encodeJpeg(String rawPath, int width, int height, int quality, String outPath) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.beauty_engine.MediaHostApi.encodeJpeg$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[rawPath, width, height, quality, outPath]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
 }
 
 /// 카메라 왼쪽 아래 최근 사진·사진 격자 (설계서 4.2 갤러리).

@@ -2955,6 +2955,12 @@ interface RenderHostApi {
 interface MediaHostApi {
   /** 저장한 항목 id (iOS localIdentifier, Android content URI). 확장자가 mp4·mov 면 동영상으로 넣는다. */
   suspend fun saveToLibrary(path: String, album: String): String
+  /**
+   * RGBA 원시 파일([rawPath], 한 픽셀 4바이트 premultiplied, 줄 사이 빈칸 없음)을 폰 기본 압축기로 JPEG [outPath] 에 쓴다.
+   * 큰 사진(2400만 화소)을 Dart 로 굽으면 CPU 한 줄이 몇 초씩 꽉 차 뜨거워진다 → Android Bitmap.compress·iOS ImageIO (ADR 0073).
+   * 실패하면 앱이 Dart 로 다시 굽는다.
+   */
+  suspend fun encodeJpeg(rawPath: String, width: Long, height: Long, quality: Long, outPath: String)
 
   companion object {
     /** The codec used by MediaHostApi. */
@@ -2975,6 +2981,30 @@ interface MediaHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.saveToLibrary(pathArg, albumArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.MediaHostApi.encodeJpeg$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val rawPathArg = args[0] as String
+            val widthArg = args[1] as Long
+            val heightArg = args[2] as Long
+            val qualityArg = args[3] as Long
+            val outPathArg = args[4] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.encodeJpeg(rawPathArg, widthArg, heightArg, qualityArg, outPathArg)
+                listOf(null)
               } catch (exception: Throwable) {
                 EngineApiPigeonUtils.wrapError(exception)
               }

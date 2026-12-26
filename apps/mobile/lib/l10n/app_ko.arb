@@ -1781,10 +1781,6 @@
       }
     }
   },
-  "paywallBenefitFullSize": "두 배 크게 저장 (긴 변 4096까지)",
-  "@paywallBenefitFullSize": {
-    "description": "PRO 혜택"
-  },
   "paywallBenefitCreditsWeekly": "매주 AI 크레딧 {count}개",
   "@paywallBenefitCreditsWeekly": {
     "description": "PRO 혜택 — 주간 이용권을 고르면. 7일마다 들어오고 기간이 끝나면 안 쓴 것은 사라짐 (ADR 0030)",
@@ -4299,7 +4295,7 @@
   "@myPassTitle": {
     "description": "나 탭 이용권 카드 제목"
   },
-  "myPassFreeBody": "두 배 크게 저장 · PRO 얼굴 효과와 도구",
+  "myPassFreeBody": "PRO 얼굴 효과와 도구 · AI 크레딧",
   "@myPassFreeBody": {
     "description": "무료일 때 이용권 카드 설명"
   },

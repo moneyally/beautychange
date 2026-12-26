@@ -54,7 +54,9 @@ final cameraEngineProvider = Provider<CameraEngine>(
 
 /// 장면을 받는 카메라: 폰 카메라(ADR 0072)를 먼저, 못 열면 camera 플러그인. 아이폰은 실제 기기에서 확인할 때까지 플러그인.
 CameraSource _cameraSource(RemoteConfigValues rc) {
-  final native = Platform.isAndroid ? rc.nativeCameraAndroid : (Platform.isIOS && rc.nativeCameraIos);
+  final native = Platform.isAndroid
+      ? rc.nativeCameraAndroid
+      : (Platform.isIOS && rc.nativeCameraIos);
   final plugin = PluginCameraSource();
   return native ? PreferredCameraSource(NativeCameraSource(), plugin) : plugin;
 }
@@ -83,6 +85,9 @@ final dartExporterProvider = Provider<DartExporter>(
     faces: ref.watch(faceStoreProvider),
     person: ref.watch(personStoreProvider).maskFor,
     parts: ref.watch(partsStoreProvider).partsFor,
+    // 폰에서만 폰 압축기 (시험·데스크톱은 Dart 로).
+    jpeg: Platform.isAndroid || Platform.isIOS ? PigeonJpegEncoder() : null,
+    heat: () async => (await ref.read(deviceInfoSourceProvider).info()).thermalLevel,
   ),
 );
 

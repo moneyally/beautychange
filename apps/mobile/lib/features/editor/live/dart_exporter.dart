@@ -26,7 +26,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// 저장을 Flutter 안에서 (ADR 0016): 미리보기와 같은 레시피를 원본 크기로 그려 JPEG 로.
 class DartExporter {
-  new({LutCache? luts, FaceStore? faces, this.person, this.parts})
+  new({LutCache? luts, FaceStore? faces, this.person, this.parts, this.jpeg, this.heat})
     : luts = luts ?? LutCache(),
       faces = faces ?? FaceStore(const NoFaceLocator());
 
@@ -40,6 +40,15 @@ class DartExporter {
 
   /// 머리카락·목 재기 (미리보기와 같은 기억, face_parts.dart). 없으면 염색·목 톤은 그리지 않는다.
   final Future<FaceParts?> Function(String path)? parts;
+
+  /// JPEG 를 폰 기본 압축기로 (없거나 실패하면 Dart 로). Dart 로 2400만 화소를 굽으면 CPU 한 줄이 몇 초씩 꽉 찬다 (ADR 0073).
+  final JpegEncoder? jpeg;
+
+  /// 지금 기기 발열 단계 0~3. [hotLevel] 이상이면 큰 크기([bigLongEdge]) 대신 [safeLongEdge] 로 저장한다 (덜 뜨겁게).
+  final Future<int> Function()? heat;
+
+  /// 이 단계부터 작게 저장 (Android THERMAL_STATUS_SEVERE · iOS serious 이상 → DeviceHost 가 2 이상으로 준다).
+  static const hotLevel = 2;
 
   /// 긴 변 상한 (메모리·GPU 텍스처 한계). 요청이 더 작으면 그것.
   /// 기본은 [safeLongEdge](약 1200만 화소). 넉넉한 폰(보정 등급 q3)은 앱이 켤 때 [bigLongEdge](2400만 화소)로 올린다 (ADR 0073).
@@ -92,10 +101,54 @@ class DartExporter {
       );
     }
     final png = request.format == ImageFormat.png;
-    var bytes = await _encodeInIsolate(rgba, w, h, quality: request.quality, png: png);
+    var bytes = png
+        ? await _encodeInIsolate(rgba, w, h, quality: request.quality, png: true)
+        : await _jpegBytes(rgba, w, h, request);
     if (!png) bytes = await _withMeta(bytes, request);
     await File(request.outPath).writeAsBytes(bytes, flush: true);
     return ExportResult(path: request.outPath, width: w, height: h, renderHash: request.plan.hash);
+  }
+
+  /// 폰 압축기로 먼저, 안 되면 Dart 로. 원시 픽셀·임시 JPEG 는 저장 파일 옆에 잠깐 두고 지운다.
+  Future<Uint8List> _jpegBytes(Uint8List rgba, int w, int h, ExportRequest request) async {
+    if (jpeg case final native?) {
+      final raw = File('${request.outPath}.rgba');
+      final out = File('${request.outPath}.native.jpg');
+      try {
+        await raw.writeAsBytes(rgba);
+        await native.encode(
+          raw.path,
+          width: w,
+          height: h,
+          quality: request.quality,
+          outPath: out.path,
+        );
+        final bytes = await out.readAsBytes();
+        if (bytes.length > 2 && bytes[0] == 0xFF && bytes[1] == 0xD8) return bytes;
+      } on Object {
+        // 폰 압축기가 못 했다 → 아래 Dart 로.
+      } finally {
+        for (final f in [raw, out]) {
+          try {
+            if (f.existsSync()) f.deleteSync();
+          } on Object {
+            // 캐시 폴더라 남아도 나중에 지워진다.
+          }
+        }
+      }
+    }
+    return await _encodeInIsolate(rgba, w, h, quality: request.quality, png: false);
+  }
+
+  /// 지금 뜨거운가 (못 읽으면 아니라고 본다).
+  Future<bool> _hot() async {
+    final read = heat;
+    if (read == null) return false;
+    try {
+      return await read() >= hotLevel;
+    } on Object {
+      return false;
+    }
   }
 
   /// 결과 픽셀 (rgba) 과 크기.
@@ -137,9 +190,9 @@ class DartExporter {
     void Function(Canvas canvas, Size size)? overlay,
     List<FaceGeometry>? known,
   }) async {
-    final limit = request.maxLongEdge > 0
-        ? math.min(request.maxLongEdge, maxLongEdge)
-        : maxLongEdge;
+    // 뜨거운 폰은 큰 크기 대신 어느 폰이든 되는 크기로 (일이 절반 남짓 — 더 뜨거워지지 않게).
+    final cap = maxLongEdge > safeLongEdge && await _hot() ? safeLongEdge : maxLongEdge;
+    final limit = request.maxLongEdge > 0 ? math.min(request.maxLongEdge, cap) : cap;
     final r = LiveRecipe.from(request.plan);
     var base = await decodePhoto(
       request.sourcePath,

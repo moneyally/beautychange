@@ -7,7 +7,7 @@
 
 entitlements:
   - id: pro
-    desc: PRO 도구 저장, 워터마크 없음, 원본 해상도, 포함 크레딧
+    desc: PRO 도구 저장, 워터마크 없음, 포함 크레딧 (저장 크기는 무료와 같다, ADR 0073)
 
 products:
   - id: pro_weekly

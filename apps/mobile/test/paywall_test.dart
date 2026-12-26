@@ -2,6 +2,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/paywall/paywall_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -62,7 +63,7 @@ void main() {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
     expect(find.textContaining('AI credits'), findsNothing);
-    expect(find.text(en.paywallBenefitFullSize), findsOneWidget);
+    expect(find.text(en.paywallBenefitTools(paywallEffects.length)), findsOneWidget);
   });
 
   group('기간 크레딧 혜택 줄 (ADR 0030)', () {

@@ -175,7 +175,7 @@ void main() {
       final free = gate.export(plan, Entitlements.free);
       expect(free.allowed, isFalse);
       expect(free.lockedProTools, {'skin.wrinkle'});
-      expect(free.maxLongEdge, 2048);
+      expect(free.maxLongEdge, isNull, reason: '무료도 원본 크기로 저장 (ADR 0073)');
       expect(free.watermark, isTrue);
       final pro = gate.export(plan, const Entitlements(isPro: true));
       expect(pro.allowed, isTrue);

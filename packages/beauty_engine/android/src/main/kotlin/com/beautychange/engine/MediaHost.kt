@@ -2,12 +2,16 @@ package com.beautychange.engine
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import com.beautychange.engine.gen.FlutterError
 import com.beautychange.engine.gen.MediaHostApi
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.channels.FileChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -58,6 +62,48 @@ internal class MediaHost(private val context: Context) : MediaHostApi {
             }
         }
 
+    /**
+     * RGBA 원시 파일 → JPEG. 파일을 메모리에 그대로 비춰(map) 자바 힙에 96MB 를 올리지 않고 비트맵(네이티브 메모리)으로 옮긴다.
+     * Bitmap.compress 는 SIMD 압축기라 Dart 로 굽는 것보다 몇 배 빠르다 (= 덜 뜨겁다, ADR 0073).
+     * Flutter 의 원시 픽셀은 premultiplied RGBA, ARGB_8888 비트맵의 메모리 순서도 premultiplied RGBA 라 그대로 옮긴다.
+     */
+    override suspend fun encodeJpeg(
+        rawPath: String,
+        width: Long,
+        height: Long,
+        quality: Long,
+        outPath: String,
+    ) = withContext(Dispatchers.IO) {
+        val need = JpegRules.rawBytes(width, height)
+            ?: throw FlutterError("decode", "bad size", null)
+        val raw = File(rawPath)
+        if (raw.length() < need) throw FlutterError("decode", "raw too short", null)
+        val out = File(outPath)
+        try {
+            RandomAccessFile(raw, "r").use { file ->
+                val pixels = file.channel.map(FileChannel.MapMode.READ_ONLY, 0, need)
+                val bitmap = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.copyPixelsFromBuffer(pixels)
+                    FileOutputStream(out).use { o ->
+                        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JpegRules.quality(quality), o)) {
+                            throw IOException("compress failed")
+                        }
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        } catch (e: FlutterError) {
+            out.delete()
+            throw e
+        } catch (e: Throwable) {
+            // OutOfMemoryError 까지 받아 앱이 Dart 로 다시 굽게 한다.
+            out.delete()
+            throw FlutterError("unknown", e.message ?: e.javaClass.simpleName, null)
+        }
+    }
+
     private fun mimeOf(file: File): String = when (file.extension.lowercase()) {
         "png" -> "image/png"
         "heic", "heif" -> "image/heic"
@@ -69,4 +115,16 @@ internal class MediaHost(private val context: Context) : MediaHostApi {
     /** 폴더 이름에 쓸 수 없는 문자를 뺀다. 비면 앱 기본 폴더. */
     private fun safeAlbum(album: String): String =
         album.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "Beautychange" }
+}
+
+/** JPEG 굽기 값 검사 (단위 시험용으로 따로). */
+internal object JpegRules {
+    /** 한 변 상한 — Bitmap 이 받는 크기 안, 2400만 화소보다 넉넉히. */
+    const val MAX_SIDE = 16384L
+
+    /** 원시 파일에 있어야 하는 바이트 수. 크기가 이상하면 null. */
+    fun rawBytes(width: Long, height: Long): Long? =
+        if (width in 1..MAX_SIDE && height in 1..MAX_SIDE) width * height * 4 else null
+
+    fun quality(q: Long): Int = q.coerceIn(1, 100).toInt()
 }

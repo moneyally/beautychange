@@ -474,6 +474,12 @@ abstract class MediaHostApi {
   /// 저장한 항목 id (iOS localIdentifier, Android content URI). 확장자가 mp4·mov 면 동영상으로 넣는다.
   @async
   String saveToLibrary(String path, String album);
+
+  /// RGBA 원시 파일([rawPath], 한 픽셀 4바이트 premultiplied, 줄 사이 빈칸 없음)을 폰 기본 압축기로 JPEG [outPath] 에 쓴다.
+  /// 큰 사진(2400만 화소)을 Dart 로 굽으면 CPU 한 줄이 몇 초씩 꽉 차 뜨거워진다 → Android Bitmap.compress·iOS ImageIO (ADR 0073).
+  /// 실패하면 앱이 Dart 로 다시 굽는다.
+  @async
+  void encodeJpeg(String rawPath, int width, int height, int quality, String outPath);
 }
 
 // ───────────────────────── 보관함 읽기 ─────────────────────────

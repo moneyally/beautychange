@@ -153,7 +153,10 @@ float softCap(float x, float m) { return x / sqrt(1.0 + (x / m) * (x / m)); }
 
 vec3 protectSkin(vec3 inputColor, vec3 outputColor, float amount) {
   vec3 hsv = rgbToHsv(inputColor);
-  float hueW = 1.0 - smoothstep(18.0, 28.0, abs(hsv.x - 30.0));
+  // 연한 색(벽·흰 옷)일수록 색상 경계를 넓고 완만하게: 카메라 색 잡음이 경계를 넘나들며 얼룩이 커지지 않게 (ADR 0021 보탬).
+  float pale = 1.0 - smoothstep(0.05, 0.18, hsv.y);
+  float far = 180.0 - abs(abs(hsv.x - 30.0) - 180.0);
+  float hueW = 1.0 - smoothstep(18.0 - 8.0 * pale, 28.0 + 42.0 * pale, far);
   float satW = smoothstep(0.015, 0.05, hsv.y) * (1.0 - smoothstep(0.7, 0.85, hsv.y));
   float valW = smoothstep(0.02, 0.06, hsv.z);
   float w = hueW * satW * valW * amount;

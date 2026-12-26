@@ -1,4 +1,4 @@
-// 만든 파일 (tool/video_shader.sh) — 손으로 고치지 않는다. 원본 지문: 10d074739174f4df03d171fdb1982595b47ab0ecea0b62db54fbec31549d4736
+// 만든 파일 (tool/video_shader.sh) — 손으로 고치지 않는다. 원본 지문: ecbcf2b2729ee07f065113332db84b117618503694160bba01062f4d7b8542f0
 enum VideoLookShader {
   static let source = #"""
 #pragma clang diagnostic ignored "-Wmissing-prototypes"
@@ -63,17 +63,17 @@ float2 eyeSource(thread const float2& p, thread const float4& e, constant Params
 {
     float2 v = p - e.xy;
     float rho = length(v * float2(1.0, v_143.uMain.y / v_143.uMain.x));
-    bool _1721 = e.w == 0.0;
-    bool _1729;
-    if (!_1721)
+    bool _1738 = e.w == 0.0;
+    bool _1746;
+    if (!_1738)
     {
-        _1729 = rho >= e.z;
+        _1746 = rho >= e.z;
     }
     else
     {
-        _1729 = _1721;
+        _1746 = _1738;
     }
-    if (_1729)
+    if (_1746)
     {
         return p;
     }
@@ -279,7 +279,9 @@ float3 protectSkin(thread const float3& inputColor, thread const float3& outputC
 {
     float3 param = inputColor;
     float3 hsv = rgbToHsv(param);
-    float hueW = 1.0 - smoothstep(18.0, 28.0, abs(hsv.x - 30.0));
+    float pale = 1.0 - smoothstep(0.0500000007450580596923828125, 0.180000007152557373046875, hsv.y);
+    float far = 180.0 - abs(abs(hsv.x - 30.0) - 180.0);
+    float hueW = 1.0 - smoothstep(18.0 - (8.0 * pale), 28.0 + (42.0 * pale), far);
     float satW = smoothstep(0.014999999664723873138427734375, 0.0500000007450580596923828125, hsv.y) * (1.0 - smoothstep(0.699999988079071044921875, 0.85000002384185791015625, hsv.y));
     float valW = smoothstep(0.0199999995529651641845703125, 0.0599999986588954925537109375, hsv.z);
     float w = ((hueW * satW) * valW) * amount;
@@ -310,34 +312,34 @@ static inline __attribute__((always_inline))
 float3 finish(thread const float4& p, thread const float3& src, thread const float3& graded)
 {
     float3 mixed = mix(src, fast::clamp(graded, float3(0.0), float3(1.0)), float3(p.y));
-    float3 _1159;
+    float3 _1178;
     if (p.z > 0.0)
     {
         float3 param = src;
         float3 param_1 = mixed;
         float param_2 = p.z;
-        _1159 = protectSkin(param, param_1, param_2);
+        _1178 = protectSkin(param, param_1, param_2);
     }
     else
     {
-        _1159 = mixed;
+        _1178 = mixed;
     }
-    return _1159;
+    return _1178;
 }
 
 static inline __attribute__((always_inline))
 float3 unpremul(thread const float4& p)
 {
-    float3 _1218;
+    float3 _1237;
     if (p.w > 0.0)
     {
-        _1218 = p.xyz / float3(p.w);
+        _1237 = p.xyz / float3(p.w);
     }
     else
     {
-        _1218 = p.xyz;
+        _1237 = p.xyz;
     }
-    return _1218;
+    return _1237;
 }
 
 static inline __attribute__((always_inline))
@@ -346,8 +348,8 @@ float3 blurAt(thread const float2& uv, thread const float& share, texture2d<floa
     float sigma = fast::max(v_143.uMain.x, v_143.uMain.y) * share;
     float2 px = float2(1.0) / v_143.uMain.xy;
     float2 param = uv;
-    float4 _1252 = source(param, uImage, uImageSmplr, v_143);
-    float4 param_1 = _1252;
+    float4 _1271 = source(param, uImage, uImageSmplr, v_143);
+    float4 param_1 = _1271;
     float3 sum = unpremul(param_1);
     float wsum = 1.0;
     for (int i = 0; i < 6; i++)
@@ -356,12 +358,12 @@ float3 blurAt(thread const float2& uv, thread const float& share, texture2d<floa
         float2 d1 = float2(cos(a), sin(a)) * sigma;
         float2 d2 = (float2(cos(a + 0.52359879016876220703125), sin(a + 0.52359879016876220703125)) * 2.0) * sigma;
         float2 param_2 = uv + (d1 * px);
-        float4 _1297 = source(param_2, uImage, uImageSmplr, v_143);
-        float4 param_3 = _1297;
+        float4 _1316 = source(param_2, uImage, uImageSmplr, v_143);
+        float4 param_3 = _1316;
         sum += (unpremul(param_3) * 0.60650002956390380859375);
         float2 param_4 = uv + (d2 * px);
-        float4 _1310 = source(param_4, uImage, uImageSmplr, v_143);
-        float4 param_5 = _1310;
+        float4 _1329 = source(param_4, uImage, uImageSmplr, v_143);
+        float4 param_5 = _1329;
         sum += (unpremul(param_5) * 0.13529999554157257080078125);
         wsum += 0.741800010204315185546875;
     }
@@ -422,13 +424,13 @@ float3 halationAt(thread const float2& uv, thread const float2& frag, texture2d<
         float a = turn + (float(i) * 2.3999631404876708984375);
         float2 d = (float2(cos(a), sin(a)) * r) * side;
         float2 param = fast::clamp(uv + ((d / float2(150.0)) * px), float2(0.0), float2(1.0));
-        float4 _1641 = source(param, uImage, uImageSmplr, v_143);
-        float4 param_1 = _1641;
+        float4 _1659 = source(param, uImage, uImageSmplr, v_143);
+        float4 param_1 = _1659;
         float3 param_2 = unpremul(param_1);
         near += (tint * fast::clamp((4.0 * luma(param_2)) - 3.0, 0.0, 1.0));
         float2 param_3 = fast::clamp(uv - ((d / float2(42.0)) * px), float2(0.0), float2(1.0));
-        float4 _1666 = source(param_3, uImage, uImageSmplr, v_143);
-        float4 param_4 = _1666;
+        float4 _1683 = source(param_3, uImage, uImageSmplr, v_143);
+        float4 param_4 = _1683;
         float3 param_5 = unpremul(param_4);
         wide += (tint * fast::clamp((4.0 * luma(param_5)) - 3.0, 0.0, 1.0));
     }
@@ -450,13 +452,13 @@ float3 bloomAt(thread const float2& uv, thread const float2& frag, texture2d<flo
         float a = turn + (float(i) * 2.3999631404876708984375);
         float2 d = (float2(cos(a), sin(a)) * r) * side;
         float2 param = fast::clamp(uv + ((d / float2(90.0)) * px), float2(0.0), float2(1.0));
-        float4 _1505 = source(param, uImage, uImageSmplr, v_143);
-        float4 param_1 = _1505;
+        float4 _1523 = source(param, uImage, uImageSmplr, v_143);
+        float4 param_1 = _1523;
         float3 param_2 = unpremul(param_1);
         near += fast::clamp((2.5 * luma(param_2)) - 1.5, 0.0, 1.0);
         float2 param_3 = fast::clamp(uv - ((d / float2(28.0)) * px), float2(0.0), float2(1.0));
-        float4 _1527 = source(param_3, uImage, uImageSmplr, v_143);
-        float4 param_4 = _1527;
+        float4 _1545 = source(param_3, uImage, uImageSmplr, v_143);
+        float4 param_4 = _1545;
         float3 param_5 = unpremul(param_4);
         wide += fast::clamp((2.5 * luma(param_5)) - 1.5, 0.0, 1.0);
     }
@@ -511,36 +513,36 @@ fragment videoLook_out videoLook(videoLook_in in [[stage_in]], constant Params& 
 {
     videoLook_out out = {};
     float2 pos = (in.vPos - v_143.uInner.xy) / v_143.uInner.zw;
-    bool _1995 = all(pos >= float2(0.0));
-    bool _2001;
-    if (_1995)
+    bool _2012 = all(pos >= float2(0.0));
+    bool _2018;
+    if (_2012)
     {
-        _2001 = all(pos <= float2(1.0));
+        _2018 = all(pos <= float2(1.0));
     }
     else
     {
-        _2001 = _1995;
+        _2018 = _2012;
     }
-    bool inside = _2001;
+    bool inside = _2018;
     pos = fast::clamp(pos, float2(0.0), float2(1.0));
     float2 param = pos;
-    float2 _2009 = eyesSource(param, v_143);
-    float2 at = _2009;
+    float2 _2026 = eyesSource(param, v_143);
+    float2 at = _2026;
     float2 param_1 = at;
-    float4 _2013 = source(param_1, uImage, uImageSmplr, v_143);
-    float3 src = _2013.xyz;
+    float4 _2030 = source(param_1, uImage, uImageSmplr, v_143);
+    float3 src = _2030.xyz;
     float3 c = src;
-    bool _2020 = v_143.uLeft.x >= 2.0;
-    bool _2026;
-    if (_2020)
+    bool _2037 = v_143.uLeft.x >= 2.0;
+    bool _2043;
+    if (_2037)
     {
-        _2026 = v_143.uLeft.y > 0.0;
+        _2043 = v_143.uLeft.y > 0.0;
     }
     else
     {
-        _2026 = _2020;
+        _2043 = _2037;
     }
-    if (_2026)
+    if (_2043)
     {
         float param_2 = v_143.uLeft.x;
         float3 param_3 = src;
@@ -549,43 +551,43 @@ fragment videoLook_out videoLook(videoLook_in in [[stage_in]], constant Params& 
         float3 param_6 = sampleLeft(param_2, param_3, uLutLeft, uLutLeftSmplr);
         c = finish(param_4, param_5, param_6);
     }
-    bool _2044 = v_143.uSkin.x > 0.0;
-    bool _2051;
-    if (!_2044)
+    bool _2061 = v_143.uSkin.x > 0.0;
+    bool _2068;
+    if (!_2061)
     {
-        _2051 = v_143.uSkin.z != 0.0;
+        _2068 = v_143.uSkin.z != 0.0;
     }
     else
     {
-        _2051 = _2044;
+        _2068 = _2061;
     }
-    bool _2058;
-    if (!_2051)
+    bool _2075;
+    if (!_2068)
     {
-        _2058 = v_143.uSkin.w != 0.0;
+        _2075 = v_143.uSkin.w != 0.0;
     }
     else
     {
-        _2058 = _2051;
+        _2075 = _2068;
     }
-    bool _2065;
-    if (!_2058)
+    bool _2082;
+    if (!_2075)
     {
-        _2065 = v_143.uMain.z > 0.0;
+        _2082 = v_143.uMain.z > 0.0;
     }
     else
     {
-        _2065 = _2058;
+        _2082 = _2075;
     }
-    if (_2065)
+    if (_2082)
     {
         float2 param_7 = at;
         float param_8 = 0.004999999888241291046142578125;
         float3 blur = fast::clamp(blurAt(param_7, param_8, uImage, uImageSmplr, v_143) + (c - src), float3(0.0), float3(1.0));
         float3 param_9 = c;
         float3 param_10 = blur;
-        float3 _2085 = applySkin(param_9, param_10, v_143);
-        c = _2085;
+        float3 _2102 = applySkin(param_9, param_10, v_143);
+        c = _2102;
     }
     if (v_143.uFx.x > 0.0)
     {

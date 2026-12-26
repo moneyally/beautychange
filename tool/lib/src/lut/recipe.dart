@@ -255,7 +255,10 @@ double softCap(double x, double m) => x / math.sqrt(1 + (x / m) * (x / m));
 
 Rgb protectSkin(Rgb input, Rgb output, double amount) {
   final hsv = rgbToHsv(input);
-  final hueW = 1 - smoothstep(18, 28, (hsv.h - 30).abs());
+  // 연한 색(벽·흰 옷)일수록 색상 경계를 넓고 완만하게: 카메라 색 잡음이 경계를 넘나들며 얼룩이 커지지 않게 (ADR 0021 보탬).
+  final pale = 1 - smoothstep(0.05, 0.18, hsv.s);
+  final far = 180 - ((hsv.h - 30).abs() - 180).abs();
+  final hueW = 1 - smoothstep(18 - 8 * pale, 28 + 42 * pale, far);
   final satW = smoothstep(0.015, 0.05, hsv.s) * (1 - smoothstep(0.7, 0.85, hsv.s));
   final valW = smoothstep(0.02, 0.06, hsv.v); // 어두운 피부(MST 8~10)도 똑같이 보호한다
   final w = hueW * satW * valW * amount;

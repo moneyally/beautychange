@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:bc_tool/bc_tool.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
@@ -261,6 +262,32 @@ void main() {
         hueDelta(srgbToOkLch(dark).h, srgbToOkLch(out).h).abs(),
         lessThan(skinHueCapDeg + 0.01),
       );
+    });
+
+    test('베이지 벽의 색 잡음을 키우지 않는다 (오너 갤럭시에서 벽이 얼룩덜룩했다)', () {
+      final repo = Repo.find();
+      final ice = Recipe.parse(
+        'digicam_ice',
+        loadYamlMap(repo.read('design/filters/digicam_ice.yaml')),
+      );
+      const wall = (r: 0.74, g: 0.72, b: 0.675);
+      final a = srgbToOkLab(wall);
+      final got = <OkLab>[];
+      // 카메라 색 잡음: 밝기는 같고 색만 둘레로 조금씩.
+      for (var i = 0; i < 72; i++) {
+        for (final far in [0.003, 0.006]) {
+          final t = i * math.pi / 36;
+          final c = clampRgb(
+            okLabToSrgb((l: a.l, a: a.a + far * math.cos(t), b: a.b + far * math.sin(t))),
+          );
+          got.add(srgbToOkLab(protectSkin(c, ice.apply(c), 0.9)));
+        }
+      }
+      double mean(double Function(OkLab) of) => got.map(of).reduce((x, y) => x + y) / got.length;
+      final (ma, mb) = (mean((c) => c.a), mean((c) => c.b));
+      final spread = math.sqrt(mean((c) => (c.a - ma) * (c.a - ma) + (c.b - mb) * (c.b - mb)));
+      final put = math.sqrt((0.003 * 0.003 + 0.006 * 0.006) / 2);
+      expect(spread / put, lessThan(1.1), reason: '들어온 잡음의 ${(spread / put).toStringAsFixed(2)}배');
     });
 
     test('피부 보호는 작은 변화는 거의 그대로 두고(얼굴도 따라감) 큰 변화만 상한에서 멈춘다', () {

@@ -96,8 +96,20 @@ const skinChromaCapRatio = 0.1;
 
 double _softCap(double x, double m) => x / math.sqrt(1 + (x / m) * (x / m));
 
+/// 피부 보호 가중치: [skinColorWeight] 에서 색상 경계만 다르다.
+/// 연한 색(벽·흰 옷)일수록 색상 경계를 넓고 완만하게: 카메라 색 잡음이 경계를 넘나들며 얼룩이 커지지 않게 (ADR 0021 보탬).
+double skinGuardWeight(Rgb c) {
+  final hsv = rgbToHsv(c);
+  final pale = 1 - smoothstep(0.05, 0.18, hsv.s);
+  final far = 180 - ((hsv.h - 30).abs() - 180).abs();
+  final hueW = 1 - smoothstep(18 - 8 * pale, 28 + 42 * pale, far);
+  final satW = smoothstep(0.015, 0.05, hsv.s) * (1 - smoothstep(0.7, 0.85, hsv.s));
+  final valW = smoothstep(0.02, 0.06, hsv.v);
+  return hueW * satW * valW;
+}
+
 Rgb protectSkin(Rgb input, Rgb output, double amount) {
-  final w = skinColorWeight(input) * amount;
+  final w = skinGuardWeight(input) * amount;
   if (w <= 0) return output;
   final a = srgbToOkLch(input);
   final b = srgbToOkLch(output);

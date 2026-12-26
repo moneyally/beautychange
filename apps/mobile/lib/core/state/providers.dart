@@ -38,6 +38,7 @@ final cameraEngineProvider = Provider<CameraEngine>(
       source: PluginCameraSource(),
       exporter: ref.watch(dartExporterProvider),
       faces: MeshFrameFaceFinder(fallback: MlKitFrameFaceFinder()),
+      clips: PigeonVideoRenderer(),
       heat: () async => (await ref.read(deviceInfoSourceProvider).info()).thermalLevel,
       soundAllowed: () async =>
           (await ref.read(permissionGatewayProvider).status(PermissionKind.microphone)).usable,

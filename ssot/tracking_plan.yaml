@@ -29,7 +29,7 @@ events:
   - {name: tool_apply, props: {tool: {type: string}, amount: {type: int}, duration_ms: {type: int}}}
   - {name: tool_cancel, props: {tool: {type: string}}}
   - {name: camera_capture, props: {capture_mode: {type: enum, values: [silent, high_quality]}, lens: {type: enum, values: [front, rear]}, beauty_on: {type: bool}, filter_id: {type: string}}}
-  - {name: camera_video, props: {lens: {type: enum, values: [front, rear]}, seconds: {type: int}, sound: {type: bool}, locked: {type: bool}, filter_id: {type: string}}}
+  - {name: camera_video, props: {lens: {type: enum, values: [front, rear]}, seconds: {type: int}, sound: {type: bool}, locked: {type: bool}, loop: {type: bool}, filter_id: {type: string}}}
   - {name: camera_video_save, props: {seconds: {type: int}, wait_ms: {type: int}, ending: {type: enum, values: [saved, shared, cancelled, failed]}}}
   - {name: album_video_save, props: {seconds: {type: int}, wait_ms: {type: int}, trimmed: {type: bool}, speed: {type: int}, ratio: {type: string}, decor: {type: int}, filter_id: {type: string}, ending: {type: enum, values: [saved, shared, cancelled, failed]}}}
   - {name: collage_save, props: {layout: {type: string}, photos: {type: int}, saved: {type: bool}}}

@@ -1,6 +1,7 @@
 // 동영상 굽기가 진짜 기기 그래픽에서 계산대로 되나 (tool/device/video_probe/make.sh 가 만든 작은 앱에서 돈다, ADR 0048).
 // 구운 영상은 바깥으로 꺼내 tool/device/video_probe/check.py 가 픽셀로 견준다.
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:flutter/services.dart';
@@ -168,6 +169,46 @@ void main() {
     expect(fast.duration.inMilliseconds, closeTo(500, 120));
     expect(fastTimes.last, lessThan(620));
     await hand('fast', fast.path);
+
+    // 2-4) 장면 다섯 장을 갔다가 되돌아오게 (왔다갔다 찍기, ADR 0063). 장면 k = 회색 바탕에 빨간 네모가 32k 자리.
+    const cw = 208;
+    const ch = 352;
+    final frames = BytesBuilder(copy: false);
+    for (var k = 0; k < 5; k++) {
+      final f = Uint8List(cw * ch * 3 ~/ 2)
+        ..fillRange(0, cw * ch, 60 + k * 30)
+        ..fillRange(cw * ch, cw * ch * 3 ~/ 2, 128);
+      for (var y = 96; y < 160; y++) {
+        for (var x = k * 32; x < k * 32 + 48; x++) {
+          f[y * cw + x] = 63; // 빨강 (BT.709 좁은 범위)
+          if (y.isEven && x.isEven) {
+            final c = cw * ch + (y ~/ 2) * cw + x;
+            f[c] = 102;
+            f[c + 1] = 240;
+          }
+        }
+      }
+      frames.add(f);
+    }
+    final raw = File('${dir.path}/frames.nv12')..writeAsBytesSync(frames.takeBytes());
+    ClipJob loop(List<int> order) => ClipJob(
+      framesPath: raw.path,
+      outPath: '${dir.path}/loop.mp4',
+      width: cw,
+      height: ch,
+      order: order,
+      fps: 10,
+      bitrate: 4000000,
+    );
+    watch = Stopwatch()..start();
+    final looped = await renderer.clip(loop(const [0, 1, 2, 3, 4, 3, 2, 1]));
+    say('PROBE: 왔다갔다 ${watch.elapsedMilliseconds}ms · 길이 ${looped.duration.inMilliseconds}ms');
+    expect(looped.duration.inMilliseconds, 800);
+    await hand('loop', looped.path);
+    await expectLater(
+      renderer.clip(loop(const [0, 9])),
+      throwsA(isA<EngineException>().having((e) => e.code, 'code', EngineErrorCode.decode)),
+    );
 
     // 3) 도는 중엔 새 일을 거절하고, 멈추면 cancelled 로 끝나고, 그 뒤 다시 구울 수 있다.
     VideoRenderJob again(String name) => VideoRenderJob(

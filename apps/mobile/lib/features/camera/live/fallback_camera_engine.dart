@@ -7,7 +7,8 @@ import 'package:edit_core/edit_core.dart';
 
 /// 네이티브 카메라 엔진 먼저, 이 빌드에 없으면(unsupported) 실시간 카메라 엔진 (ADR 0023).
 /// 저장기의 LiveFallbackRenderEngine 과 같은 생각: 엔진이 붙으면 코드 수정 없이 그쪽으로 간다.
-class FallbackCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngine {
+class FallbackCameraEngine
+    implements CameraEngine, LiveCameraView, VideoCameraEngine, LoopCameraEngine {
   new(this.native, this.live);
 
   final CameraEngine native;
@@ -76,6 +77,14 @@ class FallbackCameraEngine implements CameraEngine, LiveCameraView, VideoCameraE
   @override
   Future<VideoShot> stopVideo() =>
       canRecord ? live.stopVideo() : throw const EngineException(EngineErrorCode.unsupported);
+
+  @override
+  bool get canLoop => identical(_active, live) && live.canLoop;
+
+  @override
+  Future<VideoShot> takeLoop({void Function()? onTaken}) => canLoop
+      ? live.takeLoop(onTaken: onTaken)
+      : throw const EngineException(EngineErrorCode.unsupported);
 
   @override
   Future<void> setZoom(double ratio) => _current.setZoom(ratio);

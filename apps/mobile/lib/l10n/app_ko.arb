@@ -5781,5 +5781,74 @@
   "videoEditRatioHint": "영상을 밀어서 보일 곳을 맞춰 주세요",
   "@videoEditRatioHint": {
     "description": "비율을 고른 뒤 안내"
+  },
+  "shootWays": "찍는 방식",
+  "@shootWays": {
+    "description": "찍기 화면 왼쪽 도구: 사진·왔다갔다·네컷·손 떼고 고르는 줄 열기"
+  },
+  "shootPhoto": "사진",
+  "@shootPhoto": {
+    "description": "찍는 방식: 톡 = 사진, 꾹 = 동영상"
+  },
+  "shootLoop": "왔다갔다",
+  "@shootLoop": {
+    "description": "찍는 방식: 앞으로 갔다가 되돌아오는 짧은 영상 (다른 서비스 이름을 쓰지 않는다)"
+  },
+  "shootFour": "네컷",
+  "@shootFour": {
+    "description": "찍는 방식: 저절로 네 장 찍어 네컷 틀에 담기"
+  },
+  "shootHandsFree": "손 떼고",
+  "@shootHandsFree": {
+    "description": "찍는 방식: 셔터를 누르고 있지 않아도 되는 동영상"
+  },
+  "shootLoopHint": "톡 누르고 1초만 움직여 보세요",
+  "@shootLoopHint": {
+    "description": "왔다갔다를 골랐을 때 셔터 위 안내"
+  },
+  "shootFourHint": "{seconds}초마다 저절로 네 장 찍혀요",
+  "@shootFourHint": {
+    "description": "네컷을 골랐을 때 셔터 위 안내",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "shootHandsFreeHint": "톡 누르면 시작, 다시 누르면 끝나요",
+  "@shootHandsFreeHint": {
+    "description": "손 떼고를 골랐을 때 셔터 위 안내"
+  },
+  "shootLoopFailed": "찍지 못했어요. 다시 눌러 주세요.",
+  "@shootLoopFailed": {
+    "description": "왔다갔다 찍기가 안 됐을 때"
+  },
+  "shootLoopMaking": "영상 만드는 중",
+  "@shootLoopMaking": {
+    "description": "왔다갔다를 묶는 동안 (화면 읽기용)"
+  },
+  "shootFourLeft": "{total}장 중 {done}장 찍었어요",
+  "@shootFourLeft": {
+    "description": "네컷 진행 (화면 읽기용)",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "shootFourProTitle": "PRO 효과가 켜져 있어요",
+  "@shootFourProTitle": {
+    "description": "무료 사용자가 PRO 필터·얼굴 효과를 켠 채 네컷을 누를 때"
+  },
+  "shootFourProBody": "네컷은 무료 필터와 효과로 바로 찍을 수 있어요. 지금 모습 그대로는 PRO 에서 돼요.",
+  "@shootFourProBody": {
+    "description": "위 창 설명"
+  },
+  "shootFourWithout": "빼고 찍기",
+  "@shootFourWithout": {
+    "description": "PRO 효과를 끄고 네컷 시작"
   }
 }

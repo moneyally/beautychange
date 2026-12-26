@@ -79,6 +79,16 @@ if int(v.get("nb_frames") or 0) > 18:
     bad.append("fast: 1초에 30장을 넘는다")
 same("두 배 빠르게 (0.5초부터)", frame(f"{out}/fast.mp4", 0.25), src, 6.0)
 
+v, audio, dur = probe(f"{out}/loop.mp4")
+print("loop", v["width"], v["height"], "소리", audio, f"{dur:.2f}초", v.get("nb_frames"))
+if audio or abs(dur - 0.8) > 0.11 or int(v.get("nb_frames") or 0) != 8:
+    bad.append("loop: 길이·장수·소리")
+# -ss 는 그 시각 뒤 첫 장이라 반 칸 앞을 부른다.
+for i, k in enumerate((0, 1, 2, 3, 4, 3, 2, 1)):
+    want = np.full((352, 208, 3), (60 + k * 30 - 16) * 255 / 219)
+    want[96:160, k * 32:k * 32 + 48] = (255, 0, 0)
+    same(f"왔다갔다 {i}번째 = 장면 {k}", frame(f"{out}/loop.mp4", max(0, i / 10 - 0.05)), want, 6.0)
+
 if bad:
     print("실패:\n - " + "\n - ".join(bad))
     sys.exit(1)

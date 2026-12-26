@@ -169,6 +169,38 @@ class VideoFile {
   final Duration duration;
 }
 
+/// 카메라 장면을 정한 차례대로 묶은 소리 없는 영상 (왔다갔다 찍기, ADR 0063).
+@immutable
+class ClipJob {
+  const new({
+    required this.framesPath,
+    required this.outPath,
+    required this.width,
+    required this.height,
+    required this.order,
+    required this.fps,
+    this.bitrate = 12000000,
+  });
+
+  /// NV12 장면(밝기 [width]×[height] → 색 반 크기, BT.709 좁은 범위)을 이어 붙인 파일.
+  final String framesPath;
+  final String outPath;
+
+  /// 짝수여야 한다 (H.264).
+  final int width;
+  final int height;
+
+  /// 보여 줄 차례: 파일 속 몇 번째 장면인지.
+  final List<int> order;
+  final int fps;
+  final int bitrate;
+}
+
+/// 장면 → 영상. 기기 하드웨어로 묶는다.
+abstract interface class ClipMaker {
+  Future<VideoFile> clip(ClipJob job);
+}
+
 /// 찍은 동영상에 느낌을 입혀 다시 굽는다. 기기 하드웨어로 풀고 그리고 묶는다.
 abstract interface class VideoRenderer {
   /// 한 번에 하나. 도는 중이면 `busy`, [cancel] 하면 `cancelled` 로 끝난다.
@@ -177,7 +209,7 @@ abstract interface class VideoRenderer {
   Future<void> cancel();
 }
 
-class PigeonVideoRenderer implements VideoRenderer {
+class PigeonVideoRenderer implements VideoRenderer, ClipMaker {
   new({VideoHostApi? api, BinaryMessenger? messenger})
     : _api = api ?? VideoHostApi(binaryMessenger: messenger),
       _messenger = messenger;
@@ -217,16 +249,35 @@ class PigeonVideoRenderer implements VideoRenderer {
           ),
         ),
       );
-      return VideoFile(
-        path: r.path,
-        width: r.width,
-        height: r.height,
-        duration: Duration(milliseconds: r.durationMs),
-      );
+      return _file(r);
     } finally {
       VideoFlutterApi.setUp(null, binaryMessenger: _messenger);
     }
   }
+
+  @override
+  Future<VideoFile> clip(ClipJob job) async => _file(
+    await guardEngine(
+      () => _api.clip(
+        ClipMsg(
+          framesPath: job.framesPath,
+          outPath: job.outPath,
+          width: job.width,
+          height: job.height,
+          order: Int32List.fromList(job.order),
+          fps: job.fps,
+          bitrate: job.bitrate,
+        ),
+      ),
+    ),
+  );
+
+  static VideoFile _file(VideoResultMsg r) => VideoFile(
+    path: r.path,
+    width: r.width,
+    height: r.height,
+    duration: Duration(milliseconds: r.durationMs),
+  );
 
   static Float64List _box(Rect r) => Float64List.fromList([r.left, r.top, r.width, r.height]);
 

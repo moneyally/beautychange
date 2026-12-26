@@ -32,10 +32,13 @@ import 'package:material_ui/material_ui.dart';
 /// 콜라주 만들기 한 화면 (ADR 0049). 사진을 고르고 들어오면 바로 한 장으로 놓여 있고,
 /// 아래 탭으로 틀·비율·여백·필터를, 사진을 누르면 그 사진만 고친다.
 class CollagePage extends ConsumerStatefulWidget {
-  const new({super.key, this.photos = const []});
+  const new({super.key, this.photos = const [], this.layout});
 
   /// 고른 사진 경로 (순서대로).
   final List<String> photos;
+
+  /// 처음 틀 (네컷 찍기에서 오면 네컷 카드). 없으면 사진 수에 맞는 첫 틀.
+  final String? layout;
 
   @override
   ConsumerState<CollagePage> createState() => _CollagePageState();
@@ -75,6 +78,9 @@ class _CollagePageState extends ConsumerState<CollagePage> {
       paper: collagePapers.first,
       footer: DateFormat('yyyy.MM.dd').format(DateTime.now()),
     );
+    if (builtInCollages.where((l) => l.id == widget.layout).firstOrNull case final l?) {
+      _c = _c.withLayout(l).collage;
+    }
     _pictures.want(_photos);
     for (final p in photos) {
       unawaited(_center(p.path));

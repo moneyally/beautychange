@@ -287,8 +287,26 @@ class FakeDeviceInfo implements DeviceInfoSource {
 }
 
 /// 가짜 동영상 굽기. 부탁받은 일을 적어 두고 [gate] 가 있으면 그때까지 기다린다.
-class FakeVideoRenderer implements VideoRenderer {
+class FakeVideoRenderer implements VideoRenderer, ClipMaker {
   final List<VideoRenderJob> jobs = [];
+
+  /// 왔다갔다로 묶어 달라고 한 일과 그때 장면 파일의 크기.
+  final List<ClipJob> clips = [];
+  final List<int> clipBytes = [];
+
+  @override
+  Future<VideoFile> clip(ClipJob job) async {
+    clips.add(job);
+    clipBytes.add(File(job.framesPath).lengthSync());
+    if (failWith case final code?) throw EngineException(code, 'fake');
+    return VideoFile(
+      path: job.outPath,
+      width: job.width,
+      height: job.height,
+      duration: Duration(milliseconds: job.order.length * 1000 ~/ job.fps),
+    );
+  }
+
   Completer<void>? gate;
   EngineErrorCode? failWith;
   int cancels = 0;

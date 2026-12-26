@@ -24,13 +24,16 @@ enum CameraStatus { idle, opening, ready, needsPermission, failed }
 /// 동영상을 찍는 중 (ADR 0048).
 @immutable
 class Recording {
-  const new({this.locked = false, this.sound = false});
+  const new({this.locked = false, this.sound = false, this.loop = false});
 
   /// 손을 떼도 계속 찍는다 (옆 자물쇠로 밀었다).
   final bool locked;
 
   /// 소리도 담고 있나.
   final bool sound;
+
+  /// 왔다갔다 찍기 (1.2초 뒤 저절로 끝난다).
+  final bool loop;
 }
 
 @immutable
@@ -471,7 +474,8 @@ class CameraController extends Notifier<CameraViewState> {
     }
   }
 
-  Future<CaptureResult?> capture() async {
+  /// [review] false = 확인 화면을 띄우지 않는다 (네컷은 네 장을 다 찍고 콜라주에서 본다).
+  Future<CaptureResult?> capture({bool review = true}) async {
     if (state.status != CameraStatus.ready || state.capturing || state.recording != null) {
       return null;
     }
@@ -503,6 +507,10 @@ class CameraController extends Notifier<CameraViewState> {
         beautyOn: _beautyApplied,
         filterId: state.slot.trackId,
       );
+      if (!review) {
+        state = state.copyWith(capturing: false);
+        return r;
+      }
       final fx = state.faces.isEmpty ? null : state.faceEffect;
       state = state.copyWith(capturing: false, lastCapture: () => r, capturedFaceEffect: () => fx);
       return r;
@@ -583,7 +591,7 @@ class CameraController extends Notifier<CameraViewState> {
 
   Future<void> _finishOnce() async {
     final r = state.recording;
-    if (r == null) return;
+    if (r == null || r.loop) return;
     _stopTimers();
     final keep = _longEnough;
     final started = _since;
@@ -601,12 +609,65 @@ class CameraController extends Notifier<CameraViewState> {
         seconds: started.elapsed.inSeconds,
         sound: shot.hasSound,
         locked: r.locked,
+        loop: false,
         filterId: state.slot.trackId,
       );
       state = state.copyWith(recording: () => null, lastVideo: () => shot);
     } on EngineException catch (e) {
       state = state.copyWith(recording: () => null, error: () => e.code);
     }
+  }
+
+  /// 이 엔진이 왔다갔다를 찍을 수 있나.
+  bool get canLoop => switch (_engine) {
+    final LoopCameraEngine v => v.canLoop,
+    _ => false,
+  };
+
+  /// 왔다갔다: 1.2초를 모아 앞뒤로 도는 영상으로 만들고 동영상 확인 화면을 띄운다 (ADR 0063). 못 찍으면 false.
+  Future<bool> shootLoop() async {
+    if (state.status != CameraStatus.ready ||
+        state.capturing ||
+        state.recording != null ||
+        state.lastCapture != null ||
+        state.lastVideo != null ||
+        !canLoop) {
+      return false;
+    }
+    state = state.copyWith(recording: () => const Recording(loop: true), error: () => null);
+    void idle() => state = state.copyWith(recording: () => null, capturing: false);
+    try {
+      final shot = await (_engine as LoopCameraEngine).takeLoop(
+        // 다 모았다: 고리를 내리고 묶는 동안 화면을 살짝 어둡게.
+        onTaken: () {
+          if (ref.mounted) state = state.copyWith(recording: () => null, capturing: true);
+        },
+      );
+      if (!ref.mounted) return false;
+      _analytics.cameraVideo(
+        lens: EvCameraVideoLens.values.byName(shot.lens.name),
+        seconds: 1,
+        sound: false,
+        locked: false,
+        loop: true,
+        filterId: state.slot.trackId,
+      );
+      idle();
+      state = state.copyWith(lastVideo: () => shot);
+      return true;
+    } on EngineException {
+      if (ref.mounted) idle();
+      return false;
+    }
+  }
+
+  /// 네컷은 저장한 파일을 콜라주가 쓴다 → 찍기 전에 막는다: 무료로 못 내보내는 필터·얼굴 효과가 켜져 있나.
+  bool get lookNeedsPro {
+    final rights = ref.read(entitlementsProvider);
+    if (rights.isPro) return false;
+    if (state.faceEffect?.tier == ToolTier.pro) return true;
+    final plan = capturePlan(state.layerAt(state.index));
+    return !ref.read(paywallGateProvider).export(plan, rights).allowed;
   }
 
   /// 확인 화면을 닫는다. 구운 파일·원본 파일도 지운다 (저장한 것은 앨범에 따로 있다).

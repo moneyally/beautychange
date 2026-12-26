@@ -297,12 +297,14 @@ class Analytics {
     required int seconds,
     required bool sound,
     required bool locked,
+    required bool loop,
     required String filterId,
   }) => _sink.track('camera_video', {
     'lens': lens.wire,
     'seconds': seconds,
     'sound': sound,
     'locked': locked,
+    'loop': loop,
     'filter_id': filterId,
   });
 

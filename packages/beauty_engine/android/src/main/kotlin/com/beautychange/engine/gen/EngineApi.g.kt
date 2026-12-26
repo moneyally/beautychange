@@ -1509,6 +1509,74 @@ data class VideoResultMsg (
     return "VideoResultMsg(path=$path, width=$width, height=$height, durationMs=$durationMs)"
   }
 }
+
+/**
+ * 카메라 장면 몇 장을 정한 차례대로 묶어 영상으로 (왔다갔다 찍기, ADR 0063).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class ClipMsg (
+  /** NV12(밝기 전부 → 색 반 크기) 장면을 그대로 이어 붙인 파일. 색은 BT.709 좁은 범위. */
+  val framesPath: String,
+  val outPath: String,
+  /** 짝수. */
+  val width: Long,
+  val height: Long,
+  /** 보여 줄 차례 (파일 속 몇 번째 장면인지). */
+  val order: IntArray,
+  val fps: Long,
+  val bitrate: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): ClipMsg {
+      val framesPath = pigeonVar_list[0] as String
+      val outPath = pigeonVar_list[1] as String
+      val width = pigeonVar_list[2] as Long
+      val height = pigeonVar_list[3] as Long
+      val order = pigeonVar_list[4] as IntArray
+      val fps = pigeonVar_list[5] as Long
+      val bitrate = pigeonVar_list[6] as Long
+      return ClipMsg(framesPath, outPath, width, height, order, fps, bitrate)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      framesPath,
+      outPath,
+      width,
+      height,
+      order,
+      fps,
+      bitrate,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as ClipMsg
+    return EngineApiPigeonUtils.deepEquals(this.framesPath, other.framesPath) && EngineApiPigeonUtils.deepEquals(this.outPath, other.outPath) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.order, other.order) && EngineApiPigeonUtils.deepEquals(this.fps, other.fps) && EngineApiPigeonUtils.deepEquals(this.bitrate, other.bitrate)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.framesPath)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.outPath)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.order)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.fps)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.bitrate)
+    return result
+  }
+  override fun toString(): String {
+    return "ClipMsg(framesPath=$framesPath, outPath=$outPath, width=$width, height=$height, order=${order.contentToString()}, fps=$fps, bitrate=$bitrate)"
+  }
+}
 private open class EngineApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -1627,6 +1695,11 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
           VideoResultMsg.fromList(it)
         }
       }
+      152.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          ClipMsg.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -1722,6 +1795,10 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       is VideoResultMsg -> {
         stream.write(151)
+        writeValue(stream, value.toList())
+      }
+      is ClipMsg -> {
+        stream.write(152)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -2379,6 +2456,8 @@ interface SubjectHostApi {
 }
 /** Generated interface from Pigeon that represents a handler of messages from Flutter. */
 interface VideoHostApi {
+  /** 장면을 묶어 소리 없는 H.264 영상으로. */
+  suspend fun clip(request: ClipMsg): VideoResultMsg
   /** 한 번에 하나. 도는 중이면 `busy`, [cancel] 로 멈추면 `cancelled` 오류. */
   suspend fun render(request: VideoRenderMsg): VideoResultMsg
   /** 굽던 것을 멈춘다. 없으면 아무 일도 없다. */
@@ -2393,6 +2472,25 @@ interface VideoHostApi {
     @JvmOverloads
     fun setUp(binaryMessenger: BinaryMessenger, api: VideoHostApi?, messageChannelSuffix: String = "") {
       val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.VideoHostApi.clip$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val requestArg = args[0] as ClipMsg
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.clip(requestArg))
+              } catch (exception: Throwable) {
+                EngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
       run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.beauty_engine.VideoHostApi.render$separatedMessageChannelSuffix", codec)
         if (api != null) {

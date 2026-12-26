@@ -522,8 +522,38 @@ class VideoResultMsg {
   int durationMs;
 }
 
+/// 카메라 장면 몇 장을 정한 차례대로 묶어 영상으로 (왔다갔다 찍기, ADR 0063).
+class ClipMsg {
+  ClipMsg({
+    required this.framesPath,
+    required this.outPath,
+    required this.width,
+    required this.height,
+    required this.order,
+    required this.fps,
+    required this.bitrate,
+  });
+
+  /// NV12(밝기 전부 → 색 반 크기) 장면을 그대로 이어 붙인 파일. 색은 BT.709 좁은 범위.
+  String framesPath;
+  String outPath;
+
+  /// 짝수.
+  int width;
+  int height;
+
+  /// 보여 줄 차례 (파일 속 몇 번째 장면인지).
+  Int32List order;
+  int fps;
+  int bitrate;
+}
+
 @HostApi()
 abstract class VideoHostApi {
+  /// 장면을 묶어 소리 없는 H.264 영상으로.
+  @async
+  VideoResultMsg clip(ClipMsg request);
+
   /// 한 번에 하나. 도는 중이면 `busy`, [cancel] 로 멈추면 `cancelled` 오류.
   @async
   VideoResultMsg render(VideoRenderMsg request);

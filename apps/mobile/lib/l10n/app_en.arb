@@ -1367,5 +1367,19 @@
   "videoEditSpeedHint": "Slow for mood, fast for fun",
   "videoEditRatioOriginal": "Original",
   "videoEditRatioNote": "9:16 fills a phone screen, 1:1 is a square",
-  "videoEditRatioHint": "Drag the video to frame it"
+  "videoEditRatioHint": "Drag the video to frame it",
+  "shootWays": "Ways to shoot",
+  "shootPhoto": "Photo",
+  "shootLoop": "Back & forth",
+  "shootFour": "Four cuts",
+  "shootHandsFree": "Hands-free",
+  "shootLoopHint": "Tap, then move for a second",
+  "shootFourHint": "Takes four shots, one every {seconds}s",
+  "shootHandsFreeHint": "Tap to start, tap again to stop",
+  "shootLoopFailed": "Couldn't take it. Please tap again.",
+  "shootLoopMaking": "Making your video",
+  "shootFourLeft": "{done} of {total} taken",
+  "shootFourProTitle": "A PRO look is on",
+  "shootFourProBody": "Four cuts works right away with free filters and effects. To keep this look, you need PRO.",
+  "shootFourWithout": "Shoot without it"
 }

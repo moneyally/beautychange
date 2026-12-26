@@ -49,6 +49,10 @@ final class VideoHost: VideoHostApi {
     }
   }
 
+  func clip(request: ClipMsg) async throws -> VideoResultMsg {
+    try await Task.detached(priority: .userInitiated) { try await ClipWriter.write(request) }.value
+  }
+
   func cancel() throws {
     lock.withLock {
       overlay?.stop()

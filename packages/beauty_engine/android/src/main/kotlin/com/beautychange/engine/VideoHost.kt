@@ -19,6 +19,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
+import com.beautychange.engine.gen.ClipMsg
 import com.beautychange.engine.gen.FlutterError
 import com.beautychange.engine.gen.PixelsMsg
 import com.beautychange.engine.gen.VideoFlutterApi
@@ -155,6 +156,11 @@ internal class VideoHost(private val context: Context, private val flutter: Vide
         } finally {
             starting = false
         }
+    }
+
+    override suspend fun clip(request: ClipMsg): VideoResultMsg = withContext(Dispatchers.Default) {
+        val length = ClipWriter.write(request, this)
+        VideoResultMsg(request.outPath, request.width, request.height, length)
     }
 
     override fun cancel() {

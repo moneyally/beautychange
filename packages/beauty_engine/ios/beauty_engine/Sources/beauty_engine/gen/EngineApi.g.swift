@@ -1563,6 +1563,76 @@ struct VideoResultMsg: Hashable, CustomStringConvertible {
   }
 }
 
+/// 카메라 장면 몇 장을 정한 차례대로 묶어 영상으로 (왔다갔다 찍기, ADR 0063).
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct ClipMsg: Hashable, CustomStringConvertible {
+  /// NV12(밝기 전부 → 색 반 크기) 장면을 그대로 이어 붙인 파일. 색은 BT.709 좁은 범위.
+  var framesPath: String
+  var outPath: String
+  /// 짝수.
+  var width: Int64
+  var height: Int64
+  /// 보여 줄 차례 (파일 속 몇 번째 장면인지).
+  var order: FlutterStandardTypedData
+  var fps: Int64
+  var bitrate: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> ClipMsg? {
+    let framesPath = pigeonVar_list[0] as! String
+    let outPath = pigeonVar_list[1] as! String
+    let width = pigeonVar_list[2] as! Int64
+    let height = pigeonVar_list[3] as! Int64
+    let order = pigeonVar_list[4] as! FlutterStandardTypedData
+    let fps = pigeonVar_list[5] as! Int64
+    let bitrate = pigeonVar_list[6] as! Int64
+
+    return ClipMsg(
+      framesPath: framesPath,
+      outPath: outPath,
+      width: width,
+      height: height,
+      order: order,
+      fps: fps,
+      bitrate: bitrate
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      framesPath,
+      outPath,
+      width,
+      height,
+      order,
+      fps,
+      bitrate,
+    ]
+  }
+  static func == (lhs: ClipMsg, rhs: ClipMsg) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return EngineApiPigeonInternal.deepEquals(lhs.framesPath, rhs.framesPath) && EngineApiPigeonInternal.deepEquals(lhs.outPath, rhs.outPath) && EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height) && EngineApiPigeonInternal.deepEquals(lhs.order, rhs.order) && EngineApiPigeonInternal.deepEquals(lhs.fps, rhs.fps) && EngineApiPigeonInternal.deepEquals(lhs.bitrate, rhs.bitrate)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("ClipMsg")
+    EngineApiPigeonInternal.deepHash(value: framesPath, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: outPath, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: width, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: height, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: order, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: fps, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: bitrate, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "ClipMsg(framesPath: \(String(describing: framesPath)), outPath: \(String(describing: outPath)), width: \(String(describing: width)), height: \(String(describing: height)), order: \(String(describing: order)), fps: \(String(describing: fps)), bitrate: \(String(describing: bitrate)))"
+  }
+}
+
 private class EngineApiPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -1632,6 +1702,8 @@ private class EngineApiPigeonCodecReader: FlutterStandardReader {
       return VideoRenderMsg.fromList(self.readValue() as! [Any?])
     case 151:
       return VideoResultMsg.fromList(self.readValue() as! [Any?])
+    case 152:
+      return ClipMsg.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -1708,6 +1780,9 @@ private class EngineApiPigeonCodecWriter: FlutterStandardWriter {
       super.writeValue(value.toList())
     } else if let value = value as? VideoResultMsg {
       super.writeByte(151)
+      super.writeValue(value.toList())
+    } else if let value = value as? ClipMsg {
+      super.writeByte(152)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2304,6 +2379,8 @@ class SubjectHostApiSetup {
 }
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.
 protocol VideoHostApi {
+  /// 장면을 묶어 소리 없는 H.264 영상으로.
+  func clip(request: ClipMsg) async throws -> VideoResultMsg
   /// 한 번에 하나. 도는 중이면 `busy`, [cancel] 로 멈추면 `cancelled` 오류.
   func render(request: VideoRenderMsg) async throws -> VideoResultMsg
   /// 굽던 것을 멈춘다. 없으면 아무 일도 없다.
@@ -2316,6 +2393,24 @@ class VideoHostApiSetup {
   /// Sets up an instance of `VideoHostApi` to handle messages through the `binaryMessenger`.
   static func setUp(binaryMessenger: FlutterBinaryMessenger, api: VideoHostApi?, messageChannelSuffix: String = "") {
     let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// 장면을 묶어 소리 없는 H.264 영상으로.
+    let clipChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.VideoHostApi.clip\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      clipChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let requestArg = args[0] as! ClipMsg
+        Task { @MainActor in
+          do {
+            let result = try await api.clip(request: requestArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      clipChannel.setMessageHandler(nil)
+    }
     /// 한 번에 하나. 도는 중이면 `busy`, [cancel] 로 멈추면 `cancelled` 오류.
     let renderChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.beauty_engine.VideoHostApi.render\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

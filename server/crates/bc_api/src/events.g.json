@@ -172,6 +172,9 @@
       "locked": {
         "type": "bool"
       },
+      "loop": {
+        "type": "bool"
+      },
       "filter_id": {
         "type": "string"
       }

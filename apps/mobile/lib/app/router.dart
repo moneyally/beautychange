@@ -114,8 +114,10 @@ abstract final class Routes {
   ).toString();
 
   /// 콜라주. [photos] = 고른 순서대로 (없으면 빈 칸으로 열린다).
-  static String collageWith(List<String> photos) =>
-      photos.isEmpty ? collage : Uri(path: collage, queryParameters: {'p': photos}).toString();
+  /// [layout] = 처음 틀 (네컷 찍기).
+  static String collageWith(List<String> photos, {String? layout}) => photos.isEmpty
+      ? collage
+      : Uri(path: collage, queryParameters: {'p': photos, 'l': ?layout}).toString();
 
   /// 여러 장 보정. [photos] = 고른 순서대로.
   static String batchWith(List<String> photos) =>
@@ -270,6 +272,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: CollagePage(
             key: ValueKey(state.uri.toString()),
             photos: state.uri.queryParametersAll['p'] ?? const [],
+            layout: state.uri.queryParameters['l'],
           ),
         ),
       ),

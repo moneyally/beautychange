@@ -11,6 +11,7 @@ import 'package:beautychange/features/camera/fx/fx_glasses.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
+import 'package:beautychange/features/camera/video/loop_shot.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
@@ -38,6 +39,14 @@ abstract interface class LiveCameraView {
   /// 껐다 켜지 않고 저장 비율만 바꾼다 (실시간 엔진은 같은 해상도로 받고 찍을 때 자른다).
   /// 그렇게 못 하는 엔진이면 false → 부르는 쪽이 카메라를 다시 연다.
   bool setAspectRatio(double ratio);
+}
+
+/// 왔다갔다(앞으로 갔다 되돌아오는 짧은 영상)를 찍을 수 있는 엔진.
+abstract interface class LoopCameraEngine {
+  bool get canLoop;
+
+  /// 지금부터 1.2초를 모아 왔다갔다 하는 영상으로 (ADR 0063). [onTaken] = 다 모았다 (이제 묶기만 남음).
+  Future<VideoShot> takeLoop({void Function()? onTaken});
 }
 
 /// 동영상을 찍을 수 있는 카메라 엔진 (ADR 0048). 네이티브 카메라 엔진이면 아직 없다.
@@ -251,7 +260,8 @@ List<SparklePoint> trackSparkles(
 ///   고화질 촬영을 켰을 때만 기기 사진 찍기 (셔터음이 날 수 있다 — 설정 화면이 알린다).
 /// - 피부 보정(매끈·톤)은 미리보기 셰이더가 그리고 찍은 사진에도 같은 계획으로 넣는다. 얼굴형은 그리지 않는다 ([drawsTool]).
 /// - 얼굴 효과는 얼굴 점 위에 그린다 (ADR 0034).
-class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngine {
+class LiveCameraEngine
+    implements CameraEngine, LiveCameraView, VideoCameraEngine, LoopCameraEngine {
   new({
     required this.source,
     required this.exporter,
@@ -260,6 +270,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
     this.facesEvery = const Duration(milliseconds: 400),
     this.thumbEvery = const Duration(seconds: 2),
     this.heat,
+    this.clips,
     this.heatEvery = const Duration(seconds: 10),
     this.soundAllowed,
     Future<Directory> Function()? captureDir,
@@ -284,6 +295,9 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
   /// (developer.android.com/games/optimize/adpf/thermal). 상태가 바뀌면 [ThermalChanged] 를 보낸다.
   final Future<int> Function()? heat;
   final Duration heatEvery;
+
+  /// 장면을 영상으로 묶는 일 (왔다갔다). 없으면 그 방식을 안 보여 준다.
+  final ClipMaker? clips;
 
   /// 마이크를 이미 허락받았나 (카메라를 열 때마다 본다). 묻는 건 화면이 한다. 없으면 소리 없이.
   final Future<bool> Function()? soundAllowed;
@@ -519,6 +533,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
   void _onFrame(CameraFrame frame) {
     _last = frame;
     final now = _clock();
+    _loop?.add(now, frame);
     final hot = _heat;
     // 찍는 동안엔 띠를 가려 두니 동그라미도 굽지 않는다.
     if (_track == null &&
@@ -812,6 +827,116 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
     }
   }
 
+  _LoopTake? _loop;
+
+  @override
+  bool get canLoop => clips != null;
+
+  @override
+  Future<VideoShot> takeLoop({void Function()? onTaken}) async {
+    final maker = clips;
+    final config = _config;
+    if (maker == null) throw const EngineException(EngineErrorCode.unsupported);
+    if (!_open || config == null || _loop != null || _starting != null) {
+      throw const EngineException(EngineErrorCode.busy);
+    }
+    final front = _lens == CameraLens.front;
+    final unmirror = front && !config.mirrorFront;
+    final aspect = config.aspectRatio;
+    final dir = await _captureDir();
+    final stamp = _clock().microsecondsSinceEpoch;
+    final raw = File('${dir.path}/loop_$stamp.yuv');
+    final sink = raw.openWrite();
+    // 모으는 동안 한 장씩 바꿔 적는다 → 다 모으면 거의 끝나 있다.
+    var writing = Future<void>.value();
+    final take = _loop = _LoopTake((frame) {
+      writing = writing.then((_) async {
+        sink.add(await loopFrame(unmirror ? frame.withMirror(!frame.mirror) : frame, aspect));
+      });
+      // 아래에서 기다리며 받는다. 그 전에 난 오류가 떠돌지 않게.
+      unawaited(writing.catchError((Object _) {}));
+    });
+    try {
+      final took = await take.done.future;
+      _loop = null;
+      onTaken?.call();
+      final frames = take.frames;
+      final (faces, sparkles) = await _marksOf(frames);
+      await writing;
+      await sink.close();
+      final order = loopOrder(frames.length);
+      final fps = loopFps(frames.length, took);
+      final size = loopCrop(frames.first.$2, aspect);
+      final clip = await maker.clip(
+        ClipJob(
+          framesPath: raw.path,
+          outPath: '${dir.path}/loop_$stamp.mp4',
+          width: size.w,
+          height: size.h,
+          order: order,
+          fps: fps,
+        ),
+      );
+      final info = _look.info;
+      final layer = _look.left;
+      final seen = _look.faceEffect != null && faces.any((f) => f.isNotEmpty);
+      final track = loopTrack(order, fps, faces: faces, sparkles: sparkles);
+      return VideoShot(
+        path: clip.path,
+        lens: _lens,
+        flip: false,
+        frame: Size((info?.width ?? 9).toDouble(), (info?.height ?? 16).toDouble()),
+        aspectRatio: aspect,
+        layer: layer,
+        beauty: _worn,
+        track: unmirror ? track.flipped() : track,
+        takenAt: _clock(),
+        hasSound: false,
+        filterId: layer.intensity <= 0 && layer.ops.isEmpty
+            ? null
+            : filterIdOfAsset(layer.lutAsset),
+        faceEffect: seen ? _look.faceEffect : null,
+        faceFx: seen ? _look.faceFx : null,
+      );
+    } on FileSystemException catch (e) {
+      throw EngineException(EngineErrorCode.unknown, e.message);
+    } finally {
+      take.stop();
+      _loop = null;
+      await sink.close().then((_) => raw.delete()).then((_) {}, onError: (Object _) {});
+    }
+  }
+
+  /// 모은 장면마다 얼굴·반짝이 자리 (효과를 켰을 때만). 화면에서 보던 건 한 박자 늦어서 장면마다 다시 찾는다.
+  Future<(List<List<FaceGeometry>>, List<List<SparklePoint>>)> _marksOf(
+    List<(DateTime, CameraFrame)> frames,
+  ) async {
+    final geo = <List<FaceGeometry>>[];
+    final sparkles = <List<SparklePoint>>[];
+    final finder = faces;
+    if (finder != null && _look.faceEffect != null) {
+      final smooth = FaceSmoother();
+      for (final (at, frame) in frames) {
+        final found = await finder.find(frame).catchError((Object _) => const <FaceGeometry>[]);
+        geo.add(smooth.push(found, Duration(microseconds: at.microsecondsSinceEpoch)));
+      }
+    }
+    final fx = _look.effects;
+    if (fx.sparkle > 0) {
+      var last = const <SparklePoint>[];
+      for (final (i, (_, frame)) in frames.indexed) {
+        final (luma, w, h) = uprightLuma(frame);
+        final near = i < geo.length ? geo[i] : _faceGeo;
+        last = trackSparkles(
+          last,
+          findSparklesLuma(luma, w, h, source: fx.sparkleSource, faces: near),
+        );
+        sparkles.add(last);
+      }
+    }
+    return (geo, sparkles);
+  }
+
   static Future<T> _camera<T>(Future<T> Function() call) async {
     try {
       return await call();
@@ -822,6 +947,7 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
 
   Future<void> _stop() async {
     _open = false;
+    _loop?.stop();
     _heatTimer?.cancel();
     _heatTimer = null;
     await faces?.close().catchError((Object _) {});
@@ -836,6 +962,48 @@ class LiveCameraEngine implements CameraEngine, LiveCameraView, VideoCameraEngin
 
   @override
   Future<void> close() => _stop();
+}
+
+/// 왔다갔다 찍기에서 장면을 고르게 모은다.
+class _LoopTake {
+  new(this.onFrame) {
+    _late = Timer(loopTake * 3, stop);
+  }
+
+  final void Function(CameraFrame frame) onFrame;
+  final List<(DateTime, CameraFrame)> frames = [];
+
+  /// 다 모으면 걸린 시간. 카메라가 멈추면 오류.
+  final Completer<Duration> done = Completer();
+
+  /// 카메라가 장면을 안 주면 (뜨거워서 멈춤 등) 끝없이 기다리지 않는다.
+  late final Timer _late;
+
+  void add(DateTime at, CameraFrame frame) {
+    if (done.isCompleted) return;
+    if (frames.isNotEmpty) {
+      final since = at.difference(frames.first.$1);
+      if (since > loopTake) {
+        _end();
+        return;
+      }
+      if (since < loopEvery * frames.length) return;
+    }
+    frames.add((at, frame));
+    onFrame(frame);
+  }
+
+  void _end() {
+    _late.cancel();
+    if (done.isCompleted) return;
+    if (frames.length < loopLeast) {
+      done.completeError(const EngineException(EngineErrorCode.busy, 'too few frames'));
+    } else {
+      done.complete(frames.last.$1.difference(frames.first.$1));
+    }
+  }
+
+  void stop() => _end();
 }
 
 /// 프레임 → 바로 세워 자른 BMP (Isolate 에서). 보낼 수 있는 값만 받는 동기 함수라

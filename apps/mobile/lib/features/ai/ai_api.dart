@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -305,17 +306,29 @@ String newClientKey() {
 
 /// dart:io HttpClient 로 직접 (의존성 없이). 토큰은 기기 설정에 둔다 — 크레딧만 다룰 수 있는 열쇠다.
 class HttpAiApi implements AiApi {
-  new(this.base, this.prefs, {HttpClient? client}) : _http = client ?? HttpClient();
+  new(this.base, this.prefs, {HttpClient? client, this.timeout = const Duration(seconds: 60)})
+    : _http = client ?? HttpClient();
 
   final Uri base;
   final TokenStore prefs;
   final HttpClient _http;
 
-  static const _timeout = Duration(seconds: 60);
+  /// 답이 없을 때 기다리는 시간. 보낼 것이 크면 [_uploadBytesPerSecond] 만큼 더 기다린다.
+  final Duration timeout;
 
+  /// 이보다 느린 통신이면 사진 보내기를 그만둔다 (15MB 에 5분).
+  static const _uploadBytesPerSecond = 50000;
+
+  Future<void>? _ensuring;
+
+  /// 여러 화면이 한꺼번에 불러도 기기는 한 번만 등록한다 (늦은 답이 앞 출입증을 덮지 않게).
   @override
   Future<void> ensureDevice({int? birthYear}) async {
     if (prefs.token != null) return;
+    await (_ensuring ??= _register(birthYear).whenComplete(() => _ensuring = null));
+  }
+
+  Future<void> _register(int? birthYear) async {
     final res = await _send(
       'POST',
       '/v1/devices',
@@ -611,23 +624,27 @@ class HttpAiApi implements AiApi {
     bool auth = true,
   }) async {
     final HttpClientResponse res;
+    final Uint8List data;
+    final token = auth ? prefs.token : null;
+    if (auth && token == null) throw const AiApiException('unauthorized', 401);
+    HttpClientRequest? req;
     try {
-      final req = await _http.openUrl(method, base.resolve(path)).timeout(_timeout);
-      if (auth) {
-        final t = prefs.token;
-        if (t == null) throw const AiApiException('unauthorized', 401);
-        req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $t');
-      }
+      req = await _http.openUrl(method, base.resolve(path)).timeout(timeout);
+      if (token != null) req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       if (contentType != null) req.headers.set(HttpHeaders.contentTypeHeader, contentType);
       if (body != null) req.add(body);
-      res = await req.close().timeout(_timeout);
-    } on AiApiException {
-      rethrow;
+      final upload = Duration(seconds: (body?.length ?? 0) ~/ _uploadBytesPerSecond);
+      res = await req.close().timeout(timeout + upload);
+      // 답을 받다가 멈춰도 끝없이 기다리지 않는다.
+      final bytes = await res
+          .timeout(timeout)
+          .fold<BytesBuilder>(BytesBuilder(copy: false), (b, c) => b..add(c));
+      data = bytes.takeBytes();
     } on Object {
+      // 기다리기만 멈추면 뒤에서 계속 보내져 우리가 모르는 작업이 생긴다 → 보내기도 멈춘다.
+      req?.abort();
       throw const AiApiException('network');
     }
-    final bytes = await res.fold<BytesBuilder>(BytesBuilder(copy: false), (b, c) => b..add(c));
-    final data = bytes.takeBytes();
     if (res.statusCode >= 200 && res.statusCode < 300) return data;
     var code = 'server';
     try {
@@ -637,7 +654,10 @@ class HttpAiApi implements AiApi {
       // 서버가 JSON 이 아닌 오류를 돌려줌 (프록시 등).
     }
     // 기기 토큰이 사라졌을 때만 지운다 (다음에 새로 만든다). 비밀번호가 틀린 401(bad_login)은 토큰과 무관하다.
-    if (res.statusCode == 401 && code == 'unauthorized') await prefs.clear();
+    // 보내는 사이 새 출입증을 받았으면(로그인·다시 등록) 그것은 건드리지 않는다.
+    if (res.statusCode == 401 && code == 'unauthorized' && token != null && token == prefs.token) {
+      await prefs.clear();
+    }
     throw AiApiException(code, res.statusCode);
   }
 }
@@ -679,7 +699,7 @@ class PlatformSecretBox implements SecretBox {
 /// iOS 키체인은 앱을 지워도 남는다. 다시 깔았을 때 지운 사람의 출입증이 살아나지 않게,
 /// 앱과 함께 지워지는 기기 설정에 '설치 표시'가 없으면 출입증부터 지운다.
 class SecureTokenStore implements TokenStore {
-  new _(this._box, this._token);
+  new _(this._box, this._token, {this._unread = false});
 
   static const key = 'device_token.v1';
   static const installedKey = 'device.installed.v1';
@@ -687,12 +707,20 @@ class SecureTokenStore implements TokenStore {
   final SecretBox _box;
   String? _token;
 
+  /// 켤 때 저장소를 못 읽었다 (출입증이 있는지 모른다).
+  bool _unread;
+
+  /// 보안 저장소가 말을 안 들어도 앱은 켜진다 — 그때는 출입증이 없는 것으로 시작한다.
   static Future<SecureTokenStore> load(SecretBox box, SharedPreferences prefs) async {
-    if (prefs.getBool(installedKey) != true) {
-      await box.delete(key);
-      await prefs.setBool(installedKey, true);
+    try {
+      if (prefs.getBool(installedKey) != true) {
+        await box.delete(key);
+        await prefs.setBool(installedKey, true);
+      }
+      return SecureTokenStore._(box, await box.read(key));
+    } on Object {
+      return SecureTokenStore._(box, null, unread: true);
     }
-    return SecureTokenStore._(box, await box.read(key));
   }
 
   @override
@@ -700,6 +728,15 @@ class SecureTokenStore implements TokenStore {
 
   @override
   Future<void> save(String token) async {
+    if (_unread) {
+      // 켤 때만 잠깐 못 읽은 것이면 원래 출입증(크레딧이 달린 것)을 새것으로 덮지 않는다.
+      final old = await _box.read(key);
+      _unread = false;
+      if (old != null) {
+        _token = old;
+        return;
+      }
+    }
     await _box.write(key, token);
     _token = token;
   }

@@ -12,5 +12,6 @@ String aiProblemText(AppLocalizations l, AiProblem p) => switch (p) {
   AiProblem.consent => l.aiConsentOther,
   AiProblem.prompt => l.aiErrorPrompt,
   AiProblem.mask => l.aiErrorMask,
+  AiProblem.missing => l.aiMissing,
   AiProblem.other => l.aiErrorUnavailable,
 };

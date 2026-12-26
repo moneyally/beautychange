@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
+import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/erase_mask.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -20,6 +22,19 @@ Uint8List photoPng(int w, int h) =>
 /// 사진 읽기를 정해진 PNG 로 바꿔 끼운다 (실제 파일·사진 줄이기 없이).
 Override eraseLoader(Uint8List png) =>
     aiErasePhotoLoaderProvider.overrideWithValue((_) async => png);
+
+/// 보내기 답을 [gate] 가 열릴 때까지 붙잡는 서버.
+class _HeldApi extends FakeAiApi {
+  final gate = Completer<void>();
+  bool asked = false;
+
+  @override
+  Future<AiJob> create(AiJobRequest req) async {
+    asked = true;
+    await gate.future;
+    return await super.create(req);
+  }
+}
 
 void main() {
   group('마스크 그림', () {
@@ -107,7 +122,7 @@ void main() {
 
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('ai.erase.send')));
-        for (var i = 0; i < 50 && api.created.isEmpty; i++) {
+        for (var i = 0; i < 50 && app.router.state.matchedLocation != Routes.aiJob; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 20));
           await tester.pump();
         }
@@ -221,6 +236,34 @@ void main() {
         expect(api.created, isEmpty);
         expect(on(tester, 'send'), isTrue, reason: '다시 칠할 수 있다');
       });
+    });
+
+    testWidgets('보내는 동안에도 묻고 나갈 수 있고, 만든 것은 보관함에 남는다', (tester) async {
+      final api = _HeldApi();
+      final app = TestApp(
+        aiApi: api,
+        extraPrefs: {'ai.consent.v1': true},
+        extraOverrides: [eraseLoader(photoPng(60, 40))],
+      );
+      await app.pump(tester, location: Routes.aiEraseWith('/fake/p.jpg'));
+      await tester.drag(find.byKey(const ValueKey('ai.erase.canvas')), const Offset(80, 10));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ai.erase.send')));
+      for (var i = 0; i < 60 && !api.asked; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      expect(api.asked, isTrue);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text(en.collageLeaveGo));
+      await tester.pumpAndSettle();
+      expect(app.router.state.matchedLocation, isNot(Routes.aiErase));
+      api.gate.complete();
+      await tester.pumpAndSettle();
+      expect(app.container.read(aiHistoryProvider).single.jobId, 'job-1');
+      expect(app.router.state.matchedLocation, isNot(Routes.aiJob), reason: '나간 사람을 끌고 가지 않는다');
     });
 
     testWidgets('사진을 못 읽으면 그 이유를 보여 주고 보내기를 막는다', (tester) async {

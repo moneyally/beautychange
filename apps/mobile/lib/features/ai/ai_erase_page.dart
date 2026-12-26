@@ -142,8 +142,8 @@ class _AiErasePageState extends ConsumerState<AiErasePage> {
     }
   }
 
+  /// 보내는 중에도 나갈 수 있다 — 보낸 작업은 보관함에서 이어서 받는다.
   Future<void> _askLeave() async {
-    if (_busy) return;
     if (await confirmLeave(context) && mounted) context.popOrHome();
   }
 

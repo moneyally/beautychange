@@ -8,6 +8,7 @@ import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/gen/legal_gen.dart';
 import 'package:bc_tool/src/gen/output.dart';
 import 'package:bc_tool/src/lut/lut3d.dart';
+import 'package:bc_tool/src/lut/lut_commands.dart';
 import 'package:bc_tool/src/lut/verify.dart';
 import 'package:bc_tool/src/promises.dart';
 import 'package:bc_tool/src/repo.dart';
@@ -505,39 +506,35 @@ void _checkFilters(Ssot s, Issues issues, {required bool release}) {
   final gates = FilterGates.fromYaml(s.gates);
   for (final f in s.filters.filters) {
     final where = 'filters.yaml[${f.id}]';
-    final hasRecipe = s.repo.exists('design/filters/${f.id}.yaml');
-    final hasCube = s.repo.exists('design/filters/${f.id}.cube');
-    if (!hasRecipe && !hasCube) {
-      issues.warn(where, '레시피(design/filters/${f.id}.yaml)나 .cube 원본이 없어요');
+    for (final l in s.filters.lutsOf(f)) {
+      final hasRecipe = s.repo.exists('design/filters/${l.id}.yaml');
+      final hasCube = s.repo.exists('design/filters/${l.id}.cube');
+      if (!hasRecipe && !hasCube) {
+        issues.warn(where, '레시피(design/filters/${l.id}.yaml)나 .cube 원본이 없어요');
+      }
+      if (!s.repo.exists(l.path)) {
+        (release ? issues.error : issues.warn)(where, '${l.path} 이 없어요 (bc_tool lut bake)');
+        continue;
+      }
+      final bytes = s.repo.readBytes(l.path);
+      final key = l.id == f.frontLut ? 'front_sha256' : 'sha256';
+      if (l.sha256 == null) {
+        (release ? issues.error : issues.warn)(where, '$key 이 비어 있어요 (bc_tool lut pack)');
+      } else if (l.sha256 != sha256.convert(bytes).toString()) {
+        issues.error(where, 'LUT 파일 해시가 $key 과 달라요 (bc_tool lut pack)');
+      }
+      if (!release) continue;
+      final lut = Lut3D.fromPng(bytes);
+      if (lut.size != s.filters.lutSize) {
+        issues.error(where, 'LUT 크기 ${lut.size} ≠ ${s.filters.lutSize}');
+      }
+      for (final failure in verifyFilterLut(f, gates, lut, l.intensity).failures) {
+        issues.error(where, '승인 기준(${l.id}): $failure');
+      }
     }
-    if (!s.repo.exists(f.lutFile)) {
-      (release ? issues.error : issues.warn)(where, '${f.lutFile} 이 없어요 (bc_tool lut bake)');
-      continue;
-    }
-    final bytes = s.repo.readBytes(f.lutFile);
-    final hash = sha256.convert(bytes).toString();
-    if (f.sha256 == null) {
-      (release ? issues.error : issues.warn)(where, 'sha256 이 비어 있어요 (bc_tool lut pack)');
-    } else if (f.sha256 != hash) {
-      issues.error(where, 'LUT 파일 해시가 sha256 과 달라요 (bc_tool lut pack)');
-    }
-    if (!release) continue;
-    final lut = Lut3D.fromPng(bytes);
-    if (lut.size != s.filters.lutSize) {
-      issues.error(where, 'LUT 크기 ${lut.size} ≠ ${s.filters.lutSize}');
-    }
-    final report = verifyLut(
-      lut,
-      gates,
-      intensity: f.rear / 100,
-      tonal: f.tonal,
-      grayExempt: f.exempt.contains('gray_ramp'),
-      skinProtect: f.skinProtect / 100,
-      natural: f.toneGuard,
-      naturalSkin: gates.naturalSkinCategories.contains(f.category),
-    );
-    for (final failure in report.failures) {
-      issues.error(where, '승인 기준: $failure');
-    }
+  }
+  if (!release) return;
+  for (final id in staleLuts(s)) {
+    issues.error('design/filters/$id', '원본과 색표가 달라요 (bc_tool lut bake · pack)');
   }
 }

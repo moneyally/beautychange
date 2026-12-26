@@ -405,6 +405,7 @@ class FilterSpec {
     required this.exempt,
     required this.sha256,
     required this.skinProtect,
+    this.frontSha256,
     this.sparkleStyle,
     this.sparkleSource,
     this.toneGuard = false,
@@ -421,6 +422,9 @@ class FilterSpec {
   final bool tonal;
   final List<String> exempt;
   final String? sha256;
+
+  /// 전면 전용 LUT 의 지문.
+  final String? frontSha256;
   final String? sparkleStyle;
   final String? sparkleSource;
 
@@ -495,7 +499,7 @@ class FiltersSpec {
         'filters.yaml[$id].variants',
         f.obj('variants', optional: true),
         errors,
-      )..onlyKeys({'front_lut'});
+      )..onlyKeys({'front_lut', 'front_sha256'});
       final effects = <String, int>{};
       for (final e in f.obj('effects', optional: true).entries) {
         if (!filterEffects.contains(e.key)) {
@@ -528,6 +532,7 @@ class FiltersSpec {
           rear: intensity.integer('rear', min: 0, max: 100),
           front: intensity.optInt('front', min: 0, max: 100),
           frontLut: variants.optStr('front_lut', pattern: RegExp(r'^[a-z0-9_]+$')),
+          frontSha256: variants.optStr('front_sha256', pattern: RegExp(r'^[0-9a-f]{64}$')),
           effects: effects,
           tonal: tonal,
           skinProtect: skin,
@@ -553,7 +558,22 @@ class FiltersSpec {
   final double frontScale;
   final List<CategorySpec> categories;
   final List<FilterSpec> filters;
+
+  /// [f] 가 쓰는 색표 전부: 기본 한 장, 있으면 전면 전용 한 장. 굽기·지문·검사가 모두 이 목록을 돈다.
+  List<LutFile> lutsOf(FilterSpec f) => [
+    (id: f.id, path: f.lutFile, sha256: f.sha256, intensity: f.rear / 100),
+    if (f.frontLut case final front?)
+      (
+        id: front,
+        path: f.frontLutFile!,
+        sha256: f.frontSha256,
+        intensity: (f.front ?? (f.rear * frontScale).round()) / 100,
+      ),
+  ];
 }
+
+/// 색표 한 장: 레시피 id (design/filters/{id}.yaml), PNG 경로, 적어 둔 지문, 앱 기본 강도 (0~1).
+typedef LutFile = ({String id, String path, String? sha256, double intensity});
 
 // ───────────────────────── permissions.yaml ─────────────────────────
 

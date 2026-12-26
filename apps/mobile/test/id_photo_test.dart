@@ -120,7 +120,13 @@ IdPhotoSpec _spec(String id) => builtInIdPhotos.firstWhere((s) => s.id == id);
 void main() {
   late Directory dir;
   late String file;
+
+  /// 피부 보정으로 구운 파일들.
+  final baked = <String>[];
+  var exportFails = false;
   setUp(() {
+    baked.clear();
+    exportFails = false;
     dir = Directory.systemTemp.createTempSync('idphoto');
     file = '${dir.path}/a.png';
     File(file).writeAsBytesSync(_photo());
@@ -136,7 +142,11 @@ void main() {
     faces: FaceStore(face),
     segmenter: segmenter ?? _Segmenter(mask),
     segmentLimit: const Duration(milliseconds: 300),
-    export: (r) async => File(r.sourcePath).copySync(r.outPath),
+    export: (r) async {
+      baked.add(r.outPath);
+      if (exportFails) throw StateError('x');
+      File(r.sourcePath).copySync(r.outPath);
+    },
     media: media ?? FakeMediaLibrary(),
     dirs: () async => AppDirs(dir),
   );
@@ -390,6 +400,27 @@ void main() {
       });
     });
 
+    testWidgets('피부 보정은 사진과 세기마다 한 번만 굽고, 지워졌거나 실패했으면 다시 굽는다', (tester) async {
+      await tester.runAsync(() async {
+        final m = maker();
+        final two = await Future.wait([m.retouched(file, 30), m.retouched(file, 30)]);
+        expect(two.toSet(), hasLength(1));
+        await m.retouched(file, 60);
+        await m.retouched(file, 30);
+        expect(baked, hasLength(2));
+        File(two.first).deleteSync();
+        expect(File(await m.retouched(file, 30)).existsSync(), isTrue);
+        expect(baked, hasLength(3));
+        final other = File(file).copySync('${dir.path}/b.png').path;
+        expect(await m.retouched(other, 30), isNot(two.first), reason: '다른 사람 사진과 섞이지 않게');
+        exportFails = true;
+        await expectLater(m.retouched(other, 60), throwsStateError);
+        exportFails = false;
+        expect(File(await m.retouched(other, 60)).existsSync(), isTrue);
+        expect(await m.retouched(file, 0), file);
+      });
+    });
+
     testWidgets('머리가 사진 위에서 잘렸으면 위를 채우지 않는다', (tester) async {
       await tester.runAsync(() async {
         final full = Uint8List(64 * 64)..fillRange(0, 64 * 64, 255);
@@ -515,6 +546,31 @@ void main() {
       final high = find.byKey(const ValueKey('idPhoto.dpi.600'));
       await tester.scrollUntilVisible(high, 200, scrollable: find.byType(Scrollable).first);
       expect(tester.widget<ChoiceChip>(high).onSelected, isNull);
+    });
+
+    testWidgets('사진을 위아래로 끌면 화면이 아니라 얼굴 자리가 옮겨진다', (tester) async {
+      await openEdit(tester, app(mask: _mask()), 'passport');
+      await work(tester, ready);
+      final photo = find.byKey(const ValueKey('idPhoto.preview'));
+      final list = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      expect(list.maxScrollExtent, greaterThan(0));
+      CustomPainter look() => tester
+          .widget<CustomPaint>(find.descendant(of: photo, matching: find.byType(CustomPaint)).first)
+          .painter!;
+      final before = look();
+      final g = await tester.startGesture(tester.getCenter(photo));
+      for (var i = 0; i < 10; i++) {
+        await g.moveBy(const Offset(0, -4));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(list.pixels, 0);
+      expect(look().shouldRepaint(before), isTrue, reason: '자를 칸이 옮겨졌다');
+      await g.up();
+      await tester.pump();
+      // 사진 밖을 끌면 그대로 넘어간다.
+      await tester.drag(find.text(en.idPhotoMoveHint), const Offset(0, -120));
+      await tester.pump();
+      expect(list.pixels, greaterThan(0));
     });
 
     testWidgets('저장하면 크기를 알려 준다', (tester) async {

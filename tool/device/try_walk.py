@@ -54,12 +54,49 @@ def tap(word, wait=25):
     raise AssertionError(f'{word} 를 못 찾음')
 
 
+def show_face(turn):
+    """카메라에 비칠 그림을 바꿔 끼운다. 흉내 폰은 웹캠 그림의 왼쪽 360칸만 세로 화면에 보여 준다."""
+    from PIL import Image
+    im = Image.new('RGB', (640, 480), (150, 140, 135))
+    im.paste(Image.open(FACE).convert('RGB').resize((330, 330)).rotate(90 * turn), (15, 75))
+    im.save('/tmp/face_new.jpg', quality=95)
+    os.replace('/tmp/face_new.jpg', '/tmp/face.jpg')
+
+
+def turned(name):
+    """찍은 화면 속 얼굴이 바로 선 것에서 몇 번(90도) 돌아가 있나, 얼마나 닮았나."""
+    from PIL import Image, ImageOps
+    # 미리보기는 화면 폭 꽉 찬 3:4 칸이다 (위에서 425). 그림은 그 안에서 (45, 225)~(1035, 1215).
+    seen = Image.open(f'{OUT}/{name}.png').convert('L').crop((200, 650, 1035, 1640)).resize((40, 40))
+    face = Image.open(FACE).convert('L').resize((990, 990))
+    def like(a, b):
+        a, b = list(a.getdata()), list(b.getdata())
+        ma, mb = sum(a) / len(a), sum(b) / len(b)
+        up = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+        return up / max((sum((x - ma) ** 2 for x in a) * sum((y - mb) ** 2 for y in b)) ** .5, 1e-9)
+    # 왼쪽 단추 줄(200칸까지)은 뺀다.
+    best = max((like(seen, f.rotate(90 * t).crop((155, 0, 990, 990)).resize((40, 40))), t)
+               for f in (face, ImageOps.mirror(face)) for t in range(4))
+    print('방향', name, best, flush=True)
+    return best[1], best[0]
+
+
 def face_effect():
-    """셀카 카메라에 비친 얼굴에 효과가 그려지나 (카메라에 얼굴 사진을 물렸을 때만).
+    """셀카 카메라에 비친 얼굴에 효과가 제자리에 그려지나 (카메라에 얼굴 사진을 물렸을 때만).
 
     글리터는 쉬지 않고 반짝여서 화면 글자를 읽는 도구(uiautomator)가 '화면이 안 멈춘다'며 옛 화면을 돌려준다.
-    → 효과를 켠 뒤로는 글자를 읽지 않고, 얼굴 숫자·셔터 자리는 켜기 전에 읽어 두고, 그다음은 찍어서 눈으로 본다.
+    → 누를 자리는 효과를 켜기 전에 다 읽어 두고, 켠 뒤로는 찍어서 눈으로 본다.
+    흉내 폰은 한 장 그리는 데 2초가 걸려 효과가 몇 초 늦게 붙는다 → 얼굴은 바로 세워 가만히 둔다.
     """
+    for turn in range(4):
+        show_face(turn)
+        time.sleep(9)
+        shot('5_turn')
+        t, like = turned('5_turn')
+        if t == 0 and like > 0.5:
+            break
+    else:
+        raise AssertionError('카메라에 얼굴이 바로 서지 않음')
     seen = ''
     end = time.time() + 60
     while time.time() < end and not re.search(r'얼굴 [1-9]', seen):
@@ -68,20 +105,40 @@ def face_effect():
     print('숫자:', seen.replace('&#10;', ' | '), flush=True)
     assert re.search(r'얼굴 [1-9]', seen), '카메라에 비친 얼굴을 못 찾음'
     assert '윤곽' not in seen, '얼굴 점 모델이 이 폰에서 안 켜짐'
+
+    def place(names, word):
+        hit = [n for n in names if n[0].split('&#10;')[0].strip() == word] or [n for n in names if word in n[0]]
+        assert hit, f'{word} 자리를 못 찾음: {[n[0][:16] for n in names][:30]}'
+        return hit[0][1], hit[0][2]
+
     names = nodes()
-    shutter = next((n for n in names if '촬영' in n[0]), None)
-    if shutter is None:
-        # 셔터 이름을 못 읽어도 화면은 찍는다 (찍는 화면 가운데 큰 단추, 4_camera.png 에서 잰 자리).
-        print('셔터 못 읽음 | 보이는 것:', [n[0][:24] for n in names], flush=True)
-        shutter = ('촬영', 540, 2016)
+    button = place(names, '효과')
+    shutter = next(((n[1], n[2]) for n in names if '촬영' in n[0]), (540, 2016))
     tap('효과')
     time.sleep(8)
-    tap('은빛 이슬')
-    # 고르면 판이 저절로 닫힌다. 얼굴 사진은 6초마다 90도씩 돈다 → 바로 선 것도 찍히게.
-    for k in range(10):
-        time.sleep(4)
+    picks = []
+    for tab, word in (('글리터', '은빛 이슬'), ('안경', None), ('동물', None), ('보석·볼', None)):
+        at = place(nodes(), tab)
+        adb('shell', 'input', 'tap', str(at[0]), str(at[1]))
+        time.sleep(5)
+        now = nodes()
+        # 이름을 모르는 묶음은 '효과 없음' 바로 오른쪽 칸.
+        none = place(now, '효과 없음')
+        row = sorted((n for n in now if abs(n[2] - none[1]) < 40 and n[1] > none[0] + 60), key=lambda n: n[1])
+        cell = place(now, word) if word else (row[0][1], row[0][2])
+        picks.append((tab, at, cell))
+        print('칸', tab, cell, [n[0][:12] for n in row[:3]], flush=True)
+    adb('shell', 'input', 'keyevent', 'BACK')
+    time.sleep(4)
+    for k, (tab, at, cell) in enumerate(picks):
+        for x, y in (button, at, cell):
+            adb('shell', 'input', 'tap', str(x), str(y))
+            time.sleep(9)
+        time.sleep(8)
         shot(f'5_face_{k}')
-    adb('shell', 'input', 'tap', str(shutter[1]), str(shutter[2]))
+        time.sleep(5)
+        shot(f'5_face_{k}b')
+    adb('shell', 'input', 'tap', str(shutter[0]), str(shutter[1]))
 
 
 def edit_face():

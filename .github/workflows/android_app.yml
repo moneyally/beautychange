@@ -37,7 +37,7 @@ jobs:
           build() { flutter build apk --release --target-platform android-x64 -t lib/main_try.dart; }
           build || { sleep 30; build; }
           mkdir -p "$GITHUB_WORKSPACE/out"
-      # 흉내 폰 앞 카메라에 얼굴 사진(우리 가상 인물)을 물린다. 흉내 폰이 웹캠을 옆으로 뉘어 보여 줘서 네 방향을 6초씩 돌린다.
+      # 흉내 폰 앞 카메라에 얼굴 사진(우리 가상 인물)을 물린다. 방향은 검사 스크립트가 맞춘다 (try_walk.py show_face).
       - name: 얼굴이 비치는 카메라
         run: |
           echo "FRONT=emulated" >> "$GITHUB_ENV"
@@ -52,17 +52,9 @@ jobs:
           # 장치가 생긴 뒤 udev 가 권한을 다시 정한다 → 다 끝난 다음에 연다.
           sudo udevadm settle; sleep 1; sudo chmod 666 /dev/video0; ls -l /dev/video0
           python3 -m pip install -q --break-system-packages pillow
-          python3 - <<'PY'
-          from PIL import Image
-          face = Image.open('apps/mobile/assets/brand/face_model.webp').convert('RGB')
-          for i in range(4):
-              im = Image.new('RGB', (640, 480), (150, 140, 135))
-              f = face.resize((440, 440)).rotate(90 * i)
-              im.paste(f, (100, 20))
-              for k in range(60):
-                  im.save(f'/tmp/face_{i * 60 + k:03d}.jpg', quality=95)
-          PY
-          nohup ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -framerate 10 -i /tmp/face_%03d.jpg -r 20 -pix_fmt yuyv422 -f v4l2 /dev/video0 > /tmp/ff.log 2>&1 &
+          python3 -c "from PIL import Image; Image.new('RGB', (640, 480), (150, 140, 135)).save('/tmp/face.jpg')"
+          # 그림 한 장을 되풀이해 읽는다 → 검사 스크립트가 파일만 바꿔 끼우면 카메라에 비친 모습이 바뀐다.
+          nohup ffmpeg -hide_banner -loglevel error -re -loop 1 -framerate 15 -i /tmp/face.jpg -pix_fmt yuyv422 -f v4l2 /dev/video0 > /tmp/ff.log 2>&1 &
           sleep 4
           cat /tmp/ff.log; v4l2-ctl -d /dev/video0 --all | head -30 || true
           if pgrep ffmpeg; then echo "FRONT=webcam0" >> "$GITHUB_ENV"; fi

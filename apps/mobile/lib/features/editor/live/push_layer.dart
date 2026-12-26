@@ -107,6 +107,8 @@ class _PushLayerState extends State<PushLayer> {
 
   Offset _base(Offset p, Size box) {
     final b = widget.recipe.outToBase(widget.baseW, widget.baseH, box, p);
+    // 밀기는 저장될 값 그대로 긋는다. 그리기·모자이크는 제 자릿수로 저장한다.
+    if (!widget.brush.dots) return Offset(PushStroke.cut(b.dx), PushStroke.cut(b.dy));
     return Offset(b.dx.clamp(0.0, 1.0), b.dy.clamp(0.0, 1.0));
   }
 
@@ -135,12 +137,13 @@ class _PushLayerState extends State<PushLayer> {
       return;
     }
     final b = widget.brush;
+    final r = _radius(box);
     setState(() => _finger = e.localPosition);
     _put(
       PushStroke(
         mode: b.mode,
-        r: _radius(box),
-        k: b.strength,
+        r: b.dots ? r : PushStroke.radius(PushStroke.cut(r)),
+        k: b.dots ? b.strength : PushStroke.cut(b.strength),
         points: [_base(e.localPosition, box)],
       ),
     );

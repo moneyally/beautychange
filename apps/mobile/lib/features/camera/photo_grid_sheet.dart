@@ -56,7 +56,13 @@ Future<GalleryPick?> showPhotoGridSheet(
   ),
   clipBehavior: Clip.antiAlias,
   sheetAnimationStyle: const AnimationStyle(duration: BcMotion.sheet),
-  builder: (_) => _PhotoGrid(limited: limited, maxSelect: maxSelect, oneFirst: oneFirst),
+  // 손잡이는 격자가 직접 그린다 (끌면 창이 커진다).
+  showDragHandle: false,
+  // 늘 검은 바탕이라 단추도 어두운 화면 것으로 — 밝은 화면 단추를 쓰면 검정 위 검정이 된다.
+  builder: (_) => Theme(
+    data: buildTheme(Brightness.dark),
+    child: _PhotoGrid(limited: limited, maxSelect: maxSelect, oneFirst: oneFirst),
+  ),
 );
 
 /// 한 번에 불러오는 장 수. 4열 기준 15줄.
@@ -193,8 +199,6 @@ class _PhotoGridState extends ConsumerState<_PhotoGrid> {
                           OutlinedButton(
                             key: const ValueKey('gallery.multi'),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: p.onCamera,
-                              side: BorderSide(color: p.onCameraMuted),
                               minimumSize: const Size(BcSize.touchTarget, BcSize.touchTarget),
                             ),
                             onPressed: () => setState(() => _multi = true),

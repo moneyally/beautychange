@@ -57,9 +57,14 @@ def tap(word, wait=25):
 def edit_face():
     """얼굴 사진을 골라 얼굴 도구를 쓴다. 얼굴 찾기 부품이 죽어 있으면 못 찾았다는 말이 뜬다."""
     tap('사진 보정')
-    tap(' 사진')
+    time.sleep(3)
+    # 방금 찍은 것이 맨 앞, 넣어 둔 얼굴 사진이 그다음이다.
+    photos = [n for n in nodes() if re.search(r'\d+일 사진$', n[0])]
+    assert len(photos) >= 2, f'사진 고르는 창에 {len(photos)}장'
+    shot('8_grid')
+    adb('shell', 'input', 'tap', str(photos[1][1]), str(photos[1][2]))
     time.sleep(8)
-    shot('8_editor')
+    shot('8_open')
     tap('얼굴형')
     tap('얼굴 갸름')
     seen = ' '.join(n[0] for n in nodes())

@@ -1609,7 +1609,14 @@ class _Message extends StatelessWidget {
         ),
         if (action != null && onAction != null) ...[
           const SizedBox(height: BcSpace.lg),
-          FilledButton(onPressed: () => unawaited(onAction!()), child: Text(action!)),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: BcTheme.of(context).onCamera,
+              foregroundColor: BcTheme.of(context).camera,
+            ),
+            onPressed: () => unawaited(onAction!()),
+            child: Text(action!),
+          ),
         ],
       ],
     ),

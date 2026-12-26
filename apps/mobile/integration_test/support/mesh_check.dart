@@ -1,4 +1,4 @@
-// 얼굴 표면 점 478개를 이 기기가 진짜로 찾나 (ADR 0062). device_test 와 mesh_probe_test 가 같이 쓴다.
+// 얼굴 표면 점 478개를 이 기기가 진짜로 찾나 (ADR 0062). device_test 와 mesh_probe_main 이 같이 쓴다.
 import 'dart:typed_data';
 import 'dart:ui';
 

@@ -144,7 +144,7 @@ void main() {
 
     // 얼굴 효과 (ADR 0062): 표면 점 478개를 이 기기가 진짜로 찾나. 견본 얼굴에 미리 재 둔 점과 견준다.
     // 인텔 맥의 흉내 아이폰에는 이 부품이 없다(부품을 만든 쪽이 애플칩용만 준다) → 거기서는 윤곽으로 넘어가는지만 보고,
-    // 진짜로 도는지는 애플칩 흉내 폰에서 `mesh_probe_test.dart` 가 본다.
+    // 진짜로 도는지는 애플칩 흉내 폰에서 `mesh_probe_main.dart` 가 본다.
     final model = await container.read(faceModelProvider.future);
     if (Abi.current() == Abi.iosX64) {
       final got = await MeshFrameFaceFinder(fallback: _Outline(model.face)).still(model.image);

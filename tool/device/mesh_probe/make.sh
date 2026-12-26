@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 얼굴 점 찾기만 떼어 낸 작은 앱을 만든다. 앱 전체는 다른 얼굴 부품(ML Kit)이 애플칩 흉내 폰용을 안 줘서 거기서 못 돌린다.
+# 폰 안에서 도는 모델(얼굴 점·머리카락·구도)만 떼어 낸 작은 앱을 만든다. 앱 전체는 다른 얼굴 부품(ML Kit)이 애플칩 흉내 폰용을 안 줘서 거기서 못 돌린다.
 #   tool/device/mesh_probe/make.sh <만들 폴더>
 # 코드는 복사만 한다 — 원본은 apps/mobile. 앱 이름을 같게 해 import 를 그대로 쓴다.
 set -euo pipefail
@@ -11,9 +11,9 @@ cd "$out"
 rm -rf test && mkdir -p assets/models assets/brand integration_test/support
 cp "$app"/assets/models/*.tflite assets/models/
 cp "$app/assets/brand/face_model.webp" assets/brand/
-cp "$app/integration_test/mesh_probe_test.dart" integration_test/
+cp "$app/integration_test/mesh_probe_main.dart" integration_test/
 cp "$app/integration_test/support/mesh_check.dart" integration_test/support/
-# 시험이 닿는 파일만.
+# 거기서 닿는 파일만.
 APP="$app" python3 - <<'PY'
 import os, re, shutil
 app = os.environ['APP']
@@ -25,7 +25,7 @@ def go(p):
     shutil.copy(f'{app}/{p}', p)
     for m in re.findall(r"^(?:import|export|part) '([^']+)'", open(p).read(), re.M):
         if m.startswith('package:beautychange/'): go('lib/' + m.split('/', 1)[1])
-go('integration_test/mesh_probe_test.dart')
+go('integration_test/mesh_probe_main.dart')
 go('integration_test/support/mesh_check.dart')
 print(len(seen), 'files')
 PY

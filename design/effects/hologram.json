@@ -1,1 +1,1 @@
-{"skin":{"smooth":45,"texture":45},"layers":[{"scatter":{"per":1900,"size":0.0145,"where":[{"all":true}],"iri":0.9,"low":0.92,"shape":["flake","chip","hex"],"cross":0.08,"crossSize":9}}]}
+{"skin":{"smooth":45,"texture":45},"eyes":35,"layers":[{"scatter":{"per":1900,"size":0.0145,"where":[{"all":true}],"iri":0.9,"low":0.92,"shape":["flake","chip","hex"],"cross":0.08,"crossSize":9}}]}

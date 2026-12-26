@@ -16,6 +16,12 @@ layout(std140, binding = 0) uniform Params {
   vec4 uGrain;
   vec4 uPair;
   vec4 uInner;
+  vec4 uEye0;
+  vec4 uEye1;
+  vec4 uEye2;
+  vec4 uEye3;
+  vec4 uEye4;
+  vec4 uEye5;
 };
 #else
 #define BC_TEX(n)
@@ -35,6 +41,13 @@ uniform vec4 uGrain;
 uniform vec4 uPair;
 // 나가는 그림에서 영상이 놓일 자리 0~1 (왼쪽·위·너비·높이). 종이 테두리가 있으면 그만큼 안쪽.
 uniform vec4 uInner;
+// 눈 크기: 눈마다 가운데 0~1, 반지름(가로 비율), 세기.
+uniform vec4 uEye0;
+uniform vec4 uEye1;
+uniform vec4 uEye2;
+uniform vec4 uEye3;
+uniform vec4 uEye4;
+uniform vec4 uEye5;
 #endif
 
 BC_TEX(1) uniform sampler2D uImage;
@@ -91,14 +104,15 @@ void main() {
   vec2 pos = (vPos - uInner.xy) / uInner.zw;
   bool inside = all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, vec2(1.0)));
   pos = clamp(pos, 0.0, 1.0);
-  vec3 src = source(pos).rgb;
+  vec2 at = eyesSource(pos);
+  vec3 src = source(at).rgb;
   vec3 c = src;
   if (uLeft.x >= 2.0 && uLeft.y > 0.0) c = finish(uLeft, src, sampleLeft(uLeft.x, src));
   if (uSkin.x > 0.0 || uSkin.z != 0.0 || uSkin.w != 0.0 || uShine > 0.0) {
-    vec3 blur = clamp(blurAt(pos, 1.0 / 200.0) + (c - src), 0.0, 1.0);
+    vec3 blur = clamp(blurAt(at, 1.0 / 200.0) + (c - src), 0.0, 1.0);
     c = applySkin(c, blur);
   }
-  if (uSoft.x > 0.0) c = mix(c, clamp(blurAt(pos, uSoft.y) + (c - src), 0.0, 1.0), uSoft.x);
+  if (uSoft.x > 0.0) c = mix(c, clamp(blurAt(at, uSoft.y) + (c - src), 0.0, 1.0), uSoft.x);
   if (uHalation > 0.0) c = 1.0 - (1.0 - c) * halationAt(pos, floor(pos * uSize) + 0.5);
   if (uBloom.x > 0.0) c = 1.0 - (1.0 - c) * bloomAt(pos, floor(pos * uSize) + 0.5);
   // 효과 (live_effects.dart paintEffects 순서): 플래시 닷지 → 곱하기·빛 샘·비네트 → 알갱이 → 먼지·날짜 → 얼굴 효과·반짝이.

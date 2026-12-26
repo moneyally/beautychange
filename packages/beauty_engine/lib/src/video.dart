@@ -119,6 +119,7 @@ class VideoRenderJob {
     this.speed = 1,
     this.overlay,
     this.overlayFps = 30,
+    this.eyes,
   });
 
   final String sourcePath;
@@ -152,6 +153,10 @@ class VideoRenderJob {
   /// 움직이는 겹침(얼굴 효과·반짝이)을 그 시각마다 그려 준다. null 이면 없다.
   final Future<Pixels> Function(Duration at)? overlay;
   final int overlayFps;
+
+  /// 눈 크기 (ADR 0064): 1초에 [eyesFps] 칸, 칸마다 눈 여섯 × (가운데 x·y 0~1, 반지름(너비 비율), 세기). null 이면 없다.
+  final Float64List? eyes;
+  static const eyesFps = 30;
 }
 
 @immutable
@@ -240,6 +245,8 @@ class PigeonVideoRenderer implements VideoRenderer, ClipMaker {
             grainGray: look.grainGray._msg(),
             grainColor: look.grainColor._msg(),
             overlayFps: job.overlay == null ? 0 : job.overlayFps,
+            eyes: job.eyes ?? Float64List(0),
+            eyesFps: VideoRenderJob.eyesFps,
             bitrate: job.bitrate,
             sound: job.sound,
             startMs: job.start.inMilliseconds,

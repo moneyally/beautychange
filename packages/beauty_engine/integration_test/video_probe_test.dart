@@ -1,7 +1,7 @@
 // 동영상 굽기가 진짜 기기 그래픽에서 계산대로 되나 (tool/device/video_probe/make.sh 가 만든 작은 앱에서 돈다, ADR 0048).
 // 구운 영상은 바깥으로 꺼내 tool/device/video_probe/check.py 가 픽셀로 견준다.
 import 'dart:io';
-import 'dart:typed_data' show BytesBuilder;
+import 'dart:typed_data' show BytesBuilder, Float64List;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:flutter/services.dart';
@@ -169,6 +169,23 @@ void main() {
     expect(fast.duration.inMilliseconds, closeTo(500, 120));
     expect(fastTimes.last, lessThan(620));
     await hand('fast', fast.path);
+
+    // 2-3-1) 눈 크기 (ADR 0064): 1초부터만 두 자리를 키우고 줄인다.
+    final eyes = Float64List(61 * 24);
+    for (var cell = 30; cell < 61; cell++) {
+      eyes.setAll(cell * 24, const [0.5, 0.4, 0.3, 0.6, 0.25, 0.8, 0.2, -0.5]);
+    }
+    final eyed = await renderer.render(
+      VideoRenderJob(
+        sourcePath: clip.path,
+        outPath: '${dir.path}/eyes.mp4',
+        width: 360,
+        height: 640,
+        look: lookOf(),
+        eyes: eyes,
+      ),
+    );
+    await hand('eyes', eyed.path);
 
     // 2-4) 장면 다섯 장을 갔다가 되돌아오게 (왔다갔다 찍기, ADR 0063). 장면 k = 회색 바탕에 빨간 네모가 32k 자리.
     const cw = 208;

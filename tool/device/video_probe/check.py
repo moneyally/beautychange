@@ -79,6 +79,31 @@ if int(v.get("nb_frames") or 0) > 18:
     bad.append("fast: 1초에 30장을 넘는다")
 same("두 배 빠르게 (0.5초부터)", frame(f"{out}/fast.mp4", 0.25), src, 6.0)
 
+
+
+def eyed(img, eyes):
+    # 눈 크기: 셰이더와 같은 식으로 읽을 자리를 옮겨 사이를 섞어 읽는다.
+    h, w = img.shape[:2]
+    x, y = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    for cx, cy, r, a in eyes:
+        dx, dy = x - cx, y - cy
+        t = np.hypot(dx, dy * h / w) / r - 1
+        k = np.where(t < 0, 1 - t * t * a, 1)
+        x, y = cx + dx * k, cy + dy * k
+    fx, fy = np.clip(x * w - 0.5, 0, w - 1.001), np.clip(y * h - 0.5, 0, h - 1.001)
+    x0, y0 = fx.astype(int), fy.astype(int)
+    u, v = (fx - x0)[..., None], (fy - y0)[..., None]
+    return ((img[y0, x0] * (1 - u) + img[y0, x0 + 1] * u) * (1 - v)
+            + (img[y0 + 1, x0] * (1 - u) + img[y0 + 1, x0 + 1] * u) * v)
+
+
+late = frame(clip, 1.5)
+want = eyed(late, [(0.5, 0.4, 0.3, 0.6), (0.25, 0.8, 0.2, -0.5)])
+same("눈 크기 전 (0.5초)", frame(f"{out}/eyes.mp4", 0.5), frame(clip, 0.5), 3.0)
+# 큰 눈 자리만 떼어 견준다 (전체로 재면 안 키워도 넘어간다).
+near = np.s_[152:360, 80:280]
+same("눈 크기 (1.5초)", frame(f"{out}/eyes.mp4", 1.5)[near], want[near], 3.0)
+
 v, audio, dur = probe(f"{out}/loop.mp4")
 print("loop", v["width"], v["height"], "소리", audio, f"{dur:.2f}초", v.get("nb_frames"))
 if audio or abs(dur - 0.8) > 0.11 or int(v.get("nb_frames") or 0) != 8:

@@ -76,9 +76,11 @@ def tune(k, layers):
 def skin(layers):
     only = all('glasses' in l for l in layers)
     return {'smooth': 30 if only else 45, 'texture': 45}
+DARK = {'aviator', 'browline_sun', 'flower_sun', 'heart_sun', 'oval_sun', 'star_sun'}  # 렌즈가 어두워 눈이 안 보인다
+eyes = lambda k: {} if k in DARK else {'eyes': 35}
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for f in os.listdir(OUT):
         if f.endswith('.json') and f[:-5] not in E: print('남는 파일', f)
-    for k, v in E.items(): open(f'{OUT}/{k}.json', 'w').write(json.dumps({'skin': skin(v), 'layers': tune(k, v)}, ensure_ascii=False, separators=(',', ':')) + '\n')
+    for k, v in E.items(): open(f'{OUT}/{k}.json', 'w').write(json.dumps({'skin': skin(v), **eyes(k), 'layers': tune(k, v)}, ensure_ascii=False, separators=(',', ':')) + '\n')
     print(len(E), '개')

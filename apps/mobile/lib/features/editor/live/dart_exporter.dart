@@ -46,16 +46,18 @@ class DartExporter {
 
   /// [lens] 는 카메라 찍기에서만 — 전면 전용 LUT 를 쓰는 필터가 미리보기와 같은 색이 되게.
   /// [overlay] 는 카메라 얼굴 효과처럼 결과 그림 위(효과 다음, 날짜·워터마크 아래)에 그릴 것 (ADR 0034).
+  /// [known] 은 이 사진에서 이미 찾은 얼굴 — 얼굴형은 다시 찾지 않고 그 얼굴로 (카메라에서 보던 것과 똑같이).
   Future<ExportResult> export(
     ExportRequest request, {
     CameraLens lens = CameraLens.rear,
     void Function(Canvas canvas, Size size)? overlay,
+    List<FaceGeometry>? known,
   }) async {
     var (w, h) = (0, 0);
     // 그래픽이 덜 그린 채 돌려준 그림은 저장하지 않고 다시 그린다 (solid_render.dart).
     final rgba = await solidPixels(source: request.sourcePath, () async {
       final Uint8List px;
-      (px, w, h) = await render(request, lens: lens, overlay: overlay);
+      (px, w, h) = await render(request, lens: lens, overlay: overlay, known: known);
       return px;
     });
     final png = request.format == ImageFormat.png;
@@ -71,8 +73,9 @@ class DartExporter {
     ExportRequest request, {
     required CameraLens lens,
     void Function(Canvas canvas, Size size)? overlay,
+    List<FaceGeometry>? known,
   }) async {
-    final out = await image(request, lens: lens, overlay: overlay);
+    final out = await image(request, lens: lens, overlay: overlay, known: known);
     final (w, h) = (out.width, out.height);
     final data = await out.toByteData();
     out.dispose();
@@ -101,6 +104,7 @@ class DartExporter {
     ExportRequest request, {
     CameraLens lens = CameraLens.rear,
     void Function(Canvas canvas, Size size)? overlay,
+    List<FaceGeometry>? known,
   }) async {
     final limit = request.maxLongEdge > 0
         ? math.min(request.maxLongEdge, maxLongEdge)
@@ -128,7 +132,7 @@ class DartExporter {
     var mask = r.depth.isNone ? null : (await person?.call(request.sourcePath))?.clone();
     // 얼굴형: 미리보기와 같은 순서 — 원본·필터 그림을 같은 휘기로 (필터는 픽셀마다라 순서가 달라도 같은 색).
     if (r.reshape != noReshape || !r.reshapeOwn.isEmpty) {
-      final found = await faces.facesFor(request.sourcePath);
+      final found = known ?? await faces.facesFor(request.sourcePath);
       final program = hasWarp(found, r.reshape, own: r.reshapeOwn) ? await liveWarpProgram() : null;
       if (program != null) {
         final warped = await warpImage(program, base, found, r.reshape, own: r.reshapeOwn);

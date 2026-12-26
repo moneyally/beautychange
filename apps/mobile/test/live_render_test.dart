@@ -612,6 +612,7 @@ class _RecordingExporter extends DartExporter {
     ExportRequest request, {
     CameraLens lens = CameraLens.rear,
     void Function(Canvas canvas, Size size)? overlay,
+    List<FaceGeometry>? known,
   }) async {
     calls++;
     return ExportResult(path: request.outPath, width: 1, height: 1, renderHash: request.plan.hash);

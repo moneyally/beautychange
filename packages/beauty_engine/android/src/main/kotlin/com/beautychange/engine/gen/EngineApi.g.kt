@@ -1357,6 +1357,12 @@ data class VideoRenderMsg (
   val grainColor: PixelsMsg,
   /** 0 이면 움직이는 겹침(얼굴 효과·반짝이)이 없다. 있으면 1초에 이만큼 [VideoFlutterApi.overlayAt] 으로 묻는다. */
   val overlayFps: Long,
+  /**
+   * 눈 크기 (ADR 0064): 1초에 [eyesFps] 칸, 칸마다 눈 여섯 × (가운데 x, y, 반지름, 세기). 비었으면 없음.
+   * 시각은 나가는 영상 기준이고, 끝을 넘으면 마지막 칸.
+   */
+  val eyes: DoubleArray,
+  val eyesFps: Long,
   val bitrate: Long,
   /** false 면 소리를 빼고 저장한다. */
   val sound: Boolean,
@@ -1386,13 +1392,15 @@ data class VideoRenderMsg (
       val grainGray = pigeonVar_list[12] as PixelsMsg
       val grainColor = pigeonVar_list[13] as PixelsMsg
       val overlayFps = pigeonVar_list[14] as Long
-      val bitrate = pigeonVar_list[15] as Long
-      val sound = pigeonVar_list[16] as Boolean
-      val startMs = pigeonVar_list[17] as Long
-      val endMs = pigeonVar_list[18] as Long
-      val maxFps = pigeonVar_list[19] as Long
-      val speed = pigeonVar_list[20] as Double
-      return VideoRenderMsg(sourcePath, outPath, width, height, crop, inner, mirror, params, lut, dodge, tone, stamp, grainGray, grainColor, overlayFps, bitrate, sound, startMs, endMs, maxFps, speed)
+      val eyes = pigeonVar_list[15] as DoubleArray
+      val eyesFps = pigeonVar_list[16] as Long
+      val bitrate = pigeonVar_list[17] as Long
+      val sound = pigeonVar_list[18] as Boolean
+      val startMs = pigeonVar_list[19] as Long
+      val endMs = pigeonVar_list[20] as Long
+      val maxFps = pigeonVar_list[21] as Long
+      val speed = pigeonVar_list[22] as Double
+      return VideoRenderMsg(sourcePath, outPath, width, height, crop, inner, mirror, params, lut, dodge, tone, stamp, grainGray, grainColor, overlayFps, eyes, eyesFps, bitrate, sound, startMs, endMs, maxFps, speed)
     }
   }
   fun toList(): List<Any?> {
@@ -1412,6 +1420,8 @@ data class VideoRenderMsg (
       grainGray,
       grainColor,
       overlayFps,
+      eyes,
+      eyesFps,
       bitrate,
       sound,
       startMs,
@@ -1428,7 +1438,7 @@ data class VideoRenderMsg (
       return true
     }
     val other = other as VideoRenderMsg
-    return EngineApiPigeonUtils.deepEquals(this.sourcePath, other.sourcePath) && EngineApiPigeonUtils.deepEquals(this.outPath, other.outPath) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.crop, other.crop) && EngineApiPigeonUtils.deepEquals(this.inner, other.inner) && EngineApiPigeonUtils.deepEquals(this.mirror, other.mirror) && EngineApiPigeonUtils.deepEquals(this.params, other.params) && EngineApiPigeonUtils.deepEquals(this.lut, other.lut) && EngineApiPigeonUtils.deepEquals(this.dodge, other.dodge) && EngineApiPigeonUtils.deepEquals(this.tone, other.tone) && EngineApiPigeonUtils.deepEquals(this.stamp, other.stamp) && EngineApiPigeonUtils.deepEquals(this.grainGray, other.grainGray) && EngineApiPigeonUtils.deepEquals(this.grainColor, other.grainColor) && EngineApiPigeonUtils.deepEquals(this.overlayFps, other.overlayFps) && EngineApiPigeonUtils.deepEquals(this.bitrate, other.bitrate) && EngineApiPigeonUtils.deepEquals(this.sound, other.sound) && EngineApiPigeonUtils.deepEquals(this.startMs, other.startMs) && EngineApiPigeonUtils.deepEquals(this.endMs, other.endMs) && EngineApiPigeonUtils.deepEquals(this.maxFps, other.maxFps) && EngineApiPigeonUtils.deepEquals(this.speed, other.speed)
+    return EngineApiPigeonUtils.deepEquals(this.sourcePath, other.sourcePath) && EngineApiPigeonUtils.deepEquals(this.outPath, other.outPath) && EngineApiPigeonUtils.deepEquals(this.width, other.width) && EngineApiPigeonUtils.deepEquals(this.height, other.height) && EngineApiPigeonUtils.deepEquals(this.crop, other.crop) && EngineApiPigeonUtils.deepEquals(this.inner, other.inner) && EngineApiPigeonUtils.deepEquals(this.mirror, other.mirror) && EngineApiPigeonUtils.deepEquals(this.params, other.params) && EngineApiPigeonUtils.deepEquals(this.lut, other.lut) && EngineApiPigeonUtils.deepEquals(this.dodge, other.dodge) && EngineApiPigeonUtils.deepEquals(this.tone, other.tone) && EngineApiPigeonUtils.deepEquals(this.stamp, other.stamp) && EngineApiPigeonUtils.deepEquals(this.grainGray, other.grainGray) && EngineApiPigeonUtils.deepEquals(this.grainColor, other.grainColor) && EngineApiPigeonUtils.deepEquals(this.overlayFps, other.overlayFps) && EngineApiPigeonUtils.deepEquals(this.eyes, other.eyes) && EngineApiPigeonUtils.deepEquals(this.eyesFps, other.eyesFps) && EngineApiPigeonUtils.deepEquals(this.bitrate, other.bitrate) && EngineApiPigeonUtils.deepEquals(this.sound, other.sound) && EngineApiPigeonUtils.deepEquals(this.startMs, other.startMs) && EngineApiPigeonUtils.deepEquals(this.endMs, other.endMs) && EngineApiPigeonUtils.deepEquals(this.maxFps, other.maxFps) && EngineApiPigeonUtils.deepEquals(this.speed, other.speed)
   }
 
   override fun hashCode(): Int {
@@ -1448,6 +1458,8 @@ data class VideoRenderMsg (
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.grainGray)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.grainColor)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.overlayFps)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.eyes)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.eyesFps)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.bitrate)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.sound)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.startMs)
@@ -1457,7 +1469,7 @@ data class VideoRenderMsg (
     return result
   }
   override fun toString(): String {
-    return "VideoRenderMsg(sourcePath=$sourcePath, outPath=$outPath, width=$width, height=$height, crop=${crop.contentToString()}, inner=${inner.contentToString()}, mirror=$mirror, params=${params.contentToString()}, lut=$lut, dodge=$dodge, tone=$tone, stamp=$stamp, grainGray=$grainGray, grainColor=$grainColor, overlayFps=$overlayFps, bitrate=$bitrate, sound=$sound, startMs=$startMs, endMs=$endMs, maxFps=$maxFps, speed=$speed)"
+    return "VideoRenderMsg(sourcePath=$sourcePath, outPath=$outPath, width=$width, height=$height, crop=${crop.contentToString()}, inner=${inner.contentToString()}, mirror=$mirror, params=${params.contentToString()}, lut=$lut, dodge=$dodge, tone=$tone, stamp=$stamp, grainGray=$grainGray, grainColor=$grainColor, overlayFps=$overlayFps, eyes=${eyes.contentToString()}, eyesFps=$eyesFps, bitrate=$bitrate, sound=$sound, startMs=$startMs, endMs=$endMs, maxFps=$maxFps, speed=$speed)"
   }
 }
 

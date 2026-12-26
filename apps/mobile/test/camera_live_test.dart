@@ -14,6 +14,7 @@ import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
+import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/camera/live_thumbs.dart';
 import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
@@ -22,6 +23,7 @@ import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -92,14 +94,19 @@ class RecordingExporter extends DartExporter {
   /// 요청마다 받은 얼굴 효과 그리기 (없으면 null).
   final List<void Function(Canvas canvas, Size size)?> overlays = [];
 
+  /// 요청마다 같이 받은 얼굴.
+  final List<List<FaceGeometry>?> known = [];
+
   @override
   Future<ExportResult> export(
     ExportRequest request, {
     CameraLens lens = CameraLens.rear,
     void Function(Canvas canvas, Size size)? overlay,
+    List<FaceGeometry>? known,
   }) async {
     requests.add(request);
     overlays.add(overlay);
+    this.known.add(known);
     this.lens = lens;
     final file = File(request.sourcePath);
     if (request.sourcePath.endsWith('.bmp')) source = img.decodeBmp(await file.readAsBytes());
@@ -522,6 +529,7 @@ void main() {
       double split = 1,
       List<double> skin = const [0, 0, 0, 0, 0],
       List<double> glow = const [0, 0, 0, 0],
+      List<double>? eyes,
     }) async {
       final prog = (await liveCameraProgram())!;
       final w = input.width.toDouble();
@@ -529,11 +537,23 @@ void main() {
       final shader = prog.fragmentShader()
         ..setFloat(0, w)
         ..setFloat(1, h);
-      for (final (i, v) in [...left, ...right, split, ...skin, ...glow].indexed) {
+      for (final (i, v) in [
+        ...left,
+        ...right,
+        split,
+        ...skin,
+        ...glow,
+        0.0,
+        ...eyes ?? Float64List(maxEyes * 4),
+      ].indexed) {
         shader.setFloat(2 + i, v);
       }
       shader
-        ..setImageSampler(0, input)
+        ..setImageSampler(
+          0,
+          input,
+          filterQuality: eyes == null ? ui.FilterQuality.none : ui.FilterQuality.low,
+        )
         ..setImageSampler(1, lutL)
         ..setImageSampler(2, lutR);
       final rec = ui.PictureRecorder();
@@ -731,6 +751,59 @@ void main() {
       }
       return out;
     }
+
+    testWidgets('눈 크기: 편집기의 눈 크기와 같은 그림, 눈 둘레 밖은 그대로 (ADR 0064)', (tester) async {
+      const w = 300;
+      const h = 400;
+      // 부드러운 무늬 — 읽는 자리가 조금만 달라도 값이 달라진다.
+      final src = Uint8List(w * h * 4);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          src.setAll((y * w + x) * 4, [
+            (128 + 100 * math.sin(x / 3)).round(),
+            (128 + 100 * math.cos(y / 3)).round(),
+            (x + y) * 255 ~/ (w + h),
+            255,
+          ]);
+        }
+      }
+      final face = testFace();
+      final (live, editor) = (await tester.runAsync(() async {
+        final input = await imageOf(src, w, h);
+        final blank = await imageOf(Uint8List.fromList(const [0, 0, 0, 255]), 1, 1);
+        const size = Size(300, 400);
+        final live = await runShader(
+          input,
+          blank,
+          blank,
+          left: [0, 0, 0, 0],
+          right: [0, 0, 0, 0],
+          eyes: eyeUniforms([face], 0.8, whole: size, box: size),
+        );
+        final warped = await warpImage((await liveWarpProgram())!, input, [
+          face,
+        ], const Reshape({eyeTool: 0.8}));
+        return (live, (await warped.toByteData())!.buffer.asUint8List());
+      }))!;
+      int gap(Uint8List a, Uint8List b, int x, int y) {
+        final i = (y * w + x) * 4;
+        return [for (var k = 0; k < 3; k++) (a[i + k] - b[i + k]).abs()].reduce(math.max);
+      }
+
+      final eye = face.leftEyeCenter;
+      final (ex, ey) = ((eye.dx * w).round(), (eye.dy * h).round());
+      var moved = 0;
+      for (var y = ey - 20; y < ey + 20; y++) {
+        for (var x = ex - 20; x < ex + 20; x++) {
+          expect(gap(live, editor, x, y), lessThan(4), reason: '$x,$y');
+          moved = math.max(moved, gap(live, src, x, y));
+        }
+      }
+      expect(moved, greaterThan(12), reason: '눈은 정말 커졌다');
+      for (final (x, y) in const [(10, 10), (290, 390), (150, 300)]) {
+        expect(gap(live, src, x, y), 0, reason: '눈에서 먼 $x,$y');
+      }
+    });
 
     testWidgets('피부 매끈: 피부 잔결은 줄이고, 파란 칸·어두운 경계는 그대로 둔다 (필터 없어도)', (tester) async {
       // 흐림 반경 = 긴 변/200 이라 실제 미리보기만큼 큰 그림으로.
@@ -1168,45 +1241,44 @@ void main() {
       await e.close();
     });
 
-    test('효과를 켜면 피부도 같이 매끈해지고(미리보기·찍은 사진 둘 다), 사람이 정한 매끈이 있으면 그 값이 이긴다', () async {
+    test('눈 크기: 얼굴 효과가 없어도 얼굴을 쉬지 않고 따라가고, 찍은 사진은 화면에서 보던 그 얼굴로 키운다 (ADR 0064)', () async {
       final source = FakeCameraSource(width: 40);
       final exporter = RecordingExporter();
+      final finder = FakeFaces([testFace(cx: 0.3)]);
       final e = LiveCameraEngine(
         source: source,
         exporter: exporter,
-        faces: FakeFaces([testFace()]),
+        faces: finder,
         captureDir: () async => dir,
       );
-      await e.open(const CameraConfig(lens: CameraLens.front));
-      expect(e.liveLook.skin, noSkin);
-      await e.setFaceEffect(fx('silver_dew'));
-      final own = e.liveLook.skin.smooth;
-      expect(own, greaterThan(0.2));
-      source.onFrame!(nv21(40, 40, (x, y) => 120, mirror: true));
-      await Future<void>.delayed(Duration.zero);
-      await e.capture();
-      int? smoothOf(ExportRequest r) => [
-        for (final s in r.plan.steps)
-          if (s.tool.id == 'skin.smooth') s.params['amount'] as int?,
-      ].firstOrNull;
-      expect(smoothOf(exporter.requests.first)! / 100, closeTo(own, 1e-6), reason: '보이는 그대로 저장');
-      await e.setBeautyPlan(
-        RenderPlan.build(
-          EditStack.empty.apply(
-            EditOp(
-              id: 'u',
-              type: 'skin.smooth',
-              params: const {'amount': 12, 'texture': 35},
-              createdAt: DateTime.utc(2026),
-            ),
+      await e.open(const CameraConfig(lens: CameraLens.front, mirrorFront: false, aspectRatio: 1));
+      final eyes = RenderPlan.build(
+        EditStack.empty.apply(
+          EditOp(
+            id: 'u',
+            type: eyeTool,
+            params: const {'amount': 40},
+            createdAt: DateTime.utc(2026),
           ),
         ),
       );
-      expect(e.liveLook.skin.smooth, closeTo(0.12, 1e-6));
-      await e.setBeautyPlan(RenderPlan.build(EditStack.empty));
-      expect(e.liveLook.skin.smooth, own);
+      await e.setBeautyPlan(eyes);
+      expect(e.liveLook.eyes, closeTo(0.4, 1e-6));
+      source.onFrame!(nv21(40, 40, (x, y) => 120, mirror: true));
+      await Future<void>.delayed(Duration.zero);
+      expect(e.liveLook.faces.value, hasLength(1));
+      await e.capture();
+      final r = exporter.requests.first;
+      expect(r.plan.steps.map((s) => s.tool.id), contains(eyeTool));
+      expect(exporter.known.first!.single.center.dx, closeTo(0.7, 0.02), reason: '거울을 풀면 얼굴 자리도');
+      expect(exporter.overlays.first, isNull);
+      // 효과를 껐다 켜도 눈 크기가 있는 동안엔 얼굴을 안 놓는다. 눈 크기까지 끄면 놓는다.
+      await e.setFaceEffect(fx('silver_dew'));
       await e.setFaceEffect(null);
-      expect(e.liveLook.skin, noSkin, reason: '효과를 빼면 피부도 원래대로');
+      expect(e.liveLook.faces.value, hasLength(1));
+      await e.setBeautyPlan(RenderPlan.build(EditStack.empty));
+      expect(e.liveLook.eyes, 0);
+      expect(e.liveLook.faces.value, isEmpty);
       await e.close();
     });
 
@@ -1441,9 +1513,10 @@ void main() {
       return RenderPlan.build(stack);
     }
 
-    test('그릴 수 있는 건 피부 단계(매끈·톤)만 — 얼굴형은 보정 판에도 안 올린다', () {
+    test('그릴 수 있는 건 피부 단계(매끈·톤)와 눈 크기만 — 다른 얼굴형은 보정 판에도 안 올린다', () {
       expect(LiveCameraEngine.drawsTool(tool('skin.smooth')), isTrue);
       expect(LiveCameraEngine.drawsTool(tool('skin.tone')), isTrue);
+      expect(LiveCameraEngine.drawsTool(tool(eyeTool)), isTrue);
       expect(LiveCameraEngine.drawsTool(tool('face.shape.slim')), isFalse);
       expect(LiveCameraEngine.drawsTool(tool('skin.detail')), isFalse, reason: '카메라 셰이더엔 선명하게가 없다');
       expect(LiveCameraEngine.drawsTool(tool('skin.wrinkle')), isFalse, reason: '주름 완화는 편집기만');

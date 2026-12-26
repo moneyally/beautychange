@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/camera/fx/face_fx.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
@@ -157,7 +160,8 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     );
   }
 
-  ui.ImageFilter? _filter(LiveLook look) {
+  /// [eyes] = 눈 크기 칸 ([eyeUniforms]). 그릴 눈이 없으면 null.
+  ui.ImageFilter? _filter(LiveLook look, [Float64List? eyes]) {
     final prog = _prog;
     final blank = _blank;
     if (prog == null || blank == null) return null;
@@ -170,11 +174,16 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
         skin == noSkin &&
         fx.soft <= 0 &&
         fx.bloom <= 0 &&
-        fx.halation <= 0) {
+        fx.halation <= 0 &&
+        eyes == null) {
       return null;
     }
     // 같은 값이면 앞 필터를 그대로 (다시 그릴 때마다 셰이더를 새로 만들지 않게).
-    final key = (l, r, look.split, skin, fx.soft, fx.softSize, fx.bloom, fx.bloomSize, fx.halation);
+    final key = (
+      (l, r, look.split, skin),
+      (fx.soft, fx.softSize, fx.bloom, fx.bloomSize, fx.halation),
+      eyes == null ? '' : eyes.join(','),
+    );
     if (key == _filterKey) return _lastFilter;
     _filterKey = key;
     final shader = prog.fragmentShader()
@@ -202,6 +211,9 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
       ..setFloat(20, fx.halation)
       ..setImageSampler(1, l.$4 ?? blank)
       ..setImageSampler(2, r.$4 ?? blank);
+    for (var i = 0; i < maxEyes * 4; i++) {
+      shader.setFloat(21 + i, eyes?[i] ?? 0);
+    }
     return _lastFilter = ui.ImageFilter.shader(shader);
   }
 
@@ -224,10 +236,30 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
           clipBehavior: Clip.hardEdge,
           child: SizedBox(width: w, height: h, child: child),
         );
-        final filter = _filter(look);
-        final camera = filter == null
-            ? cover(source())
-            : ImageFiltered(imageFilter: filter, child: cover(source()));
+        Widget filtered(Widget child, [Float64List? eyes]) {
+          final filter = _filter(look, eyes);
+          return filter == null ? child : ImageFiltered(imageFilter: filter, child: child);
+        }
+
+        final eyes = look.eyes;
+        final camera = eyes <= 0
+            ? filtered(cover(source()))
+            : LayoutBuilder(
+                builder: (context, box) => ValueListenableBuilder(
+                  valueListenable: look.faces,
+                  builder: (context, faces, child) {
+                    final size = box.biggest;
+                    final k = math.max(size.width / w, size.height / h);
+                    return filtered(
+                      child!,
+                      faces.isEmpty
+                          ? null
+                          : eyeUniforms(faces, eyes, whole: Size(w * k, h * k), box: size),
+                    );
+                  },
+                  child: cover(source()),
+                ),
+              );
         final fx = look.effects;
         final tone = (
           grain: fx.grain,

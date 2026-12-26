@@ -1391,6 +1391,10 @@ struct VideoRenderMsg: Hashable, CustomStringConvertible {
   var grainColor: PixelsMsg
   /// 0 이면 움직이는 겹침(얼굴 효과·반짝이)이 없다. 있으면 1초에 이만큼 [VideoFlutterApi.overlayAt] 으로 묻는다.
   var overlayFps: Int64
+  /// 눈 크기 (ADR 0064): 1초에 [eyesFps] 칸, 칸마다 눈 여섯 × (가운데 x, y, 반지름, 세기). 비었으면 없음.
+  /// 시각은 나가는 영상 기준이고, 끝을 넘으면 마지막 칸.
+  var eyes: FlutterStandardTypedData
+  var eyesFps: Int64
   var bitrate: Int64
   /// false 면 소리를 빼고 저장한다.
   var sound: Bool
@@ -1420,12 +1424,14 @@ struct VideoRenderMsg: Hashable, CustomStringConvertible {
     let grainGray = pigeonVar_list[12] as! PixelsMsg
     let grainColor = pigeonVar_list[13] as! PixelsMsg
     let overlayFps = pigeonVar_list[14] as! Int64
-    let bitrate = pigeonVar_list[15] as! Int64
-    let sound = pigeonVar_list[16] as! Bool
-    let startMs = pigeonVar_list[17] as! Int64
-    let endMs = pigeonVar_list[18] as! Int64
-    let maxFps = pigeonVar_list[19] as! Int64
-    let speed = pigeonVar_list[20] as! Double
+    let eyes = pigeonVar_list[15] as! FlutterStandardTypedData
+    let eyesFps = pigeonVar_list[16] as! Int64
+    let bitrate = pigeonVar_list[17] as! Int64
+    let sound = pigeonVar_list[18] as! Bool
+    let startMs = pigeonVar_list[19] as! Int64
+    let endMs = pigeonVar_list[20] as! Int64
+    let maxFps = pigeonVar_list[21] as! Int64
+    let speed = pigeonVar_list[22] as! Double
 
     return VideoRenderMsg(
       sourcePath: sourcePath,
@@ -1443,6 +1449,8 @@ struct VideoRenderMsg: Hashable, CustomStringConvertible {
       grainGray: grainGray,
       grainColor: grainColor,
       overlayFps: overlayFps,
+      eyes: eyes,
+      eyesFps: eyesFps,
       bitrate: bitrate,
       sound: sound,
       startMs: startMs,
@@ -1468,6 +1476,8 @@ struct VideoRenderMsg: Hashable, CustomStringConvertible {
       grainGray,
       grainColor,
       overlayFps,
+      eyes,
+      eyesFps,
       bitrate,
       sound,
       startMs,
@@ -1480,7 +1490,7 @@ struct VideoRenderMsg: Hashable, CustomStringConvertible {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return EngineApiPigeonInternal.deepEquals(lhs.sourcePath, rhs.sourcePath) && EngineApiPigeonInternal.deepEquals(lhs.outPath, rhs.outPath) && EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height) && EngineApiPigeonInternal.deepEquals(lhs.crop, rhs.crop) && EngineApiPigeonInternal.deepEquals(lhs.inner, rhs.inner) && EngineApiPigeonInternal.deepEquals(lhs.mirror, rhs.mirror) && EngineApiPigeonInternal.deepEquals(lhs.params, rhs.params) && EngineApiPigeonInternal.deepEquals(lhs.lut, rhs.lut) && EngineApiPigeonInternal.deepEquals(lhs.dodge, rhs.dodge) && EngineApiPigeonInternal.deepEquals(lhs.tone, rhs.tone) && EngineApiPigeonInternal.deepEquals(lhs.stamp, rhs.stamp) && EngineApiPigeonInternal.deepEquals(lhs.grainGray, rhs.grainGray) && EngineApiPigeonInternal.deepEquals(lhs.grainColor, rhs.grainColor) && EngineApiPigeonInternal.deepEquals(lhs.overlayFps, rhs.overlayFps) && EngineApiPigeonInternal.deepEquals(lhs.bitrate, rhs.bitrate) && EngineApiPigeonInternal.deepEquals(lhs.sound, rhs.sound) && EngineApiPigeonInternal.deepEquals(lhs.startMs, rhs.startMs) && EngineApiPigeonInternal.deepEquals(lhs.endMs, rhs.endMs) && EngineApiPigeonInternal.deepEquals(lhs.maxFps, rhs.maxFps) && EngineApiPigeonInternal.deepEquals(lhs.speed, rhs.speed)
+    return EngineApiPigeonInternal.deepEquals(lhs.sourcePath, rhs.sourcePath) && EngineApiPigeonInternal.deepEquals(lhs.outPath, rhs.outPath) && EngineApiPigeonInternal.deepEquals(lhs.width, rhs.width) && EngineApiPigeonInternal.deepEquals(lhs.height, rhs.height) && EngineApiPigeonInternal.deepEquals(lhs.crop, rhs.crop) && EngineApiPigeonInternal.deepEquals(lhs.inner, rhs.inner) && EngineApiPigeonInternal.deepEquals(lhs.mirror, rhs.mirror) && EngineApiPigeonInternal.deepEquals(lhs.params, rhs.params) && EngineApiPigeonInternal.deepEquals(lhs.lut, rhs.lut) && EngineApiPigeonInternal.deepEquals(lhs.dodge, rhs.dodge) && EngineApiPigeonInternal.deepEquals(lhs.tone, rhs.tone) && EngineApiPigeonInternal.deepEquals(lhs.stamp, rhs.stamp) && EngineApiPigeonInternal.deepEquals(lhs.grainGray, rhs.grainGray) && EngineApiPigeonInternal.deepEquals(lhs.grainColor, rhs.grainColor) && EngineApiPigeonInternal.deepEquals(lhs.overlayFps, rhs.overlayFps) && EngineApiPigeonInternal.deepEquals(lhs.eyes, rhs.eyes) && EngineApiPigeonInternal.deepEquals(lhs.eyesFps, rhs.eyesFps) && EngineApiPigeonInternal.deepEquals(lhs.bitrate, rhs.bitrate) && EngineApiPigeonInternal.deepEquals(lhs.sound, rhs.sound) && EngineApiPigeonInternal.deepEquals(lhs.startMs, rhs.startMs) && EngineApiPigeonInternal.deepEquals(lhs.endMs, rhs.endMs) && EngineApiPigeonInternal.deepEquals(lhs.maxFps, rhs.maxFps) && EngineApiPigeonInternal.deepEquals(lhs.speed, rhs.speed)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1500,6 +1510,8 @@ struct VideoRenderMsg: Hashable, CustomStringConvertible {
     EngineApiPigeonInternal.deepHash(value: grainGray, hasher: &hasher)
     EngineApiPigeonInternal.deepHash(value: grainColor, hasher: &hasher)
     EngineApiPigeonInternal.deepHash(value: overlayFps, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: eyes, hasher: &hasher)
+    EngineApiPigeonInternal.deepHash(value: eyesFps, hasher: &hasher)
     EngineApiPigeonInternal.deepHash(value: bitrate, hasher: &hasher)
     EngineApiPigeonInternal.deepHash(value: sound, hasher: &hasher)
     EngineApiPigeonInternal.deepHash(value: startMs, hasher: &hasher)
@@ -1509,7 +1521,7 @@ struct VideoRenderMsg: Hashable, CustomStringConvertible {
   }
 
   public var description: String {
-    return "VideoRenderMsg(sourcePath: \(String(describing: sourcePath)), outPath: \(String(describing: outPath)), width: \(String(describing: width)), height: \(String(describing: height)), crop: \(String(describing: crop)), inner: \(String(describing: inner)), mirror: \(String(describing: mirror)), params: \(String(describing: params)), lut: \(String(describing: lut)), dodge: \(String(describing: dodge)), tone: \(String(describing: tone)), stamp: \(String(describing: stamp)), grainGray: \(String(describing: grainGray)), grainColor: \(String(describing: grainColor)), overlayFps: \(String(describing: overlayFps)), bitrate: \(String(describing: bitrate)), sound: \(String(describing: sound)), startMs: \(String(describing: startMs)), endMs: \(String(describing: endMs)), maxFps: \(String(describing: maxFps)), speed: \(String(describing: speed)))"
+    return "VideoRenderMsg(sourcePath: \(String(describing: sourcePath)), outPath: \(String(describing: outPath)), width: \(String(describing: width)), height: \(String(describing: height)), crop: \(String(describing: crop)), inner: \(String(describing: inner)), mirror: \(String(describing: mirror)), params: \(String(describing: params)), lut: \(String(describing: lut)), dodge: \(String(describing: dodge)), tone: \(String(describing: tone)), stamp: \(String(describing: stamp)), grainGray: \(String(describing: grainGray)), grainColor: \(String(describing: grainColor)), overlayFps: \(String(describing: overlayFps)), eyes: \(String(describing: eyes)), eyesFps: \(String(describing: eyesFps)), bitrate: \(String(describing: bitrate)), sound: \(String(describing: sound)), startMs: \(String(describing: startMs)), endMs: \(String(describing: endMs)), maxFps: \(String(describing: maxFps)), speed: \(String(describing: speed)))"
   }
 }
 

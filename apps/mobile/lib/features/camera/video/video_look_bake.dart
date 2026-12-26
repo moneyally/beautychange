@@ -6,6 +6,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/camera/fx/face_fx.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
+import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
@@ -72,7 +73,29 @@ Future<VideoRenderJob> videoJobOf(
       decor: decor,
     ),
     overlay: moving ? (at) => _movingAt(shot, fx, inner.size, at, length) : null,
+    eyes: _eyesOf(shot, recipe.reshape[eyeTool], photo, (end ?? length) - start, length, speed),
   );
+}
+
+/// 눈 크기: 나가는 영상의 시각마다 눈 자리. 켜지 않았거나 얼굴이 없으면 null.
+Float64List? _eyesOf(
+  VideoShot shot,
+  double amount,
+  Size box,
+  Duration span,
+  Duration length,
+  double speed,
+) {
+  if (amount <= 0 || shot.track.isEmpty) return null;
+  const fps = VideoRenderJob.eyesFps;
+  final cells = (span.inMicroseconds / speed * fps / 1e6).ceil() + 1;
+  final whole = wholeOf(box, shot);
+  final out = Float64List(cells * maxEyes * 4);
+  for (var i = 0; i < cells; i++) {
+    final faces = shot.track.facesAt(Duration(microseconds: i * 1000000 ~/ fps), length);
+    out.setAll(i * maxEyes * 4, eyeUniforms(faces, amount, whole: whole, box: box));
+  }
+  return out;
 }
 
 Future<VideoLook> _lookOf(

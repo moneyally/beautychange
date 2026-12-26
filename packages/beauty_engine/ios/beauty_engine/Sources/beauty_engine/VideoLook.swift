@@ -16,8 +16,13 @@ final class VideoLookRenderer: @unchecked Sendable {
   private var overlayStep: Int64 = -1
   /// 셰이더 texture 2~8 번 자리.
   private var textures: [Int: MTLTexture] = [:]
-  /// Params 묶음 (vec4 아홉 개) — 셰이더 선언 순서.
+  /// Params 묶음 (vec4 아홉 개 + 눈 여섯) — 셰이더 선언 순서.
   private var params: [Float]
+  /// 눈 크기: 칸마다 눈 여섯 × 4.
+  private let eyes: [Float]
+  private let eyesFps: Double
+  private static let eyesAt = 36
+  private static let eyeCell = 24
   private let lock = NSLock()
   private var _failure: Error?
 
@@ -91,6 +96,9 @@ final class VideoLookRenderer: @unchecked Sendable {
     params += [v[13], v[14], v[15], 0]
     params += [1 / Float(request.tone.width), 1 / Float(request.stamp.width), 0.5, 0]
     params += inner
+    eyes = request.eyes.doubles.map(Float.init)
+    eyesFps = Double(request.eyesFps)
+    params += [Float](repeating: 0, count: Self.eyeCell)
 
     let plain = PixelsMsg(
       width: 2, height: 1,
@@ -141,6 +149,12 @@ final class VideoLookRenderer: @unchecked Sendable {
             params[30] = 1 / Float(p.width)
           }
         }
+      }
+      let cells = eyes.count / Self.eyeCell
+      if cells > 0 {
+        let cell = min(max(Int((time.seconds * eyesFps).rounded()), 0), cells - 1) * Self.eyeCell
+        params.replaceSubrange(
+          Self.eyesAt..<Self.eyesAt + Self.eyeCell, with: eyes[cell..<cell + Self.eyeCell])
       }
       params[27] = Float(Int(time.seconds * 12) % 240)
       // CVMetalTexture 는 그리기가 끝날 때까지 쥐고 있어야 한다.

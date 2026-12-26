@@ -9,7 +9,10 @@ import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/features/camera/fx/face_fx.dart';
+import 'package:beautychange/features/camera/fx/fx_recipe.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/camera/video/video_look_bake.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
@@ -471,6 +474,8 @@ class CameraController extends Notifier<CameraViewState> {
     state = state.copyWith(faceEffect: () => effect);
     if (state.status == CameraStatus.ready) {
       await _engine.setFaceEffect(effect).catchError((Object _) {});
+      // 효과가 같이 켜는 매끈·눈 크기.
+      await _pushBeauty();
     }
   }
 
@@ -930,17 +935,33 @@ class CameraController extends Notifier<CameraViewState> {
       final LiveCameraView v => v.liveLook,
       _ => null,
     };
-    return live == null || LiveCameraEngine.drawsTool(t);
+    return live == null ||
+        (LiveCameraEngine.drawsTool(t) && (t.id != eyeTool || live.canDrawFaces));
   }
 
   /// 이 기기의 카메라 보정 등급 (모르면 q1).
   QualityTier get cameraTier => ref.read(cameraTierProvider).value ?? QualityTier.q1;
 
-  /// 도구의 카메라 보정 값 (저장한 값, 없으면 도구 기본값).
-  int cameraBeautyValue(ToolDef t) {
-    final p = mainParam(t)!;
-    return ref.read(appSettingsProvider).cameraBeauty[t.id] ?? (p.defaultValue as int? ?? 0);
+  /// 도구의 카메라 보정 값: 사람이 정한 값 → 켜 둔 얼굴 효과가 같이 켜는 값 → 도구 기본값.
+  int cameraBeautyValue(ToolDef t) =>
+      ref.read(appSettingsProvider).cameraBeauty[t.id] ?? cameraBeautyDefault(t);
+
+  /// 손대지 않았을 때 값. 얼굴 효과는 피부 매끈·눈 크기를 조금 같이 켠다 (값은 `design/effects`, ADR 0064) —
+  /// 몰래 하지 않고 막대에 그대로 보여서, 싫으면 여기서 내리면 된다.
+  int cameraBeautyDefault(ToolDef t) {
+    final worn = _wornRecipe;
+    final given = switch (t.id) {
+      'skin.smooth' => worn?.skin?.$1,
+      eyeTool => worn?.eyes,
+      _ => null,
+    };
+    return given ?? (mainParam(t)!.defaultValue as int? ?? 0);
   }
+
+  FxRecipe? get _wornRecipe => switch (state.faceEffect) {
+    final e? => faceFxOf(e)?.recipe,
+    _ => null,
+  };
 
   Future<void> setCameraBeauty(String toolId, int value) async {
     ref
@@ -966,12 +987,22 @@ class CameraController extends Notifier<CameraViewState> {
     var stack = EditStack.empty;
     if (on) {
       final now = DateTime.now();
+      final saved = ref.read(appSettingsProvider).cameraBeauty;
       for (final t in cameraBeautyTools(cameraTier)) {
         final p = mainParam(t)!;
         final v = cameraBeautyValue(t);
         if (v == 0) continue;
+        // 효과가 준 매끈이면 살결 살리는 정도도 효과 것으로.
+        final texture = t.id == 'skin.smooth' && !saved.containsKey(t.id)
+            ? _wornRecipe?.skin?.$2
+            : null;
         stack = stack.apply(
-          EditOp(id: 'cam.${t.id}', type: t.id, params: {...t.defaults, p.name: v}, createdAt: now),
+          EditOp(
+            id: 'cam.${t.id}',
+            type: t.id,
+            params: {...t.defaults, p.name: v, 'texture': ?texture},
+            createdAt: now,
+          ),
         );
       }
     }

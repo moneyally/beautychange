@@ -1,1 +1,1 @@
-{"skin":{"smooth":30,"texture":45},"layers":[{"glasses":{"w":0.98,"h":0.58,"sq":3.2,"gap":1.3,"rimless":true,"rim":0.011,"metal":"#f0c78e","tint":"#ff5fa8","tint2":"#ffc4de","tintA":0.7,"fade":0.3,"shine":0.42,"z":0.28,"y":-0.05,"edge":"#e0509a"}}]}
+{"skin":{"smooth":30,"texture":45},"eyes":35,"layers":[{"glasses":{"w":0.98,"h":0.58,"sq":3.2,"gap":1.3,"rimless":true,"rim":0.011,"metal":"#f0c78e","tint":"#ff5fa8","tint2":"#ffc4de","tintA":0.7,"fade":0.3,"shine":0.42,"z":0.28,"y":-0.05,"edge":"#e0509a"}}]}

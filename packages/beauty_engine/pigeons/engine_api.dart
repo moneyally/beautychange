@@ -456,6 +456,8 @@ class VideoRenderMsg {
     required this.grainGray,
     required this.grainColor,
     required this.overlayFps,
+    required this.eyes,
+    required this.eyesFps,
     required this.bitrate,
     required this.sound,
     required this.startMs,
@@ -492,6 +494,11 @@ class VideoRenderMsg {
 
   /// 0 이면 움직이는 겹침(얼굴 효과·반짝이)이 없다. 있으면 1초에 이만큼 [VideoFlutterApi.overlayAt] 으로 묻는다.
   int overlayFps;
+
+  /// 눈 크기 (ADR 0064): 1초에 [eyesFps] 칸, 칸마다 눈 여섯 × (가운데 x, y, 반지름, 세기). 비었으면 없음.
+  /// 시각은 나가는 영상 기준이고, 끝을 넘으면 마지막 칸.
+  Float64List eyes;
+  int eyesFps;
   int bitrate;
 
   /// false 면 소리를 빼고 저장한다.

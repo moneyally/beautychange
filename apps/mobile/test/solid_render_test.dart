@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
+import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/solid_render.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,7 @@ class _Flaky extends DartExporter {
     ExportRequest request, {
     required CameraLens lens,
     void Function(ui.Canvas canvas, ui.Size size)? overlay,
+    List<FaceGeometry>? known,
   }) async {
     final (px, w, h) = await super.render(request, lens: lens, overlay: overlay);
     if (drawn++ < bad) {

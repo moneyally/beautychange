@@ -27,6 +27,7 @@ class FxRecipe {
         ),
         _ => null,
       },
+      eyes = numOf(json['eyes'], 0).round().clamp(0, 40),
       _layers = [
         for (final l in listOf(json['layers']))
           for (final MapEntry(:key, :value) in l.entries)
@@ -37,6 +38,9 @@ class FxRecipe {
 
   /// 이 효과가 같이 켜는 피부 매끈 (매끈 0~100, 결 0~100). 없으면 null.
   final (int, int)? skin;
+
+  /// 이 효과가 같이 켜는 눈 크기 0~40 (편집기 '눈 크기' 막대와 같은 눈금). 0 = 안 건드린다.
+  final int eyes;
 
   /// 뿌리기로만 된 효과인가.
   final bool onlyGrains;

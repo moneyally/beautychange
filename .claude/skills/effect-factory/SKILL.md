@@ -32,7 +32,7 @@ python3 $F/scripts/to_app.py                         # 룩·안경 값 → desig
 cd apps/mobile && flutter test test_shots/face_fx_preview_test.dart test_shots/face_fx_sheet_test.dart   # 앱이 그린 그림을 눈으로
 ```
 앱 코드는 고칠 것이 없다. 앱에서만 다르게 보이는 것(코 자리 등)은 `to_app.py` 의 `tune` 에 적는다 — `design/effects` 를 손으로 고치면 다음에 덮인다.
-- `skin` = 효과가 같이 켜는 피부 매끈(글리터 45·안경 30, 60 넘으면 검사가 막는다).
+- `skin` = 효과가 같이 켜는 피부 매끈(글리터 45·안경 30, 60 넘으면 검사가 막는다). `eyes` = 같이 켜는 눈 크기(보통 35, 40 까지, 어두운 선글라스는 없음 — ADR 0064). 둘 다 카메라 보정 막대에 보이고 사람이 바꾸면 그 값이 이긴다.
 - 떨어지는 것(`air`)은 36바퀴 뒤 처음과 같아야 한다 (안 그러면 되풀이할 때 툭 끊긴다).
 - 금테는 색을 짙게 해서 곱한다 (`fx_glasses.dart _deep`). 그대로 곱하면 카키색으로 죽는다.
 

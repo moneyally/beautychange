@@ -11,6 +11,7 @@ import 'package:beautychange/features/camera/fx/fx_glasses.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
+import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/camera/video/loop_shot.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
@@ -79,6 +80,7 @@ class LiveLook extends ChangeNotifier {
       .._effects = recipe.effects
       .._stamp = recipe.stamp
       .._skin = recipe.skin
+      .._eyes = recipe.reshape[eyeTool]
       .._faceEffect = shot.faceEffect
       .._faceFx = shot.faceFx;
   }
@@ -119,13 +121,24 @@ class LiveLook extends ChangeNotifier {
   /// 카메라 피부 보정 (매끈·결·톤, 편집기와 같은 값). 미리보기 셰이더가 그리고 찍을 때 같은 계획을 저장기에 넘긴다.
   Skin get skin => _skin;
 
-  void _setSkin(Skin skin) {
-    if (skin == _skin) return;
-    _skin = skin;
+  double _eyes = 0;
+
+  /// 눈 크기 0~1 (ADR 0064). 켜져 있으면 [faces] 의 눈마다 셰이더가 키운다.
+  double get eyes => _eyes;
+
+  void _setBeauty(LiveRecipe recipe) {
+    final eyes = recipe.reshape[eyeTool];
+    if (recipe.skin == _skin && eyes == _eyes) return;
+    _skin = recipe.skin;
+    _eyes = eyes;
+    if (!followsFaces) faces.value = const [];
     notifyListeners();
   }
 
-  /// 얼굴 효과를 붙일 얼굴 (바로 선 프레임 0~1, 흔들림을 줄인 것). 효과를 켰을 때만 찾는다.
+  /// 얼굴을 쉬지 않고 따라가야 하나 (효과나 눈 크기).
+  bool get followsFaces => _faceEffect != null || _eyes > 0;
+
+  /// 얼굴 효과를 붙이고 눈을 키울 얼굴 (바로 선 프레임 0~1, 흔들림을 줄인 것). [followsFaces] 일 때만 채운다.
   final ValueNotifier<List<FaceGeometry>> faces = ValueNotifier(const []);
 
   /// 엔진이 얼굴을 찾을 수 있나 (얼굴 효과 버튼을 보일지).
@@ -151,7 +164,7 @@ class LiveLook extends ChangeNotifier {
   void _setFaceEffect(FaceEffectDef? effect, int? glitter) {
     _faceEffect = effect;
     _faceFx = effect == null ? null : faceFxOf(effect, glitter: glitter);
-    if (effect == null) faces.value = const [];
+    if (!followsFaces) faces.value = const [];
     notifyListeners();
   }
 
@@ -258,7 +271,7 @@ List<SparklePoint> trackSparkles(
 /// - 반짝이: 프레임을 [analyzeEvery] 마다 작게 보고 밝은 점·얼굴 둘레를 찾는다 (편집기와 같은 고르기).
 /// - 찍기: 셔터음 없이 마지막 프레임을 저장해 편집기 저장기(DartExporter)로 같은 필터·효과를 입힌다.
 ///   고화질 촬영을 켰을 때만 기기 사진 찍기 (셔터음이 날 수 있다 — 설정 화면이 알린다).
-/// - 피부 보정(매끈·톤)은 미리보기 셰이더가 그리고 찍은 사진에도 같은 계획으로 넣는다. 얼굴형은 그리지 않는다 ([drawsTool]).
+/// - 피부 보정(매끈·톤)은 미리보기 셰이더가 그리고 찍은 사진에도 같은 계획으로 넣는다. 얼굴형은 눈 크기만 그린다 ([drawsTool]).
 /// - 얼굴 효과는 얼굴 점 위에 그린다 (ADR 0034).
 class LiveCameraEngine
     implements CameraEngine, LiveCameraView, VideoCameraEngine, LoopCameraEngine {
@@ -307,16 +320,17 @@ class LiveCameraEngine
   final Future<Directory> Function() _captureDir;
   final DateTime Function() _clock;
 
-  /// 이 엔진은 얼굴형을 그리지 못한다 (피부 보정 매끈·톤은 그린다 — [drawsTool]). 얼굴 효과는 얼굴을 찾을 수 있으면 그린다
+  /// 이 엔진은 얼굴형 전체를 그리지는 못한다 (피부 보정과 눈 크기만 — [drawsTool]). 얼굴 효과는 얼굴을 찾을 수 있으면 그린다
   /// ([drawsFaceEffects], ADR 0034).
   static const drawsReshape = false;
 
-  /// 카메라 보정 판에 올릴 수 있는 도구: 피부 단계(매끈·톤·번들거림)만. 얼굴형·화장·편집기 전용 피부(선명하게·주름 완화·원탭 보정)는 안 그린다.
+  /// 카메라 보정 판에 올릴 수 있는 도구: 피부 단계(매끈·톤·번들거림)와 눈 크기. 다른 얼굴형·화장·편집기 전용 피부(선명하게·주름 완화·원탭 보정)는 안 그린다.
   static bool drawsTool(ToolDef t) =>
-      t.stage == RenderStage.skin &&
-      liveSupportsTool(t) &&
-      !makeupTools.contains(t.id) &&
-      !editorOnlySkinTools.contains(t.id);
+      t.id == eyeTool ||
+      (t.stage == RenderStage.skin &&
+          liveSupportsTool(t) &&
+          !makeupTools.contains(t.id) &&
+          !editorOnlySkinTools.contains(t.id));
 
   /// 카메라 셰이더(live_camera.frag)엔 없는 피부 도구.
   static const editorOnlySkinTools = {'skin.detail', 'skin.wrinkle', 'skin.redness', 'beauty.auto'};
@@ -491,34 +505,16 @@ class LiveCameraEngine
       for (final s in plan.steps)
         if (drawsTool(s.tool)) s,
     ];
-    _showSkin();
+    _showBeauty();
   }
 
-  /// 찍을 때 쓰는 피부 보정: 사람이 정한 값 그대로, 매끈을 안 건드렸으면 얼굴 효과가 가진 매끈을 더한다
-  /// (글리터·안경을 쓰면 피부도 같이 정돈돼 보이게 — 값은 `design/effects` 의 skin).
-  List<RenderStep> get _worn {
-    final skin = _look.faceFx?.recipe.skin;
-    if (skin == null || _beauty.any((s) => s.tool.id == 'skin.smooth')) return _beauty;
-    return RenderPlan.build(
-      _stackOf(_beauty).apply(
-        EditOp(
-          id: 'cam.fx.skin',
-          type: 'skin.smooth',
-          params: {'amount': skin.$1, 'texture': skin.$2},
-          createdAt: DateTime.utc(2026),
-        ),
-      ),
-    ).steps;
-  }
-
-  void _showSkin() => _look._setSkin(LiveRecipe.from(RenderPlan.build(_stackOf(_worn))).skin);
+  void _showBeauty() => _look._setBeauty(LiveRecipe.from(RenderPlan.build(_stackOf(_beauty))));
 
   @override
   Future<void> setFaceEffect(FaceEffectDef? effect, {int? glitter}) async {
     if (!drawsFaceEffects) return;
     if (effect?.isGlasses ?? false) await FxLight.load();
     _look._setFaceEffect(effect, glitter);
-    _showSkin();
   }
 
   @override
@@ -560,7 +556,7 @@ class LiveCameraEngine
     }
     final finder = faces;
     // 얼굴 효과를 켜면 얼굴을 쉬지 않고 찾는다 (한 번에 하나) — 효과가 얼굴을 따라가게.
-    final every = _look.faceEffect != null ? faceEffectEvery(hot) : slowed(facesEvery, hot);
+    final every = _look.followsFaces ? faceEffectEvery(hot) : slowed(facesEvery, hot);
     if (finder != null &&
         !_findingFaces &&
         (_lastFaces == null || now.difference(_lastFaces!) >= every)) {
@@ -572,7 +568,7 @@ class LiveCameraEngine
             .then((found) {
               if (!_open) return;
               _faceGeo = found;
-              if (_look.faceEffect != null) {
+              if (_look.followsFaces) {
                 _look.faces.value = _smooth.push(
                   found,
                   Duration(microseconds: _clock().microsecondsSinceEpoch),
@@ -640,8 +636,8 @@ class LiveCameraEngine
       final unmirror = front && !config.mirrorFront;
       if (unmirror) frame = frame.withMirror(!frame.mirror);
       final ratio = config.aspectRatio;
-      if (fx != null) {
-        // 얼굴 효과: 미리보기에서 찾은 얼굴(화면 방향)을 저장할 그림(거울·가운데 자르기)으로 옮긴다.
+      if (_look.followsFaces) {
+        // 얼굴 효과·눈 크기: 미리보기에서 찾은 얼굴(화면 방향)을 저장할 그림(거울·가운데 자르기)으로 옮긴다.
         final uw = frame.uprightWidth;
         final uh = frame.uprightHeight;
         final box = centerCrop(uw, uh, ratio);
@@ -688,13 +684,15 @@ class LiveCameraEngine
       }
     }
     void Function(Canvas, Size)? overlay;
-    if (shotFaces.isNotEmpty) {
+    if (fx != null && shotFaces.isNotEmpty) {
       final faces = shotFaces;
       overlay = (canvas, size) => paintFaceFx(canvas, size, faces, fx);
     }
+    // 조용한 촬영은 화면에서 보던 그 얼굴로 눈을 키운다. 기기 사진은 저장기가 그 사진에서 다시 찾는다.
+    final known = silent ? shotFaces : null;
     final out = '${dir.path}/capture_$stamp.jpg';
     final layer = _look.left;
-    final plan = capturePlan(layer, beauty: _worn, aspect: aspect);
+    final plan = capturePlan(layer, beauty: _beauty, aspect: aspect);
     final filterId =
         filterIdOfAsset(layer.lutAsset) == null || (layer.intensity <= 0 && layer.ops.isEmpty)
         ? null
@@ -712,6 +710,7 @@ class LiveCameraEngine
         ExportRequest(sourcePath: raw, plan: plan, outPath: out, quality: 95),
         lens: _lens,
         overlay: overlay,
+        known: known,
       ),
       keep == null || keep == raw
           ? Future<ExportResult?>.value()
@@ -719,12 +718,13 @@ class LiveCameraEngine
               ExportRequest(
                 sourcePath: raw,
                 // 입히기 전 사진 = 필터만 뺀 것 (피부 보정은 찍을 때 정한 것이라 그대로).
-                plan: capturePlan(FilterLayer.original, beauty: _worn, aspect: aspect),
+                plan: capturePlan(FilterLayer.original, beauty: _beauty, aspect: aspect),
                 outPath: keep,
                 quality: 95,
               ),
               lens: _lens,
               overlay: overlay,
+              known: known,
             ),
     ).wait;
     if (silent) unawaited(File(raw).delete().then((_) {}, onError: (Object _) {}));
@@ -776,7 +776,7 @@ class LiveCameraEngine
     }
     _track = OverlayTrack();
     _sawFace = _look.faces.value.isNotEmpty;
-    final needsFrames = _look.effects.sparkle > 0 || _look.faceEffect != null;
+    final needsFrames = _look.effects.sparkle > 0 || _look.followsFaces;
     return _starting = _camera(() => source.startVideo(onFrame: needsFrames ? _onFrame : null))
         .onError((e, s) {
           _starting = null;
@@ -812,7 +812,7 @@ class LiveCameraEngine
         frame: Size((info?.width ?? 9).toDouble(), (info?.height ?? 16).toDouble()),
         aspectRatio: config.aspectRatio,
         layer: layer,
-        beauty: _worn,
+        beauty: _beauty,
         track: front && !config.mirrorFront ? track.flipped() : track,
         takenAt: _clock(),
         hasSound: _sound,
@@ -888,7 +888,7 @@ class LiveCameraEngine
         frame: Size((info?.width ?? 9).toDouble(), (info?.height ?? 16).toDouble()),
         aspectRatio: aspect,
         layer: layer,
-        beauty: _worn,
+        beauty: _beauty,
         track: unmirror ? track.flipped() : track,
         takenAt: _clock(),
         hasSound: false,
@@ -914,7 +914,7 @@ class LiveCameraEngine
     final geo = <List<FaceGeometry>>[];
     final sparkles = <List<SparklePoint>>[];
     final finder = faces;
-    if (finder != null && _look.faceEffect != null) {
+    if (finder != null && _look.followsFaces) {
       final smooth = FaceSmoother();
       for (final (at, frame) in frames) {
         final found = await finder.find(frame).catchError((Object _) => const <FaceGeometry>[]);

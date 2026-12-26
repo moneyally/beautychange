@@ -80,6 +80,7 @@ private class VideoLookProgram(
             )
             program.setFloatsUniform("uDown", floatArrayOf(0f, -h, 0f, 0f))
             setPair(2f)
+            for (i in 0 until EYES) program.setFloatsUniform("uEye$i", FloatArray(4))
         } catch (e: Exception) {
             throw VideoFrameProcessingException(e)
         }
@@ -108,6 +109,16 @@ private class VideoLookProgram(
             program.use()
             program.setSamplerTexIdUniform("uImage", inputTexId, 0)
             textures.entries.forEachIndexed { i, (name, id) -> program.setSamplerTexIdUniform(name, id, i + 1) }
+            // 셰이더에 눈 칸이 없으면(전부 0) 아무 일도 안 한다.
+            val eyes = request.eyes
+            val cells = eyes.size / EYE_CELL
+            if (cells > 0) {
+                val cell = ((presentationTimeUs * request.eyesFps + 500_000) / 1_000_000).coerceIn(0, cells - 1L).toInt()
+                for (i in 0 until EYES) {
+                    val at = cell * EYE_CELL + i * 4
+                    program.setFloatsUniform("uEye$i", FloatArray(4) { eyes[at + it].toFloat() })
+                }
+            }
             grain[3] = (presentationTimeUs * GRAIN_FPS / 1_000_000 % GRAIN_LOOP).toFloat()
             program.setFloatsUniform("uGrain", grain)
             program.bindAttributesAndUniforms()
@@ -144,6 +155,8 @@ private class VideoLookProgram(
 
     private companion object {
         const val FRAGMENT = "beauty_engine/video_look.frag"
+        const val EYES = 6
+        const val EYE_CELL = EYES * 4
         const val GRAIN_FPS = 12L
         const val GRAIN_LOOP = 240L
 

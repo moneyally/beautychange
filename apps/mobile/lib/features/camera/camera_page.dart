@@ -1818,6 +1818,8 @@ class _BeautyPanel extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
     final settings = ref.watch(appSettingsProvider);
+    // 얼굴 효과가 같이 켜는 값이 막대에 보인다.
+    ref.watch(cameraControllerProvider.select((s) => s.faceEffect));
     final tier = ref.watch(cameraTierProvider).value ?? QualityTier.q1;
     final camera = ref.read(cameraControllerProvider.notifier);
     final tools = camera.cameraBeautyTools(tier);
@@ -1866,7 +1868,7 @@ class _BeautyPanel extends ConsumerWidget {
                     toolId: t.id,
                     min: CameraController.mainParam(t)!.min ?? 0,
                     max: CameraController.mainParam(t)!.max ?? 100,
-                    defaultValue: (CameraController.mainParam(t)!.defaultValue as int?) ?? 0,
+                    defaultValue: camera.cameraBeautyDefault(t),
                     value: camera.cameraBeautyValue(t),
                   ),
               ],

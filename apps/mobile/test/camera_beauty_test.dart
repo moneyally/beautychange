@@ -3,6 +3,9 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/camera/camera_controller.dart';
+import 'package:beautychange/features/camera/live/live_eyes.dart';
+import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -91,5 +94,36 @@ void main() {
     expect(app.container.read(appSettingsProvider).beautyOn, isFalse);
     expect(app.camera.beautyPlan!.steps, isEmpty);
     expect(find.text(toolLabel(en, 'skin.smooth')), findsWidgets);
+  });
+
+  testWidgets('얼굴 효과는 매끈·눈 크기를 조금 같이 켠다 — 막대에 보이고, 사람이 정한 값(0 도)과 보정 끔이 이긴다 (ADR 0064)', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    final camera = app.container.read(cameraControllerProvider.notifier);
+    Map<String, Object?>? of(String id) =>
+        app.camera.beautyPlan!.steps.where((s) => s.tool.id == id).firstOrNull?.params;
+    expect(of('skin.smooth')!['amount'], 30);
+    expect(of(eyeTool), isNull);
+
+    final glitter = builtInFaceEffects.firstWhere((e) => e.id == 'silver_dew');
+    await camera.setFaceEffect(glitter);
+    await settle(tester);
+    expect(of('skin.smooth'), {'amount': 45, 'texture': 45});
+    expect(of(eyeTool)!['amount'], 35);
+    final eyes = camera.cameraBeautyTools(QualityTier.q3).firstWhere((t) => t.id == eyeTool);
+    expect(camera.cameraBeautyValue(eyes), 35, reason: '막대가 정직하게 보여 준다');
+    expect(app.container.read(appSettingsProvider).cameraBeauty, isEmpty, reason: '저장하지는 않는다');
+
+    await camera.setCameraBeauty(eyeTool, 0);
+    expect(of(eyeTool), isNull, reason: '내리면 안 키운다');
+    await camera.resetCameraBeauty();
+    expect(of(eyeTool)!['amount'], 35);
+    await camera.setBeautyOn(on: false);
+    expect(app.camera.beautyPlan!.steps, isEmpty);
+    await camera.setBeautyOn(on: true);
+    await camera.setFaceEffect(null);
+    expect(of(eyeTool), isNull);
+    expect(of('skin.smooth')!['amount'], 30);
   });
 }

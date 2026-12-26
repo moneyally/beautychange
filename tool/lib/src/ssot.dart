@@ -1134,7 +1134,12 @@ class FaceEffectsSpec {
           errors.add('$where: 모르는 재료 $l');
         }
       }
-      if ((json! as Map<String, Object?>)['skin'] case final skin?) {
+      json as Map<String, Object?>;
+      final eyes = json['eyes'] ?? 0;
+      if (eyes is! int || eyes < 0 || eyes > 40) {
+        errors.add('$where: eyes(눈 크기)는 0~40 정수예요 (그보다 크면 다른 사람 눈이 돼요)');
+      }
+      if (json['skin'] case final skin?) {
         final ok =
             skin is Map<String, Object?> &&
             skin.keys.every(const {'smooth', 'texture'}.contains) &&

@@ -23,6 +23,13 @@ uniform vec2 uSoft;
 uniform vec2 uBloom;
 // 빛번짐(필름 할레이션) 0~1: 아주 밝은 빛 둘레가 붉게 번진다. (live_effects.dart 와 같은 식)
 uniform float uHalation;
+// 눈 크기 (ADR 0064): 눈마다 가운데 0~1, 반지름(가로 비율), 세기. 세기 0 = 없음. 얼굴 셋까지.
+uniform vec4 uEye0;
+uniform vec4 uEye1;
+uniform vec4 uEye2;
+uniform vec4 uEye3;
+uniform vec4 uEye4;
+uniform vec4 uEye5;
 uniform sampler2D uImage;
 uniform sampler2D uLutLeft;
 uniform sampler2D uLutRight;
@@ -253,13 +260,30 @@ vec3 halationAt(vec2 uv, vec2 frag) {
   }
   return (1.0 - near / 12.0 * min(uHalation * 0.9, 1.0)) * (1.0 - wide / 12.0 * min(uHalation * 0.55, 1.0));
 }
+
+// 눈 둘레를 키울 때 이 자리에 보일 원래 자리 (face_warp.dart ScaleWarp 와 같은 식).
+vec2 eyeSource(vec2 p, vec4 e) {
+  vec2 v = p - e.xy;
+  float rho = length(v * vec2(1.0, uSize.y / uSize.x));
+  if (e.w == 0.0 || rho >= e.z) return p;
+  float t = rho / e.z - 1.0;
+  return e.xy + v * (1.0 - t * t * e.w);
+}
+vec2 eyesSource(vec2 p) {
+  p = eyeSource(p, uEye0);
+  p = eyeSource(p, uEye1);
+  p = eyeSource(p, uEye2);
+  p = eyeSource(p, uEye3);
+  p = eyeSource(p, uEye4);
+  return eyeSource(p, uEye5);
+}
 // [video:end]
 
 void main() {
   // 안드로이드(OpenGLES)도 그림이 위에서 아래로 놓인다 (Flutter 3.47 부터). 예전처럼 여기서 뒤집으면 거꾸로 보인다
   // (docs.flutter.dev/release/breaking-changes/opengles-render-to-texture-top-down).
   vec2 pos = FlutterFragCoord().xy / uSize;
-  vec2 uv = pos;
+  vec2 uv = eyesSource(pos);
   vec4 px = texture(uImage, uv);
   vec3 src = px.a > 0.0 ? px.rgb / px.a : px.rgb;
   vec3 c = src;

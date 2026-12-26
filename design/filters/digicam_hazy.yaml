@@ -3,6 +3,8 @@
 # 카메라 묶음용 (ssot/cameras.yaml). 근거: docs/research/korean_feed_looks_2026-12-25.md
 desc: "얼굴은 희고 배경은 회색빛, 물러진 디카"
 ops:
+  # 입술: 차갑게 하고 물을 빼면 보라색으로 죽어 아파 보인다 → 붉은색만 먼저 따뜻하고 진하게 해 둔다.
+  - {hsl: [{hue: 354, width: 44, hue_shift: 8, sat: 0.3, light: 0.03}]}
   - {white_balance: {temperature: -0.05, tint: 0.05}}
   - {exposure: 0.12}
   - {contrast: 0.06}

@@ -586,7 +586,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 90,
     skinProtect: 100,
     effects: {'grain': 10, 'chroma': 40, 'soft': 9},
-    sha256: 'e4601143733ebf23464650c272f14f83e7fa74125a1bda3dbee645d4a8ff48b0',
+    sha256: 'a49f63fcb6db97869bf204ed52bea90796071ae4133a5ef6355180958ade12a8',
   ),
   FilterDef(
     id: 'digicam_blush',
@@ -606,7 +606,7 @@ const builtInFilters = <FilterDef>[
     rearIntensity: 90,
     skinProtect: 100,
     effects: {'grain': 11, 'chroma': 60, 'soft': 12},
-    sha256: 'cd7de60f6b859186d508e9f2705edb38b9344ee596ebbe64d1a53c2da51b1f8f',
+    sha256: '05af7b0627d79d315398ac214b66d8f006219f4e910f5f606d39beb5b78a6a9d',
   ),
   FilterDef(
     id: 'digicam_night',

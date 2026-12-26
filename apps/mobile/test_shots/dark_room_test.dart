@@ -32,7 +32,9 @@ void main() {
         final photo = (await c.getNextFrame()).image;
         final layers = <String, FilterLayer>{
           if (what == 'cameras')
-            for (final d in builtInCameras)
+            for (final d in builtInCameras.where(
+              (d) => (Platform.environment['ONLY'] ?? d.id).split(',').contains(d.id),
+            ))
               d.id: FilterLayer.camera(
                 d,
                 builtInFilters.firstWhere((f) => f.id == d.filterId),

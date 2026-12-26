@@ -49,7 +49,8 @@ jobs:
           git clone -q --depth 1 https://github.com/umlaeute/v4l2loopback.git /tmp/loop
           make -C /tmp/loop v4l2loopback.ko 2>&1 | tail -15 || true
           sudo insmod /tmp/loop/v4l2loopback.ko devices=1 video_nr=0 card_label=face exclusive_caps=1 || { sudo dmesg | tail -8; exit 0; }
-          sudo chmod 666 /dev/video0
+          # 장치가 생긴 뒤 udev 가 권한을 다시 정한다 → 다 끝난 다음에 연다.
+          sudo udevadm settle; sleep 1; sudo chmod 666 /dev/video0; ls -l /dev/video0
           python3 -m pip install -q --break-system-packages pillow
           python3 - <<'PY'
           from PIL import Image
@@ -63,8 +64,8 @@ jobs:
           PY
           nohup ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -framerate 10 -i /tmp/face_%03d.jpg -r 20 -pix_fmt yuyv422 -f v4l2 /dev/video0 > /tmp/ff.log 2>&1 &
           sleep 4
-          cat /tmp/ff.log; v4l2-ctl -d /dev/video0 --all | head -30
-          pgrep ffmpeg && echo "FRONT=webcam0" >> "$GITHUB_ENV"
+          cat /tmp/ff.log; v4l2-ctl -d /dev/video0 --all | head -30 || true
+          if pgrep ffmpeg; then echo "FRONT=webcam0" >> "$GITHUB_ENV"; fi
       - uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
         with:
           api-level: 36

@@ -95,6 +95,10 @@ impl Storage for EncryptedStorage {
     fn delete_prefix<'a>(&'a self, prefix: &'a str) -> BoxFut<'a, anyhow::Result<()>> {
         self.inner.delete_prefix(prefix)
     }
+
+    fn list<'a>(&'a self, prefix: &'a str) -> BoxFut<'a, anyhow::Result<Vec<String>>> {
+        self.inner.list(prefix)
+    }
 }
 
 /// 바깥(OpenAI) 통신용 TLS 설정: aws-lc-rs 제공자 = X25519MLKEM768 하이브리드 키 교환 우선.

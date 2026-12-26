@@ -31,6 +31,8 @@ enum Mode {
     Ok,
     Blocked,
     Transient,
+    /// 답을 기다리다 끊김.
+    Timeout,
     /// 오래 걸리는 만들기 (멈추기 시험).
     Slow,
 }
@@ -54,6 +56,7 @@ impl ImageEditor for FakeEditor {
                     Ok(vec![b"late".to_vec()])
                 }
                 Mode::Transient => Err(EditError::Transient("429".into())),
+                Mode::Timeout => Err(EditError::Timeout),
             }
         })
     }
@@ -1120,4 +1123,249 @@ fn png_투명도는_색_종류나_trns_조각으로_안다() {
     idat_first.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0]);
     idat_first.extend_from_slice(b"IDAT");
     assert!(!templates::png_has_alpha(&idat_first));
+}
+
+// ───────────── 감사 2026-12-26 (ADR 0070) ─────────────
+
+async fn user_of(env: &Env, token: &str) -> Uuid {
+    sqlx::query_scalar("SELECT user_id FROM devices WHERE token_hash = $1")
+        .bind(bc_api::auth::hash(token))
+        .fetch_one(&env.db)
+        .await
+        .unwrap()
+}
+
+fn folder(env: &Env, id: &str) -> std::path::PathBuf {
+    env.dir
+        .join(format!("ai/{}", Uuid::parse_str(id).unwrap().simple()))
+}
+
+async fn ready(env: &Env) {
+    sqlx::query("UPDATE ai_jobs SET run_after = now()")
+        .execute(&env.db)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn 결과를_저장할_자리가_없으면_다시_만들지_않고_바로_돌려준다() {
+    let env = env(0).await;
+    let t = device(&env, None).await;
+    grant(&env, &t, 1).await;
+    let (_, v) = create(&env, &t, &[("template", "studio_profile")], &[PNG]).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    // 결과 파일이 놓일 자리에 폴더가 있으면 이름 바꾸기가 실패한다.
+    std::fs::create_dir_all(folder(&env, &id).join("out_0.png/x")).unwrap();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = status(&env, &t, &id).await;
+    assert_eq!(
+        (&st["status"], &st["error"]),
+        (&json!("failed"), &json!("failed"))
+    );
+    assert_eq!(credits(&env, &t).await, 1);
+    ready(&env).await;
+    assert!(!env.svc.work_once().await.unwrap());
+    assert_eq!(
+        env.editor.calls.lock().unwrap().len(),
+        1,
+        "이미지 요금은 한 번만"
+    );
+}
+
+#[tokio::test]
+async fn 답을_기다리다_끊기면_한_번만_더_만든다() {
+    let env = env(0).await;
+    let t = device(&env, None).await;
+    grant(&env, &t, 1).await;
+    *env.editor.mode.lock().unwrap() = Mode::Timeout;
+    let (_, v) = create(&env, &t, &[("template", "studio_profile")], &[PNG]).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    while env.svc.work_once().await.unwrap() {
+        ready(&env).await;
+    }
+    assert_eq!(env.editor.calls.lock().unwrap().len(), 2);
+    assert_eq!(status(&env, &t, &id).await["status"], "failed");
+    assert_eq!(credits(&env, &t).await, 1);
+}
+
+#[tokio::test]
+async fn 만드는_중에_계정을_지우면_결과가_남지_않는다() {
+    let env = env(0).await;
+    let t = device(&env, None).await;
+    grant(&env, &t, 1).await;
+    *env.editor.mode.lock().unwrap() = Mode::Slow;
+    let (_, v) = create(&env, &t, &[("template", "studio_profile")], &[PNG]).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let svc = env.svc.clone();
+    let work = tokio::spawn(async move { svc.work_once().await.unwrap() });
+    while status(&env, &t, &id).await["status"] != "running" {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let (s, _) = call(
+        &env.app,
+        Request::delete("/v1/me")
+            .header("authorization", format!("Bearer {t}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(s, 204);
+    tokio::time::timeout(std::time::Duration::from_secs(10), work)
+        .await
+        .expect("일꾼이 바로 멈춘다")
+        .unwrap();
+    env.svc.sweep().await.unwrap();
+    assert!(!folder(&env, &id).exists());
+    let (status, err): (String, Option<String>) =
+        sqlx::query_as("SELECT status, error FROM ai_jobs")
+            .fetch_one(&env.db)
+            .await
+            .unwrap();
+    assert_eq!(
+        (status.as_str(), err.as_deref()),
+        ("failed", Some("account_deleted"))
+    );
+}
+
+#[tokio::test]
+async fn 사진을_지울_때와_계정을_지울_때_적은_말도_지운다() {
+    let env = env(0).await;
+    let kept = |db: sqlx::PgPool| async move {
+        let n: i64 = sqlx::query_scalar("SELECT count(*) FROM ai_jobs WHERE payload ? 'prompt'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        n
+    };
+    let t = device(&env, None).await;
+    grant(&env, &t, 2).await;
+    let png = png_of(64, 64);
+    let said = [("template", "free_edit"), ("prompt", "머리를 짧게")];
+    let (s, v) = create(&env, &t, &said, &[&png]).await;
+    assert_eq!(s, 202, "{v}");
+    assert_eq!(kept(env.db.clone()).await, 1);
+    sqlx::query("UPDATE ai_jobs SET expires_at = now() - interval '1 minute'")
+        .execute(&env.db)
+        .await
+        .unwrap();
+    env.svc.sweep().await.unwrap();
+    assert_eq!(kept(env.db.clone()).await, 0, "24시간 뒤");
+    create(&env, &t, &said, &[&png]).await;
+    assert_eq!(kept(env.db.clone()).await, 1);
+    call(
+        &env.app,
+        Request::delete("/v1/me")
+            .header("authorization", format!("Bearer {t}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(kept(env.db.clone()).await, 0, "계정 삭제");
+}
+
+#[tokio::test]
+async fn 주인_없는_사진_폴더는_하루가_지나면_치우고_하나를_못_지워도_나머지는_지운다() {
+    let env = env(0).await;
+    let t = device(&env, None).await;
+    grant(&env, &t, 1).await;
+    let (_, v) = create(&env, &t, &[("template", "studio_profile")], &[PNG]).await;
+    let mine = v["id"].as_str().unwrap().to_string();
+    let hours_ago = |h: u64| {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        Uuid::new_v7(uuid::Timestamp::from_unix(
+            uuid::NoContext,
+            now - h * 3600,
+            0,
+        ))
+        .to_string()
+    };
+    let (old, fresh, gone) = (hours_ago(26), hours_ago(1), hours_ago(30));
+    for id in [&old, &fresh] {
+        std::fs::create_dir_all(folder(&env, id)).unwrap();
+        std::fs::write(folder(&env, id).join("in_0.png"), b"x").unwrap();
+    }
+    // 폴더가 아니라 파일이라 지우기가 실패하는 작업이 맨 앞에 있다.
+    std::fs::write(folder(&env, &gone), b"x").unwrap();
+    sqlx::query(
+        "INSERT INTO ai_jobs (id, kind, status, expires_at) VALUES ($1::uuid, 'ai.template', 'failed', now() - interval '6 hours')",
+    )
+    .bind(&gone)
+    .execute(&env.db)
+    .await
+    .unwrap();
+    env.svc.sweep().await.unwrap();
+    assert!(!folder(&env, &old).exists());
+    assert!(folder(&env, &fresh).exists() && folder(&env, &mine).exists());
+}
+
+#[tokio::test]
+async fn 크레딧이_없으면_사진을_다_받기_전에_거절하지만_방금_보낸_것을_또_보내면_앞_작업을_준다() {
+    let env = env(0).await;
+    let t = device(&env, None).await;
+    // 몸통이 깨져 있어도 402: 읽어 보지도 않았다는 뜻.
+    let broken = |t: String| {
+        Request::post("/v1/ai/jobs")
+            .header("authorization", format!("Bearer {t}"))
+            .header("content-type", "multipart/form-data; boundary=x")
+            .body(Body::from("garbage"))
+            .unwrap()
+    };
+    assert_eq!(call(&env.app, broken(t.clone())).await.0, 402);
+    grant(&env, &t, 1).await;
+    assert_eq!(call(&env.app, broken(t.clone())).await.0, 400);
+    let fields = [("template", "studio_profile"), ("client_key", "k1")];
+    let (_, a) = create(&env, &t, &fields, &[PNG]).await;
+    assert_eq!(credits(&env, &t).await, 0);
+    let (s, b) = create(&env, &t, &fields, &[PNG]).await;
+    assert_eq!((s, &a["id"]), (202, &b["id"]));
+}
+
+#[tokio::test]
+async fn 한_주소에서_기기를_끝없이_만들지_못한다() {
+    let env = env(0).await;
+    let make = |ip: &'static str| {
+        let app = env.app.clone();
+        async move {
+            call(
+                &app,
+                Request::post("/v1/devices")
+                    .header("x-forwarded-for", ip)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .0
+        }
+    };
+    for _ in 0..60 {
+        assert_eq!(make("203.0.113.9").await, 201);
+    }
+    assert_eq!(make("203.0.113.9").await, 429);
+    assert_eq!(make("203.0.113.10").await, 201);
+}
+
+#[tokio::test]
+async fn 익명으로_만들던_작업은_로그인한_계정으로_따라가고_실패하면_그_계정에_돌려준다() {
+    let env = env(0).await;
+    let (a, b) = (device(&env, None).await, device(&env, None).await);
+    grant(&env, &a, 2).await;
+    grant(&env, &b, 1).await;
+    let key = [("template", "studio_profile"), ("client_key", "same")];
+    let (_, mine) = create(&env, &a, &key, &[PNG]).await;
+    create(&env, &b, &key, &[PNG]).await;
+    let (from, to) = (user_of(&env, &a).await, user_of(&env, &b).await);
+    let mut tx = env.db.begin().await.unwrap();
+    bc_api::account::merge_anonymous(&mut tx, from, to)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(credits(&env, &b).await, 1);
+    let id = mine["id"].as_str().unwrap();
+    assert_eq!(status(&env, &b, id).await["status"], "queued");
+    *env.editor.mode.lock().unwrap() = Mode::Blocked;
+    while env.svc.work_once().await.unwrap() {}
+    assert_eq!(credits(&env, &b).await, 3);
 }

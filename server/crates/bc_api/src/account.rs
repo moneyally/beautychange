@@ -481,7 +481,8 @@ pub(crate) async fn insert_identity(
     Ok(())
 }
 
-/// 익명 사용자가 계정에 붙을 때: 크레딧(원장으로 옮김)·이용 권한을 넘기고 익명 줄은 지운 표시.
+/// 익명 사용자가 계정에 붙을 때: 크레딧(원장으로 옮김)·이용 권한·AI 작업과 신고를 넘기고 익명 줄은 지운 표시.
+/// 어디로 합쳤는지(`merged_into`)를 남겨, 예전 번호로 늦게 오는 결제·환불 소식도 그 계정에 붙인다.
 pub async fn merge_anonymous(
     tx: &mut PgConnection,
     from: Uuid,
@@ -512,7 +513,17 @@ pub async fn merge_anonymous(
             .await?;
         }
     }
-    // 같은 상품을 계정이 이미 갖고 있지 않을 때만 옮긴다 (계정 쪽이 더 정확한 원본).
+    // 같은 상품을 계정이 이미 갖고 있으면 계정 쪽을 둔다. 다만 그쪽은 끝났고 이쪽은 살아 있으면 산 것이 이긴다.
+    sqlx::query(
+        "DELETE FROM entitlements t USING entitlements e
+         WHERE t.user_id = $2 AND e.user_id = $1 AND t.product = e.product
+           AND e.status IN ('active', 'grace') AND (e.expires_at IS NULL OR e.expires_at > now())
+           AND NOT (t.status IN ('active', 'grace') AND (t.expires_at IS NULL OR t.expires_at > now()))",
+    )
+    .bind(from)
+    .bind(to)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query(
         "UPDATE entitlements e SET user_id = $2
          WHERE e.user_id = $1
@@ -526,10 +537,30 @@ pub async fn merge_anonymous(
         .bind(from)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("UPDATE users SET deleted_at = now(), updated_at = now() WHERE id = $1")
+    // 만들던 AI 작업도 따라간다 (안 옮기면 로그인한 뒤 결과를 못 보고, 실패해도 못 돌려받는다).
+    // 보낸 표(client_key)가 우연히 겹치면 그 표만 비운다.
+    sqlx::query(
+        "UPDATE ai_jobs j SET user_id = $2,
+                client_key = CASE WHEN EXISTS (SELECT 1 FROM ai_jobs t WHERE t.user_id = $2 AND t.client_key = j.client_key)
+                                  THEN NULL ELSE j.client_key END
+         WHERE j.user_id = $1",
+    )
+    .bind(from)
+    .bind(to)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("UPDATE ai_reports SET user_id = $2 WHERE user_id = $1")
         .bind(from)
+        .bind(to)
         .execute(&mut *tx)
         .await?;
+    sqlx::query(
+        "UPDATE users SET deleted_at = now(), updated_at = now(), merged_into = $2 WHERE id = $1",
+    )
+    .bind(from)
+    .bind(to)
+    .execute(&mut *tx)
+    .await?;
     Ok(())
 }
 
@@ -779,16 +810,19 @@ pub async fn delete_me(
         .bind(user)
         .execute(&mut *tx)
         .await?;
-    // 아직 안 돈 AI 작업은 취소 (크레딧은 위에서 0 으로 맞췄으니 돌려주지 않는다), 사진은 다음 정리 때 바로 지운다.
+    // 안 끝난 AI 작업은 취소 (크레딧은 위에서 0 으로 맞췄으니 돌려주지 않는다). 만드는 중이던 것도 — 안 그러면
+    // 정리가 끝난 뒤 결과가 다시 저장된다. 사진은 다음 정리 때 바로 지우고, 적은 말은 지금 지운다.
     sqlx::query(
-        "UPDATE ai_jobs SET status = 'failed', error = 'account_deleted', credits = 0, updated_at = now()
-         WHERE user_id = $1 AND status = 'queued'",
+        "UPDATE ai_jobs SET status = 'failed', error = 'account_deleted', credits = 0, lease_until = NULL,
+                updated_at = now()
+         WHERE user_id = $1 AND status IN ('queued', 'running')",
     )
     .bind(user)
     .execute(&mut *tx)
     .await?;
     sqlx::query(
-        "UPDATE ai_jobs SET expires_at = now(), updated_at = now() WHERE user_id = $1 AND purged_at IS NULL",
+        "UPDATE ai_jobs SET expires_at = LEAST(expires_at, now()), payload = payload - 'prompt', updated_at = now()
+         WHERE user_id = $1",
     )
     .bind(user)
     .execute(&mut *tx)

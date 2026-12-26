@@ -16,6 +16,7 @@ pub mod error;
 pub mod events;
 pub mod health;
 pub mod jobs;
+pub mod limits;
 pub mod manage;
 pub mod password;
 pub mod pro_credits;
@@ -25,7 +26,7 @@ pub mod samples;
 pub mod storage;
 
 use axum::{
-    Router,
+    Extension, Router,
     extract::DefaultBodyLimit,
     routing::{delete, get, post, put},
 };
@@ -123,5 +124,6 @@ pub fn router(state: AppState) -> Router {
             post(ai::http::admin_template_reports),
         )
         .route("/v1/webhooks/revenuecat", post(revenuecat::webhook))
+        .layer(Extension(Arc::new(limits::Limits::default())))
         .with_state(state)
 }

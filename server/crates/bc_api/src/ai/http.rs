@@ -9,16 +9,17 @@ use crate::{
     auth::{self, AuthUser},
     credits,
     error::ApiError,
+    limits::{self, Limits},
 };
 use axum::{
-    Json,
+    Extension, Json,
     extract::{Multipart, Path, Query, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::IntoResponse,
 };
 use serde::Deserialize;
 use serde_json::json;
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 use uuid::Uuid;
 
 fn ai(state: &AppState) -> Result<&Arc<AiService>, ApiError> {
@@ -35,8 +36,13 @@ pub struct NewDevice {
 /// 앱을 처음 켰을 때 한 번. 토큰 원문은 이 응답에만 나온다.
 pub async fn create_device(
     State(state): State<AppState>,
+    Extension(limits): Extension<Arc<Limits>>,
+    headers: HeaderMap,
     body: Option<Json<NewDevice>>,
 ) -> Result<impl IntoResponse, ApiError> {
+    if limits::address(&headers).is_some_and(|ip| !limits.devices.take(&ip, 1)) {
+        return Err(ApiError::TooManyAttempts);
+    }
     let NewDevice {
         birth_year,
         platform,
@@ -74,13 +80,31 @@ pub async fn create_device(
     ))
 }
 
+/// 사진을 이 시간 안에 다 받아야 한다 (느린 통신으로 30MB 도 될 만큼).
+const UPLOAD_TIME: Duration = Duration::from_secs(180);
+
 /// multipart: template, variants, prompt?, consent_other?, client_key?, image (1~2개, 순서대로), mask? (지우기)
+/// 사진은 메모리에 통째로 받으므로 한 번에 몇 명만, 시간 안에. 자리가 없으면 503 ai_busy.
 pub async fn create_job(
     State(state): State<AppState>,
+    Extension(limits): Extension<Arc<Limits>>,
     AuthUser(user): AuthUser,
-    mut form: Multipart,
+    form: Multipart,
 ) -> Result<impl IntoResponse, ApiError> {
     let svc = ai(&state)?;
+    svc.may_send(user).await?;
+    let id = {
+        let _seat = limits.upload().await?;
+        let req = tokio::time::timeout(UPLOAD_TIME, read_job(form))
+            .await
+            .map_err(|_| ApiError::BadRequest("bad_request"))??;
+        svc.create(user, req).await?
+    };
+    let view = svc.view(user, id).await?;
+    Ok((StatusCode::ACCEPTED, Json(view)))
+}
+
+async fn read_job(mut form: Multipart) -> Result<NewJob, ApiError> {
     let mut req = NewJob {
         template: String::new(),
         variants: 1,
@@ -135,9 +159,7 @@ pub async fn create_job(
             _ => return Err(ApiError::BadRequest("bad_request")),
         }
     }
-    let id = svc.create(user, req).await?;
-    let view = svc.view(user, id).await?;
-    Ok((StatusCode::ACCEPTED, Json(view)))
+    Ok(req)
 }
 
 pub async fn job(

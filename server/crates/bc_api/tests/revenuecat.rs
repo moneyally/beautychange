@@ -415,3 +415,114 @@ async fn pro_를_준_상품을_적고_상품_바꾸기_예약은_다음_갱신�
     send(&e, &renew).await;
     assert_eq!(plan(&e).await.as_deref(), Some("pro_weekly"));
 }
+
+// ───────────── 감사 2026-12-26 (ADR 0070) ─────────────
+
+async fn new_user(env: &Env) -> Uuid {
+    sqlx::query_scalar("INSERT INTO users DEFAULT VALUES RETURNING id")
+        .fetch_one(&env.db)
+        .await
+        .unwrap()
+}
+
+async fn merge(env: &Env, from: Uuid, to: Uuid) {
+    let mut tx = env.db.begin().await.unwrap();
+    bc_api::account::merge_anonymous(&mut tx, from, to)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+}
+
+fn at(mut e: Value, ms: i64) -> Value {
+    e["event"]["event_timestamp_ms"] = json!(ms);
+    e
+}
+
+fn until(mut e: Value, days: i64) -> Value {
+    let t = chrono::Utc::now() + chrono::Duration::days(days);
+    e["event"]["expiration_at_ms"] = json!(t.timestamp_millis());
+    e
+}
+
+#[tokio::test]
+async fn 익명으로_산_것의_소식은_합쳐진_계정에_붙는다() {
+    let env = env().await;
+    let anon = new_user(&env).await;
+    send(
+        &env,
+        &event(anon, "NON_RENEWING_PURCHASE", "credits_10", "t1", "e1"),
+    )
+    .await;
+    merge(&env, anon, env.user).await;
+    assert_eq!(balance(&env).await, 10);
+    // 로그인한 뒤에 도착한 구매와 환불. 스토어는 여전히 예전 번호를 부른다.
+    let (_, v) = send(
+        &env,
+        &event(anon, "NON_RENEWING_PURCHASE", "credits_10", "t2", "e2"),
+    )
+    .await;
+    assert_eq!(v["outcome"], "granted");
+    assert_eq!(balance(&env).await, 20);
+    let mut refund = event(anon, "CANCELLATION", "credits_10", "t1", "e3");
+    refund["event"]["cancel_reason"] = json!("CUSTOMER_SUPPORT");
+    send(&env, &refund).await;
+    assert_eq!(balance(&env).await, 10);
+    let renewal = until(event(anon, "RENEWAL", "pro:monthly", "t9", "e4"), 30);
+    send(&env, &renewal).await;
+    assert_eq!(pro(&env).await.unwrap().0, "active");
+}
+
+#[tokio::test]
+async fn 계정의_끝난_pro_가_익명에서_산_살아_있는_pro_를_지우지_않는다() {
+    let env = env().await;
+    let old = until(
+        event(env.user, "EXPIRATION", "pro:monthly", "t0", "e0"),
+        -40,
+    );
+    send(&env, &old).await;
+    let anon = new_user(&env).await;
+    let live = until(
+        event(anon, "INITIAL_PURCHASE", "pro:yearly", "t1", "e1"),
+        365,
+    );
+    send(&env, &live).await;
+    merge(&env, anon, env.user).await;
+    assert_eq!(pro(&env).await.unwrap().0, "active");
+    assert_eq!(plan(&env).await.as_deref(), Some("pro_yearly"));
+}
+
+#[tokio::test]
+async fn 환불_바로_뒤에_만료가_와도_그_기간에_준_크레딧을_거둔다() {
+    let env = env().await;
+    let t = 1_766_000_000_000;
+    let buy = until(
+        event(env.user, "INITIAL_PURCHASE", "pro:monthly", "t1", "e1"),
+        30,
+    );
+    send(&env, &at(buy, t)).await;
+    bc_api::pro_credits::sweep(&env.db).await.unwrap();
+    assert_eq!(balance(&env).await, 10);
+    let mut refund = event(env.user, "CANCELLATION", "pro:monthly", "t1", "e2");
+    refund["event"]["cancel_reason"] = json!("CUSTOMER_SUPPORT");
+    send(&env, &at(refund, t + 1)).await;
+    let end = until(event(env.user, "EXPIRATION", "pro:monthly", "t1", "e3"), 0);
+    send(&env, &at(end, t + 2)).await;
+    bc_api::pro_credits::sweep(&env.db).await.unwrap();
+    assert_eq!(balance(&env).await, 0);
+}
+
+#[tokio::test]
+async fn 예전_상품의_환불은_지금_쓰는_구독을_끄지_않는다() {
+    let env = env().await;
+    let t = 1_766_000_000_000;
+    let now = until(
+        event(env.user, "INITIAL_PURCHASE", "pro:yearly", "t2", "e1"),
+        365,
+    );
+    send(&env, &at(now, t)).await;
+    let mut refund = event(env.user, "CANCELLATION", "pro:weekly", "t1", "e2");
+    refund["event"]["cancel_reason"] = json!("CUSTOMER_SUPPORT");
+    let (_, v) = send(&env, &at(refund, t + 1)).await;
+    assert_eq!(v["outcome"], "ignored");
+    assert_eq!(pro(&env).await.unwrap().0, "active");
+}

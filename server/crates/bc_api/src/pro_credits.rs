@@ -228,14 +228,20 @@ pub async fn on_merge(tx: &mut PgConnection, from: Uuid, to: Uuid) -> Result<(),
     if moved.rows_affected() > 0 {
         return Ok(());
     }
+    close_open(tx, from).await
+}
+
+/// 열린 기간이 있으면 지금 닫는다.
+pub async fn close_open(tx: &mut PgConnection, user: Uuid) -> Result<(), sqlx::Error> {
+    lock_user(tx, user).await?;
     let open: Vec<DateTime<Utc>> = sqlx::query_scalar(
         "SELECT period_start FROM pro_credit_periods WHERE user_id = $1 AND NOT closed",
     )
-    .bind(from)
+    .bind(user)
     .fetch_all(&mut *tx)
     .await?;
     for start in open {
-        close_period(tx, from, start).await?;
+        close_period(tx, user, start).await?;
     }
     Ok(())
 }

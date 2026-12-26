@@ -258,14 +258,33 @@ async fn find_user(tx: &mut PgConnection, e: &Event) -> Result<Option<Uuid>, sql
         .iter()
         .filter_map(|n| Uuid::parse_str(n).ok())
         .collect();
-    if ids.is_empty() {
-        return Ok(None);
+    // 환불은 그 크레딧을 받은 사람에게서 뺀다 (그 사이 스토어 계정이 다른 사람에게 옮겨졌어도).
+    if e.kind == "CANCELLATION" || e.kind == "REFUND_REVERSED" {
+        let buyer: Option<Uuid> = sqlx::query_scalar(
+            "SELECT user_id FROM credit_ledger WHERE idem_key = 'rc:buy:' || $1",
+        )
+        .bind(e.transaction_id.as_deref().unwrap_or_default())
+        .fetch_optional(&mut *tx)
+        .await?;
+        if let Some(buyer) = buyer {
+            return living(tx, &[buyer]).await;
+        }
     }
+    living(tx, &ids).await
+}
+
+/// 앞에서부터 처음 살아 있는 사용자. 익명일 때 번호로 온 소식은 합쳐진 계정으로 따라간다.
+async fn living(tx: &mut PgConnection, ids: &[Uuid]) -> Result<Option<Uuid>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT id FROM users WHERE id = ANY($1) AND deleted_at IS NULL
-         ORDER BY array_position($1, id) LIMIT 1",
+        "WITH RECURSIVE f AS (
+             SELECT u.id, u.merged_into, u.deleted_at, a.n, 0 AS hop
+               FROM unnest($1::uuid[]) WITH ORDINALITY a(id, n) JOIN users u ON u.id = a.id
+             UNION ALL
+             SELECT u.id, u.merged_into, u.deleted_at, f.n, f.hop + 1
+               FROM f JOIN users u ON u.id = f.merged_into WHERE f.hop < 8)
+         SELECT id FROM f WHERE deleted_at IS NULL ORDER BY n, hop LIMIT 1",
     )
-    .bind(&ids)
+    .bind(ids)
     .fetch_optional(&mut *tx)
     .await
 }
@@ -348,6 +367,21 @@ async fn apply(
         _ => return Ok(Outcome::Ignored),
     };
     let event_at = at_ms(e.event_timestamp_ms).unwrap_or_else(chrono::Utc::now);
+    if status == "refunded" {
+        // 예전에 쓰던 다른 상품의 환불이 지금 살아 있는 구독을 끄지 않게.
+        let other: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM entitlements WHERE user_id = $1 AND product = $2
+                AND status IN ('active', 'grace') AND plan <> $3)",
+        )
+        .bind(user)
+        .bind(ent)
+        .bind(&product.id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if other {
+            return Ok(Outcome::Ignored);
+        }
+    }
     // 어떤 상품으로 PRO 인지 (기간 크레딧 수, ADR 0030). PRODUCT_CHANGE 는 다음 갱신부터 적용이라 그대로 둔다
     // (RevenueCat 문서: 이 이벤트가 새 구독이 바로 적용된다는 뜻은 아니다 — 새 상품은 RENEWAL 로 온다).
     let plan = (e.kind != "PRODUCT_CHANGE").then_some(product.id.as_str());
@@ -368,5 +402,10 @@ async fn apply(
     .bind(plan)
     .execute(&mut *tx)
     .await?;
+    if status == "refunded" {
+        // 이번 기간에 준 크레딧은 지금 거둔다. 곧 뒤따르는 EXPIRATION 이 상태를 '끝남'으로 덮기 때문에
+        // 정리 작업이 보고 거두기를 기다리면 놓친다.
+        crate::pro_credits::close_open(tx, user).await?;
+    }
     Ok(Outcome::Entitlement)
 }

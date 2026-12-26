@@ -31,7 +31,7 @@ use std::{
     collections::HashMap,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU16, Ordering},
+        atomic::{AtomicBool, AtomicU16, Ordering},
     },
 };
 use tower::ServiceExt;
@@ -107,11 +107,18 @@ struct Mock {
     signer: Mutex<Option<Arc<Signer>>>,
     /// 보낸 메일 (Resend 흉내).
     mails: Mutex<Vec<Value>>,
+    mail_down: AtomicBool,
 }
 
-async fn send_mail(State(m): State<Arc<Mock>>, Json(body): Json<Value>) -> Json<Value> {
+async fn send_mail(
+    State(m): State<Arc<Mock>>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, StatusCode> {
+    if m.mail_down.load(Ordering::SeqCst) {
+        return Err(StatusCode::INTERNAL_SERVER_ERROR);
+    }
     m.mails.lock().unwrap().push(body);
-    Json(json!({ "id": "mail-1" }))
+    Ok(Json(json!({ "id": "mail-1" })))
 }
 
 async fn jwks(State(m): State<Arc<Mock>>) -> Json<Value> {
@@ -1659,4 +1666,148 @@ async fn 지금_비밀번호를_다섯_번_틀리면_잠기고_회사_로그인�
     google_login(&env, &g, "g-1").await;
     let (s, e) = change(&env, &g, "x", "green-sea-2026").await;
     assert_eq!((s, e["error"]["code"].as_str()), (409, Some("no_password")));
+}
+
+// ───────────── 감사 2026-12-26 (ADR 0070) ─────────────
+
+async fn ask_code(env: &Env, t: &str, email: &str) -> u16 {
+    call(
+        env,
+        "POST",
+        "/v1/auth/password/reset/start",
+        Some(t),
+        json!({ "email": email }),
+    )
+    .await
+    .0
+}
+
+async fn use_code(env: &Env, t: &str, email: &str, code: &str, pw: &str) -> (u16, Value) {
+    call(
+        env,
+        "POST",
+        "/v1/auth/password/reset/finish",
+        Some(t),
+        json!({ "email": email, "code": code, "new_password": pw }),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn 남이_먼저_내_이메일로_가입해_붙여_둔_로그인은_내가_메일로_확인하면_떨어진다() {
+    let env = env().await;
+    let bad = adult_device(&env).await;
+    signup(&env, &bad, "me@b.com", "attacker-pass-1").await;
+    assert_eq!(add_google(&env, &bad, "g-bad").await.0, 200);
+    let mine = adult_device(&env).await;
+    ask_code(&env, &mine, "me@b.com").await;
+    let (s, _) = use_code(&env, &mine, "me@b.com", &last_code(&env), "my-own-pass-2").await;
+    assert_eq!(s, 200);
+    let me = user_of(&env, &mine).await;
+    let back = device(&env).await;
+    google_login(&env, &back, "g-bad").await;
+    assert_ne!(user_of(&env, &back).await, me, "붙여 둔 구글로 못 들어온다");
+
+    // 확인한 뒤에 내가 붙인 것은 비밀번호를 또 찾아도 그대로다.
+    assert_eq!(add_google(&env, &mine, "g-mine").await.0, 200);
+    sqlx::query("DELETE FROM password_resets")
+        .execute(&env.db)
+        .await
+        .unwrap();
+    ask_code(&env, &mine, "me@b.com").await;
+    let (s, _) = use_code(&env, &mine, "me@b.com", &last_code(&env), "my-own-pass-3").await;
+    assert_eq!(s, 200);
+    let again = device(&env).await;
+    google_login(&env, &again, "g-mine").await;
+    assert_eq!(user_of(&env, &again).await, me);
+}
+
+#[tokio::test]
+async fn 남이_내_이메일을_두드려도_내_기기와_비밀번호_찾기는_막히지_않는다() {
+    let env = env().await;
+    let a = adult_device(&env).await;
+    signup(&env, &a, "a@b.com", "blue-sky-2026").await;
+    let bad = adult_device(&env).await;
+    for _ in 0..6 {
+        pw_login(&env, &bad, "a@b.com", "guess-pass-1").await;
+    }
+    let mine = adult_device(&env).await;
+    assert_eq!(
+        pw_login(&env, &mine, "a@b.com", "blue-sky-2026").await.0,
+        200
+    );
+    // 기기를 바꿔 가며 두드리면 이메일 전체가 잠기지만, 메일 번호로는 언제든 들어온다.
+    for _ in 0..4 {
+        let d = adult_device(&env).await;
+        for _ in 0..5 {
+            pw_login(&env, &d, "a@b.com", "guess-pass-1").await;
+        }
+    }
+    let new = adult_device(&env).await;
+    assert_eq!(
+        pw_login(&env, &new, "a@b.com", "blue-sky-2026").await.0,
+        429
+    );
+    ask_code(&env, &new, "a@b.com").await;
+    let (s, b) = use_code(&env, &new, "a@b.com", &last_code(&env), "new-sky-2027").await;
+    assert_eq!(s, 200, "{b}");
+    let next = adult_device(&env).await;
+    assert_eq!(
+        pw_login(&env, &next, "a@b.com", "new-sky-2027").await.0,
+        200
+    );
+}
+
+#[tokio::test]
+async fn 한꺼번에_보내도_정한_횟수보다_많이_맞혀_볼_수_없다() {
+    let env = env().await;
+    // 겹치는 순간은 운이라 여러 판을 한다.
+    for round in 0..12 {
+        let bad = device(&env).await;
+        let all = guesses(&env, &bad, &format!("a{round}@b.com"), 12).await;
+        assert_eq!(all.iter().filter(|s| **s == 401).count(), 5, "{all:?}");
+    }
+}
+
+async fn guesses(env: &Env, t: &str, email: &str, n: usize) -> Vec<u16> {
+    let mut set = tokio::task::JoinSet::new();
+    for _ in 0..n {
+        let (app, t, email) = (env.app.clone(), t.to_string(), email.to_string());
+        set.spawn(async move {
+            let req = Request::post("/v1/auth/password/login")
+                .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {t}"))
+                .body(Body::from(
+                    json!({ "email": email, "password": "guess-pass-1" }).to_string(),
+                ))
+                .unwrap();
+            app.oneshot(req).await.unwrap().status().as_u16()
+        });
+    }
+    set.join_all().await
+}
+
+#[tokio::test]
+async fn 찾기_메일은_하루에_정한_만큼만_받고_없는_이메일도_똑같이_막힌다() {
+    let env = env().await;
+    let a = adult_device(&env).await;
+    signup(&env, &a, "a@b.com", "blue-sky-2026").await;
+    for email in ["a@b.com", "ghost@b.com"] {
+        for _ in 0..20 {
+            assert_eq!(ask_code(&env, &a, email).await, 204);
+        }
+        assert_eq!(ask_code(&env, &a, email).await, 429, "{email}");
+    }
+}
+
+#[tokio::test]
+async fn 메일을_못_보냈으면_바로_다시_받을_수_있다() {
+    let env = env().await;
+    let a = adult_device(&env).await;
+    signup(&env, &a, "a@b.com", "blue-sky-2026").await;
+    env.mock.mail_down.store(true, Ordering::SeqCst);
+    assert_eq!(ask_code(&env, &a, "a@b.com").await, 503);
+    env.mock.mail_down.store(false, Ordering::SeqCst);
+    assert_eq!(ask_code(&env, &a, "a@b.com").await, 204);
+    assert_eq!(env.mock.mails.lock().unwrap().len(), 1);
 }

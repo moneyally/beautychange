@@ -3,16 +3,28 @@
 //! - `POST /v1/events`: 아는 이름 + 형식이 맞는 속성만 넣는다. 모르는 것은 그 이벤트만 버린다
 //!   (앱과 서버의 판이 달라도 나머지는 들어가게).
 //! - 누구인지 알 수 있는 값은 받지 않는다: 출입증을 보지 않고, 주소(IP)도 남기지 않는다. `session` 은 앱을 켤 때마다 새 번호.
-//! - 출입증이 없는 길이라 1분에 받는 수를 서버 전체로 묶는다.
+//! - 출입증이 없는 길이라 1분에 받는 수를 주소마다·서버 전체로 묶고, 표가 [`TABLE_MAX_BYTES`] 를 넘으면 새로 받지 않는다
+//!   (디스크를 채워 다른 것까지 멈추지 못하게). 주소는 메모리에서 세기만 한다.
 
-use crate::{AppState, error::ApiError};
-use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
+use crate::{
+    AppState,
+    error::ApiError,
+    limits::{self, Limits},
+};
+use axum::{
+    Extension, Json,
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    response::IntoResponse,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::{
     collections::HashMap,
-    sync::{Mutex, OnceLock},
-    time::Instant,
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 use uuid::Uuid;
 
@@ -24,6 +36,12 @@ pub const PER_MINUTE: usize = 6000;
 /// 글자 속성 상한 (도구·필터 이름 같은 짧은 값만 있다).
 const TEXT_MAX: usize = 64;
 const LIST_MAX: usize = 64;
+/// 이벤트 하나의 속성을 다 합친 크기.
+const PROPS_MAX: usize = 1024;
+/// 이벤트 표가 디스크에서 차지할 수 있는 크기.
+pub const TABLE_MAX_BYTES: i64 = 2 << 30;
+/// 표가 가득 찼다 (정리 작업이 재서 적는다).
+static FULL: AtomicBool = AtomicBool::new(false);
 /// 앱이 못 보내고 들고 있을 수 있는 시간. 이보다 옛날이면 이만큼 전으로 적는다.
 const AGO_MAX_MS: i64 = 24 * 60 * 60 * 1000;
 
@@ -47,7 +65,14 @@ fn spec() -> &'static Spec {
 
 impl PropSpec {
     fn fits(&self, v: &Value) -> bool {
-        let short = |v: &Value| v.as_str().is_some_and(|s| s.chars().count() <= TEXT_MAX);
+        // 글자 속성은 도구·필터·상품·비율 이름뿐이다 — 사람이 적은 글이 들어올 자리가 아니다.
+        let short = |v: &Value| {
+            v.as_str().is_some_and(|s| {
+                s.len() <= TEXT_MAX
+                    && s.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"_-.:/".contains(&b))
+            })
+        };
         match self.kind.as_str() {
             "string" => short(v),
             "int" => v.is_i64(),
@@ -70,6 +95,7 @@ pub fn known(name: &str, props: &Map<String, Value>) -> bool {
             && want
                 .iter()
                 .all(|(k, p)| props.get(k).is_some_and(|v| p.fits(v)))
+            && serde_json::to_string(props).is_ok_and(|s| s.len() <= PROPS_MAX)
     })
 }
 
@@ -92,13 +118,21 @@ pub struct Event {
 /// `POST /v1/events` — 204. 너무 많으면 400 bad_request, 1분 상한을 넘으면 429.
 pub async fn collect(
     State(state): State<AppState>,
+    Extension(limits): Extension<Arc<Limits>>,
+    headers: HeaderMap,
     Json(batch): Json<Batch>,
 ) -> Result<impl IntoResponse, ApiError> {
     if batch.events.len() > BATCH_MAX {
         return Err(ApiError::BadRequest("bad_request"));
     }
-    if !allow(batch.events.len()) {
+    let n = batch.events.len();
+    let from = limits::address(&headers);
+    // 주소부터 센다: 한 사람이 넘치게 보내도 서버 전체 몫을 못 쓰게.
+    if from.is_some_and(|ip| !limits.events.take(&ip, n)) || !limits.events_all.take("", n) {
         return Err(ApiError::TooManyAttempts);
+    }
+    if FULL.load(Ordering::Relaxed) {
+        return Ok(StatusCode::NO_CONTENT);
     }
     let kept: Vec<Event> = batch
         .events
@@ -127,16 +161,21 @@ pub async fn collect(
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn allow(n: usize) -> bool {
-    static WINDOW: Mutex<Option<(Instant, usize)>> = Mutex::new(None);
-    let mut w = WINDOW.lock().unwrap_or_else(|e| e.into_inner());
-    let (start, used) = match *w {
-        Some((t, used)) if t.elapsed().as_secs() < 60 => (t, used),
-        _ => (Instant::now(), 0),
-    };
-    let ok = used + n <= PER_MINUTE;
-    *w = Some((start, if ok { used + n } else { used }));
-    ok
+/// 이벤트 표가 [max] 바이트를 넘었나.
+pub async fn too_big(db: &sqlx::PgPool, max: i64) -> sqlx::Result<bool> {
+    let bytes: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(pg_total_relation_size(relid)), 0)::bigint FROM pg_partition_tree('events')",
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(bytes > max)
+}
+
+/// 새 이벤트를 받을지 말지 (true = 안 받는다).
+pub fn pause(full: bool) {
+    if FULL.swap(full, Ordering::Relaxed) != full {
+        tracing::error!(full, "이벤트 표 크기 상한");
+    }
 }
 
 /// 보관 기간이 지난 이벤트를 지운다 (개인정보 처리방침 제4조). 지운 수를 돌려준다.

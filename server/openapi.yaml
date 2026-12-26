@@ -1,5 +1,5 @@
 # 앱 ↔ 서버 약속의 원본 (ADR 0010). 서버 타입·앱 Dart 클라이언트는 여기서 생성한다.
-# 쓰기 요청은 Idempotency-Key 헤더 필수. 깨지는 변경은 /v2/ 로만.
+# 두 번 보내면 안 되는 요청(AI 만들기)은 client_key 로 하나로 묶는다. 깨지는 변경은 /v2/ 로만.
 openapi: 3.1.0
 info:
   title: 뷰티체인지 API
@@ -40,8 +40,8 @@ paths:
   /events:
     post:
       operationId: sendEvents
-      summary: 익명 이용 통계 (ADR 0047). 출입증을 보지 않고 주소(IP)도 남기지 않는다
-      description: 이름·속성은 ssot/tracking_plan.yaml 에 있는 것만 넣고, 모르는 것은 그 이벤트만 버린다.
+      summary: 익명 이용 통계 (ADR 0047). 출입증을 보지 않고 주소(IP)는 몰리는 것을 막으려 메모리에서 세기만 하고 남기지 않는다
+      description: 이름·속성은 ssot/tracking_plan.yaml 에 있는 것만, 글자는 영문 이름 모양만, 하나에 1KB 까지. 안 맞으면 그 이벤트만 버린다.
       requestBody:
         required: true
         content:
@@ -138,7 +138,9 @@ paths:
           application/json:
             schema:
               type: object
-              properties: { birth_year: { type: integer } }
+              properties:
+                birth_year: { type: integer }
+                platform: { type: string, enum: [ios, android], description: 기기 목록에 보여 줄 종류 }
       responses:
         "201":
           description: 만듦
@@ -151,6 +153,7 @@ paths:
                   token: { type: string }
                   user_id: { type: string, format: uuid }
                   credits: { type: integer, format: int64 }
+        "429": { $ref: "#/components/responses/Error", description: "too_many_attempts (한 주소에서 한 시간에 60번)" }
   /me:
     get:
       operationId: getMe
@@ -274,6 +277,7 @@ paths:
         "400": { $ref: "#/components/responses/Error", description: "bad_email, password_too_short, password_too_long, password_too_common" }
         "403": { $ref: "#/components/responses/Error", description: "minor_restricted (올해 15살이 안 되거나 출생연도 모름)" }
         "409": { $ref: "#/components/responses/Error", description: email_taken }
+        "429": { $ref: "#/components/responses/Error", description: too_many_attempts }
   /auth/password/login:
     post:
       operationId: passwordLogin
@@ -300,7 +304,7 @@ paths:
   /auth/password/reset/start:
     post:
       operationId: passwordResetStart
-      summary: 비밀번호 찾기 번호(6자리, 10분)를 메일로. 가입한 이메일이든 아니든 204 (1분에 한 번)
+      summary: 비밀번호 찾기 번호(6자리, 10분)를 메일로. 가입한 이메일이든 아니든 204 (1분에 한 번, 하루 20번)
       security: [{ device: [] }]
       requestBody:
         required: true
@@ -313,11 +317,12 @@ paths:
                 email: { type: string }
       responses:
         "204": { description: 받았음 }
+        "429": { $ref: "#/components/responses/Error", description: too_many_attempts }
         "503": { $ref: "#/components/responses/Error", description: "login_unavailable (메일 설정 없음·메일 서버 오류)" }
   /auth/password/reset/finish:
     post:
       operationId: passwordResetFinish
-      summary: 번호가 맞으면 비밀번호를 바꾸고 그 계정의 다른 기기는 모두 로그아웃, 이 기기만 로그인
+      summary: 번호가 맞으면 비밀번호를 바꾸고 그 계정의 다른 기기는 모두 로그아웃, 이 기기만 로그인. 이메일 주인임을 처음 확인한 때면 그 전에 붙은 회사 로그인도 뗀다
       security: [{ device: [] }]
       requestBody:
         required: true
@@ -461,9 +466,10 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "402": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error", description: template_paused }
         "413": { $ref: "#/components/responses/Error" }
         "415": { $ref: "#/components/responses/Error" }
-        "503": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error", description: "ai_unavailable | ai_busy (사진 받는 자리가 다 참)" }
   /ai/jobs/{id}:
     get:
       operationId: getAiJob
@@ -481,12 +487,12 @@ paths:
       operationId: cancelAiJob
       tags: [ai]
       summary: 만들기 멈추기. 줄 서 있으면 크레딧을 늘 돌려주고, 이미 만들기 시작했으면 하루 3번까지 돌려준다 (refunded). 다 된 작업은 그대로 두고 그 상태를 준다
-      security: [{ deviceToken: [] }]
+      security: [{ device: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: 멈춘 뒤 상태, content: { application/json: { schema: { $ref: "#/components/schemas/AiJob" } } } }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "404": { $ref: "#/components/responses/Error" }
   /ai/jobs/{id}/results/{n}:
     get:
       operationId: getAiResult

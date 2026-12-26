@@ -22,6 +22,8 @@ pub trait Storage: Send + Sync {
     fn delete<'a>(&'a self, key: &'a str) -> BoxFut<'a, anyhow::Result<()>>;
     /// [prefix] 아래를 모두 지운다.
     fn delete_prefix<'a>(&'a self, prefix: &'a str) -> BoxFut<'a, anyhow::Result<()>>;
+    /// [prefix] 바로 아래 이름들 (없는 폴더면 빈 목록).
+    fn list<'a>(&'a self, prefix: &'a str) -> BoxFut<'a, anyhow::Result<Vec<String>>>;
 }
 
 pub struct LocalStorage {
@@ -91,6 +93,22 @@ impl Storage for LocalStorage {
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
                 Err(e) => Err(e.into()),
             }
+        })
+    }
+
+    fn list<'a>(&'a self, prefix: &'a str) -> BoxFut<'a, anyhow::Result<Vec<String>>> {
+        Box::pin(async move {
+            let path = self.path(prefix.trim_end_matches('/'))?;
+            let mut dir = match tokio::fs::read_dir(&path).await {
+                Ok(d) => d,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
+                Err(e) => return Err(e.into()),
+            };
+            let mut names = vec![];
+            while let Some(e) = dir.next_entry().await? {
+                names.extend(e.file_name().into_string());
+            }
+            Ok(names)
         })
     }
 }

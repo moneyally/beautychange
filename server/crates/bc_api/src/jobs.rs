@@ -3,7 +3,8 @@
 //!
 //! - 꺼내기(claim): 대기 중이거나 임대가 끝난 실행 중 작업을, 여러 일꾼이 동시에 꺼내도 겹치지 않게.
 //! - 임대가 끝날 때까지 완료 보고가 없으면(일꾼이 죽음) 다른 일꾼이 다시 꺼냄 = 적어도 한 번 실행.
-//! - 실패하면 `max_attempts` 까지 뒤로 미뤄 다시, 넘으면 failed.
+//! - 실패하면 `max_attempts` 까지 뒤로 미뤄 다시, 넘으면 failed. 임대가 끝난 작업도 그 횟수를 넘으면 꺼내지 않는다
+//!   (정리 작업이 실패로 바꾸고 크레딧을 돌려준다).
 
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -67,7 +68,8 @@ impl Queue for PgQueue {
              WHERE j.id = (
                  SELECT id FROM ai_jobs
                  WHERE kind = ANY($1) AND run_after <= now()
-                   AND (status = 'queued' OR (status = 'running' AND lease_until < now()))
+                   AND (status = 'queued'
+                        OR (status = 'running' AND lease_until < now() AND attempts < max_attempts))
                  ORDER BY run_after, id
                  FOR UPDATE SKIP LOCKED
                  LIMIT 1)

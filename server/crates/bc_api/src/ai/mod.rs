@@ -43,6 +43,9 @@ pub const LATE_CANCEL_REFUNDS: i64 = 3;
 const CANCELED: &str = "canceled";
 const CANCELED_SPENT: &str = "canceled_spent";
 
+/// 답을 기다리다 끊긴 만들기를 몇 번까지 하나 (처음 포함). 끊긴 것도 요금은 나갔을 수 있다.
+const TIMEOUT_TRIES: i32 = 2;
+
 /// 만드는 동안 멈췄는지 보는 간격.
 const STOP_POLL: Duration = Duration::from_secs(2);
 
@@ -202,11 +205,9 @@ impl AiService {
         }
 
         let id = Uuid::now_v7();
-        for (i, (img, kind)) in req.images.iter().zip(&kinds).enumerate() {
-            self.storage.put(&key_in(id, i, *kind), img).await?;
-        }
-        if let Some(m) = &req.mask {
-            self.storage.put(&key_mask(id), m).await?;
+        if let Err(e) = self.keep_inputs(id, &req, &kinds).await {
+            let _ = self.storage.delete_prefix(&prefix(id)).await;
+            return Err(e.into());
         }
         match self
             .insert_and_charge(
@@ -234,6 +235,33 @@ impl AiService {
                 let _ = self.storage.delete_prefix(&prefix(id)).await;
                 Err(e)
             }
+        }
+    }
+
+    async fn keep_inputs(&self, id: Uuid, req: &NewJob, kinds: &[ImageKind]) -> anyhow::Result<()> {
+        for (i, (img, kind)) in req.images.iter().zip(kinds).enumerate() {
+            self.storage.put(&key_in(id, i, *kind), img).await?;
+        }
+        if let Some(m) = &req.mask {
+            self.storage.put(&key_mask(id), m).await?;
+        }
+        Ok(())
+    }
+
+    /// 사진을 받기 전에 싼 것부터: 크레딧이 하나도 없으면 30MB 를 받아 볼 까닭이 없다.
+    /// 방금 마지막 크레딧으로 만든 사람이 같은 요청을 다시 보낸 것일 수 있어, 하루 안에 만든 것이 있으면 받는다.
+    pub async fn may_send(&self, user: Uuid) -> Result<(), ApiError> {
+        let ok: bool = sqlx::query_scalar(
+            "SELECT COALESCE((SELECT SUM(delta) FROM credit_ledger WHERE user_id = $1), 0) > 0
+                 OR EXISTS (SELECT 1 FROM ai_jobs WHERE user_id = $1 AND created_at > now() - interval '1 day')",
+        )
+        .bind(user)
+        .fetch_one(&self.db)
+        .await?;
+        if ok {
+            Ok(())
+        } else {
+            Err(ApiError::InsufficientCredits)
         }
     }
 
@@ -462,8 +490,11 @@ impl AiService {
         };
         match made {
             Ok(images) => {
-                for (i, img) in images.iter().enumerate() {
-                    self.storage.put(&key_out(job.id, i as u32), img).await?;
+                if let Err(e) = self.keep_outputs(job.id, &images).await {
+                    // 저장할 자리가 없다. 다시 만들면 이미지 요금만 또 나가므로 여기서 끝내고 돌려준다.
+                    tracing::error!(job = %job.id, error = ?e, "결과를 저장하지 못함");
+                    self.give_up(&job, "storage").await?;
+                    return Ok(true);
                 }
                 sqlx::query(
                     "UPDATE ai_jobs SET result_count = $2 WHERE id = $1 AND lease_until = $3",
@@ -477,31 +508,42 @@ impl AiService {
                     self.drop_if_stopped(job.id).await?;
                 }
             }
-            Err(EditError::Transient(msg)) => {
+            Err(e @ (EditError::Transient(_) | EditError::Timeout))
+                if e != EditError::Timeout || job.attempts < TIMEOUT_TRIES =>
+            {
                 let wait = Duration::from_secs(15 * u64::from(job.attempts.max(1) as u32));
-                q.fail(&job, &msg, wait).await?;
+                q.fail(&job, &e.to_string(), wait).await?;
                 self.refund_if_failed(job.id).await?;
             }
-            Err(e) => {
-                let code = if e == EditError::Blocked {
-                    "blocked".to_string()
-                } else {
-                    e.to_string()
-                };
-                sqlx::query(
-                    "UPDATE ai_jobs SET status = 'failed', error = left($2, 500), lease_until = NULL,
-                            updated_at = now()
-                     WHERE id = $1 AND status = 'running' AND lease_until = $3",
-                )
-                .bind(job.id)
-                .bind(code)
-                .bind(job.lease_until)
-                .execute(&self.db)
-                .await?;
-                self.refund_if_failed(job.id).await?;
-            }
+            Err(EditError::Blocked) => self.give_up(&job, "blocked").await?,
+            Err(e) => self.give_up(&job, &e.to_string()).await?,
         }
         Ok(true)
+    }
+
+    async fn keep_outputs(&self, id: Uuid, images: &[Vec<u8>]) -> anyhow::Result<()> {
+        for (i, img) in images.iter().enumerate() {
+            let key = key_out(id, i as u32);
+            if self.storage.put(&key, img).await.is_err() {
+                self.storage.put(&key, img).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// 다시 하지 않고 실패로 끝낸 뒤 크레딧을 돌려준다.
+    async fn give_up(&self, job: &Job, error: &str) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "UPDATE ai_jobs SET status = 'failed', error = left($2, 500), lease_until = NULL,
+                    updated_at = now()
+             WHERE id = $1 AND status = 'running' AND lease_until = $3",
+        )
+        .bind(job.id)
+        .bind(error)
+        .bind(job.lease_until)
+        .execute(&self.db)
+        .await?;
+        self.refund_if_failed(job.id).await
     }
 
     async fn run(&self, job: &Job) -> Result<Vec<Vec<u8>>, EditError> {
@@ -614,22 +656,65 @@ impl AiService {
         for id in failed {
             self.refund_if_failed(id).await?;
         }
-        let expired: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT id FROM ai_jobs WHERE kind = $1 AND purged_at IS NULL AND expires_at < now()
-             ORDER BY expires_at LIMIT 500",
-        )
-        .bind(JOB_KIND)
-        .fetch_all(&self.db)
-        .await?;
-        let mut purged = 0;
-        for id in expired {
-            self.storage.delete_prefix(&prefix(id)).await?;
-            sqlx::query("UPDATE ai_jobs SET purged_at = now(), input_key = NULL, output_key = NULL WHERE id = $1")
-                .bind(id)
-                .execute(&self.db)
-                .await?;
-            purged += 1;
-        }
-        Ok(purged)
+        purge(&self.db, self.storage.as_ref(), self.retention_hours).await
     }
+}
+
+/// 보관 시간이 지난 사진·결과·적은 말을 지운다. AI 를 끈 서버에서도 돌린다 (끄기 전에 받은 사진도 24시간 약속).
+/// 하나를 못 지워도 나머지는 계속 지우고, 못 지운 것은 다음에 다시 한다.
+pub async fn purge(
+    db: &PgPool,
+    storage: &dyn Storage,
+    retention_hours: i32,
+) -> anyhow::Result<u64> {
+    let expired: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM ai_jobs WHERE kind = $1 AND purged_at IS NULL AND expires_at < now()
+         ORDER BY expires_at LIMIT 500",
+    )
+    .bind(JOB_KIND)
+    .fetch_all(db)
+    .await?;
+    let mut purged = 0;
+    for id in expired {
+        if let Err(e) = storage.delete_prefix(&prefix(id)).await {
+            tracing::error!(job = %id, error = ?e, "AI 사진을 지우지 못함");
+            continue;
+        }
+        sqlx::query(
+            "UPDATE ai_jobs SET purged_at = now(), input_key = NULL, output_key = NULL,
+                    payload = payload - 'prompt' WHERE id = $1",
+        )
+        .bind(id)
+        .execute(db)
+        .await?;
+        purged += 1;
+    }
+    // 주인 없는 폴더: 올리다 끊겼거나, 지운 뒤에 늦게 써졌거나. 이름(uuidv7)에 만든 때가 들어 있다.
+    let old = Utc::now().timestamp() - (i64::from(retention_hours) + 1) * 3600;
+    let mut stray: Vec<Uuid> = storage
+        .list("ai")
+        .await?
+        .iter()
+        .filter_map(|n| Uuid::parse_str(n).ok())
+        .filter(|id| {
+            id.get_timestamp()
+                .is_some_and(|t| (t.to_unix().0 as i64) < old)
+        })
+        .collect();
+    let kept: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM ai_jobs WHERE id = ANY($1) AND purged_at IS NULL")
+            .bind(&stray)
+            .fetch_all(db)
+            .await?;
+    stray.retain(|id| !kept.contains(id));
+    for id in stray {
+        match storage.delete_prefix(&prefix(id)).await {
+            Ok(()) => {
+                tracing::warn!(job = %id, "주인 없는 AI 사진 폴더를 지움");
+                purged += 1;
+            }
+            Err(e) => tracing::error!(job = %id, error = ?e, "AI 사진을 지우지 못함"),
+        }
+    }
+    Ok(purged)
 }

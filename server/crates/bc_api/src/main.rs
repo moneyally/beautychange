@@ -46,19 +46,23 @@ async fn main() -> anyhow::Result<()> {
             None
         }
     };
+    let (stop, stopping) = tokio::sync::watch::channel(false);
+    let mut workers = tokio::task::JoinSet::new();
     if let Some(svc) = &ai {
         for n in 0..cfg.ai_workers {
             let svc = svc.clone();
-            tokio::spawn(async move {
-                loop {
-                    match svc.work_once().await {
-                        Ok(true) => {}
-                        Ok(false) => tokio::time::sleep(Duration::from_millis(800)).await,
+            let mut stopping = stopping.clone();
+            workers.spawn(async move {
+                while !*stopping.borrow() {
+                    let rest = match svc.work_once().await {
+                        Ok(true) => continue,
+                        Ok(false) => Duration::from_millis(800),
                         Err(e) => {
                             tracing::error!(worker = n, error = ?e, "AI 일꾼 오류");
-                            tokio::time::sleep(Duration::from_secs(5)).await;
+                            Duration::from_secs(5)
                         }
-                    }
+                    };
+                    let _ = tokio::time::timeout(rest, stopping.changed()).await;
                 }
             });
         }
@@ -71,6 +75,18 @@ async fn main() -> anyhow::Result<()> {
                     Err(e) => tracing::error!(error = ?e, "AI 정리 오류"),
                 }
                 tokio::time::sleep(Duration::from_secs(300)).await;
+            }
+        });
+    } else {
+        // AI 를 꺼도 끄기 전에 받은 사진은 약속한 시간에 지운다.
+        let (db, dir, hours) = (pool.clone(), cfg.storage_dir.clone(), cfg.retention_hours);
+        tokio::spawn(async move {
+            let disk = LocalStorage::new(dir);
+            loop {
+                if let Err(e) = bc_api::ai::purge(&db, &disk, hours).await {
+                    tracing::error!(error = ?e, "AI 정리 오류");
+                }
+                tokio::time::sleep(Duration::from_secs(3600)).await;
             }
         });
     }
@@ -103,7 +119,13 @@ async fn main() -> anyhow::Result<()> {
                     Ok(_) => {}
                     Err(e) => tracing::error!(error = ?e, "이벤트 정리 오류"),
                 }
-                tokio::time::sleep(Duration::from_secs(3600)).await;
+                for _ in 0..12 {
+                    match bc_api::events::too_big(&db, bc_api::events::TABLE_MAX_BYTES).await {
+                        Ok(full) => bc_api::events::pause(full),
+                        Err(e) => tracing::error!(error = ?e, "이벤트 표 크기 재기 오류"),
+                    }
+                    tokio::time::sleep(Duration::from_secs(300)).await;
+                }
             }
         });
     }
@@ -147,11 +169,36 @@ async fn main() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(cfg.listen).await?;
     tracing::info!(listen = %cfg.listen, "bc_api 시작");
     axum::serve(listener, router(state))
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
+        .with_graceful_shutdown(async move {
+            asked_to_stop().await;
+            // 만들던 AI 작업은 마저 끝낸다. 끊으면 다음에 처음부터 다시 만들어 이미지 요금이 두 번 나간다.
+            // 그동안에도 요청은 계속 받는다. systemd 의 TimeoutStopSec 이 이보다 길어야 한다.
+            let _ = stop.send(true);
+            let all = async { while workers.join_next().await.is_some() {} };
+            if tokio::time::timeout(Duration::from_secs(180), all)
+                .await
+                .is_err()
+            {
+                tracing::warn!("AI 작업을 다 못 끝내고 멈춥니다");
+            }
         })
         .await?;
     Ok(())
+}
+
+/// Ctrl+C 또는 systemd·Docker 의 SIGTERM.
+async fn asked_to_stop() {
+    use tokio::signal::unix::{SignalKind, signal};
+    match signal(SignalKind::terminate()) {
+        Ok(mut term) => tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = term.recv() => {}
+        },
+        Err(_) => {
+            let _ = tokio::signal::ctrl_c().await;
+        }
+    }
+    tracing::info!("멈추라는 신호를 받음");
 }
 
 /// 로그인 방식 만들기. Apple 은 넷이 다 있고 봉인 키(BC_STORAGE_KEY)도 있어야 켠다 — 일부만 있으면 시작을 멈춘다(설정 실수를 숨기지 않게).

@@ -131,7 +131,9 @@ impl Catalog {
         json!({
             "model": self.model,
             "store": false,
-            "max_output_tokens": 1000,
+            // 생각에 쓰는 글자도 이 상한에 든다 → 생각은 짧게, 상한은 넉넉히.
+            "reasoning": { "effort": "low" },
+            "max_output_tokens": 3000,
             "input": [
                 { "role": "system", "content": format!("{RULES}\n\nPieces by slot:\n{lists}") },
                 { "role": "user", "content": user.to_string() },
@@ -204,6 +206,9 @@ impl Catalog {
     }
 }
 
+/// 서버 전체가 하루에 묻는 수. 기기는 얼마든지 새로 만들 수 있어 사람마다의 횟수만으로는 요금이 안 막힌다.
+pub const SERVER_DAILY: i64 = 5000;
+
 impl AiService {
     /// 말 → 조각. 하루 횟수를 먼저 세고, 우리 쪽 사정으로 못 만들면 돌려준다.
     pub async fn effect(&self, user: Uuid, mut ask: Ask) -> Result<Answer, ApiError> {
@@ -217,6 +222,16 @@ impl AiService {
         }
         self.old_enough(user).await?;
         let day = (Utc::now() + chrono::Duration::hours(9)).date_naive();
+        let all: i64 = sqlx::query_scalar(
+            "SELECT COALESCE(SUM(n), 0)::bigint FROM effect_word_asks WHERE day = $1",
+        )
+        .bind(day)
+        .fetch_one(&self.db)
+        .await?;
+        if all >= SERVER_DAILY {
+            tracing::error!("말로 효과 만들기: 오늘 서버 전체 횟수를 다 썼어요");
+            return Err(ApiError::AiBusy);
+        }
         let took: Option<i32> = sqlx::query_scalar(
             "INSERT INTO effect_word_asks (user_id, day, n) VALUES ($1, $2, 1)
              ON CONFLICT (user_id, day) DO UPDATE SET n = effect_word_asks.n + 1

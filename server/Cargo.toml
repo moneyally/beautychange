@@ -5,3 +5,9 @@ members = ["crates/bc_api"]
 [workspace.package]
 edition = "2024"
 license = "UNLICENSED"
+
+# 비밀번호 해시는 일부러 느리다. 덜 다듬은 시험판에서는 수십 배 더 느려 시험이 그 시간만 기다린다.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

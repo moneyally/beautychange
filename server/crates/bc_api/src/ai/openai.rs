@@ -3,7 +3,8 @@
 //!
 //! 오류는 세 갈래로 나눈다:
 //! - Blocked: 안전 정책 거절 → 다시 하지 않고 크레딧을 돌려준다.
-//! - Transient: 429·5xx·시간 초과 → 작업 줄이 나중에 다시.
+//! - Transient: 429·5xx·연결 실패 → 작업 줄이 나중에 다시.
+//! - Timeout: 답을 기다리다 끊음 → 그쪽은 만들고 요금을 매겼을 수 있어 딱 한 번만 더.
 //! - Fatal: 키·모델 문제 → 다시 해도 안 됨 (운영자가 봐야 함), 크레딧은 돌려준다.
 
 use crate::storage::BoxFut;
@@ -29,6 +30,8 @@ pub enum EditError {
     Blocked,
     #[error("transient: {0}")]
     Transient(String),
+    #[error("timeout")]
+    Timeout,
     #[error("fatal: {0}")]
     Fatal(String),
 }
@@ -93,12 +96,9 @@ impl OpenAiImages {
             .multipart(form)
             .send()
             .await
-            .map_err(|e| EditError::Transient(e.to_string()))?;
+            .map_err(lost)?;
         let status = resp.status();
-        let body: serde_json::Value = resp
-            .json()
-            .await
-            .map_err(|e| EditError::Transient(format!("응답 읽기: {e}")))?;
+        let body: serde_json::Value = resp.json().await.map_err(lost)?;
         if !status.is_success() {
             let code = body["error"]["code"].as_str().unwrap_or_default();
             let message = body["error"]["message"].as_str().unwrap_or_default();
@@ -142,12 +142,9 @@ impl OpenAiText {
             .json(&body)
             .send()
             .await
-            .map_err(|e| EditError::Transient(e.to_string()))?;
+            .map_err(lost)?;
         let status = resp.status();
-        let v: serde_json::Value = resp
-            .json()
-            .await
-            .map_err(|e| EditError::Transient(format!("응답 읽기: {e}")))?;
+        let v: serde_json::Value = resp.json().await.map_err(lost)?;
         if !status.is_success() {
             let code = v["error"]["code"].as_str().unwrap_or_default();
             let message = v["error"]["message"].as_str().unwrap_or_default();
@@ -174,6 +171,15 @@ impl OpenAiText {
 impl crate::ai::words::TextModel for OpenAiText {
     fn ask(&self, body: serde_json::Value) -> BoxFut<'_, Result<String, EditError>> {
         Box::pin(self.ask_inner(body))
+    }
+}
+
+/// 답을 못 받은 오류.
+fn lost(e: reqwest::Error) -> EditError {
+    if e.is_timeout() && !e.is_connect() {
+        EditError::Timeout
+    } else {
+        EditError::Transient(e.to_string())
     }
 }
 

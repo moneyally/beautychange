@@ -109,3 +109,58 @@ async fn 보관_기간이_지나면_지운다() {
     assert_eq!(events::sweep(&db, 180).await.unwrap(), 1);
     assert_eq!(events::sweep(&db, 180).await.unwrap(), 0);
 }
+
+#[tokio::test]
+async fn 이름이_아닌_글이나_큰_속성은_버리고_한_주소가_넘치게_보내면_막는다() {
+    let (app, db) = env().await;
+    let s = post(
+        &app,
+        json!({ "session": SESSION, "events": [
+            { "name": "tool_open", "props": { "tool": "face.slim" } },
+            { "name": "tool_open", "props": { "tool": "안녕하세요 제 이름은" } },
+            { "name": "tool_open", "props": { "tool": "a b" } },
+        ]}),
+    )
+    .await;
+    assert_eq!(s, 204);
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM events")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+    let saved = |n: usize| {
+        let tools: Vec<String> = (0..n).map(|i| format!("{i:060}")).collect();
+        let v = json!({ "source": "camera", "format": "jpeg", "hdr": false, "tools_used": tools });
+        events::known("export_success", v.as_object().unwrap())
+    };
+    assert!(saved(10) && !saved(40));
+
+    let many: Vec<Value> = (0..events::BATCH_MAX)
+        .map(|_| json!({ "name": "session_start" }))
+        .collect();
+    let from = |ip: &'static str| {
+        let (app, many) = (app.clone(), many.clone());
+        async move {
+            let req = Request::post("/v1/events")
+                .header("content-type", "application/json")
+                .header("x-forwarded-for", ip)
+                .body(Body::from(
+                    json!({ "session": SESSION, "events": many }).to_string(),
+                ))
+                .unwrap();
+            app.oneshot(req).await.unwrap().status().as_u16()
+        }
+    };
+    for _ in 0..600 / events::BATCH_MAX {
+        assert_eq!(from("203.0.113.9").await, 204);
+    }
+    assert_eq!(from("203.0.113.9").await, 429);
+    assert_eq!(from("198.51.100.1").await, 204, "다른 사람은 그대로");
+}
+
+#[tokio::test]
+async fn 표가_정한_크기를_넘었는지_잰다() {
+    let (_, db) = env().await;
+    assert!(!events::too_big(&db, events::TABLE_MAX_BYTES).await.unwrap());
+    assert!(events::too_big(&db, 0).await.unwrap());
+}

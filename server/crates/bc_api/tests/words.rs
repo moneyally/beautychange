@@ -285,3 +285,23 @@ async fn openai_글_답에서_글만_꺼내고_거절은_거절로_본다() {
         Err(EditError::Transient(_))
     ));
 }
+
+#[tokio::test]
+async fn 서버_전체가_하루_몫을_다_쓰면_새_기기도_못_묻는다() {
+    let env = env(json!({ "left_out": false })).await;
+    sqlx::query(
+        "INSERT INTO effect_word_asks (user_id, day, n)
+         SELECT id, (now() AT TIME ZONE 'Asia/Seoul')::date, $1 FROM users LIMIT 1",
+    )
+    .bind(words::SERVER_DAILY as i32)
+    .execute(&env.db)
+    .await
+    .unwrap();
+    let new = device(&env.app, None).await;
+    let (status, v) = ask(&env, &new, json!({ "words": "곰" })).await;
+    assert_eq!(
+        (status, v["error"]["code"].as_str()),
+        (503, Some("ai_busy"))
+    );
+    assert!(env.model.asked.lock().unwrap().is_empty());
+}

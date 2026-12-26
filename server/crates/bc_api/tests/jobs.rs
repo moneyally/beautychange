@@ -108,3 +108,23 @@ async fn 실패하면_다시_시도하고_최대_횟수를_넘으면_failed() {
             .is_none()
     );
 }
+
+#[tokio::test]
+async fn 일꾼이_계속_죽어도_정한_횟수보다_많이_꺼내지_않는다() {
+    let q = PgQueue {
+        db: common::fresh_db().await,
+    };
+    q.enqueue("ai", json!({}), None).await.unwrap();
+    let mut n = 0;
+    while q
+        .claim(&["ai"], Duration::from_millis(1))
+        .await
+        .unwrap()
+        .is_some()
+    {
+        n += 1;
+        assert!(n <= 3);
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(n, 3);
+}

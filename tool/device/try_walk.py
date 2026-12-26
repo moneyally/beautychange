@@ -37,6 +37,16 @@ def nodes():
     return out
 
 
+def nodes_with(word, wait=60):
+    """[word] 가 보일 때까지 다시 읽는다. 느린 흉내 폰은 화면이 움직이는 동안 빈 목록이나 옛 화면을 돌려주곤 한다."""
+    end = time.time() + wait
+    seen = nodes()
+    while time.time() < end and not any(word in n[0] for n in seen):
+        time.sleep(2)
+        seen = nodes()
+    return seen
+
+
 def tap(word, wait=25):
     end = time.time() + wait
     seen = []
@@ -111,17 +121,17 @@ def face_effect():
         assert hit, f'{word} 자리를 못 찾음: {[n[0][:16] for n in names][:30]}'
         return hit[0][1], hit[0][2]
 
-    names = nodes()
+    names = nodes_with('효과')
     button = place(names, '효과')
     shutter = next(((n[1], n[2]) for n in names if '촬영' in n[0]), (540, 2016))
     tap('효과')
     time.sleep(8)
     picks = []
     for tab, word in (('글리터', '은빛 이슬'), ('안경', None), ('동물', None), ('보석·볼', None)):
-        at = place(nodes(), tab)
+        at = place(nodes_with(tab), tab)
         adb('shell', 'input', 'tap', str(at[0]), str(at[1]))
         time.sleep(5)
-        now = nodes()
+        now = nodes_with(word or '효과 없음')
         # 이름을 모르는 묶음은 '효과 없음' 바로 오른쪽 칸.
         none = place(now, '효과 없음')
         row = sorted((n for n in now if abs(n[2] - none[1]) < 40 and n[1] > none[0] + 60), key=lambda n: n[1])

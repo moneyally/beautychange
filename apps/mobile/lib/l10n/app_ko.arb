@@ -301,6 +301,26 @@
   "@cameraGridOff": {
     "description": "구도 선 토글 꺼짐"
   },
+  "cameraGuideOn": "구도 도우미 켬",
+  "@cameraGuideOn": {
+    "description": "구도 도우미 켜짐 (접근성 이름)"
+  },
+  "cameraGuideOff": "구도 도우미 끔",
+  "@cameraGuideOff": {
+    "description": "구도 도우미 꺼짐 (접근성 이름)"
+  },
+  "guideIntro": "폰을 멈추면 좋은 구도를 알려 줘요",
+  "@guideIntro": {
+    "description": "구도 도우미를 켰을 때 한 번"
+  },
+  "guideMove": "점을 동그라미에 맞춰 봐요",
+  "@guideMove": {
+    "description": "구도 도우미: 폰을 움직여 점을 가운데로"
+  },
+  "guideGood": "좋아요, 이대로 찍어요",
+  "@guideGood": {
+    "description": "구도 도우미: 지금 구도가 좋다"
+  },
   "cameraZoomReset": "1배로 돌아가기",
   "@cameraZoomReset": {
     "description": "확대를 1배로 되돌리는 버튼 (접근성 라벨)"

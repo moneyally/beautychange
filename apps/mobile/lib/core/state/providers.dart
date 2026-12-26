@@ -5,6 +5,7 @@ import 'package:beautychange/core/analytics/minor_gate.dart';
 import 'package:beautychange/core/config/remote_config.g.dart';
 import 'package:beautychange/core/device/device_tier.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/camera/guide/view_net.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
@@ -39,6 +40,7 @@ final cameraEngineProvider = Provider<CameraEngine>(
       source: PluginCameraSource(),
       exporter: ref.watch(dartExporterProvider),
       faces: MeshFrameFaceFinder(fallback: MlKitFrameFaceFinder()),
+      views: LiteRtViewFinder.new,
       clips: PigeonVideoRenderer(),
       heat: () async => (await ref.read(deviceInfoSourceProvider).info()).thermalLevel,
       soundAllowed: () async =>

@@ -27,6 +27,7 @@ class AppSettings {
     this.intensities = const {},
     this.beautyOn = true,
     this.cameraGrid = false,
+    this.cameraGuide = false,
     this.cameraBeauty = const {},
     this.themeMode = AppThemeMode.system,
     this.language = '',
@@ -63,6 +64,7 @@ class AppSettings {
       },
       beautyOn: b('beautyOn', true),
       cameraGrid: b('cameraGrid', false),
+      cameraGuide: b('cameraGuide', false),
       cameraBeauty: {
         for (final e in (j['cameraBeauty'] as Map<String, Object?>? ?? const {}).entries)
           if (e.value is int) e.key: e.value! as int,
@@ -112,6 +114,9 @@ class AppSettings {
   /// 카메라 구도 선(3×3).
   final bool cameraGrid;
 
+  /// 구도 도우미 (ADR 0067). 처음엔 꺼 둔다.
+  final bool cameraGuide;
+
   /// 카메라 보정 값 (도구 id → 주 값). 없는 도구는 도구 기본값.
   final Map<String, int> cameraBeauty;
 
@@ -156,6 +161,7 @@ class AppSettings {
     Map<String, int>? intensities,
     bool? beautyOn,
     bool? cameraGrid,
+    bool? cameraGuide,
     Map<String, int>? cameraBeauty,
     AppThemeMode? themeMode,
     String? language,
@@ -176,6 +182,7 @@ class AppSettings {
     intensities: intensities ?? this.intensities,
     beautyOn: beautyOn ?? this.beautyOn,
     cameraGrid: cameraGrid ?? this.cameraGrid,
+    cameraGuide: cameraGuide ?? this.cameraGuide,
     cameraBeauty: cameraBeauty ?? this.cameraBeauty,
     themeMode: themeMode ?? this.themeMode,
     language: language ?? this.language,
@@ -199,6 +206,7 @@ class AppSettings {
     'intensities': intensities,
     'beautyOn': beautyOn,
     'cameraGrid': cameraGrid,
+    'cameraGuide': cameraGuide,
     'cameraBeauty': cameraBeauty,
     'themeMode': themeMode.name,
     'language': language,

@@ -155,6 +155,11 @@
         "type": "string"
       }
     },
+    "camera_guide": {
+      "on": {
+        "type": "bool"
+      }
+    },
     "camera_video": {
       "lens": {
         "type": "enum",

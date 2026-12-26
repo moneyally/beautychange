@@ -302,6 +302,8 @@ class Analytics {
     'filter_id': filterId,
   });
 
+  void cameraGuide({required bool onValue}) => _sink.track('camera_guide', {'on': onValue});
+
   void cameraVideo({
     required EvCameraVideoLens lens,
     required int seconds,

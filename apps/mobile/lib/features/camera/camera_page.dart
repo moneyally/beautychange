@@ -26,6 +26,8 @@ import 'package:beautychange/features/camera/face_effect_sheet.dart';
 import 'package:beautychange/features/camera/focus_point.dart';
 import 'package:beautychange/features/camera/fx/face_fx_thumb.dart';
 import 'package:beautychange/features/camera/fx/fx_mix.dart';
+import 'package:beautychange/features/camera/guide/guide_overlay.dart';
+import 'package:beautychange/features/camera/guide/view_guide.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/live_thumbs.dart';
@@ -112,6 +114,19 @@ class _CameraPageState extends ConsumerState<CameraPage>
     setState(() => _sheet = cameraPickerHeight(context));
     await showCameraPicker(context, still: live?.still());
     if (mounted) setState(() => _sheet = null);
+  }
+
+  /// 구도 도우미를 켜고 끈다. 켤 때 한 번 무엇을 하는지 말해 준다 (멈추기 전에는 아무것도 안 보인다).
+  void _toggleGuide({required bool on}) {
+    unawaited(HapticFeedback.selectionClick());
+    ref.read(analyticsProvider).cameraGuide(onValue: on);
+    ref.read(appSettingsProvider.notifier).update((x) => x.copyWith(cameraGuide: on));
+    final messenger = ScaffoldMessenger.of(context);
+    if (on) {
+      _say(messenger, AppLocalizations.of(context).guideIntro);
+    } else {
+      messenger.hideCurrentSnackBar();
+    }
   }
 
   /// 찍는 화면의 안내. 셔터 띠 위에 띄운다 — 아래에 띄우면 사라질 때까지 셔터를 덮어 못 찍는다.
@@ -1064,6 +1079,20 @@ class _CameraPageState extends ConsumerState<CameraPage>
       if (_camera.canRecord) ShootWay.handsFree,
     ];
 
+    // 사진 한 장을 찍을 때만 구도를 봐준다 (세는 중·네컷·돌려 놓은 화면에서는 방해만 된다). 안 보이는 동안은 일도 안 시킨다.
+    final guiding =
+        settings.cameraGuide &&
+        s.status == CameraStatus.ready &&
+        s.lastCapture == null &&
+        _way == ShootWay.photo &&
+        !busy &&
+        !_picking &&
+        _turns == 0 &&
+        _countdown == null;
+    if (live != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => live.setGuide(on: guiding && mounted));
+    }
+
     return BackGuard(
       // 찍거나 보는 중이면 뒤로 = 그만 찍기·다시 찍기 (카메라에서 튕겨 나가지 않게). 보정 판이 열려 있으면 판만 닫는다.
       canPop:
@@ -1131,6 +1160,16 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                           onRetry: _start,
                                         ),
                                       ),
+                                      if (live != null)
+                                        _Guiding(
+                                          live: live,
+                                          builder: (guide) => Center(
+                                            child: AspectRatio(
+                                              aspectRatio: s.aspectRatio,
+                                              child: GuideOverlay(view: guide.view),
+                                            ),
+                                          ),
+                                        ),
                                       if (_focusRing case final at?) _FocusRing(at: at),
                                       if (s.status == CameraStatus.ready) ...[
                                         _FilterNameToast(animation: _toast, state: s),
@@ -1220,6 +1259,25 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                       onGrid: () => ref
                                           .read(appSettingsProvider.notifier)
                                           .update((x) => x.copyWith(cameraGrid: !x.cameraGrid)),
+                                      guide: live != null && live.canGuide
+                                          ? settings.cameraGuide
+                                          : null,
+                                      onGuide: () => _toggleGuide(on: !settings.cameraGuide),
+                                    ),
+                                  ),
+                                if (live != null)
+                                  Positioned(
+                                    // 확대 배율 알약이 있으면 그 위에.
+                                    bottom:
+                                        BcSpace.md +
+                                        FilterCarousel.height +
+                                        BcSpace.sm +
+                                        (s.zoom > 1 ? BcSize.touchTarget + BcSpace.xs : 0),
+                                    left: 0,
+                                    right: 0,
+                                    child: _Guiding(
+                                      live: live,
+                                      builder: (guide) => GuideNote(view: guide.view),
                                     ),
                                   ),
                                 if (s.status == CameraStatus.ready && s.zoom > 1 && !_picking)
@@ -1235,6 +1293,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                     ),
                                   ),
                                 if (hold != null &&
+                                    !guiding &&
                                     recording == null &&
                                     s.zoom <= 1 &&
                                     _countdown == null &&
@@ -1527,6 +1586,8 @@ class _Tools extends StatelessWidget {
     required this.onRotate,
     required this.onRatio,
     required this.onGrid,
+    required this.guide,
+    required this.onGuide,
     required this.ways,
     required this.way,
     required this.onWay,
@@ -1553,6 +1614,10 @@ class _Tools extends StatelessWidget {
   final VoidCallback onTimer;
   final VoidCallback onRatio;
   final VoidCallback onGrid;
+
+  /// 구도 도우미가 켜져 있나 (null = 이 카메라에는 없다).
+  final bool? guide;
+  final VoidCallback onGuide;
 
   /// 이 기기가 할 수 있는 찍는 방식과 지금 고른 것 (사진이면 아무것도 안 켜짐).
   final List<ShootWay> ways;
@@ -1699,6 +1764,15 @@ class _Tools extends StatelessWidget {
                         icon: const Icon(Icons.grid_off),
                         selectedIcon: const Icon(Icons.grid_on),
                       ),
+                      if (guide case final on?)
+                        IconButton(
+                          key: const ValueKey('camera.guide'),
+                          tooltip: on ? l.cameraGuideOn : l.cameraGuideOff,
+                          style: on ? picked : style,
+                          isSelected: on,
+                          onPressed: onGuide,
+                          icon: Icon(Icons.filter_center_focus, shadows: on ? const [] : null),
+                        ),
                     ],
                   ],
                 ),
@@ -2703,4 +2777,21 @@ class _RecentThumbButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 구도 도우미가 켜져 있을 때만 [builder] 를 그린다.
+class _Guiding extends StatelessWidget {
+  const new({required this.live, required this.builder});
+
+  final LiveLook live;
+  final Widget Function(ViewGuide guide) builder;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: live,
+    builder: (context, _) => switch (live.guide) {
+      final g? => builder(g),
+      null => const SizedBox.shrink(),
+    },
+  );
 }

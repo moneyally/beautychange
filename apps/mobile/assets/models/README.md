@@ -13,3 +13,11 @@
   (꾸러미 안 이름 `face_detector.tflite`, `face_landmarks_detector.tflite`).
 - face_find: 128×128 그림에서 얼굴 네모와 두 눈 자리. face_mesh: 바로 세운 얼굴 256×256 에서 표면 점 478개와 얼굴일 가능성.
 - 쓰는 법: `lib/features/camera/live/mesh_net.dart`. 시험: `test/mesh_net_test.dart`.
+
+# view_aim.tflite
+
+- 눈: MediaPipe Image Embedder MobileNetV3-small (Google, Apache-2.0) 를 끝 두 층에서 자른 것
+  https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/latest/mobilenet_v3_small.tflite
+- 머리: 우리가 가르친 것. 사진은 PD3M 목록 중 위키미디어 공용의 CC0 사진 (`tool/view_aim/README.md`, ADR 0067).
+- 224×224 RGB(0~1) → 사진 찍는 사람이 가운데로 잡았을 곳이 지금 가운데에서 얼마나 떨어졌나 (가로, 세로 — 화면 크기의 몇 배).
+- 쓰는 법: `lib/features/camera/guide/view_net.dart`. 시험: `test/camera_guide_test.dart`.

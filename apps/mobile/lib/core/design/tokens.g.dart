@@ -184,6 +184,8 @@ abstract final class BcSize {
   static const double curveLine = 2;
   static const double swatch = 32;
   static const double makerPiece = 72;
+  static const double guideRing = 44;
+  static const double guideDot = 20;
   static const double bannerDot = 6;
   static const double bannerDotActive = 16;
 }

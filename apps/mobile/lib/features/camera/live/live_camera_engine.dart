@@ -8,6 +8,8 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/camera/fx/face_fx.dart';
 import 'package:beautychange/features/camera/fx/face_smooth.dart';
 import 'package:beautychange/features/camera/fx/fx_glasses.dart';
+import 'package:beautychange/features/camera/guide/view_guide.dart';
+import 'package:beautychange/features/camera/guide/view_net.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
@@ -119,6 +121,31 @@ class LiveLook extends ChangeNotifier {
   LiveThumbFrame? still({int side = 330}) => _still?.call(side);
   LiveThumbFrame? Function(int side)? _still;
 
+  /// 구도 도우미 (ADR 0067). 켰고 카메라가 열려 있을 때만 있다.
+  ViewGuide? get guide => _guide;
+  ViewGuide? _guide;
+  ViewGuide Function()? _makeGuide;
+  bool _guiding = false;
+
+  /// 이 엔진이 구도를 골라 줄 수 있나 (단추를 보일지).
+  bool get canGuide => _makeGuide != null;
+
+  void setGuide({required bool on}) {
+    if (_guiding == on) return;
+    _guiding = on;
+    _syncGuide();
+  }
+
+  void _syncGuide() {
+    final want = _guiding && _preview != null && _makeGuide != null;
+    if (want == (_guide != null)) return;
+    final old = _guide;
+    _guide = want ? _makeGuide!() : null;
+    notifyListeners();
+    // 화면이 옛것을 놓은 다음에 치운다.
+    if (old != null) scheduleMicrotask(() => unawaited(old.close()));
+  }
+
   Skin _skin = noSkin;
 
   /// 카메라 피부 보정 (매끈·결·톤, 편집기와 같은 값). 미리보기 셰이더가 그리고 찍을 때 같은 계획을 저장기에 넘긴다.
@@ -183,6 +210,7 @@ class LiveLook extends ChangeNotifier {
     _preview = source?.preview;
     _info = info;
     notifyListeners();
+    _syncGuide();
   }
 
   /// 카메라 묶음의 날짜 도장 (없으면 null).
@@ -209,6 +237,7 @@ class LiveLook extends ChangeNotifier {
     sparkles.dispose();
     thumb.dispose();
     faces.dispose();
+    unawaited(_guide?.close());
     super.dispose();
   }
 }
@@ -282,6 +311,7 @@ class LiveCameraEngine
     required this.source,
     required this.exporter,
     this.faces,
+    this.views,
     this.analyzeEvery = const Duration(milliseconds: 150),
     this.facesEvery = const Duration(milliseconds: 400),
     this.thumbEvery = const Duration(seconds: 2),
@@ -292,13 +322,18 @@ class LiveCameraEngine
     Future<Directory> Function()? captureDir,
     DateTime Function()? clock,
   }) : _captureDir = captureDir ?? _defaultDir,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now {
+    if (views case final make?) _look._makeGuide = () => ViewGuide(make());
+  }
 
   final CameraSource source;
   final DartExporter exporter;
 
   /// 얼굴 찾기 (없으면 반짝이 '얼굴 둘레'가 밝은 곳으로 바뀐다).
   final FrameFaceFinder? faces;
+
+  /// 구도 고르기 (없으면 구도 도우미를 안 보여 준다). 켤 때마다 새로 만든다.
+  final ViewFinder Function()? views;
   final Duration analyzeEvery;
   final Duration facesEvery;
 
@@ -370,6 +405,7 @@ class LiveCameraEngine
   Future<void>? _starting;
   OverlayTrack? _track;
   bool _sawFace = false;
+  DateTime? _lastGuide;
   Timer? _heatTimer;
   int _heat = 0;
 
@@ -521,7 +557,10 @@ class LiveCameraEngine
   }
 
   @override
-  Future<void> setZoom(double ratio) => source.setZoom(ratio);
+  Future<void> setZoom(double ratio) {
+    _look.guide?.zoomed();
+    return source.setZoom(ratio);
+  }
 
   @override
   Future<void> setFocusPoint(double x, double y) => source.setFocusPoint(x, y);
@@ -545,6 +584,14 @@ class LiveCameraEngine
         lens: _lens,
         face: _squareFace(frame),
       );
+    }
+    // 뜨거우면 구도 도우미부터 쉰다 (찍는 데 꼭 필요한 것이 아니다).
+    if (_look.guide case final g?
+        when _track == null &&
+            hot < 2 &&
+            (_lastGuide == null || now.difference(_lastGuide!) >= ViewGuide.watchEvery)) {
+      _lastGuide = now;
+      g.push(frame, _config?.aspectRatio ?? 3 / 4);
     }
     final effects = _look.effects;
     if (effects.sparkle > 0 &&

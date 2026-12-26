@@ -2,6 +2,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,6 +44,11 @@ void main() {
     expect(app.router.state.uri.path, Routes.home);
     final done = app.container.read(appSettingsProvider);
     expect((done.birthYear, done.onboardingDone), (year - 15, true));
+  });
+
+  test('태어난 해에는 천 단위 쉼표가 없다', () {
+    final ko = lookupAppLocalizations(const Locale('ko'));
+    expect((ko.onboardingAgeYear(2013), en.onboardingAgeYear(2013)), ('2013년', '2013'));
   });
 
   for (final (name, age, guardian) in [('15살', 15, true), ('20살', 20, false)]) {

@@ -11,6 +11,7 @@ on:
     paths:
       - .github/workflows/ios_app.yml
       - apps/mobile/lib/main_try.dart
+      - apps/mobile/ios/**
 permissions:
   contents: read
 env:

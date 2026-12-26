@@ -26,20 +26,22 @@ void main() {
 
   group('효과 값', () {
     test('필터 기본 효과는 기본 강도에서 정해 둔 값 그대로, 강도를 줄이면 같이 준다', () {
-      // film_disposable: 기본 강도 85, grain 30 · vignette 12
+      final def = builtInFilters.firstWhere((f) => f.id == 'film_disposable');
+      expect(def.rearIntensity, 85);
+      final grain = def.effects['grain']! / 100;
       final full = LiveRecipe.from(
         plan([
           ('filter.lut', {'filter': 'film_disposable', 'amount': 85}),
         ]),
       ).effects;
-      expect(full.grain, closeTo(0.30, 1e-9));
+      expect(full.grain, closeTo(grain, 1e-9));
       expect(full.vignette, closeTo(0.12, 1e-9));
       final half = LiveRecipe.from(
         plan([
           ('filter.lut', {'filter': 'film_disposable', 'amount': 51}),
         ]),
       ).effects;
-      expect(half.grain, closeTo(0.18, 1e-9));
+      expect(half.grain, closeTo(grain * 0.6, 1e-9));
     });
 
     test('반짝이 필터는 모양·자리까지 필터 정의를 따른다', () {

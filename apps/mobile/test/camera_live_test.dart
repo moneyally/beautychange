@@ -616,8 +616,10 @@ void main() {
             intensity: whole.intensity,
             skinProtect: whole.skinProtect,
             ops: {
+              // 묶음의 흐림은 약해서 잴 것이 없다 → 막대를 올린 만큼으로 견준다.
               for (final e in whole.ops.entries)
-                if (e.key == 'effect.soft' || e.key == 'effect.bloom') e.key: e.value,
+                if (e.key == 'effect.soft') e.key: {...e.value, 'amount': 50},
+              'effect.bloom': ?whole.ops['effect.bloom'],
             },
           );
           final want = (await (await bakeLook(

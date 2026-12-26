@@ -78,7 +78,8 @@ class Gems {
             Rect.fromCircle(center: Offset.zero, radius: r * _Gem.room),
             Paint()
               ..filterQuality = FilterQuality.medium
-              ..color = Color.fromRGBO(0, 0, 0, show),
+              ..color = Color.fromRGBO(0, 0, 0, show)
+              ..colorFilter = f.shade,
           )
           ..restore();
       }

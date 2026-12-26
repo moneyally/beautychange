@@ -176,8 +176,10 @@ class FaceArt {
     canvas
       ..rotate(_rot)
       ..scale(_size * _sx * open, _size * _sy);
-    if (_filled case final p?) canvas.drawPath(_path, p);
-    if (_lined case final p?) canvas.drawPath(_path, p);
+    // 곱하는 그림은 살 밝기를 저절로 따라간다.
+    final shade = _blend == BlendMode.multiply ? null : f.shade;
+    if (_filled case final p?) canvas.drawPath(_path, p..colorFilter = shade);
+    if (_lined case final p?) canvas.drawPath(_path, p..colorFilter = shade);
     canvas.restore();
   }
 }

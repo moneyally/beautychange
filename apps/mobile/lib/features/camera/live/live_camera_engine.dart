@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/features/camera/fx/face_drift.dart';
 import 'package:beautychange/features/camera/fx/face_fx.dart';
 import 'package:beautychange/features/camera/fx/face_smooth.dart';
 import 'package:beautychange/features/camera/fx/fx_glasses.dart';
@@ -175,6 +176,11 @@ class LiveLook extends ChangeNotifier {
 
   /// 얼굴 효과를 붙이고 눈을 키울 얼굴 (바로 선 프레임 0~1, 흔들림을 줄인 것). [followsFaces] 일 때만 채운다.
   final ValueNotifier<List<FaceGeometry>> faces = ValueNotifier(const []);
+
+  /// [i] 번째 얼굴을 지금 그릴 때 더 옮길 만큼 (찾는 동안 움직인 몫, [FaceDrift]).
+  Offset faceShift(int i) => _drift.shiftOf(i, _now());
+  final FaceDrift _drift = FaceDrift();
+  DateTime Function() _now = DateTime.now;
 
   /// 엔진이 얼굴을 찾을 수 있나 (얼굴 효과 버튼을 보일지).
   bool canDrawFaces = false;
@@ -385,6 +391,7 @@ class LiveCameraEngine
   bool get drawsFaceEffects => faces != null;
 
   late final LiveLook _look = LiveLook()
+    .._now = _clock
     .._still = (side) => switch (_last) {
       final f? when _open => (
         rgba: uprightSquareRgba(f, side: side),
@@ -638,10 +645,14 @@ class LiveCameraEngine
                 if (!_open) return;
                 _faceGeo = found;
                 if (_look.followsFaces) {
-                  _look.faces.value = _smooth.push(
+                  // 빠르기·흔들림은 답이 온 때가 아니라 그 얼굴이 찍힌 때로 잰다 (찾는 시간이 들쭉날쭉해도 고르게).
+                  final kept = _smooth.push(
                     found,
-                    Duration(microseconds: _clock().microsecondsSinceEpoch),
+                    Duration(microseconds: now.microsecondsSinceEpoch),
                   );
+                  _look
+                    .._drift.push(kept, now)
+                    ..faces.value = kept;
                   // 찾는 데 걸린 시간만큼 늦게 나온 답이다 → 그 얼굴이 찍힌 때로 적어야 저장본에서 안 밀린다.
                   _track?.addFaces(now, _look.faces.value);
                   if (_look.faces.value.isNotEmpty) _sawFace = true;

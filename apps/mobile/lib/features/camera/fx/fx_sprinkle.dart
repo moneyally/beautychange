@@ -121,6 +121,8 @@ class Sprinkle {
     final wave = t * 2 * math.pi;
     final h = f.head;
     final turn = f.roll;
+    // 터지는 빛은 어두운 데서도 살아 있어야 글리터다 → 절반만 따라간다.
+    final flash = 0.5 + 0.5 * f.lit;
     for (var i = 0; i < n; i++) {
       final double x;
       final double y;
@@ -194,7 +196,10 @@ class Sprinkle {
           0.6 * (d2 <= 0 ? 0.0 : math.pow(d2, _sharp * 1.4).toDouble());
       final around = _shine + (1 - _shine) * lit;
       final bright =
-          (_low + (1.12 - _low) * math.max(0, fx * _l1x + fy * _l1y + fz * _l1z)) * around * 1.1;
+          (_low + (1.12 - _low) * math.max(0, fx * _l1x + fy * _l1y + fz * _l1z)) *
+          around *
+          1.1 *
+          f.lit;
       final rc = g.pick[i];
       var c = _colors[rc % _colors.length];
       if (_iri > 0) c = Color.lerp(c, _rainbow(ph / 6.28 + fx * 1.6 + fy), _iri)!;
@@ -213,7 +218,10 @@ class Sprinkle {
         c.g * bright,
         c.b * bright,
       );
-      final e = (spark * _glint * (1 + more) * show * (0.55 + 0.45 * around)).clamp(0.0, 1.0);
+      final e = (spark * _glint * (1 + more) * show * flash * (0.55 + 0.45 * around)).clamp(
+        0.0,
+        1.0,
+      );
       if (e <= 0.04) continue;
       final hot = Color.lerp(c, _glintColor, 0.35 + 0.65 * e)!;
       light.put(cell, x, y, s0 * tilt * (1 + 0.25 * e), rot, e, hot.r, hot.g, hot.b);

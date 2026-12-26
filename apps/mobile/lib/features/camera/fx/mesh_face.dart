@@ -103,6 +103,22 @@ class MeshFace {
   late final double roll;
   late final HeadFit head;
 
+  /// 얼굴에 닿는 빛 (0.35~1). 어두운 방에서 하얀 테·진주·귀가 제 색 그대로면 혼자 떠서 오려 붙인 것 같다 →
+  /// 그리는 것의 색에 이만큼 곱한다. 밝은 얼굴(살 밝기 0.62 위)에서는 1 = 만든 색 그대로.
+  late final double lit = () {
+    final p = patch;
+    if (p == null) return 1.0;
+    final l = [
+      for (final i in const [50, 280, 6, 197, 199, 101, 330]) p.at(x[i], y[i], size).$1,
+    ]..sort();
+    return (0.35 + 0.65 * l[l.length ~/ 2] / 0.62).clamp(0.35, 1.0);
+  }();
+
+  /// [lit] 을 붓에 거는 것 (밝으면 null).
+  late final ColorFilter? shade = lit > 0.98
+      ? null
+      : ColorFilter.mode(Color.from(alpha: 1, red: lit, green: lit, blue: lit), BlendMode.modulate);
+
   Offset at(int i) => Offset(x[i], y[i]);
   Offset mid(int i, int j) => Offset((x[i] + x[j]) / 2, (y[i] + y[j]) / 2);
 

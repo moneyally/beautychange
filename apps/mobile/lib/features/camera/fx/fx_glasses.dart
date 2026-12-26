@@ -238,7 +238,12 @@ class _Placed {
       final c = Int32List(_count);
       for (var i = 0; i < _count; i++) {
         final k = part.color == null ? base : _deep(Color(part.color![i]));
-        c[i] = k.withValues(alpha: k.a * _fade(i)).toARGB32();
+        c[i] = Color.from(
+          alpha: k.a * _fade(i),
+          red: k.r * face.lit,
+          green: k.g * face.lit,
+          blue: k.b * face.lit,
+        ).toARGB32();
       }
       _draw(canvas, c, light: light, cell: _studio);
       return;
@@ -250,7 +255,7 @@ class _Placed {
   /// 뿔테의 바탕색에 부드러운 그늘 ([light] 없이) 또는 반짝이는 겉 ([light] 로).
   void acetate(Canvas canvas, Image? light, BlendMode blend) {
     final c = Int32List(_count);
-    final s = model.bodyShine.clamp(0.0, 1.0);
+    final s = model.bodyShine.clamp(0.0, 1.0) * face.lit;
     for (var i = 0; i < _count; i++) {
       final own = part.color == null ? null : Color(part.color![i]);
       final fade = _fade(i) * (own?.a ?? 1);
@@ -260,7 +265,8 @@ class _Placed {
       }
       final up = _n[i * 3] * -0.26 + _n[i * 3 + 1] * -0.66 + _n[i * 3 + 2] * 0.7;
       // 비치는 테는 안쪽에서도 빛이 돌아 그늘이 덜 진다.
-      final k = 0.62 + 0.25 * model.clear + (0.6 - 0.25 * model.clear) * math.max(0, up);
+      final k =
+          (0.62 + 0.25 * model.clear + (0.6 - 0.25 * model.clear) * math.max(0, up)) * face.lit;
       final base =
           own ??
           switch (model.tortoise) {
@@ -303,7 +309,7 @@ class _Placed {
 
   void lens(Canvas canvas, Image light) {
     _draw(canvas, part.color!, blend: model.covers ? BlendMode.srcOver : BlendMode.multiply);
-    final s = model.shine * (model.covers ? 0.35 : 1);
+    final s = model.shine * (model.covers ? 0.35 : 1) * face.lit;
     _draw(
       canvas,
       _flat(Color.from(alpha: 1, red: s, green: s, blue: s)),

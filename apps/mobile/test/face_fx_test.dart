@@ -348,6 +348,30 @@ void main() {
     });
   });
 
+  test('방이 어두우면 붙인 것도 같이 어두워진다 (밝은 얼굴에서는 만든 색 그대로)', () {
+    FaceGeometry under(int light) {
+      final m = model.face.mesh!;
+      return FaceGeometry(
+        oval: model.face.oval,
+        leftEye: model.face.leftEye,
+        rightEye: model.face.rightEye,
+        mouth: model.face.mouth,
+        upperLip: model.face.upperLip,
+        mesh: m,
+        patch: FacePatch.of(m, (x, y) => (light, light * 4 ~/ 5, light * 3 ~/ 4)),
+      );
+    }
+
+    const size = Size.square(400);
+    final day = MeshFace.of(under(235), size)!;
+    final room = MeshFace.of(under(120), size)!;
+    final night = MeshFace.of(under(45), size)!;
+    expect((day.lit, day.shade), (1.0, null));
+    expect(room.lit, inInclusiveRange(0.6, 0.85));
+    expect(night.lit, inInclusiveRange(0.35, 0.6));
+    expect(night.shade, isNotNull);
+  });
+
   group('안경', () {
     testWidgets('두 눈 위에 걸리고, 기울이면 같이 기울고, 작은 얼굴엔 작게', (tester) async {
       final f = faceFxOf(fx('geek'));

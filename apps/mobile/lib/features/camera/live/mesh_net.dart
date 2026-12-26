@@ -26,6 +26,17 @@ class MeshNet {
   /// 따라가는 중에도 이만큼마다 새 사람을 찾아본다 (장).
   static const _lookEvery = 15;
 
+  /// 네모 점수. [_sure] 위는 그대로 믿고, [_maybe] 까지는 점 모델로 확인하고([_settles]), [_doubt] 까지는 얼굴이 하나도
+  /// 없을 때만 확인한다. 반쯤 잘린 셀카는 0.12~0.4, 수박·밤하늘에서 나온 헛것은 0.6 안팎이었다 (견본 97장).
+  static const _sure = 0.8;
+  static const _maybe = 0.5;
+  static const _doubt = 0.12;
+  static const _checkMost = 3;
+
+  /// 얼굴이 하나도 없을 때 애매한 자리를 확인하는 간격 (네모 찾기 몇 번에 한 번).
+  static const _doubtEvery = 4;
+  int _doubts = 0;
+
   static const _finderSide = 128;
   static const _meshSide = 256;
   static const count = 478;
@@ -51,11 +62,21 @@ class MeshNet {
     var boxes = fresh ? const <_Box>[] : _boxes;
     if (boxes.isEmpty || (boxes.length < maxFaces && ++_since >= _lookEvery)) {
       _since = 0;
-      boxes = [
-        ...boxes,
-        for (final b in _look(px))
-          if (!boxes.any(b.covers)) b,
-      ].take(maxFaces).toList();
+      boxes = [...boxes];
+      // 하나도 없으면 아주 애매한 자리(화면 밖으로 잘린 얼굴)까지 본다. 쉬지 않고 하면 뜨거우니 가끔만.
+      final dig = boxes.isEmpty && (fresh || _doubts++ % _doubtEvery == 0);
+      var checks = 0;
+      for (final (score, b) in _look(px)) {
+        if (boxes.length >= maxFaces) break;
+        if (boxes.any(b.covers)) continue;
+        if (score >= _sure) {
+          boxes.add(b);
+        } else if (score >= _maybe || (dig && boxes.isEmpty && checks < _checkMost)) {
+          checks++;
+          if (_settles(px, b) case final found? when !boxes.any(found.covers)) boxes.add(found);
+        }
+      }
+      if (boxes.isNotEmpty) _doubts = 0;
     }
     final out = <Float32List>[];
     final next = <_Box>[];
@@ -90,7 +111,30 @@ class MeshNet {
     return Float32List.fromList(a);
   }();
 
-  List<_Box> _look(_Pixels px) {
+  /// 애매한 네모가 진짜 얼굴이면 자리 잡은 네모. 진짜 얼굴은 찾은 점으로 네모를 다시 잡아도 점이 제자리에 머물고,
+  /// 얼굴처럼 보인 무늬(음식·손)는 볼 때마다 미끄러진다 — 견본 97장에서 잰 값.
+  _Box? _settles(_Pixels px, _Box from) {
+    var box = from;
+    Float32List? last;
+    for (var k = 0; k < 3; k++) {
+      final p = _trace(px, box);
+      if (p == null) return null;
+      final next = _Box.around(p, px.w, px.h);
+      if (last != null) {
+        var sum = 0.0;
+        for (var i = 0; i < p.length; i += 3) {
+          sum += (p[i] - last[i]).abs() * px.w + (p[i + 1] - last[i + 1]).abs() * px.h;
+        }
+        if (sum / (2 * count) / (next.side / _Box.room) > 0.025) return null;
+      }
+      last = p;
+      box = next;
+    }
+    return box;
+  }
+
+  /// (점수, 네모) — 점수가 높은 차례.
+  List<(double, _Box)> _look(_Pixels px) {
     const n = _finderSide;
     // 비율을 지키며 가운데 담고 남는 데는 검정.
     final side = math.max(px.w, px.h).toDouble();
@@ -121,7 +165,7 @@ class MeshNet {
     final found = <(double, List<double>)>[];
     for (var k = 0; k < 896; k++) {
       final s = 1 / (1 + math.exp(-scores[k].clamp(-100, 100)));
-      if (s < 0.5) continue;
+      if (s < _doubt) continue;
       final (ax, ay) = (_anchors[k * 2], _anchors[k * 2 + 1]);
       double v(int j) => raw[k * 16 + j] / n;
       found.add((
@@ -132,23 +176,24 @@ class MeshNet {
     }
     found.sort((a, b) => b.$1.compareTo(a.$1));
     // 겹친 것끼리 점수로 섞어 하나로 (MediaPipe 의 weighted NMS).
-    final out = <_Box>[];
+    final out = <(double, _Box)>[];
     while (found.isNotEmpty) {
-      final first = found.first.$2;
+      final (best, first) = found.first;
       final near = [
         for (final f in found)
-          if (_overlap(first, f.$2) > 0.3) f,
+          if (_overlap(first, f.$2) > 0.3 && (best < _maybe || f.$1 >= _maybe)) f,
       ];
-      found.removeWhere(near.contains);
+      found.removeWhere((f) => _overlap(first, f.$2) > 0.3);
       final sum = near.fold<double>(0, (a, f) => a + f.$1);
       final m = [
         for (var j = 0; j < 8; j++)
           near.fold<double>(0, (a, f) => a + f.$1 * f.$2[j]) / math.max(sum, 1e-6),
       ];
       final turn = math.atan2((m[7] - m[5]) * side, (m[6] - m[4]) * side);
-      out.add(
+      out.add((
+        best,
         _Box(m[0] * side - left, m[1] * side - top, math.max(m[2], m[3]) * side * _Box.room, turn),
-      );
+      ));
     }
     return out;
   }

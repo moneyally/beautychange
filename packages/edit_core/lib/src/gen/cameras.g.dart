@@ -13,8 +13,8 @@ const builtInCameras = <CameraDef>[
     sample: 'people_13',
     ops: {
       'filter.lut': {'filter': 'digicam_ice', 'amount': 100},
-      'effect.soft': {'amount': 45, 'size': 25},
-      'effect.grain': {'amount': 26, 'size': 20, 'chroma': 60},
+      'effect.soft': {'amount': 12, 'size': 25},
+      'effect.grain': {'amount': 13, 'size': 20, 'chroma': 60},
     },
   ),
   CameraDef(
@@ -24,9 +24,9 @@ const builtInCameras = <CameraDef>[
     sample: 'people_03',
     ops: {
       'filter.lut': {'filter': 'digicam_blush', 'amount': 100},
-      'effect.soft': {'amount': 45, 'size': 25},
+      'effect.soft': {'amount': 12, 'size': 25},
       'effect.bloom': {'amount': 18, 'size': 40},
-      'effect.grain': {'amount': 20, 'size': 20, 'chroma': 60},
+      'effect.grain': {'amount': 10, 'size': 20, 'chroma': 60},
     },
   ),
   CameraDef(
@@ -37,8 +37,8 @@ const builtInCameras = <CameraDef>[
     ops: {
       'filter.lut': {'filter': 'digicam_hazy', 'amount': 100},
       'effect.flash': {'amount': 38},
-      'effect.soft': {'amount': 50, 'size': 30},
-      'effect.grain': {'amount': 28, 'size': 15, 'chroma': 80},
+      'effect.soft': {'amount': 14, 'size': 30},
+      'effect.grain': {'amount': 14, 'size': 15, 'chroma': 80},
       'overlay.datestamp': {'style': 'digicam', 'corner': 'bottom_right'},
     },
   ),
@@ -50,7 +50,7 @@ const builtInCameras = <CameraDef>[
     ops: {
       'filter.lut': {'filter': 'digicam_night', 'amount': 100},
       'effect.flash': {'amount': 78},
-      'effect.grain': {'amount': 34, 'size': 30, 'chroma': 30},
+      'effect.grain': {'amount': 15, 'size': 20, 'chroma': 30},
     },
   ),
   CameraDef(
@@ -60,8 +60,8 @@ const builtInCameras = <CameraDef>[
     sample: 'people_04',
     ops: {
       'filter.lut': {'filter': 'mood_milky', 'amount': 100},
-      'effect.soft': {'amount': 50, 'size': 60},
-      'effect.bloom': {'amount': 55, 'size': 70},
+      'effect.soft': {'amount': 20, 'size': 60},
+      'effect.bloom': {'amount': 45, 'size': 70},
     },
   ),
   CameraDef(
@@ -72,7 +72,7 @@ const builtInCameras = <CameraDef>[
     ops: {
       'filter.lut': {'filter': 'film_disposable', 'amount': 100},
       'effect.flash': {'amount': 55},
-      'effect.grain': {'amount': 50, 'size': 40},
+      'effect.grain': {'amount': 22, 'size': 25},
       'effect.vignette': {'amount': 14},
       'overlay.datestamp': {'style': 'film', 'corner': 'bottom_right'},
     },
@@ -85,8 +85,8 @@ const builtInCameras = <CameraDef>[
     ops: {
       'filter.lut': {'filter': 'film_instant', 'amount': 100},
       'effect.bloom': {'amount': 22, 'size': 50},
-      'effect.soft': {'amount': 30, 'size': 30},
-      'effect.grain': {'amount': 18, 'size': 30},
+      'effect.soft': {'amount': 8, 'size': 30},
+      'effect.grain': {'amount': 10, 'size': 20},
       'overlay.frame': {'frame': 'instant', 'color': '#FFFFFF', 'size': 50},
     },
   ),
@@ -97,7 +97,7 @@ const builtInCameras = <CameraDef>[
     sample: 'people_12',
     ops: {
       'filter.lut': {'filter': 'bw_grit', 'amount': 100},
-      'effect.grain': {'amount': 48, 'size': 40},
+      'effect.grain': {'amount': 20, 'size': 25},
       'effect.vignette': {'amount': 12},
     },
   ),

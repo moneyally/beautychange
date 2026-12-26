@@ -45,12 +45,21 @@ class Recipe {
   /// 연산마다 채널별로 자르지 않고 [gamutClip] 으로 색역 안에 넣는다 (밝기·색상 유지, 채도만 줄임).
   /// [guard] 가 있으면 마지막에 하이라이트·검정 보호를 굽는다 ([toneGuard]).
   Rgb apply(Rgb input, {ToneGuard? guard}) {
+    var c = _run(input);
+    if (!_mono) c = shadowTintGuard(input, c, _run);
+    return guard == null ? c : toneGuard(input, c, guard);
+  }
+
+  Rgb _run(Rgb input) {
     var c = input;
     for (final op in ops) {
       c = gamutClip(op.apply(c));
     }
-    return guard == null ? c : toneGuard(input, c, guard);
+    return c;
   }
+
+  /// 흑백은 화면 전체가 한 색으로 물들어 얼룩질 것이 없다 → 어두운 곳 물 천장을 두지 않는다.
+  late final bool _mono = ops.any((o) => o.name == 'mono');
 
   Lut3D bake(int size, {ToneGuard? guard}) => Lut3D.generate(size, (c) => apply(c, guard: guard));
 }
@@ -272,6 +281,30 @@ Rgb protectSkin(Rgb input, Rgb output, double amount) {
   final c2 = dc + (softCap(dc, cm) - dc) * w;
   return clampRgb(okLchToSrgb((l: b.l, c: math.max(0, a.c + c2), h: a.h + h2)));
 }
+
+/// 어두운 곳이 물드는 양의 천장 (모든 필터에 굽는다, ADR 0021 보탬).
+///
+/// 남색·자주색 그림자 톤이 거의 까만 곳까지 그대로 얹히면, 피부 보호가 걸리는 갈색 머리·그늘진 얼굴은 갈색으로 남고
+/// 바로 옆 회색 그늘만 물들어 어두운 방에서 색이 조각조각 갈라져 보였다 (오너 갤럭시, 2026-12-26).
+/// '물드는 양' = 같은 밝기의 회색이 [run] 을 거쳐 얻는 색. 그만큼만 덜어 내므로 원래 있던 색(머리·옷)의 채도 연출은 그대로다.
+Rgb shadowTintGuard(Rgb src, Rgb out, Rgb Function(Rgb) run) {
+  final l = srgbToOkLab(src).l;
+  if (l >= shadowTintFree) return out;
+  final tint = srgbToOkLab(run(okLabToSrgb((l: l, a: 0, b: 0))));
+  final amount = math.sqrt(tint.a * tint.a + tint.b * tint.b);
+  if (amount < 1e-6) return out;
+  final open = smoothstep(0.12, shadowTintFree, l);
+  final most = shadowTintMax + (0.12 - shadowTintMax) * open * open;
+  final drop = 1 - softCap(amount, most) / amount;
+  final o = srgbToOkLab(out);
+  return okLabToSrgb((l: o.l, a: o.a - tint.a * drop, b: o.b - tint.b * drop));
+}
+
+/// 거의 까만 곳에서 허락하는 물 (OkLab 채도. 0.008 ≈ 16/255 회색에서 빨강·파랑 차이 3).
+const shadowTintMax = 0.008;
+
+/// 이 밝기(OkLab L, ≈ 126/255 회색)부터는 필터 뜻대로 둔다.
+const shadowTintFree = 0.6;
 
 /// 하이라이트·검정 보호 (조사 docs/research/natural_filter_apply_2026-12-21.md 4.4).
 /// 이미 밝은 곳은 더 밝히지 않고 색도 덜 바꾸고(흰 옷·하늘 날림 방지), 검정이 회색으로 뜨는 양에 상한을 둔다.

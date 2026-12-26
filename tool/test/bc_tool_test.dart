@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:bc_tool/bc_tool.dart';
@@ -288,6 +289,37 @@ void main() {
       final spread = math.sqrt(mean((c) => (c.a - ma) * (c.a - ma) + (c.b - mb) * (c.b - mb)));
       final put = math.sqrt((0.003 * 0.003 + 0.006 * 0.006) / 2);
       expect(spread / put, lessThan(1.1), reason: '들어온 잡음의 ${(spread / put).toStringAsFixed(2)}배');
+    });
+
+    test('어두운 곳이 남색·자주색으로 물들지 않는다 (어두운 방에서 갈색 머리 옆만 물들어 색이 갈라졌다)', () {
+      final repo = Repo.find();
+      var strongest = 0.0;
+      for (final f in Directory('${repo.root}/design/filters').listSync().whereType<File>()) {
+        final id = f.uri.pathSegments.last.split('.').first;
+        final recipe = Recipe.parse(id, loadYamlMap(f.readAsStringSync()));
+        if (recipe.ops.any((o) => o.name == 'mono')) continue;
+        double tint(double v) => srgbToOkLch(recipe.apply((r: v, g: v, b: v))).c;
+        for (final (v, most) in const [(8, 0.010), (16, 0.010), (24, 0.012), (40, 0.025)]) {
+          expect(tint(v / 255), lessThan(most), reason: '$id, 회색 $v');
+        }
+        strongest = math.max(strongest, tint(150 / 255));
+      }
+      // 밝은 곳의 색 연출은 살아 있다.
+      expect(strongest, greaterThan(0.015));
+    });
+
+    test('어두운 곳 물을 덜어 내도 원래 색(갈색 머리)과 밝기는 필터 뜻대로', () {
+      final cool = Recipe.parse('t', const {
+        'ops': [
+          {
+            'split_tone': {'shadow_hue': 215, 'shadow_sat': 0.1},
+          },
+        ],
+      });
+      const hair = (r: 0.16, g: 0.10, b: 0.07);
+      final out = cool.apply(hair);
+      expect(out.r, greaterThan(out.b));
+      expect(srgbToOkLab(out).l, closeTo(srgbToOkLab(hair).l, 0.03));
     });
 
     test('피부 보호는 작은 변화는 거의 그대로 두고(얼굴도 따라감) 큰 변화만 상한에서 멈춘다', () {

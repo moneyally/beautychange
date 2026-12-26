@@ -10,6 +10,7 @@ import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:beautychange/features/camera/live/mesh_net.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 
 const _side = 560;
 
@@ -144,6 +145,40 @@ void main() {
     final back = net.find(_bgra(_scene(rgba, 720, 1280, const [(80, 500)])));
     expect(back, hasLength(1));
     expect(miss(back.single, 720, 1280, 80, 500), lessThan(0.02));
+  });
+
+  test('얼굴이 화면 밖으로 반쯤 잘려도 찾고, 얼굴이 없는 사진에서는 헛것을 잡지 않는다', skip: off, () {
+    final net = open();
+    addTearDown(net.close);
+    // 셀카는 얼굴 한쪽이 화면 밖인 일이 흔하다 (오너 갤럭시, 2026-12-26).
+    final cut = net.find(_bgra(_scene(rgba, 720, 960, const [(-235, 200)])), fresh: true);
+    expect(cut, hasLength(1));
+    expect(miss(cut.single, 720, 960, -235, 200), lessThan(0.06));
+    // 이어서 볼 때도 몇 장 안에 붙는다.
+    var seen = 0;
+    for (var k = 0; k < 6; k++) {
+      seen += net.find(_bgra(_scene(rgba, 720, 960, const [(-235, 200)]))).length;
+    }
+    expect(seen, greaterThanOrEqualTo(4));
+    // 얼굴처럼 보이는 무늬가 있는 음식·손 사진 (점수만 낮추면 여기서 얼굴이 나온다).
+    for (final name in const [
+      'food_night',
+      'rose_hands',
+      'tea_marble',
+      'watermelon',
+      'iced_coffee',
+    ]) {
+      final im = img.decodeWebP(File('assets/samples/$name.webp').readAsBytesSync())!;
+      final scene = (
+        im.width,
+        im.height,
+        (int x, int y) {
+          final p = im.getPixel(x, y);
+          return (p.r.toInt(), p.g.toInt(), p.b.toInt());
+        },
+      );
+      expect(net.find(_bgra(scene), fresh: true), isEmpty, reason: name);
+    }
   });
 
   test('친구가 옆에 들어오면 곧 둘 다 찾는다 · 한 얼굴을 둘로 세지 않는다', skip: off, () {

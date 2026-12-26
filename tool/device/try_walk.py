@@ -59,11 +59,15 @@ def face_effect():
     tap('효과')
     time.sleep(8)
     tap('은빛 이슬')
-    time.sleep(3)
-    adb('shell', 'input', 'keyevent', 'BACK')
+    # 고르면 판이 저절로 닫힌다. 아직 떠 있을 때만 닫는다 (그냥 누르면 카메라에서 나가 버린다).
+    if not any(n[0].split('&#10;')[0].strip() == '촬영' for n in nodes()):
+        adb('shell', 'input', 'keyevent', 'BACK')
+        time.sleep(2)
+    assert any('촬영' in n[0] for n in nodes()), '효과를 고른 뒤 카메라로 안 돌아옴'
     seen, best = '', 0
-    end = time.time() + 75
-    while time.time() < end and best < 3:
+    end = time.time() + 100
+    # 얼굴 사진이 6초마다 90도씩 돈다 → 바로 선 것도 찍히게 넉넉히.
+    while time.time() < end and best < 8:
         seen = next((n[0] for n in nodes() if '카메라' in n[0] and '얼굴' in n[0] and '화면' in n[0]), seen)
         m = re.search(r'얼굴 (\d+)', seen)
         if m and int(m.group(1)) > 0:

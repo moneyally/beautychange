@@ -286,6 +286,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
                           fx,
                           _twinkle.value ?? 0,
                           _grains[look.heat.clamp(0, 3)],
+                          look.faceShift,
                         ),
                       ),
                     ),
@@ -300,15 +301,25 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
 }
 
 class _FaceFxPainter extends CustomPainter {
-  const new(this.faces, this.fx, this.t, this.most);
+  const new(this.faces, this.fx, this.t, this.most, this.shift);
 
   final List<FaceGeometry> faces;
   final FaceFx fx;
   final double t;
   final int most;
+  final Offset Function(int face) shift;
 
   @override
-  void paint(Canvas canvas, Size size) => paintFaceFx(canvas, size, faces, fx, t: t, most: most);
+  void paint(Canvas canvas, Size size) {
+    for (final (i, face) in faces.indexed) {
+      final d = shift(i);
+      canvas
+        ..save()
+        ..translate(d.dx * size.width, d.dy * size.height);
+      paintFaceFx(canvas, size, [face], fx, t: t, most: most);
+      canvas.restore();
+    }
+  }
 
   @override
   bool shouldRepaint(_FaceFxPainter old) =>

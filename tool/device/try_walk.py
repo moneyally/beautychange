@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""써 보기용(출시 방식) 안드로이드 앱을 흉내 폰에 깔고 손가락으로 누르듯 걸어 본다.
+
+  tool/device/try_walk.py <앱.apk> <그림 폴더>
+
+출시 방식은 안 쓰는 코드를 덜어 내서, 개발 방식에서 되던 것이 켜자마자 꺼질 수 있다. 화면의 글자만 보고 누른다.
+"""
+import re, subprocess, sys, time
+
+APK, OUT = sys.argv[1:3]
+APP = 'com.beautychange.app'
+
+
+def adb(*a, t=90, raw=False):
+    r = subprocess.run(['adb', *a], capture_output=True, timeout=t)
+    return r.stdout if raw else (r.stdout + r.stderr).decode(errors='replace')
+
+
+def alive():
+    return adb('shell', 'pidof', APP).strip()
+
+
+def shot(name):
+    open(f'{OUT}/{name}.png', 'wb').write(adb('exec-out', 'screencap', '-p', raw=True))
+
+
+def nodes():
+    adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
+    x = adb('shell', 'cat', '/sdcard/ui.xml')
+    out = []
+    for n in re.findall(r'<node [^>]*>', x):
+        name = ' '.join(re.findall(r'(?:text|content-desc|hint)="([^"]*)"', n)).strip()
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+        if name and b:
+            x0, y0, x1, y1 = map(int, b.groups())
+            out.append((name, (x0 + x1) // 2, (y0 + y1) // 2))
+    return out
+
+
+def tap(word, wait=25, must=True):
+    end = time.time() + wait
+    seen = []
+    while time.time() < end:
+        assert alive(), f'앱이 꺼졌다 ({word} 앞)'
+        seen = nodes()
+        hit = [n for n in seen if n[0].split('&#10;')[0].strip() == word] or [n for n in seen if word in n[0]]
+        if hit:
+            print('누름', word, hit[0][1:], flush=True)
+            adb('shell', 'input', 'tap', str(hit[0][1]), str(hit[0][2]))
+            time.sleep(3)
+            return True
+        time.sleep(1)
+    print('못 찾음', word, '| 보이는 것:', [n[0][:24] for n in seen][:40], flush=True)
+    assert not must, f'{word} 를 못 찾음'
+    return False
+
+
+def main():
+    print(adb('install', '-r', APK, t=300))
+    for p in ('CAMERA', 'RECORD_AUDIO'):
+        adb('shell', 'pm', 'grant', APP, f'android.permission.{p}')
+    adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+    adb('shell', 'cmd', 'locale', 'set-app-locales', APP, '--locales', 'ko-KR')
+    adb('logcat', '-c')
+    adb('shell', 'monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1')
+    time.sleep(12)
+    pid = alive()
+    assert pid, '켜지지 않았다'
+    shot('1_start')
+    tap('시작하기')
+    shot('2_age')
+    tap('확인')
+    time.sleep(3)
+    shot('3_home')
+    tap('카메라 열기')
+    time.sleep(12)
+    shot('4_camera')
+    tap('효과', must=False)
+    time.sleep(3)
+    shot('5_effects')
+    adb('shell', 'input', 'keyevent', 'BACK')
+    time.sleep(2)
+    tap('촬영', must=False)
+    time.sleep(6)
+    shot('6_review')
+    tap('저장', must=False)
+    time.sleep(6)
+    shot('7_saved')
+    assert alive() == pid, '중간에 꺼졌다 다시 켜졌다'
+    print('끝: 됨')
+
+
+try:
+    main()
+except AssertionError as e:
+    print('끝: 안 됨 —', e)
+    shot('fail')
+    sys.exit(1)
+finally:
+    log = adb('logcat', '-d')
+    open(f'{OUT}/logcat.txt', 'w').write(log)
+    bad = [l for l in log.splitlines() if re.search(r'FATAL|AndroidRuntime|E/flutter|E flutter|ClassNotFound|NoSuchMethod|UnsatisfiedLink', l)]
+    print('\n'.join(bad[:60]))

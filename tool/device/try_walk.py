@@ -124,27 +124,17 @@ def face_effect():
     names = nodes_with('효과')
     button = place(names, '효과')
     shutter = next(((n[1], n[2]) for n in names if '촬영' in n[0]), (540, 2016))
-    tap('효과')
-    time.sleep(8)
-    picks = []
-    for tab, word in (('글리터', '은빛 이슬'), ('안경', None), ('동물', None), ('보석·볼', None)):
-        at = place(nodes_with(tab), tab)
-        adb('shell', 'input', 'tap', str(at[0]), str(at[1]))
-        time.sleep(5)
-        now = nodes_with(word or '효과 없음')
-        # 이름을 모르는 묶음은 '효과 없음' 바로 오른쪽 칸.
-        none = place(now, '효과 없음')
-        row = sorted((n for n in now if abs(n[2] - none[1]) < 40 and n[1] > none[0] + 60), key=lambda n: n[1])
-        cell = place(now, word) if word else (row[0][1], row[0][2])
-        picks.append((tab, at, cell))
-        print('칸', tab, cell, [n[0][:12] for n in row[:3]], flush=True)
-    adb('shell', 'input', 'keyevent', 'BACK')
-    time.sleep(4)
+    # 판을 열면 카드 그림을 그리느라 화면이 안 쉬어 글자를 못 읽는다 → 판 안은 늘 같은 자리다 (pixel_7 1080×2400, 5_sheet 로 확인).
+    cell = (411, 1755)
+    picks = [(tab, (x, 1519), cell) for tab, x in (('글리터', 119), ('안경', 281), ('동물', 428), ('보석·볼', 595))]
     for k, (tab, at, cell) in enumerate(picks):
-        for x, y in (button, at, cell):
+        print('효과', k, tab, flush=True)
+        for x, y in (button, at):
             adb('shell', 'input', 'tap', str(x), str(y))
-            time.sleep(9)
-        time.sleep(8)
+            time.sleep(12)
+        shot(f'5_sheet_{k}')
+        adb('shell', 'input', 'tap', str(cell[0]), str(cell[1]))
+        time.sleep(20)
         shot(f'5_face_{k}')
         time.sleep(5)
         shot(f'5_face_{k}b')

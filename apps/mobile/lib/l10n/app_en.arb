@@ -398,6 +398,8 @@
   "exportContinue": "Keep editing",
   "exportGoHome": "Go home",
   "exportAlreadySaved": "Already saved",
+  "exportSaveAgainButton": "Save again",
+  "exportNoSpaceToast": "Your phone is out of space",
   "shareKakaoTalk": "KakaoTalk",
   "aiConsentTitle": "Your photo will be sent to our server",
   "aiConsentBody": "AI features send your photo to our server. We delete it within 24 hours, and our processing partner keeps it for up to 30 days only to check for misuse. It's never used to train AI.",

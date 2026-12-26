@@ -1,8 +1,12 @@
 # 진짜 아이폰에 바로 깔아 써 보는 앱 파일(.ipa). 서명은 안 한다 — 깔 때 자기 애플 계정으로 한다 (docs/IPHONE_TRY.md).
-# 가게에 올릴 앱이 아니다: PRO 가 열려 있고(lib/main_try.dart) 서버 주소·결제 키가 없다.
+# 가게에 올릴 앱이 아니다: PRO 가 열려 있고(lib/main_try.dart) 결제 키가 없다.
 name: ios_app
 on:
   workflow_dispatch:
+    inputs:
+      api_url:
+        description: 우리 서버 주소
+        default: https://bc.178-104-55-232.sslip.io
   push:
     paths:
       - .github/workflows/ios_app.yml
@@ -26,7 +30,8 @@ jobs:
       - run: flutter pub get && (cd apps/mobile && flutter gen-l10n)
       - name: 앱 굽기
         working-directory: apps/mobile
-        run: flutter build ios --release --no-codesign -t lib/main_try.dart --build-number "$GITHUB_RUN_NUMBER"
+        env: {API_URL: "${{ inputs.api_url || 'https://bc.178-104-55-232.sslip.io' }}"}
+        run: flutter build ios --release --no-codesign -t lib/main_try.dart --build-number "$GITHUB_RUN_NUMBER" --dart-define=BC_API_URL="$API_URL"
       - name: 앱 파일로 묶기
         working-directory: apps/mobile/build/ios/iphoneos
         run: |

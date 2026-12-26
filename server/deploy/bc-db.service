@@ -1,0 +1,25 @@
+# 뷰티체인지 전용 PostgreSQL 18. 같은 서버의 다른 PostgreSQL 과 폴더·소켓·포트가 모두 다르다. 바깥 포트를 열지 않는다.
+[Unit]
+Description=Beautychange PostgreSQL 18
+After=network.target
+
+[Service]
+User=beautychange
+ExecStart=/opt/beautychange/usr/lib/postgresql/18/bin/postgres -D /opt/beautychange/pg -k /run/beautychange -p 55432 -c listen_addresses= -c shared_buffers=64MB -c max_connections=30 -c jit=off
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+KillSignal=SIGINT
+RuntimeDirectory=beautychange
+RuntimeDirectoryMode=0700
+Restart=on-failure
+CPUWeight=20
+CPUQuota=100%
+MemoryMax=500M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/beautychange/pg
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

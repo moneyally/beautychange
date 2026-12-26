@@ -1,0 +1,27 @@
+# 뷰티체인지 API. 비밀값은 /opt/beautychange/env (0600) 에만.
+[Unit]
+Description=Beautychange API
+After=bc-db.service network-online.target
+Requires=bc-db.service
+
+[Service]
+User=beautychange
+EnvironmentFile=/opt/beautychange/env
+Environment=DATABASE_URL=postgres://beautychange@localhost/bc?host=/run/beautychange&port=55432
+Environment=BC_LISTEN=127.0.0.1:8091 BC_STORAGE_DIR=/opt/beautychange/storage RUST_LOG=info
+ExecStartPre=/bin/sh -c 'for i in $(seq 30); do [ -S /run/beautychange/.s.PGSQL.55432 ] && exit 0; sleep 1; done; exit 1'
+ExecStart=/opt/beautychange/bc_api
+Restart=always
+RestartSec=3
+CPUWeight=20
+CPUQuota=100%
+MemoryMax=500M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/beautychange/storage
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

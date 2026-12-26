@@ -142,6 +142,24 @@ void main() {
     });
   }
 
+  testWidgets('위치를 지울 수 없는 원본은 넣지 않고, 저장했다는 판에서 알린다', (tester) async {
+    final app = TestApp(
+      projects: [_project()],
+      settings: const AppSettings(onboardingDone: true, birthYear: 1998, saveOriginal: true),
+    );
+    app.dirs.unreadable = true;
+    await app.pump(tester, location: Routes.editorWith(project: 'p1'));
+    await tester.tap(find.text(toolLabel(en, 'skin.smooth')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('editor.tool.done')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.commonSave));
+    await tester.pumpAndSettle();
+    expect(app.media.saved, [app.render.exports.single.outPath]);
+    expect(find.text(en.exportDoneTitle), findsOneWidget);
+    expect(find.text(en.saveOriginalSkipped), findsOneWidget);
+  });
+
   testWidgets('같은 결과를 다시 저장하면 이미 저장했다고 알린다', (tester) async {
     final app = TestApp(projects: [_project()]);
     await app.pump(tester, location: Routes.editorWith(project: 'p1'));

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/storage/library_saver.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,7 @@ Future<void> showSavedSheet(
   final home = await showBcSheet(
     context,
     title: title,
+    body: ref.read(librarySaverProvider).takeSkippedOriginal() ? l.saveOriginalSkipped : null,
     primary: l.exportGoHome,
     secondary: l.exportContinue,
     extra: path == null

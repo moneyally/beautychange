@@ -42,6 +42,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // 동영상에 카메라 느낌을 입혀 다시 굽기 (ADR 0048). Apache-2.0.
     implementation("androidx.media3:media3-common:1.11.1")
+    implementation("androidx.media3:media3-container:1.11.1")
     implementation("androidx.media3:media3-effect:1.11.1")
     implementation("androidx.media3:media3-transformer:1.11.1")
     // 내 사진 스티커: 눈에 띄는 것 통째로 찾기 (ADR 0055). 앱은 200KB 만 늘고 모델은 Play 서비스가 받는다.

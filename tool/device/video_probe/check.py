@@ -49,6 +49,14 @@ if v["codec_name"] != "h264" or not audio or abs(dur - 2) > 0.25:
     bad.append("plain: 코덱·소리·길이")
 same("그대로 굽기", frame(f"{out}/plain.mp4", 1.0), src, 3.0)
 
+# 원본에 넣어 둔 가짜 위치(©xyz)가 구운 영상으로 따라오면 안 된다 (개인정보 처리방침 제1조 4항).
+place = (b"\xa9xyz", b"loci", b"location")
+if not any(k in open(clip, "rb").read() for k in place):
+    bad.append("clip: 시험용 위치가 없다")
+for name in ("plain", "look", "cut", "fast", "eyes"):
+    if any(k in open(f"{out}/{name}.mp4", "rb").read() for k in place):
+        bad.append(f"{name}: 촬영 위치가 남았다")
+
 v, audio, dur = probe(f"{out}/look.mp4")
 print("look", v["width"], v["height"], "소리", audio, f"{dur:.2f}초")
 if audio:

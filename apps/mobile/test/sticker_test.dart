@@ -381,11 +381,12 @@ void main() {
     });
   });
 
-  testWidgets('치우기: 목록에도 작업에도 없는 그림만 지운다', (tester) async {
+  testWidgets('치우기: 목록에도 작업에도 없는 그림만 지우고, 그림이 없는 것은 목록에서 뺀다', (tester) async {
     final t = DateTime(2026, 12, 25);
     const used = 'my-1-10x10';
     const listed = 'my-2-10x10';
     const lost = 'my-3-10x10';
+    const gone = 'my-4-10x10'; // 목록에만 있고 그림이 없다 (백업에서 되살린 폰)
     final stack = EditStack.empty.apply(
       EditOp(
         id: 'a',
@@ -397,7 +398,11 @@ void main() {
       ),
     );
     final a = TestApp(
-      settings: const AppSettings(onboardingDone: true, birthYear: 1998, myStickers: [listed]),
+      settings: const AppSettings(
+        onboardingDone: true,
+        birthYear: 1998,
+        myStickers: [listed, gone],
+      ),
       projects: [
         Project(id: 'p1', sourcePath: '/fake/a.jpg', stack: stack, createdAt: t, updatedAt: t),
       ],
@@ -419,6 +424,7 @@ void main() {
     }
     expect(done, isTrue);
     expect([used, listed, lost].map((id) => file(id).existsSync()), [true, true, false]);
+    expect(a.container.read(appSettingsProvider).myStickers, [listed]);
     for (final id in [used, listed]) {
       file(id).deleteSync();
     }

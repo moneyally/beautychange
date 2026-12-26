@@ -132,14 +132,18 @@ final remoteConfigProvider = Provider<RemoteConfigValues>((ref) {
 
 final analyticsSinkProvider = Provider<AnalyticsSink>((ref) => DebugAnalyticsSink());
 
-final analyticsProvider = Provider<Analytics>(
-  (ref) => Analytics(
-    MinorGateSink(
-      ref.watch(analyticsSinkProvider),
-      isMinor: () => ref.read(appSettingsProvider).ageBand(DateTime.now()) == AgeBand.under14,
-    ),
+final minorGateProvider = Provider<MinorGateSink>(
+  (ref) => MinorGateSink(
+    ref.watch(analyticsSinkProvider),
+    isMinor: () => ref.read(appSettingsProvider).ageBand(DateTime.now()) == AgeBand.under14,
+    isUnknown: () {
+      final s = ref.read(appSettingsProvider);
+      return !s.onboardingDone && s.birthYear == null;
+    },
   ),
 );
+
+final analyticsProvider = Provider<Analytics>((ref) => Analytics(ref.watch(minorGateProvider)));
 
 final toolRegistryProvider = Provider<ToolRegistry>((ref) => ToolRegistry.builtIn);
 

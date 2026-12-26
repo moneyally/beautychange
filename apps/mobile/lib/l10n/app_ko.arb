@@ -1603,6 +1603,10 @@
   "@exportDoneTitle": {
     "description": "저장 완료 시트 제목"
   },
+  "saveOriginalSkipped": "원본은 위치 정보를 지울 수 없어서 넣지 않았어요.",
+  "@saveOriginalSkipped": {
+    "description": "'원본도 함께 저장'을 켰는데 그 사진 형식에서 위치 정보를 지울 수 없어 보정한 사진만 넣었을 때. 저장 완료 시트 본문"
+  },
   "exportContinue": "계속 편집",
   "@exportContinue": {
     "description": "저장 완료 시트 버튼"

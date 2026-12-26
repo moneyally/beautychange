@@ -336,6 +336,7 @@ class _BatchPageState extends ConsumerState<BatchPage> {
     final notes = [
       if (failed > 0) l.batchFailed(failed),
       if (emptied + same > 0) l.batchUnchanged(emptied + same),
+      if (_maker.saver.takeSkippedOriginal()) l.saveOriginalSkipped,
     ];
     final stay = await showBcSheet(
       context,

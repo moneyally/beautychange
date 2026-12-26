@@ -199,13 +199,17 @@ class FakeAppDirs extends AppDirs {
   final List<(String, bool)> originals = [];
   final List<String> discarded = [];
 
+  /// true 면 위치가 남았는지 알 수 없는 사진인 셈 친다.
+  bool unreadable = false;
+
   /// 위치를 지워야 하면 지운 복사본 자리를 돌려준다 (파일은 쓰지 않는다 — 실제 동작은 photo_exif_test).
   @override
-  Future<({String path, bool temp})> originalForLibrary(
+  Future<({String path, bool temp})?> originalForLibrary(
     String source, {
     required bool keepLocation,
   }) async {
     originals.add((source, keepLocation));
+    if (unreadable && !keepLocation) return null;
     return keepLocation ? (path: source, temp: false) : (path: '$source.nogps', temp: true);
   }
 

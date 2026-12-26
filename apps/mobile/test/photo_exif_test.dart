@@ -1,11 +1,12 @@
 // 사진 정보(EXIF·XMP): 위치 지우기·위치 옮기기·보정 표기 (설정 '위치 정보 남기기'·'보정한 사진 표기 넣기').
-// 견본 test/fixtures/exif/gps.{jpg,heic} = 32×24 단색 + 가짜 위치(37°33′12.5″N 126°58′40.25″E) + XMP 위치.
+// 견본 test/fixtures/exif/gps.{jpg,heic,png,webp} = 32×24 단색 + 가짜 위치(37°33′12.5″N 126°58′40.25″E) + XMP 위치.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
+import 'package:beautychange/core/storage/library_saver.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/photo_exif.dart';
 import 'package:edit_core/edit_core.dart';
@@ -17,7 +18,7 @@ Uint8List fixture(String name) => File('test/fixtures/exif/$name').readAsBytesSy
 String? latRef(Uint8List b) => PhotoExif.gps(b)?[0x0001]?.toString();
 
 void main() {
-  for (final name in ['gps.jpg', 'gps.heic']) {
+  for (final name in ['gps.jpg', 'gps.heic', 'gps.png', 'gps.webp']) {
     group(name, () {
       test('사진 정보와 위치를 읽는다', () {
         final b = fixture(name);
@@ -59,6 +60,81 @@ void main() {
     expect(PhotoExif.stripLocation(jpeg), isFalse);
     expect(jpeg, copy);
     expect(PhotoExif.tiffRange(Uint8List.fromList([1, 2, 3])), isNull);
+  });
+
+  test('PNG 는 고친 조각의 확인값까지 맞춘다 (안 맞으면 다른 앱이 깨진 파일로 본다)', () {
+    final b = fixture('gps.png');
+    PhotoExif.stripLocation(b);
+    final d = ByteData.sublistView(b);
+    final seen = <String>[];
+    for (var p = 8; p < b.length;) {
+      final len = d.getUint32(p);
+      final zip = gzip.encode(b.sublist(p + 4, p + 8 + len)); // gzip 끝 8바이트 = CRC32 · 길이
+      final crc = ByteData.sublistView(
+        Uint8List.fromList(zip),
+        zip.length - 8,
+      ).getUint32(0, Endian.little);
+      seen.add(latin1.decode(b.sublist(p + 4, p + 8)));
+      expect(d.getUint32(p + 8 + len), crc, reason: seen.last);
+      p += 12 + len;
+    }
+    expect(seen, containsAll(['eXIf', 'iTXt', 'IEND']));
+    expect(img.decodePng(b)!.getPixel(3, 3).r, 200);
+  });
+
+  group('위치를 지울 수 있는 파일인지', () {
+    Uint8List png(String type, List<int> body) {
+      final plain = img.encodePng(img.Image(width: 4, height: 4));
+      final head = ByteData(4)..setUint32(0, body.length);
+      return Uint8List.fromList([
+        ...plain.sublist(0, 33), // 표식 + IHDR
+        ...head.buffer.asUint8List(),
+        ...latin1.encode(type),
+        ...body,
+        0, 0, 0, 0,
+        ...plain.sublist(33),
+      ]);
+    }
+
+    test('아는 형식은 위치가 있든 없든 된다', () {
+      for (final name in ['gps.jpg', 'gps.heic', 'gps.png', 'gps.webp']) {
+        final b = fixture(name);
+        expect(PhotoExif.canStripLocation(b), isTrue, reason: name);
+        PhotoExif.stripLocation(b);
+        expect(PhotoExif.canStripLocation(b), isTrue, reason: '$name 지운 뒤');
+      }
+      final im = img.Image(width: 4, height: 4);
+      for (final b in [
+        img.encodeJpg(im),
+        img.encodePng(im),
+        img.encodeGif(im),
+        img.encodeBmp(im),
+      ]) {
+        expect(PhotoExif.canStripLocation(b), isTrue);
+      }
+      expect(PhotoExif.canStripLocation(png('tEXt', latin1.encode('Title\x00hi'))), isTrue);
+    });
+
+    test('모르는 형식·잘린 파일·눌러 담은 사진 정보는 안 된다', () {
+      final tiff = img.encodeTiff(img.Image(width: 4, height: 4));
+      expect(PhotoExif.canStripLocation(tiff), isFalse);
+      expect(PhotoExif.canStripLocation(Uint8List(0)), isFalse);
+      for (final name in ['gps.jpg', 'gps.heic', 'gps.png', 'gps.webp']) {
+        final b = fixture(name);
+        expect(PhotoExif.canStripLocation(b.sublist(0, 120)), isFalse, reason: name);
+      }
+      // 사진 정보 머리가 깨진 JPEG.
+      final broken = fixture('gps.jpg');
+      broken[PhotoExif.tiffRange(broken)!.$1] = 0;
+      expect(PhotoExif.canStripLocation(broken), isFalse);
+      for (final (type, body) in [
+        ('zTXt', 'Raw profile type exif\x00\x00xx'),
+        ('tEXt', 'Raw profile type APP1\x00abcd'),
+        ('iTXt', 'XML:com.adobe.xmp\x00\x01\x00\x00\x00xx'),
+      ]) {
+        expect(PhotoExif.canStripLocation(png(type, latin1.encode(body))), isFalse, reason: body);
+      }
+    });
   });
 
   test('저장본에 원본 위치를 옮기고 보정 표기를 넣는다', () {
@@ -131,7 +207,7 @@ void main() {
       final src = File('${root.path}/a.heic')..writeAsBytesSync(fixture('gps.heic'));
       final before = src.readAsBytesSync();
       final dirs = AppDirs(root);
-      final copy = await dirs.originalForLibrary(src.path, keepLocation: false);
+      final copy = (await dirs.originalForLibrary(src.path, keepLocation: false))!;
       expect(copy.temp, isTrue);
       expect(copy.path, endsWith('.heic'));
       expect(PhotoExif.gps(File(copy.path).readAsBytesSync()), isNull);
@@ -139,6 +215,22 @@ void main() {
       await dirs.discard(copy.path);
       expect(File(copy.path).existsSync(), isFalse);
       await dirs.discard(copy.path); // 두 번 지워도 괜찮다
+    });
+
+    test('위치가 남았는지 모르는 사진은 보정한 사진만 넣고, 그랬다고 한 번 알린다', () async {
+      final src = File('${root.path}/a.tif')
+        ..writeAsBytesSync(img.encodeTiff(img.Image(width: 4, height: 4)));
+      final media = _Media();
+      final saver = LibrarySaver(media: media, dirs: () async => AppDirs(root));
+      Future<bool> save({required bool keep}) =>
+          saver.save('/out.jpg', album: 'A', keepLocation: keep, original: src.path);
+      expect(await save(keep: false), isTrue);
+      expect(media.saved, ['/out.jpg']);
+      expect([saver.takeSkippedOriginal(), saver.takeSkippedOriginal()], [true, false]);
+      // 위치를 남기기로 했으면 그대로 넣는다.
+      expect(await save(keep: true), isTrue);
+      expect(media.saved, ['/out.jpg', '/out.jpg', src.path]);
+      expect(saver.takeSkippedOriginal(), isFalse);
     });
 
     test('위치를 남기거나 지울 위치가 없으면 원본 그대로', () async {
@@ -156,4 +248,14 @@ void main() {
       ));
     });
   });
+}
+
+class _Media implements MediaLibrary {
+  final saved = <String>[];
+
+  @override
+  Future<String> save(String path, {String album = ''}) async {
+    saved.add(path);
+    return path;
+  }
 }

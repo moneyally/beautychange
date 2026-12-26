@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
+import 'package:beautychange/features/camera/live/live_report.dart';
 import 'package:beautychange/features/camera/live/mesh_net.dart';
 import 'package:beautychange/features/editor/live/face_patch.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
@@ -65,9 +66,10 @@ class MeshFrameFaceFinder implements FrameFaceFinder {
     try {
       final found = await (await opening).find(frame, fresh: fresh);
       return [for (final (m, patch) in found) geometryOfMesh(m, patch: patch)];
-    } on Object {
+    } on Object catch (e) {
       if (!identical(_worker, opening)) return const []; // 카메라를 닫는 중에 온 답.
       _broken = true;
+      liveReport.meshTrouble = '$e';
       return null;
     }
   }

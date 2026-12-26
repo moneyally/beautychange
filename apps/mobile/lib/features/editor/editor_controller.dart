@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 import 'dart:ui' show Offset;
@@ -251,7 +252,10 @@ class SaveDone extends SaveOutcome {
 }
 
 class SaveAlreadySaved extends SaveOutcome {
-  const new();
+  const new({this.path});
+
+  /// 앞서 저장한 결과 파일. 임시 사본을 지웠으면 null.
+  final String? path;
 }
 
 class SaveNeedsPro extends SaveOutcome {
@@ -1203,12 +1207,14 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
       watermark: decision.watermark,
       maxLongEdge: decision.maxLongEdge,
     );
-    if (p.isSavedAs(key)) return const SaveAlreadySaved();
+    if (p.isSavedAs(key)) {
+      final out = await _outOf(p, plan);
+      return SaveAlreadySaved(path: File(out).existsSync() ? out : null);
+    }
 
     state = state.copyWith(save: SaveStatus.saving);
     try {
-      final dirs = await ref.read(appDirsProvider.future);
-      final out = '${(await dirs.exports).path}/${p.id}-${plan.hash.substring(0, 8)}.jpg';
+      final out = await _outOf(p, plan);
       final settings = ref.read(appSettingsProvider);
       final result = await _engine.export(
         ExportRequest(
@@ -1239,6 +1245,11 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
       state = state.copyWith(save: SaveStatus.idle);
       return SaveFailed(e.code);
     }
+  }
+
+  Future<String> _outOf(Project p, RenderPlan plan) async {
+    final dirs = await ref.read(appDirsProvider.future);
+    return '${(await dirs.exports).path}/${p.id}-${plan.hash.substring(0, 8)}.jpg';
   }
 
   /// PRO 단계만 뺀 계획 (적용한 편집 순서 그대로).

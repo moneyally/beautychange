@@ -79,6 +79,10 @@ class PluginCameraSource implements CameraSource {
       desc,
       cam.ResolutionPreset.veryHigh,
       enableAudio: sound,
+      // 안드로이드는 어두우면 한 장을 오래 받아서(1초에 15장까지 떨어진다) 조금만 움직여도 뭉갠다 (오너 갤럭시, 2026-12-26).
+      // 1초 30장으로 묶으면 한 장이 1/30초를 못 넘는다. FHD 녹화가 되는 카메라면 (30, 30) 을 늘 받는다
+      // (CameraCharacteristics CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES). 아이폰은 원래 30장이라 그대로.
+      fps: Platform.isAndroid ? 30 : null,
       // Android 는 NV21 한 덩어리, iOS 는 BGRA (ML Kit 공식 예제와 같은 고르기).
       imageFormatGroup: Platform.isIOS ? cam.ImageFormatGroup.bgra8888 : cam.ImageFormatGroup.nv21,
     );

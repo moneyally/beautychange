@@ -8,6 +8,7 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
+import 'package:beautychange/core/widgets/rounded_image.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/fallback_camera_engine.dart';
@@ -15,6 +16,7 @@ import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/live/live_eyes.dart';
+import 'package:beautychange/features/camera/live/live_shader.dart';
 import 'package:beautychange/features/camera/live_thumbs.dart';
 import 'package:beautychange/features/camera/look_bake.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
@@ -967,6 +969,7 @@ void main() {
         source: source,
         exporter: RecordingExporter(),
         faces: faces,
+        idleFacesEvery: const Duration(milliseconds: 400),
         heat: () async {
           reads++;
           return level;
@@ -1062,7 +1065,8 @@ void main() {
 
     testWidgets('필터마다 다른 그림을 굽고, 새 프레임을 굽는 동안은 앞 그림을 그대로 보여 준다', (tester) async {
       final src = ValueNotifier<LiveThumbFrame?>(null);
-      final thumbs = LiveThumbs(src, LutCache());
+      // 셰이더·결 읽기가 진짜 시간으로 끝나게 runAsync 안에서 만든다.
+      final thumbs = (await tester.runAsync(() async => LiveThumbs(src)))!;
       addTearDown(thumbs.dispose);
       Uint8List frame(int r, int g, int b) {
         final out = Uint8List(8 * 8 * 4);
@@ -1106,8 +1110,9 @@ void main() {
         final old = thumbs.imageFor(slot(bw), full(bw))!;
         src.value = (rgba: frame(20, 60, 220), side: 8, gen: 2, lens: CameraLens.rear, face: null);
         await until(() => thumbs.gen == 2);
-        expect(thumbs.imageFor(slot(bw), full(bw)), same(old), reason: '굽기 전엔 앞 그림 (깜빡임 없음)');
-        await until(() => !identical(thumbs.imageFor(slot(bw), full(bw)), old));
+        final fresh = thumbs.imageFor(slot(bw), full(bw));
+        expect(fresh, allOf(isNotNull, isNot(same(old))), reason: '새 프레임은 기다리지 않고 바로');
+        expect(thumbs.imageFor(slot(bw), full(bw)), same(fresh), reason: '같은 프레임은 한 번만 그린다');
         final c = (await thumbs.imageFor(slot(bw), full(bw))!.toByteData())!.buffer.asUint8List();
         expect(c[0], isNot(a[0]), reason: '새 프레임(파란)으로 다시 구움');
 
@@ -1115,14 +1120,12 @@ void main() {
         final skin = frame(205, 150, 125);
         src.value = (rgba: skin, side: 8, gen: 3, lens: CameraLens.rear, face: null);
         await until(() => thumbs.gen == 3);
-        final rearOld = thumbs.imageFor(slot(warm), full(warm));
-        await until(() => !identical(thumbs.imageFor(slot(warm), full(warm)), rearOld));
         final rear = (await thumbs.imageFor(slot(warm), full(warm))!.toByteData())!.buffer
             .asUint8List();
         src.value = (rgba: skin, side: 8, gen: 4, lens: CameraLens.front, face: null);
         await until(() => thumbs.gen == 4);
-        final frontOld = thumbs.imageFor(slot(warm), full(warm));
-        await until(() => !identical(thumbs.imageFor(slot(warm), full(warm)), frontOld));
+        final still = thumbs.imageFor(slot(warm), full(warm));
+        await until(() => !identical(thumbs.imageFor(slot(warm), full(warm)), still));
         final front = (await thumbs.imageFor(slot(warm), full(warm))!.toByteData())!.buffer
             .asUint8List();
         final diff =
@@ -1137,7 +1140,7 @@ void main() {
 
     testWidgets('앞 프레임을 굽는 사이 새 프레임이 와도 새 프레임 그림이 뜬다 (화면은 알림 받을 때만 다시 묻는다)', (tester) async {
       final src = ValueNotifier<LiveThumbFrame?>(null);
-      final thumbs = LiveThumbs(src, LutCache());
+      final thumbs = (await tester.runAsync(() async => LiveThumbs(src)))!;
       final f = _filterWith((d) => d.id == 'portrait_cream');
       ui.Image? last;
       // 화면(ListenableBuilder)처럼 알림이 올 때만 그림을 묻는다.
@@ -1178,18 +1181,21 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      expect(find.byType(RawImage), findsNothing, reason: '프레임 전 = 이름 글자');
+      expect(find.byType(RoundedImage), findsNothing, reason: '프레임 전 = 이름 글자');
       source.onFrame!(nv21(30, 40, (x, y) => 140));
-      for (var i = 0; i < 300 && find.byType(RawImage).evaluate().isEmpty; i++) {
+      for (var i = 0; i < 300 && find.byType(RoundedImage).evaluate().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump();
       }
-      final shown = tester.widgetList<RawImage>(find.byType(RawImage)).toList();
+      final shown = tester.widgetList<RoundedImage>(find.byType(RoundedImage)).toList();
       expect(shown, isNotEmpty);
-      expect(shown.first.image!.width, LiveCameraEngine.thumbSide, reason: '견본 사진이 아니라 지금 프레임');
+      expect(shown.first.image.width, LiveCameraEngine.thumbSide, reason: '견본 사진이 아니라 지금 프레임');
       final l = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
       final original = find.bySemanticsLabel(RegExp('^${RegExp.escape(l.filterOriginal)}\$'));
-      expect(find.descendant(of: original.first, matching: find.byType(RawImage)), findsNothing);
+      expect(
+        find.descendant(of: original.first, matching: find.byType(RoundedImage)),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

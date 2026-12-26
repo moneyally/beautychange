@@ -25,7 +25,7 @@ import 'package:beautychange/features/camera/fx/fx_glasses.dart';
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
-import 'package:beautychange/features/camera/live/live_camera_preview.dart';
+import 'package:beautychange/features/camera/live/live_shader.dart';
 import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:beautychange/features/collage/collage_maker.dart';
 import 'package:beautychange/features/collage/collage_stage.dart';

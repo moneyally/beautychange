@@ -14,6 +14,7 @@ import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/live_eyes.dart';
+import 'package:beautychange/features/camera/live/live_report.dart';
 import 'package:beautychange/features/camera/video/loop_shot.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
@@ -48,8 +49,12 @@ abstract interface class LiveCameraView {
 abstract interface class LoopCameraEngine {
   bool get canLoop;
 
-  /// 지금부터 1.2초를 모아 왔다갔다 하는 영상으로 (ADR 0063). [onTaken] = 다 모았다 (이제 묶기만 남음).
-  Future<VideoShot> takeLoop({void Function()? onTaken});
+  /// 지금부터 [most] 까지 (또는 [endLoop] 를 부를 때까지) 모아 왔다갔다 하는 영상으로 (ADR 0063).
+  /// [onTaken] = 다 모았다 (이제 묶기만 남음).
+  Future<VideoShot> takeLoop({Duration most = loopTake, void Function()? onTaken});
+
+  /// 그만 모은다 (셔터에서 손을 뗐다). 너무 일찍이면 영상이 될 만큼만 채우고 끝낸다.
+  void endLoop();
 }
 
 /// 동영상을 찍을 수 있는 카메라 엔진 (ADR 0048). 네이티브 카메라 엔진이면 아직 없다.
@@ -314,6 +319,7 @@ class LiveCameraEngine
     this.views,
     this.analyzeEvery = const Duration(milliseconds: 150),
     this.facesEvery = const Duration(milliseconds: 400),
+    this.idleFacesEvery = const Duration(seconds: 2),
     this.thumbEvery = const Duration(seconds: 2),
     this.heat,
     this.clips,
@@ -336,6 +342,9 @@ class LiveCameraEngine
   final ViewFinder Function()? views;
   final Duration analyzeEvery;
   final Duration facesEvery;
+
+  /// 얼굴을 쓰는 데가 필터 띠 동그라미뿐일 때.
+  final Duration idleFacesEvery;
 
   /// 필터 띠 동그라미에 쓸 작은 프레임을 이만큼마다 (띠는 그때마다 보이는 칸만 다시 굽는다).
   final Duration thumbEvery;
@@ -571,6 +580,7 @@ class LiveCameraEngine
   void _onFrame(CameraFrame frame) {
     _last = frame;
     final now = _clock();
+    liveReport.frames++;
     _loop?.add(now, frame);
     final hot = _heat;
     // 찍는 동안엔 띠를 가려 두니 동그라미도 굽지 않는다.
@@ -606,29 +616,42 @@ class LiveCameraEngine
     }
     final finder = faces;
     // 얼굴 효과를 켜면 얼굴을 쉬지 않고 찾는다 (한 번에 하나) — 효과가 얼굴을 따라가게.
-    final every = _look.followsFaces ? faceEffectEvery(hot) : slowed(facesEvery, hot);
+    // 얼굴 둘레 반짝이는 가끔, 아무도 안 쓰면 동그라미(저장한 효과를 씌운 내 얼굴)만큼만 — 쉬지 않는 얼굴 찾기가 곧 열이다.
+    final every = _look.followsFaces
+        ? faceEffectEvery(hot)
+        : slowed(effects.sparkle > 0 ? facesEvery : idleFacesEvery, hot);
     if (finder != null &&
         !_findingFaces &&
         (_lastFaces == null || now.difference(_lastFaces!) >= every)) {
       _lastFaces = now;
       _findingFaces = true;
+      final watch = Stopwatch()..start();
       unawaited(
         finder
             .find(frame)
-            .then((found) {
-              if (!_open) return;
-              _faceGeo = found;
-              if (_look.followsFaces) {
-                _look.faces.value = _smooth.push(
-                  found,
-                  Duration(microseconds: _clock().microsecondsSinceEpoch),
-                );
-                // 찾는 데 걸린 시간만큼 늦게 나온 답이다 → 그 얼굴이 찍힌 때로 적어야 저장본에서 안 밀린다.
-                _track?.addFaces(now, _look.faces.value);
-                if (_look.faces.value.isNotEmpty) _sawFace = true;
-              }
-              _events.add(FacesDetected([for (final (i, f) in found.indexed) _boxOf(i, f)]));
-            }, onError: (Object _) {})
+            .then(
+              (found) {
+                liveReport
+                  ..looks += 1
+                  ..lookMs += watch.elapsedMilliseconds
+                  ..faces = found.length;
+                if (!_open) return;
+                _faceGeo = found;
+                if (_look.followsFaces) {
+                  _look.faces.value = _smooth.push(
+                    found,
+                    Duration(microseconds: _clock().microsecondsSinceEpoch),
+                  );
+                  // 찾는 데 걸린 시간만큼 늦게 나온 답이다 → 그 얼굴이 찍힌 때로 적어야 저장본에서 안 밀린다.
+                  _track?.addFaces(now, _look.faces.value);
+                  if (_look.faces.value.isNotEmpty) _sawFace = true;
+                }
+                _events.add(FacesDetected([for (final (i, f) in found.indexed) _boxOf(i, f)]));
+              },
+              onError: (Object e) {
+                liveReport.trouble = '$e';
+              },
+            )
             .whenComplete(() => _findingFaces = false),
       );
     }
@@ -866,11 +889,21 @@ class LiveCameraEngine
 
   _LoopTake? _loop;
 
+  /// 모으기가 채 시작되기 전에 손을 뗐다.
+  bool _loopOver = false;
+
+  @override
+  void endLoop() {
+    _loopOver = true;
+    _loop?.finish();
+  }
+
   @override
   bool get canLoop => clips != null;
 
   @override
-  Future<VideoShot> takeLoop({void Function()? onTaken}) async {
+  Future<VideoShot> takeLoop({Duration most = loopTake, void Function()? onTaken}) async {
+    _loopOver = false;
     final maker = clips;
     final config = _config;
     if (maker == null) throw const EngineException(EngineErrorCode.unsupported);
@@ -892,7 +925,8 @@ class LiveCameraEngine
       });
       // 아래에서 기다리며 받는다. 그 전에 난 오류가 떠돌지 않게.
       unawaited(writing.catchError((Object _) {}));
-    });
+    }, most: most);
+    if (_loopOver) take.finish();
     try {
       final took = await take.done.future;
       _loop = null;
@@ -1003,9 +1037,13 @@ class LiveCameraEngine
 
 /// 왔다갔다 찍기에서 장면을 고르게 모은다.
 class _LoopTake {
-  new(this.onFrame) {
-    _late = Timer(loopTake * 3, stop);
+  new(this.onFrame, {required this.most}) {
+    _late = Timer(most * 3, stop);
   }
+
+  /// 이만큼 차면 저절로 끝난다.
+  final Duration most;
+  bool _finishing = false;
 
   final void Function(CameraFrame frame) onFrame;
   final List<(DateTime, CameraFrame)> frames = [];
@@ -1020,7 +1058,7 @@ class _LoopTake {
     if (done.isCompleted) return;
     if (frames.isNotEmpty) {
       final since = at.difference(frames.first.$1);
-      if (since > loopTake) {
+      if (since > most) {
         _end();
         return;
       }
@@ -1028,6 +1066,13 @@ class _LoopTake {
     }
     frames.add((at, frame));
     onFrame(frame);
+    if (_finishing) finish();
+  }
+
+  /// 손을 뗐다. 아직 몇 장 안 되면 영상이 될 만큼만 더 모은다.
+  void finish() {
+    _finishing = true;
+    if (frames.length >= loopLeast) _end();
   }
 
   void _end() {

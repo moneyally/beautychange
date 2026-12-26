@@ -19,7 +19,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 첫 프레임 전에 끝나야 하는 것만 여기서 준비한다. 나머지는 화면이 필요할 때 불러온다.
 /// [extra] 는 기기 시험이 시스템 창(누를 수 없다)을 바꿔 끼울 때만.
-Future<void> bootstrap({List<Override> extra = const []}) async {
+/// [wrap] 은 써 보기용 앱이 화면 위에 숫자를 얹을 때만.
+Future<void> bootstrap({List<Override> extra = const [], Widget Function(Widget app)? wrap}) async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicense();
   final prefs = await SharedPreferences.getInstance();
@@ -33,6 +34,7 @@ Future<void> bootstrap({List<Override> extra = const []}) async {
   final billing = await RevenueCatBillingService.create().catchError(
     (Object _) => const UnavailableBillingService() as BillingService,
   );
+  final root = wrap ?? (app) => app;
   runApp(
     ProviderScope(
       overrides: [
@@ -46,7 +48,7 @@ Future<void> bootstrap({List<Override> extra = const []}) async {
         analyticsSinkProvider.overrideWith(appAnalyticsSink),
         ...extra,
       ],
-      child: const BeautychangeApp(),
+      child: root(const BeautychangeApp()),
     ),
   );
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
+import 'package:beautychange/features/camera/video/loop_shot.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:edit_core/edit_core.dart';
 
@@ -82,9 +83,14 @@ class FallbackCameraEngine
   bool get canLoop => identical(_active, live) && live.canLoop;
 
   @override
-  Future<VideoShot> takeLoop({void Function()? onTaken}) => canLoop
-      ? live.takeLoop(onTaken: onTaken)
+  Future<VideoShot> takeLoop({Duration most = loopTake, void Function()? onTaken}) => canLoop
+      ? live.takeLoop(most: most, onTaken: onTaken)
       : throw const EngineException(EngineErrorCode.unsupported);
+
+  @override
+  void endLoop() {
+    if (_active case final LoopCameraEngine v) v.endLoop();
+  }
 
   @override
   Future<void> setZoom(double ratio) => _current.setZoom(ratio);

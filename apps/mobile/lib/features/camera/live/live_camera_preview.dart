@@ -3,16 +3,15 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/features/camera/fx/face_fx.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_eyes.dart';
+import 'package:beautychange/features/camera/live/live_shader.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_stamp.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 실시간 카메라 미리보기 (ADR 0023): 플러그인 화면 → 필터 셰이더 → 비네트·그레인 → 반짝이.
@@ -28,29 +27,6 @@ class LiveCameraPreview extends StatefulWidget {
   @override
   State<LiveCameraPreview> createState() => _LiveCameraPreviewState();
 }
-
-/// 셰이더 프로그램 (한 번만 읽는다). 못 읽으면 null — 필터 없이 보인다.
-Future<ui.FragmentProgram?> liveCameraProgram() =>
-    _program ??= ui.FragmentProgram.fromAsset('shaders/live_camera.frag')
-        .then<ui.FragmentProgram?>((p) => p, onError: (Object _) => null);
-Future<ui.FragmentProgram?>? _program;
-
-/// LUT 띠 그림 (자산 경로별로 한 번만 푼다). 셰이더가 가까운 점으로 칸 한가운데를 읽는다.
-final Map<String, Future<ui.Image?>> _lutImages = {};
-final Map<String, ui.Image> _lutReady = {};
-
-Future<ui.Image?> lutStripImage(String asset, {AssetBundle? bundle}) =>
-    _lutImages.putIfAbsent(asset, () async {
-      try {
-        final data = await (bundle ?? rootBundle).load(asset);
-        final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-        final frame = await codec.getNextFrame();
-        codec.dispose();
-        return _lutReady[asset] = frame.image;
-      } on Object {
-        return null;
-      }
-    });
 
 class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTickerProviderStateMixin {
   ui.FragmentProgram? _prog;
@@ -72,25 +48,13 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
   Future<void> _load() async {
     final prog = ui.ImageFilter.isShaderFilterSupported ? await liveCameraProgram() : null;
     final grain = await grainFor(allGrain);
-    final blank = await _onePixel();
+    final blank = await livePixel();
     if (!mounted) return;
     setState(() {
       _prog = prog;
       _grain = grain;
       _blank = blank;
     });
-  }
-
-  static Future<ui.Image> _onePixel() {
-    final done = Completer<ui.Image>();
-    ui.decodeImageFromPixels(
-      Uint8List.fromList(const [0, 0, 0, 255]),
-      1,
-      1,
-      ui.PixelFormat.rgba8888,
-      done.complete,
-    );
-    return done.future;
   }
 
   @override
@@ -120,7 +84,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     for (final layer in [look.left, ?look.right]) {
       final asset = layer.lutAsset;
       if (asset == null) continue;
-      if (_lutReady.containsKey(asset)) continue;
+      if (lutStripReady(asset) != null) continue;
       unawaited(
         lutStripImage(asset).then((_) {
           if (mounted) setState(() {});
@@ -146,27 +110,13 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     super.dispose();
   }
 
-  /// 셰이더에 넣을 필터 칸: (LUT 한 변, 강도, 피부 보호, LUT 그림). 아직 안 풀렸거나 원본이면 0.
-  (double, double, double, ui.Image?) _slot(FilterLayer? layer) {
-    final asset = layer?.lutAsset;
-    if (layer == null || asset == null || layer.intensity <= 0) return (0, 0, 0, null);
-    final cached = _lutReady[asset];
-    if (cached == null) return (0, 0, 0, null);
-    return (
-      cached.height.toDouble(),
-      (layer.intensity / 100).clamp(0.0, 1.0),
-      (layer.skinProtect / 100).clamp(0.0, 1.0),
-      cached,
-    );
-  }
-
   /// [eyes] = 눈 크기 칸 ([eyeUniforms]). 그릴 눈이 없으면 null.
   ui.ImageFilter? _filter(LiveLook look, [Float64List? eyes]) {
     final prog = _prog;
     final blank = _blank;
     if (prog == null || blank == null) return null;
-    final l = _slot(look.left);
-    final r = look.split < 1 ? _slot(look.right) : (0.0, 0.0, 0.0, null);
+    final l = liveLutOf(look.left);
+    final r = look.split < 1 ? liveLutOf(look.right) : noLiveLut;
     final skin = look.skin;
     final fx = look.effects;
     if (l.$1 == 0 &&
@@ -186,34 +136,16 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
     );
     if (key == _filterKey) return _lastFilter;
     _filterKey = key;
-    final shader = prog.fragmentShader()
-      // 0·1 칸(uSize)은 엔진이 넣는다.
-      ..setFloat(2, l.$1)
-      ..setFloat(3, l.$2)
-      ..setFloat(4, l.$3)
-      ..setFloat(5, 0)
-      ..setFloat(6, r.$1)
-      ..setFloat(7, r.$2)
-      ..setFloat(8, r.$3)
-      ..setFloat(9, 0)
-      ..setFloat(10, look.split >= 1 ? 1 : look.split)
-      // 피부 보정 (편집기 live_tone.frag 와 같은 값).
-      ..setFloat(11, skin.smooth)
-      ..setFloat(12, skin.texture)
-      ..setFloat(13, skin.warmth)
-      ..setFloat(14, skin.brightness)
-      ..setFloat(15, skin.shine)
-      // 살짝 흐리게·뽀샤시 (live_effects.dart paintEffects 와 같은 값).
-      ..setFloat(16, softMix(fx.soft))
-      ..setFloat(17, softSigma(fx.softSize))
-      ..setFloat(18, fx.bloom)
-      ..setFloat(19, bloomSpread(fx.bloomSize))
-      ..setFloat(20, fx.halation)
-      ..setImageSampler(1, l.$4 ?? blank)
-      ..setImageSampler(2, r.$4 ?? blank);
-    for (var i = 0; i < maxEyes * 4; i++) {
-      shader.setFloat(21 + i, eyes?[i] ?? 0);
-    }
+    final shader = liveShader(
+      prog,
+      blank: blank,
+      left: l,
+      right: r,
+      split: look.split,
+      skin: skin,
+      fx: fx,
+      eyes: eyes,
+    );
     return _lastFilter = ui.ImageFilter.shader(shader);
   }
 
@@ -261,25 +193,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> with SingleTicker
                 ),
               );
         final fx = look.effects;
-        final tone = (
-          grain: fx.grain,
-          grainSize: fx.grainSize,
-          grainColor: fx.grainColor,
-          vignette: fx.vignette,
-          halation: 0.0,
-          sparkle: 0.0,
-          sparkleSize: fx.sparkleSize,
-          sparkleStyle: fx.sparkleStyle,
-          sparkleSource: fx.sparkleSource,
-          leak: fx.leak,
-          dust: fx.dust,
-          // 빛번짐·뽀샤시·살짝 흐리게는 필터 셰이더가 같이 그린다 (_filter).
-          bloom: 0.0,
-          bloomSize: fx.bloomSize,
-          flash: fx.flash,
-          soft: 0.0,
-          softSize: fx.softSize,
-        );
+        final tone = liveTone(fx);
         return Stack(
           fit: StackFit.expand,
           children: [

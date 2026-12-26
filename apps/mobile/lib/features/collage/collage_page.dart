@@ -15,6 +15,7 @@ import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/core/widgets/saved_sheet.dart';
 import 'package:beautychange/features/collage/collage_maker.dart';
 import 'package:beautychange/features/collage/collage_panels.dart';
 import 'package:beautychange/features/collage/collage_pictures.dart';
@@ -268,7 +269,6 @@ class _CollagePageState extends ConsumerState<CollagePage> {
 
   Future<void> _save() async {
     final l = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final c = await _allowed();
     if (c == null || !mounted) return;
     final permission = await ensurePermission(context, ref, PermissionKind.photosAdd);
@@ -301,28 +301,7 @@ class _CollagePageState extends ConsumerState<CollagePage> {
     }
     _touched = false;
     unawaited(HapticFeedback.mediumImpact());
-    final sharer = ref.read(sharerProvider);
-    final stay = await showBcSheet(
-      context,
-      title: l.exportDoneTitle,
-      primary: l.collageLeaveStay,
-      secondary: l.commonDone,
-      extra: (
-        label: l.aiShareButton,
-        icon: Icons.ios_share,
-        onTap: () => unawaited(
-          sharer
-              .share(path, mime: 'image/jpeg')
-              .then(
-                (_) {},
-                onError: (Object _) {
-                  messenger.showSnackBar(SnackBar(content: Text(l.aiShareFailedToast)));
-                },
-              ),
-        ),
-      ),
-    );
-    if (stay == false && mounted) context.popOrHome();
+    await showSavedSheet(context, ref, title: l.exportDoneTitle, path: path);
   }
 
   /// 편집기로 넘겨 글자·스티커 붙이기. 표시·크기 제한은 편집기가 저장할 때 정한다.

@@ -9,11 +9,16 @@ import 'package:beautychange/features/editor/live/live_effects.dart';
 
 /// 왔다갔다 찍기 (ADR 0063): 짧은 순간의 장면 몇 장을 앞으로 갔다가 되돌아오게 이어 붙인 소리 없는 영상.
 
-/// 장면을 모으는 시간과 간격. 1.2초면 머리 넘기기·뛰기·브이 한 번이 들어간다.
+/// 셔터를 누르고 있는 동안 모으고, 떼거나 이만큼 차면 끝난다 (오너 2026-12-26). 더 길면 돌아오는 데도 오래 걸려 지루하다.
+const loopMost = Duration(seconds: 2);
+
+/// 타이머를 켰거나 화면 읽기로 누르면 손 떼고 저절로 이만큼. 1.2초면 머리 넘기기·뛰기·브이 한 번이 들어간다.
 const loopTake = Duration(milliseconds: 1200);
+
+/// 장면을 모으는 간격.
 const loopEvery = Duration(milliseconds: 50);
 
-/// 이보다 적게 모이면 뚝뚝 끊겨서 영상이라고 할 수 없다.
+/// 이보다 적게 모이면 뚝뚝 끊겨서 영상이라고 할 수 없다. 일찍 떼도 이만큼은 채운다 (0.3초).
 const loopLeast = 6;
 
 /// 찍은 것보다 이만큼 빠르게 돈다 (통통 튀는 느낌).

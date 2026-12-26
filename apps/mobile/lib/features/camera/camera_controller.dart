@@ -13,6 +13,7 @@ import 'package:beautychange/features/camera/fx/face_fx.dart';
 import 'package:beautychange/features/camera/fx/fx_recipe.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/live/live_eyes.dart';
+import 'package:beautychange/features/camera/video/loop_shot.dart';
 import 'package:beautychange/features/camera/video/video_look_bake.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
@@ -27,7 +28,7 @@ enum CameraStatus { idle, opening, ready, needsPermission, failed }
 /// 동영상을 찍는 중 (ADR 0048).
 @immutable
 class Recording {
-  const new({this.locked = false, this.sound = false, this.loop = false});
+  const new({this.locked = false, this.sound = false, this.loop = false, this.most});
 
   /// 손을 떼도 계속 찍는다 (옆 자물쇠로 밀었다).
   final bool locked;
@@ -35,8 +36,11 @@ class Recording {
   /// 소리도 담고 있나.
   final bool sound;
 
-  /// 왔다갔다 찍기 (1.2초 뒤 저절로 끝난다).
+  /// 왔다갔다 찍기.
   final bool loop;
+
+  /// 왔다갔다가 저절로 끝나는 때. null 이면 동영상 최대 길이.
+  final Duration? most;
 }
 
 @immutable
@@ -657,8 +661,14 @@ class CameraController extends Notifier<CameraViewState> {
     _ => false,
   };
 
-  /// 왔다갔다: 1.2초를 모아 앞뒤로 도는 영상으로 만들고 동영상 확인 화면을 띄운다 (ADR 0063). 못 찍으면 false.
-  Future<bool> shootLoop() async {
+  /// 셔터에서 손을 뗐다 → 그만 모으고 묶는다.
+  void endLoop() {
+    if (_engine case final LoopCameraEngine v) v.endLoop();
+  }
+
+  /// 왔다갔다: [most] 까지(또는 [endLoop] 까지) 모아 앞뒤로 도는 영상으로 만들고 동영상 확인 화면을 띄운다 (ADR 0063).
+  /// 못 찍으면 false.
+  Future<bool> shootLoop({Duration most = loopTake}) async {
     if (state.status != CameraStatus.ready ||
         state.capturing ||
         state.recording != null ||
@@ -667,10 +677,14 @@ class CameraController extends Notifier<CameraViewState> {
         !canLoop) {
       return false;
     }
-    state = state.copyWith(recording: () => const Recording(loop: true), error: () => null);
+    state = state.copyWith(
+      recording: () => Recording(loop: true, most: most),
+      error: () => null,
+    );
     void idle() => state = state.copyWith(recording: () => null, capturing: false);
     try {
       final shot = await (_engine as LoopCameraEngine).takeLoop(
+        most: most,
         // 다 모았다: 고리를 내리고 묶는 동안 화면을 살짝 어둡게.
         onTaken: () {
           if (ref.mounted) state = state.copyWith(recording: () => null, capturing: true);

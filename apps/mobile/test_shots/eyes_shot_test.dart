@@ -6,8 +6,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beautychange/features/camera/fx/face_fx.dart';
-import 'package:beautychange/features/camera/live/live_camera_preview.dart';
 import 'package:beautychange/features/camera/live/live_eyes.dart';
+import 'package:beautychange/features/camera/live/live_shader.dart';
 import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';

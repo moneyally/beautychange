@@ -7,6 +7,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/camera_labels.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/widgets/rounded_image.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
 import 'package:beautychange/features/camera/camera_page.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
@@ -140,7 +141,10 @@ void main() {
       });
       await app.pump(tester, location: Routes.camera);
       await settle(tester);
-      final shown = tester.widgetList<RawImage>(find.byType(RawImage)).map((r) => r.image).toSet();
+      final shown = tester
+          .widgetList<RoundedImage>(find.byType(RoundedImage))
+          .map((r) => r.image)
+          .toSet();
       for (final c in cards) {
         expect(shown, contains(c), reason: '1~3번 칸 = 그 카메라의 카드 그림');
       }
@@ -150,12 +154,15 @@ void main() {
         find.descendant(of: original.first, matching: find.byType(AnimatedContainer)).first,
       );
       expect((box.decoration! as BoxDecoration).color, Colors.white);
-      expect(find.descendant(of: original.first, matching: find.byType(RawImage)), findsNothing);
+      expect(
+        find.descendant(of: original.first, matching: find.byType(RoundedImage)),
+        findsNothing,
+      );
     });
 
     testWidgets('그림이 아직이면 이름 글자로 보인다', (tester) async {
       await openCamera(tester);
-      expect(find.byType(RawImage), findsNothing);
+      expect(find.byType(RoundedImage), findsNothing);
       expect(find.text(en.filterOriginal), findsWidgets);
     });
   });

@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 /// 셔터를 이만큼 누르고 있으면 동영상 (기본 길게 누르기 0.5초는 카메라에선 늦다).
 const videoHoldFor = Duration(milliseconds: 350);
 
+/// 왔다갔다는 톡과 가를 일이 없어(톡은 안내만) 더 빨리 시작한다.
+const loopHoldFor = Duration(milliseconds: 200);
+
 /// 자물쇠 칸의 너비.
 const double videoLockWidth = 88;
 
@@ -190,7 +193,15 @@ class RecordingLock extends StatelessWidget {
 
 /// 셔터를 누르고 있는 동안의 손짓. [Recording] 상태는 카메라 상태 담당이 갖는다.
 class ShutterHold {
-  const new({required this.onStart, required this.onMove, required this.onEnd});
+  const new({
+    required this.onStart,
+    required this.onMove,
+    required this.onEnd,
+    this.after = videoHoldFor,
+  });
+
+  /// 이만큼 누르고 있으면 시작.
+  final Duration after;
 
   final VoidCallback onStart;
 

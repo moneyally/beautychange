@@ -18,6 +18,7 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/core/widgets/rounded_image.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
 import 'package:beautychange/features/camera/camera_controller.dart';
@@ -214,7 +215,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
     final now = _liveThumbs;
     if (now != null && identical(now.source, look.thumb)) return now;
     now?.dispose();
-    return _liveThumbs = LiveThumbs(look.thumb, ref.read(lutCacheProvider));
+    return _liveThumbs = LiveThumbs(look.thumb);
   }
 
   /// 두 손가락 확대 중이면 그 손가락 짝이 닿았을 때의 배율. 손가락을 다 뗄 때까지 확대 제스처로 보고
@@ -668,7 +669,12 @@ class _CameraPageState extends ConsumerState<CameraPage>
       case ShootWay.photo:
         await _capture();
       case ShootWay.loop:
-        await _shootLoop();
+        // 톡은 안 찍는다: 누르고 있는 동안만 (오너 2026-12-26). 타이머를 켰으면 손을 뗀 채 저절로.
+        if (_timerSeconds > 0) {
+          await _shootLoop();
+        } else {
+          _say(ScaffoldMessenger.of(context), AppLocalizations.of(context).shootLoopHint);
+        }
       case ShootWay.four:
         await _shootFour();
       case ShootWay.handsFree:
@@ -702,7 +708,21 @@ class _CameraPageState extends ConsumerState<CameraPage>
     setState(() => _way = _way == way ? ShootWay.photo : way);
   }
 
-  Future<void> _shootLoop() async {
+  late final ShutterHold _loopHold = ShutterHold(
+    after: loopHoldFor,
+    onStart: () {
+      if (_countdown == null && !_busyShooting) unawaited(_shootLoop(most: loopMost));
+    },
+    onMove: (_) {},
+    onEnd: () => _camera.endLoop(),
+  );
+
+  bool get _busyShooting {
+    final s = ref.read(cameraControllerProvider);
+    return s.status != CameraStatus.ready || s.capturing || s.recording != null;
+  }
+
+  Future<void> _shootLoop({Duration most = loopTake}) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     unawaited(HapticFeedback.mediumImpact());
@@ -710,7 +730,9 @@ class _CameraPageState extends ConsumerState<CameraPage>
       _spins = 0;
       _beautyOpen = false;
     });
-    if (!await _camera.shootLoop() && mounted && !_away) _say(messenger, l.shootLoopFailed);
+    if (!await _camera.shootLoop(most: most) && mounted && !_away) {
+      _say(messenger, l.shootLoopFailed);
+    }
   }
 
   /// 네컷: 세고 찍기를 네 번, 다 찍으면 네컷 틀에 담아 보여 준다.
@@ -831,7 +853,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
   /// 찍기가 시작·끝났을 때 (손 떼기 말고도 시간 다 참·뜨거움으로 끝난다).
   void _onRecording(Recording? before, Recording? now) {
     if (before == null && now != null) {
-      _clock.duration = now.loop ? loopTake : _camera.videoLimit;
+      _clock.duration = now.most ?? _camera.videoLimit;
       _clock.forward(from: 0);
       return;
     }
@@ -1103,13 +1125,12 @@ class _CameraPageState extends ConsumerState<CameraPage>
     final recording = s.recording;
     // 네컷을 찍는 동안은 찍는 중처럼 도구를 치운다.
     final busy = recording != null || _four != null;
-    final hold =
-        s.status == CameraStatus.ready &&
-            _camera.canRecord &&
-            _way == ShootWay.photo &&
-            _four == null
-        ? _hold
-        : null;
+    final hold = switch (_way) {
+      _ when s.status != CameraStatus.ready || _four != null => null,
+      ShootWay.photo when _camera.canRecord => _hold,
+      ShootWay.loop when _camera.canLoop => _loopHold,
+      _ => null,
+    };
     final ways = [
       if (_camera.canLoop) ShootWay.loop,
       ShootWay.four,
@@ -1381,6 +1402,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
                                       hold: hold,
                                       onRecordHandsFree: hold == null
                                           ? null
+                                          : _way == ShootWay.loop
+                                          ? () => unawaited(_shootLoop())
                                           : () => unawaited(_onHoldStart(lock: true)),
                                       clock: _clock,
                                       lockNear: _lockNear,
@@ -2436,9 +2459,13 @@ class _FilterCarouselState extends State<FilterCarousel> {
   }
 
   bool _onScroll(ScrollNotification n) {
-    if (n is ScrollStartNotification && n.dragDetails != null) _dragging = true;
+    if (n is ScrollStartNotification && n.dragDetails != null) {
+      _dragging = true;
+      widget.liveThumbs?.hold = true;
+    }
     if (n is ScrollEndNotification && _dragging) {
       _dragging = false;
+      widget.liveThumbs?.hold = false;
       final i = (_pages?.page ?? widget.state.index.toDouble()).round();
       if (i != widget.state.index) widget.onSelect(i);
     }
@@ -2453,6 +2480,7 @@ class _FilterCarouselState extends State<FilterCarousel> {
     final ready = s.status == CameraStatus.ready;
     final recording = s.recording;
     final alone = widget.alone || recording != null;
+    final loop = widget.way == ShootWay.loop;
     return SizedBox(
       height: FilterCarousel.height,
       child: LayoutBuilder(
@@ -2516,8 +2544,15 @@ class _FilterCarouselState extends State<FilterCarousel> {
               Semantics(
                 button: true,
                 label: recording == null ? l.cameraShutter : l.cameraVideoStop,
-                hint: recording == null && widget.hold != null ? l.cameraVideoHint : null,
-                onTap: widget.onShutter,
+                hint: recording != null || widget.hold == null
+                    ? null
+                    : loop
+                    ? l.shootLoopHint
+                    : l.cameraVideoHint,
+                // 화면 읽기로는 누르고 있기 어렵다 → 두 번 톡이면 저절로 한 번.
+                onTap: loop && recording == null
+                    ? widget.onRecordHandsFree ?? widget.onShutter
+                    : widget.onShutter,
                 onLongPressHint: widget.hold == null ? null : l.cameraVideoStart,
                 onLongPress: recording == null ? widget.onRecordHandsFree : null,
                 child: IgnorePointer(
@@ -2633,8 +2668,8 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
   void _load() {
     final slot = widget.slot;
     final f = slot.filter;
-    // 원본은 그림 없이 하얀 동그라미 (기본 셔터 모양).
-    if (f == null) return;
+    // 원본은 그림 없이 하얀 동그라미 (기본 셔터 모양). 지금 비친 모습을 쓰면 견본은 굽지 않는다.
+    if (f == null || widget.live != null) return;
     final thumbs = ref.read(filterThumbsProvider);
     final hit = thumbs.cached(slot.lookId!);
     if (hit != null) {
@@ -2696,19 +2731,15 @@ class _FilterDotState extends ConsumerState<_FilterDot> {
             shape: BoxShape.circle,
             border: Border.all(color: p.onCamera.withValues(alpha: selected ? 0 : 0.6)),
           ),
-          clipBehavior: Clip.antiAlias,
+          // 사진은 처음부터 둥글게 칠한다. 카메라 위에서는 매 프레임 다시 그려서 자르기가 비싸다.
+          clipBehavior: _face == null ? Clip.none : Clip.antiAlias,
           alignment: Alignment.center,
           child: original
               ? null
               : _face != null
               ? FaceFxThumb(effect: _face!, photo: widget.live?.faceFor(widget.slot, widget.layer))
               : image != null
-              ? RawImage(
-                  image: image,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: double.infinity,
-                )
+              ? RoundedImage(image: image, radius: _FilterDot.size)
               : Padding(
                   padding: const EdgeInsets.all(BcSpace.xs),
                   child: FittedBox(
@@ -2742,6 +2773,8 @@ class _DotTouch extends StatelessWidget {
       // 시스템이 손가락을 가져가면(알림창 등) 길게 누르기는 '끝났다'고 알려 주지 않는다 → 여기서 끝낸다.
       onPointerCancel: hold == null ? null : (_) => hold.onEnd(),
       child: RawGestureDetector(
+        // 누르는 시간은 손짓 알아채기를 만들 때 정해진다 → 바뀌면 새로 만든다.
+        key: ValueKey(hold?.after),
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
         gestures: {
@@ -2759,7 +2792,7 @@ class _DotTouch extends StatelessWidget {
           if (hold != null)
             LongPressGestureRecognizer:
                 GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                  () => LongPressGestureRecognizer(duration: videoHoldFor),
+                  () => LongPressGestureRecognizer(duration: hold.after),
                   (r) => r
                     ..onLongPressStart = ((_) => hold.onStart())
                     ..onLongPressMoveUpdate = ((d) => hold.onMove(d.localOffsetFromOrigin))

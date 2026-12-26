@@ -11,11 +11,11 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
-import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/core/widgets/saved_sheet.dart';
 import 'package:beautychange/features/editor/bend_frame.dart';
 import 'package:beautychange/features/editor/color_panels.dart';
 import 'package:beautychange/features/editor/crop_frame.dart';
@@ -239,8 +239,8 @@ class EditorPage extends ConsumerWidget {
         if (context.mounted && ref.read(entitlementsProvider).isPro) {
           await _save(context, ref);
         }
-      case SaveAlreadySaved():
-        messenger.showSnackBar(SnackBar(content: Text(l.exportAlreadySaved)));
+      case SaveAlreadySaved(:final path):
+        await showSavedSheet(context, ref, title: l.exportAlreadySaved, path: path);
       case SaveFailed(:final code):
         messenger.showSnackBar(
           SnackBar(
@@ -260,35 +260,9 @@ class EditorPage extends ConsumerWidget {
         }
       case SaveDone(:final result):
         unawaited(HapticFeedback.mediumImpact());
-        final sharer = ref.read(sharerProvider);
-        final next = await showBcSheet(
-          context,
-          title: l.exportDoneTitle,
-          primary: l.exportContinue,
-          secondary: l.exportNewPhoto,
-          // 저장 다음 단계 = 공유 (설계서 7장). 시트는 그대로 두고 시스템 공유 창을 연다.
-          extra: (
-            label: l.aiShareButton,
-            icon: Icons.ios_share,
-            onTap: () => unawaited(
-              sharer
-                  .share(result.path, mime: 'image/jpeg')
-                  .then(
-                    (_) {},
-                    onError: (Object _) {
-                      messenger.showSnackBar(SnackBar(content: Text(l.aiShareFailedToast)));
-                    },
-                  ),
-            ),
-          ),
-        );
+        // 판이 떠 있는 동안에도 저장 버튼이 '저장 중'에 멈춰 있지 않게 먼저 되돌린다.
         c.resetSaveStatus();
-        if (next == false && context.mounted) {
-          final path = (await pickPhotos(context, ref)).firstOrNull;
-          if (path != null && context.mounted) {
-            context.pushReplacement(Routes.editorWith(source: path));
-          }
-        }
+        await showSavedSheet(context, ref, title: l.exportDoneTitle, path: result.path);
     }
   }
 }

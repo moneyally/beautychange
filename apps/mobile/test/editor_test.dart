@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
@@ -5,9 +7,12 @@ import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/editor_page.dart';
+import 'package:beautychange/features/home/home_page.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/test_app.dart';
@@ -153,6 +158,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(en.exportAlreadySaved), findsOneWidget);
     expect(app.render.exports, hasLength(1));
+    // 알림만 뜨고 갈 데가 없으면 안 된다 (오너 갤럭시, 2026-12-26).
+    await tester.tap(find.text(en.exportGoHome));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget);
+  });
+
+  testWidgets('저장하면 [홈으로]로 바로 나가고, 판 밖을 누르면 편집에 남는다', (tester) async {
+    final app = TestApp(projects: [_project()]);
+    await app.pump(tester, location: Routes.home);
+    unawaited(
+      GoRouter.of(tester.element(find.byType(HomePage))).push(Routes.editorWith(project: 'p1')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.commonSave));
+    await tester.pumpAndSettle();
+    expect(find.text(en.exportDoneTitle), findsOneWidget);
+    await tester.tapAt(const Offset(20, 60));
+    await tester.pumpAndSettle();
+    expect(find.text(en.exportDoneTitle), findsNothing);
+    expect(find.byType(EditorPage), findsOneWidget);
+
+    await tester.tap(find.text(en.commonSave));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.exportGoHome));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(EditorPage), findsNothing);
   });
 
   testWidgets('고치던 도구가 열린 채 저장해도 그 편집이 프로젝트에 남는다', (tester) async {

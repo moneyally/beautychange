@@ -12,6 +12,7 @@ import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/live_camera_engine.dart';
 import 'package:beautychange/features/camera/shoot_way.dart';
 import 'package:beautychange/features/camera/video/loop_shot.dart';
+import 'package:beautychange/features/camera/video/recording_hud.dart';
 import 'package:beautychange/features/camera/video/video_shot.dart';
 import 'package:beautychange/features/camera/video/video_stage.dart';
 import 'package:beautychange/features/collage/collage_page.dart';
@@ -20,7 +21,7 @@ import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show IconButton;
+import 'package:material_ui/material_ui.dart' show IconButton, SnackBar;
 
 import 'camera_live_test.dart' show FakeFaces;
 import 'support/face_fixture.dart';
@@ -211,6 +212,33 @@ void main() {
       await e.close();
     });
 
+    test('누르고 있으면 2초까지 모으고, 손을 떼면 거기서 끝난다', () async {
+      final e = engine();
+      await e.open(const CameraConfig(lens: CameraLens.front));
+      int scenes() => maker.clips.last.order.reduce((a, b) => a > b ? a : b) + 1;
+      // 끝까지 누르면 2초치.
+      var shot = e.takeLoop(most: loopMost);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await feed(66);
+      await shot;
+      expect(scenes(), inInclusiveRange(28, 41));
+      // 0.8초쯤에 뗀다.
+      shot = e.takeLoop(most: loopMost);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await feed(24);
+      e.endLoop();
+      await shot;
+      expect(scenes(), inInclusiveRange(10, 17));
+      // 너무 일찍 떼도 실패하지 않고 영상이 될 만큼은 채운다 — 채 시작하기 전에 떼도.
+      shot = e.takeLoop(most: loopMost);
+      e.endLoop();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await feed(20);
+      await shot;
+      expect(scenes(), loopLeast);
+      await e.close();
+    });
+
     test('얼굴 효과를 켰으면 장면마다 얼굴을 다시 찾아 영상에도 붙인다', () async {
       final finder = FakeFaces([testFace()]);
       final e = engine(faces: finder);
@@ -322,15 +350,30 @@ void main() {
       expect(camera.captures, 1, reason: '사진으로 돌아왔다');
     });
 
-    testWidgets('왔다갔다: 셔터 한 번 → 고리가 차고 → 확인 화면, 자물쇠와 시간은 안 보인다', (tester) async {
+    /// 셔터를 꾹 누르고 있기 시작한다. 뗄 때는 돌려준 것을 up.
+    Future<TestGesture> press(WidgetTester tester) async {
+      final g = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('camera.shutter'))),
+      );
+      await tester.pump(loopHoldFor + const Duration(milliseconds: 20));
+      await tester.pump();
+      return g;
+    }
+
+    testWidgets('왔다갔다: 꾹 누르는 동안 고리가 차고, 떼면 끝 → 확인 화면. 자물쇠와 시간은 안 보인다', (tester) async {
       final (app, camera) = await open(tester);
       await choose(tester, ShootWay.loop);
-      await shutter(tester);
-      expect(camera.loops, 1);
+      final finger = await press(tester);
+      expect((camera.loops, camera.most, camera.starts), (1, loopMost, 0));
       expect(stateOf(app).recording?.loop, isTrue);
       expect(find.byKey(const ValueKey('camera.video.ring')), findsOneWidget);
       expect(find.byKey(const ValueKey('camera.video.lock')), findsNothing);
       expect(find.byKey(const ValueKey('camera.video.time')), findsNothing);
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(camera.ends, 0, reason: '누르고 있는 동안은 계속');
+      await finger.up();
+      await tester.pump();
+      expect(camera.ends, 1, reason: '떼면 멈춘다');
       camera.taken!();
       await tester.pump();
       expect(stateOf(app).recording, isNull);
@@ -341,11 +384,24 @@ void main() {
       expect(find.byKey(const ValueKey('camera.videoReview.sound')), findsNothing);
     });
 
+    testWidgets('왔다갔다에서 톡만 누르면 찍지 않고 꾹 누르라고 알려 준다', (tester) async {
+      final (_, camera) = await open(tester);
+      await choose(tester, ShootWay.loop);
+      await shutter(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect((camera.loops, camera.captures), (0, 0));
+      expect(
+        find.descendant(of: find.byType(SnackBar), matching: find.text(en.shootLoopHint)),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('왔다갔다가 안 되면 알려 주고 그대로 다시 찍을 수 있다', (tester) async {
       final (app, camera) = await open(tester);
       camera.fails = true;
       await choose(tester, ShootWay.loop);
-      await shutter(tester);
+      final finger = await press(tester);
+      await finger.up();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text(en.shootLoopFailed), findsOneWidget);
       expect(stateOf(app).capturing, isFalse);
@@ -485,6 +541,8 @@ void main() {
 /// 왔다갔다도 찍는 가짜 카메라.
 class _Camera extends FakeVideoCamera implements LoopCameraEngine {
   int loops = 0;
+  int ends = 0;
+  Duration? most;
   bool fails = false;
   Completer<void> gate = Completer();
   void Function()? taken;
@@ -493,8 +551,12 @@ class _Camera extends FakeVideoCamera implements LoopCameraEngine {
   bool get canLoop => true;
 
   @override
-  Future<VideoShot> takeLoop({void Function()? onTaken}) async {
+  void endLoop() => ends++;
+
+  @override
+  Future<VideoShot> takeLoop({Duration most = loopTake, void Function()? onTaken}) async {
     loops++;
+    this.most = most;
     if (fails) throw const EngineException(EngineErrorCode.busy);
     taken = onTaken;
     await gate.future;

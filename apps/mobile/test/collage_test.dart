@@ -219,7 +219,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(maker.rendered.single.photos.map((p) => p!.filter), [null, null]);
       expect(a.media.saved, hasLength(1));
-      await tester.tap(find.text(en.collageLeaveStay));
+      await tester.tap(find.text(en.exportContinue));
       await tester.pumpAndSettle();
       await tap(tester, 'collage.save');
       await tester.tap(find.text(en.exportSeeProButton));
@@ -237,7 +237,7 @@ void main() {
     expect(a.analytics.named('collage_save'), [
       {'layout': 'three_stack', 'photos': 3, 'saved': true},
     ]);
-    await tester.tap(find.text(en.collageLeaveStay));
+    await tester.tap(find.text(en.exportContinue));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip(en.commonClose));
     await tester.pumpAndSettle();

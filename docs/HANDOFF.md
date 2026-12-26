@@ -78,6 +78,7 @@
 
 ## 기록 (새 것부터, 한 줄)
 
+- 2026-12-26 오너 갤럭시에서 처음 써 봄: 필터 동그라미를 그래픽 칩에서만 그림(`live/live_shader.dart`, 넘길 때 걸리던 것), 아무 효과도 없으면 얼굴은 2초마다만 찾음(발열), 저장 뒤 [홈으로](`saved_sheet.dart`), 부메랑은 꾹 누르는 동안(ADR 0063), 안드로이드 1초 30장 고정(어두운 데서 뭉갬). 써 보기판 오른쪽 위에 속도·얼굴 숫자(`main_try.dart` TryMeter). **얼굴 효과가 그 폰에서 안 보이는 까닭은 아직 모름.**
 - 2026-12-26 말로 효과 만들기 (ADR 0068): `POST /v1/ai/effects` + 만들기 판 말풍선. 조각 목록은 `bc_tool gen` 이 만든다. 실제 모델로는 미확인.
 - 2026-12-26 구도 도우미 (ADR 0067): 찍기 화면 ⌄ 안에서 켠다. 모델 다시 가르치기 = `tool/view_aim/README.md`. 눈 확인 = `test_shots/guide_shot_test.dart`(TFLITE_LIB_PATH 필요).
 - 2026-12-26 내 효과 만들기 (ADR 0066): 얼굴 효과 판 [직접 만들기] → 자리 6개에서 조각·색·양·크기, 주사위, 저장, 다시 고치기. 눈 확인 = `test_shots/effect_maker_shot_test.dart`·`effect_mix_sheet_test.dart`.
@@ -97,4 +98,3 @@
 - 2026-12-25 여러 장 보정(ADR 0052). 눈 확인 = `test_shots/batch_test.dart`.
 - 2026-12-25 다리 길이·원근(ADR 0050), 배경 흐림·인물·배경 빛(ADR 0051). 둘 다 그릴 때 바로 — 미리보기 = 저장.
 - 2026-12-25 콜라주 (ADR 0049). 틀 추가 = `ssot/collages.yaml` 한 줄. 눈 확인 = `test_shots/collage_test.dart`.
-- 2026-12-25 셔터 꾹 = 동영상 (ADR 0048). 미리보기 셰이더를 고치면 `packages/beauty_engine/tool/video_shader.sh` 를 다시 돌린다. 굽기 확인 = Actions `video.yml`.

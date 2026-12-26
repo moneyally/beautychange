@@ -1607,8 +1607,8 @@
   "@exportContinue": {
     "description": "저장 완료 시트 버튼"
   },
-  "exportNewPhoto": "새 사진",
-  "@exportNewPhoto": {
+  "exportGoHome": "홈으로",
+  "@exportGoHome": {
     "description": "저장 완료 시트 버튼"
   },
   "exportAlreadySaved": "이미 저장한 사진이에요",
@@ -5997,7 +5997,7 @@
   "@shootHandsFree": {
     "description": "찍는 방식: 셔터를 누르고 있지 않아도 되는 동영상"
   },
-  "shootLoopHint": "톡 누르고 1초만 움직여 보세요",
+  "shootLoopHint": "누르는 동안 찍히고, 떼면 끝나요",
   "@shootLoopHint": {
     "description": "왔다갔다를 골랐을 때 셔터 위 안내"
   },

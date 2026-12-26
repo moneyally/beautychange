@@ -184,5 +184,5 @@ void main() {
     expect(r.exitCode, 1, reason: '${r.stdout}${r.stderr}');
     expect('${r.stderr}', contains('서버는 그대로'));
     expect(log, isEmpty, reason: '서버에 아무것도 안 보낸다');
-  });
+  }, timeout: const Timeout(Duration(minutes: 3))); // 도구를 통째로 새로 켠다.
 }

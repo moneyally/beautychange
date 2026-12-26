@@ -43,9 +43,15 @@ class PushStroke {
 
   PushStroke add(Offset p) => PushStroke(mode: mode, r: r, k: k, points: [...points, p]);
 
-  /// 저장 값. 점은 소수 넷째 자리까지 (4096 픽셀에서 0.4 픽셀).
+  /// 저장하는 자릿수로 자르기: 소수 넷째 자리 (4096 픽셀에서 0.4 픽셀).
+  /// 긋는 동안에도 이 값을 써야 손을 뗀 뒤 기록에서 읽은 획과 같아 그물을 이어서 쓴다 ([PushFieldCache]).
+  static double cut(double v) => (v.clamp(0.0, 1.0) * 10000).round() / 10000;
+
+  /// 붓 반지름 범위.
+  static double radius(double r) => r.clamp(0.005, 0.4);
+
+  /// 저장 값.
   Map<String, Object?> toJson() {
-    double cut(double v) => (v.clamp(0.0, 1.0) * 10000).round() / 10000;
     return {
       'm': mode.name,
       'r': cut(r),
@@ -72,7 +78,7 @@ class PushStroke {
     }
     return PushStroke(
       mode: PushMode.of(v['m']),
-      r: r.toDouble().clamp(0.005, 0.4),
+      r: radius(r.toDouble()),
       k: k.toDouble().clamp(0.0, 1.0),
       points: points,
     );

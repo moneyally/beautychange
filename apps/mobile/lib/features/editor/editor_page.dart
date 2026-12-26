@@ -110,7 +110,7 @@ class EditorPage extends ConsumerWidget {
       canPop: s.draft == null && context.canPop(),
       onBack: () {
         if (s.draft != null) {
-          c.cancelTool();
+          unawaited(_back(context, c));
         } else {
           _leave(context);
         }
@@ -119,7 +119,7 @@ class EditorPage extends ConsumerWidget {
         appBar: BcTopBar(
           close: true,
           closeTooltip: l.commonClose,
-          onClose: () => _leave(context),
+          onClose: () => unawaited(_close(context, c)),
           fade: false,
           actions: [
             BcButtonPair(
@@ -207,7 +207,25 @@ class EditorPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _save(BuildContext context, WidgetRef ref, {bool withoutPro = false}) async {
+  /// 폰의 뒤로 가기로 판 닫기: 묶음에서 여러 도구를 고쳤어도 한 번에 되돌아가므로 묻는다. 판 안의 ✕ 는 묻지 않는다.
+  Future<void> _back(BuildContext context, EditorController c) async {
+    if (!c.losesDeck || await confirmLeave(context)) c.cancelTool();
+  }
+
+  /// 왼쪽 위 닫기: 고치던 값이 있으면 묻는다.
+  Future<void> _close(BuildContext context, EditorController c) async {
+    if (c.losesDraft && !await confirmLeave(context)) return;
+    if (!context.mounted) return;
+    unawaited(c.leaveDraft());
+    _leave(context);
+  }
+
+  Future<void> _save(
+    BuildContext context,
+    WidgetRef ref, {
+    bool withoutPro = false,
+    bool again = false,
+  }) async {
     final l = AppLocalizations.of(context);
     final c = ref.read(editorControllerProvider(_args).notifier);
     final messenger = ScaffoldMessenger.of(context);
@@ -218,8 +236,21 @@ class EditorPage extends ConsumerWidget {
       toLibrary: permission.usable,
       album: l.appName,
       withoutPro: withoutPro,
+      again: again,
     );
-    if (!context.mounted) return;
+    if (!context.mounted) {
+      // 저장하는 사이에 화면을 닫았다 → 어떻게 됐는지는 지금 보이는 화면에서 짧게 알린다.
+      final said = switch (outcome) {
+        SaveDone(inLibrary: true) => l.captureSavedToast,
+        SaveDone() => l.permPhotosAddDeniedBody,
+        SaveFailed(:final code) when code != EngineErrorCode.cancelled => _failText(l, outcome),
+        _ => null,
+      };
+      if (said != null && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(said)));
+      }
+      return;
+    }
     switch (outcome) {
       case SaveNeedsPro(:final canSaveWithout):
         // 저장 순간 결제창으로 바로 보내지 않는다 — 고르게 한다 (ADR 0019, 리뷰 1위 불만).
@@ -241,18 +272,21 @@ class EditorPage extends ConsumerWidget {
           await _save(context, ref);
         }
       case SaveAlreadySaved(:final path):
-        await showSavedSheet(context, ref, title: l.exportAlreadySaved, path: path);
-      case SaveFailed(:final code):
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(switch (code) {
-              EngineErrorCode.unsupported => l.errorEngineUnavailable,
-              EngineErrorCode.gpuLost => l.errorGpu,
-              EngineErrorCode.decode => l.errorDecode,
-              _ => l.commonErrorGeneric,
-            }),
-          ),
+        // 앨범에서 지웠거나 저장 설정을 바꿨으면 다시 넣을 수 있어야 한다.
+        final more = await showSavedSheet(
+          context,
+          ref,
+          title: l.exportAlreadySaved,
+          path: path,
+          again: true,
         );
+        if (more && context.mounted) {
+          await _save(context, ref, withoutPro: withoutPro, again: true);
+        }
+      case SaveFailed(code: EngineErrorCode.cancelled):
+        break;
+      case SaveFailed():
+        messenger.showSnackBar(SnackBar(content: Text(_failText(l, outcome))));
       case SaveDone(inLibrary: false):
         // 결과는 앱 안(프로젝트)에 있다. 영구 거부면 ensurePermission 이 같은 안내를 이미 띄웠다.
         c.resetSaveStatus();
@@ -267,6 +301,15 @@ class EditorPage extends ConsumerWidget {
     }
   }
 }
+
+String _failText(AppLocalizations l, SaveFailed f) => f.noSpace
+    ? l.exportNoSpaceToast
+    : switch (f.code) {
+        EngineErrorCode.unsupported => l.errorEngineUnavailable,
+        EngineErrorCode.gpuLost => l.errorGpu,
+        EngineErrorCode.decode => l.errorDecode,
+        _ => l.commonErrorGeneric,
+      };
 
 /// 편집 화면 닫기. 밑에 화면이 있으면 돌아가고, 없으면(온보딩에서 바로 온 경우) 홈으로.
 void _leave(BuildContext context) => context.popOrHome();
@@ -355,8 +398,20 @@ class _PreviewAreaState extends State<_PreviewArea> {
   /// 글자·스티커를 고른 동안 두 손가락은 그것의 크기 (사진은 가만히).
   final ValueNotifier<bool> _hold = ValueNotifier(false);
 
+  /// 자르기에 드나들어도 같은 사진 위젯 — 구워 둔 필터·염색을 버리고 원본부터 다시 보이지 않게.
+  final GlobalKey _photo = GlobalKey();
+
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(onHide: () => unawaited(widget.controller.keepDraft()));
+  }
+
   @override
   void dispose() {
+    _life.dispose();
     _hold.dispose();
     super.dispose();
   }
@@ -376,6 +431,7 @@ class _PreviewAreaState extends State<_PreviewArea> {
         child: Padding(
           padding: const EdgeInsets.all(BcSpace.lg),
           child: LivePhoto(
+            key: _photo,
             sourcePath: project.sourcePath,
             plan: controller.previewPlan,
             luts: controller.luts,
@@ -416,6 +472,7 @@ class _PreviewAreaState extends State<_PreviewArea> {
         key: ValueKey('editor.zoom.${project.id}'),
         hold: _hold,
         builder: (context, zoom) => LivePhoto(
+          key: _photo,
           sourcePath: project.sourcePath,
           plan: state.comparing ? controller.originalPlan : controller.previewPlan,
           luts: controller.luts,

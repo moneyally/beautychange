@@ -267,8 +267,13 @@ class SaveNeedsPro extends SaveOutcome {
 }
 
 class SaveFailed extends SaveOutcome {
-  const new(this.code);
+  const new(this.code, {this.noSpace = false});
+
+  /// `cancelled` = 이미 저장하는 중이라 새로 하지 않았다 (알리지 않는다).
   final EngineErrorCode code;
+
+  /// 폰에 남은 공간이 모자랐다.
+  final bool noSpace;
 }
 
 /// 에디터가 지금 다룰 수 있는 도구인지. 붓·영역·곡선·글자 같은 전용 입력 UI 가 필요한 도구와
@@ -332,6 +337,15 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
   int? _previewTexture;
   final _random = Random();
 
+  /// 저장하는 중 (버튼이 잠기기 전에 두 번 눌러도 한 번만).
+  bool _saving = false;
+
+  /// 새 사진을 열며 만든 원본 사본. 작업으로 한 번이라도 남기면 null — 안 고치고 닫으면 지운다.
+  String? _copy;
+
+  /// 앱이 뒤로 갈 때 고치던 값까지 적어 뒀다 ([keepDraft]). 그 값을 버리면 기록도 되돌려야 한다.
+  bool _draftKept = false;
+
   RenderEngine get _engine => ref.read(renderEngineProvider);
   Analytics get _analytics => ref.read(analyticsProvider);
   ToolRegistry get _registry => ref.read(toolRegistryProvider);
@@ -343,12 +357,20 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
     ref.onDispose(() {
       final id = _previewTexture;
       if (id != null) unawaited(engine.closePreview(id).catchError((Object _) {}));
+      _dropCopy();
     });
     if (args.sourcePath == null && args.projectId == null) {
       return EditorState(status: EditorStatus.empty);
     }
     unawaited(_load());
     return EditorState(category: args.category ?? ToolCategory.beauty);
+  }
+
+  /// 작업으로 남지 않은 원본 사본 지우기 (목록에도 임시 파일에도 안 나와 영영 남는다).
+  void _dropCopy() {
+    final path = _copy;
+    _copy = null;
+    if (path != null) unawaited(File(path).delete().then((_) {}, onError: (Object _) {}));
   }
 
   String _newId() =>
@@ -371,14 +393,16 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
         final id = _newId();
         final dirs = await ref.read(appDirsProvider.future);
         final now = DateTime.now();
+        final own = await dirs.adoptSource(src, id: id);
+        if (own != src) _copy = own;
+        if (!ref.mounted) return _dropCopy();
         project = Project(
           id: id,
-          sourcePath: await dirs.adoptSource(src, id: id),
+          sourcePath: own,
           stack: _startStack(now),
           createdAt: now,
           updatedAt: now,
         );
-        if (!ref.mounted) return;
       }
       state = state.copyWith(status: EditorStatus.ready, project: project, stack: project.stack);
       final first = ToolCategory.values
@@ -574,12 +598,31 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
   PolicyContext get _policy => ref.read(policyContextProvider);
 
   /// 화면에 보이는 계획: 적용한 스택 + 열어 둔 도구 값.
-  RenderPlan get previewPlan => RenderPlan.build(
-    state.draft == null ? state.stack : state.stack.apply(_draftOp(state.draft!)),
-    registry: _registry,
-    policy: _policy,
-    sourceId: state.project?.id,
-  );
+  /// 막대 한 칸마다 화면 여러 곳이 묻는다 → 기록과 값이 그대로면 만든 것을 준다.
+  RenderPlan get previewPlan {
+    final from = (
+      state.stack,
+      state.draft,
+      state.project?.id,
+      state.faceId,
+      state.faces,
+      state.autoTone,
+      _policy,
+      _registry,
+      liveOnly,
+    );
+    if (_preview case (final had, final plan) when had == from) return plan;
+    final plan = RenderPlan.build(
+      state.draft == null ? state.stack : state.stack.apply(_draftOp(state.draft!)),
+      registry: _registry,
+      policy: _policy,
+      sourceId: state.project?.id,
+    );
+    _preview = (from, plan);
+    return plan;
+  }
+
+  (Object, RenderPlan)? _preview;
 
   /// 아무것도 안 한 계획 (길게 눌러 원본 비교).
   RenderPlan get originalPlan => RenderPlan.build(
@@ -1038,7 +1081,35 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
       faceId: () => null,
     );
     unawaited(_pushPreview());
-    if (restore) unawaited(_persist());
+    if (restore || _draftKept) unawaited(_persist());
+  }
+
+  /// 고치던 값이 있어 그냥 나가면 사라지나.
+  bool get losesDraft => switch (state.draft) {
+    final d? => d.changed && !_emptyBrush(d),
+    null => false,
+  };
+
+  /// 지금 판을 되돌리며 닫으면([cancelTool]) 사라지는 것이 있나 — 묶음에서 앞서 고친 도구까지.
+  bool get losesDeck {
+    final base = state.deckBase;
+    return losesDraft || (state.draft != null && base != null && !identical(base, state.stack));
+  }
+
+  /// 앱이 뒤로 갈 때: 고치던 값까지 작업에 적어 둔다 — 그대로 꺼져도 남는다. 화면은 고치던 그대로다.
+  Future<void> keepDraft() async {
+    final (p, d) = (state.project, state.draft);
+    if (p == null || d == null || !losesDraft) return;
+    _draftKept = true;
+    _copy = null;
+    final now = DateTime.now();
+    final stack = state.stack.apply(_opOf(d, id: _newId(), at: now));
+    await ref.read(projectsProvider.notifier).save(p.copyWith(stack: stack, updatedAt: now));
+  }
+
+  /// 고치던 값을 버리고 나간다. [keepDraft] 가 적어 둔 것이 있으면 되돌린다.
+  Future<void> leaveDraft() async {
+    if (_draftKept) await _persist();
   }
 
   void _applyDraft(ToolDraft d) {
@@ -1171,6 +1242,8 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
   Future<void> _persist() async {
     final p = state.project;
     if (p == null) return;
+    _copy = null;
+    _draftKept = false;
     final next = p.copyWith(stack: state.stack, updatedAt: DateTime.now());
     state = state.copyWith(project: next);
     await ref.read(projectsProvider.notifier).save(next);
@@ -1184,10 +1257,30 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
 
   /// [toLibrary] 는 화면이 보관함 저장 권한을 확인한 결과. [album] 은 Android 폴더 이름.
   /// [withoutPro] 면 PRO 도구 단계만 빼고 저장한다 (프로젝트 편집 기록은 그대로 — ADR 0019, 저장이 막히지 않게).
+  /// [again] 이면 이미 저장한 사진이라도 다시 넣는다 (앨범에서 지웠거나 저장 설정을 바꿨을 때).
   Future<SaveOutcome> save({
     required bool toLibrary,
     required String album,
     bool withoutPro = false,
+    bool again = false,
+  }) async {
+    if (_saving) return const SaveFailed(EngineErrorCode.cancelled);
+    _saving = true;
+    // 저장하는 동안 화면을 닫아도 보관함에 넣는 데까지 끝낸다.
+    final hold = ref.keepAlive();
+    try {
+      return await _save(toLibrary: toLibrary, album: album, withoutPro: withoutPro, again: again);
+    } finally {
+      _saving = false;
+      hold.close();
+    }
+  }
+
+  Future<SaveOutcome> _save({
+    required bool toLibrary,
+    required String album,
+    required bool withoutPro,
+    required bool again,
   }) async {
     if (state.project == null) return const SaveFailed(EngineErrorCode.decode);
     if (state.draft != null) await applyTool();
@@ -1207,7 +1300,7 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
       watermark: decision.watermark,
       maxLongEdge: decision.maxLongEdge,
     );
-    if (p.isSavedAs(key)) {
+    if (!again && p.isSavedAs(key)) {
       final out = await _outOf(p, plan);
       return SaveAlreadySaved(path: File(out).existsSync() ? out : null);
     }
@@ -1229,11 +1322,21 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
       );
       final inLibrary = toLibrary && await _saveToLibrary(result.path, p, album: album);
       // 보관함에 못 넣었으면 '저장됨'으로 남기지 않는다. 다시 누르면 다시 저장한다.
+      // 저장하는 사이에 고친 것이 있으면 그 기록 위에 적는다 (누른 순간의 기록으로 덮지 않게).
+      final now = state.project ?? p;
       final saved = inLibrary
-          ? p.copyWith(exportedHash: result.renderHash, exportedKey: key, updatedAt: DateTime.now())
-          : p;
+          ? now.copyWith(
+              stack: state.stack,
+              exportedHash: result.renderHash,
+              exportedKey: key,
+              updatedAt: DateTime.now(),
+            )
+          : now;
       state = state.copyWith(project: saved, save: SaveStatus.done);
-      if (inLibrary) await ref.read(projectsProvider.notifier).save(saved);
+      if (inLibrary) {
+        _copy = null;
+        await ref.read(projectsProvider.notifier).save(saved);
+      }
       _analytics.exportSuccess(
         source: EvExportSuccessSource.gallery,
         toolsUsed: [for (final s in plan.steps) s.tool.id],
@@ -1244,8 +1347,18 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
     } on EngineException catch (e) {
       state = state.copyWith(save: SaveStatus.idle);
       return SaveFailed(e.code);
+    } on Object catch (e) {
+      // 앱 안에서 그려 파일로 쓰는 길은 엔진 오류가 아닌 것도 던진다 (공간 부족·원본 없음·풀기 실패).
+      state = state.copyWith(save: SaveStatus.idle);
+      return SaveFailed(
+        e is PathNotFoundException ? EngineErrorCode.decode : EngineErrorCode.unknown,
+        noSpace: e is FileSystemException && e.osError?.errorCode == _noSpace,
+      );
     }
   }
+
+  /// 남은 공간이 없다 (ENOSPC, 안드로이드·아이폰 같음).
+  static const _noSpace = 28;
 
   Future<String> _outOf(Project p, RenderPlan plan) async {
     final dirs = await ref.read(appDirsProvider.future);

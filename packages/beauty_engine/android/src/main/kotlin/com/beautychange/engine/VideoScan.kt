@@ -43,6 +43,8 @@ internal class VideoScan(private val flutter: VideoScanFlutterApi) : VideoScanHo
             codec.start()
             val info = MediaCodec.BufferInfo()
             val step = 1_000_000L / request.fps.coerceAtLeast(1)
+            // 원하는 때와 가장 가까운 장면 (30장짜리 영상의 반 장 어긋남까지 봐준다. 더 봐주면 늘 앞 장면이 걸린다).
+            val slack = minOf(step / 2, 17_000L)
             var next = start
             var sent = 0L
             var fed = false
@@ -65,12 +67,12 @@ internal class VideoScan(private val flutter: VideoScanFlutterApi) : VideoScanHo
                 if (o < 0) continue
                 val at = info.presentationTimeUs
                 val last = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                // 화면 재생이 아니라서 시각을 지킬 필요가 없다. 반 칸까지 이른 장면은 그 칸으로 친다.
-                val wanted = info.size > 0 && at < end && at + step / 2 >= next && at >= start - step / 2
+                // 화면 재생이 아니라서 시각을 지킬 필요가 없다.
+                val wanted = info.size > 0 && at < end && at + slack >= next
                 val scene = if (wanted) codec.getOutputImage(o)?.let { shrink(it, at, rotation, request.longEdge.toInt()) } else null
                 codec.releaseOutputBuffer(o, false)
                 if (scene != null) {
-                    while (next <= at + step / 2) next += step
+                    while (next <= at + slack) next += step
                     sent++
                     if (!withContext(Dispatchers.Main) { flutter.sceneAt(scene) }) return@withContext sent
                 }

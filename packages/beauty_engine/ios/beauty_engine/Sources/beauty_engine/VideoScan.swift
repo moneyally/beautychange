@@ -38,13 +38,15 @@ final class VideoScan: VideoScanHostApi {
       defer { reader.cancelReading() }
       let turn = Int64((atan2(transform.b, transform.a) * 180 / .pi).rounded())
       let step = 1 / Double(max(request.fps, 1))
+      // 원하는 때와 가장 가까운 장면 (30장짜리 영상의 반 장 어긋남까지 봐준다. 더 봐주면 늘 앞 장면이 걸린다).
+      let slack = min(step / 2, 0.017)
       var next = start.seconds
       var sent: Int64 = 0
       while let sample = output.copyNextSampleBuffer() {
         let at = CMSampleBufferGetPresentationTimeStamp(sample).seconds
         // 반 칸까지 이른 장면은 그 칸으로 친다.
-        guard at + step / 2 >= next, let image = CMSampleBufferGetImageBuffer(sample) else { continue }
-        while next <= at + step / 2 { next += step }
+        guard at + slack >= next, let image = CMSampleBufferGetImageBuffer(sample) else { continue }
+        while next <= at + slack { next += step }
         sent += 1
         let scene = Self.scene(image, at: at, rotation: (turn % 360 + 360) % 360)
         if try await !flutter.sceneAt(scene: scene) { return sent }

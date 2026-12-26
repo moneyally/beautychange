@@ -69,6 +69,8 @@ v, audio, dur = probe(f"{out}/cut.mp4")
 print("cut", v["width"], v["height"], "소리", audio, f"{dur:.2f}초", v.get("nb_frames"))
 if not audio or abs(dur - 1) > 0.15:
     bad.append("cut: 길이·소리")
+if int(v.get("nb_frames") or 0) > 13:
+    bad.append("cut: 1초에 10장을 넘는다")
 same("자르기 (0.5초부터)", frame(f"{out}/cut.mp4", 0.5), src, 4.0)
 
 v, audio, dur = probe(f"{out}/fast.mp4")

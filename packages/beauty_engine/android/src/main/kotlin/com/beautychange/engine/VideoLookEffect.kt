@@ -34,6 +34,10 @@ private class VideoLookProgram(
     private val program: GlProgram
     private val textures = LinkedHashMap<String, Int>()
     private var overlayStep = -1L
+
+    /** 겹침은 1초에 30번 온다 → 그림 자리와 버퍼를 하나씩만 두고 갈아 끼운다. */
+    private var overSize = 0L to 0L
+    private var overBytes: ByteBuffer? = null
     private val grain: FloatArray
 
     init {
@@ -101,7 +105,7 @@ private class VideoLookProgram(
                 if (step != overlayStep) {
                     overlayStep = step
                     overlay.at(step)?.let {
-                        upload(textures.getValue("uOver"), it)
+                        replaceOver(it)
                         setPair(it.width.toFloat())
                     }
                 }
@@ -129,7 +133,29 @@ private class VideoLookProgram(
         }
     }
 
-    private fun upload(texture: Int, p: PixelsMsg) {
+    private fun replaceOver(p: PixelsMsg) {
+        val texture = textures.getValue("uOver")
+        val size = p.width to p.height
+        val bytes = overBytes?.takeIf { it.capacity() == p.rgba.size }
+        if (bytes == null || size != overSize) {
+            overBytes = upload(texture, p)
+            overSize = size
+            return
+        }
+        bytes.clear()
+        bytes.put(p.rgba)
+        bytes.rewind()
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GlUtil.bindTexture(GLES20.GL_TEXTURE_2D, texture, GLES20.GL_LINEAR)
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
+        GLES20.glTexSubImage2D(
+            GLES20.GL_TEXTURE_2D, 0, 0, 0, p.width.toInt(), p.height.toInt(),
+            GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, bytes,
+        )
+        GlUtil.checkGlError()
+    }
+
+    private fun upload(texture: Int, p: PixelsMsg): ByteBuffer {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GlUtil.bindTexture(GLES20.GL_TEXTURE_2D, texture, GLES20.GL_LINEAR)
         GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
@@ -141,10 +167,12 @@ private class VideoLookProgram(
             GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, bytes,
         )
         GlUtil.checkGlError()
+        return bytes
     }
 
     override fun release() {
         super.release()
+        overBytes = null
         try {
             program.delete()
             textures.values.forEach(GlUtil::deleteTexture)

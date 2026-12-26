@@ -1369,7 +1369,7 @@ data class VideoRenderMsg (
   /** 원본에서 쓸 구간 (밀리초). [endMs] 0 = 끝까지. */
   val startMs: Long,
   val endMs: Long,
-  /** 1초에 이만큼까지만 (60장짜리 앨범 영상). 0 = 원본 그대로. iOS 는 늘 30. */
+  /** 1초에 이만큼까지만 (60장짜리 앨범 영상). 0 = 원본 그대로 (빠르기를 바꾼 iOS 영상은 30). */
   val maxFps: Long,
   /** 빠르기 (1 = 그대로, 2 = 두 배 빠르게). 소리는 높낮이를 지킨다. 구간([startMs]·[endMs])은 원본 시각이다. */
   val speed: Double

@@ -7,7 +7,6 @@ import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/frame_faces.dart';
 import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
-import 'package:flutter_test/flutter_test.dart';
 
 Future<void> checkMesh(FacePhoto model, void Function(String) say) async {
   final finder = MeshFrameFaceFinder(fallback: _NoFallback());
@@ -24,7 +23,7 @@ Future<void> checkMesh(FacePhoto model, void Function(String) say) async {
   final first = Stopwatch()..start();
   final photo = await finder.still(model.image);
   say('MEASURE: 얼굴 점 첫 찾기 ${first.elapsedMilliseconds}ms · 어긋남 ${off(photo.single)}');
-  expect(off(photo.single), lessThan(0.012), reason: '찍은 사진에서');
+  _need(off(photo.single) < 0.012, '찍은 사진에서 얼굴 점이 어긋남');
   for (final (name, frame) in [
     ('아이폰 프레임', bgraFrame(rgba, model.image.width)),
     ('안드로이드 앞 카메라 프레임', nv21Frame(rgba, model.image.width)),
@@ -40,18 +39,21 @@ Future<void> checkMesh(FacePhoto model, void Function(String) say) async {
     say(
       'MEASURE: 얼굴 점 $name 가운데 ${(took[10] / 1000).toStringAsFixed(1)}ms · 어긋남 ${off(g).toStringAsFixed(4)}',
     );
-    expect(off(g), lessThan(0.015), reason: name);
+    _need(off(g) < 0.015, '$name 에서 얼굴 점이 어긋남');
   }
   await finder.close();
 }
 
+/// `expect` 는 시험 틀 밖(mesh_probe_main)에서 부르면 그 자체로 터진다.
+void _need(bool ok, String why) => ok ? null : throw StateError(why);
+
 /// 얼굴 점 부품이 정말 도는지 보려고, 다른 찾기로 새면 바로 실패한다.
 class _NoFallback implements FrameFaceFinder {
   @override
-  Future<List<FaceGeometry>> find(CameraFrame frame) => fail('얼굴 점 부품이 안 켜짐');
+  Future<List<FaceGeometry>> find(CameraFrame frame) => throw StateError('얼굴 점 부품이 안 켜짐');
 
   @override
-  Future<List<FaceGeometry>> still(Image upright) => fail('얼굴 점 부품이 안 켜짐');
+  Future<List<FaceGeometry>> still(Image upright) => throw StateError('얼굴 점 부품이 안 켜짐');
 
   @override
   Future<void> close() async {}

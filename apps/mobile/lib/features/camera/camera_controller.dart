@@ -224,12 +224,21 @@ class CameraController extends Notifier<CameraViewState> {
   /// 여는 중에 [pause] 가 불렸으면 true — 다 열리자마자 다시 닫는다 (앱이 뒤로 간 사이 카메라를 쥐고 있지 않게).
   var _pauseWhenOpen = false;
 
+  /// 닫는 중이면 그 작업. 다 닫힌 다음에 열어야 한다 — 닫는 사이에 연 것으로 치면 까만 화면에 남는다.
+  Future<void>? get closing => _closing;
+  Future<void>? _closing;
+
   /// 권한 확인은 화면이 먼저 한다. 여기서는 권한이 있다고 보고 연다.
   Future<void> open({String? initialFilterId}) async {
+    _pauseWhenOpen = false;
+    if (_closing case final closing?) {
+      await closing;
+      // 기다리는 사이 나갔거나 앱이 또 뒤로 갔다.
+      if (!ref.mounted || _pauseWhenOpen) return;
+    }
     if (initialFilterId != null) {
       state = state.copyWith(index: state.order.indexOf(initialFilterId));
     }
-    _pauseWhenOpen = false;
     state = state.copyWith(status: CameraStatus.opening, error: () => null);
     final settings = ref.read(appSettingsProvider);
     try {
@@ -241,21 +250,30 @@ class CameraController extends Notifier<CameraViewState> {
           silent: !settings.highQualityCapture,
         ),
       );
+      // 여는 사이 화면을 나갔다: 닫기는 엔진이 줄 세워 두었다 (FallbackCameraEngine).
+      if (!ref.mounted) return;
       if (_pauseWhenOpen) {
         _pauseWhenOpen = false;
         await _engine.close().catchError((Object _) {});
+        if (!ref.mounted) return;
         state = state.copyWith(status: CameraStatus.idle);
         return;
       }
       _events ??= _engine.events.listen(_onEvent, onError: (_) {});
       // 세션을 새로 열면 렌즈가 1배로 돌아온다.
+      _zoom = 1;
       state = state.copyWith(status: CameraStatus.ready, session: session, zoom: 1);
+      // 찍은 사진을 보던 중에 앱을 다녀왔으면 다시 쉰다.
+      if (state.lastCapture != null || state.lastVideo != null) _cover(on: true);
       await _pushFilter();
       // 기기 등급을 알아야 얼굴형(q2↑)을 넣을지 정한다. 못 읽으면 q1 (cameraTierProvider).
       await ref.read(cameraTierProvider.future);
+      if (!ref.mounted) return;
       await _pushBeauty();
+      if (!ref.mounted) return;
       await _engine.setFaceEffect(state.faceEffect);
     } on EngineException catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(status: CameraStatus.failed, error: () => e.code);
     }
   }
@@ -263,27 +281,54 @@ class CameraController extends Notifier<CameraViewState> {
   void markNeedsPermission() => state = state.copyWith(status: CameraStatus.needsPermission);
 
   Future<void> pause() async {
+    // 이미 닫는 중이면 같이 기다린다 (앱이 뒤로 갈 때 세 번 불린다).
+    if (_closing case final closing?) {
+      _pauseWhenOpen = true;
+      return await closing;
+    }
     if (state.status == CameraStatus.opening) {
       _pauseWhenOpen = true;
       return;
     }
     if (state.status != CameraStatus.ready) return;
-    // 찍는 중에 앱이 뒤로 가면 거기까지 찍은 것으로 끝낸다 (버리지 않는다).
-    if (state.recording != null) await finishVideo();
-    await _engine.close().catchError((Object _) {});
-    state = state.copyWith(status: CameraStatus.idle);
+    await (_closing = _close().whenComplete(() => _closing = null));
   }
 
+  Future<void> _close() async {
+    final engine = _engine;
+    // 찍는 중에 앱이 뒤로 가면 거기까지 찍은 것으로 끝낸다 (버리지 않는다).
+    if (state.recording != null) await finishVideo();
+    await engine.close().catchError((Object _) {});
+    if (ref.mounted) state = state.copyWith(status: CameraStatus.idle);
+  }
+
+  bool _flipping = false;
+
   Future<void> flip() async {
+    // 바꾸는 중에 또 누른 것은 흘린다 (연달아 누르면 카메라 두 개가 한꺼번에 열린다).
+    if (_flipping) return;
+    _flipping = true;
+    try {
+      await _flip();
+    } finally {
+      _flipping = false;
+    }
+  }
+
+  Future<void> _flip() async {
     final lens = state.lens == CameraLens.front ? CameraLens.rear : CameraLens.front;
     _analytics.cameraSwitchLens(lens: EvCameraSwitchLensLens.values.byName(lens.name));
     state = state.copyWith(lens: lens);
     if (state.status != CameraStatus.ready) return;
     try {
-      state = state.copyWith(session: await _engine.switchLens(lens), zoom: 1);
+      final session = await _engine.switchLens(lens);
+      if (!ref.mounted) return;
+      _zoom = 1;
+      state = state.copyWith(session: session, zoom: 1);
       // 렌즈마다 강도와 LUT(전면 전용)가 다르다.
       await _pushFilter();
     } on EngineException catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(status: CameraStatus.failed, error: () => e.code);
     }
   }
@@ -521,7 +566,18 @@ class CameraController extends Notifier<CameraViewState> {
       final f = state.filter;
       final layer = state.layerAt(state.index);
       final amount = layer.intensity;
-      var r = await _engine.capture();
+      final engine = _engine;
+      final live = switch (engine) {
+        final LiveCameraView v when v.liveLook != null => v,
+        _ => null,
+      };
+      // 찍는 순간의 얼굴·효과 (파일을 만드는 동안 폰을 내리면 얼굴이 사라진다 → PRO 효과가 든 사진이 무료로 저장됐다).
+      final worn = state.faces.isEmpty ? null : state.faceEffect;
+      var r = await engine.capture();
+      if (!ref.mounted) {
+        _drop(r);
+        return null;
+      }
       // 엔진이 어떤 필터를 입혔는지 모르면(원본을 못 남기는 엔진) 찍는 순간의 카메라 필터로 채운다 →
       // 저장 판정(PRO 필터)이 빠지지 않게.
       if (r.filterId == null && f != null && amount > 0) {
@@ -548,11 +604,18 @@ class CameraController extends Notifier<CameraViewState> {
         state = state.copyWith(capturing: false);
         return r;
       }
-      final fx = state.faces.isEmpty ? null : state.faceEffect;
+      // 실시간 엔진은 무엇을 그려 넣었는지 안다.
+      final fx = live == null ? worn : live.drawnFaceEffect;
+      _cover(on: true);
       state = state.copyWith(capturing: false, lastCapture: () => r, capturedFaceEffect: () => fx);
       return r;
-    } on EngineException catch (e) {
-      state = state.copyWith(capturing: false, error: () => e.code);
+    } on Object catch (e) {
+      // 저장기 둘을 같이 돌려서 오류가 묶여 올 때도 있다 → 무엇이든 셔터는 되살린다.
+      if (!ref.mounted) return null;
+      state = state.copyWith(
+        capturing: false,
+        error: () => e is EngineException ? e.code : EngineErrorCode.unknown,
+      );
       return null;
     }
   }
@@ -649,6 +712,7 @@ class CameraController extends Notifier<CameraViewState> {
         loop: false,
         filterId: state.slot.trackId,
       );
+      _cover(on: true);
       state = state.copyWith(recording: () => null, lastVideo: () => shot);
     } on EngineException catch (e) {
       state = state.copyWith(recording: () => null, error: () => e.code);
@@ -700,6 +764,7 @@ class CameraController extends Notifier<CameraViewState> {
         filterId: state.slot.trackId,
       );
       idle();
+      _cover(on: true);
       state = state.copyWith(lastVideo: () => shot);
       return true;
     } on EngineException {
@@ -717,6 +782,7 @@ class CameraController extends Notifier<CameraViewState> {
     final shot = state.lastVideo;
     if (shot == null) return;
     state = state.copyWith(lastVideo: () => null);
+    _cover(on: false);
     for (final path in [shot.path, ?_baked?.path]) {
       unawaited(File(path).delete().then((_) {}, onError: (Object _) {}));
     }
@@ -799,9 +865,23 @@ class CameraController extends Notifier<CameraViewState> {
   Future<void> setZoom(double ratio) async {
     if (state.status != CameraStatus.ready) return;
     final z = ratio.clamp(1.0, state.maxZoom);
-    if (z == state.zoom) return;
-    state = state.copyWith(zoom: z);
+    if (z == _zoom) return;
+    _zoom = z;
+    // 화면에는 소수 한 자리까지만 보인다 → 그 글자가 바뀔 때만 화면을 다시 짓는다 (손가락을 움직일 때마다가 아니라).
+    if (z == 1 || z.toStringAsFixed(1) != state.zoom.toStringAsFixed(1) || state.zoom == 1) {
+      state = state.copyWith(zoom: z);
+    }
     await _engine.setZoom(z).catchError((Object _) {});
+  }
+
+  /// 지금 진짜 배율 ([CameraViewState.zoom] 은 화면에 보이는 만큼만 바뀐다).
+  double get zoom => _zoom;
+  double _zoom = 1;
+
+  /// 셔터에 손이 닿았다 → 프레임을 미리 받아 둔다.
+  void readyToShoot() {
+    if (state.status != CameraStatus.ready) return;
+    if (_engine case final LiveCameraView v when v.liveLook != null) v.readyToShoot();
   }
 
   /// 탭한 곳에 초점. [x]·[y] 는 프리뷰 기준 0~1.
@@ -810,8 +890,24 @@ class CameraController extends Notifier<CameraViewState> {
     await _engine.setFocusPoint(x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)).catchError((Object _) {});
   }
 
-  void clearCapture() =>
-      state = state.copyWith(lastCapture: () => null, capturedFaceEffect: () => null);
+  /// 확인 화면이 미리보기를 가렸다·걷혔다.
+  void _cover({required bool on}) {
+    if (_engine case final LiveCameraView v) v.setCovered(covered: on);
+  }
+
+  /// 확인 화면을 닫는다. 찍은 파일도 지운다 (저장한 것은 앨범에 따로 있다). [keep] = 아직 쓰는 파일 (편집기가 연다·저장 중이다).
+  void clearCapture({Set<String?> keep = const {}}) {
+    final shot = state.lastCapture;
+    state = state.copyWith(lastCapture: () => null, capturedFaceEffect: () => null);
+    _cover(on: false);
+    if (shot != null) _drop(shot, keep: keep);
+  }
+
+  static void _drop(CaptureResult shot, {Set<String?> keep = const {}}) {
+    for (final path in {shot.path, ?shot.rawPath}.difference(keep)) {
+      unawaited(File(path).delete().then((_) {}, onError: (Object _) {}));
+    }
+  }
 
   /// 확인 화면 [저장]. 편집기 저장과 같은 판정(PaywallGate.export)·같은 저장기·같은 보관함 순서.
   /// 입히기 전 사진([CaptureResult.rawPath])이 있으면 그 위에 필터를 다시 입혀 저장한다.
@@ -1041,6 +1137,10 @@ class CameraController extends Notifier<CameraViewState> {
   void _onEvent(EngineEvent e) {
     switch (e) {
       case FacesDetected(:final faces):
+        // 얼굴은 1초에 서른 번까지 온다. 화면이 보는 건 얼굴이 있나·안경을 썼나뿐이라 그게 바뀔 때만 알린다
+        // (자리는 미리보기가 LiveLook.faces 로 따로 받는다).
+        final glasses = faces.any((f) => f.wearsGlasses);
+        if (faces.isEmpty == state.faces.isEmpty && glasses == state.anyFaceWearsGlasses) return;
         state = state.copyWith(faces: faces);
         // 실제 안경을 쓴 얼굴에는 가상 안경을 겹치지 않는다 (설계서 19.9).
         if (state.faceEffect?.isGlasses ?? false) {

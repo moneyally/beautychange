@@ -37,13 +37,14 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
   final ValueNotifier<double?> _twinkle = ValueNotifier(null);
   Timer? _beating;
   int _perTurn = 0;
-  int _step = 0;
+  double _step = 0;
   bool _shown = true;
 
   @override
   void initState() {
     super.initState();
     widget.look.addListener(_onLook);
+    widget.look.faces.addListener(_onFaces);
     unawaited(_load());
     _onLook();
   }
@@ -65,7 +66,9 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
     super.didUpdateWidget(old);
     if (!identical(old.look, widget.look)) {
       old.look.removeListener(_onLook);
+      old.look.faces.removeListener(_onFaces);
       widget.look.addListener(_onLook);
+      widget.look.faces.addListener(_onFaces);
       _onLook();
     }
   }
@@ -113,21 +116,43 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
     _beating?.cancel();
     _beating = null;
     // 빠르기가 바뀌어도 보던 자리에서 잇는다.
-    if (_perTurn > 0) _step = _step * perTurn ~/ _perTurn;
+    if (_perTurn > 0) _step = _step * perTurn / _perTurn;
     _perTurn = perTurn;
     if (perTurn == 0) {
       _twinkle.value = null;
       return;
     }
-    _beating = Timer.periodic(BcMotion.twinkle * (1 / perTurn), (_) {
-      _step = (_step + 1) % (perTurn * faceFxTurns);
-      _twinkle.value = _step / perTurn;
-    });
+    _beat();
+  }
+
+  final Stopwatch _sinceBeat = Stopwatch();
+
+  /// 다음 박자를 한 번 건다.
+  void _beat() {
+    final each = BcMotion.twinkle * (1 / _perTurn);
+    _sinceBeat
+      ..reset()
+      ..start();
+    _beating = Timer(each, () => _advance(1));
+  }
+
+  void _advance(double beats) {
+    _step = (_step + beats) % (_perTurn * faceFxTurns);
+    _twinkle.value = _step / _perTurn;
+    _beating?.cancel();
+    _beat();
+  }
+
+  /// 새 얼굴 자리가 오면 어차피 다시 그린다 → 그때 박자도 같이 넘긴다. 따로 넘기면 카메라·필터까지 한 번 더 그린다.
+  void _onFaces() {
+    if (_perTurn == 0 || !(_beating?.isActive ?? false)) return;
+    _advance(_sinceBeat.elapsedMicroseconds / (BcMotion.twinkle.inMicroseconds / _perTurn));
   }
 
   @override
   void dispose() {
     widget.look.removeListener(_onLook);
+    widget.look.faces.removeListener(_onFaces);
     _beating?.cancel();
     _twinkle.dispose();
     super.dispose();
@@ -156,6 +181,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
       (l, r, look.split, skin),
       (fx.soft, fx.softSize, fx.bloom, fx.bloomSize, fx.halation),
       eyes == null ? '' : eyes.join(','),
+      look.moving,
     );
     if (key == _filterKey) return _lastFilter;
     _filterKey = key;
@@ -168,6 +194,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
       skin: skin,
       fx: fx,
       eyes: eyes,
+      moving: look.moving,
     );
     return _lastFilter = ui.ImageFilter.shader(shader);
   }

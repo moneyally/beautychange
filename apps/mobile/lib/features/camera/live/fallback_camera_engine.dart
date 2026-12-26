@@ -31,7 +31,33 @@ class FallbackCameraEngine
   bool setAspectRatio(double ratio) => identical(_active, live) && live.setAspectRatio(ratio);
 
   @override
-  Future<CameraSession> open(CameraConfig config) async {
+  void readyToShoot() => live.readyToShoot();
+
+  @override
+  void setCovered({required bool covered}) => live.setCovered(covered: covered);
+
+  @override
+  FaceEffectDef? get drawnFaceEffect => live.drawnFaceEffect;
+
+  /// 열기·렌즈 바꾸기·닫기는 부른 차례대로 하나씩. 겹치면 카메라 두 개가 서로를 덮어써서, 화면을 나갔는데 켜진 채 남거나
+  /// 앞뒤가 뒤바뀐다. 여는 도중에 닫으라고 하면 다 열린 다음에 닫는다.
+  Future<void>? _line;
+  Future<T> _inLine<T>(Future<T> Function() job) {
+    final busy = _line;
+    // 앞에 아무도 없으면 바로 한다.
+    final done = busy == null ? job() : busy.then((_) => job());
+    late final Future<void> mine;
+    mine = done.then((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(_line, mine)) _line = null;
+    });
+    _line = mine;
+    return done;
+  }
+
+  @override
+  Future<CameraSession> open(CameraConfig config) => _inLine(() => _open(config));
+
+  Future<CameraSession> _open(CameraConfig config) async {
     if (identical(_active, live)) return _use(live, await live.open(config));
     try {
       return _use(native, await native.open(config));
@@ -51,7 +77,7 @@ class FallbackCameraEngine
   }
 
   @override
-  Future<CameraSession> switchLens(CameraLens lens) => _current.switchLens(lens);
+  Future<CameraSession> switchLens(CameraLens lens) => _inLine(() => _current.switchLens(lens));
 
   @override
   Future<void> setFilter(FilterLayer left, {FilterLayer? right, double split = 1}) =>
@@ -99,7 +125,7 @@ class FallbackCameraEngine
   Future<void> setFocusPoint(double x, double y) => _current.setFocusPoint(x, y);
 
   @override
-  Future<void> close() => _current.close();
+  Future<void> close() => _inLine(() => _current.close());
 
   @override
   Stream<EngineEvent> get events => _events.stream;

@@ -94,7 +94,7 @@ void main() {
     await tester.runAsync(
       () => precacheImage(picture, tester.element(find.byType(Scaffold).first)),
     );
-    source.onFrame!(frame);
+    source.show(frame);
     await rest(40);
     await shot('v1_ready');
     final finger = await tester.startGesture(

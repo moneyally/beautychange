@@ -58,7 +58,6 @@ class MeshNet {
 
   /// 바로 선 그림 0~1 자리의 (x, y, z) × 478, 얼굴마다. z 는 가로를 1 로 본 깊이. [fresh] = 앞 장면과 상관없는 사진.
   List<Float32List> find(CameraFrame frame, {bool fresh = false}) {
-    final px = _Pixels(frame);
     var boxes = fresh ? const <_Box>[] : _boxes;
     if (boxes.isEmpty || (boxes.length < maxFaces && ++_since >= _lookEvery)) {
       _since = 0;
@@ -66,14 +65,14 @@ class MeshNet {
       // 하나도 없으면 아주 애매한 자리(화면 밖으로 잘린 얼굴)까지 본다. 쉬지 않고 하면 뜨거우니 가끔만.
       final dig = boxes.isEmpty && (fresh || _doubts++ % _doubtEvery == 0);
       var checks = 0;
-      for (final (score, b) in _look(px)) {
+      for (final (score, b) in _look(frame)) {
         if (boxes.length >= maxFaces) break;
         if (boxes.any(b.covers)) continue;
         if (score >= _sure) {
           boxes.add(b);
         } else if (score >= _maybe || (dig && boxes.isEmpty && checks < _checkMost)) {
           checks++;
-          if (_settles(px, b) case final found? when !boxes.any(found.covers)) boxes.add(found);
+          if (_settles(frame, b) case final found? when !boxes.any(found.covers)) boxes.add(found);
         }
       }
       if (boxes.isNotEmpty) _doubts = 0;
@@ -81,9 +80,9 @@ class MeshNet {
     final out = <Float32List>[];
     final next = <_Box>[];
     for (final box in boxes) {
-      final points = _trace(px, box);
+      final points = _trace(frame, box);
       if (points == null) continue;
-      final follow = _Box.around(points, px.w, px.h);
+      final follow = _Box.around(points, frame.uprightWidth, frame.uprightHeight);
       // 두 네모가 한 얼굴로 모이면 하나만.
       if (next.any(follow.covers)) continue;
       next.add(follow);
@@ -113,17 +112,18 @@ class MeshNet {
 
   /// 애매한 네모가 진짜 얼굴이면 자리 잡은 네모. 진짜 얼굴은 찾은 점으로 네모를 다시 잡아도 점이 제자리에 머물고,
   /// 얼굴처럼 보인 무늬(음식·손)는 볼 때마다 미끄러진다 — 견본 97장에서 잰 값.
-  _Box? _settles(_Pixels px, _Box from) {
+  _Box? _settles(CameraFrame px, _Box from) {
+    final (w, h) = (px.uprightWidth, px.uprightHeight);
     var box = from;
     Float32List? last;
     for (var k = 0; k < 3; k++) {
       final p = _trace(px, box);
       if (p == null) return null;
-      final next = _Box.around(p, px.w, px.h);
+      final next = _Box.around(p, w, h);
       if (last != null) {
         var sum = 0.0;
         for (var i = 0; i < p.length; i += 3) {
-          sum += (p[i] - last[i]).abs() * px.w + (p[i + 1] - last[i + 1]).abs() * px.h;
+          sum += (p[i] - last[i]).abs() * w + (p[i + 1] - last[i + 1]).abs() * h;
         }
         if (sum / (2 * count) / (next.side / _Box.room) > 0.025) return null;
       }
@@ -134,30 +134,13 @@ class MeshNet {
   }
 
   /// (점수, 네모) — 점수가 높은 차례.
-  List<(double, _Box)> _look(_Pixels px) {
+  List<(double, _Box)> _look(CameraFrame px) {
     const n = _finderSide;
-    // 비율을 지키며 가운데 담고 남는 데는 검정.
-    final side = math.max(px.w, px.h).toDouble();
-    final left = (side - px.w) / 2;
-    final top = (side - px.h) / 2;
-    final input = Float32List(n * n * 3);
-    final cell = side / n;
-    var i = 0;
-    for (var y = 0; y < n; y++) {
-      for (var x = 0; x < n; x++) {
-        var (r, g, b) = (0, 0, 0);
-        // 크게 줄이는 것이라 칸 안 네 곳을 고르게 본다 (한 점만 보면 자글거린다).
-        for (final (dx, dy) in const [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)]) {
-          final c = px.at(((x + dx) * cell - left).floor(), ((y + dy) * cell - top).floor());
-          r += (c >> 16) & 255;
-          g += (c >> 8) & 255;
-          b += c & 255;
-        }
-        input[i++] = r / 510 - 1;
-        input[i++] = g / 510 - 1;
-        input[i++] = b / 510 - 1;
-      }
-    }
+    // 비율을 지키며 가운데 담고 남는 데는 검정 ([letterboxed]).
+    final side = math.max(px.uprightWidth, px.uprightHeight).toDouble();
+    final left = (side - px.uprightWidth) / 2;
+    final top = (side - px.uprightHeight) / 2;
+    final input = letterboxed(px, n: n);
     _finder.getInputTensor(0).data = input.buffer.asUint8List();
     _finder.invoke();
     final raw = _floats(_finder.getOutputTensor(0), 896 * 16);
@@ -209,40 +192,12 @@ class MeshNet {
 
   // ───── 점 478개 (256×256) ─────
 
-  Float32List? _trace(_Pixels px, _Box box) {
+  Float32List? _trace(CameraFrame px, _Box box) {
     const n = _meshSide;
-    final input = Float32List(n * n * 3);
     final cell = box.side / n;
     final (c, s) = (math.cos(box.turn) * cell, math.sin(box.turn) * cell);
-    var i = 0;
-    for (var y = 0; y < n; y++) {
-      final v = y + 0.5 - n / 2;
-      var sx = box.cx + (0.5 - n / 2) * c - v * s - 0.5;
-      var sy = box.cy + (0.5 - n / 2) * s + v * c - 0.5;
-      for (var x = 0; x < n; x++, sx += c, sy += s) {
-        final x0 = sx.floor();
-        final y0 = sy.floor();
-        final fx = sx - x0;
-        final fy = sy - y0;
-        final a = px.near(x0, y0);
-        final b = px.near(x0 + 1, y0);
-        final d = px.near(x0, y0 + 1);
-        final e = px.near(x0 + 1, y0 + 1);
-        final (wa, wb, wd, we) = (
-          (1 - fx) * (1 - fy) / 255,
-          fx * (1 - fy) / 255,
-          (1 - fx) * fy / 255,
-          fx * fy / 255,
-        );
-        for (var k = 16; k >= 0; k -= 8) {
-          input[i++] =
-              ((a >> k) & 255) * wa +
-              ((b >> k) & 255) * wb +
-              ((d >> k) & 255) * wd +
-              ((e >> k) & 255) * we;
-        }
-      }
-    }
+    final (w, h) = (px.uprightWidth, px.uprightHeight);
+    final input = tiltedSquare(px, cx: box.cx, cy: box.cy, side: box.side, turn: box.turn, n: n);
     _mesh.getInputTensor(0).data = input.buffer.asUint8List();
     _mesh.invoke();
     if (_floats(_mesh.getOutputTensor(1), 1)[0] < 0.5) return null;
@@ -251,9 +206,9 @@ class MeshNet {
     for (var k = 0; k < count * 3; k += 3) {
       final u = raw[k] - n / 2;
       final v = raw[k + 1] - n / 2;
-      out[k] = (box.cx + u * c - v * s) / px.w;
-      out[k + 1] = (box.cy + u * s + v * c) / px.h;
-      out[k + 2] = raw[k + 2] * cell / px.w;
+      out[k] = (box.cx + u * c - v * s) / w;
+      out[k + 1] = (box.cy + u * s + v * c) / h;
+      out[k + 2] = raw[k + 2] * cell / w;
     }
     return out;
   }
@@ -296,43 +251,6 @@ class _Box {
   bool covers(_Box o) {
     final d = math.sqrt((cx - o.cx) * (cx - o.cx) + (cy - o.cy) * (cy - o.cy));
     return d < math.max(side, o.side) * 0.3;
-  }
-}
-
-/// 바로 선 그림의 한 점을 색 하나(0xRRGGBB)로. 점마다 갈림길을 줄이려고 프레임 모양을 미리 풀어 둔다.
-class _Pixels {
-  new(CameraFrame f) : w = f.uprightWidth, h = f.uprightHeight, _frame = f {
-    final (x0, y0) = f.sensorAt(0, 0);
-    final (xr, yr) = f.sensorAt(1, 0);
-    final (xd, yd) = f.sensorAt(0, 1);
-    _x0 = x0;
-    _y0 = y0;
-    _ax = xr - x0;
-    _ay = yr - y0;
-    _bx = xd - x0;
-    _by = yd - y0;
-  }
-
-  final int w;
-  final int h;
-  final CameraFrame _frame;
-  late final int _x0;
-  late final int _y0;
-  late final int _ax;
-  late final int _ay;
-  late final int _bx;
-  late final int _by;
-
-  /// 밖은 검정.
-  int at(int x, int y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : _read(x, y);
-
-  /// 밖은 가장 가까운 가장자리.
-  int near(int x, int y) =>
-      _read(x < 0 ? 0 : (x >= w ? w - 1 : x), y < 0 ? 0 : (y >= h ? h - 1 : y));
-
-  int _read(int x, int y) {
-    final (r, g, b) = _frame.rgbAt(_x0 + _ax * x + _bx * y, _y0 + _ay * x + _by * y);
-    return r << 16 | g << 8 | b;
   }
 }
 

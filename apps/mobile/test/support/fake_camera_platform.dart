@@ -12,6 +12,10 @@ class FakeCameraPlatform extends CameraPlatform with MockPlatformInterfaceMixin 
   final List<Offset?> focusPoints = [];
   final List<Offset?> exposurePoints = [];
   bool flashFails = false;
+  bool lockFails = false;
+
+  /// 놓은 카메라 번호.
+  final List<int> disposed = [];
   final _init = StreamController<CameraInitializedEvent>.broadcast();
 
   static const cameras = [
@@ -59,7 +63,9 @@ class FakeCameraPlatform extends CameraPlatform with MockPlatformInterfaceMixin 
   }
 
   @override
-  Future<void> lockCaptureOrientation(int cameraId, DeviceOrientation orientation) async {}
+  Future<void> lockCaptureOrientation(int cameraId, DeviceOrientation orientation) async {
+    if (lockFails) throw CameraException('lockFailed', 'busy');
+  }
 
   @override
   Future<double> getMaxZoomLevel(int cameraId) async => 8;
@@ -101,7 +107,7 @@ class FakeCameraPlatform extends CameraPlatform with MockPlatformInterfaceMixin 
   final _frames = StreamController<CameraImageData>.broadcast();
 
   @override
-  Future<void> dispose(int cameraId) async {}
+  Future<void> dispose(int cameraId) async => disposed.add(cameraId);
 
   @override
   Widget buildPreview(int cameraId) => const SizedBox.shrink();

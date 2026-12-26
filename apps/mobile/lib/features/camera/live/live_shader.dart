@@ -65,6 +65,7 @@ ui.FragmentShader liveShader(
   double split = 1,
   Skin skin = noSkin,
   Float64List? eyes,
+  bool moving = false,
 }) {
   final shader = program.fragmentShader()
     ..setFloat(2, left.$1)
@@ -93,6 +94,8 @@ ui.FragmentShader liveShader(
   for (var i = 0; i < maxEyes * 4; i++) {
     shader.setFloat(21 + i, eyes?[i] ?? 0);
   }
+  // 손으로 넘기는 동안만 가볍게 (멈추면 저장본과 같은 그림).
+  shader.setFloat(21 + maxEyes * 4, moving ? 1 : 0);
   return shader;
 }
 

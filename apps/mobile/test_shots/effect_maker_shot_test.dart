@@ -109,7 +109,7 @@ void main() {
     await tester.runAsync(
       () => precacheImage(picture, tester.element(find.byType(Scaffold).first)),
     );
-    source.onFrame!(frame);
+    source.show(frame);
     await rest(30);
     Future<void> tap(String key, [int n = 12]) async {
       final f = find.byKey(ValueKey(key));
@@ -125,7 +125,7 @@ void main() {
       }
       await tester.ensureVisible(f);
       await tester.tap(f);
-      source.onFrame!(frame);
+      source.show(frame);
       await rest(n);
     }
 
@@ -164,7 +164,7 @@ void main() {
     await tap('editor.swatch.#C6A2FF');
     await shot('k5_charm');
     await tap('maker.save', 60);
-    source.onFrame!(frame);
+    source.show(frame);
     await rest(60);
     await shot('k6_saved');
     await tester.pumpWidget(const SizedBox());

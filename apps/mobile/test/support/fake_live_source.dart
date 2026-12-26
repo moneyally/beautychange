@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beautychange/features/camera/live/camera_frame.dart';
 import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:edit_core/edit_core.dart';
@@ -46,9 +48,18 @@ class FakeCameraSource implements CameraSource {
   Widget preview() =>
       picture ?? const ColoredBox(key: ValueKey('fake.preview'), color: Color(0xFF808080));
 
+  /// 지금 비치는 장면. 진짜 카메라처럼, 쉬다가 다시 받기 시작하면 바로 이 장면이 온다.
+  CameraFrame? _scene;
+  void show(CameraFrame scene) {
+    _scene = scene;
+    onFrame?.call(scene);
+  }
+
   @override
-  Future<void> startFrames(void Function(CameraFrame frame) onFrame) async =>
-      this.onFrame = onFrame;
+  Future<void> startFrames(void Function(CameraFrame frame) onFrame) async {
+    this.onFrame = onFrame;
+    if (_scene case final scene?) scheduleMicrotask(() => this.onFrame?.call(scene));
+  }
 
   @override
   Future<void> stopFrames() async => onFrame = null;

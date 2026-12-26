@@ -248,7 +248,7 @@ void main() {
 
     Future<void> hold(WidgetTester tester, double x, {int n = 7}) async {
       for (var i = 0; i < n; i++) {
-        source.onFrame!(at(x, 0));
+        source.show(at(x, 0));
         await tester.pump(const Duration(milliseconds: 80));
       }
     }

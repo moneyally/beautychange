@@ -116,8 +116,8 @@ class Sprinkle {
     if (n <= 0) return;
     final more = math.max(0, amount - 1);
     final size = math.max(_size * (1 + more * 0.45), 1.4 / f.e);
-    final body = _Batch(n);
-    final light = _Batch(n * 3);
+    final body = _Batch.body..start(n);
+    final light = _Batch.light..start(n * 3);
     final wave = t * 2 * math.pi;
     final h = f.head;
     final turn = f.roll;
@@ -556,17 +556,24 @@ class _Grains {
   }
 }
 
-/// 한 번에 그리는 묶음 (drawRawAtlas).
+/// 한 번에 그리는 묶음 (drawRawAtlas). 그릴 때 엔진이 값을 베껴 가므로(display_list DlCanvas.DrawAtlas) 칸은 계속 다시 쓴다 —
+/// 새로 만들면 한 겹에 0.9MB 를 1초에 서른 번 버린다.
 class _Batch {
-  new(int most)
-    : _at = Float32List(most * 4),
-      _cell = Float32List(most * 4),
-      _color = Int32List(most);
+  static final body = _Batch();
+  static final light = _Batch();
 
-  final Float32List _at;
-  final Float32List _cell;
-  final Int32List _color;
+  Float32List _at = Float32List(0);
+  Float32List _cell = Float32List(0);
+  Int32List _color = Int32List(0);
   int _n = 0;
+
+  void start(int most) {
+    _n = 0;
+    if (_color.length >= most) return;
+    _at = Float32List(most * 4);
+    _cell = Float32List(most * 4);
+    _color = Int32List(most);
+  }
 
   void put(
     int cell,

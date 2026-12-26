@@ -2,6 +2,7 @@ import 'package:beautychange/features/camera/live/camera_source.dart';
 import 'package:camera/camera.dart' show CameraPreview;
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,6 +27,13 @@ void main() {
     final info = await s.open(CameraLens.front);
     expect(info.lens, CameraLens.front);
     await s.close();
+  });
+
+  test('열다가 막히면 쥐고 있던 카메라를 놓고 알린다', () async {
+    platform.lockFails = true;
+    final s = PluginCameraSource();
+    await expectLater(s.open(CameraLens.front), throwsA(isA<PlatformException>()));
+    expect(platform.disposed, [2]);
   });
 
   testWidgets('미리보기가 떠 있는 채로 카메라를 닫아도 꺼진 카메라를 그리지 않는다', (tester) async {

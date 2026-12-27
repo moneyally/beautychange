@@ -183,7 +183,31 @@ pub struct Ctx<'a> {
     pub kept: Option<Turn>,
     /// 되물어도 되는지. 소담 카드에 답해서 온 말이면 false (연달아 카드를 띄우지 않게).
     pub can_ask: bool,
+    /// 그림이 다 떨어져 말로만 돕는 작업 (ADR 0076). 그리기 도구를 못 부른다.
+    pub no_draw: bool,
 }
+
+impl Ctx<'_> {
+    fn allow(&self) -> Allow {
+        if self.no_draw {
+            Allow::AskOnly
+        } else if self.can_ask {
+            Allow::All
+        } else {
+            Allow::DrawOnly
+        }
+    }
+
+    /// 그림도 되물음도 안 되는 차례 (그림이 떨어졌는데 카드에 답한 말) → 도구 없이 답만.
+    fn no_tools(&self) -> bool {
+        self.no_draw && !self.can_ask
+    }
+}
+
+/// 그림이 다 떨어진 작업에서 이번 말 앞에 붙이는 안내 (데이터 칸 밖, 규칙과 같은 말투).
+pub const NO_DRAW_NOTE: &str = "This user has no pictures left right now, so you cannot make one this turn. \
+Still help fully in words: say what you would change, give advice, or ask one short question. \
+Do not mention paying, prices or credits; the app shows how to get more pictures.";
 
 /// 보이는 글자 수로 자른다 (한글·이모지가 반쪽 나지 않게).
 pub fn clip(s: &str, max: usize) -> String {
@@ -418,20 +442,39 @@ fn model_name(ctx: &Ctx) -> String {
 /// allowed_tools 를 API 가 거절하면 이 프로세스에선 도구 목록을 줄이는 예전 방식으로 (소담 llm.allowed_off).
 static ALLOWED_OFF: AtomicBool = AtomicBool::new(false);
 
+/// 이번 라운드에 부를 수 있는 도구. 싣는 목록은 늘 같고 `allowed_tools` 로만 좁힌다 (캐시).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Allow {
+    All,
+    /// 카드에 답한 말 → 되묻기는 부르지 못하게.
+    DrawOnly,
+    /// 그림이 다 떨어짐(ADR 0076) → 그리기는 못 하고 되묻기만.
+    AskOnly,
+}
+
+impl Allow {
+    fn name(self) -> &'static str {
+        match self {
+            Allow::DrawOnly => "make_image",
+            _ => "ask_user",
+        }
+    }
+}
+
 /// 한 라운드 요청 본문 (소담 llm.think 와 같은 모양).
 /// 도구 목록은 늘 같게 싣는다 (도구는 캐시되는 앞부분 맨 앞이라 바꾸면 캐시가 다 깨진다, 소담 tools.offered).
-/// `tools` false = 도구 없이 답만 (`none`), `ask` false = 카드에 답한 말 → 되묻기는 부르지 못하게 (`allowed_tools`).
-pub fn round_body(model: &str, input: &[Value], tools: bool, summary: bool, ask: bool) -> Value {
+/// `tools` false = 도구 없이 답만 (`none`), [Allow] 로 부를 수 있는 도구를 좁힌다 (`allowed_tools`).
+pub fn round_body(model: &str, input: &[Value], tools: bool, summary: bool, allow: Allow) -> Value {
     let mut reasoning = json!({ "effort": "low" });
     if summary {
         reasoning["summary"] = json!("auto");
     }
-    let narrow = !ask && ALLOWED_OFF.load(Ordering::Relaxed);
+    let narrow = allow != Allow::All && ALLOWED_OFF.load(Ordering::Relaxed);
     let tool_choice = if !tools {
         json!("none")
-    } else if !ask && !narrow {
+    } else if allow != Allow::All && !narrow {
         json!({ "type": "allowed_tools", "mode": "auto",
-            "tools": [{ "type": "function", "name": "make_image" }] })
+            "tools": [{ "type": "function", "name": allow.name() }] })
     } else {
         json!("auto")
     };
@@ -443,7 +486,11 @@ pub fn round_body(model: &str, input: &[Value], tools: bool, summary: bool, ask:
         // 생각 글자도 이 상한에 든다.
         "max_output_tokens": 4000,
         "text": { "verbosity": "low" },
-        "tools": if narrow { json!([tool_schema()]) } else { json!([tool_schema(), ask_schema()]) },
+        "tools": match (narrow, allow) {
+            (true, Allow::DrawOnly) => json!([tool_schema()]),
+            (true, _) => json!([ask_schema()]),
+            _ => json!([tool_schema(), ask_schema()]),
+        },
         "tool_choice": tool_choice,
         "parallel_tool_calls": false,
         "input": input,
@@ -854,7 +901,13 @@ async fn ask_round(
 ) -> Result<Reply, EditError> {
     for _ in 0..5 {
         let summary = !SUMMARY_OFF.load(Ordering::Relaxed);
-        let body = round_body(&model_name(ctx), input, tools, summary, ctx.can_ask);
+        let body = round_body(
+            &model_name(ctx),
+            input,
+            tools && !ctx.no_tools(),
+            summary,
+            ctx.allow(),
+        );
         live.lock().unwrap().text.clear();
         let on_live = live.clone();
         let on = move |p: Chunk<'_>| {
@@ -901,7 +954,7 @@ async fn ask_round(
             }
             Ok(Err(EditError::Fatal(m))) if super::cache::turn_off(&m) => {}
             Ok(Err(EditError::Fatal(m)))
-                if !ctx.can_ask
+                if ctx.allow() != Allow::All
                     && tool_choice_rejected(&m)
                     && !ALLOWED_OFF.swap(true, Ordering::Relaxed) =>
             {
@@ -1121,12 +1174,11 @@ async fn learn(ctx: &Ctx<'_>) -> Option<(Vec<super::memory::Remember>, Vec<Strin
 
 async fn run_turn(ctx: &Ctx<'_>, live: &Arc<Mutex<Live>>) -> Result<Vec<Vec<u8>>, EditError> {
     let live = live.clone();
-    let mut input = first_input(
-        ctx.words,
-        ctx.photos,
-        ctx.history,
-        &super::memory::block(ctx.memory),
-    );
+    let mut pre = super::memory::block(ctx.memory);
+    if ctx.no_draw {
+        pre.push_str(NO_DRAW_NOTE);
+    }
+    let mut input = first_input(ctx.words, ctx.photos, ctx.history, &pre);
 
     // 다시 하는 작업: 이미 되물었으면 그대로 끝 (답은 다음 말로 온다).
     if !live.lock().unwrap().turn.ask.is_empty() {
@@ -1228,6 +1280,8 @@ async fn run_turn(ctx: &Ctx<'_>, live: &Arc<Mutex<Live>>) -> Result<Vec<Vec<u8>>
                 "A picture was already made this turn; do not ask now. Reply now.".to_string()
             } else if name != "make_image" {
                 "There is no such tool.".to_string()
+            } else if ctx.no_draw {
+                NO_DRAW_NOTE.to_string()
             } else if made.is_some() {
                 "Already made one picture this turn. Do not call make_image again; reply now."
                     .to_string()
@@ -1489,12 +1543,12 @@ mod tests {
     /// 요청 모양: 저장 안 함, 암호화 추론을 받아 이어 넣음, 요약은 켤 때만, 마무리는 도구 없이.
     #[test]
     fn round_body_shape() {
-        let b = round_body("m", &[], true, true, true);
+        let b = round_body("m", &[], true, true, Allow::All);
         assert_eq!(b["store"], false);
         assert_eq!(b["include"][0], "reasoning.encrypted_content");
         assert_eq!(b["reasoning"]["summary"], "auto");
         assert_eq!(b["tool_choice"], "auto");
-        let b = round_body("m", &[], false, false, true);
+        let b = round_body("m", &[], false, false, Allow::All);
         assert!(b["reasoning"].get("summary").is_none());
         assert_eq!(b["tool_choice"], "none");
         let names = |b: &Value| -> Vec<String> {
@@ -1506,7 +1560,7 @@ mod tests {
                 .collect()
         };
         assert_eq!(names(&b), ["make_image", "ask_user"]);
-        let answered = round_body("m", &[], true, true, false);
+        let answered = round_body("m", &[], true, true, Allow::DrawOnly);
         assert_eq!(
             names(&answered),
             ["make_image", "ask_user"],
@@ -1518,12 +1572,24 @@ mod tests {
                 "tools": [{ "type": "function", "name": "make_image" }] }),
             "카드에 답한 말엔 되묻기를 못 부르게"
         );
+        let broke = round_body("m", &[], true, true, Allow::AskOnly);
+        assert_eq!(
+            names(&broke),
+            ["make_image", "ask_user"],
+            "그림이 떨어져도 목록은 같게"
+        );
+        assert_eq!(
+            broke["tool_choice"],
+            json!({ "type": "allowed_tools", "mode": "auto",
+                "tools": [{ "type": "function", "name": "ask_user" }] }),
+            "그림이 떨어지면 되묻기만"
+        );
         let cached = round_body(
             "gpt-6-luna",
             &[json!({ "role": "system", "content": "R" })],
             true,
             true,
-            true,
+            Allow::All,
         );
         assert_eq!(cached["prompt_cache_key"], "bc:agent");
         assert_eq!(cached["prompt_cache_options"]["mode"], "explicit");

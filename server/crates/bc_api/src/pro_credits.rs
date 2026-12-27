@@ -245,3 +245,55 @@ pub async fn close_open(tx: &mut PgConnection, user: Uuid) -> Result<(), sqlx::E
     }
     Ok(())
 }
+
+/// 앱 알약·내역 판에 보여 줄 나눔 (설계 docs/design/AI_CREDITS_FLOW.md, ADR 0076).
+/// 잔액은 원장 합 하나 그대로이고(ADR 0009), 여기선 '이번 기간 몫 중 남은 것'만 계산한다 — 기간 끝에 거두는 계산과 같은 식.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Detail {
+    /// 이번 기간 몫 중 남은 것 (기간이 없으면 0).
+    pub period_left: i64,
+    /// 이번 기간에 준 것 (기간이 없으면 0).
+    pub period_total: i64,
+    /// 다시 채워지는 때 (= 이번 기간 끝). 기간이 없으면 None.
+    pub period_ends_at: Option<DateTime<Utc>>,
+    /// 기간과 상관없이 쓸 때까지 남는 것 (묶음·처음 받은 것).
+    pub bought: i64,
+}
+
+pub async fn detail(db: &PgPool, user: Uuid) -> Result<Detail, sqlx::Error> {
+    let open: Option<(DateTime<Utc>, DateTime<Utc>, i64)> = sqlx::query_as(
+        "SELECT period_start, period_end, granted FROM pro_credit_periods
+          WHERE user_id = $1 AND NOT closed AND period_end > now()",
+    )
+    .bind(user)
+    .fetch_optional(db)
+    .await?;
+    let reasons: Vec<String> = AI_REASONS.iter().map(|r| (*r).to_owned()).collect();
+    let since = open.map(|o| o.0);
+    let (net_ai, balance): (i64, i64) = sqlx::query_as(
+        "SELECT COALESCE(SUM(delta) FILTER (WHERE reason = ANY($2) AND created_at >= $3), 0)::bigint,
+                COALESCE(SUM(delta), 0)::bigint
+           FROM credit_ledger WHERE user_id = $1",
+    )
+    .bind(user)
+    .bind(&reasons)
+    .bind(since.unwrap_or_else(Utc::now))
+    .fetch_one(db)
+    .await?;
+    let balance = balance.max(0);
+    let Some((_, end, granted)) = open else {
+        return Ok(Detail {
+            period_left: 0,
+            period_total: 0,
+            period_ends_at: None,
+            bought: balance,
+        });
+    };
+    let left = (granted + net_ai).clamp(0, granted).min(balance);
+    Ok(Detail {
+        period_left: left,
+        period_total: granted,
+        period_ends_at: Some(end),
+        bought: balance - left,
+    })
+}

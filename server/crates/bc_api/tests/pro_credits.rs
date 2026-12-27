@@ -68,14 +68,14 @@ async fn bal(db: &PgPool, u: Uuid) -> i64 {
 }
 
 #[tokio::test]
-async fn 월간_구독은_한_달_몫_10개를_한_번만_받는다() {
+async fn 월간_구독은_한_달_몫_25장을_한_번만_받는다() {
     let db = common::fresh_db().await;
     let u = user(&db).await;
     subscribe(&db, u, "pro_monthly", "active").await;
     pro_credits::sweep(&db).await.unwrap();
     pro_credits::sweep(&db).await.unwrap();
-    assert_eq!(bal(&db, u).await, 10);
-    assert_eq!(periods(&db, u).await, vec![(10, false)]);
+    assert_eq!(bal(&db, u).await, 25);
+    assert_eq!(periods(&db, u).await, vec![(25, false)]);
     let len: f64 = sqlx::query_scalar(
         "SELECT EXTRACT(EPOCH FROM period_end - period_start)::float8 / 86400 FROM pro_credit_periods WHERE user_id = $1",
     )
@@ -87,7 +87,7 @@ async fn 월간_구독은_한_달_몫_10개를_한_번만_받는다() {
 }
 
 #[tokio::test]
-async fn 주간은_7일마다_3개_연간도_매달_10개_평생은_기간_크레딧_없음() {
+async fn 주간은_7일마다_6장_연간도_매달_25장_평생은_기간_크레딧_없음() {
     let db = common::fresh_db().await;
     let (w, y, l) = (user(&db).await, user(&db).await, user(&db).await);
     subscribe(&db, w, "pro_weekly", "active").await;
@@ -96,7 +96,7 @@ async fn 주간은_7일마다_3개_연간도_매달_10개_평생은_기간_크�
     pro_credits::sweep(&db).await.unwrap();
     assert_eq!(
         (bal(&db, w).await, bal(&db, y).await, bal(&db, l).await),
-        (3, 10, 0)
+        (6, 25, 0)
     );
     let days: f64 = sqlx::query_scalar(
         "SELECT EXTRACT(EPOCH FROM period_end - period_start)::float8 / 86400 FROM pro_credit_periods WHERE user_id = $1",
@@ -118,7 +118,7 @@ async fn 기간이_끝나면_안_쓴_몫만_거두고_산_크레딧은_그대로
     end_period(&db, u).await;
     ledger(&db, u, 50, "purchase", "buy-1").await;
     ledger(&db, u, -4, "ai_template", "job-1").await; // 이 기간에 AI 로 4개 씀
-    assert_eq!(bal(&db, u).await, 56);
+    assert_eq!(bal(&db, u).await, 71);
 
     let old_end: chrono::DateTime<chrono::Utc> =
         sqlx::query_scalar("SELECT period_end FROM pro_credit_periods WHERE user_id = $1")
@@ -127,9 +127,9 @@ async fn 기간이_끝나면_안_쓴_몫만_거두고_산_크레딧은_그대로
             .await
             .unwrap();
     pro_credits::sweep(&db).await.unwrap();
-    // 안 쓴 6개만 거둠 → 50, 새 기간 10 → 60
-    assert_eq!(bal(&db, u).await, 60);
-    assert_eq!(periods(&db, u).await, vec![(10, true), (10, false)]);
+    // 안 쓴 21장만 거둠 → 50, 새 기간 25 → 75
+    assert_eq!(bal(&db, u).await, 75);
+    assert_eq!(periods(&db, u).await, vec![(25, true), (25, false)]);
     let new_start: chrono::DateTime<chrono::Utc> = sqlx::query_scalar(
         "SELECT period_start FROM pro_credit_periods WHERE user_id = $1 AND NOT closed",
     )
@@ -140,7 +140,7 @@ async fn 기간이_끝나면_안_쓴_몫만_거두고_산_크레딧은_그대로
     assert_eq!(new_start, old_end, "끊김 없이 이어서");
     // 다시 돌려도 더 거두거나 주지 않는다
     pro_credits::sweep(&db).await.unwrap();
-    assert_eq!(bal(&db, u).await, 60);
+    assert_eq!(bal(&db, u).await, 75);
 }
 
 #[tokio::test]
@@ -155,12 +155,12 @@ async fn 기간_몫보다_많이_썼으면_거둘_것이_없고_돌려받은_것
         end_period(&db, u).await;
         ledger(&db, u, 20, "purchase", &format!("buy-{u}")).await;
     }
-    ledger(&db, a, -15, "ai_template", "a-job").await; // 10 넘게 씀 (산 것까지)
+    ledger(&db, a, -30, "ai_template", "a-job").await; // 25 넘게 씀 (산 것까지)
     ledger(&db, b, -6, "ai_template", "b-job").await;
     ledger(&db, b, 6, "ai_refund", "b-refund").await; // 실패해서 돌려받음 → 안 쓴 셈
     pro_credits::sweep(&db).await.unwrap();
-    assert_eq!(bal(&db, a).await, 15 + 10, "거둔 것 0, 새 기간 10");
-    assert_eq!(bal(&db, b).await, 20 + 10, "안 쓴 10 거둠, 새 기간 10");
+    assert_eq!(bal(&db, a).await, 15 + 25, "거둔 것 0, 새 기간 25");
+    assert_eq!(bal(&db, b).await, 20 + 25, "안 쓴 25 거둠, 새 기간 25");
 }
 
 #[tokio::test]
@@ -170,7 +170,7 @@ async fn 잔액보다_많이_거두지_않는다() {
     subscribe(&db, u, "pro_monthly", "active").await;
     pro_credits::sweep(&db).await.unwrap();
     end_period(&db, u).await;
-    ledger(&db, u, -8, "refund", "store-refund").await; // 산 크레딧 환불로 잔액이 2
+    ledger(&db, u, -23, "refund", "store-refund").await; // 산 크레딧 환불로 잔액이 2
     subscribe(&db, u, "pro_monthly", "expired").await;
     pro_credits::sweep(&db).await.unwrap();
     assert_eq!(bal(&db, u).await, 0);
@@ -185,7 +185,7 @@ async fn 환불되면_열린_기간을_바로_닫고_새로_주지_않는다() {
     subscribe(&db, u, "pro_monthly", "refunded").await;
     pro_credits::sweep(&db).await.unwrap();
     assert_eq!(bal(&db, u).await, 0);
-    assert_eq!(periods(&db, u).await, vec![(10, true)]);
+    assert_eq!(periods(&db, u).await, vec![(25, true)]);
 }
 
 #[tokio::test]
@@ -267,16 +267,16 @@ async fn 익명에서_계정으로_합쳐도_같은_기간에_두_번_받지_않
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    assert_eq!(bal(&db, acct).await, 37);
+    assert_eq!(bal(&db, acct).await, 52);
     pro_credits::sweep(&db).await.unwrap();
     assert_eq!(
         bal(&db, acct).await,
-        37,
+        52,
         "합친 뒤 같은 기간 크레딧을 또 주지 않음"
     );
     assert_eq!(
         periods(&db, acct).await,
-        vec![(7, false)],
+        vec![(22, false)],
         "익명에서 쓴 3개를 뺀 몫"
     );
 
@@ -290,7 +290,7 @@ async fn 익명에서_계정으로_합쳐도_같은_기간에_두_번_받지_않
     assert_eq!(
         bal(&db, acct).await,
         30,
-        "남은 기간 몫 7만 거두고 산 30 은 그대로"
+        "남은 기간 몫 22만 거두고 산 30 은 그대로"
     );
 }
 
@@ -306,7 +306,7 @@ async fn 계정에_이미_열린_기간이_있으면_익명_쪽_기간은_닫아
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    assert_eq!(bal(&db, acct).await, 10, "두 기기 몫을 둘 다 갖지 않음");
+    assert_eq!(bal(&db, acct).await, 25, "두 기기 몫을 둘 다 갖지 않음");
 }
 
 #[tokio::test]
@@ -321,5 +321,47 @@ async fn 계정을_지우면_열린_기간을_닫는다() {
         .await
         .unwrap();
     pro_credits::sweep(&db).await.unwrap();
-    assert_eq!(periods(&db, u).await, vec![(10, true)]);
+    assert_eq!(periods(&db, u).await, vec![(25, true)]);
+}
+
+#[tokio::test]
+async fn 남은_장수를_이번_달_몫과_산_것으로_나눠_보여준다() {
+    let db = common::fresh_db().await;
+    let u = user(&db).await;
+    let d = pro_credits::detail(&db, u).await.unwrap();
+    assert_eq!((d.period_left, d.period_total, d.bought), (0, 0, 0));
+    assert!(d.period_ends_at.is_none());
+
+    ledger(&db, u, 10, "purchase", "buy10").await;
+    ledger(&db, u, -2, "ai_template", "before").await; // 기간 전에 쓴 것은 이번 몫과 무관
+    subscribe(&db, u, "pro_monthly", "active").await;
+    pro_credits::sweep(&db).await.unwrap();
+    let d = pro_credits::detail(&db, u).await.unwrap();
+    assert_eq!((d.period_left, d.period_total, d.bought), (25, 25, 8));
+    assert!(d.period_ends_at.is_some());
+
+    // 3장 쓰면 이번 달 몫에서 먼저 줄어든다.
+    for i in 0..3 {
+        credits::grant(&db, u, -1, "ai_template", None, &format!("use{i}"))
+            .await
+            .unwrap();
+    }
+    let d = pro_credits::detail(&db, u).await.unwrap();
+    assert_eq!((d.period_left, d.bought), (22, 8));
+
+    // 한 장 돌려받으면 몫으로 돌아간다.
+    credits::grant(&db, u, 1, "ai_refund", None, "back1")
+        .await
+        .unwrap();
+    let d = pro_credits::detail(&db, u).await.unwrap();
+    assert_eq!((d.period_left, d.bought), (23, 8));
+
+    // 몫보다 많이 쓰면 산 것에서 줄어든다.
+    for i in 0..30 {
+        credits::grant(&db, u, -1, "ai_template", None, &format!("more{i}"))
+            .await
+            .unwrap();
+    }
+    let d = pro_credits::detail(&db, u).await.unwrap();
+    assert_eq!((d.period_left, d.bought), (0, 1));
 }

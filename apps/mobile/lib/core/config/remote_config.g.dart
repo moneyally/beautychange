@@ -15,9 +15,10 @@ const remoteConfigDefaults = <String, Object>{
   'native_camera_ios': false,
   'video_max_seconds': 60,
   'filter_name_toast_ms': 800,
-  'credits_weekly': 3,
-  'credits_monthly': 10,
-  'credits_yearly_per_month': 10,
+  'credits_weekly': 6,
+  'credits_monthly': 25,
+  'credits_yearly_per_month': 25,
+  'pictures_few_left': 3,
 };
 
 /// 원격 값 읽기. [_read] 가 null 이나 다른 타입을 주면 기본값을 쓴다.
@@ -69,12 +70,15 @@ class RemoteConfigValues {
   /// 필터 이름 표시 시간
   int get filterNameToastMs => _typed<num>('filter_name_toast_ms')?.toInt() ?? 800;
 
-  /// 주간 구독 포함 크레딧 (주, ADR 0029)
-  int get creditsWeekly => _typed<num>('credits_weekly')?.toInt() ?? 3;
+  /// 주간 구독 포함 그림 장수 (주, ADR 0076)
+  int get creditsWeekly => _typed<num>('credits_weekly')?.toInt() ?? 6;
 
-  /// 월간 구독 포함 크레딧 (월, ADR 0029)
-  int get creditsMonthly => _typed<num>('credits_monthly')?.toInt() ?? 10;
+  /// 월간 구독 포함 그림 장수 (월, ADR 0076)
+  int get creditsMonthly => _typed<num>('credits_monthly')?.toInt() ?? 25;
 
-  /// 연간 구독 포함 크레딧 (월, ADR 0029)
-  int get creditsYearlyPerMonth => _typed<num>('credits_yearly_per_month')?.toInt() ?? 10;
+  /// 연간 구독 포함 그림 장수 (월, ADR 0076)
+  int get creditsYearlyPerMonth => _typed<num>('credits_yearly_per_month')?.toInt() ?? 25;
+
+  /// 이번 기간 그림이 이만큼 남으면 답 아래에 한 번 알려 줌 (ADR 0076)
+  int get picturesFewLeft => _typed<num>('pictures_few_left')?.toInt() ?? 3;
 }

@@ -501,7 +501,7 @@ async fn 환불_바로_뒤에_만료가_와도_그_기간에_준_크레딧을_�
     );
     send(&env, &at(buy, t)).await;
     bc_api::pro_credits::sweep(&env.db).await.unwrap();
-    assert_eq!(balance(&env).await, 10);
+    assert_eq!(balance(&env).await, 25);
     let mut refund = event(env.user, "CANCELLATION", "pro:monthly", "t1", "e2");
     refund["event"]["cancel_reason"] = json!("CUSTOMER_SUPPORT");
     send(&env, &at(refund, t + 1)).await;

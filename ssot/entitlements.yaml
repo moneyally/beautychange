@@ -45,7 +45,7 @@ products:
     credits: 10
     app_store: com.beautychange.app.credits.10
     play: {product: credits_10}
-    suggested_krw: 3300
+    suggested_krw: 2900
   - id: credits_50
     type: consumable
     credits: 50

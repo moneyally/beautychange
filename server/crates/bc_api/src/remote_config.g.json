@@ -60,17 +60,22 @@
     {
       "key": "credits_weekly",
       "type": "int",
-      "default": 3
+      "default": 6
     },
     {
       "key": "credits_monthly",
       "type": "int",
-      "default": 10
+      "default": 25
     },
     {
       "key": "credits_yearly_per_month",
       "type": "int",
-      "default": 10
+      "default": 25
+    },
+    {
+      "key": "pictures_few_left",
+      "type": "int",
+      "default": 3
     }
   ]
 }

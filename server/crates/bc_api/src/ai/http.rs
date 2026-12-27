@@ -92,7 +92,6 @@ pub async fn create_job(
     form: Multipart,
 ) -> Result<impl IntoResponse, ApiError> {
     let svc = ai(&state)?;
-    svc.may_send(user).await?;
     let id = {
         let _seat = limits.upload().await?;
         let req = tokio::time::timeout(UPLOAD_TIME, read_job(form))

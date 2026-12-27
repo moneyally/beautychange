@@ -217,9 +217,11 @@ async fn device(env: &Env, credits: i64) -> String {
         .fetch_one(&env.db)
         .await
         .unwrap();
-    bc_api::credits::grant(&env.db, user, credits, "test", None, &format!("t:{user}"))
-        .await
-        .unwrap();
+    if credits != 0 {
+        bc_api::credits::grant(&env.db, user, credits, "test", None, &format!("t:{user}"))
+            .await
+            .unwrap();
+    }
     t
 }
 
@@ -1162,4 +1164,70 @@ async fn 보관_시간이_지나면_답과_생각과_한_줄도_지운다() {
     assert_eq!(left, 0);
     let st = view(&env, &t, &id).await;
     assert!(st["reply"].is_null() && st["thinking"].is_null());
+}
+
+#[tokio::test]
+async fn 그림이_다_떨어져도_말로는_돕고_그리기는_끄고_묶음_카드를_띄우게_한다() {
+    let env = env(vec![draw_round("bangs", &[])]).await;
+    let t = device(&env, 0).await;
+    let (s, v) = send(&env, &t, "앞머리 내려 줘", &[png(800, 1000)], false).await;
+    assert_eq!(s, 202, "그림이 없어도 막지 않는다: {v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let job_credits: i64 = sqlx::query_scalar("SELECT credits FROM ai_jobs WHERE id = $1::uuid")
+        .bind(&id)
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(job_credits, 0, "말로만 돕는 작업은 크레딧을 안 쓴다");
+    assert!(env.svc.work_once().await.unwrap());
+    let asked = env.words.asked.lock().unwrap()[0].clone();
+    assert_eq!(
+        asked["tool_choice"]["tools"][0]["name"], "ask_user",
+        "그리기 도구는 못 고르게: {}",
+        asked["tool_choice"]
+    );
+    assert!(
+        asked["input"].to_string().contains("no pictures left"),
+        "소담에게 그림이 없다고 알린다"
+    );
+    assert!(
+        env.painter.edits.lock().unwrap().is_empty(),
+        "그리지 않는다"
+    );
+    let st = view(&env, &t, &id).await;
+    assert_eq!(st["status"], "done");
+    assert_eq!(st["out_of_pictures"], true);
+    assert_eq!(credits(&env, &t).await, 0, "빚이 생기지 않는다");
+}
+
+#[tokio::test]
+async fn 그림이_남아_있으면_묶음_카드_표시가_없다() {
+    let env = env(vec![say("좋아요.")]).await;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "안녕", &[], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(st["out_of_pictures"], false);
+    let (_, me) = call(
+        &env.app,
+        Request::get("/v1/me")
+            .header("authorization", format!("Bearer {t}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        (
+            &me["credits_detail"]["bought"],
+            &me["credits_detail"]["period_total"]
+        ),
+        (&json!(1), &json!(0)),
+        "구독이 없으면 남은 것은 전부 산 그림: {me}"
+    );
+    assert_eq!(
+        env.words.asked.lock().unwrap()[0]["tool_choice"],
+        "auto",
+        "그림이 있으면 도구를 다 쓴다"
+    );
 }

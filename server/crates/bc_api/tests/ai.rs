@@ -1281,20 +1281,19 @@ async fn 주인_없는_사진_폴더는_하루가_지나면_치우고_하나를_
 }
 
 #[tokio::test]
-async fn 크레딧이_없으면_사진을_다_받기_전에_거절하지만_방금_보낸_것을_또_보내면_앞_작업을_준다() {
+async fn 크레딧이_없어도_사진_템플릿은_돈을_빼기_전에_막고_방금_보낸_것을_또_보내면_앞_작업을_준다()
+{
     let env = env(0).await;
     let t = device(&env, None).await;
-    // 몸통이 깨져 있어도 402: 읽어 보지도 않았다는 뜻.
-    let broken = |t: String| {
-        Request::post("/v1/ai/jobs")
-            .header("authorization", format!("Bearer {t}"))
-            .header("content-type", "multipart/form-data; boundary=x")
-            .body(Body::from("garbage"))
-            .unwrap()
-    };
-    assert_eq!(call(&env.app, broken(t.clone())).await.0, 402);
+    let fields = [("template", "studio_profile"), ("client_key", "k0")];
+    let (s, v) = create(&env, &t, &fields, &[PNG]).await;
+    assert_eq!(s, 402, "{v}");
+    let jobs: i64 = sqlx::query_scalar("SELECT count(*) FROM ai_jobs")
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(jobs, 0, "작업도 사진도 남기지 않는다");
     grant(&env, &t, 1).await;
-    assert_eq!(call(&env.app, broken(t.clone())).await.0, 400);
     let fields = [("template", "studio_profile"), ("client_key", "k1")];
     let (_, a) = create(&env, &t, &fields, &[PNG]).await;
     assert_eq!(credits(&env, &t).await, 0);

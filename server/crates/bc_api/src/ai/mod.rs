@@ -98,6 +98,8 @@ pub struct JobView {
     pub remember: Vec<memory::Remember>,
     /// 잊어 달라고 한 앞 기억 (앱이 보낸 글 그대로).
     pub forget: Vec<String>,
+    /// 그림이 다 떨어져서 말로만 답한 작업 (ADR 0076). 앱이 묶음 카드를 띄운다.
+    pub out_of_pictures: bool,
 }
 
 /// 소담이 생각·답을 작업에 적는 곳: 그 작업의 임대를 가진 일꾼만 (늦게 온 일꾼이 덮지 않게).
@@ -289,6 +291,7 @@ impl AiService {
                 &kinds,
                 extra,
                 client_key.as_deref(),
+                t.agent,
             )
             .await
         {
@@ -354,23 +357,6 @@ impl AiService {
         Ok(())
     }
 
-    /// 사진을 받기 전에 싼 것부터: 크레딧이 하나도 없으면 30MB 를 받아 볼 까닭이 없다.
-    /// 방금 마지막 크레딧으로 만든 사람이 같은 요청을 다시 보낸 것일 수 있어, 하루 안에 만든 것이 있으면 받는다.
-    pub async fn may_send(&self, user: Uuid) -> Result<(), ApiError> {
-        let ok: bool = sqlx::query_scalar(
-            "SELECT COALESCE((SELECT SUM(delta) FROM credit_ledger WHERE user_id = $1), 0) > 0
-                 OR EXISTS (SELECT 1 FROM ai_jobs WHERE user_id = $1 AND created_at > now() - interval '1 day')",
-        )
-        .bind(user)
-        .fetch_one(&self.db)
-        .await?;
-        if ok {
-            Ok(())
-        } else {
-            Err(ApiError::InsufficientCredits)
-        }
-    }
-
     async fn find_by_client_key(&self, user: Uuid, key: &str) -> Result<Option<Uuid>, sqlx::Error> {
         sqlx::query_scalar("SELECT id FROM ai_jobs WHERE user_id = $1 AND client_key = $2")
             .bind(user)
@@ -390,6 +376,7 @@ impl AiService {
         kinds: &[ImageKind],
         extra: Option<String>,
         client_key: Option<&str>,
+        talk_only: bool,
     ) -> Result<Option<Uuid>, ApiError> {
         let cost = unit * i64::from(req.variants);
         let mut tx = self.db.begin().await?;
@@ -442,7 +429,15 @@ impl AiService {
             &format!("job:{id}:debit"),
         )
         .await?;
-        if !ok {
+        if !ok && talk_only {
+            // 소담: 그림이 다 떨어져도 말로는 돕는다 (ADR 0076). 크레딧 0, 그리기 도구 꺼짐 → 앱이 묶음 카드를 띄운다.
+            sqlx::query(
+                "UPDATE ai_jobs SET credits = 0, payload = payload || '{\"no_draw\": true}'::jsonb WHERE id = $1",
+            )
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        } else if !ok {
             tx.rollback().await?;
             return Ok(None);
         }
@@ -505,6 +500,7 @@ impl AiService {
                 .map(|t| t.forget.clone())
                 .unwrap_or_default(),
             reply: turn.map(|t| t.reply).filter(|r| !r.is_empty() && !expired),
+            out_of_pictures: payload["no_draw"].as_bool().unwrap_or(false),
             expired,
             status,
         })
@@ -819,6 +815,7 @@ impl AiService {
             size: templates::match_size(first),
             kept: kept.and_then(|v| serde_json::from_value(v).ok()),
             can_ask: !job.payload["answer"].as_bool().unwrap_or(false),
+            no_draw: job.payload["no_draw"].as_bool().unwrap_or(false),
         })
         .await
     }

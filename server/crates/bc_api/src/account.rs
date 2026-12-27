@@ -576,9 +576,11 @@ pub async fn me_json(db: &PgPool, user: Uuid) -> Result<Value, ApiError> {
     .fetch_optional(db)
     .await?;
     let balance = credits::balance(db, user).await?;
+    let detail = crate::pro_credits::detail(db, user).await?;
     Ok(json!({
         "user_id": user,
         "credits": balance,
+        "credits_detail": detail,
         "account": provider.map(|p| json!({ "provider": p })),
     }))
 }

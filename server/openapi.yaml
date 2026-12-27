@@ -521,7 +521,7 @@ paths:
               schema: { $ref: "#/components/schemas/AiJob" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
-        "402": { $ref: "#/components/responses/Error" }
+        "402": { $ref: "#/components/responses/Error", description: "insufficient_credits — 그림 템플릿만. 소담(대화)은 0장이어도 받아서 말로만 돕는다 (out_of_pictures, ADR 0076)" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error", description: template_paused }
         "413": { $ref: "#/components/responses/Error" }
@@ -919,10 +919,19 @@ components:
         person: { type: [string, "null"], description: 같은 사람이면 같은 값 }
     Me:
       type: object
-      required: [user_id, credits, account]
+      required: [user_id, credits, credits_detail, account]
       properties:
         user_id: { type: string, format: uuid }
         credits: { type: integer, format: int64 }
+        credits_detail:
+          type: object
+          description: "남은 그림 나눠 보기 (ADR 0076). period_left + bought = credits (잔액이 음수면 0). 쓸 때는 이번 기간 몫부터 빠진다 (ADR 0030)"
+          required: [period_left, period_total, period_ends_at, bought]
+          properties:
+            period_left: { type: integer, format: int64, description: 구독에 든 이번 기간 몫 중 남은 것 }
+            period_total: { type: integer, format: int64, description: 이번 기간에 받은 몫. 기간이 없으면(무료·평생) 0 }
+            period_ends_at: { type: [string, "null"], format: date-time, description: 이번 기간이 끝나고 다시 채워지는 때. 기간이 없으면 null }
+            bought: { type: integer, format: int64, description: 묶음으로 산 것·처음 받은 것 (기한 없음) }
         account:
           description: 로그인 안 했으면 null. 이메일은 이메일 가입일 때만(로그인 이름), 이름은 받지 않는다
           oneOf:
@@ -945,7 +954,7 @@ components:
         created_at: { type: string, format: date-time }
     AiJob:
       type: object
-      required: [id, template, status, variants, credits, results, expired, refunded]
+      required: [id, template, status, variants, credits, results, expired, refunded, out_of_pictures]
       properties:
         id: { type: string, format: uuid }
         template: { type: string }
@@ -956,6 +965,7 @@ components:
         error: { type: [string, "null"], enum: [blocked, canceled, failed, null] }
         refunded: { type: boolean, description: 끝나지 못했거나 소담이 그림 없이 말로만 답해서 크레딧을 돌려받았는지 }
         expired: { type: boolean, description: 보관 시간이 지나 사진을 지움 }
+        out_of_pictures: { type: boolean, description: "그림이 다 떨어져서 소담이 그리기 도구 없이 말로만 도운 작업 (ADR 0076). 크레딧 0. 앱이 묶음 카드를 띄운다" }
         notes: { type: array, items: { type: string }, description: "소담(대화 템플릿, ADR 0075)이 적은 '지금 하는 일' 한 줄들. 오래된 것부터. 다른 템플릿은 빈 목록" }
         thinking: { type: [string, "null"], description: 소담의 생각 요약을 한국어로 옮긴 것. 만드는 동안 계속 바뀐다 }
         remember:

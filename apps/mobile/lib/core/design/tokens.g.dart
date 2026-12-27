@@ -253,4 +253,8 @@ abstract final class BcType {
 abstract final class BcFont {
   static const family = 'Pretendard';
   static const license = 'assets/fonts/Pretendard-LICENSE.txt';
+
+  /// 큰 제목 글꼴 (type.display 만).
+  static const heading = 'GowunBatang';
+  static const headingWeight = FontWeight.w400;
 }

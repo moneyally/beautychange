@@ -507,6 +507,21 @@ void _checkFont(Ssot s, Issues issues) {
       issues.error('apps/mobile/pubspec.yaml', 'fonts 에 $asset (weight: ${e.key}) 가 없어요');
     }
   }
+  // 큰 제목 글꼴: 파일이 앱에 있고 pubspec 에 같은 이름·굵기로 적혀 있는지.
+  if (font['heading'] case final Map<String, Object?> h) {
+    final asset = '$dir/${h['file']}';
+    if (!s.repo.exists('apps/mobile/$asset')) {
+      issues.error('$where.heading', '제목 글꼴 파일이 없어요: apps/mobile/$asset');
+    }
+    final hf = h['family'] as String? ?? '';
+    if (!RegExp('family:\\s*${RegExp.escape(hf)}\\s*\$', multiLine: true).hasMatch(pubspec)) {
+      issues.error('apps/mobile/pubspec.yaml', 'fonts 에 family: $hf 가 없어요');
+    }
+    final entry = RegExp('asset:\\s*${RegExp.escape(asset)}\\s*\\n\\s*weight:\\s*${h['weight']}\\b');
+    if (!entry.hasMatch(pubspec)) {
+      issues.error('apps/mobile/pubspec.yaml', 'fonts 에 $asset (weight: ${h['weight']}) 가 없어요');
+    }
+  }
   final license = font['license'] as String?;
   if (license != null && !s.repo.exists('apps/mobile/$license')) {
     issues.error(where, '글꼴 사용 허락 파일이 없어요: apps/mobile/$license');

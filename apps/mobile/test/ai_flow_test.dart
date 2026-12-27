@@ -192,9 +192,10 @@ void main() {
         return f.reduce((a, b) => a + b) / f.length;
       }
 
-      final near = avgPhase((r) => r < 120);
-      final mid = avgPhase((r) => r >= 150 && r < 200);
-      final far = avgPhase((r) => r > 240);
+      final outer = size.shortestSide / 2;
+      final near = avgPhase((r) => r < outer * 0.5);
+      final mid = avgPhase((r) => r >= outer * 0.55 && r < outer * 0.7);
+      final far = avgPhase((r) => r > outer * 0.8);
       expect(near, lessThan(mid));
       expect(mid, lessThan(far));
     });
@@ -206,6 +207,8 @@ void main() {
       final shapes = AiWorkingPainter.shapes(size);
       for (final s in shapes) {
         expect((s.at - center).distance, greaterThanOrEqualTo(hole));
+        // 둥글게 퍼진다: 짧은 변 반지름을 넘지 않는다 (네모난 판이 아니게).
+        expect((s.at - center).distance, lessThanOrEqualTo(size.shortestSide / 2));
         expect(s.fade, inInclusiveRange(0.06, 1));
       }
       double avg(bool Function(double r) pick) {
@@ -216,7 +219,7 @@ void main() {
         return f.reduce((a, b) => a + b) / f.length;
       }
 
-      expect(avg((r) => r > 250), lessThan(avg((r) => r < 150)));
+      expect(avg((r) => r > 150), lessThan(avg((r) => r < 100)));
       expect(AiWorkingPainter.shapes(size), same(shapes));
       expect(AiWorkingPainter.tileFor(const Size(210, 280)), inInclusiveRange(44, 72));
     });

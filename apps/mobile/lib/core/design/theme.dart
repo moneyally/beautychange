@@ -39,19 +39,21 @@ ThemeData buildTheme(Brightness brightness) {
     onSecondaryContainer: p.onAccentSoft,
     scrim: p.scrim,
   );
-  TextStyle t(BcTypeSpec s, Color c) => TextStyle(
-    fontFamily: BcFont.family,
+  TextStyle t(BcTypeSpec s, Color c, {bool heading = false}) => TextStyle(
+    // 큰 제목만 명조 (ADR 0074). 명조에 없는 글자는 본문 글꼴로 그린다.
+    fontFamily: heading ? BcFont.heading : BcFont.family,
+    fontFamilyFallback: heading ? const [BcFont.family] : null,
     fontSize: s.size,
     height: s.height,
-    fontWeight: s.weight,
+    fontWeight: heading ? BcFont.headingWeight : s.weight,
     // 큰 제목만 살짝 좁힌다 (토큰 type.*.tracking). 본문은 글꼴 기본 그대로.
     letterSpacing: s.tracking == 0 ? null : s.tracking,
     color: c,
   );
   final text = TextTheme(
-    headlineMedium: t(BcType.display, p.textPrimary),
+    headlineMedium: t(BcType.display, p.textPrimary, heading: true),
     // 이름이 달라도 크기는 토큰 일곱 가지뿐 (안 정하면 기본 글자 크기가 섞여 들쭉날쭉했다).
-    headlineSmall: t(BcType.display, p.textPrimary),
+    headlineSmall: t(BcType.display, p.textPrimary, heading: true),
     titleSmall: t(BcType.button, p.textPrimary),
     labelSmall: t(BcType.caption, p.textSecondary),
     titleLarge: t(BcType.title, p.textPrimary),

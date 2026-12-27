@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import 'package:beautychange/app/push_drawer.dart';
 import 'package:beautychange/app/router.dart';
-import 'package:beautychange/app/tab_bar.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
@@ -9,7 +9,6 @@ import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_composer.dart';
-import 'package:beautychange/features/ai/ai_drawer.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
@@ -144,16 +143,12 @@ class _AiTabState extends ConsumerState<_AiTab> {
     final photo = _attached(turns, ref.watch(aiHistoryProvider));
     return Scaffold(
       // 서랍: 고정됨·최근 항목 (ADR 0074). 왼쪽 끝에서 밀어도 열린다 (탭 첫 화면이라 뒤로 가기와 겹치지 않는다).
-      drawer: AiDrawer(onNew: () => ref.read(aiThreadProvider.notifier).clear()),
-      onDrawerChanged: (open) => ref.read(tabCoveredProvider.notifier).set(on: open),
       appBar: BcTopBar(
-        leading: Builder(
-          builder: (context) => IconButton(
-            key: const ValueKey('ai.tab.drawer'),
-            tooltip: l.aiDrawerOpenTooltip,
-            onPressed: () => Scaffold.of(context).openDrawer(),
-            icon: const Icon(Icons.short_text_rounded),
-          ),
+        leading: IconButton(
+          key: const ValueKey('ai.tab.drawer'),
+          tooltip: l.aiDrawerOpenTooltip,
+          onPressed: () => ref.read(sidebarOpenProvider.notifier).set(on: true),
+          icon: const Icon(Icons.short_text_rounded),
         ),
         actions: [
           if (turns.isNotEmpty)

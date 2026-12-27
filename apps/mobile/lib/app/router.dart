@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:beautychange/app/app_data.dart';
+import 'package:beautychange/app/push_drawer.dart';
 import 'package:beautychange/app/tab_bar.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/design/page_width.dart';
@@ -9,12 +10,14 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/widgets/bc_sheet.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_drawer.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/ai_history_page.dart';
 import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_tab_page.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
+import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/features/batch/batch_page.dart';
 import 'package:beautychange/features/camera/camera_page.dart';
 import 'package:beautychange/features/collage/collage_page.dart';
@@ -435,15 +438,17 @@ class _TabShellState extends ConsumerState<_TabShell> {
     final l = AppLocalizations.of(context);
     // 글자판이 올라와 있으면 탭은 숨긴다 (입력창이 글자판 바로 위에 붙게).
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return Scaffold(
-      // 내용이 떠 있는 탭 알약 밑으로 지나간다. 탭 화면들은 MediaQuery 아래 여백만큼 비워 둔다.
-      extendBody: true,
-      body: shell,
-      bottomNavigationBar: typing
-          ? null
-          : _Covered(
-              covered: ref.watch(tabCoveredProvider),
-              child: BcTabBar(
+    // AI 탭에서만 옆 서랍이 열린다. 열리면 탭 알약까지 통째로 밀려난다 (ADR 0074).
+    return PushDrawer(
+      enabled: ai && shell.currentIndex == aiBranch,
+      drawer: AiDrawer(onNew: () => ref.read(aiThreadProvider.notifier).clear()),
+      child: Scaffold(
+        // 내용이 떠 있는 탭 알약 밑으로 지나간다. 탭 화면들은 MediaQuery 아래 여백만큼 비워 둔다.
+        extendBody: true,
+        body: shell,
+        bottomNavigationBar: typing
+            ? null
+            : BcTabBar(
                 tabs: [
                   (label: l.tabHome, icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
                   (
@@ -469,28 +474,10 @@ class _TabShellState extends ConsumerState<_TabShell> {
                 shutterLabel: l.homeShutter,
                 onShutter: () => context.push(Routes.camera),
               ),
-            ),
+      ),
     );
   }
-}
 
-/// 서랍이 열리면 알약은 흐려지며 손이 닿지 않는다. 자리는 그대로 (탭 화면 아래 여백이 출렁이지 않게).
-class _Covered extends StatelessWidget {
-  const new({required this.covered, required this.child});
-
-  final bool covered;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    ignoring: covered,
-    child: ExcludeSemantics(
-      excluding: covered,
-      child: AnimatedOpacity(
-        opacity: covered ? 0 : 1,
-        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : BcMotion.fast,
-        child: child,
-      ),
-    ),
-  );
+  /// 아래 탭에서 AI 가 몇 번째 갈래인지 (홈·템플릿 다음).
+  static const aiBranch = 2;
 }

@@ -1,3 +1,4 @@
+import 'package:beautychange/app/push_drawer.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/app/tab_bar.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
@@ -14,14 +15,8 @@ void main() {
   const key = ValueKey('ai.tab.drawer');
   final drawer = find.byKey(const ValueKey('ai.drawer'));
 
-  Future<TestApp> open(
-    WidgetTester tester, {
-    List<AiHistoryEntry> history = const [],
-  }) async {
-    final app = TestApp(
-      aiApi: FakeAiApi(),
-      history: history,
-    );
+  Future<TestApp> open(WidgetTester tester, {List<AiHistoryEntry> history = const []}) async {
+    final app = TestApp(aiApi: FakeAiApi(), history: history);
     await app.pump(tester, location: Routes.ai);
     await tester.tap(find.byKey(key));
     await tester.pumpAndSettle();
@@ -97,17 +92,101 @@ void main() {
     return tester.hitTestOnBinding(tester.getCenter(f)).path.any((e) => e.target == target);
   }
 
-  testWidgets('서랍이 열리면 탭 알약은 숨고, 서랍 아래 단추 셋은 덮이지 않는다', (tester) async {
+  testWidgets('서랍이 열리면 화면 전체(탭 알약까지)가 오른쪽으로 밀리고, 밀려난 화면을 누르면 닫힌다', (tester) async {
     final app = await open(tester);
-    for (final k in ['ai.drawer.settings', 'ai.drawer.history', 'ai.drawer.new']) {
-      expect(reaches(tester, find.byKey(ValueKey(k))), isTrue, reason: '$k 위에 탭 알약이 덮였다');
+    for (final k in [
+      'ai.drawer.settings',
+      'ai.drawer.search',
+      'ai.drawer.new',
+      'ai.drawer.history',
+    ]) {
+      expect(reaches(tester, find.byKey(ValueKey(k))), isTrue, reason: '$k 위에 다른 것이 덮였다');
     }
-    expect(app.container.read(tabCoveredProvider), isTrue);
-    await tester.tap(find.byKey(const ValueKey('ai.drawer.new')));
+    final width = tester.getSize(drawer).width;
+    expect(
+      tester.getTopLeft(find.byType(BcTabBar)).dx,
+      greaterThan(width * 0.9),
+      reason: '알약도 같이 밀린다',
+    );
+    expect(
+      reaches(tester, find.byKey(const ValueKey('tab.shutter'))),
+      isFalse,
+      reason: '밀려난 화면은 안 눌린다',
+    );
+    await tester.tap(find.byKey(const ValueKey('sidebar.scrim')));
     await tester.pumpAndSettle();
     expect(drawer, findsNothing);
-    expect(app.container.read(tabCoveredProvider), isFalse, reason: '서랍을 닫으면 알약이 돌아온다');
+    expect(app.container.read(sidebarOpenProvider), isFalse);
     expect(reaches(tester, find.byKey(const ValueKey('tab.shutter'))), isTrue);
+  });
+
+  testWidgets('왼쪽 끝에서 밀면 열리고, 왼쪽으로 밀면 닫히고, 뒤로 가기도 서랍만 닫는다', (tester) async {
+    final app = TestApp(aiApi: FakeAiApi());
+    await app.pump(tester);
+    // 아래 탭을 누른 것과 같게 (탭 갈래가 바뀌어야 서랍이 켜진다).
+    app.router.go(Routes.ai);
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(4, 400), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(drawer, findsOneWidget);
+    await tester.dragFrom(const Offset(380, 400), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    await tester.tap(find.byKey(key));
+    await tester.pumpAndSettle();
+    final popped = await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(popped, isTrue, reason: '앱을 끄지 않고 받아야 한다');
+    expect(drawer, findsNothing);
+    expect(app.router.state.matchedLocation, Routes.ai);
+  });
+
+  testWidgets('다른 탭에선 왼쪽 끝을 밀어도 서랍이 안 열린다', (tester) async {
+    final app = TestApp(aiApi: FakeAiApi());
+    await app.pump(tester, location: Routes.home);
+    await tester.dragFrom(const Offset(4, 400), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    expect(app.container.read(sidebarOpenProvider), isFalse);
+  });
+
+  testWidgets('검색칸에 적으면 이름이 맞는 것만 남고, 없으면 없다고 한다, 고정됨은 ^ 로 접힌다', (tester) async {
+    final app = TestApp(
+      aiApi: FakeAiApi(),
+      history: [
+        AiHistoryEntry(
+          jobId: 'a',
+          template: '',
+          createdAt: DateTime.utc(2026, 12, 20),
+          status: 'done',
+        ),
+      ],
+    );
+    await app.pump(tester, location: Routes.ai);
+    final t = app.container.read(aiTemplatesProvider).first;
+    app.container.read(templateShelfProvider.notifier).toggleFavorite(aiKey(t.id));
+    await tester.tap(find.byKey(key));
+    await tester.pumpAndSettle();
+    final pin = find.byKey(ValueKey('ai.drawer.pin.${t.id}'));
+    expect(pin, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ai.drawer.pinnedToggle')));
+    await tester.pump();
+    expect(pin, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('ai.drawer.pinnedToggle')));
+    await tester.pump();
+    expect(pin, findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('ai.drawer.search')), '없는이름');
+    await tester.pump();
+    expect(pin, findsNothing);
+    expect(find.byKey(const ValueKey('ai.drawer.recent.a')), findsNothing);
+    expect(find.text(en.aiDrawerNoMatch), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('ai.drawer.search')),
+      en.aiHistoryTitle.substring(0, 3),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('ai.drawer.recent.a')), findsOneWidget);
+    expect(pin, findsNothing);
   });
 
   testWidgets('설정 단추는 서랍을 닫고 설정으로', (tester) async {

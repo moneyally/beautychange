@@ -5976,6 +5976,18 @@
   "@aiDrawerRecentTitle": {
     "description": "AI 탭 서랍: AI 로 만든 것 최근 목록 묶음 이름"
   },
+  "aiDrawerSearchHint": "검색",
+  "@aiDrawerSearchHint": {
+    "description": "AI 서랍 아래 검색칸 안내: 고정됨·최근 항목을 이름으로 찾는다"
+  },
+  "aiDrawerNoMatch": "찾는 항목이 없어요",
+  "@aiDrawerNoMatch": {
+    "description": "AI 서랍 검색 결과가 없을 때"
+  },
+  "aiDrawerPinnedToggle": "고정됨 접기·펼치기",
+  "@aiDrawerPinnedToggle": {
+    "description": "AI 서랍 고정됨 묶음 오른쪽 ^ 단추 읽어 주기"
+  },
   "aiDrawerOpenTooltip": "작업 목록",
   "@aiDrawerOpenTooltip": {
     "description": "AI 탭 왼쪽 위 ≡ 단추 읽어 주기: 서랍(고정됨·최근 항목)을 연다"

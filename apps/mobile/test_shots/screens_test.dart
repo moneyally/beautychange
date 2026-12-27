@@ -7,11 +7,11 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
-import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:beautychange/features/camera/fx/face_model.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/templates/filter_thumbs.dart';
+import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,6 +71,8 @@ void main() {
     await _load('Pretendard', [
       for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) 'assets/fonts/Pretendard-$w.otf',
     ]);
+    // 큰 제목 명조 (design_tokens.json font.heading).
+    await _load('GowunBatang', ['assets/fonts/decor/GowunBatang.ttf']);
     if (_fontDir.isNotEmpty) await _load('Roboto', ['$_fontDir/Pretendard-Regular.otf']);
   });
 

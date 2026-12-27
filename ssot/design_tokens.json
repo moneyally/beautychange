@@ -311,6 +311,12 @@
     "family": "Pretendard",
     "dir": "assets/fonts",
     "license": "assets/fonts/Pretendard-LICENSE.txt",
+    "heading": {
+      "$comment": "큰 제목(type.display)만 명조 (ADR 0074, 오너 2026-12-27 '제목만 명조'). 꾸미기 글꼴로 이미 앱에 있는 고운바탕(OFL)을 그대로 써서 앱 용량이 늘지 않는다. 굵은 판은 8MB 라 안 넣는다.",
+      "family": "GowunBatang",
+      "file": "decor/GowunBatang.ttf",
+      "weight": 400
+    },
     "weights": {
       "400": "Pretendard-Regular.otf",
       "500": "Pretendard-Medium.otf",

@@ -527,8 +527,16 @@ String tokensDart(TokensSpec t) {
       ..writeln('/// 앱 글꼴 (pubspec.yaml fonts 와 같은 이름).')
       ..writeln('abstract final class BcFont {')
       ..writeln('  static const family = ${dartStr(font['family']! as String)};')
-      ..writeln('  static const license = ${dartStr(font['license']! as String)};')
-      ..writeln('}');
+      ..writeln('  static const license = ${dartStr(font['license']! as String)};');
+    final heading = font['heading'] as Map<String, Object?>?;
+    if (heading != null) {
+      b
+        ..writeln()
+        ..writeln('  /// 큰 제목 글꼴 (type.display 만).')
+        ..writeln('  static const heading = ${dartStr(heading['family']! as String)};')
+        ..writeln('  static const headingWeight = FontWeight.w${heading['weight']};');
+    }
+    b.writeln('}');
   }
   return b.toString();
 }

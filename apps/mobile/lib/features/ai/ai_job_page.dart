@@ -7,6 +7,7 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
+import 'package:beautychange/core/widgets/bc_app_mark.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -231,7 +232,7 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
   }
 }
 
-/// 만드는 중 그림 (ADR 0074): 가운데 하얀 칸에 반짝 별 하나, 둘레에 옅은 점·네모·마름모·고리·반달이
+/// 만드는 중 그림 (ADR 0074): 가운데 하얀 칸에 앱 아이콘 모양, 둘레에 옅은 점·네모·마름모·고리·반달이
 /// 제각기 깜박이며 바깥으로 갈수록 흐려진다. 시스템에서 '동작 줄이기'를 켰으면 멈춘 그림 한 장.
 /// [veil] 을 주면 그 색을 바탕에 깐다 (대화 속 작은 칸: 흐린 내 사진 위).
 class AiWorkingVisual extends StatefulWidget {
@@ -308,7 +309,10 @@ class _AiWorkingVisualState extends State<AiWorkingVisual> with SingleTickerProv
                       ),
                     ],
                   ),
-                  child: CustomPaint(painter: _Sparkle(p.textPrimary)),
+                  // 앱 아이콘의 손거울 모양 (오너: 장식 별 말고 우리 아이콘).
+                  child: Center(
+                    child: BcAppMark(size: tile * 0.62, color: p.accent),
+                  ),
                 ),
               ),
             ],
@@ -333,8 +337,8 @@ class AiWorkingPainter extends CustomPainter {
   /// 모양 사이 칸 (논리 픽셀). 크기와 상관없이 같은 촘촘함.
   static const double step = 20;
 
-  /// 모양 종류: 동그라미 · 네모 · 마름모 · 고리 · 반달.
-  static const kinds = 5;
+  /// 모양 종류: 동그라미 · 네모 · 마름모 · 고리 · 반달 · 십자 · 세모 · 별 · 짧은 막대.
+  static const kinds = 9;
 
   /// 가운데 칸 한 변.
   static double tileFor(Size size) => (size.shortestSide * 0.2).clamp(44.0, 72.0);
@@ -351,7 +355,8 @@ class AiWorkingPainter extends CustomPainter {
     return _cache.putIfAbsent(size, () {
       final center = size.center(Offset.zero);
       final hole = tileFor(size) * 0.9;
-      final outer = math.max(size.width, size.height) / 2;
+      // 둥글게 퍼진다 (화면 네모를 따라가지 않게): 짧은 변 기준 원.
+      final outer = size.shortestSide * 0.5;
       var seed = 11;
       double rnd() => (seed = (seed * 9301 + 49297) % 233280) / 233280;
       final out = <AiWorkingShape>[];
@@ -360,10 +365,11 @@ class AiWorkingPainter extends CustomPainter {
           final r = (Offset(x, y) - center).distance;
           if (r > outer) continue;
           // 가운데 칸 자리는 비고(inner 가 0 아래), 곁은 천천히 나타나고, 반 너머는 바깥으로 흐려진다.
-          final inner = math.min(1, (r - hole) / (hole * 0.6));
-          final edge = r < outer / 2 ? 1 : math.max(0, 1 - (r - outer / 2) / (outer / 2));
+          final inner = math.min(1, (r - hole) / (hole * 0.25));
+          final edge = r < outer * 0.55 ? 1 : math.max(0, 1 - (r - outer * 0.55) / (outer * 0.45));
           final fade = (inner * edge).toDouble();
-          if (fade < 0.06 || rnd() > 0.35 + fade * 0.65) continue;
+          // 사진처럼 촘촘한 판: 가운데 쪽은 거의 다 차고 바깥으로 갈수록 듬성해진다.
+          if (fade < 0.06 || rnd() > 0.7 + fade * 0.3) continue;
           out.add((
             at: Offset(x, y),
             size: (5 + rnd() * 9) * (0.55 + fade * 0.45),
@@ -384,9 +390,9 @@ class AiWorkingPainter extends CustomPainter {
     final fill = Paint();
     final ring = Paint()..style = PaintingStyle.stroke;
     for (final s in shapes(size)) {
-      // 가장 진할 때도 아주 옅게 (흰 바탕에 #D6D6D8 쯤).
+      // 가장 진할 때도 옅게 (흰 바탕에 #C8C8CA 쯤).
       final k = twinkle(s.phase, t);
-      final color = ink.withValues(alpha: 0.18 * s.fade * k);
+      final color = ink.withValues(alpha: 0.22 * s.fade * k);
       // 진해질 때 살짝 커진다 (물결이 지나가는 게 보이게).
       final half = s.size / 2 * (0.75 + 0.25 * (k - 0.25) / 0.75);
       final box = Rect.fromCenter(center: s.at, width: half * 2, height: half * 2);
@@ -416,46 +422,52 @@ class AiWorkingPainter extends CustomPainter {
               ..color = color
               ..strokeWidth = 2,
           );
-        default:
+        case 4:
           canvas.drawArc(box, math.pi, math.pi, true, fill..color = color);
+        case 5:
+          final w = half * 0.42;
+          canvas
+            ..drawRect(
+              Rect.fromCenter(center: s.at, width: half * 2, height: w),
+              fill..color = color,
+            )
+            ..drawRect(Rect.fromCenter(center: s.at, width: w, height: half * 2), fill);
+        case 6:
+          canvas.drawPath(
+            Path()
+              ..moveTo(s.at.dx, s.at.dy - half)
+              ..lineTo(s.at.dx + half, s.at.dy + half * 0.8)
+              ..lineTo(s.at.dx - half, s.at.dy + half * 0.8)
+              ..close(),
+            fill..color = color,
+          );
+        case 7:
+          final k = half * 0.38;
+          canvas.drawPath(
+            Path()
+              ..moveTo(s.at.dx, s.at.dy - half)
+              ..lineTo(s.at.dx + k, s.at.dy - k)
+              ..lineTo(s.at.dx + half, s.at.dy)
+              ..lineTo(s.at.dx + k, s.at.dy + k)
+              ..lineTo(s.at.dx, s.at.dy + half)
+              ..lineTo(s.at.dx - k, s.at.dy + k)
+              ..lineTo(s.at.dx - half, s.at.dy)
+              ..lineTo(s.at.dx - k, s.at.dy - k)
+              ..close(),
+            fill..color = color,
+          );
+        default:
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(center: s.at, width: half * 2, height: half * 0.6),
+              Radius.circular(half),
+            ),
+            fill..color = color,
+          );
       }
     }
   }
 
   @override
   bool shouldRepaint(AiWorkingPainter old) => old.t != t || old.ink != ink || old.veil != veil;
-}
-
-/// 네 갈래 반짝 별 (선만).
-class _Sparkle extends CustomPainter {
-  const new(this.ink);
-
-  final Color ink;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.shortestSide * 0.24;
-    final k = r * 0.3;
-    canvas.drawPath(
-      Path()
-        ..moveTo(c.dx, c.dy - r)
-        ..lineTo(c.dx + k, c.dy - k)
-        ..lineTo(c.dx + r, c.dy)
-        ..lineTo(c.dx + k, c.dy + k)
-        ..lineTo(c.dx, c.dy + r)
-        ..lineTo(c.dx - k, c.dy + k)
-        ..lineTo(c.dx - r, c.dy)
-        ..lineTo(c.dx - k, c.dy - k)
-        ..close(),
-      Paint()
-        ..color = ink
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.7
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Sparkle old) => old.ink != ink;
 }

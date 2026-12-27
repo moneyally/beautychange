@@ -106,6 +106,7 @@ class AiJob {
     this.ask = const [],
     this.remember = const [],
     this.forget = const [],
+    this.outOfPictures = false,
   });
 
   factory fromJson(Map<String, Object?> j) => AiJob(
@@ -132,6 +133,7 @@ class AiJob {
         for (final f in list)
           if (f case final String t when t.trim().isNotEmpty) t.trim(),
     ],
+    outOfPictures: j['out_of_pictures'] == true,
   );
 
   static String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
@@ -170,6 +172,9 @@ class AiJob {
 
   /// 잊어 달라고 한 앞 기억 (앱이 보낸 글 그대로).
   final List<String> forget;
+
+  /// 그림이 다 떨어져서 소담이 말로만 도왔다 (ADR 0076). 앱이 묶음 카드를 띄운다.
+  final bool outOfPictures;
 
   bool get finished => status == 'done' || status == 'failed';
 }
@@ -217,22 +222,72 @@ class AiJobRequest {
 /// GET /v1/me 와 로그인 응답 (ADR 0026). [provider] 는 'apple'·'google', 로그인 안 했으면 null.
 @immutable
 class AiMe {
-  const new({required this.userId, required this.credits, this.provider});
+  const new({required this.userId, required this.credits, this.provider, AiWallet? wallet})
+    // ignore: prefer_initializing_formals — 밖에서는 [wallet] 게터만 쓴다 (서버가 안 주면 대신 채운 값).
+    : _wallet = wallet;
 
   factory fromJson(Map<String, Object?> j) {
     final id = j['user_id'];
     if (id is! String || id.isEmpty) throw const AiApiException('internal');
     final account = j['account'];
+    final credits = (j['credits'] as num?)?.toInt() ?? 0;
     return AiMe(
       userId: id,
-      credits: (j['credits'] as num?)?.toInt() ?? 0,
+      credits: credits,
       provider: account is Map ? account['provider'] as String? : null,
+      wallet: AiWallet.fromJson(j['credits_detail'], credits),
     );
   }
 
   final String userId;
   final int credits;
   final String? provider;
+  final AiWallet? _wallet;
+
+  /// 남은 그림 나눠 보기 (ADR 0076). 서버가 안 주면 전부 '산 그림'으로 본다.
+  AiWallet get wallet => _wallet ?? AiWallet(bought: credits);
+}
+
+/// 남은 그림 장수를 둘로 (GET /v1/me `credits_detail`, ADR 0076): 구독에 든 이번 기간 몫 + 산 것(묶음·처음 받은 것).
+/// 쓸 때는 이번 기간 몫부터 빠진다 (ADR 0030).
+@immutable
+class AiWallet {
+  const new({this.periodLeft = 0, this.periodTotal = 0, this.periodEndsAt, this.bought = 0});
+
+  static AiWallet? fromJson(Object? v, int credits) {
+    if (v is! Map<String, Object?>) return null;
+    int n(String k) => ((v[k] as num?)?.toInt() ?? 0).clamp(0, 1 << 30);
+    final ends = v['period_ends_at'];
+    return AiWallet(
+      periodLeft: n('period_left'),
+      periodTotal: n('period_total'),
+      periodEndsAt: ends is String ? DateTime.tryParse(ends)?.toLocal() : null,
+      bought: n('bought'),
+    );
+  }
+
+  final int periodLeft;
+  final int periodTotal;
+
+  /// 이번 기간이 끝나고 다시 채워지는 때. 구독 몫이 없으면 null.
+  final DateTime? periodEndsAt;
+  final int bought;
+
+  int get total => periodLeft + bought;
+
+  /// 구독에 그림이 들어 있는지 (평생 이용권·무료는 없다).
+  bool get hasPeriod => periodTotal > 0;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AiWallet &&
+      other.periodLeft == periodLeft &&
+      other.periodTotal == periodTotal &&
+      other.periodEndsAt == periodEndsAt &&
+      other.bought == bought;
+
+  @override
+  int get hashCode => Object.hash(periodLeft, periodTotal, periodEndsAt, bought);
 }
 
 /// 내 계정의 로그인 방법 하나. provider 는 'apple'·'google'·'kakao'·'password', email 은 가린 이메일(password 만).

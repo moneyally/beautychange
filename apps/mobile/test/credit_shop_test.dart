@@ -56,7 +56,7 @@ Future<(TestApp, FakeAiApi, FakeBilling)> _open(
 Future<void> _buy10(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('ai.template.buyCredits')));
   await _settle(tester);
-  expect(find.text(en.creditShopBody), findsOneWidget);
+  expect(find.byKey(const ValueKey('pictures.sheet')), findsOneWidget);
   await tester.tap(find.byKey(const ValueKey('credits.buy.credits_10')));
   await _settle(tester);
 }
@@ -119,7 +119,7 @@ void main() {
     expect(find.byKey(const ValueKey('ai.template.buyCredits')), findsNothing);
   });
 
-  testWidgets('AI 탭 크레딧 알약을 누르면 크레딧 사는 시트', (tester) async {
+  testWidgets('AI 탭 그림 알약을 누르면 남은 그림 판', (tester) async {
     final api = FakeAiApi(balance: 3);
     final app = TestApp(
       aiApi: api,
@@ -131,7 +131,8 @@ void main() {
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('ai.tab.buyCredits')));
     await _settle(tester);
-    expect(find.text(en.creditShopBody), findsOneWidget);
+    expect(find.byKey(const ValueKey('pictures.sheet')), findsOneWidget);
+    expect(find.text(en.picturesSheetTitle(3)), findsOneWidget);
     expect(
       tester.getSize(find.byKey(const ValueKey('ai.tab.buyCredits'))).height,
       greaterThanOrEqualTo(48),

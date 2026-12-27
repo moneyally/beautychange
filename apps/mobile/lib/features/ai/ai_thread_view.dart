@@ -2,8 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/analytics/events.g.dart';
+import 'package:beautychange/core/billing/billing_service.dart';
+import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_app_mark.dart';
 import 'package:beautychange/core/widgets/bc_markdown.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
@@ -16,8 +20,10 @@ import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_memory_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_run_line.dart';
+import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/features/ai/ai_working_visual.dart';
+import 'package:beautychange/features/ai/credit_shop.dart';
 import 'package:beautychange/features/ai/prompt_copy.dart';
 import 'package:beautychange/features/id_photo/id_photo_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -325,6 +331,7 @@ class _Answer extends ConsumerWidget {
             ),
           ],
         ),
+        if (turn.walletNote case final note?) _WalletNote(id: turn.id, note: note),
         if (last) KeepWordsText(l.aiThreadNext, style: text.bodySmall),
       ]);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
@@ -347,6 +354,7 @@ class _Answer extends ConsumerWidget {
             icon: const Icon(Icons.chat_bubble_outline_rounded),
             label: Text(l.aiAskReopenButton),
           ),
+        if (last && turn.outOfPictures) _OutOfPictures(turn: turn, onAgain: onAgain),
       ]);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
     }
@@ -365,6 +373,7 @@ class _Answer extends ConsumerWidget {
           ],
         ),
       );
+      if (last && turn.outOfPictures) children.add(_OutOfPictures(turn: turn, onAgain: onAgain));
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
     }
     final why = switch (turn.status) {
@@ -616,6 +625,112 @@ class _MemoryLine extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 그림을 만든 답 아래 회색 한 줄: 구독 그림이 얼마 안 남았다 / 산 그림으로 넘어갔다 (한 기간에 한 번, ADR 0076).
+class _WalletNote extends StatelessWidget {
+  const new({required this.id, required this.note});
+
+  final int id;
+  final AiWalletNote note;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    return Padding(
+      key: ValueKey('ai.turn.wallet.$id'),
+      padding: const EdgeInsets.only(top: BcSpace.xs, bottom: BcSpace.xs),
+      child: Text(switch (note) {
+        AiWalletNote.fewLeft => l.aiWalletFewLeft(
+          ProviderScope.containerOf(context).read(remoteConfigProvider).picturesFewLeft,
+        ),
+        AiWalletNote.switched => l.aiWalletSwitched,
+      }, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary)),
+    );
+  }
+}
+
+/// 그림이 다 떨어져서 말로만 도운 답 아래 카드 (ADR 0076). 결제창을 갑자기 띄우지 않고 대화 안에서만:
+/// 다시 채워지는 날 · 묶음 · (구독이 없으면) PRO. 그림이 들어오면 '다시 하기' 하나로 바뀐다.
+class _OutOfPictures extends ConsumerWidget {
+  const new({required this.turn, required this.onAgain});
+
+  final AiTurn turn;
+  final VoidCallback? onAgain;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final text = Theme.of(context).textTheme;
+    final credits = ref.watch(aiCreditsProvider).value ?? 0;
+    final Widget body;
+    if (credits > 0) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l.aiOutOfPicturesReady, style: text.titleSmall),
+          const SizedBox(height: BcSpace.sm),
+          FilledButton.icon(
+            key: ValueKey('ai.turn.outRetry.${turn.id}'),
+            onPressed: onAgain,
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text(l.aiOutOfPicturesRetryButton),
+          ),
+        ],
+      );
+    } else {
+      final wallet = ref.watch(aiWalletProvider).value;
+      final offers = ref.watch(creditOffersProvider).value ?? const <StoreOffer>[];
+      final pro = ref.watch(entitlementsProvider).isPro;
+      final ends = wallet?.periodEndsAt;
+      final sub = wallet != null && wallet.hasPeriod && ends != null
+          ? l.aiOutOfPicturesRefill(picturesDate(l, ends), wallet.periodTotal)
+          : l.aiOutOfPicturesBody;
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.aiOutOfPicturesTitle, style: text.titleSmall),
+          const SizedBox(height: BcSpace.xxs),
+          Text(sub, style: text.bodySmall?.copyWith(color: p.textSecondary)),
+          const SizedBox(height: BcSpace.md),
+          if (!pro) ...[
+            FilledButton(
+              key: ValueKey('ai.turn.outPro.${turn.id}'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(BcSize.touchTarget + BcSpace.xs),
+              ),
+              onPressed: () => unawaited(context.push(Routes.paywallFor(EvTrigger.creditsEmpty))),
+              child: Text(l.picturesProButton),
+            ),
+            const SizedBox(height: BcSpace.xs),
+          ],
+          for (final o in offers)
+            Padding(
+              padding: const EdgeInsets.only(bottom: BcSpace.xs),
+              child: PicturesPackButton(
+                key: ValueKey('ai.turn.outBuy.${turn.id}.${o.product.id}'),
+                offer: o,
+                onTap: () => unawaited(buyCredits(context, ref, o)),
+              ),
+            ),
+        ],
+      );
+    }
+    return Container(
+      key: ValueKey('ai.turn.out.${turn.id}'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: BcSpace.md),
+      padding: const EdgeInsets.all(BcSpace.lg),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(BcRadius.xl),
+        border: Border.all(color: p.border),
+      ),
+      child: AnimatedSize(duration: BcMotion.crossfade, child: body),
     );
   }
 }

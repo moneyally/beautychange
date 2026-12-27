@@ -28,6 +28,15 @@ class FakeAiApi implements AiApi {
   List<AiRemember> remember = const [];
   List<String> forget = const [];
 
+  /// 그림이 다 떨어져서 말로만 도왔다 (ADR 0076).
+  bool outOfPictures = false;
+
+  /// 남은 그림 나눠 보기 (없으면 전부 산 그림).
+  AiWallet? wallet;
+
+  /// [me] 를 부른 횟수.
+  int meCalls = 0;
+
   AiJob _job(String id) => AiJob(
     id: id,
     template: created.lastOrNull?.template ?? 'studio_profile',
@@ -44,6 +53,7 @@ class FakeAiApi implements AiApi {
     remember: remember,
     forget: forget,
     refunded: status == 'done' && results == 0,
+    outOfPictures: outOfPictures,
   );
 
   @override
@@ -92,7 +102,10 @@ class FakeAiApi implements AiApi {
   AiApiException? deleteError;
 
   @override
-  Future<AiMe> me() async => AiMe(userId: user, credits: balance, provider: provider);
+  Future<AiMe> me() async {
+    meCalls++;
+    return AiMe(userId: user, credits: balance, provider: provider, wallet: wallet);
+  }
 
   Future<AiMe> _login(String how, String credential) async {
     logins.add((how, credential));

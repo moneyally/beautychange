@@ -405,7 +405,7 @@ class _AiTabState extends ConsumerState<_AiTab> {
   }
 }
 
-/// 위쪽 줄의 크레딧 알약 (남은 수를 알 때만).
+/// 위쪽 줄의 그림 알약 (남은 수를 알 때만).
 class _Credits extends ConsumerWidget {
   const new();
 
@@ -450,7 +450,7 @@ class _Credits extends ConsumerWidget {
   }
 }
 
-/// 크레딧 알약. 살 수 있는 크레딧이 있으면 누르면 크레딧 사는 시트 (없으면 보여 주기만 — 빈 버튼 금지).
+/// 그림 알약: 누르면 남은 그림 판 (구독 몫·산 것·묶음, ADR 0076).
 class _CreditChip extends ConsumerWidget {
   const new({required this.value, required this.child});
 
@@ -459,15 +459,13 @@ class _CreditChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canBuy = ref.watch(creditOffersProvider).value?.isNotEmpty ?? false;
-    if (!canBuy) return child;
     return Semantics(
       button: true,
-      label: AppLocalizations.of(context).creditBuyButton,
+      label: AppLocalizations.of(context).aiCreditBadge(value),
       child: InkWell(
         key: const ValueKey('ai.tab.buyCredits'),
         borderRadius: BorderRadius.circular(BcRadius.pill),
-        onTap: () => unawaited(showCreditShop(context, ref)),
+        onTap: () => unawaited(showPicturesSheet(context, ref)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: BcSize.touchTarget),
           child: Center(widthFactor: 1, child: child),

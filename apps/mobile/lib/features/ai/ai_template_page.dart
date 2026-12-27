@@ -355,7 +355,7 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
                   (ref.watch(creditOffersProvider).value?.isNotEmpty ?? false))
                 TextButton(
                   key: const ValueKey('ai.template.buyCredits'),
-                  onPressed: () => unawaited(showCreditShop(context, ref)),
+                  onPressed: () => unawaited(showPicturesSheet(context, ref)),
                   child: Text(l.creditBuyButton),
                 ),
               const SizedBox(height: BcSpace.sm),

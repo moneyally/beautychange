@@ -12,6 +12,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum AiTurnStatus { sending, making, done, failed, blocked, stopped }
 
+/// 그림을 만든 뒤 답 아래에 한 번 붙이는 장수 알림 (ADR 0076). 한 기간에 한 번씩만.
+enum AiWalletNote {
+  /// 이번 기간 몫이 원격 설정 `pictures_few_left` 장 남았다.
+  fewLeft,
+
+  /// 이번 기간 몫을 다 써서 산 그림에서 쓰기 시작했다.
+  switched,
+}
+
 /// 대화 한 마디: 내가 보낸 사진(0~여러 장)·말과 소담의 답. 결과 사진은 보관함([aiHistoryProvider])에서 [jobId] 로 찾는다.
 @immutable
 class AiTurn {
@@ -41,6 +50,8 @@ class AiTurn {
     this.remember = const [],
     this.forget = const [],
     this.remembered = false,
+    this.outOfPictures = false,
+    this.walletNote,
   });
 
   final int id;
@@ -107,6 +118,12 @@ class AiTurn {
   /// 폰에 적었는지 (기억이 켜져 있었거나, 꺼져 있었는데 '기억하기'를 눌렀다).
   final bool remembered;
 
+  /// 그림이 다 떨어져서 말로만 도왔다 ([AiJob.outOfPictures]).
+  final bool outOfPictures;
+
+  /// 답 아래 장수 알림 한 줄 (없으면 null).
+  final AiWalletNote? walletNote;
+
   bool get active => status == AiTurnStatus.sending || status == AiTurnStatus.making;
 
   AiTurn copyWith({
@@ -125,6 +142,8 @@ class AiTurn {
     List<AiRemember>? remember,
     List<String>? forget,
     bool? remembered,
+    bool? outOfPictures,
+    AiWalletNote? walletNote,
   }) => AiTurn(
     id: id,
     photos: photos,
@@ -151,6 +170,8 @@ class AiTurn {
     remember: remember ?? this.remember,
     forget: forget ?? this.forget,
     remembered: remembered ?? this.remembered,
+    outOfPictures: outOfPictures ?? this.outOfPictures,
+    walletNote: walletNote ?? this.walletNote,
   );
 }
 
@@ -211,7 +232,8 @@ class AiThread extends Notifier<List<AiTurn>> {
     final reply = job.reply != null && job.reply != t.reply;
     final ask = !listEquals(job.ask, t.ask);
     final remember = !listEquals(job.remember, t.remember) || !listEquals(job.forget, t.forget);
-    if (!drawing && !notes && !thinking && !reply && !ask && !remember) return;
+    final out = job.outOfPictures && !t.outOfPictures;
+    if (!drawing && !notes && !thinking && !reply && !ask && !remember && !out) return;
     _set(
       id,
       (t) => t.copyWith(
@@ -222,6 +244,7 @@ class AiThread extends Notifier<List<AiTurn>> {
         ask: ask ? job.ask : null,
         remember: remember ? job.remember : null,
         forget: remember ? job.forget : null,
+        outOfPictures: out ? true : null,
       ),
     );
   }
@@ -233,6 +256,33 @@ class AiThread extends Notifier<List<AiTurn>> {
     if (!ref.read(aiMemoryProvider).on) return;
     await ref.read(aiMemoryProvider.notifier).apply(t.remember, t.forget);
     if (ref.mounted) _set(id, (t) => t.copyWith(remembered: true));
+  }
+
+  /// 그림을 만든 뒤 남은 장수를 보고, 이번 기간에 처음이면 답 아래에 한 줄 (ADR 0076).
+  /// 몇 장 남았는지는 알약이 늘 보여 주므로, 넘어가는 때만 한 번씩 알린다. 못 읽으면 조용히 넘어간다.
+  Future<void> _walletNote(int id) async {
+    final api = ref.read(aiApiProvider);
+    if (api == null) return;
+    final AiWallet w;
+    try {
+      w = (await api.me()).wallet;
+    } on AiApiException {
+      return;
+    }
+    if (!ref.mounted || !w.hasPeriod) return;
+    final note = switch (w) {
+      _ when w.periodLeft == ref.read(remoteConfigProvider).picturesFewLeft => AiWalletNote.fewLeft,
+      _ when w.periodLeft == 0 && w.bought > 0 => AiWalletNote.switched,
+      _ => null,
+    };
+    if (note == null) return;
+    // 한 기간에 한 번: 그 기간이 끝나는 때를 적어 둔다.
+    final prefs = ref.read(sharedPreferencesProvider);
+    final key = 'ai.walletNote.${note.name}';
+    final period = w.periodEndsAt?.toUtc().toIso8601String() ?? '';
+    if (prefs.getString(key) == period) return;
+    await prefs.setString(key, period);
+    if (ref.mounted) _set(id, (t) => t.copyWith(walletNote: note));
   }
 
   /// '기억하기'를 눌렀다 (켜기 동의는 화면이 먼저 받았다).
@@ -392,6 +442,7 @@ class AiThread extends Notifier<List<AiTurn>> {
       };
       _set(id, (t) => t.copyWith(status: status, problem: problem, endedAt: DateTime.now()));
       if (status == AiTurnStatus.done) await _keep(id);
+      if (status == AiTurnStatus.done && entry.paths.isNotEmpty) await _walletNote(id);
     } on AiApiException {
       // 잠깐 끊김은 다음 차례에 다시 묻는다.
     } finally {

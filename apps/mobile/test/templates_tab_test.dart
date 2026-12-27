@@ -173,6 +173,9 @@ void main() {
       final f = builtInFilters[1];
       final use = find.byKey(ValueKey('templates.use.${filterKey(f.id)}'));
       await tester.scrollUntilVisible(use, 200, scrollable: find.byType(Scrollable).first);
+      // 떠 있는 탭 알약 밑에 걸치지 않게 위로 올린다.
+      await tester.ensureVisible(use);
+      await tester.pumpAndSettle();
       await tester.tap(use);
       await tester.pumpAndSettle();
       // 찍을지·내 사진에 입힐지 고른다. 고르기 전엔 최근에 안 남는다.
@@ -195,6 +198,9 @@ void main() {
       final f = builtInFilters[2];
       final use = find.byKey(ValueKey('templates.use.${filterKey(f.id)}'));
       await tester.scrollUntilVisible(use, 200, scrollable: find.byType(Scrollable).first);
+      // 떠 있는 탭 알약 밑에 걸치지 않게 위로 올린다.
+      await tester.ensureVisible(use);
+      await tester.pumpAndSettle();
       await tester.tap(use);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('templates.how._FilterUse.photo')));
@@ -245,6 +251,9 @@ void main() {
       final f = builtInFilters[2];
       final use = find.byKey(ValueKey('templates.use.${filterKey(f.id)}'));
       await tester.scrollUntilVisible(use, 200, scrollable: find.byType(Scrollable).first);
+      // 떠 있는 탭 알약 밑에 걸치지 않게 위로 올린다.
+      await tester.ensureVisible(use);
+      await tester.pumpAndSettle();
       await tester.tap(use);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('templates.how._FilterUse.photo')));
@@ -260,6 +269,9 @@ void main() {
       final f = builtInFilters[2];
       final use = find.byKey(ValueKey('templates.use.${filterKey(f.id)}'));
       await tester.scrollUntilVisible(use, 200, scrollable: find.byType(Scrollable).first);
+      // 떠 있는 탭 알약 밑에 걸치지 않게 위로 올린다.
+      await tester.ensureVisible(use);
+      await tester.pumpAndSettle();
       await tester.tap(use);
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(10, 10)); // 시트 밖 = 닫기

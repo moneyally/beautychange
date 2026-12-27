@@ -16,6 +16,8 @@ String aiReportReasonLabel(AppLocalizations l, String reason) => switch (reason)
 /// AI 결과 신고 시트 (ADR 0022): 이유 하나 + 더 적을 말(선택). 고르면 (이유, 메모), 닫으면 null.
 Future<(String, String?)?> showAiReportSheet(BuildContext context) =>
     showModalBottomSheet<(String, String?)>(
+      // 떠 있는 탭 알약 위로 (ADR 0074).
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

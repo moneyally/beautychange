@@ -202,6 +202,8 @@ class _ProjectTileState extends ConsumerState<_ProjectTile> {
   Future<void> _menu(BuildContext context, WidgetRef ref) async {
     final l = AppLocalizations.of(context);
     final action = await showModalBottomSheet<_Action>(
+      // 떠 있는 탭 알약 위로 (ADR 0074).
+      useRootNavigator: true,
       context: context,
       builder: (context) => SafeArea(
         child: Column(

@@ -37,6 +37,8 @@ Future<void> showCreditShop(BuildContext context, WidgetRef ref) async {
   if (!context.mounted || offers.isEmpty) return;
   final l = AppLocalizations.of(context);
   final pick = await showModalBottomSheet<StoreOffer>(
+    // 떠 있는 탭 알약 위로 (ADR 0074).
+    useRootNavigator: true,
     context: context,
     showDragHandle: true,
     builder: (sheet) => SafeArea(

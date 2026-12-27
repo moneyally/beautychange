@@ -27,6 +27,8 @@ Future<void> showEffectWords(
   required EffectWriter by,
   required ValueChanged<EffectMix> onMade,
 }) => showModalBottomSheet<void>(
+  // 떠 있는 탭 알약 위로 (ADR 0074).
+  useRootNavigator: true,
   context: context,
   useSafeArea: true,
   isScrollControlled: true,

@@ -173,6 +173,8 @@ class _TemplatesPageState extends ConsumerState<TemplatesPage> {
       if (!list.contains(i.category)) list.add(i.category);
     }
     final picked = await showModalBottomSheet<String>(
+      // 떠 있는 탭 알약 위로 (ADR 0074).
+      useRootNavigator: true,
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -353,7 +355,13 @@ class _TemplatesPageState extends ConsumerState<TemplatesPage> {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(BcSpace.lg, 0, BcSpace.lg, BcSpace.xxl),
+              // 떠 있는 탭 알약 밑으로도 끝까지 올려 볼 수 있게 (ADR 0074).
+              padding: EdgeInsets.fromLTRB(
+                BcSpace.lg,
+                0,
+                BcSpace.lg,
+                BcSpace.xxl + MediaQuery.paddingOf(context).bottom,
+              ),
               sliver: SliverLayoutBuilder(
                 builder: (context, box) =>
                     _Masonry(items: items, columns: templateColumns(box.crossAxisExtent)),
@@ -487,9 +495,11 @@ class _TemplateCard extends ConsumerWidget {
         KeyedSubtree(
           key: ValueKey('templates.use.${item.key}'),
           child: switch (item) {
-            AiItem(:final t) => AspectRatio(
-              aspectRatio: AiCoverCard.aspect,
-              child: AiCoverCard(template: t, onTap: () => _use(context, ref)),
+            AiItem(:final t) => LayoutBuilder(
+              builder: (context, box) => SizedBox(
+                height: box.maxWidth / AiCoverCard.aspect + AiCoverCard.captionHeight(context),
+                child: AiCoverCard(template: t, onTap: () => _use(context, ref)),
+              ),
             ),
             FilterItem(:final f) => AspectRatio(
               aspectRatio: 1,
@@ -751,7 +761,13 @@ class AiCategoryRow extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(aiCategoryLabel(l, category), style: theme.textTheme.titleMedium),
+                child: Text(
+                  aiCategoryLabel(l, category),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: BcTheme.of(context).textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
               if (templates.length > 1)
                 TextButton(onPressed: onSeeAll, child: Text(l.aiTplSeeAllButton)),
@@ -763,7 +779,7 @@ class AiCategoryRow extends StatelessWidget {
               final per = AiCategoryRow.cardsPerRow(box.maxWidth);
               final width = (box.maxWidth - BcSpace.md * per.floor()) / per;
               return SizedBox(
-                height: width / AiCoverCard.aspect,
+                height: width / AiCoverCard.aspect + AiCoverCard.captionHeight(context),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: templates.length,
@@ -782,7 +798,8 @@ class AiCategoryRow extends StatelessWidget {
   }
 }
 
-/// 표지 카드: 사진 위에 이름·크레딧. 사진 위 글자는 카메라 화면처럼 어두운 막 위 흰 글자.
+/// 표지 카드 (ADR 0074): 둥근 표지 사진 + 그 아래 이름 한 줄·크레딧 한 줄. 사진 위에 글자를 얹지 않는다.
+/// 표지가 없으면 옅은 회색 칸 안에 이름을 크게 (빈 칸처럼 보이지 않게), 아래엔 크레딧만.
 class AiCoverCard extends StatelessWidget {
   const new({super.key, required this.template, this.onTap});
 
@@ -794,6 +811,15 @@ class AiCoverCard extends StatelessWidget {
   /// 표지 사진 비율 (세로 2:3, 템플릿 결과 portrait 와 같음).
   static const double aspect = 2 / 3;
 
+  /// 사진 아래 글자 두 줄 높이 (글씨 크기 반영). 카드를 담는 칸 높이 = 너비 ÷ [aspect] + 이것.
+  static double captionHeight(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(TextStyle? s) =>
+        scaler.scale((s?.fontSize ?? BcType.body.size) * (s?.height ?? 1.4)).ceilToDouble();
+    return BcSpace.sm + line(t.titleSmall) + line(t.labelMedium) + 2;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -802,72 +828,75 @@ class AiCoverCard extends StatelessWidget {
     final t = template;
     final people = t.inputs.length;
     final label = aiTemplateLabel(l, t.id);
+    final credits = [
+      l.aiCreditBadge(t.credits),
+      if (people > 1) l.aiPeopleBadge(people),
+    ].join(' · ');
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: BcPressable(
-        child: Material(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(BcRadius.lg),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap ?? () => context.push(Routes.aiTemplateWith(t.id)),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                AiCoverImage(template: t),
-                if (t.cover != null)
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: const [0.45, 1],
-                        colors: [p.scrim.withValues(alpha: 0), p.scrim],
-                      ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap ?? () => context.push(Routes.aiTemplateWith(t.id)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(BcRadius.lg),
+                  child: ColoredBox(
+                    color: p.surface,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        AiCoverImage(template: t),
+                        if (t.cover == null)
+                          Padding(
+                            padding: const EdgeInsets.all(BcSpace.md),
+                            child: Text(
+                              label,
+                              maxLines: 4,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleLarge,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                Padding(
-                  padding: EdgeInsets.all(t.cover == null ? BcSpace.md : BcSpace.sm),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    // 사진이 있으면 이름이 아래에, 없으면 이름이 곧 그림이다: 위에 크게, 크레딧은 아래에.
-                    mainAxisAlignment: t.cover == null
-                        ? MainAxisAlignment.spaceBetween
-                        : MainAxisAlignment.end,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: t.cover == null ? 4 : 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.cover == null
-                              ? theme.textTheme.titleLarge?.copyWith(color: p.textPrimary)
-                              : theme.textTheme.titleSmall?.copyWith(color: p.onCamera),
-                        ),
-                      ),
-                      const SizedBox(height: BcSpace.xxs),
-                      Text(
-                        [
-                          l.aiCreditBadge(t.credits),
-                          if (people > 1) l.aiPeopleBadge(people),
-                        ].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: t.cover == null ? p.textSecondary : p.onCameraMuted,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: BcSpace.sm),
+              if (t.cover != null)
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500),
+                ),
+              Text(
+                credits,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w400),
+              ),
+              // 표지가 없으면 이름 줄이 위 칸 안에 있으니, 높이를 맞추려고 한 줄 비운다.
+              if (t.cover == null)
+                SizedBox(height: AiCoverCard.captionHeight(context) - BcSpace.sm - _line(context)),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  static double _line(BuildContext context) {
+    final s = Theme.of(context).textTheme.labelMedium;
+    return MediaQuery.textScalerOf(context)
+            .scale((s?.fontSize ?? BcType.label.size) * (s?.height ?? 1.4))
+            .ceilToDouble() +
+        2;
   }
 }
 

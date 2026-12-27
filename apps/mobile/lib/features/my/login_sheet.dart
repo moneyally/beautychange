@@ -13,6 +13,8 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 /// 로그인 시트 (ADR 0026·0027). 버튼은 각 회사 규정 모양: 카카오 = 공식 말풍선 심볼 + 규정 색·문구,
 /// Apple = 패키지의 규정 버튼, Google = 공식 G 로고 + 규정 색·문구. 맨 아래 '이메일로 계속하기'.
 Future<void> showLoginSheet(BuildContext context) => showModalBottomSheet<void>(
+  // 떠 있는 탭 알약 위로 (ADR 0074).
+  useRootNavigator: true,
   context: context,
   useSafeArea: true,
   isScrollControlled: true,

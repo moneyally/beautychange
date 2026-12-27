@@ -33,6 +33,8 @@ Future<FaceEffectPick?> showFaceEffectSheet(
   required bool wearsGlasses,
   LiveThumbFrame? still,
 }) => showModalBottomSheet<FaceEffectPick>(
+  // 떠 있는 탭 알약 위로 (ADR 0074).
+  useRootNavigator: true,
   context: context,
   useSafeArea: true,
   isScrollControlled: true,

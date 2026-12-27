@@ -47,6 +47,8 @@ Future<GalleryPick?> showPhotoGridSheet(
   int maxSelect = 1,
   bool oneFirst = false,
 }) => showModalBottomSheet<GalleryPick>(
+  // 떠 있는 탭 알약 위로 (ADR 0074).
+  useRootNavigator: true,
   context: context,
   isScrollControlled: true,
   useSafeArea: true,

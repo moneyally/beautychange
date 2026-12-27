@@ -6,6 +6,7 @@ import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
+import 'package:beautychange/core/widgets/bc_wordmark.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
@@ -85,7 +86,7 @@ class HomePage extends ConsumerWidget {
     final templates = ai ? ref.watch(aiTemplatesProvider) : const <AiTemplateDef>[];
     final aiCategories = {for (final t in templates) t.category}.toList();
     final pro = ref.watch(entitlementsProvider).isPro;
-    const side = EdgeInsets.symmetric(horizontal: BcSpace.lg);
+    const side = EdgeInsets.symmetric(horizontal: BcSpace.xl);
     return LaunchFilmGate(
       projects: projects,
       child: Scaffold(
@@ -94,40 +95,36 @@ class HomePage extends ConsumerWidget {
           child: CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.lg, BcSpace.sm, BcSpace.lg),
+                padding: const EdgeInsets.fromLTRB(BcSpace.xl, BcSpace.md, BcSpace.lg, 0),
                 sliver: SliverToBoxAdapter(
                   child: Row(
                     children: [
-                      // 글자 대신 앱 아이콘 (오너 2026-12-21). 읽어 주기는 앱 이름.
-                      Semantics(
-                        label: l.appName,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(BcRadius.sm),
-                          child: Image.asset(
-                            'assets/brand/app_mark.png',
-                            key: const ValueKey('home.mark'),
-                            width: BcSize.homeMark,
-                            height: BcSize.homeMark,
-                            excludeFromSemantics: true,
-                          ),
+                      // 로고 글자 (ADR 0074). 읽어 주기는 앱 이름.
+                      // 좁은 폰·아주 큰 글씨에선 PRO 에 자리를 내주고 줄어든다.
+                      const Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: BcWordmark(key: ValueKey('home.mark')),
                         ),
                       ),
-                      const SizedBox(width: BcSpace.md),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: KeepWordsText(
-                            l.homeCamerasTitle,
-                            style: theme.textTheme.titleLarge,
-                          ),
-                        ),
-                      ),
+                      const Spacer(),
                       if (!pro)
                         _ProPill(onTap: () => context.push(Routes.paywallFor(EvTrigger.home))),
                     ],
                   ),
                 ),
               ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(BcSpace.xl, BcSpace.lg, BcSpace.xl, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Semantics(
+                    header: true,
+                    child: KeepWordsText(l.homeCamerasTitle, style: theme.textTheme.headlineMedium),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(child: _SectionTitle(l.homeCameraRowTitle)),
               SliverToBoxAdapter(
                 child: HomeCameras(
                   projects: projects,
@@ -135,8 +132,9 @@ class HomePage extends ConsumerWidget {
                       context.push(Routes.cameraWith(filterId: FilterSlot.cameraSlotId(c.id))),
                 ),
               ),
+              SliverToBoxAdapter(child: _SectionTitle(l.homeMakeTitle)),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xl, BcSpace.lg, 0),
+                padding: const EdgeInsets.symmetric(horizontal: BcSpace.xl),
                 sliver: SliverToBoxAdapter(
                   // 큰 여섯. 나머지 도구는 편집기 안 탭에 다 있다.
                   child: _ToolGrid(
@@ -201,18 +199,15 @@ class HomePage extends ConsumerWidget {
                         ),
                 ),
               ),
-              SliverPadding(
-                padding: side,
-                sliver: SliverToBoxAdapter(
-                  child: HomeFilm(
-                    projects: projects,
-                    onOpen: (x) => context.push(Routes.editorWith(project: x.id)),
-                    onStart: () => _edit(context, ref),
-                  ),
+              SliverToBoxAdapter(
+                child: HomeFilm(
+                  projects: projects,
+                  onOpen: (x) => context.push(Routes.editorWith(project: x.id)),
+                  onStart: () => _edit(context, ref),
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, 0),
+                padding: const EdgeInsets.fromLTRB(BcSpace.xl, BcSpace.xxl, BcSpace.xl, 0),
                 sliver: SliverToBoxAdapter(
                   child: HomeBanner(
                     slides: [
@@ -225,7 +220,7 @@ class HomePage extends ConsumerWidget {
               ),
               if (aiCategories.isNotEmpty)
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xxl, BcSpace.lg, 0),
+                  padding: const EdgeInsets.fromLTRB(BcSpace.xl, BcSpace.xxl, BcSpace.xl, 0),
                   sliver: SliverList.list(
                     children: [
                       for (final c in aiCategories)
@@ -263,7 +258,10 @@ class HomePage extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SliverToBoxAdapter(child: SizedBox(height: BcSpace.xxl)),
+              // 떠 있는 탭 알약 밑으로 내용이 지나가도 끝은 알약 위에서 멈춘다 (ADR 0074).
+              SliverToBoxAdapter(
+                child: SizedBox(height: BcSpace.xxl + MediaQuery.paddingOf(context).bottom),
+              ),
             ],
           ),
         ),
@@ -272,7 +270,7 @@ class HomePage extends ConsumerWidget {
   }
 }
 
-/// 오른쪽 위 PRO 알약 (아직 PRO 가 아닐 때만). 글자색 한 가지 — 사진보다 튀지 않게.
+/// 오른쪽 위 PRO 알약 (아직 PRO 가 아닐 때만): 떠 있는 둥근 단추와 같은 모양 — 바탕색 + 얇은 선 (ADR 0074).
 class _ProPill extends StatelessWidget {
   const new({required this.onTap});
 
@@ -289,26 +287,27 @@ class _ProPill extends StatelessWidget {
       child: Tooltip(
         message: l.homeProTooltip,
         child: BcPressable(
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const StadiumBorder(),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: BcSize.touchTarget),
-              child: Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(BcRadius.pill),
-                    color: p.textPrimary,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: BcSpace.lg,
-                      vertical: BcSpace.xs,
-                    ),
+          child: Material(
+            color: p.canvas,
+            elevation: 2,
+            shadowColor: p.shadow,
+            shape: StadiumBorder(side: BorderSide(color: p.glassEdge)),
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const StadiumBorder(),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: BcSize.roundButton,
+                  minWidth: BcSize.touchTarget + BcSpace.lg,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+                  child: Center(
+                    widthFactor: 1,
                     child: Text(
                       'PRO',
                       style: Theme.of(context).textTheme.labelLarge
-                          ?.copyWith(color: p.canvas, fontWeight: FontWeight.w700),
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -321,8 +320,8 @@ class _ProPill extends StatelessWidget {
   }
 }
 
-/// 도구 칸: 한 줄에 셋, 칸이 크고 이름이 한 줄로 다 보인다 (여섯을 한 줄에 넣으니 글자가 쪼개졌다).
-/// 글자를 아주 크게 쓰는 폰에서는 둘씩.
+/// 만들기 여섯 (ADR 0074): 상자 없이 아이콘 + 이름 한 줄, 두 칸씩, 줄 아래 얇은 선.
+/// 넓은 화면은 세 칸, 글씨를 아주 크게 쓰면 한 칸 (이름이 잘리지 않게).
 class _ToolGrid extends StatelessWidget {
   const new({required this.cells});
 
@@ -331,23 +330,23 @@ class _ToolGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final need = MediaQuery.textScalerOf(context).scale(BcSize.homeToolCell);
-      final each = box.maxWidth >= need * cells.length
-          ? cells.length
-          : box.maxWidth >= need * 3
+      final need = MediaQuery.textScalerOf(context).scale(BcSize.homeToolCell) * 1.6;
+      final each = box.maxWidth >= need * 3
           ? 3
-          : 2;
+          : box.maxWidth >= need * 2
+          ? 2
+          : 1;
       return Column(
         mainAxisSize: MainAxisSize.min,
-        spacing: BcSpace.sm,
         children: [
           for (var from = 0; from < cells.length; from += each)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: BcSpace.sm,
-                children: [for (final cell in cells.skip(from).take(each)) Expanded(child: cell)],
-              ),
+            Row(
+              spacing: BcSpace.xl,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = from; i < from + each; i++)
+                  Expanded(child: i < cells.length ? cells[i] : const SizedBox.shrink()),
+              ],
             ),
         ],
       );
@@ -365,28 +364,30 @@ class _ToolCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = BcTheme.of(context);
-    return BcPressable(
-      child: Material(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(BcRadius.lg),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: BcSpace.xs, vertical: BcSpace.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: BcSize.homeToolIcon, color: p.textPrimary),
-                const SizedBox(height: BcSpace.sm),
-                KeepWordsText(
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: BcSize.touchTarget + BcSpace.sm),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: p.border)),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: BcSpace.md),
+          child: Row(
+            children: [
+              Icon(icon, size: BcSize.toolIcon, color: p.textPrimary),
+              const SizedBox(width: BcSpace.md),
+              Expanded(
+                child: KeepWordsText(
                   label,
                   maxLines: 2,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: p.textPrimary),
+                  style: Theme.of(context).textTheme.bodyLarge,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -402,14 +403,26 @@ class _SectionTitle extends StatelessWidget {
   /// 오른쪽 단추 (모두 보기).
   final Widget? action;
 
+  /// 묶음 이름 = 작은 회색 글자 (ADR 0074). 큰 제목은 화면 맨 위 하나뿐.
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(BcSpace.lg, BcSpace.xl, BcSpace.sm, BcSpace.xs),
+    padding: const EdgeInsets.fromLTRB(BcSpace.xl, BcSpace.xxl, BcSpace.sm, BcSpace.xs),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: BcSize.touchTarget),
       child: Row(
         children: [
-          Expanded(child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: BcTheme.of(context).textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
           ?action,
         ],
       ),

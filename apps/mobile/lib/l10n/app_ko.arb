@@ -169,6 +169,14 @@
   "@homeCamerasTitle": {
     "description": "홈 맨 위 제목. 밑에 카메라 카드가 이어진다"
   },
+  "homeCameraRowTitle": "카메라",
+  "@homeCameraRowTitle": {
+    "description": "홈: 카메라 카드 줄 위 작은 묶음 이름 (ADR 0074)"
+  },
+  "homeMakeTitle": "만들기",
+  "@homeMakeTitle": {
+    "description": "홈: 사진 보정·꾸미기·영상 보정·증명사진·콜라주·AI 여섯 줄 위 작은 묶음 이름"
+  },
   "homeFilmTitle": "내 필름",
   "@homeFilmTitle": {
     "description": "홈: 최근에 찍고 고친 사진 묶음 제목"

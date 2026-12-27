@@ -27,6 +27,8 @@ import 'package:material_ui/material_ui.dart';
 /// [카메라] 탭 = 묶음, 옆 탭 = 필터 전부. 막대는 카메라면 진하기·입자, 필터면 세기 하나.
 Future<void> showCameraPicker(BuildContext context, {LiveThumbFrame? still}) =>
     showModalBottomSheet<void>(
+      // 떠 있는 탭 알약 위로 (ADR 0074).
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

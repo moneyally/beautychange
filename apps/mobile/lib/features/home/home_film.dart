@@ -1,4 +1,3 @@
-import 'package:beautychange/core/design/page_width.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
@@ -9,8 +8,8 @@ import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 내 필름: 최근에 찍고 고친 사진을 밀착 인화처럼 검은 판에 나란히. 누르면 이어서 고친다.
-/// 아직 없으면 빈 필름 칸 — 누르면 사진을 고르러 간다.
+/// 내 필름 (ADR 0074): 최근에 고친 사진 여덟 장을 둥근 사진 칸으로 옆으로 나란히, 아래에 날짜. 누르면 이어서 고친다.
+/// 아직 없으면 글자 줄 하나 — 누르면 사진을 고르러 간다. (예전 검은 필름 판은 사진이 없을 때 고장처럼 보였다.)
 class HomeFilm extends StatelessWidget {
   const new({super.key, required this.projects, required this.onOpen, required this.onStart});
 
@@ -18,74 +17,86 @@ class HomeFilm extends StatelessWidget {
   final ValueChanged<Project> onOpen;
   final VoidCallback onStart;
 
-  /// 필름 구멍 한 줄 높이.
-  static const double _holes = 14;
+  /// 사진 칸 너비 (3:4).
+  static const double _width = 96;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
+    final text = Theme.of(context).textTheme;
     if (projects.isEmpty) return _Empty(onStart: onStart);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final columns = isWideWidth(box.maxWidth) ? 8 : 4;
-        final shown = projects.take(8).toList();
-        final rows = (shown.length / columns).ceil();
-        Widget cell(int i) {
-          if (i >= shown.length) {
-            return ColoredBox(color: p.onCamera.withValues(alpha: 0.1));
-          }
-          final project = shown[i];
-          final day = DateFormat.MMMd(l.localeName).format(project.updatedAt.toLocal());
-          return Semantics(
-            button: true,
-            label: project.name ?? day,
-            excludeSemantics: true,
-            child: BcPressable(
-              child: GestureDetector(
-                key: ValueKey('home.film.${project.id}'),
-                onTap: () => onOpen(project),
-                child: ProjectPhoto(project: project),
+    final shown = projects.take(8).toList();
+    final caption = text.labelMedium?.copyWith(fontWeight: FontWeight.w400);
+    final line = MediaQuery.textScalerOf(context)
+        .scale((caption?.fontSize ?? BcType.label.size) * (caption?.height ?? 1.4));
+    return SizedBox(
+      height: _width * 4 / 3 + BcSpace.xs + line.ceilToDouble() + 2,
+      // 여덟 장뿐이라 한 번에 다 만든다 (옆으로 밀어 끝까지).
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        // 왼쪽은 화면 여백에 맞추고 오른쪽 끝까지 흘러가게.
+        padding: const EdgeInsets.symmetric(horizontal: BcSpace.xl),
+        child: Row(
+          spacing: BcSpace.sm,
+          children: [
+            for (final project in shown)
+              _cell(
+                context,
+                project,
+                day: DateFormat.MMMd(l.localeName).format(project.updatedAt.toLocal()),
+                caption: caption,
+                p: p,
               ),
-            ),
-          );
-        }
+          ],
+        ),
+      ),
+    );
+  }
 
-        final sheet = DecoratedBox(
-          decoration: BoxDecoration(
-            color: p.camera,
-            borderRadius: BorderRadius.circular(BcRadius.lg),
-            // 어두운 화면에서도 판이 바탕에 묻히지 않게.
-            border: Border.all(color: p.border),
-          ),
-          child: Column(
-            children: [
-              for (var r = 0; r < rows; r++) ...[
-                const FilmHoles(height: _holes),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm),
-                  child: Row(
-                    spacing: BcSpace.xs,
-                    children: [
-                      for (var i = 0; i < columns; i++)
-                        Expanded(
-                          child: AspectRatio(aspectRatio: 3 / 4, child: cell(r * columns + i)),
-                        ),
-                    ],
+  Widget _cell(
+    BuildContext context,
+    Project project, {
+    required String day,
+    required TextStyle? caption,
+    required BcPalette p,
+  }) {
+    return Semantics(
+      button: true,
+      label: project.name ?? day,
+      excludeSemantics: true,
+      child: BcPressable(
+        child: GestureDetector(
+          key: ValueKey('home.film.${project.id}'),
+          onTap: () => onOpen(project),
+          child: SizedBox(
+            width: _width,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(BcRadius.lg),
+                  child: ColoredBox(
+                    color: p.surface,
+                    child: SizedBox(
+                      width: _width,
+                      height: _width * 4 / 3,
+                      child: ProjectPhoto(project: project),
+                    ),
                   ),
                 ),
+                const SizedBox(height: BcSpace.xs),
+                Text(day, maxLines: 1, overflow: TextOverflow.ellipsis, style: caption),
               ],
-              const FilmHoles(height: _holes),
-            ],
+            ),
           ),
-        );
-        return sheet;
-      },
+        ),
+      ),
     );
   }
 }
 
-/// 아직 한 장도 없을 때: 밝은 칸 하나 (텅 빈 검은 필름은 고장처럼 보였다).
+/// 아직 한 장도 없을 때: 상자 없는 글자 줄 하나 (사진 아이콘 · 안내 · ›).
 class _Empty extends StatelessWidget {
   const new({required this.onStart});
 
@@ -96,33 +107,23 @@ class _Empty extends StatelessWidget {
     final p = BcTheme.of(context);
     return Semantics(
       button: true,
-      child: BcPressable(
-        child: Material(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(BcRadius.lg),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: const ValueKey('home.film.empty'),
-            onTap: onStart,
-            child: Padding(
-              padding: const EdgeInsets.all(BcSpace.xl),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.photo_library_outlined,
-                    size: BcSize.homeToolIcon,
-                    color: p.textPrimary,
-                  ),
-                  const SizedBox(width: BcSpace.lg),
-                  Expanded(
-                    child: KeepWordsText(
-                      AppLocalizations.of(context).homeEmptyProjects,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ),
-                ],
+      child: InkWell(
+        key: const ValueKey('home.film.empty'),
+        onTap: onStart,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.xl, vertical: BcSpace.md),
+          child: Row(
+            children: [
+              Icon(Icons.photo_library_outlined, size: BcSize.toolIcon, color: p.textPrimary),
+              const SizedBox(width: BcSpace.md),
+              Expanded(
+                child: KeepWordsText(
+                  AppLocalizations.of(context).homeEmptyProjects,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
               ),
-            ),
+              Icon(Icons.chevron_right_rounded, color: p.textTertiary),
+            ],
           ),
         ),
       ),

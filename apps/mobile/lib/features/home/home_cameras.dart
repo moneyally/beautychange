@@ -51,7 +51,7 @@ class HomeCameras extends StatelessWidget {
       child: ListView.separated(
         key: const ValueKey('home.cameras'),
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
+        padding: const EdgeInsets.symmetric(horizontal: BcSpace.xl),
         itemCount: builtInCameras.length,
         separatorBuilder: (_, _) => const SizedBox(width: BcSpace.md),
         itemBuilder: (context, i) {

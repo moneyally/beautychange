@@ -10,6 +10,8 @@ Future<T?> showChoiceSheet<T>(
   required T current,
   String keyPrefix = 'choice',
 }) => showModalBottomSheet<T>(
+  // 떠 있는 탭 알약 위로 (ADR 0074).
+  useRootNavigator: true,
   context: context,
   useSafeArea: true,
   isScrollControlled: true,

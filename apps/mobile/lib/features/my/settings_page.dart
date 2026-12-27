@@ -125,6 +125,8 @@ class SettingsPage extends ConsumerWidget {
     final states = {for (final k in kinds) k: await gateway.status(k)};
     if (!context.mounted) return;
     await showModalBottomSheet<void>(
+      // 떠 있는 탭 알약 위로 (ADR 0074).
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       builder: (context) {

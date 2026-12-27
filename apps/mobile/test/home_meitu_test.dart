@@ -117,7 +117,7 @@ void main() {
     }
   });
 
-  testWidgets('왼쪽 위는 앱 이름 글자 대신 아이콘이고, 읽어 주기는 앱 이름이다', (tester) async {
+  testWidgets('왼쪽 위는 로고 글자(글자 위젯이 아닌 그림)이고, 읽어 주기는 앱 이름이다', (tester) async {
     final app = TestApp();
     await app.pump(tester);
     expect(find.byKey(const ValueKey('home.mark')), findsOneWidget);
@@ -134,6 +134,12 @@ void main() {
   testWidgets('배너 문구는 낱말 사이에서만 줄을 바꾼다 (보세/요 처럼 끊기지 않게)', (tester) async {
     final app = TestApp(aiApi: FakeAiApi());
     await app.pump(tester);
+    // 배너는 카메라·만들기·내 필름 아래에 있다 — 내려서 본다.
+    await tester.scrollUntilVisible(
+      find.byWidgetPredicate((w) => w is KeepWordsText && w.text == en.homeBannerTitle),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     for (final t in [en.homeBannerTitle, en.homeBannerBody]) {
       expect(
         find.byWidgetPredicate((w) => w is KeepWordsText && w.text == t),

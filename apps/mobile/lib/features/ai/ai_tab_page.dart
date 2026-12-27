@@ -321,7 +321,7 @@ class _TemplateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: cardWidth / AiCoverCard.aspect,
+    height: cardWidth / AiCoverCard.aspect + AiCoverCard.captionHeight(context),
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: templates.length,

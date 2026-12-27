@@ -95,6 +95,8 @@ class PresetBar extends ConsumerWidget {
       n++;
     }
     final made = await showModalBottomSheet<BeautyPreset>(
+      // 떠 있는 탭 알약 위로 (ADR 0074).
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -113,6 +115,8 @@ class PresetBar extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final notifier = ref.read(presetsProvider.notifier);
     final id = await showModalBottomSheet<String>(
+      // 떠 있는 탭 알약 위로 (ADR 0074).
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -206,6 +210,8 @@ class _Chip extends StatelessWidget {
 /// 누구에게 입힐까요 (null = 닫음, face null = 모두).
 Future<({FaceGeometry? face})?> _askWho(BuildContext context, EditorController c) =>
     showModalBottomSheet<({FaceGeometry? face})>(
+      // 떠 있는 탭 알약 위로 (ADR 0074).
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       builder: (context) => Padding(

@@ -17,6 +17,8 @@ Future<bool?> showBcSheet(
   /// 시트를 닫지 않는 덧 버튼 (저장 뒤 '공유' 등). 아이콘과 같이 주 버튼 위에 놓는다.
   ({String label, IconData icon, VoidCallback onTap})? extra,
 }) => showModalBottomSheet<bool>(
+  // 떠 있는 탭 알약 위로 (ADR 0074).
+  useRootNavigator: true,
   context: context,
   useSafeArea: true,
   isScrollControlled: true,

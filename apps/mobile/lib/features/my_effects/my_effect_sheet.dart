@@ -27,6 +27,8 @@ class MyEffectRemake extends MyEffectEdit {
 /// 아무것도 안 바꾸고 닫으면 null.
 Future<MyEffectEdit?> showMyEffectSheet(BuildContext context, SavedLook effect) =>
     showModalBottomSheet<MyEffectEdit>(
+      // 떠 있는 탭 알약 위로 (ADR 0074).
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

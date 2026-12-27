@@ -251,6 +251,27 @@ void main() {
     expect(second, greaterThan(first), reason: '사진 칸 순서를 지킨다');
   });
 
+  test('소담 대화는 앞 작업 id 를 쉼표로 context 칸에 보내고, 없으면 칸이 없다', () async {
+    tokens.token = 'tok-1';
+    server
+      ..status = 202
+      ..reply = _job();
+    await api.create(
+      const AiJobRequest(
+        template: 'free_edit',
+        images: [],
+        prompt: '더 밝게',
+        clientKey: 'k-c',
+        context: ['j-1', 'j-2'],
+      ),
+    );
+    await api.create(
+      const AiJobRequest(template: 'free_edit', images: [], prompt: '안녕', clientKey: 'k-d'),
+    );
+    expect(latin1.decode(server.seen[0].body), contains('name="context"\r\n\r\nj-1,j-2\r\n'));
+    expect(latin1.decode(server.seen[1].body), isNot(contains('name="context"')));
+  });
+
   test('지우기는 사진 뒤에 mask 칸(PNG)을 붙이고, 없으면 mask 칸이 없다', () async {
     tokens.token = 'tok-1';
     server

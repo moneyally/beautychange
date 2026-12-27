@@ -228,6 +228,19 @@ async fn send_with(
     consent: bool,
     answer: bool,
 ) -> (u16, Value) {
+    send_full(env, t, words, photos, consent, answer, "").await
+}
+
+/// [context] = 같은 대화의 앞 작업 id 들 (쉼표로).
+async fn send_full(
+    env: &Env,
+    t: &str,
+    words: &str,
+    photos: &[Vec<u8>],
+    consent: bool,
+    answer: bool,
+    context: &str,
+) -> (u16, Value) {
     let boundary = "bcagent";
     let mut body = Vec::new();
     let mut field = |k: &str, v: &str| {
@@ -243,6 +256,9 @@ async fn send_with(
     }
     if answer {
         field("answer", "true");
+    }
+    if !context.is_empty() {
+        field("context", context);
     }
     for (i, p) in photos.iter().enumerate() {
         body.extend(
@@ -745,6 +761,69 @@ async fn 잠깐_오류로_다시_할_때_생각은_다시_하지_않고_정한_�
     let edits = env.painter.edits.lock().unwrap();
     assert_eq!(edits.len(), 2);
     assert_eq!(edits[0].prompt, edits[1].prompt);
+}
+
+/// 소담 memory.past_turns·recent_actions: 앞 대화(한 말·그린 지시문·답)를 이번 말 앞 데이터로 붙인다.
+/// 남의 작업 id·틀린 id 는 버린다. 소담 화풍 검사도 앞에서 한 말까지 본다 ("애니풍으로" 다음 "더 밝게").
+#[tokio::test]
+async fn 앞_대화를_데이터로_붙이고_남의_작업은_꺼내지_않는다() {
+    let env = env(vec![
+        draw_round("Redraw image 1 as an anime illustration.", &[1]),
+        say("애니풍으로 바꿔 봤어요."),
+        draw_round("Make the anime illustration in image 1 brighter.", &[1]),
+        say("더 밝게 했어요."),
+    ])
+    .await;
+    let t = device(&env, 5).await;
+    let (_, v) = send(&env, &t, "애니풍으로 그려 줘", &[png(64, 64)], false).await;
+    let first = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    // 남의 작업 (꺼내면 안 된다).
+    let other = device(&env, 5).await;
+    let (_, v) = send(&env, &other, "남의 비밀 얘기", &[], false).await;
+    let theirs = v["id"].as_str().unwrap().to_string();
+    let rounds = env.words.rounds.lock().unwrap().clone();
+    *env.words.rounds.lock().unwrap() = vec![say("네")];
+    assert!(env.svc.work_once().await.unwrap());
+    *env.words.rounds.lock().unwrap() = rounds;
+
+    let asked_before = env.words.asked.lock().unwrap().len();
+    let (s, v) = send_full(
+        &env,
+        &t,
+        "더 밝게",
+        &[png(64, 64)],
+        false,
+        false,
+        &format!("{theirs},{first},not-an-id"),
+    )
+    .await;
+    assert_eq!(s, 202, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(
+        (st["status"].as_str(), st["results"].as_i64()),
+        (Some("done"), Some(1)),
+        "앞에서 애니풍을 말했으니 'anime' 은 끼운 화풍이 아니다"
+    );
+    let body = env.words.asked.lock().unwrap()[asked_before].clone();
+    let user = body["input"][1]["content"].as_array().unwrap().clone();
+    let text = user.last().unwrap()["text"].as_str().unwrap();
+    assert!(text.starts_with("<previous_turns"), "{text}");
+    assert!(text.contains("애니풍으로 그려 줘"));
+    assert!(
+        text.contains("Redraw image 1 as an anime"),
+        "소담이 무엇을 그렸는지"
+    );
+    assert!(text.contains("애니풍으로 바꿔 봤어요."), "소담 답");
+    assert!(text.contains("Made 1 picture(s)."));
+    assert!(!text.contains("남의 비밀"), "남의 작업은 꺼내지 않는다");
+    let edits = env.painter.edits.lock().unwrap();
+    assert!(
+        !edits.last().unwrap().prompt.contains("Photorealistic"),
+        "화풍을 말한 대화면 '사진처럼' 규칙을 뺀다"
+    );
 }
 
 /// 소담 llm._record·_check_budget: 작업마다 쓴 요금을 작업과 하루 표에 적고, 하루 달러 상한을 넘으면 새 요청을 막는다.

@@ -169,6 +169,7 @@ class AiJobRequest {
     this.prompt,
     this.consentOther = false,
     this.answer = false,
+    this.context = const [],
     this.mask,
   });
 
@@ -182,6 +183,9 @@ class AiJobRequest {
 
   /// 소담 카드에 답해서 보낸 말 (서버가 이 차례엔 다시 묻지 않는다).
   final bool answer;
+
+  /// 같은 대화의 앞 작업 id (오래된 것부터). 소담이 앞에서 오간 말·만든 그림을 이어 본다 — 내용은 서버가 꺼낸다.
+  final List<String> context;
 
   /// 붓으로 칠한 곳 (지우기 템플릿만). PNG, 첫 사진과 같은 크기, 알파 0 = 고칠 곳.
   final Uint8List? mask;
@@ -628,6 +632,7 @@ class HttpAiApi implements AiApi {
     field('client_key', req.clientKey);
     if (req.consentOther) field('consent_other', 'true');
     if (req.answer) field('answer', 'true');
+    if (req.context.isNotEmpty) field('context', req.context.join(','));
     if (req.prompt case final p? when p.trim().isNotEmpty) field('prompt', p.trim());
     for (var i = 0; i < req.images.length; i++) {
       b

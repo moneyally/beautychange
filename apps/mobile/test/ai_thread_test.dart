@@ -99,6 +99,7 @@ class _QuickJobs extends AiJobs {
     List<Uint8List>? prepared,
     Uint8List? mask,
     bool answer = false,
+    List<String> context = const [],
   }) async => api.make(prompt!, 'running');
 
   @override
@@ -195,6 +196,8 @@ void main() {
     await send(tester, '머리는 단발로');
     await until(tester, () => api.created.length == 2);
     expect(turns(tester).last.photos, [result]);
+    expect(api.created.first.context, isEmpty, reason: '첫 말엔 앞 대화가 없다');
+    expect(api.created.last.context, ['job-1'], reason: '앞 작업 id 를 보내 소담이 앞 대화를 이어 본다');
     expect(turns(tester), hasLength(2));
     // 끝내기 (움직이는 그림이 남지 않게).
     await tester.tap(key('ai.tab.stop'));

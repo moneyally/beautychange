@@ -222,6 +222,8 @@ class AiThread extends Notifier<List<AiTurn>> {
     if (active != null) return;
     final id = _next++;
     final key = _keyFor(photos, prompt);
+    // 앞 대화 작업 id 전부 (몇 개를 볼지·얼마나 오래된 것까지 볼지는 서버가 정한다). 이번 차례는 아직 id 가 없다.
+    final context = [for (final t in state) ?t.jobId];
     state = [
       ...state,
       AiTurn(
@@ -250,6 +252,7 @@ class AiThread extends Notifier<List<AiTurn>> {
         consentOther: consentOther,
         clientKey: key,
         answer: answer,
+        context: context,
       );
       if (!ref.mounted) return;
       // 보내는 사이에 멈췄다 → 서버에서도 멈춘다.

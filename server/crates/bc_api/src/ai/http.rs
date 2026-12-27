@@ -111,6 +111,7 @@ async fn read_job(mut form: Multipart) -> Result<NewJob, ApiError> {
         prompt: None,
         consent_other: false,
         answer: false,
+        context: Vec::new(),
         client_key: None,
         images: Vec::new(),
         mask: None,
@@ -136,7 +137,8 @@ async fn read_job(mut form: Multipart) -> Result<NewJob, ApiError> {
                 let bytes = field.bytes().await.map_err(|_| ApiError::TooLarge)?;
                 req.mask = Some(bytes.to_vec());
             }
-            "template" | "variants" | "prompt" | "consent_other" | "answer" | "client_key" => {
+            "template" | "variants" | "prompt" | "consent_other" | "answer" | "context"
+            | "client_key" => {
                 let text = field
                     .text()
                     .await
@@ -155,6 +157,15 @@ async fn read_job(mut form: Multipart) -> Result<NewJob, ApiError> {
                     "prompt" => req.prompt = Some(text),
                     "consent_other" => req.consent_other = text.trim() == "true",
                     "answer" => req.answer = text.trim() == "true",
+                    // 쉼표로 이은 앞 작업 id. 틀린 것은 버리고 최근 것만.
+                    "context" => {
+                        let ids: Vec<Uuid> = text
+                            .split(',')
+                            .filter_map(|s| s.trim().parse().ok())
+                            .collect();
+                        let skip = ids.len().saturating_sub(super::context::MAX_TURNS);
+                        req.context = ids.into_iter().skip(skip).collect();
+                    }
                     _ => req.client_key = Some(text),
                 }
             }

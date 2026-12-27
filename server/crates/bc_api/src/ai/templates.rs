@@ -56,6 +56,15 @@ impl Template {
     }
 }
 
+/// 소담이 받는 대화 템플릿 id (하나뿐이다, bc_tool 이 본다).
+pub fn agent_template() -> &'static str {
+    catalog()
+        .templates
+        .iter()
+        .find(|(_, t)| t.agent)
+        .map_or("", |(k, _)| k.as_str())
+}
+
 /// 빌드에 묶인 목록. JSON 이 깨졌으면 시작할 때 바로 죽는다 (시험이 먼저 잡는다).
 pub fn catalog() -> &'static Catalog {
     static C: OnceLock<Catalog> = OnceLock::new();

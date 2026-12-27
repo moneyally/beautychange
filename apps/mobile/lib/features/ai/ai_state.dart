@@ -97,6 +97,7 @@ class AiJobs {
     List<Uint8List>? prepared,
     Uint8List? mask,
     bool answer = false,
+    List<String> context = const [],
   }) async {
     final api = _ref.read(aiApiProvider);
     if (api == null) throw const AiApiException('ai_unavailable');
@@ -119,6 +120,7 @@ class AiJobs {
         clientKey: clientKey,
         mask: mask,
         answer: answer,
+        context: context,
       ),
     );
     await _ref.read(aiHistoryProvider.notifier).started(job.id, template.id);

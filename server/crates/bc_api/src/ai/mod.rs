@@ -12,6 +12,7 @@ pub const REPORT_RETENTION_DAYS: i32 = 365;
 
 pub mod agent;
 pub mod cache;
+pub mod context;
 pub mod crypto;
 pub mod http;
 pub mod openai;
@@ -60,6 +61,8 @@ pub struct NewJob {
     pub consent_other: bool,
     /// 소담 카드(되묻기)에 답해서 보낸 말. 이 차례엔 다시 묻지 않는다.
     pub answer: bool,
+    /// 같은 대화의 앞 작업 id (최근 것까지 [context::MAX_TURNS]개). 내용은 서버가 그 사람 작업에서 꺼낸다.
+    pub context: Vec<Uuid>,
     pub client_key: Option<String>,
     pub images: Vec<Vec<u8>>,
     /// 붓으로 칠한 곳 (지우기 템플릿만). PNG, 알파 0 = 고칠 곳.
@@ -147,7 +150,7 @@ fn key_mask(job: Uuid) -> String {
     format!("ai/{}/mask.png", job.simple())
 }
 
-fn key_out(job: Uuid, i: u32) -> String {
+pub(crate) fn key_out(job: Uuid, i: u32) -> String {
     format!("ai/{}/out_{i}.png", job.simple())
 }
 
@@ -396,6 +399,7 @@ impl AiService {
             "inputs": kinds.iter().map(|k| k.ext()).collect::<Vec<_>>(),
             "mask": req.mask.is_some(),
             "answer": req.answer,
+            "context": req.context,
         });
         let inserted: Option<Uuid> = sqlx::query_scalar(
             "INSERT INTO ai_jobs (id, kind, payload, user_id, credits, client_key, input_key, expires_at)
@@ -748,8 +752,8 @@ impl AiService {
     ) -> Result<Vec<Vec<u8>>, EditError> {
         let cat = templates::catalog();
         let words = job.payload["prompt"].as_str().unwrap_or_default();
-        let kept: Option<serde_json::Value> =
-            sqlx::query_scalar("SELECT agent FROM ai_jobs WHERE id = $1")
+        let (kept, owner): (Option<serde_json::Value>, Option<Uuid>) =
+            sqlx::query_as("SELECT agent, user_id FROM ai_jobs WHERE id = $1")
                 .bind(job.id)
                 .fetch_one(&self.db)
                 .await
@@ -760,6 +764,20 @@ impl AiService {
             lease: job.lease_until,
         };
         let first = images.first().and_then(|(b, _)| templates::png_size(b));
+        let ids: Vec<Uuid> = job.payload["context"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str()?.parse().ok())
+            .collect();
+        // 지운 계정의 작업은 앞 대화가 없다 (주인이 없으면 남의 작업을 꺼낼 수 없게 빈 것으로).
+        let past = match owner {
+            Some(user) => context::load(&self.db, user, job.id, &ids)
+                .await
+                .map_err(|e| EditError::Transient(e.to_string()))?,
+            None => context::Context::default(),
+        };
+        let said = format!("{}\n{words}", past.said);
         agent::run(&agent::Ctx {
             brain: self.words.as_ref(),
             painter: self.editor.as_ref(),
@@ -770,6 +788,8 @@ impl AiService {
             quality: &cat.quality,
             rules: &cat.agent.rules,
             words,
+            said: &said,
+            history: &past.history,
             photos: images,
             size: templates::match_size(first),
             kept: kept.and_then(|v| serde_json::from_value(v).ok()),

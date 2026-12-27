@@ -327,13 +327,10 @@ class _ToolGrid extends StatelessWidget {
 
   final List<_ToolCell> cells;
 
-  /// 한 칸이 가져야 할 가장 좁은 폭 (글자 크기에 따라 같이 커진다).
-  static const double minCell = 80;
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final need = MediaQuery.textScalerOf(context).scale(minCell);
+      final need = MediaQuery.textScalerOf(context).scale(BcSize.homeToolCell);
       bool fits(int n) => n * need + (n - 1) * BcSpace.md <= box.maxWidth;
       // 넓으면 한 줄에 다, 폰은 셋씩 두 줄, 글자가 아주 크면 둘씩. 칸은 넓어져도 위아래로 커지지 않는다.
       final each = fits(cells.length)
@@ -389,8 +386,8 @@ class _ToolCell extends StatelessWidget {
                   shape: CircleBorder(side: BorderSide(color: p.border)),
                 ),
                 child: SizedBox.square(
-                  dimension: BcSize.touchTarget + BcSpace.sm,
-                  child: Icon(icon, size: BcSize.toolIcon, color: p.textPrimary),
+                  dimension: BcSize.homeToolDot,
+                  child: Icon(icon, size: BcSize.homeToolGlyph, color: p.textPrimary),
                 ),
               ),
               const SizedBox(height: BcSpace.sm),

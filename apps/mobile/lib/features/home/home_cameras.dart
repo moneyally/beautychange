@@ -23,8 +23,8 @@ class HomeCameras extends StatelessWidget {
   final List<Project> projects;
   final ValueChanged<CameraDef> onTap;
 
-  static const double _width = 148;
-  static const double _height = 176;
+  static const double _width = BcSize.homeCameraW;
+  static const double _height = BcSize.homeCameraH;
 
   /// [camera] 로 찍은 사진인가: 그 묶음의 도구가 기록에 다 남아 있다 (값은 고쳤어도 그 카메라 사진이다).
   static bool takenWith(Project p, CameraDef camera) {

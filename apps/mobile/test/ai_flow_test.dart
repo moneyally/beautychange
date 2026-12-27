@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
@@ -119,32 +121,85 @@ void main() {
       expect(find.text(en.aiWorkingLong), findsOneWidget);
     });
 
-    testWidgets('동작 줄이기를 켜면 격자 그림이 멈춰 있다', (tester) async {
+    testWidgets('가운데 칸은 그림 한가운데, 그림은 받은 자리를 다 채운다', (tester) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          // 만드는 중 화면처럼: 높이는 정해져 있고 너비는 '이만큼까지' (세로 줄 안의 Expanded).
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 300, minHeight: 500, maxHeight: 500),
+              child: const AiWorkingVisual(),
+            ),
+          ),
+        ),
+      );
+      final visual = tester.getRect(find.byType(AiWorkingVisual));
+      expect(visual.size, const Size(300, 500));
+      final tile = tester.getRect(find.byKey(const ValueKey('ai.working.tile')));
+      expect((tile.center - visual.center).distance, lessThan(0.5));
+      final field = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is AiWorkingPainter,
+      );
+      expect(tester.getSize(field), const Size(300, 500));
+    });
+
+    testWidgets('동작 줄이기를 켜면 만드는 중 그림이 멈춰 있다', (tester) async {
       await tester.pumpWidget(
         const MediaQuery(
           data: MediaQueryData(disableAnimations: true),
           child: Directionality(textDirection: TextDirection.ltr, child: AiWorkingVisual()),
         ),
       );
-      final painter = tester.widget<CustomPaint>(find.byType(CustomPaint).last).painter!;
+      AiWorkingPainter painter() => tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((w) => w.painter)
+          .whereType<AiWorkingPainter>()
+          .single;
+      final before = painter().t;
       await tester.pump(AiWorkingVisual.period ~/ 2);
-      final later = tester.widget<CustomPaint>(find.byType(CustomPaint).last).painter!;
-      expect((later as AiWorkingPainter).t, (painter as AiWorkingPainter).t);
+      expect(painter().t, before);
     });
 
-    test('격자 물결은 한 바퀴 안에서 칸마다 한 번씩 가장 밝아진다', () {
-      for (var c = 0; c < AiWorkingPainter.cols; c++) {
-        for (var r = 0; r < AiWorkingPainter.rows; r++) {
-          var best = 0.0;
-          for (var i = 0; i < 100; i++) {
-            final v = AiWorkingPainter.wave(c, r, i / 100);
-            expect(v, inInclusiveRange(0, 1));
-            if (v > best) best = v;
-          }
-          expect(best, greaterThan(0.95));
+    test('둘레 모양은 한 바퀴에 한 번씩 진해지고, 저마다 다른 때에 깜박인다', () {
+      final shapes = AiWorkingPainter.shapes(const Size(390, 600));
+      expect(shapes.length, greaterThan(60), reason: '화면을 채울 만큼');
+      for (final s in shapes.take(30)) {
+        var best = 0.0;
+        var worst = 1.0;
+        for (var i = 0; i < 100; i++) {
+          final v = AiWorkingPainter.twinkle(s.phase, i / 100);
+          expect(v, inInclusiveRange(0.25, 1));
+          best = math.max(best, v);
+          worst = math.min(worst, v);
         }
+        expect(best, greaterThan(0.99));
+        expect(worst, lessThan(0.26));
       }
-      expect(AiWorkingPainter.wave(0, 0, 0), isNot(AiWorkingPainter.wave(1, 0, 0)));
+      expect({for (final s in shapes) (s.phase * 10).floor()}.length, greaterThan(5));
+      expect({for (final s in shapes) s.kind}.length, AiWorkingPainter.kinds);
+    });
+
+    test('가운데 칸 자리는 비워 두고, 바깥으로 갈수록 흐려지며, 같은 크기면 늘 같은 그림', () {
+      const size = Size(390, 600);
+      final center = size.center(Offset.zero);
+      final hole = AiWorkingPainter.tileFor(size) * 0.9;
+      final shapes = AiWorkingPainter.shapes(size);
+      for (final s in shapes) {
+        expect((s.at - center).distance, greaterThanOrEqualTo(hole));
+        expect(s.fade, inInclusiveRange(0.06, 1));
+      }
+      double avg(bool Function(double r) pick) {
+        final f = [
+          for (final s in shapes)
+            if (pick((s.at - center).distance)) s.fade,
+        ];
+        return f.reduce((a, b) => a + b) / f.length;
+      }
+
+      expect(avg((r) => r > 250), lessThan(avg((r) => r < 150)));
+      expect(AiWorkingPainter.shapes(size), same(shapes));
+      expect(AiWorkingPainter.tileFor(const Size(210, 280)), inInclusiveRange(44, 72));
     });
   });
 

@@ -334,7 +334,7 @@ class _TemplateRow extends StatelessWidget {
 
   final List<AiTemplateDef> templates;
 
-  static const double cardWidth = 128;
+  static const double cardWidth = BcSize.homeCameraW;
 
   @override
   Widget build(BuildContext context) => SizedBox(

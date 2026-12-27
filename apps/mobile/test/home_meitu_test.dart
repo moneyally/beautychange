@@ -53,7 +53,6 @@ void main() {
     tallPhone(width: 300);
     final app = TestApp(projects: [project('plain', plain), project('mine', stack)]);
     await app.pump(tester);
-    expect(find.byKey(const ValueKey('home.camera.mine.mine')), findsNothing, reason: '아직 옆에');
     final list = find.descendant(
       of: find.byKey(const ValueKey('home.cameras')),
       matching: find.byType(Scrollable),

@@ -250,7 +250,7 @@ class _Answer extends ConsumerWidget {
   }
 }
 
-/// 만드는 중: 내 사진이 흐릿하게 녹아 있고 그 위로 빛나는 칸이 지나간다.
+/// 만드는 중: 내 사진이 흐릿하게 녹아 있고 그 위로 바탕색 막 + 반짝이는 모양들.
 /// 흐림은 아주 작게 풀어 키운 것이라 따로 계산하지 않는다 (발열).
 class _Changing extends StatelessWidget {
   const new({required this.photo});
@@ -268,7 +268,7 @@ class _Changing extends StatelessWidget {
         excludeFromSemantics: true,
         errorBuilder: (_, _, _) => const SizedBox.expand(),
       ),
-      const Opacity(opacity: 0.42, child: AiWorkingVisual()),
+      AiWorkingVisual(veil: BcTheme.of(context).canvas.withValues(alpha: 0.6)),
     ],
   );
 }

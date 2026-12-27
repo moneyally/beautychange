@@ -180,7 +180,12 @@ abstract final class BcSize {
   static const double edgeGestureInset = 24;
   static const double homeToolIcon = 30;
   static const double homeMark = 36;
-  static const double homeToolCell = 92;
+  static const double homeToolCell = 76;
+  static const double homeToolDot = 40;
+  static const double homeToolGlyph = 20;
+  static const double homeCameraW = 108;
+  static const double homeCameraH = 132;
+  static const double homeFilmW = 72;
   static const double contentMax = 720;
   static const double breakMedium = 600;
   static const double gridCardMax = 240;

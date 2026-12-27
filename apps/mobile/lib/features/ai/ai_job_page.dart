@@ -160,23 +160,22 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
             builder: (context, box) => Column(
               children: [
                 Expanded(
-                  child: Center(
-                    child: AspectRatio(
-                      aspectRatio: 3 / 4,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(BcRadius.xl),
-                        child: failed == null
-                            ? const AiWorkingVisual()
-                            : ColoredBox(color: p.surface),
-                      ),
-                    ),
-                  ),
+                  child: failed == null
+                      ? const AiWorkingVisual()
+                      : Center(
+                          child: Icon(
+                            Icons.image_not_supported_outlined,
+                            size: BcSize.roundButton,
+                            color: p.textTertiary,
+                          ),
+                        ),
                 ),
                 ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: box.maxHeight * 0.75),
                   child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const SizedBox(height: BcSpace.xl),
                         Text(
@@ -200,19 +199,23 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
                         ],
                         if (failed == null) ...[
                           const SizedBox(height: BcSpace.lg),
-                          OutlinedButton.icon(
-                            key: const ValueKey('ai.job.stop'),
-                            onPressed: _stopping ? null : () => unawaited(_stop()),
-                            icon: const Icon(Icons.stop_rounded),
-                            label: Text(l.aiStopButton),
+                          Center(
+                            child: OutlinedButton.icon(
+                              key: const ValueKey('ai.job.stop'),
+                              onPressed: _stopping ? null : () => unawaited(_stop()),
+                              icon: const Icon(Icons.stop_rounded),
+                              label: Text(l.aiStopButton),
+                            ),
                           ),
                         ],
                         if (failed != null) ...[
                           const SizedBox(height: BcSpace.lg),
-                          FilledButton(
-                            key: const ValueKey('ai.job.retry'),
-                            onPressed: _retry,
-                            child: Text(l.aiRegenerate),
+                          Center(
+                            child: FilledButton(
+                              key: const ValueKey('ai.job.retry'),
+                              onPressed: _retry,
+                              child: Text(l.aiRegenerate),
+                            ),
                           ),
                         ],
                       ],
@@ -228,9 +231,13 @@ class _AiJobPageState extends ConsumerState<AiJobPage> {
   }
 }
 
-/// 격자 + 안개. 시스템에서 '동작 줄이기'를 켰으면 멈춘 그림 한 장.
+/// 만드는 중 그림 (ADR 0074): 가운데 하얀 칸에 반짝 별 하나, 둘레에 옅은 점·네모·마름모·고리·반달이
+/// 제각기 깜박이며 바깥으로 갈수록 흐려진다. 시스템에서 '동작 줄이기'를 켰으면 멈춘 그림 한 장.
+/// [veil] 을 주면 그 색을 바탕에 깐다 (대화 속 작은 칸: 흐린 내 사진 위).
 class AiWorkingVisual extends StatefulWidget {
-  const new({super.key});
+  const new({super.key, this.veil});
+
+  final Color? veil;
 
   /// 한 바퀴 시간.
   static const Duration period = BcMotion.workingLoop;
@@ -265,82 +272,187 @@ class _AiWorkingVisualState extends State<AiWorkingVisual> with SingleTickerProv
   Widget build(BuildContext context) {
     final p = BcTheme.of(context);
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (_, _) => CustomPaint(
-          painter: AiWorkingPainter(
-            t: _c.value,
-            base: p.surface,
-            tile: p.surfaceRaised,
-            glow: p.accentSoft,
-            fog: p.canvas,
-          ),
-        ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final tile = AiWorkingPainter.tileFor(box.biggest);
+          return Stack(
+            alignment: Alignment.center,
+            // 받은 자리를 다 채운다 (가운데 칸 크기로 줄어들면 그림이 한쪽으로 쏠린다).
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: AnimatedBuilder(
+                  animation: _c,
+                  builder: (_, _) => CustomPaint(
+                    painter: AiWorkingPainter(t: _c.value, ink: p.textPrimary, veil: widget.veil),
+                  ),
+                ),
+              ),
+              // 가운데 칸은 움직이지 않는다 (눈이 쉴 자리).
+              Center(
+                child: Container(
+                  key: const ValueKey('ai.working.tile'),
+                  width: tile,
+                  height: tile,
+                  decoration: ShapeDecoration(
+                    color: p.canvas,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tile * 0.28),
+                      side: BorderSide(color: p.border),
+                    ),
+                    shadows: [
+                      BoxShadow(
+                        color: p.shadow,
+                        blurRadius: BcSpace.xl,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: CustomPaint(painter: _Sparkle(p.textPrimary)),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-/// 4×5 둥근 칸이 대각선 물결로 밝아지고, 큰 안개 셋이 천천히 떠다닌다. [t] 0~1 이 한 바퀴.
+/// 둘레 모양 하나: 자리·크기·모양·깜박임 시작·바깥 흐림 (0~1, 1 = 가장 진함).
+typedef AiWorkingShape = ({Offset at, double size, int kind, double phase, double fade});
+
+/// 둘레의 옅은 모양들. [t] 0~1 이 한 바퀴, 모양마다 한 번씩 가장 진해진다.
 class AiWorkingPainter extends CustomPainter {
-  const new({
-    required this.t,
-    required this.base,
-    required this.tile,
-    required this.glow,
-    required this.fog,
-  });
+  const new({required this.t, required this.ink, this.veil});
 
   final double t;
-  final Color base;
-  final Color tile;
-  final Color glow;
-  final Color fog;
+  final Color ink;
+  final Color? veil;
 
-  static const cols = 4;
-  static const rows = 5;
+  /// 모양 사이 칸 (논리 픽셀). 크기와 상관없이 같은 촘촘함.
+  static const double step = 20;
 
-  /// 칸 (c, r) 의 밝기 0~1. 대각선을 따라 한 바퀴에 한 번 지나간다.
-  static double wave(int c, int r, double t) {
-    final phase = (c + r) / (cols + rows - 2);
-    final x = (t - phase) * 2 * math.pi;
-    return (math.cos(x) + 1) / 2;
+  /// 모양 종류: 동그라미 · 네모 · 마름모 · 고리 · 반달.
+  static const kinds = 5;
+
+  /// 가운데 칸 한 변.
+  static double tileFor(Size size) => (size.shortestSide * 0.2).clamp(44.0, 72.0);
+
+  /// 깜박임 0.25~1. 한 바퀴에 한 번 가장 진해진다.
+  static double twinkle(double phase, double t) =>
+      0.625 + 0.375 * math.cos((t - phase) * 2 * math.pi);
+
+  static final Map<Size, List<AiWorkingShape>> _cache = {};
+
+  /// [size] 안의 모양들. 늘 같은 씨앗이라 같은 크기면 같은 그림 (찍을 때마다 바뀌지 않게).
+  static List<AiWorkingShape> shapes(Size size) {
+    if (_cache.length > 8) _cache.clear();
+    return _cache.putIfAbsent(size, () {
+      final center = size.center(Offset.zero);
+      final hole = tileFor(size) * 0.9;
+      final outer = math.max(size.width, size.height) / 2;
+      var seed = 11;
+      double rnd() => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+      final out = <AiWorkingShape>[];
+      for (var y = center.dy - outer; y <= center.dy + outer; y += step) {
+        for (var x = center.dx - outer; x <= center.dx + outer; x += step) {
+          final r = (Offset(x, y) - center).distance;
+          if (r > outer) continue;
+          // 가운데 칸 자리는 비고(inner 가 0 아래), 곁은 천천히 나타나고, 반 너머는 바깥으로 흐려진다.
+          final inner = math.min(1, (r - hole) / (hole * 0.6));
+          final edge = r < outer / 2 ? 1 : math.max(0, 1 - (r - outer / 2) / (outer / 2));
+          final fade = (inner * edge).toDouble();
+          if (fade < 0.06 || rnd() > 0.35 + fade * 0.65) continue;
+          out.add((
+            at: Offset(x, y),
+            size: (5 + rnd() * 9) * (0.55 + fade * 0.45),
+            kind: (rnd() * kinds).floor(),
+            phase: rnd(),
+            fade: fade,
+          ));
+        }
+      }
+      return out;
+    });
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = base);
-    const gap = 6.0;
-    final w = (size.width - gap * (cols + 1)) / cols;
-    final h = (size.height - gap * (rows + 1)) / rows;
-    for (var r = 0; r < rows; r++) {
-      for (var c = 0; c < cols; c++) {
-        final k = wave(c, r, t);
-        final rect = Rect.fromLTWH(gap + c * (w + gap), gap + r * (h + gap), w, h);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(rect.deflate(k * 2), const Radius.circular(BcRadius.md)),
-          Paint()..color = Color.lerp(tile, glow, k * 0.9)!,
-        );
+    if (veil case final v?) canvas.drawRect(Offset.zero & size, Paint()..color = v);
+    final fill = Paint();
+    final ring = Paint()..style = PaintingStyle.stroke;
+    for (final s in shapes(size)) {
+      // 가장 진할 때도 아주 옅게 (흰 바탕에 #D6D6D8 쯤).
+      final color = ink.withValues(alpha: 0.18 * s.fade * twinkle(s.phase, t));
+      final half = s.size / 2;
+      final box = Rect.fromCenter(center: s.at, width: s.size, height: s.size);
+      switch (s.kind) {
+        case 0:
+          canvas.drawCircle(s.at, half, fill..color = color);
+        case 1:
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(box, const Radius.circular(3)),
+            fill..color = color,
+          );
+        case 2:
+          canvas.drawPath(
+            Path()
+              ..moveTo(s.at.dx, s.at.dy - half * 0.8)
+              ..lineTo(s.at.dx + half * 0.8, s.at.dy)
+              ..lineTo(s.at.dx, s.at.dy + half * 0.8)
+              ..lineTo(s.at.dx - half * 0.8, s.at.dy)
+              ..close(),
+            fill..color = color,
+          );
+        case 3:
+          canvas.drawCircle(
+            s.at,
+            half - 1,
+            ring
+              ..color = color
+              ..strokeWidth = 2,
+          );
+        default:
+          canvas.drawArc(box, math.pi, math.pi, true, fill..color = color);
       }
-    }
-    for (var i = 0; i < 3; i++) {
-      final a = (t + i / 3) * 2 * math.pi;
-      final center = Offset(
-        size.width * (0.5 + 0.35 * math.cos(a + i)),
-        size.height * (0.5 + 0.3 * math.sin(a * 0.7 + i * 2)),
-      );
-      final radius = size.shortestSide * (0.45 + 0.1 * math.sin(a));
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..shader = RadialGradient(colors: [fog.withValues(alpha: 0.55), fog.withValues(alpha: 0)])
-              .createShader(Rect.fromCircle(center: center, radius: radius)),
-      );
     }
   }
 
   @override
-  bool shouldRepaint(AiWorkingPainter old) =>
-      old.t != t || old.base != base || old.tile != tile || old.glow != glow || old.fog != fog;
+  bool shouldRepaint(AiWorkingPainter old) => old.t != t || old.ink != ink || old.veil != veil;
+}
+
+/// 네 갈래 반짝 별 (선만).
+class _Sparkle extends CustomPainter {
+  const new(this.ink);
+
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide * 0.24;
+    final k = r * 0.3;
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx, c.dy - r)
+        ..lineTo(c.dx + k, c.dy - k)
+        ..lineTo(c.dx + r, c.dy)
+        ..lineTo(c.dx + k, c.dy + k)
+        ..lineTo(c.dx, c.dy + r)
+        ..lineTo(c.dx - k, c.dy + k)
+        ..lineTo(c.dx - r, c.dy)
+        ..lineTo(c.dx - k, c.dy - k)
+        ..close(),
+      Paint()
+        ..color = ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.7
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Sparkle old) => old.ink != ink;
 }

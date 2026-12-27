@@ -18,7 +18,7 @@ class HomeFilm extends StatelessWidget {
   final VoidCallback onStart;
 
   /// 사진 칸 너비 (3:4).
-  static const double _width = 96;
+  static const double _width = BcSize.homeFilmW;
 
   @override
   Widget build(BuildContext context) {

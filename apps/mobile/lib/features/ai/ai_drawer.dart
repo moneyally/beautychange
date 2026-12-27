@@ -121,12 +121,16 @@ class _AiDrawerState extends ConsumerState<AiDrawer> {
               ),
               if (note != null) ...[
                 const SizedBox(width: BcSpace.sm),
-                Text(
-                  note,
-                  maxLines: 1,
-                  style: text.labelMedium?.copyWith(
-                    color: p.textTertiary,
-                    fontWeight: FontWeight.w400,
+                // 큰 글씨에서도 줄이 넘치지 않게 (제목과 자리를 나눠 쓰고 잘리면 … ).
+                Flexible(
+                  child: Text(
+                    note,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelMedium?.copyWith(
+                      color: p.textTertiary,
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
                 ),
               ],

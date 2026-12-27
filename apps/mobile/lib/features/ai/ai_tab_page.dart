@@ -142,7 +142,8 @@ class _AiTabState extends ConsumerState<_AiTab> {
       showDragHandle: true,
       builder: (sheet) => SafeArea(
         top: false,
-        child: Padding(
+        // 작은 폰·큰 글씨에서 시트 높이를 넘으면 밀어서 본다.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: BcSpace.md),
           child: Column(
             mainAxisSize: MainAxisSize.min,

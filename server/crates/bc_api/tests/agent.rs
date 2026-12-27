@@ -88,6 +88,8 @@ struct Painter {
     news: Mutex<Vec<EditRequest>>,
     fail_once: Mutex<bool>,
     blocked: Mutex<bool>,
+    /// 그림 모델이 요청 자체를 거절 (400, 다시 해도 같다).
+    rejected: Mutex<bool>,
 }
 
 impl ImageEditor for Painter {
@@ -96,12 +98,17 @@ impl ImageEditor for Painter {
         self.edits.lock().unwrap().push(req);
         let fail = std::mem::take(&mut *self.fail_once.lock().unwrap());
         let blocked = *self.blocked.lock().unwrap();
+        let rejected = *self.rejected.lock().unwrap();
         Box::pin(async move {
             usage::record(
                 &model,
                 &json!({ "input_tokens": 500, "output_tokens": 1500 }),
             );
-            if blocked {
+            if rejected {
+                Err(EditError::Fatal(
+                    "400 invalid_image_format Invalid image".into(),
+                ))
+            } else if blocked {
                 Err(EditError::Blocked)
             } else if fail {
                 Err(EditError::Transient("429".into()))
@@ -904,6 +911,46 @@ async fn 쓴_요금을_작업과_하루_표에_적고_하루_상한을_넘으면
         asked,
         "모델을 부르지 않는다"
     );
+}
+
+/// 그림 모델이 요청을 거절(400)하면 작업을 실패로 끝내지 않고 소담이 말로 알리며, 크레딧은 돌려준다.
+/// 아무 말도 없이 끝나면 빈 말풍선 대신 정한 한 줄.
+#[tokio::test]
+async fn 그림_모델이_요청을_거절하면_말로_알리고_빈_답은_한_줄로() {
+    let env = env(vec![
+        draw_round("Change the background of image 1.", &[1]),
+        say("이 사진은 읽지 못했어요. 다른 사진으로 해 볼까요?"),
+    ])
+    .await;
+    *env.painter.rejected.lock().unwrap() = true;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "배경 바꿔 줘", &[png(64, 64)], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(
+        (st["status"].as_str(), st["results"].as_i64()),
+        (Some("done"), Some(0))
+    );
+    assert_eq!(
+        st["reply"],
+        "이 사진은 읽지 못했어요. 다른 사진으로 해 볼까요?"
+    );
+    assert_eq!(st["refunded"], true);
+    let tool_out = input_of(&env, 1)
+        .iter()
+        .find(|i| i["type"] == "function_call_output")
+        .unwrap()["output"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(tool_out.contains("could not use this request"));
+
+    *env.words.rounds.lock().unwrap() = vec![say("")];
+    let (_, v) = send(&env, &t, "음", &[], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    assert_eq!(view(&env, &t, &id).await["reply"], agent::EMPTY_REPLY);
 }
 
 /// 그림을 받은 뒤 마무리 답이 실패해도 작업을 실패로 돌리지 않는다: 다시 하면 그림을 또 그려 값을 두 번 낸다.

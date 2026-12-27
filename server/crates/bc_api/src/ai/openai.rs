@@ -349,7 +349,12 @@ fn lost(e: reqwest::Error) -> EditError {
 
 /// HTTP 상태·오류 코드 → 다시 할지.
 pub fn classify(status: u16, code: &str, message: &str) -> EditError {
-    if code == "moderation_blocked" || code == "content_policy_violation" {
+    let m = message.to_lowercase();
+    // 코드가 비어도 문구로 안전 거절을 알아본다 (이미지 API 는 400 + 'safety system' 문구로 오기도 한다).
+    if code == "moderation_blocked"
+        || code == "content_policy_violation"
+        || (status == 400 && (m.contains("safety system") || m.contains("content policy")))
+    {
         return EditError::Blocked;
     }
     match status {
@@ -409,5 +414,18 @@ mod sse_tests {
         assert!(matches!(sse.handle(&e, &on), Err(EditError::Transient(_))));
         let e = serde_json::json!({"type":"response.failed","response":{"error":{"code":"moderation_blocked"}}});
         assert_eq!(sse.handle(&e, &on), Err(EditError::Blocked));
+    }
+
+    /// 코드가 비어도 문구로 안전 거절을 알아본다 (그림 API 400). 다른 400 은 그대로 Fatal.
+    #[test]
+    fn safety_refusal_by_message() {
+        assert_eq!(
+            classify(400, "", "Your request was rejected by the safety system."),
+            EditError::Blocked
+        );
+        assert!(matches!(
+            classify(400, "invalid_value", "Invalid image"),
+            EditError::Fatal(_)
+        ));
     }
 }

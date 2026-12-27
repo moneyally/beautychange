@@ -31,7 +31,7 @@ async fn main() -> anyhow::Result<()> {
             })?;
             let editor = OpenAiImages::new(&cfg.openai_base_url, key, Duration::from_secs(170))?;
             // 카메라 앞에서 기다리는 일이라 오래 붙잡지 않는다.
-            let words = OpenAiText::new(&cfg.openai_base_url, key, Duration::from_secs(20))?;
+            let words = OpenAiText::new(&cfg.openai_base_url, key, Duration::from_secs(90))?;
             let disk = Arc::new(LocalStorage::new(&cfg.storage_dir));
             Some(Arc::new(AiService {
                 db: pool.clone(),

@@ -10,7 +10,20 @@ pub struct Catalog {
     pub prompt_max_chars: usize,
     pub max_variants: u32,
     pub max_input_bytes: usize,
+    pub agent: AgentSpec,
     pub templates: HashMap<String, Template>,
+}
+
+/// 소담 (ADR 0075): 생각·답을 쓰는 글 모델, 한 번에 받는 사진 수, 한 사람 24시간 횟수.
+#[derive(Debug, Deserialize)]
+pub struct AgentSpec {
+    pub model: String,
+    /// 생각 요약 옮기기·'지금 하는 일' 한 줄 짓기.
+    pub helper: String,
+    pub max_photos: usize,
+    pub daily: i64,
+    /// 그림 모델에 늘 붙이는 공통 규칙 (얼굴 지키기 등, ai_templates.yaml defaults.rules).
+    pub rules: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -29,6 +42,9 @@ pub struct Template {
     /// 앱에 고르기 단추(옷·배경…)가 있다 → 고른 말이 장면의 기본값보다 앞선다.
     #[serde(default)]
     pub options: bool,
+    /// 소담이 받는 대화 템플릿 (사진 0~agent.max_photos 장 + 말).
+    #[serde(default)]
+    pub agent: bool,
     pub prompt: String,
 }
 
@@ -85,6 +101,11 @@ pub fn output_size(t: &Template, first: Option<(u32, u32)>) -> String {
     if t.size != "match" {
         return t.size.clone();
     }
+    match_size(first)
+}
+
+/// 첫 사진 비율에 맞춘 크기 ([output_size] 의 "match"). 소담이 사진을 고칠 때도 쓴다.
+pub fn match_size(first: Option<(u32, u32)>) -> String {
     let Some((w, h)) = first.filter(|(w, h)| *w > 0 && *h > 0) else {
         return "auto".into();
     };

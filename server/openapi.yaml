@@ -501,14 +501,14 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [template, image]
+              required: [template]
               properties:
                 template: { type: string, description: ssot/ai_templates.yaml 의 id }
                 variants: { type: integer, minimum: 1, description: 결과 장 수 (max_variants 까지) }
                 prompt: { type: string, description: "더 적는 말 (custom_prompt 템플릿만, prompt_max_chars 글자까지). prompt_required 템플릿(말로 고치기)은 꼭 있어야 하고 없으면 400 prompt_required" }
-                consent_other: { type: string, enum: ["true"], description: 다른 사람 사진 칸이 있으면 필수 }
+                consent_other: { type: string, enum: ["true"], description: 다른 사람 사진 칸이 있으면 필수. 소담(agent 템플릿)에 사진을 두 장 넘게 보내도 필수 }
                 client_key: { type: string, maxLength: 64, description: 같은 값이면 같은 작업 (두 번 결제 안 됨) }
-                image: { type: array, items: { type: string, format: binary }, description: 사진 칸 순서대로 png·jpeg·webp }
+                image: { type: array, items: { type: string, format: binary }, description: "사진 칸 순서대로 png·jpeg·webp. 소담(agent 템플릿)은 0~agent.max_photos 장 — 물어보기·새로 그리기는 사진 없이도" }
                 mask: { type: string, format: binary, description: "붓으로 칠한 곳 (mask 템플릿 = 지우기만, 꼭 있어야 함). PNG·첫 사진과 같은 가로세로·투명도 있음·4MB 미만, 완전 투명(알파 0)이 고칠 곳. 없으면 400 mask_required, 다른 템플릿이면 mask_not_allowed, 규칙에 안 맞으면 bad_mask" }
       responses:
         "202":
@@ -523,6 +523,7 @@ paths:
         "409": { $ref: "#/components/responses/Error", description: template_paused }
         "413": { $ref: "#/components/responses/Error" }
         "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error", description: "daily_limit (소담: 한 사람 24시간 agent.daily 번)" }
         "503": { $ref: "#/components/responses/Error", description: "ai_unavailable | ai_busy (사진 받는 자리가 다 참)" }
   /ai/jobs/{id}:
     get:
@@ -914,8 +915,11 @@ components:
         credits: { type: integer, format: int64 }
         results: { type: integer, description: 받을 수 있는 결과 장 수 }
         error: { type: [string, "null"], enum: [blocked, canceled, failed, null] }
-        refunded: { type: boolean, description: 끝나지 못했고 크레딧을 돌려받았는지 }
+        refunded: { type: boolean, description: 끝나지 못했거나 소담이 그림 없이 말로만 답해서 크레딧을 돌려받았는지 }
         expired: { type: boolean, description: 보관 시간이 지나 사진을 지움 }
+        notes: { type: array, items: { type: string }, description: "소담(대화 템플릿, ADR 0075)이 적은 '지금 하는 일' 한 줄들. 오래된 것부터. 다른 템플릿은 빈 목록" }
+        thinking: { type: [string, "null"], description: 소담의 생각 요약을 한국어로 옮긴 것. 만드는 동안 계속 바뀐다 }
+        reply: { type: [string, "null"], description: 소담이 대화 칸에 쓴 답 (마크다운 굵게·목록). 쓰는 중이면 쓰던 데까지 }
     Health:
       type: object
       required: [status, version, schema]

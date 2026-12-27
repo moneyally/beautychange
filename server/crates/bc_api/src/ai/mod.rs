@@ -10,6 +10,7 @@
 /// AI 결과 신고(이유·메모·템플릿) 보관 일수. 운영 검토·같은 문제 재발 확인용. 바꾸면 개인정보 처리방침 제4조도 고친다.
 pub const REPORT_RETENTION_DAYS: i32 = 365;
 
+pub mod agent;
 pub mod crypto;
 pub mod http;
 pub mod openai;
@@ -32,8 +33,8 @@ use std::{sync::Arc, time::Duration};
 use uuid::Uuid;
 
 pub const JOB_KIND: &str = "ai.template";
-/// 일꾼 임대 시간. OpenAI 요청 시간 상한(170초)보다 길게.
-pub const LEASE: Duration = Duration::from_secs(200);
+/// 일꾼 임대 시간. 소담(생각 라운드 몇 번 + 그림 170초 + 마무리 답)이 끝날 때까지 다른 일꾼이 가져가지 않게.
+pub const LEASE: Duration = Duration::from_secs(420);
 
 /// 이미 만들기 시작한 뒤에 멈춰도 크레딧을 돌려주는 횟수 (한 사람, 24시간). 줄 서 있을 때 멈추면 세지 않고 늘 돌려준다.
 /// 시작한 뒤엔 우리가 이미 이미지 요금을 내므로, 만들고 멈추기를 되풀이해 요금만 태우지 못하게 한다.
@@ -75,6 +76,37 @@ pub struct JobView {
     /// 끝나지 못했고 크레딧을 돌려받았는지.
     pub refunded: bool,
     pub expired: bool,
+    /// 소담이 적은 '지금 하는 일' 한 줄들 (ADR 0075). 소담 대화가 아니거나 아직 생각 전이면 빈 목록.
+    pub notes: Vec<String>,
+    /// 소담의 생각 요약 (한국어로 옮긴 것). 흘러오는 동안 계속 바뀐다.
+    pub thinking: Option<String>,
+    /// 소담이 대화 칸에 쓴 답 (마크다운). 쓰는 중이면 쓰던 데까지. 보관 시간이 지나면 지운다.
+    pub reply: Option<String>,
+}
+
+/// 소담이 생각·답을 작업에 적는 곳: 그 작업의 임대를 가진 일꾼만 (늦게 온 일꾼이 덮지 않게).
+struct JobStore {
+    db: PgPool,
+    id: Uuid,
+    lease: chrono::DateTime<Utc>,
+}
+
+impl agent::Store for JobStore {
+    fn save(&self, turn: serde_json::Value) -> crate::storage::BoxFut<'_, ()> {
+        Box::pin(async move {
+            let r = sqlx::query(
+                "UPDATE ai_jobs SET agent = $2 WHERE id = $1 AND status = 'running' AND lease_until = $3",
+            )
+            .bind(self.id)
+            .bind(turn)
+            .bind(self.lease)
+            .execute(&self.db)
+            .await;
+            if let Err(e) = r {
+                tracing::warn!(job = %self.id, error = ?e, "소담 생각을 적지 못함");
+            }
+        })
+    }
 }
 
 pub struct AiService {
@@ -95,7 +127,11 @@ type ViewRow = (
     Option<i32>,
     Option<String>,
     bool,
+    Option<serde_json::Value>,
 );
+
+/// 서버 전체가 하루(24시간)에 받는 소담 대화 수. 안 그리면 크레딧을 돌려주므로 사람마다 횟수만으로는 요금이 안 막힌다.
+pub const AGENT_SERVER_DAILY: i64 = 5000;
 
 fn key_in(job: Uuid, i: usize, kind: ImageKind) -> String {
     format!("ai/{}/in_{i}.{}", job.simple(), kind.ext())
@@ -158,14 +194,28 @@ impl AiService {
                 return Err(ApiError::BadRequest("prompt_too_long"));
             }
         }
-        if req.images.len() < t.inputs {
+        // 소담은 사진 없이도(물어보기·새로 그리기) 받고 여러 장도 받는다. 두 장부터는 다른 사람 사진일 수 있어 동의를 묻는다.
+        let (least, most) = if t.agent {
+            (0, cat.agent.max_photos)
+        } else {
+            (t.inputs, t.inputs)
+        };
+        if req.images.len() < least {
             return Err(ApiError::BadRequest("missing_image"));
         }
-        if req.images.len() > t.inputs {
+        if req.images.len() > most {
             return Err(ApiError::BadRequest("too_many_images"));
         }
-        if t.needs_other_consent() && !req.consent_other {
+        let others = if t.agent {
+            req.images.len() > 1
+        } else {
+            t.needs_other_consent()
+        };
+        if others && !req.consent_other {
             return Err(ApiError::BadRequest("consent_required"));
+        }
+        if t.agent && req.variants != 1 {
+            return Err(ApiError::BadRequest("bad_variants"));
         }
         match (&req.mask, t.mask) {
             (None, true) => return Err(ApiError::BadRequest("mask_required")),
@@ -203,6 +253,10 @@ impl AiService {
         if reports::paused(&self.db).await?.contains(&req.template) {
             return Err(ApiError::Conflict("template_paused"));
         }
+        if t.agent {
+            self.agent_room(user, &req.template, cat.agent.daily)
+                .await?;
+        }
 
         let id = Uuid::now_v7();
         if let Err(e) = self.keep_inputs(id, &req, &kinds).await {
@@ -236,6 +290,27 @@ impl AiService {
                 Err(e)
             }
         }
+    }
+
+    /// 소담 하루 횟수: 한 사람 24시간 `daily` 번, 서버 전체 [AGENT_SERVER_DAILY] 번 (멈춘 것도 센다).
+    async fn agent_room(&self, user: Uuid, template: &str, daily: i64) -> Result<(), ApiError> {
+        let (mine, all): (i64, i64) = sqlx::query_as(
+            "SELECT count(*) FILTER (WHERE user_id = $1), count(*) FROM ai_jobs
+             WHERE kind = $2 AND payload->>'template' = $3 AND created_at > now() - interval '24 hours'",
+        )
+        .bind(user)
+        .bind(JOB_KIND)
+        .bind(template)
+        .fetch_one(&self.db)
+        .await?;
+        if all >= AGENT_SERVER_DAILY {
+            tracing::error!("소담: 오늘 서버 전체 횟수를 다 썼어요");
+            return Err(ApiError::AiBusy);
+        }
+        if mine >= daily {
+            return Err(ApiError::DailyLimit);
+        }
+        Ok(())
     }
 
     async fn keep_inputs(&self, id: Uuid, req: &NewJob, kinds: &[ImageKind]) -> anyhow::Result<()> {
@@ -344,7 +419,7 @@ impl AiService {
     pub async fn view(&self, user: Uuid, id: Uuid) -> Result<JobView, ApiError> {
         let row: Option<ViewRow> = sqlx::query_as(
             "SELECT payload, status, credits, result_count, error,
-                        (purged_at IS NOT NULL OR expires_at < now())
+                        (purged_at IS NOT NULL OR expires_at < now()), agent
                  FROM ai_jobs WHERE id = $1 AND user_id = $2 AND kind = $3",
         )
         .bind(id)
@@ -352,8 +427,12 @@ impl AiService {
         .bind(JOB_KIND)
         .fetch_optional(&self.db)
         .await?;
-        let (payload, status, credits, results, error, expired) = row.ok_or(ApiError::NotFound)?;
+        let (payload, status, credits, results, error, expired, agent) =
+            row.ok_or(ApiError::NotFound)?;
         let done = status == "done";
+        let turn = agent.and_then(|a| serde_json::from_value::<agent::Turn>(a).ok());
+        // 소담이 그리지 않고 말로만 답했다 → 돌려받았다.
+        let unused = done && results == Some(0);
         Ok(JobView {
             id,
             template: payload["template"].as_str().unwrap_or_default().to_string(),
@@ -370,7 +449,13 @@ impl AiService {
                 ("failed", _) => Some("failed"),
                 _ => None,
             },
-            refunded: status == "failed" && error.as_deref() != Some(CANCELED_SPENT),
+            refunded: (status == "failed" && error.as_deref() != Some(CANCELED_SPENT)) || unused,
+            notes: turn.as_ref().map(|t| t.notes.clone()).unwrap_or_default(),
+            thinking: turn
+                .as_ref()
+                .map(|t| t.thinking.clone())
+                .filter(|r| !r.is_empty() && !expired),
+            reply: turn.map(|t| t.reply).filter(|r| !r.is_empty() && !expired),
             expired,
             status,
         })
@@ -506,6 +591,9 @@ impl AiService {
                 .await?;
                 if !q.complete(&job, Some(&prefix(job.id))).await? {
                     self.drop_if_stopped(job.id).await?;
+                } else if images.is_empty() {
+                    // 소담이 말로만 답했다: 그림 요금이 안 나갔으니 크레딧을 돌려준다.
+                    self.refund_if_failed(job.id).await?;
                 }
             }
             Err(e @ (EditError::Transient(_) | EditError::Timeout))
@@ -573,6 +661,9 @@ impl AiService {
                 .ok_or_else(|| EditError::Fatal("사진이 지워졌어요".into()))?;
             images.push((bytes, kind.mime()));
         }
+        if t.agent {
+            return self.run_agent(job, &images).await;
+        }
         if images.len() != t.inputs {
             return Err(EditError::Fatal("사진 수가 템플릿과 달라요".into()));
         }
@@ -604,11 +695,50 @@ impl AiService {
             .await
     }
 
-    /// 실패로 끝났으면 크레딧을 돌려준다. 몇 번 불러도 한 번만.
+    /// 소담 한 마디 (ADR 0075): 생각 → 적어 두기 → 그리기(정했으면). 다시 하는 작업이면 적어 둔 생각을 다시 쓴다
+    /// (생각 요금을 두 번 내지 않게, 앱에 보인 한 줄·답이 바뀌지 않게).
+    async fn run_agent(
+        &self,
+        job: &Job,
+        images: &[(Vec<u8>, &'static str)],
+    ) -> Result<Vec<Vec<u8>>, EditError> {
+        let cat = templates::catalog();
+        let words = job.payload["prompt"].as_str().unwrap_or_default();
+        let kept: Option<serde_json::Value> =
+            sqlx::query_scalar("SELECT agent FROM ai_jobs WHERE id = $1")
+                .bind(job.id)
+                .fetch_one(&self.db)
+                .await
+                .map_err(|e| EditError::Transient(e.to_string()))?;
+        let store = JobStore {
+            db: self.db.clone(),
+            id: job.id,
+            lease: job.lease_until,
+        };
+        let first = images.first().and_then(|(b, _)| templates::png_size(b));
+        agent::run(&agent::Ctx {
+            brain: self.words.as_ref(),
+            painter: self.editor.as_ref(),
+            store: &store,
+            model: &cat.agent.model,
+            helper: &cat.agent.helper,
+            image_model: &cat.model,
+            quality: &cat.quality,
+            rules: &cat.agent.rules,
+            words,
+            photos: images,
+            size: templates::match_size(first),
+            kept: kept.and_then(|v| serde_json::from_value(v).ok()),
+        })
+        .await
+    }
+
+    /// 실패로 끝났거나 그림 없이 끝났으면(소담이 말로만 답함) 크레딧을 돌려준다. 몇 번 불러도 한 번만.
     pub async fn refund_if_failed(&self, id: Uuid) -> Result<(), sqlx::Error> {
         let row: Option<(Uuid, i64)> = sqlx::query_as(
             "SELECT j.user_id, j.credits FROM ai_jobs j JOIN users u ON u.id = j.user_id
-             WHERE j.id = $1 AND j.status = 'failed' AND j.credits > 0 AND u.deleted_at IS NULL
+             WHERE j.id = $1 AND (j.status = 'failed' OR (j.status = 'done' AND j.result_count = 0))
+               AND j.credits > 0 AND u.deleted_at IS NULL
                AND j.error IS DISTINCT FROM 'canceled_spent'",
         )
         .bind(id)
@@ -644,7 +774,8 @@ impl AiService {
         .await?;
         let failed: Vec<Uuid> = sqlx::query_scalar(
             "SELECT j.id FROM ai_jobs j
-             WHERE j.kind = $1 AND j.status = 'failed' AND j.credits > 0 AND j.user_id IS NOT NULL
+             WHERE j.kind = $1 AND (j.status = 'failed' OR (j.status = 'done' AND j.result_count = 0))
+               AND j.credits > 0 AND j.user_id IS NOT NULL
                AND j.error IS DISTINCT FROM 'canceled_spent'
                -- 지운 계정에는 돌려주지 않는다 (남은 크레딧은 삭제 때 0, ADR 0026)
                AND EXISTS (SELECT 1 FROM users u WHERE u.id = j.user_id AND u.deleted_at IS NULL)
@@ -682,7 +813,7 @@ pub async fn purge(
         }
         sqlx::query(
             "UPDATE ai_jobs SET purged_at = now(), input_key = NULL, output_key = NULL,
-                    payload = payload - 'prompt' WHERE id = $1",
+                    payload = payload - 'prompt', agent = NULL WHERE id = $1",
         )
         .bind(id)
         .execute(db)

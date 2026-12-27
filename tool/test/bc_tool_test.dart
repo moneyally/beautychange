@@ -932,6 +932,42 @@ $base  - id: edit
       expect(st['prompt_required'], isTrue);
     });
 
+    test('소담(agent): 앱·서버 목록에 실리고, 묶음이 없거나 말 필수가 아니면 막는다', () {
+      const tpl = '''
+  - id: chat
+    category: profile
+    label: aiTplChat
+    desc: aiTplChatDesc
+    inputs: [{slot: me, label: aiTplSlotMe}]
+    credits: 1
+    size: match
+    custom_prompt: true
+    prompt_required: true
+    listed: false
+    agent: true
+    scene: {subject: the same photo as image 1}
+''';
+      const block = 'agent: {model: m1, helper: m2, max_photos: 4, daily: 40}\n';
+      final sp = parse('$block$base$tpl');
+      expect(sp.templates.single.agent, isTrue);
+      final server = jsonDecode(serverJson(sp)) as Map<String, Object?>;
+      expect(server['agent'], containsPair('max_photos', 4));
+      expect(server['agent'], containsPair('helper', 'm2'));
+      expect((server['agent']! as Map)['rules'], isNotEmpty, reason: '그림 모델에 붙일 얼굴 규칙');
+      expect(((server['templates']! as Map)['chat'] as Map)['agent'], isTrue);
+      final errors = <String>[];
+      AiTemplatesSpec.parse(loadYamlMap('$base$tpl'), errors);
+      expect(errors.join(), contains('agent 묶음'));
+      errors.clear();
+      AiTemplatesSpec.parse(
+        loadYamlMap(
+          '$block$base${tpl.replaceFirst('prompt_required: true', 'prompt_required: false')}',
+        ),
+        errors,
+      );
+      expect(errors.join(), contains('소담 템플릿은'));
+    });
+
     test('지우기(mask): 앱·서버 목록에 mask 가 실리고, 사진 칸 둘·더 적기와 같이 쓰면 막는다', () {
       final sp = parse('''
 $base  - id: erase

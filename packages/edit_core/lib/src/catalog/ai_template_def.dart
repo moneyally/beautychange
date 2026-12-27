@@ -58,6 +58,7 @@ class AiTemplateDef {
     this.promptRequired = false,
     this.listed = true,
     this.mask = false,
+    this.agent = false,
     this.cover,
     this.options = const [],
   });
@@ -83,6 +84,10 @@ class AiTemplateDef {
 
   /// 붓으로 칠한 곳만 고친다 (지우기). 마스크가 꼭 있어야 하고 사진 칸은 하나.
   final bool mask;
+
+  /// 소담(AI 에이전트)이 받는 대화 템플릿 (ADR 0075). 사진 0~`aiAgentMaxPhotos` 장 + 말.
+  /// 소담이 그릴지 말로 답할지 정하고, 안 그리면 크레딧을 돌려준다.
+  final bool agent;
 
   /// 표지(예시) 사진의 앱 에셋 경로. 없으면 null.
   final String? cover;

@@ -821,7 +821,7 @@ pub async fn delete_me(
     .execute(&mut *tx)
     .await?;
     sqlx::query(
-        "UPDATE ai_jobs SET expires_at = LEAST(expires_at, now()), payload = payload - 'prompt', updated_at = now()
+        "UPDATE ai_jobs SET expires_at = LEAST(expires_at, now()), payload = payload - 'prompt', agent = NULL, updated_at = now()
          WHERE user_id = $1",
     )
     .bind(user)

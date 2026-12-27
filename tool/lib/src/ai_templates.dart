@@ -40,6 +40,7 @@ class AiTemplateSpec {
     this.listed = true,
     this.promptRequired = false,
     this.mask = false,
+    this.agent = false,
     this.options = const [],
   });
 
@@ -65,6 +66,10 @@ class AiTemplateSpec {
   /// true 면 붓으로 칠한 마스크(PNG, 알파 0 = 고칠 곳)가 꼭 있어야 한다 (지우기). 사진 칸은 하나만.
   final bool mask;
 
+  /// true 면 소담(AI 에이전트)이 받는다 (ADR 0075): 사진 0~[AiTemplatesSpec.agentMaxPhotos] 장 + 말 →
+  /// 소담이 한 줄씩 알려 주며 그릴지 말로 답할지 정한다. 그림을 안 그리면 크레딧을 돌려준다.
+  final bool agent;
+
   final List<AiOptionSpec> options;
 }
 
@@ -79,6 +84,10 @@ class AiTemplatesSpec {
     required this.sizes,
     required this.categories,
     required this.templates,
+    this.agentModel = '',
+    this.agentHelper = '',
+    this.agentMaxPhotos = 0,
+    this.agentDaily = 0,
   });
 
   factory empty() => const AiTemplatesSpec(
@@ -96,11 +105,17 @@ class AiTemplatesSpec {
   factory parse(Map<String, Object?> y, List<String> errors) {
     const where = 'ai_templates.yaml';
     final root = Fields(where, y, errors)
-      ..onlyKeys({'defaults', 'limits', 'sizes', 'categories', 'templates'});
+      ..onlyKeys({'defaults', 'limits', 'sizes', 'categories', 'templates', 'agent'});
     final d = Fields('$where.defaults', root.obj('defaults'), errors)
       ..onlyKeys({'model', 'quality', 'rules'});
     final lim = Fields('$where.limits', root.obj('limits'), errors)
       ..onlyKeys({'prompt_max_chars', 'max_variants', 'max_input_bytes'});
+    // 소담 묶음은 소담 템플릿(agent: true)이 있을 때만 꼭 있어야 한다.
+    final hasAgent = y.containsKey('agent');
+    final ag = hasAgent
+        ? (Fields('$where.agent', root.obj('agent'), errors)
+            ..onlyKeys({'model', 'helper', 'max_photos', 'daily'}))
+        : null;
     final sizesRaw = root.obj('sizes');
     final sizes = <String, String>{};
     for (final k in aiTemplateSizes) {
@@ -140,6 +155,7 @@ class AiTemplatesSpec {
           'listed',
           'prompt_required',
           'mask',
+          'agent',
           'options',
         })
         ..str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$'));
@@ -197,6 +213,10 @@ class AiTemplatesSpec {
       if (mask && customPrompt) {
         errors.add('$w.mask: 마스크 템플릿은 더 적는 말을 받지 않아요 (칠한 곳이 할 일이다)');
       }
+      final agent = f.flag('agent', fallback: false);
+      if (agent && (!promptRequired || mask || inputs.length != 1)) {
+        errors.add('$w.agent: 소담 템플릿은 말이 꼭 있고(prompt_required) 마스크 없이 사진 칸 하나로 적어요');
+      }
       final options = <AiOptionSpec>[];
       if (m.containsKey('options')) {
         for (final o in f.objects('options')) {
@@ -234,9 +254,14 @@ class AiTemplatesSpec {
           listed: f.flag('listed', fallback: true),
           promptRequired: promptRequired,
           mask: mask,
+          agent: agent,
           options: options,
         ),
       );
+    }
+    if (templates.where((t) => t.agent).length > 1) errors.add('$where: 소담 템플릿은 하나만 둬요');
+    if (ag == null && templates.any((t) => t.agent)) {
+      errors.add('$where.agent: 소담 템플릿이 있으면 agent 묶음(model·helper·max_photos·daily)이 있어야 해요');
     }
     final rules = d.strings('rules');
     if (rules.isEmpty) errors.add('$where.defaults.rules: 얼굴을 지키는 규칙이 있어야 해요');
@@ -250,6 +275,10 @@ class AiTemplatesSpec {
       sizes: sizes,
       categories: categories,
       templates: templates,
+      agentModel: ag?.str('model') ?? '',
+      agentHelper: ag?.str('helper') ?? '',
+      agentMaxPhotos: ag?.integer('max_photos', min: 1, max: 8) ?? 0,
+      agentDaily: ag?.integer('daily', min: 1, max: 500) ?? 0,
     );
   }
 
@@ -262,6 +291,12 @@ class AiTemplatesSpec {
   final Map<String, String> sizes;
   final List<({String id, String label})> categories;
   final List<AiTemplateSpec> templates;
+
+  /// 소담(에이전트)의 글 모델·한 번에 넣는 사진 수·한 사람 하루 횟수.
+  final String agentModel;
+  final String agentHelper;
+  final int agentMaxPhotos;
+  final int agentDaily;
 
   /// 서버가 그대로 OpenAI 에 보내는 프롬프트. 사용자가 더 적은 말은 서버가 맨 끝에 덧붙인다.
   String promptOf(AiTemplateSpec t) {
@@ -326,6 +361,9 @@ String _dart(AiTemplatesSpec s) {
     ..writeln('/// 사진 한 장 업로드 상한 (바이트).')
     ..writeln('const aiMaxInputBytes = ${s.maxInputBytes};')
     ..writeln()
+    ..writeln('/// 소담에게 한 번에 보낼 수 있는 사진 수.')
+    ..writeln('const aiAgentMaxPhotos = ${s.agentMaxPhotos};')
+    ..writeln()
     ..writeln('const aiTemplateCategories = <AiTemplateCategory>[');
   for (final c in s.categories) {
     b.writeln('  AiTemplateCategory(id: ${dartStr(c.id)}, label: ${dartStr(c.label)}),');
@@ -354,7 +392,8 @@ String _dart(AiTemplatesSpec s) {
       ..writeln('    customPrompt: ${t.customPrompt},')
       ..writeln('    promptRequired: ${t.promptRequired},')
       ..writeln('    listed: ${t.listed},')
-      ..writeln('    mask: ${t.mask},');
+      ..writeln('    mask: ${t.mask},')
+      ..writeln('    agent: ${t.agent},');
     if (t.options.isNotEmpty) {
       b.writeln('    options: [');
       for (final o in t.options) {
@@ -433,6 +472,13 @@ String serverJson(AiTemplatesSpec s) {
     'prompt_max_chars': s.promptMaxChars,
     'max_variants': s.maxVariants,
     'max_input_bytes': s.maxInputBytes,
+    'agent': {
+      'model': s.agentModel,
+      'helper': s.agentHelper,
+      'max_photos': s.agentMaxPhotos,
+      'daily': s.agentDaily,
+      'rules': s.rules.map((r) => r.endsWith('.') ? r : '$r.').join('\n'),
+    },
     'templates': {
       for (final t in s.templates)
         t.id: {
@@ -443,6 +489,7 @@ String serverJson(AiTemplatesSpec s) {
           'custom_prompt': t.customPrompt,
           'prompt_required': t.promptRequired,
           'mask': t.mask,
+          'agent': t.agent,
           'options': t.options.isNotEmpty,
           'prompt': s.promptOf(t),
         },

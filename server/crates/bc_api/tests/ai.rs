@@ -736,27 +736,6 @@ fn png_of(w: u32, h: u32) -> Vec<u8> {
     b
 }
 
-#[tokio::test]
-async fn 말로_고치기는_사진_비율대로_만들고_적은_말을_붙인다() {
-    let env = env(0).await;
-    let t = device(&env, Some(1998)).await;
-    grant(&env, &t, 2).await;
-    let photo = png_of(1200, 900);
-    let (s, v) = create(
-        &env,
-        &t,
-        &[("template", "free_edit"), ("prompt", "하늘을 노을로")],
-        &[&photo],
-    )
-    .await;
-    assert_eq!(s, 202, "{v}");
-    assert!(env.svc.work_once().await.unwrap());
-    let req = env.editor.calls.lock().unwrap()[0].clone();
-    assert_eq!(req.size, "1456x1088", "4:3 사진 → 4:3 결과 (16 배수)");
-    assert!(req.prompt.contains("하늘을 노을로"));
-    assert!(req.prompt.contains("image 1"));
-}
-
 #[test]
 fn 사진_비율_크기는_openai_직접_크기_규칙을_지킨다() {
     let t = &templates::catalog().templates["free_edit"];

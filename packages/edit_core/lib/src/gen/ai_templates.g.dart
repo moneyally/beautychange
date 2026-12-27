@@ -13,6 +13,9 @@ const aiMaxVariants = 4;
 /// 사진 한 장 업로드 상한 (바이트).
 const aiMaxInputBytes = 15000000;
 
+/// 소담에게 한 번에 보낼 수 있는 사진 수.
+const aiAgentMaxPhotos = 4;
+
 const aiTemplateCategories = <AiTemplateCategory>[
   AiTemplateCategory(id: 'selfie', label: 'aiTplCatSelfie'),
   AiTemplateCategory(id: 'profile', label: 'aiTplCatProfile'),
@@ -36,6 +39,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/studio_profile.webp',
   ),
   AiTemplateDef(
@@ -50,6 +54,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     options: [
       AiOptionDef(
         id: 'outfit',
@@ -97,6 +102,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/yearbook_y2k.webp',
   ),
   AiTemplateDef(
@@ -111,6 +117,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/cinematic_night.webp',
   ),
   AiTemplateDef(
@@ -125,6 +132,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/cafe_snap.webp',
   ),
   AiTemplateDef(
@@ -142,6 +150,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/film_couple.webp',
   ),
   AiTemplateDef(
@@ -159,6 +168,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/photo_booth.webp',
   ),
   AiTemplateDef(
@@ -173,6 +183,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/cherry_blossom.webp',
   ),
   AiTemplateDef(
@@ -187,6 +198,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/christmas_knit.webp',
   ),
   AiTemplateDef(
@@ -201,6 +213,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -215,6 +228,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/glow_closeup.webp',
   ),
   AiTemplateDef(
@@ -229,6 +243,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -243,6 +258,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -257,6 +273,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -271,6 +288,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -288,6 +306,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -305,6 +324,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -322,6 +342,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -339,6 +360,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -353,6 +375,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -367,6 +390,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -381,6 +405,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/snow_day.webp',
   ),
   AiTemplateDef(
@@ -395,6 +420,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/spring_film.webp',
   ),
   AiTemplateDef(
@@ -409,6 +435,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -423,6 +450,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -437,6 +465,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/flash_night_selfie.webp',
   ),
   AiTemplateDef(
@@ -451,6 +480,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: 'assets/ai_covers/vintage_cafe_selfie.webp',
   ),
   AiTemplateDef(
@@ -465,6 +495,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -479,6 +510,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -493,6 +525,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -507,6 +540,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -521,6 +555,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -535,6 +570,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -549,6 +585,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -566,6 +603,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -583,6 +621,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -600,6 +639,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -617,6 +657,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -631,6 +672,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -645,6 +687,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -659,6 +702,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -673,6 +717,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -687,6 +732,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: true,
     mask: false,
+    agent: false,
     cover: null,
   ),
   AiTemplateDef(
@@ -701,6 +747,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: true,
     listed: false,
     mask: false,
+    agent: true,
     cover: null,
   ),
   AiTemplateDef(
@@ -715,6 +762,7 @@ const builtInAiTemplates = <AiTemplateDef>[
     promptRequired: false,
     listed: false,
     mask: true,
+    agent: false,
     cover: null,
   ),
 ];

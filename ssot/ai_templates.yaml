@@ -42,6 +42,14 @@ limits:
   max_variants: 4                    # 한 번에 만들 수 있는 결과 장 수
   max_input_bytes: 15000000          # 사진 한 장 상한 (앱이 긴 변 2048 PNG 로 줄여 보낸다)
 
+# 소담 (AI 에이전트, ADR 0075): AI 탭 대화를 받는다. 사진 0~max_photos 장 + 말 → 소담이 '지금 하는 일' 한 줄씩 적고,
+# 그릴지 말로 답할지 정한다. 안 그리면(질문에 답만) 크레딧을 돌려준다. 그래서 한 사람 하루 횟수(daily)로 막는다.
+agent:
+  model: gpt-6-luna                  # 생각·답 (말로 효과 만들기와 같은 모델). 그림은 defaults.model
+  helper: gpt-6-luna                 # 생각 요약을 한국어로 옮기기·'지금 하는 일' 한 줄 짓기 (생각 없이, 짧게)
+  max_photos: 4
+  daily: 40
+
 sizes:
   portrait: 1024x1536
   square: 1024x1024
@@ -761,6 +769,7 @@ templates:
     custom_prompt: true
     prompt_required: true
     listed: false
+    agent: true
     scene:
       subject: the same photograph as image 1, edited only as the additional request asks
       look: keep the original framing, background, lighting, colors and grain; change nothing the request does not mention

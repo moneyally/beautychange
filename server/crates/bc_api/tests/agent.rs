@@ -1,0 +1,675 @@
+//! 소담 (AI 에이전트, ADR 0075): 대화 한 마디가 작업 하나. 가짜 글 모델·가짜 그림 모델로 도구 반복 전체를 본다.
+
+mod common;
+
+use axum::{Router, body::Body, http::Request};
+use bc_api::storage::{BoxFut, LocalStorage, Storage};
+use bc_api::{
+    AppState,
+    ai::{
+        AiService, agent,
+        crypto::EncryptedStorage,
+        openai::{EditError, EditRequest, ImageEditor},
+        words::{Chunk, TextModel},
+    },
+    router,
+};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use std::sync::{Arc, Mutex};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+const KEY: &str = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
+
+/// 라운드마다 차례대로 답하는 글 모델 (마지막 답은 계속). 생각 요약이 든 답이면 흘려 보내듯 조각으로도 준다.
+/// 작은 모델(옮기기·한 줄)은 늘 같은 답.
+struct Script {
+    rounds: Mutex<Vec<Value>>,
+    asked: Mutex<Vec<Value>>,
+    helped: Mutex<Vec<Value>>,
+}
+
+impl TextModel for Script {
+    fn ask(&self, body: Value) -> BoxFut<'_, Result<String, EditError>> {
+        self.helped.lock().unwrap().push(body);
+        Box::pin(async {
+            Ok(
+                json!({ "ko": "앞머리 길이를 보고 있어요", "s": "앞머리만 내리는 중이에요" })
+                    .to_string(),
+            )
+        })
+    }
+
+    fn respond<'a>(
+        &'a self,
+        body: Value,
+        on: &'a (dyn Fn(Chunk<'_>) + Send + Sync),
+    ) -> BoxFut<'a, Result<Value, EditError>> {
+        self.asked.lock().unwrap().push(body);
+        let mut r = self.rounds.lock().unwrap();
+        let out = if r.len() > 1 {
+            r.remove(0)
+        } else {
+            r[0].clone()
+        };
+        Box::pin(async move {
+            for o in out["output"].as_array().unwrap() {
+                if let Some(s) = o["summary"][0]["text"].as_str() {
+                    on(Chunk::Summary(s));
+                }
+                if let Some(t) = o["content"][0]["text"].as_str() {
+                    on(Chunk::Text(t));
+                }
+            }
+            if out["fail"] == true {
+                return Err(EditError::Transient("429".into()));
+            }
+            Ok(out)
+        })
+    }
+}
+
+#[derive(Default)]
+struct Painter {
+    edits: Mutex<Vec<EditRequest>>,
+    news: Mutex<Vec<EditRequest>>,
+    fail_once: Mutex<bool>,
+    blocked: Mutex<bool>,
+}
+
+impl ImageEditor for Painter {
+    fn edit(&self, req: EditRequest) -> BoxFut<'_, Result<Vec<Vec<u8>>, EditError>> {
+        self.edits.lock().unwrap().push(req);
+        let fail = std::mem::take(&mut *self.fail_once.lock().unwrap());
+        let blocked = *self.blocked.lock().unwrap();
+        Box::pin(async move {
+            if blocked {
+                Err(EditError::Blocked)
+            } else if fail {
+                Err(EditError::Transient("429".into()))
+            } else {
+                Ok(vec![b"edited".to_vec()])
+            }
+        })
+    }
+
+    fn generate(&self, req: EditRequest) -> BoxFut<'_, Result<Vec<Vec<u8>>, EditError>> {
+        self.news.lock().unwrap().push(req);
+        Box::pin(async { Ok(vec![b"new".to_vec()]) })
+    }
+}
+
+struct Env {
+    app: Router,
+    svc: Arc<AiService>,
+    words: Arc<Script>,
+    painter: Arc<Painter>,
+    db: sqlx::PgPool,
+}
+
+/// 도구 부르기 한 라운드 (생각 요약 + 암호화 생각 + make_image).
+fn draw_round(prompt: &str, photos: &[u32]) -> Value {
+    json!({ "output": [
+        { "type": "reasoning", "id": "rs_1", "encrypted_content": "ENC",
+          "summary": [{ "type": "summary_text", "text": "Looking at the bangs in image 1." }] },
+        { "type": "function_call", "call_id": "call_1", "name": "make_image",
+          "arguments": json!({ "prompt": prompt, "photos": photos }).to_string() },
+    ] })
+}
+
+/// 글로 답하는 한 라운드.
+fn say(text: &str) -> Value {
+    json!({ "output": [{ "type": "message", "role": "assistant",
+        "content": [{ "type": "output_text", "text": text }] }] })
+}
+
+async fn env(rounds: Vec<Value>) -> Env {
+    let db = common::fresh_db().await;
+    let dir = std::env::temp_dir().join(format!("bc_agent_{}", Uuid::now_v7().simple()));
+    let disk: Arc<dyn Storage> = Arc::new(LocalStorage::new(&dir));
+    let words = Arc::new(Script {
+        rounds: Mutex::new(rounds),
+        asked: Mutex::new(vec![]),
+        helped: Mutex::new(vec![]),
+    });
+    let painter = Arc::new(Painter::default());
+    let svc = Arc::new(AiService {
+        db: db.clone(),
+        storage: Arc::new(EncryptedStorage::new(disk, KEY).unwrap()),
+        editor: painter.clone(),
+        words: words.clone(),
+        retention_hours: 24,
+    });
+    let app = router(AppState {
+        db: db.clone(),
+        version: "test",
+        ai: Some(svc.clone()),
+        free_credits: 0,
+        admin_token_hash: None,
+        revenuecat: None,
+        accounts: None,
+        media: common::media(),
+        mailer: None,
+    });
+    Env {
+        app,
+        svc,
+        words,
+        painter,
+        db,
+    }
+}
+
+async fn call(app: &Router, req: Request<Body>) -> (u16, Value) {
+    let res = app.clone().oneshot(req).await.unwrap();
+    let s = res.status().as_u16();
+    let b = res.into_body().collect().await.unwrap().to_bytes();
+    (s, serde_json::from_slice(&b).unwrap_or(Value::Null))
+}
+
+async fn device(env: &Env, credits: i64) -> String {
+    let (s, v) = call(
+        &env.app,
+        Request::post("/v1/devices")
+            .header("content-type", "application/json")
+            .body(Body::from(json!({ "birth_year": 2000 }).to_string()))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(s, 201);
+    let t = v["token"].as_str().unwrap().to_string();
+    let user: Uuid = sqlx::query_scalar("SELECT user_id FROM devices WHERE token_hash = $1")
+        .bind(bc_api::auth::hash(&t))
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    bc_api::credits::grant(&env.db, user, credits, "test", None, &format!("t:{user}"))
+        .await
+        .unwrap();
+    t
+}
+
+fn png(w: u32, h: u32) -> Vec<u8> {
+    let mut b = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+    b.extend_from_slice(&w.to_be_bytes());
+    b.extend_from_slice(&h.to_be_bytes());
+    b.extend_from_slice(&[8, 6, 0, 0, 0]);
+    b
+}
+
+async fn send(env: &Env, t: &str, words: &str, photos: &[Vec<u8>], consent: bool) -> (u16, Value) {
+    let boundary = "bcagent";
+    let mut body = Vec::new();
+    let mut field = |k: &str, v: &str| {
+        body.extend(
+            format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n")
+                .as_bytes(),
+        )
+    };
+    field("template", "free_edit");
+    field("prompt", words);
+    if consent {
+        field("consent_other", "true");
+    }
+    for (i, p) in photos.iter().enumerate() {
+        body.extend(
+            format!("--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"p{i}\"\r\nContent-Type: application/octet-stream\r\n\r\n")
+                .as_bytes(),
+        );
+        body.extend(p);
+        body.extend(b"\r\n");
+    }
+    body.extend(format!("--{boundary}--\r\n").as_bytes());
+    call(
+        &env.app,
+        Request::post("/v1/ai/jobs")
+            .header("authorization", format!("Bearer {t}"))
+            .header(
+                "content-type",
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .body(Body::from(body))
+            .unwrap(),
+    )
+    .await
+}
+
+async fn view(env: &Env, t: &str, id: &str) -> Value {
+    let (s, v) = call(
+        &env.app,
+        Request::get(format!("/v1/ai/jobs/{id}"))
+            .header("authorization", format!("Bearer {t}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(s, 200, "{v}");
+    v
+}
+
+async fn credits(env: &Env, t: &str) -> i64 {
+    let (_, v) = call(
+        &env.app,
+        Request::get("/v1/me")
+            .header("authorization", format!("Bearer {t}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    v["credits"].as_i64().unwrap()
+}
+
+fn input_of(env: &Env, n: usize) -> Vec<Value> {
+    env.words.asked.lock().unwrap()[n]["input"]
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+#[tokio::test]
+async fn 사진을_고쳐_달라면_도구로_그리고_생각과_한_줄을_한국어로_적는다() {
+    let env = env(vec![
+        draw_round(
+            "Lower the bangs of the person in image 1, keep everything else.",
+            &[1],
+        ),
+        say("앞머리를 눈썹 위로 내려 봤어요. 옆머리도 다듬어 볼까요?"),
+    ])
+    .await;
+    let t = device(&env, 2).await;
+    let (s, v) = send(&env, &t, "앞머리 내려 줘", &[png(1200, 900)], false).await;
+    assert_eq!(s, 202, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(st["status"], "done");
+    assert_eq!(st["results"], 1);
+    assert_eq!(
+        st["notes"],
+        json!(["앞머리만 내리는 중이에요"]),
+        "기본 문구를 작은 모델이 지은 문구로 바꿈"
+    );
+    assert_eq!(
+        st["thinking"], "앞머리 길이를 보고 있어요",
+        "영어 생각 요약을 한국어로 옮겨 적음"
+    );
+    assert_eq!(
+        st["reply"],
+        "앞머리를 눈썹 위로 내려 봤어요. 옆머리도 다듬어 볼까요?"
+    );
+    assert_eq!(st["refunded"], false);
+    assert_eq!(credits(&env, &t).await, 1, "그렸으니 한 장 값");
+
+    let req = env.painter.edits.lock().unwrap()[0].clone();
+    assert_eq!(req.size, "1456x1088", "4:3 사진 → 4:3 결과");
+    assert!(req.prompt.starts_with("Lower the bangs"));
+    assert!(
+        req.prompt.contains("Keep every person's face"),
+        "얼굴 지키기 규칙이 붙는다"
+    );
+    assert_eq!((req.n, req.images.len()), (1, 1));
+
+    // 첫 라운드: 규칙 → 말·사진, 생각 요약 켬, 도구 있음.
+    let first = env.words.asked.lock().unwrap()[0].clone();
+    assert_eq!(first["reasoning"]["summary"], "auto");
+    assert_eq!(first["tool_choice"], "auto");
+    assert_eq!(first["store"], false);
+    let user = &first["input"][1]["content"];
+    assert!(user[0]["text"].as_str().unwrap().contains("앞머리 내려 줘"));
+    assert_eq!(user.as_array().unwrap().len(), 2);
+    // 둘째 라운드: 앞 라운드의 암호화 생각·도구 부르기를 그대로 + 도구 결과 (태그 안).
+    let second = input_of(&env, 1);
+    assert!(
+        second.iter().any(|i| i["encrypted_content"] == "ENC"),
+        "생각을 이어 넣는다"
+    );
+    let out = second
+        .iter()
+        .find(|i| i["type"] == "function_call_output")
+        .unwrap();
+    assert_eq!(out["call_id"], "call_1");
+    assert!(
+        out["output"]
+            .as_str()
+            .unwrap()
+            .starts_with("<tool_result id=")
+    );
+    assert!(
+        env.words.asked.lock().unwrap()[1]["tool_choice"] == "none",
+        "한 장 그렸으면 도구 없이 답"
+    );
+}
+
+#[tokio::test]
+async fn 물어보기만_하면_그리지_않고_답하고_크레딧을_돌려준다() {
+    let env = env(vec![say("**긴 머리**에는 웨이브가 잘 어울려요.")]).await;
+    let t = device(&env, 1).await;
+    let (s, v) = send(&env, &t, "나 무슨 머리 어울려?", &[], false).await;
+    assert_eq!(s, 202, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(
+        (st["status"].as_str(), st["results"].as_i64()),
+        (Some("done"), Some(0))
+    );
+    assert_eq!(st["reply"], "**긴 머리**에는 웨이브가 잘 어울려요.");
+    assert_eq!(st["refunded"], true);
+    assert_eq!(credits(&env, &t).await, 1, "돌려받는다");
+    assert!(env.painter.edits.lock().unwrap().is_empty());
+    env.svc.sweep().await.unwrap();
+    env.svc.sweep().await.unwrap();
+    assert_eq!(credits(&env, &t).await, 1, "정리를 여러 번 돌려도 한 번만");
+}
+
+#[tokio::test]
+async fn 사진_없이_그려_달라면_새로_그린다() {
+    let env = env(vec![
+        draw_round("A cozy cafe with falling snow.", &[]),
+        say("눈 오는 카페예요."),
+    ])
+    .await;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "눈 오는 카페 그려 줘", &[], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(st["results"], 1);
+    assert_eq!(st["notes"], json!(["앞머리만 내리는 중이에요"]));
+    let req = env.painter.news.lock().unwrap()[0].clone();
+    assert_eq!(req.size, "auto");
+    assert!(req.images.is_empty());
+}
+
+#[tokio::test]
+async fn 고른_사진만_그림에_넣는다() {
+    let env = env(vec![
+        draw_round("Put image 2's hat on the person in image 1.", &[1, 2]),
+        say("씌워 봤어요."),
+    ])
+    .await;
+    let t = device(&env, 1).await;
+    let (_, v) = send(
+        &env,
+        &t,
+        "모자 씌워 줘",
+        &[png(64, 64), png(32, 32), png(16, 16)],
+        true,
+    )
+    .await;
+    assert!(env.svc.work_once().await.unwrap());
+    let _ = v;
+    let req = env.painter.edits.lock().unwrap()[0].clone();
+    assert_eq!(req.images.len(), 2);
+    assert_eq!(req.size, "1248x1248", "첫 사진(정사각) 비율");
+}
+
+#[tokio::test]
+async fn 안_그리면서_다_했다고_하면_한_번만_다시_묻는다() {
+    let env = env(vec![
+        say("앞머리를 내려서 만들었어요"),
+        draw_round("Lower the bangs in image 1.", &[]),
+        say("내려 봤어요."),
+    ])
+    .await;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "앞머리 내려 줘", &[png(64, 64)], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    assert_eq!(env.words.asked.lock().unwrap().len(), 3);
+    let again = input_of(&env, 1);
+    let last = again.last().unwrap();
+    assert_eq!(last["role"], "system");
+    assert!(
+        last["content"]
+            .as_str()
+            .unwrap()
+            .contains("did not return a picture")
+    );
+    let st = view(&env, &t, &id).await;
+    assert_eq!(
+        (st["results"].as_i64(), st["reply"].as_str()),
+        (Some(1), Some("내려 봤어요."))
+    );
+}
+
+#[tokio::test]
+async fn 해_달라는데_못_한다고만_하면_다시_묻는다() {
+    let env = env(vec![
+        say("그건 못 해요."),
+        draw_round("Make the sky a sunset in image 1.", &[]),
+        say("노을로 바꿨어요."),
+    ])
+    .await;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "하늘 노을로 바꿔 줘", &[png(64, 64)], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    assert!(
+        input_of(&env, 1).last().unwrap()["content"]
+            .as_str()
+            .unwrap()
+            .contains("you said you cannot")
+    );
+    assert_eq!(view(&env, &t, &id).await["results"], 1);
+}
+
+#[tokio::test]
+async fn 코드를_짜_달라면_다시_물어도_코드면_정한_한_줄로_답한다() {
+    let code = say("네\n```python\nprint('hi')\n```");
+    let env = env(vec![code.clone(), code]).await;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "파이썬으로 계산기 짜 줘", &[], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(st["reply"], agent::NO_CODE_REPLY);
+    assert_eq!(st["refunded"], true);
+    assert!(
+        input_of(&env, 1).last().unwrap()["content"]
+            .as_str()
+            .unwrap()
+            .contains("contains code")
+    );
+    // 흘러나오는 동안에도 코드는 대화 칸에 적지 않는다.
+    assert!(!st["reply"].as_str().unwrap().contains("```"));
+}
+
+#[tokio::test]
+async fn 야한_그림은_그리기_전에_막고_말로_답한_뒤_크레딧을_돌려준다() {
+    let env = env(vec![
+        draw_round("the person in image 1 wearing lingerie", &[]),
+        say("그런 사진은 못 만들어요. 대신 니트 원피스는 어때요?"),
+    ])
+    .await;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "속옷 입혀 줘", &[png(64, 64)], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    assert!(
+        env.painter.edits.lock().unwrap().is_empty(),
+        "그림 모델에 안 보낸다"
+    );
+    let out = input_of(&env, 1)
+        .into_iter()
+        .find(|i| i["type"] == "function_call_output")
+        .unwrap();
+    assert!(out["output"].as_str().unwrap().contains("Not drawn"));
+    let st = view(&env, &t, &id).await;
+    assert_eq!(
+        (st["results"].as_i64(), st["refunded"].as_bool()),
+        (Some(0), Some(true))
+    );
+    assert_eq!(credits(&env, &t).await, 1);
+}
+
+#[tokio::test]
+async fn 말_안_한_화풍을_끼우면_돌려보내고_고친_지시문으로_그린다() {
+    let env = env(vec![
+        draw_round(
+            "A stylized anime version of image 1 with a sunset sky.",
+            &[],
+        ),
+        draw_round(
+            "Make the sky a sunset in image 1, keep everything else.",
+            &[],
+        ),
+        say("노을로 바꿨어요."),
+    ])
+    .await;
+    let t = device(&env, 1).await;
+    send(&env, &t, "하늘 노을로", &[png(64, 64)], false).await;
+    assert!(env.svc.work_once().await.unwrap());
+    let edits = env.painter.edits.lock().unwrap();
+    assert_eq!(edits.len(), 1);
+    assert!(edits[0].prompt.starts_with("Make the sky a sunset"));
+}
+
+#[tokio::test]
+async fn 그림_모델이_안전_정책으로_막으면_말로_답하고_돌려준다() {
+    let env = env(vec![
+        draw_round("Change the outfit in image 1.", &[]),
+        say("이 사진은 바꾸기 어려웠어요. 다른 옷으로 해 볼까요?"),
+    ])
+    .await;
+    *env.painter.blocked.lock().unwrap() = true;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "옷 바꿔 줘", &[png(64, 64)], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(
+        (st["status"].as_str(), st["results"].as_i64()),
+        (Some("done"), Some(0))
+    );
+    assert_eq!(st["refunded"], true);
+    assert!(st["reply"].as_str().unwrap().contains("다른 옷"));
+}
+
+#[tokio::test]
+async fn 잠깐_오류로_다시_할_때_생각은_다시_하지_않고_정한_지시문으로_그린다() {
+    let env = env(vec![
+        draw_round("Make the sky a sunset in image 1.", &[]),
+        say("노을로 바꿨어요."),
+    ])
+    .await;
+    *env.painter.fail_once.lock().unwrap() = true;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "하늘을 노을로", &[png(64, 64)], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(st["status"], "queued", "다시 할 차례");
+    assert_eq!(
+        st["notes"].as_array().unwrap().len(),
+        1,
+        "앞서 적은 한 줄은 남아 있다"
+    );
+    sqlx::query("UPDATE ai_jobs SET run_after = now()")
+        .execute(&env.db)
+        .await
+        .unwrap();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(st["results"], 1);
+    assert_eq!(st["reply"], "노을로 바꿨어요.");
+    let asked = env.words.asked.lock().unwrap();
+    assert_eq!(asked.len(), 2, "생각 1번 + 다시 할 때 마무리 답 1번");
+    assert_eq!(asked[1]["tool_choice"], "none");
+    let edits = env.painter.edits.lock().unwrap();
+    assert_eq!(edits.len(), 2);
+    assert_eq!(edits[0].prompt, edits[1].prompt);
+}
+
+#[tokio::test]
+async fn 라운드를_다_쓰면_도구_없이_마무리_답만_받는다() {
+    let env = env(vec![
+        draw_round("", &[]),
+        say("어떤 걸 바꿀지 알려 줄래요?"),
+    ])
+    .await;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "바꿔 줘", &[png(64, 64)], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    // 첫 답이 늘 빈 지시문 → 라운드 4번 모두 도구 → 마지막은 도구 없이.
+    *env.words.rounds.lock().unwrap() = vec![draw_round("", &[]); agent::MAX_STEPS]
+        .into_iter()
+        .chain([say("어떤 걸 바꿀지 알려 줄래요?")])
+        .collect();
+    assert!(env.svc.work_once().await.unwrap());
+    let asked = env.words.asked.lock().unwrap().clone();
+    assert_eq!(asked.len(), agent::MAX_STEPS + 1);
+    assert_eq!(asked.last().unwrap()["tool_choice"], "none");
+    assert_eq!(
+        view(&env, &t, &id).await["reply"],
+        "어떤 걸 바꿀지 알려 줄래요?"
+    );
+    assert!(env.painter.edits.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn 사진은_넉_장까지_두_장부터는_동의를_묻는다() {
+    let env = env(vec![say("네")]).await;
+    let t = device(&env, 10).await;
+    let p = png(64, 64);
+    let (s, v) = send(&env, &t, "둘이 같이", &[p.clone(), p.clone()], false).await;
+    assert_eq!(
+        (s, v["error"]["code"].as_str()),
+        (400, Some("consent_required"))
+    );
+    let (s, _) = send(&env, &t, "둘이 같이", &[p.clone(), p.clone()], true).await;
+    assert_eq!(s, 202);
+    let five = vec![p.clone(); 5];
+    let (s, v) = send(&env, &t, "다섯", &five, true).await;
+    assert_eq!(
+        (s, v["error"]["code"].as_str()),
+        (400, Some("too_many_images"))
+    );
+}
+
+#[tokio::test]
+async fn 하루_횟수를_넘으면_막는다() {
+    let env = env(vec![say("네")]).await;
+    let t = device(&env, 100).await;
+    let daily = bc_api::ai::templates::catalog().agent.daily;
+    let user: Uuid = sqlx::query_scalar("SELECT user_id FROM devices WHERE token_hash = $1")
+        .bind(bc_api::auth::hash(&t))
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    for _ in 0..daily {
+        sqlx::query(
+            "INSERT INTO ai_jobs (id, kind, payload, user_id, credits, expires_at)
+             VALUES ($1, 'ai.template', '{\"template\":\"free_edit\"}', $2, 1, now() + interval '1 day')",
+        )
+        .bind(Uuid::now_v7())
+        .bind(user)
+        .execute(&env.db)
+        .await
+        .unwrap();
+    }
+    let (s, v) = send(&env, &t, "하나 더", &[], false).await;
+    assert_eq!((s, v["error"]["code"].as_str()), (429, Some("daily_limit")));
+}
+
+#[tokio::test]
+async fn 보관_시간이_지나면_답과_생각과_한_줄도_지운다() {
+    let env = env(vec![draw_round("A cafe.", &[]), say("네")]).await;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "카페 그려 줘", &[], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    sqlx::query("UPDATE ai_jobs SET expires_at = now() - interval '1 minute'")
+        .execute(&env.db)
+        .await
+        .unwrap();
+    env.svc.sweep().await.unwrap();
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM ai_jobs WHERE agent IS NOT NULL")
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+    let st = view(&env, &t, &id).await;
+    assert!(st["reply"].is_null() && st["thinking"].is_null());
+}

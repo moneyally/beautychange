@@ -39,10 +39,32 @@ pub fn catalog() -> &'static Catalog {
     })
 }
 
-/// 글만 주고받는 모델. 시험은 가짜.
+/// 흘려 받는 조각 (소담 llm._stream_think). Summary 는 지금까지 모인 생각 요약 전체, Text 는 새로 온 답 글자.
+pub enum Chunk<'a> {
+    Summary(&'a str),
+    Text(&'a str),
+}
+
+/// 글 모델. 시험은 가짜.
 pub trait TextModel: Send + Sync {
     /// /v1/responses 요청 본문 → 모델이 쓴 글.
     fn ask(&self, body: Value) -> BoxFut<'_, Result<String, EditError>>;
+
+    /// 흘려 받기 (stream=true): 조각이 올 때마다 `on`, 끝나면 완성된 응답 JSON (`response.completed` 의 response).
+    /// 흘려 받지 못하는 모델(시험의 가짜)은 `ask` 의 글을 응답 모양으로 감싼다.
+    fn respond<'a>(
+        &'a self,
+        body: Value,
+        on: &'a (dyn Fn(Chunk<'_>) + Send + Sync),
+    ) -> BoxFut<'a, Result<Value, EditError>> {
+        Box::pin(async move {
+            let text = self.ask(body).await?;
+            on(Chunk::Text(&text));
+            Ok(
+                json!({ "output": [{ "type": "message", "content": [{ "type": "output_text", "text": text }] }] }),
+            )
+        })
+    }
 }
 
 #[derive(Debug, Deserialize)]

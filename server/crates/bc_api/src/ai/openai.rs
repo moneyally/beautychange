@@ -39,6 +39,12 @@ pub enum EditError {
 pub trait ImageEditor: Send + Sync {
     /// 결과 사진(PNG 바이트) n장.
     fn edit(&self, req: EditRequest) -> BoxFut<'_, Result<Vec<Vec<u8>>, EditError>>;
+
+    /// 사진 없이 새로 그리기 (소담이 '그려 줘'를 받았을 때, POST /v1/images/generations). `images`·`mask` 는 쓰지 않는다.
+    /// 문서: https://developers.openai.com/api/reference/resources/images/methods/generate
+    fn generate(&self, _req: EditRequest) -> BoxFut<'_, Result<Vec<Vec<u8>>, EditError>> {
+        Box::pin(async { Err(EditError::Fatal("새로 그리기를 못 해요".into())) })
+    }
 }
 
 pub struct OpenAiImages {
@@ -64,9 +70,32 @@ impl ImageEditor for OpenAiImages {
     fn edit(&self, req: EditRequest) -> BoxFut<'_, Result<Vec<Vec<u8>>, EditError>> {
         Box::pin(self.edit_inner(req))
     }
+
+    fn generate(&self, req: EditRequest) -> BoxFut<'_, Result<Vec<Vec<u8>>, EditError>> {
+        Box::pin(self.generate_inner(req))
+    }
 }
 
 impl OpenAiImages {
+    async fn generate_inner(&self, req: EditRequest) -> Result<Vec<Vec<u8>>, EditError> {
+        let body = serde_json::json!({
+            "model": req.model,
+            "prompt": req.prompt,
+            "size": req.size,
+            "quality": req.quality,
+            "n": req.n,
+        });
+        let resp = self
+            .http
+            .post(format!("{}/v1/images/generations", self.base))
+            .bearer_auth(&self.key)
+            .json(&body)
+            .send()
+            .await
+            .map_err(lost)?;
+        read_images(resp).await
+    }
+
     async fn edit_inner(&self, req: EditRequest) -> Result<Vec<Vec<u8>>, EditError> {
         let mut form = reqwest::multipart::Form::new()
             .text("model", req.model)
@@ -97,28 +126,33 @@ impl OpenAiImages {
             .send()
             .await
             .map_err(lost)?;
-        let status = resp.status();
-        let body: serde_json::Value = resp.json().await.map_err(lost)?;
-        if !status.is_success() {
-            let code = body["error"]["code"].as_str().unwrap_or_default();
-            let message = body["error"]["message"].as_str().unwrap_or_default();
-            return Err(classify(status.as_u16(), code, message));
-        }
-        let data = body["data"].as_array().cloned().unwrap_or_default();
-        if data.is_empty() {
-            return Err(EditError::Transient("결과가 비었어요".into()));
-        }
-        data.iter()
-            .map(|d| {
-                let b64 = d["b64_json"]
-                    .as_str()
-                    .ok_or_else(|| EditError::Transient("b64_json 이 없어요".into()))?;
-                STANDARD
-                    .decode(b64)
-                    .map_err(|e| EditError::Transient(format!("base64: {e}")))
-            })
-            .collect()
+        read_images(resp).await
     }
+}
+
+/// 이미지 답 (고치기·새로 그리기 같은 모양): data[].b64_json.
+async fn read_images(resp: reqwest::Response) -> Result<Vec<Vec<u8>>, EditError> {
+    let status = resp.status();
+    let body: serde_json::Value = resp.json().await.map_err(lost)?;
+    if !status.is_success() {
+        let code = body["error"]["code"].as_str().unwrap_or_default();
+        let message = body["error"]["message"].as_str().unwrap_or_default();
+        return Err(classify(status.as_u16(), code, message));
+    }
+    let data = body["data"].as_array().cloned().unwrap_or_default();
+    if data.is_empty() {
+        return Err(EditError::Transient("결과가 비었어요".into()));
+    }
+    data.iter()
+        .map(|d| {
+            let b64 = d["b64_json"]
+                .as_str()
+                .ok_or_else(|| EditError::Transient("b64_json 이 없어요".into()))?;
+            STANDARD
+                .decode(b64)
+                .map_err(|e| EditError::Transient(format!("base64: {e}")))
+        })
+        .collect()
 }
 
 /// 글 모델 (POST /v1/responses). 문서: https://developers.openai.com/api/docs/guides/structured-outputs
@@ -172,6 +206,125 @@ impl crate::ai::words::TextModel for OpenAiText {
     fn ask(&self, body: serde_json::Value) -> BoxFut<'_, Result<String, EditError>> {
         Box::pin(self.ask_inner(body))
     }
+
+    fn respond<'a>(
+        &'a self,
+        body: serde_json::Value,
+        on: &'a (dyn Fn(crate::ai::words::Chunk<'_>) + Send + Sync),
+    ) -> BoxFut<'a, Result<serde_json::Value, EditError>> {
+        Box::pin(self.stream_inner(body, on))
+    }
+}
+
+impl OpenAiText {
+    /// stream=true 로 보내고 SSE(`event: …\ndata: {json}\n\n`)를 읽는다. 문서:
+    /// https://developers.openai.com/api/reference/resources/responses/streaming-events
+    async fn stream_inner(
+        &self,
+        mut body: serde_json::Value,
+        on: &(dyn Fn(crate::ai::words::Chunk<'_>) + Send + Sync),
+    ) -> Result<serde_json::Value, EditError> {
+        body["stream"] = serde_json::json!(true);
+        let mut resp = self
+            .http
+            .post(format!("{}/v1/responses", self.base))
+            .bearer_auth(&self.key)
+            .json(&body)
+            .send()
+            .await
+            .map_err(lost)?;
+        let status = resp.status();
+        if !status.is_success() {
+            let v: serde_json::Value = resp.json().await.map_err(lost)?;
+            let code = v["error"]["code"].as_str().unwrap_or_default();
+            let message = v["error"]["message"].as_str().unwrap_or_default();
+            return Err(classify(status.as_u16(), code, message));
+        }
+        let mut sse = Sse::default();
+        while let Some(chunk) = resp.chunk().await.map_err(lost)? {
+            for event in sse.feed(&chunk) {
+                if let Some(done) = sse.handle(&event, on)? {
+                    return Ok(done);
+                }
+            }
+        }
+        Err(EditError::Transient(
+            "흘려 받던 답이 끝나지 않고 끊겼어요".into(),
+        ))
+    }
+}
+
+/// SSE 읽기 상태: 덜 온 줄, 지금까지 모인 생각 요약.
+#[derive(Default)]
+pub struct Sse {
+    buf: String,
+    summary: String,
+}
+
+impl Sse {
+    /// 조각을 더하고, 다 온 이벤트의 data JSON 들을 돌려준다.
+    pub fn feed(&mut self, chunk: &[u8]) -> Vec<serde_json::Value> {
+        self.buf
+            .push_str(&String::from_utf8_lossy(chunk).replace('\r', ""));
+        let mut out = vec![];
+        while let Some(end) = self.buf.find("\n\n") {
+            let block: String = self.buf.drain(..end + 2).collect();
+            let data: Vec<&str> = block
+                .lines()
+                .filter_map(|l| l.strip_prefix("data:"))
+                .map(str::trim_start)
+                .collect();
+            if let Ok(v) = serde_json::from_str(&data.join("\n")) {
+                out.push(v);
+            }
+        }
+        out
+    }
+
+    /// 이벤트 하나. 끝(completed·incomplete)이면 완성된 응답.
+    pub fn handle(
+        &mut self,
+        e: &serde_json::Value,
+        on: &(dyn Fn(crate::ai::words::Chunk<'_>) + Send + Sync),
+    ) -> Result<Option<serde_json::Value>, EditError> {
+        use crate::ai::words::Chunk;
+        match e["type"].as_str().unwrap_or_default() {
+            "response.reasoning_summary_text.delta" => {
+                self.summary
+                    .push_str(e["delta"].as_str().unwrap_or_default());
+                on(Chunk::Summary(&self.summary));
+            }
+            "response.reasoning_summary_part.added" => {
+                if e["summary_index"].as_u64().unwrap_or(0) > 0
+                    && !self.summary.is_empty()
+                    && !self.summary.ends_with('\n')
+                {
+                    self.summary.push_str("\n\n");
+                }
+            }
+            "response.output_text.delta" => {
+                on(Chunk::Text(e["delta"].as_str().unwrap_or_default()))
+            }
+            "response.completed" | "response.incomplete" => return Ok(Some(e["response"].clone())),
+            "response.failed" => {
+                let err = &e["response"]["error"];
+                return Err(classify(
+                    500,
+                    err["code"].as_str().unwrap_or_default(),
+                    err["message"].as_str().unwrap_or_default(),
+                ));
+            }
+            "error" => {
+                return Err(classify(
+                    500,
+                    e["code"].as_str().unwrap_or_default(),
+                    e["message"].as_str().unwrap_or_default(),
+                ));
+            }
+            _ => {}
+        }
+        Ok(None)
+    }
 }
 
 /// 답을 못 받은 오류.
@@ -191,5 +344,59 @@ pub fn classify(status: u16, code: &str, message: &str) -> EditError {
     match status {
         408 | 409 | 429 | 500..=599 => EditError::Transient(format!("{status} {code}")),
         _ => EditError::Fatal(format!("{status} {code} {message}")),
+    }
+}
+
+#[cfg(test)]
+mod sse_tests {
+    use super::*;
+    use crate::ai::words::Chunk;
+    use std::sync::Mutex;
+
+    /// 조각이 이벤트 중간에서 잘려 와도, 줄 끝이 \r\n 이어도 이벤트 하나로 읽는다.
+    /// 생각 요약은 지금까지 모인 전체를, 답은 새 글자만 넘기고, 둘째 요약 단락 앞엔 빈 줄을 넣는다.
+    #[test]
+    fn reads_events_split_across_chunks() {
+        let seen = Mutex::new(Vec::<String>::new());
+        let on = |p: Chunk<'_>| {
+            seen.lock().unwrap().push(match p {
+                Chunk::Summary(s) => format!("S:{s}"),
+                Chunk::Text(t) => format!("T:{t}"),
+            })
+        };
+        let stream = concat!(
+            "event: response.reasoning_summary_text.delta\r\n",
+            "data: {\"type\":\"response.reasoning_summary_text.delta\",\"delta\":\"Look\"}\r\n\r\n",
+            "data: {\"type\":\"response.reasoning_summary_text.delta\",\"delta\":\"ing\"}\n\n",
+            "data: {\"type\":\"response.reasoning_summary_part.added\",\"summary_index\":1}\n\n",
+            "data: {\"type\":\"response.reasoning_summary_text.delta\",\"delta\":\"Then\"}\n\n",
+            "data: {\"type\":\"response.output_text.delta\",\"delta\":\"안녕\"}\n\n",
+            "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"r1\",\"output\":[]}}\n\n",
+        );
+        let mut sse = Sse::default();
+        let mut done = None;
+        for piece in stream.as_bytes().chunks(7) {
+            for e in sse.feed(piece) {
+                if let Some(v) = sse.handle(&e, &on).unwrap() {
+                    done = Some(v);
+                }
+            }
+        }
+        assert_eq!(done.unwrap()["id"], "r1");
+        assert_eq!(
+            *seen.lock().unwrap(),
+            ["S:Look", "S:Looking", "S:Looking\n\nThen", "T:안녕"]
+        );
+    }
+
+    /// 흘려 받는 중에 온 오류는 다시 할지 나눠서 돌려준다.
+    #[test]
+    fn stream_errors_are_classified() {
+        let on = |_: Chunk<'_>| {};
+        let mut sse = Sse::default();
+        let e = serde_json::json!({"type":"error","code":"rate_limit_exceeded","message":"slow"});
+        assert!(matches!(sse.handle(&e, &on), Err(EditError::Transient(_))));
+        let e = serde_json::json!({"type":"response.failed","response":{"error":{"code":"moderation_blocked"}}});
+        assert_eq!(sse.handle(&e, &on), Err(EditError::Blocked));
     }
 }

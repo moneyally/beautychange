@@ -156,11 +156,14 @@ void main() {
     // 큰 크기(5712)가 켜진 폰에서 긴 변 4500 사진: 보통은 그대로, 뜨거우면 어느 폰이든 되는 4096 으로.
     setUp(() => DartExporter.maxLongEdge = DartExporter.bigLongEdge);
 
-    for (final (level, edge) in [(0, 4500), (1, 4500), (2, 4096), (3, 4096)]) {
+    // 심함(2)까지는 크게 — 손님은 화질을 본다. 위험(3, OS 가 카메라를 끄기 직전)만 작게 (오너 2026-12-27).
+    for (final (level, edge) in [(0, 4500), (1, 4500), (2, 4500), (3, 4096)]) {
       testWidgets('발열 $level 단계면 긴 변 $edge', (tester) async {
         final e = DartExporter(heat: () async => level);
+        final before = DartExporter.cooledSaves;
         final r = await save(tester, e, photo(4500, 60));
         expect(r.width, edge);
+        expect(DartExporter.cooledSince(before), edge == 4096, reason: '작게 저장했을 때만 알린다');
       });
     }
 
@@ -179,8 +182,10 @@ void main() {
           return 3;
         },
       );
+      final before = DartExporter.cooledSaves;
       final r = await save(tester, e, photo(4500, 60));
       expect((r.width, asked), (4096, 0));
+      expect(DartExporter.cooledSince(before), isFalse, reason: '원래 작은 폰은 뜨거워서 줄인 게 아니다');
     });
   });
 }

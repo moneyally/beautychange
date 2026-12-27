@@ -25,6 +25,7 @@ import 'package:beautychange/features/editor/decor_stage.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
 import 'package:beautychange/features/editor/editor_tabs.dart';
 import 'package:beautychange/features/editor/face_picker.dart';
+import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_look.dart';
@@ -232,6 +233,7 @@ class EditorPage extends ConsumerWidget {
     // iOS 는 보관함 추가 권한이 필요하고, Android 10+ 는 필요 없다(notRequired).
     final permission = await ensurePermission(context, ref, PermissionKind.photosAdd);
     if (!context.mounted) return;
+    final cooled = DartExporter.cooledSaves;
     final outcome = await c.save(
       toLibrary: permission.usable,
       album: l.appName,
@@ -241,6 +243,7 @@ class EditorPage extends ConsumerWidget {
     if (!context.mounted) {
       // 저장하는 사이에 화면을 닫았다 → 어떻게 됐는지는 지금 보이는 화면에서 짧게 알린다.
       final said = switch (outcome) {
+        SaveDone(inLibrary: true) when DartExporter.cooledSince(cooled) => l.saveHotSmallToast,
         SaveDone(inLibrary: true) => l.captureSavedToast,
         SaveDone() => l.permPhotosAddDeniedBody,
         SaveFailed(:final code) when code != EngineErrorCode.cancelled => _failText(l, outcome),
@@ -297,6 +300,9 @@ class EditorPage extends ConsumerWidget {
         unawaited(HapticFeedback.mediumImpact());
         // 판이 떠 있는 동안에도 저장 버튼이 '저장 중'에 멈춰 있지 않게 먼저 되돌린다.
         c.resetSaveStatus();
+        if (DartExporter.cooledSince(cooled)) {
+          messenger.showSnackBar(SnackBar(content: Text(l.saveHotSmallToast)));
+        }
         await showSavedSheet(context, ref, title: l.exportDoneTitle, path: result.path);
     }
   }

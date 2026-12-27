@@ -44,11 +44,19 @@ class DartExporter {
   /// JPEG 를 폰 기본 압축기로 (없거나 실패하면 Dart 로). Dart 로 2400만 화소를 굽으면 CPU 한 줄이 몇 초씩 꽉 찬다 (ADR 0073).
   final JpegEncoder? jpeg;
 
-  /// 지금 기기 발열 단계 0~3. [hotLevel] 이상이면 큰 크기([bigLongEdge]) 대신 [safeLongEdge] 로 저장한다 (덜 뜨겁게).
+  /// 지금 기기 발열 단계 0~3. [hotLevel] 이면 큰 크기([bigLongEdge]) 대신 [safeLongEdge] 로 저장한다.
   final Future<int> Function()? heat;
 
-  /// 이 단계부터 작게 저장 (Android THERMAL_STATUS_SEVERE · iOS serious 이상 → DeviceHost 가 2 이상으로 준다).
-  static const hotLevel = 2;
+  /// 이 단계에서만 작게 저장 (Android THERMAL_STATUS_CRITICAL 이상 · iOS critical → DeviceHost 가 3 으로 준다).
+  /// 심함(2)에선 그대로 크게: 한 장 굽는 열은 작고(폰 압축기 0.7초), 손님은 화질을 본다 (ADR 0073, 오너 2026-12-27).
+  /// 열은 미리보기에서 줄인다 (deviceTier·live_camera_engine).
+  static const hotLevel = 3;
+
+  /// 뜨거워서 작게 저장한 횟수 (앱 전체). 저장 전후로 비교해 '작게 저장했어요'를 알린다 ([cooledSince]).
+  static int cooledSaves = 0;
+
+  /// [before] 뒤로 뜨거워서 작게 저장한 적이 있나.
+  static bool cooledSince(int before) => cooledSaves != before;
 
   /// 긴 변 상한 (메모리·GPU 텍스처 한계). 요청이 더 작으면 그것.
   /// 기본은 [safeLongEdge](약 1200만 화소). 넉넉한 폰(보정 등급 q3)은 앱이 켤 때 [bigLongEdge](2400만 화소)로 올린다 (ADR 0073).
@@ -190,8 +198,10 @@ class DartExporter {
     void Function(Canvas canvas, Size size)? overlay,
     List<FaceGeometry>? known,
   }) async {
-    // 뜨거운 폰은 큰 크기 대신 어느 폰이든 되는 크기로 (일이 절반 남짓 — 더 뜨거워지지 않게).
-    final cap = maxLongEdge > safeLongEdge && await _hot() ? safeLongEdge : maxLongEdge;
+    // 위험하게 뜨거운 폰만 큰 크기 대신 어느 폰이든 되는 크기로 (OS 가 카메라를 끄기 직전 — 일이 절반 남짓).
+    final cool = maxLongEdge > safeLongEdge && await _hot();
+    if (cool) cooledSaves++;
+    final cap = cool ? safeLongEdge : maxLongEdge;
     final limit = request.maxLongEdge > 0 ? math.min(request.maxLongEdge, cap) : cap;
     final r = LiveRecipe.from(request.plan);
     var base = await decodePhoto(

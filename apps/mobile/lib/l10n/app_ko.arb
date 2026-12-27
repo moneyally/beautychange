@@ -4559,6 +4559,10 @@
   "@captureSavedToast": {
     "description": "카메라 확인 화면: 저장 끝 (보관함에 넣었을 때만)"
   },
+  "saveHotSmallToast": "폰이 뜨거워서 작게 저장했어요",
+  "@saveHotSmallToast": {
+    "description": "저장 끝: 폰이 위험하게 뜨거워서 이번 사진만 긴 변 4096 으로 저장했을 때 (ADR 0073). 보관함에 넣었을 때만"
+  },
   "captureProFaceTitle": "PRO 얼굴 효과로 찍었어요",
   "@captureProFaceTitle": {
     "description": "카메라 저장: 무료 사용자가 PRO 얼굴 효과(귀·안경·글리터 등)를 얹어 찍은 사진을 저장할 때"

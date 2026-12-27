@@ -1,6 +1,7 @@
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/core/device/device_tier.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 기기 정보 → 카메라 보정 등급 (설계서 15.1).
@@ -41,4 +42,47 @@ void main() {
     expect(a(low: true, thermal: 3), QualityTier.q1);
     expect(a(mpc: 34, thermal: 1), QualityTier.q3);
   });
+
+  test('저장 크기 등급은 발열을 안 본다 — 켤 때 뜨거웠다고 내내 작게 저장하지 않는다', () {
+    const hot = DeviceInfo(
+      platform: 'android',
+      mediaPerformanceClass: 34,
+      totalMemoryMb: 8192,
+      thermalLevel: 3,
+    );
+    expect(deviceTier(hot, withHeat: false), QualityTier.q3);
+    expect(deviceTier(hot), QualityTier.q2, reason: '실시간 보정 등급은 여전히 내린다');
+  });
+
+  test('saveTierProvider 는 뜨거운 넉넉한 폰도 q3, 못 읽으면 q1', () async {
+    final c = ProviderContainer(
+      overrides: [deviceInfoSourceProvider.overrideWithValue(_Info(hot: true))],
+    );
+    addTearDown(c.dispose);
+    expect(await c.read(saveTierProvider.future), QualityTier.q3);
+    expect(await c.read(cameraTierProvider.future), QualityTier.q2);
+    final bad = ProviderContainer(
+      overrides: [deviceInfoSourceProvider.overrideWithValue(_Info(fail: true))],
+    );
+    addTearDown(bad.dispose);
+    expect(await bad.read(saveTierProvider.future), QualityTier.q1);
+  });
+}
+
+class _Info implements DeviceInfoSource {
+  new({this.hot = false, this.fail = false});
+
+  final bool hot;
+  final bool fail;
+
+  @override
+  Future<DeviceInfo> info() async {
+    if (fail) throw StateError('no device');
+    return DeviceInfo(
+      platform: 'android',
+      mediaPerformanceClass: 34,
+      totalMemoryMb: 8192,
+      thermalLevel: hot ? 3 : 0,
+    );
+  }
 }

@@ -42,6 +42,7 @@ import 'package:beautychange/features/camera/video/recording_hud.dart';
 import 'package:beautychange/features/camera/video/video_review.dart';
 import 'package:beautychange/features/editor/editor_controller.dart'
     show SaveAlreadySaved, SaveDone, SaveFailed, SaveNeedsPro, SaveOutcome;
+import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/my_effects/my_effect_sheet.dart';
 import 'package:beautychange/features/my_effects/my_effect_store.dart';
@@ -452,6 +453,7 @@ class _CameraPageState extends ConsumerState<CameraPage>
         ? PermissionState.denied
         : await ensurePermission(context, ref, PermissionKind.photosAdd);
     if (!mounted) return;
+    final cooled = DartExporter.cooledSaves;
     final outcome = await _camera.saveCapture(
       toLibrary: permission.usable,
       album: l.appName,
@@ -470,7 +472,8 @@ class _CameraPageState extends ConsumerState<CameraPage>
       case SaveDone(inLibrary: true):
         unawaited(HapticFeedback.mediumImpact());
         _camera.clearCapture();
-        messenger.showSnackBar(SnackBar(content: Text(l.captureSavedToast)));
+        final said = DartExporter.cooledSince(cooled) ? l.saveHotSmallToast : l.captureSavedToast;
+        messenger.showSnackBar(SnackBar(content: Text(said)));
       case SaveDone(:final result) when share:
         try {
           await ref.read(sharerProvider).share(result.path, mime: 'image/jpeg');

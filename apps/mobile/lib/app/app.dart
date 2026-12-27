@@ -30,7 +30,8 @@ class BeautychangeApp extends ConsumerWidget {
       ..listen(stickerSweepProvider, (_, _) {})
       ..listen(proLinkProvider, (_, _) {})
       // 넉넉한 폰은 2400만 화소까지 저장한다 (ADR 0073). 나머지는 어느 폰이든 되는 1200만.
-      ..listen(cameraTierProvider, (_, tier) {
+      // 발열은 빼고 본다 — 켤 때 뜨거웠다고 내내 작게 저장하지 않게 (발열은 저장할 때마다 DartExporter 가 본다).
+      ..listen(saveTierProvider, (_, tier) {
         DartExporter.maxLongEdge = tier.value == QualityTier.q3
             ? DartExporter.bigLongEdge
             : DartExporter.safeLongEdge;

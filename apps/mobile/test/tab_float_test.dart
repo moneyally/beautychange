@@ -40,7 +40,7 @@ void main() {
     final cards = find.byWidgetPredicate(
       (w) =>
           w.key is ValueKey<String> &&
-          '${(w.key! as ValueKey<String>).value}'.startsWith('templates.card.'),
+          (w.key! as ValueKey<String>).value.startsWith('templates.card.'),
     );
     final bottom = cards
         .evaluate()

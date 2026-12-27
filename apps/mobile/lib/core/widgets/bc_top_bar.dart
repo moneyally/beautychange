@@ -21,6 +21,7 @@ class BcTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.large = false,
     this.fade = true,
     this.clear = false,
+    this.leading,
   });
 
   final String? title;
@@ -42,6 +43,9 @@ class BcTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// 바탕 없이 떠 있기 (사진 위).
   final bool clear;
 
+  /// 왼쪽 단추를 직접 (탭 첫 화면의 ≡ 서랍 열기 등). 주면 뒤로·닫기 대신 이것.
+  final Widget? leading;
+
   @override
   Size get preferredSize => Size.fromHeight(BcSize.topBar + (bottom?.preferredSize.height ?? 0));
 
@@ -50,7 +54,9 @@ class BcTopBar extends StatelessWidget implements PreferredSizeWidget {
     final p = BcTheme.of(context);
     final text = Theme.of(context).textTheme;
     final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
-    final leading = close
+    final leading = this.leading != null
+        ? this.leading!
+        : close
         ? IconButton(
             key: closeKey,
             tooltip: closeTooltip ?? MaterialLocalizations.of(context).closeButtonTooltip,

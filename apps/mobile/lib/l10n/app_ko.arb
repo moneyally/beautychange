@@ -5968,6 +5968,18 @@
       }
     }
   },
+  "aiDrawerPinnedTitle": "고정됨",
+  "@aiDrawerPinnedTitle": {
+    "description": "AI 탭 서랍: 별 표시한 AI 템플릿 묶음 이름 (ADR 0074)"
+  },
+  "aiDrawerRecentTitle": "최근 항목",
+  "@aiDrawerRecentTitle": {
+    "description": "AI 탭 서랍: AI 로 만든 것 최근 목록 묶음 이름"
+  },
+  "aiDrawerOpenTooltip": "작업 목록",
+  "@aiDrawerOpenTooltip": {
+    "description": "AI 탭 왼쪽 위 ≡ 단추 읽어 주기: 서랍(고정됨·최근 항목)을 연다"
+  },
   "aiThreadNew": "새로 시작",
   "@aiThreadNew": {
     "description": "대화를 비우고 처음부터 하는 단추"

@@ -441,32 +441,56 @@ class _TabShellState extends ConsumerState<_TabShell> {
       body: shell,
       bottomNavigationBar: typing
           ? null
-          : BcTabBar(
-              tabs: [
-                (label: l.tabHome, icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
-                (
-                  label: l.tabTemplates,
-                  icon: Icons.grid_view_outlined,
-                  selectedIcon: Icons.grid_view_rounded,
-                ),
-                if (ai)
+          : _Covered(
+              covered: ref.watch(tabCoveredProvider),
+              child: BcTabBar(
+                tabs: [
+                  (label: l.tabHome, icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
                   (
-                    label: l.tabAi,
-                    icon: Icons.auto_awesome_outlined,
-                    selectedIcon: Icons.auto_awesome,
+                    label: l.tabTemplates,
+                    icon: Icons.grid_view_outlined,
+                    selectedIcon: Icons.grid_view_rounded,
                   ),
-                (
-                  label: l.tabMy,
-                  icon: Icons.person_outline_rounded,
-                  selectedIcon: Icons.person_rounded,
-                ),
-              ],
-              selected: shell.currentIndex,
-              // 같은 탭을 다시 누르면 그 탭의 처음 화면으로.
-              onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-              shutterLabel: l.homeShutter,
-              onShutter: () => context.push(Routes.camera),
+                  if (ai)
+                    (
+                      label: l.tabAi,
+                      icon: Icons.auto_awesome_outlined,
+                      selectedIcon: Icons.auto_awesome,
+                    ),
+                  (
+                    label: l.tabMy,
+                    icon: Icons.person_outline_rounded,
+                    selectedIcon: Icons.person_rounded,
+                  ),
+                ],
+                selected: shell.currentIndex,
+                // 같은 탭을 다시 누르면 그 탭의 처음 화면으로.
+                onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                shutterLabel: l.homeShutter,
+                onShutter: () => context.push(Routes.camera),
+              ),
             ),
     );
   }
+}
+
+/// 서랍이 열리면 알약은 흐려지며 손이 닿지 않는다. 자리는 그대로 (탭 화면 아래 여백이 출렁이지 않게).
+class _Covered extends StatelessWidget {
+  const new({required this.covered, required this.child});
+
+  final bool covered;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: covered,
+    child: ExcludeSemantics(
+      excluding: covered,
+      child: AnimatedOpacity(
+        opacity: covered ? 0 : 1,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : BcMotion.fast,
+        child: child,
+      ),
+    ),
+  );
 }

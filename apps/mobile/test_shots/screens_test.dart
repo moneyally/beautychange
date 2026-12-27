@@ -7,6 +7,7 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
+import 'package:beautychange/features/templates/template_shelf.dart';
 import 'package:beautychange/features/camera/fx/face_model.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/projects/project.dart';
@@ -56,6 +57,7 @@ final _shots = <(String, String, bool)>[
   ('12_ai_erase', Routes.aiEraseWith('/fake/sample.jpg'), false),
   ('13_id_photo', Routes.idPhoto, false),
   ('14_ai_tab', Routes.ai, false),
+  ('14b_ai_drawer', Routes.ai, false),
   ('15_login', Routes.emailLogin, false),
   ('16_ai_result', Routes.aiResultWith('j-done'), false),
 ];
@@ -177,6 +179,23 @@ void main() {
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
+      }
+      if (name == '14b_ai_drawer') {
+        // 별 하나 + 서랍 연 모습.
+        final c = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+        for (final id in ['studio_profile', 'film_couple']) {
+          c.read(templateShelfProvider.notifier).toggleFavorite('ai:$id');
+        }
+        await tester.tap(find.byKey(const ValueKey('ai.tab.drawer')));
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tester.runAsync(() async {
+          for (final e in find.byType(Image).evaluate()) {
+            await precacheImage((e.widget as Image).image, e).timeout(const Duration(seconds: 10));
+          }
+        });
+        await tester.pump();
       }
       if (name == '06b_camera_filter') {
         // 필터를 하나 고른 모습 (가운데 고리 안 = 그 필터, 아래 알약 = ☆ 이름 ⓧ).

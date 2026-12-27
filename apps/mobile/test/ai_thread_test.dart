@@ -438,4 +438,22 @@ void main() {
     expect(typed(tester), isEmpty);
     expect(key('ai.paste'), findsOneWidget);
   });
+
+  testWidgets('서랍의 새로 만들기는 대화를 비우고 처음 화면으로 돌아간다', (tester) async {
+    final api = _SlowApi()..gate.complete();
+    await app(api).pump(tester, location: Routes.ai);
+    await send(tester, '하늘을 노을로');
+    expect(turns(tester), isNotEmpty);
+    await tester.tap(key('ai.tab.drawer'));
+    // 만드는 중 그림이 계속 움직여서 settle 은 끝나지 않는다.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(key('ai.drawer'), findsOneWidget);
+    await tester.tap(key('ai.drawer.new'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(turns(tester), isEmpty);
+    expect(key('ai.drawer'), findsNothing);
+    expect(key('ai.tab.list'), findsOneWidget);
+  });
 }

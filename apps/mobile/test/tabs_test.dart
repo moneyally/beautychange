@@ -148,10 +148,13 @@ void main() {
       expect(tester.widget<FilledButton>(make).onPressed, isNotNull);
     });
 
-    testWidgets('보관함 단추는 AI 보관함으로', (tester) async {
+    testWidgets('왼쪽 위 ≡ 서랍의 보관함 단추는 AI 보관함으로', (tester) async {
       final app = TestApp(aiApi: FakeAiApi());
       await app.pump(tester, location: Routes.ai);
-      await tester.tap(find.byKey(const ValueKey('ai.tab.history')));
+      await tester.tap(find.byKey(const ValueKey('ai.tab.drawer')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai.drawer')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ai.drawer.history')));
       await tester.pumpAndSettle();
       expect(app.router.state.matchedLocation, Routes.aiHistory);
     });

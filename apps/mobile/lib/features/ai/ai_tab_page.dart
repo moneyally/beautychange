@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/app/tab_bar.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
@@ -8,6 +9,7 @@ import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_composer.dart';
+import 'package:beautychange/features/ai/ai_drawer.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
@@ -141,7 +143,18 @@ class _AiTabState extends ConsumerState<_AiTab> {
     final turns = ref.watch(aiThreadProvider);
     final photo = _attached(turns, ref.watch(aiHistoryProvider));
     return Scaffold(
+      // 서랍: 고정됨·최근 항목 (ADR 0074). 왼쪽 끝에서 밀어도 열린다 (탭 첫 화면이라 뒤로 가기와 겹치지 않는다).
+      drawer: AiDrawer(onNew: () => ref.read(aiThreadProvider.notifier).clear()),
+      onDrawerChanged: (open) => ref.read(tabCoveredProvider.notifier).set(on: open),
       appBar: BcTopBar(
+        leading: Builder(
+          builder: (context) => IconButton(
+            key: const ValueKey('ai.tab.drawer'),
+            tooltip: l.aiDrawerOpenTooltip,
+            onPressed: () => Scaffold.of(context).openDrawer(),
+            icon: const Icon(Icons.short_text_rounded),
+          ),
+        ),
         actions: [
           if (turns.isNotEmpty)
             IconButton(
@@ -151,12 +164,6 @@ class _AiTabState extends ConsumerState<_AiTab> {
               icon: const Icon(Icons.restart_alt_rounded),
             ),
           const _Credits(),
-          IconButton(
-            key: const ValueKey('ai.tab.history'),
-            tooltip: l.aiHistoryTitle,
-            onPressed: () => context.push(Routes.aiHistory),
-            icon: const Icon(Icons.history),
-          ),
         ],
       ),
       // 떠 있는 탭 알약 위에 (탭 셸이 아래 여백에 알약 높이를 넣어 준다).
@@ -293,14 +300,24 @@ class _Credits extends ConsumerWidget {
             child: Container(
               key: const ValueKey('ai.tab.credits'),
               height: BcSize.roundButton,
-              alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
-              decoration: ShapeDecoration(color: p.accentSoft, shape: const StadiumBorder()),
-              child: Text(
-                AppLocalizations.of(context).aiCreditBadge(value),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: p.onAccentSoft),
+              // 떠 있는 알약 (ADR 0074): 위쪽 둥근 단추와 같은 바탕색 + 얇은 선. 분홍 막대는 없앴다.
+              decoration: ShapeDecoration(
+                color: p.canvas,
+                shape: StadiumBorder(side: BorderSide(color: p.glassEdge)),
+                shadows: [
+                  BoxShadow(color: p.shadow, blurRadius: BcSpace.sm, offset: const Offset(0, 1)),
+                ],
+              ),
+              // 글자 폭만큼만 (alignment 를 주면 윗줄 전체로 퍼져 왼쪽 서랍 단추를 덮는다).
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  AppLocalizations.of(context).aiCreditBadge(value),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
               ),
             ),
           ),

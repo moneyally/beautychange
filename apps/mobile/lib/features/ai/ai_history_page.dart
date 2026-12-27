@@ -123,16 +123,7 @@ class _AiHistoryViewState extends ConsumerState<AiHistoryView> {
                 label: [label, ?status].join(' · '),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(BcRadius.lg),
-                  onTap: switch (e.status) {
-                    'done' => () => context.push(Routes.aiResultWith(e.jobId)),
-                    'pending' => () => context.push(Routes.aiJobWith(e.jobId, fromHistory: true)),
-                    // 실패한 건 새로 만들 곳으로 (빈 탭 금지): 템플릿 화면, 말로 고치기·지우기는 AI 탭.
-                    _ => switch (aiRetryLocation(e.template)) {
-                      final String to when to == Routes.ai => () => context.go(to),
-                      final String to => () => context.push(to),
-                      null => null,
-                    },
-                  },
+                  onTap: openAiEntry(context, e),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(BcRadius.lg),
                     child: Stack(
@@ -188,3 +179,15 @@ class _AiHistoryViewState extends ConsumerState<AiHistoryView> {
           );
   }
 }
+
+/// 보관함 한 칸을 눌렀을 때 (보관함 화면·AI 서랍 공통): 다 된 건 결과, 만드는 중은 진행 화면,
+/// 실패한 건 새로 만들 곳으로 (빈 탭 금지) — 템플릿 화면, 말로 고치기·지우기는 AI 탭.
+VoidCallback? openAiEntry(BuildContext context, AiHistoryEntry e) => switch (e.status) {
+  'done' => () => context.push(Routes.aiResultWith(e.jobId)),
+  'pending' => () => context.push(Routes.aiJobWith(e.jobId, fromHistory: true)),
+  _ => switch (aiRetryLocation(e.template)) {
+    final String to when to == Routes.ai => () => context.go(to),
+    final String to => () => context.push(to),
+    null => null,
+  },
+};

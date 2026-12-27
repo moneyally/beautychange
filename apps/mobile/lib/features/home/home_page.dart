@@ -327,21 +327,27 @@ class _ToolGrid extends StatelessWidget {
 
   final List<_ToolCell> cells;
 
+  /// 한 칸이 가져야 할 가장 좁은 폭 (글자 크기에 따라 같이 커진다).
+  static const double minCell = 80;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final need = MediaQuery.textScalerOf(context).scale(BcSize.homeToolCell) * 1.6;
-      final each = box.maxWidth >= need * 3
+      final need = MediaQuery.textScalerOf(context).scale(minCell);
+      bool fits(int n) => n * need + (n - 1) * BcSpace.md <= box.maxWidth;
+      // 넓으면 한 줄에 다, 폰은 셋씩 두 줄, 글자가 아주 크면 둘씩. 칸은 넓어져도 위아래로 커지지 않는다.
+      final each = fits(cells.length)
+          ? cells.length
+          : fits(3)
           ? 3
-          : box.maxWidth >= need * 2
-          ? 2
-          : 1;
+          : 2;
       return Column(
         mainAxisSize: MainAxisSize.min,
+        spacing: BcSpace.sm,
         children: [
           for (var from = 0; from < cells.length; from += each)
             Row(
-              spacing: BcSpace.xl,
+              spacing: BcSpace.md,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (var i = from; i < from + each; i++)
@@ -370,22 +376,30 @@ class _ToolCell extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: BcSize.touchTarget + BcSpace.sm),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: p.border)),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: BcSpace.md),
-          child: Row(
+        borderRadius: BorderRadius.circular(BcRadius.lg),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: BcSpace.sm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: BcSize.toolIcon, color: p.textPrimary),
-              const SizedBox(width: BcSpace.md),
-              Expanded(
-                child: KeepWordsText(
-                  label,
-                  maxLines: 2,
-                  style: Theme.of(context).textTheme.bodyLarge,
+              // 바탕색 동그라미 + 얇은 선: 위쪽 둥근 단추와 같은 말투 (ADR 0074).
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: p.surface,
+                  shape: CircleBorder(side: BorderSide(color: p.border)),
                 ),
+                child: SizedBox.square(
+                  dimension: BcSize.touchTarget + BcSpace.sm,
+                  child: Icon(icon, size: BcSize.toolIcon, color: p.textPrimary),
+                ),
+              ),
+              const SizedBox(height: BcSpace.sm),
+              KeepWordsText(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: p.textPrimary),
               ),
             ],
           ),

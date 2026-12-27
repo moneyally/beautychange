@@ -2,7 +2,21 @@ import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/widgets/bc_glass.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// 탭 화면 위에 서랍(AI 탭)이 열려 있다 → 떠 있는 탭 알약을 숨긴다 (알약이 서랍 아래 줄을 덮지 않게).
+/// 알약 자리(아래 여백)는 그대로 두어 탭 화면이 출렁이지 않는다.
+class TabCovered extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  // 켜기·끄기 두 값뿐이라 이름 있는 인자가 더 읽기 쉽다.
+  // ignore: use_setters_to_change_properties
+  void set({required bool on}) => state = on;
+}
+
+final tabCoveredProvider = NotifierProvider<TabCovered, bool>(TabCovered.new);
 
 /// 아래 탭 한 칸.
 typedef BcTab = ({String label, IconData icon, IconData selectedIcon});

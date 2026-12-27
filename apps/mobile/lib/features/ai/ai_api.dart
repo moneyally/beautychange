@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:beautychange/features/ai/ai_memory.dart';
 import 'package:beautychange/features/samples/sample.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
@@ -103,6 +104,8 @@ class AiJob {
     this.thinking,
     this.reply,
     this.ask = const [],
+    this.remember = const [],
+    this.forget = const [],
   });
 
   factory fromJson(Map<String, Object?> j) => AiJob(
@@ -123,6 +126,12 @@ class AiJob {
     thinking: _text(j['thinking']),
     reply: _text(j['reply']),
     ask: AiAsk.listFrom(j['ask']),
+    remember: AiRemember.listFrom(j['remember']),
+    forget: [
+      if (j['forget'] case final List<Object?> list)
+        for (final f in list)
+          if (f case final String t when t.trim().isNotEmpty) t.trim(),
+    ],
   );
 
   static String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
@@ -156,6 +165,12 @@ class AiJob {
   /// 소담이 되묻는 카드. 있으면 그림 없이 끝났고, 답은 [AiJobRequest.answer] 로 다음 말에 보낸다.
   final List<AiAsk> ask;
 
+  /// 이번 말에서 서버가 뽑은 오래 기억할 취향 (ADR 0075 보탬 3). 저장은 앱이 폰에만.
+  final List<AiRemember> remember;
+
+  /// 잊어 달라고 한 앞 기억 (앱이 보낸 글 그대로).
+  final List<String> forget;
+
   bool get finished => status == 'done' || status == 'failed';
 }
 
@@ -170,6 +185,7 @@ class AiJobRequest {
     this.consentOther = false,
     this.answer = false,
     this.context = const [],
+    this.memory = const [],
     this.mask,
   });
 
@@ -186,6 +202,9 @@ class AiJobRequest {
 
   /// 같은 대화의 앞 작업 id (오래된 것부터). 소담이 앞에서 오간 말·만든 그림을 이어 본다 — 내용은 서버가 꺼낸다.
   final List<String> context;
+
+  /// 폰에 적어 둔 취향 기억 (켜 둔 사람만). 서버엔 말과 같이 24시간만 남는다.
+  final List<String> memory;
 
   /// 붓으로 칠한 곳 (지우기 템플릿만). PNG, 첫 사진과 같은 크기, 알파 0 = 고칠 곳.
   final Uint8List? mask;
@@ -633,6 +652,7 @@ class HttpAiApi implements AiApi {
     if (req.consentOther) field('consent_other', 'true');
     if (req.answer) field('answer', 'true');
     if (req.context.isNotEmpty) field('context', req.context.join(','));
+    if (req.memory.isNotEmpty) field('memory', req.memory.join('\n'));
     if (req.prompt case final p? when p.trim().isNotEmpty) field('prompt', p.trim());
     for (var i = 0; i < req.images.length; i++) {
       b

@@ -33,6 +33,7 @@ class _Jobs extends AiJobs {
     Uint8List? mask,
     bool answer = false,
     List<String> context = const [],
+    List<String> memory = const [],
   }) => api.create(
     AiJobRequest(
       template: template.id,
@@ -43,6 +44,7 @@ class _Jobs extends AiJobs {
       consentOther: consentOther,
       answer: answer,
       context: context,
+      memory: memory,
     ),
   );
 }

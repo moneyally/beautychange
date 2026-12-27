@@ -112,6 +112,7 @@ async fn read_job(mut form: Multipart) -> Result<NewJob, ApiError> {
         consent_other: false,
         answer: false,
         context: Vec::new(),
+        memory: Vec::new(),
         client_key: None,
         images: Vec::new(),
         mask: None,
@@ -138,7 +139,7 @@ async fn read_job(mut form: Multipart) -> Result<NewJob, ApiError> {
                 req.mask = Some(bytes.to_vec());
             }
             "template" | "variants" | "prompt" | "consent_other" | "answer" | "context"
-            | "client_key" => {
+            | "memory" | "client_key" => {
                 let text = field
                     .text()
                     .await
@@ -157,6 +158,8 @@ async fn read_job(mut form: Multipart) -> Result<NewJob, ApiError> {
                     "prompt" => req.prompt = Some(text),
                     "consent_other" => req.consent_other = text.trim() == "true",
                     "answer" => req.answer = text.trim() == "true",
+                    // 폰에 있는 취향 기억 (줄마다). 앱을 믿지 않고 다시 다듬는다.
+                    "memory" => req.memory = super::memory::incoming(&text),
                     // 쉼표로 이은 앞 작업 id. 틀린 것은 버리고 최근 것만.
                     "context" => {
                         let ids: Vec<Uuid> = text

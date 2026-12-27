@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_memory.dart';
 import 'package:beautychange/features/samples/sample.dart';
 import 'package:edit_core/edit_core.dart';
 
@@ -23,6 +24,10 @@ class FakeAiApi implements AiApi {
   /// 소담이 되묻는 카드.
   List<AiAsk> ask = const [];
 
+  /// 소담이 이번 말에서 뽑은 취향 · 잊어 달라고 한 것.
+  List<AiRemember> remember = const [];
+  List<String> forget = const [];
+
   AiJob _job(String id) => AiJob(
     id: id,
     template: created.lastOrNull?.template ?? 'studio_profile',
@@ -36,6 +41,8 @@ class FakeAiApi implements AiApi {
     thinking: thinking,
     reply: reply,
     ask: ask,
+    remember: remember,
+    forget: forget,
     refunded: status == 'done' && results == 0,
   );
 

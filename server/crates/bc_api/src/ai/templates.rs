@@ -24,6 +24,8 @@ pub struct AgentSpec {
     pub helper: String,
     pub max_photos: usize,
     pub daily: i64,
+    /// 취향 기억 최대 줄 수 (폰에만 둔다, 서버는 받을 때 이만큼만).
+    pub memory_max: usize,
     /// 그림 모델에 늘 붙이는 공통 규칙 (얼굴 지키기 등, ai_templates.yaml defaults.rules).
     pub rules: String,
 }

@@ -11,6 +11,7 @@
     "helper": "gpt-6-luna",
     "max_photos": 4,
     "daily": 40,
+    "memory_max": 12,
     "rules": "Keep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
   },
   "costs": {

@@ -37,6 +37,7 @@ class _NoResizeJobs extends AiJobs {
     Uint8List? mask,
     bool answer = false,
     List<String> context = const [],
+    List<String> memory = const [],
   }) => api.create(
     AiJobRequest(
       template: template.id,
@@ -47,6 +48,7 @@ class _NoResizeJobs extends AiJobs {
       consentOther: consentOther,
       answer: answer,
       context: context,
+      memory: memory,
     ),
   );
 }

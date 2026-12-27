@@ -6323,5 +6323,113 @@
         "type": "String"
       }
     }
+  },
+  "settingsAiMemory": "소담 기억",
+  "@settingsAiMemory": {
+    "description": "설정 > 개인정보 줄: 소담 취향 기억 화면으로"
+  },
+  "settingsAiMemoryOn": "켜짐",
+  "@settingsAiMemoryOn": {
+    "description": "설정 줄 아래: 기억이 켜져 있음"
+  },
+  "settingsAiMemoryOff": "꺼짐",
+  "@settingsAiMemoryOff": {
+    "description": "설정 줄 아래: 기억이 꺼져 있음"
+  },
+  "aiMemoryTitle": "소담 기억",
+  "@aiMemoryTitle": {
+    "description": "소담 기억 화면 제목"
+  },
+  "aiMemorySwitch": "대화에서 들은 취향 기억하기",
+  "@aiMemorySwitch": {
+    "description": "기억 켜기 스위치"
+  },
+  "aiMemorySwitchBody": "말로 알려 준 머리·메이크업·좋아하는 색만 이 폰에 적어 둬요. 사진은 기억하지 않아요.",
+  "@aiMemorySwitchBody": {
+    "description": "스위치 설명"
+  },
+  "aiMemoryEmpty": "아직 적어 둔 게 없어요. 소담에게 좋아하는 스타일을 말해 주면 여기에 쌓여요.",
+  "aiMemoryOffHint": "꺼 두면 아무것도 적지 않고, 소담에게도 보내지 않아요.",
+  "@aiMemoryOffHint": {
+    "description": "소담 기억 화면: 기억이 꺼져 있을 때 스위치 아래 한 줄"
+  },
+  "@aiMemoryEmpty": {
+    "description": "기억이 비었을 때"
+  },
+  "aiMemoryNoteDate": "{date}",
+  "@aiMemoryNoteDate": {
+    "description": "기억한 날짜",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMd"
+      }
+    }
+  },
+  "aiMemoryRemoveTooltip": "이 기억 지우기",
+  "@aiMemoryRemoveTooltip": {
+    "description": "한 줄 지우기 아이콘 설명"
+  },
+  "aiMemoryClearButton": "모두 지우기",
+  "@aiMemoryClearButton": {
+    "description": "모두 지우기 단추"
+  },
+  "aiMemoryClearTitle": "기억을 모두 지울까요?",
+  "@aiMemoryClearTitle": {
+    "description": "모두 지우기 확인 제목"
+  },
+  "aiMemoryClearConfirm": "모두 지우기",
+  "@aiMemoryClearConfirm": {
+    "description": "모두 지우기 확인 단추"
+  },
+  "aiMemoryOffTitle": "기억을 끌까요?",
+  "@aiMemoryOffTitle": {
+    "description": "끄기 확인 제목"
+  },
+  "aiMemoryOffBody": "적어 둔 취향도 이 폰에서 지워져요.",
+  "@aiMemoryOffBody": {
+    "description": "끄기 확인 설명"
+  },
+  "aiMemoryOffConfirm": "끄고 지우기",
+  "@aiMemoryOffConfirm": {
+    "description": "끄기 확인 단추"
+  },
+  "aiMemoryConsentTitle": "취향을 기억해 둘까요?",
+  "@aiMemoryConsentTitle": {
+    "description": "기억 켜기 전에 묻는 시트 제목"
+  },
+  "aiMemoryConsentBody": "대화에서 말로 알려 준 취향(머리 모양, 메이크업 느낌, 좋아하는 색 같은 것)만 짧게 이 폰에 적어 두고, 소담에게 말할 때 같이 보내요. 사진이나 얼굴 생김새는 기억하지 않아요. 설정의 소담 기억에서 언제든 보고 지울 수 있어요.",
+  "@aiMemoryConsentBody": {
+    "description": "기억 켜기 동의 설명 (개인정보 처리방침 제3조)"
+  },
+  "aiMemoryConsentAccept": "기억하기",
+  "@aiMemoryConsentAccept": {
+    "description": "기억 켜기 동의 단추"
+  },
+  "aiTurnRemembered": "기억해 둘게요 · {what}",
+  "@aiTurnRemembered": {
+    "description": "대화 답 아래: 이번에 기억한 것",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTurnForgot": "잊었어요 · {what}",
+  "@aiTurnForgot": {
+    "description": "대화 답 아래: 이번에 지운 기억",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTurnRememberOffer": "다음에도 기억해 둘까요?",
+  "@aiTurnRememberOffer": {
+    "description": "기억이 꺼져 있을 때 답 아래에서 묻는 말 (새로 들은 취향은 바로 아랫줄에)"
+  },
+  "aiTurnRememberButton": "기억하기",
+  "@aiTurnRememberButton": {
+    "description": "위 물음의 단추"
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:beauty_engine/beauty_engine.dart';
+import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/permissions/permission_copy.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
@@ -8,10 +9,12 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/choice_sheet.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
+import 'package:beautychange/features/ai/ai_memory.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -89,6 +92,16 @@ class SettingsPage extends ConsumerWidget {
                   unawaited(ref.read(p.notifier).set(on: false));
                 }
               },
+            ),
+          if (ref.watch(aiApiProvider) != null)
+            ListTile(
+              key: const ValueKey('settings.aiMemory'),
+              title: Text(l.settingsAiMemory),
+              subtitle: Text(
+                ref.watch(aiMemoryProvider).on ? l.settingsAiMemoryOn : l.settingsAiMemoryOff,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => unawaited(context.push(Routes.aiMemory)),
             ),
           _Section(l.settingsSectionAbout),
           const _VersionTile(),

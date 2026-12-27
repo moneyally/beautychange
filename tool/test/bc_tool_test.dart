@@ -948,12 +948,14 @@ $base  - id: edit
     agent: true
     scene: {subject: the same photo as image 1}
 ''';
-      const block = 'agent: {model: m1, helper: m2, max_photos: 4, daily: 40}\n';
+      const block =
+          'agent: {model: m1, helper: m2, max_photos: 4, daily: 40, memory_max: 12, memory_days: 60}\n';
       final sp = parse('$block$base$tpl');
       expect(sp.templates.single.agent, isTrue);
       final server = jsonDecode(serverJson(sp)) as Map<String, Object?>;
       expect(server['agent'], containsPair('max_photos', 4));
       expect(server['agent'], containsPair('helper', 'm2'));
+      expect(server['agent'], containsPair('memory_max', 12));
       expect((server['agent']! as Map)['rules'], isNotEmpty, reason: '그림 모델에 붙일 얼굴 규칙');
       expect(((server['templates']! as Map)['chat'] as Map)['agent'], isTrue);
       final errors = <String>[];

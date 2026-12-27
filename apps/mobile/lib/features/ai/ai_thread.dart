@@ -4,6 +4,7 @@ import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/ai/ai_memory.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
@@ -37,6 +38,9 @@ class AiTurn {
     this.answer = false,
     this.ask = const [],
     this.askClosed = false,
+    this.remember = const [],
+    this.forget = const [],
+    this.remembered = false,
   });
 
   final int id;
@@ -96,6 +100,13 @@ class AiTurn {
   /// 카드를 닫았거나 답했는지.
   final bool askClosed;
 
+  /// 소담이 이번 말에서 뽑은 취향 ([AiJob.remember]) · 잊어 달라고 한 앞 기억.
+  final List<AiRemember> remember;
+  final List<String> forget;
+
+  /// 폰에 적었는지 (기억이 켜져 있었거나, 꺼져 있었는데 '기억하기'를 눌렀다).
+  final bool remembered;
+
   bool get active => status == AiTurnStatus.sending || status == AiTurnStatus.making;
 
   AiTurn copyWith({
@@ -111,6 +122,9 @@ class AiTurn {
     String? reply,
     List<AiAsk>? ask,
     bool? askClosed,
+    List<AiRemember>? remember,
+    List<String>? forget,
+    bool? remembered,
   }) => AiTurn(
     id: id,
     photos: photos,
@@ -134,6 +148,9 @@ class AiTurn {
     answer: answer,
     ask: ask ?? this.ask,
     askClosed: askClosed ?? this.askClosed,
+    remember: remember ?? this.remember,
+    forget: forget ?? this.forget,
+    remembered: remembered ?? this.remembered,
   );
 }
 
@@ -193,7 +210,8 @@ class AiThread extends Notifier<List<AiTurn>> {
     final thinking = job.thinking != null && job.thinking != t.thinking;
     final reply = job.reply != null && job.reply != t.reply;
     final ask = !listEquals(job.ask, t.ask);
-    if (!drawing && !notes && !thinking && !reply && !ask) return;
+    final remember = !listEquals(job.remember, t.remember) || !listEquals(job.forget, t.forget);
+    if (!drawing && !notes && !thinking && !reply && !ask && !remember) return;
     _set(
       id,
       (t) => t.copyWith(
@@ -202,9 +220,23 @@ class AiThread extends Notifier<List<AiTurn>> {
         thinking: thinking ? job.thinking : null,
         reply: reply ? job.reply : null,
         ask: ask ? job.ask : null,
+        remember: remember ? job.remember : null,
+        forget: remember ? job.forget : null,
       ),
     );
   }
+
+  /// 다 된 마디의 취향을 폰에 적는다 (기억이 켜져 있을 때만 — 꺼져 있으면 화면이 '기억해 둘까요?'를 묻는다).
+  Future<void> _keep(int id) async {
+    final t = _find(id);
+    if (t == null || t.remembered || (t.remember.isEmpty && t.forget.isEmpty)) return;
+    if (!ref.read(aiMemoryProvider).on) return;
+    await ref.read(aiMemoryProvider.notifier).apply(t.remember, t.forget);
+    if (ref.mounted) _set(id, (t) => t.copyWith(remembered: true));
+  }
+
+  /// '기억하기'를 눌렀다 (켜기 동의는 화면이 먼저 받았다).
+  Future<void> rememberNow(int id) => _keep(id);
 
   /// 소담 카드를 닫는다 (건너뛰기·✕·답 보냄). 다시 열 수 있게 질문은 남긴다.
   void closeAsk(int id, {bool closed = true}) => _set(id, (t) => t.copyWith(askClosed: closed));
@@ -224,6 +256,7 @@ class AiThread extends Notifier<List<AiTurn>> {
     final key = _keyFor(photos, prompt);
     // 앞 대화 작업 id 전부 (몇 개를 볼지·얼마나 오래된 것까지 볼지는 서버가 정한다). 이번 차례는 아직 id 가 없다.
     final context = [for (final t in state) ?t.jobId];
+    final memory = ref.read(aiMemoryProvider).sendable;
     state = [
       ...state,
       AiTurn(
@@ -253,7 +286,9 @@ class AiThread extends Notifier<List<AiTurn>> {
         clientKey: key,
         answer: answer,
         context: context,
+        memory: memory,
       );
+      if (memory.isNotEmpty) unawaited(ref.read(aiMemoryProvider.notifier).used());
       if (!ref.mounted) return;
       // 보내는 사이에 멈췄다 → 서버에서도 멈춘다.
       final now = _find(id);
@@ -356,6 +391,7 @@ class AiThread extends Notifier<List<AiTurn>> {
         _ => null,
       };
       _set(id, (t) => t.copyWith(status: status, problem: problem, endedAt: DateTime.now()));
+      if (status == AiTurnStatus.done) await _keep(id);
     } on AiApiException {
       // 잠깐 끊김은 다음 차례에 다시 묻는다.
     } finally {

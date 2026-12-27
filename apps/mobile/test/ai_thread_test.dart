@@ -100,6 +100,7 @@ class _QuickJobs extends AiJobs {
     Uint8List? mask,
     bool answer = false,
     List<String> context = const [],
+    List<String> memory = const [],
   }) async => api.make(prompt!, 'running');
 
   @override

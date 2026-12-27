@@ -88,6 +88,8 @@ class AiTemplatesSpec {
     this.agentHelper = '',
     this.agentMaxPhotos = 0,
     this.agentDaily = 0,
+    this.memoryMax = 0,
+    this.memoryDays = 0,
     this.prices = const {},
     this.cacheWriteMult = 1,
     this.dailyUsd = 0,
@@ -118,7 +120,7 @@ class AiTemplatesSpec {
     final hasAgent = y.containsKey('agent');
     final ag = hasAgent
         ? (Fields('$where.agent', root.obj('agent'), errors)
-            ..onlyKeys({'model', 'helper', 'max_photos', 'daily'}))
+            ..onlyKeys({'model', 'helper', 'max_photos', 'daily', 'memory_max', 'memory_days'}))
         : null;
     // 요금·하루 달러 한도 (소담 costs.py). 소담·템플릿이 쓰는 모델은 다 요금이 있어야 한다.
     final c = Fields('$where.costs', root.obj('costs'), errors)
@@ -318,6 +320,8 @@ class AiTemplatesSpec {
       agentHelper: ag?.str('helper') ?? '',
       agentMaxPhotos: ag?.integer('max_photos', min: 1, max: 8) ?? 0,
       agentDaily: ag?.integer('daily', min: 1, max: 500) ?? 0,
+      memoryMax: ag?.integer('memory_max', min: 1, max: 30) ?? 0,
+      memoryDays: ag?.integer('memory_days', min: 7, max: 365) ?? 0,
       prices: prices,
       cacheWriteMult: cacheWriteMult,
       dailyUsd: dailyUsd,
@@ -340,6 +344,10 @@ class AiTemplatesSpec {
   final String agentHelper;
   final int agentMaxPhotos;
   final int agentDaily;
+
+  /// 취향 기억: 최대 줄 수, 대화에 안 쓰고 지나면 지우는 날 수.
+  final int memoryMax;
+  final int memoryDays;
 
   /// 모델 → [입력, 캐시 입력, 출력] $ / 1M 토큰. 캐시 쓰기 배수, 서버·한 사람 하루 달러 상한.
   final Map<String, List<double>> prices;
@@ -412,6 +420,10 @@ String _dart(AiTemplatesSpec s) {
     ..writeln()
     ..writeln('/// 소담에게 한 번에 보낼 수 있는 사진 수.')
     ..writeln('const aiAgentMaxPhotos = ${s.agentMaxPhotos};')
+    ..writeln()
+    ..writeln('/// 소담 취향 기억: 최대 줄 수, 대화에 안 쓰고 이만큼 지나면 지우는 날 수 (폰에만 둔다).')
+    ..writeln('const aiMemoryMax = ${s.memoryMax};')
+    ..writeln('const aiMemoryDays = ${s.memoryDays};')
     ..writeln()
     ..writeln('const aiTemplateCategories = <AiTemplateCategory>[');
   for (final c in s.categories) {
@@ -526,6 +538,7 @@ String serverJson(AiTemplatesSpec s) {
       'helper': s.agentHelper,
       'max_photos': s.agentMaxPhotos,
       'daily': s.agentDaily,
+      'memory_max': s.memoryMax,
       'rules': s.rules.map((r) => r.endsWith('.') ? r : '$r.').join('\n'),
     },
     'costs': {

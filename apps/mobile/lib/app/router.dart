@@ -13,6 +13,7 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_drawer.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/ai_history_page.dart';
+import 'package:beautychange/features/ai/ai_memory_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_tab_page.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
@@ -59,6 +60,7 @@ abstract final class Routes {
   static const projectTrash = '/my/works/trash';
   static const settings = '/my/settings';
   static const aiReports = '/my/reports';
+  static const aiMemory = '/my/settings/memory';
   static const account = '/my/account';
   static const deleteAccount = '/my/account/delete';
   static const passwordChange = '/my/account/password';
@@ -220,7 +222,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     routes: [GoRoute(path: 'trash', builder: (_, _) => const ProjectTrashPage())],
                   ),
                   GoRoute(path: 'reports', builder: (_, _) => const AiReportsPage()),
-                  GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
+                  GoRoute(
+                    path: 'settings',
+                    builder: (_, _) => const SettingsPage(),
+                    routes: [GoRoute(path: 'memory', builder: (_, _) => const AiMemoryPage())],
+                  ),
                   GoRoute(
                     path: 'login',
                     builder: (_, _) => const EmailLoginPage(),

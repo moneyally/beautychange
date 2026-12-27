@@ -49,6 +49,9 @@ agent:
   helper: gpt-6-luna                 # 생각 요약을 한국어로 옮기기·'지금 하는 일' 한 줄 짓기 (생각 없이, 짧게)
   max_photos: 4
   daily: 40
+  # 취향 기억 (폰에만 둔다, ADR 0075 보탬 3): 한 사람 최대 줄 수, 대화에 안 쓰고 이만큼 지나면 지운다.
+  memory_max: 12
+  memory_days: 60
 
 # 요금·하루 달러 한도 (텔레그램 소담 costs.py·llm._record 와 같은 셈). 모든 AI 호출(소담·템플릿·말로 효과)의 토큰을
 # 모델 요금으로 마이크로달러로 바꿔 ai_usage 에 하루씩 쌓고, 작업마다 ai_jobs.cost_micro 에 적는다.

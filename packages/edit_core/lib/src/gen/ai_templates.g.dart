@@ -16,6 +16,10 @@ const aiMaxInputBytes = 15000000;
 /// 소담에게 한 번에 보낼 수 있는 사진 수.
 const aiAgentMaxPhotos = 4;
 
+/// 소담 취향 기억: 최대 줄 수, 대화에 안 쓰고 이만큼 지나면 지우는 날 수 (폰에만 둔다).
+const aiMemoryMax = 12;
+const aiMemoryDays = 60;
+
 const aiTemplateCategories = <AiTemplateCategory>[
   AiTemplateCategory(id: 'selfie', label: 'aiTplCatSelfie'),
   AiTemplateCategory(id: 'profile', label: 'aiTplCatProfile'),

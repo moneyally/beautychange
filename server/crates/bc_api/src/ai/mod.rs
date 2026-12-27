@@ -15,6 +15,7 @@ pub mod cache;
 pub mod context;
 pub mod crypto;
 pub mod http;
+pub mod memory;
 pub mod openai;
 pub mod popular;
 pub mod reports;
@@ -61,6 +62,8 @@ pub struct NewJob {
     pub consent_other: bool,
     /// 소담 카드(되묻기)에 답해서 보낸 말. 이 차례엔 다시 묻지 않는다.
     pub answer: bool,
+    /// 사용자 폰에 있는 취향 기억 (줄마다 하나). 서버엔 작업과 같이 24시간만 남는다.
+    pub memory: Vec<String>,
     /// 같은 대화의 앞 작업 id (최근 것까지 [context::MAX_TURNS]개). 내용은 서버가 그 사람 작업에서 꺼낸다.
     pub context: Vec<Uuid>,
     pub client_key: Option<String>,
@@ -91,6 +94,10 @@ pub struct JobView {
     pub reply: Option<String>,
     /// 소담이 되묻는 카드 (질문 + 고를 것). 소담이 그 사용자·사진에 맞춰 쓴 글. 없으면 빈 목록.
     pub ask: Vec<agent::Ask>,
+    /// 이번 말에서 뽑은 오래 기억할 본인 취향. 저장은 앱이 (폰에만).
+    pub remember: Vec<memory::Remember>,
+    /// 잊어 달라고 한 앞 기억 (앱이 보낸 글 그대로).
+    pub forget: Vec<String>,
 }
 
 /// 소담이 생각·답을 작업에 적는 곳: 그 작업의 임대를 가진 일꾼만 (늦게 온 일꾼이 덮지 않게).
@@ -400,6 +407,7 @@ impl AiService {
             "mask": req.mask.is_some(),
             "answer": req.answer,
             "context": req.context,
+            "memory": req.memory,
         });
         let inserted: Option<Uuid> = sqlx::query_scalar(
             "INSERT INTO ai_jobs (id, kind, payload, user_id, credits, client_key, input_key, expires_at)
@@ -485,6 +493,16 @@ impl AiService {
                 .as_ref()
                 .filter(|_| !expired)
                 .map(|t| t.ask.clone())
+                .unwrap_or_default(),
+            remember: turn
+                .as_ref()
+                .filter(|_| !expired)
+                .map(|t| t.remember.clone())
+                .unwrap_or_default(),
+            forget: turn
+                .as_ref()
+                .filter(|_| !expired)
+                .map(|t| t.forget.clone())
                 .unwrap_or_default(),
             reply: turn.map(|t| t.reply).filter(|r| !r.is_empty() && !expired),
             expired,
@@ -778,6 +796,12 @@ impl AiService {
             None => context::Context::default(),
         };
         let said = format!("{}\n{words}", past.said);
+        let memory: Vec<String> = job.payload["memory"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect();
         agent::run(&agent::Ctx {
             brain: self.words.as_ref(),
             painter: self.editor.as_ref(),
@@ -790,6 +814,7 @@ impl AiService {
             words,
             said: &said,
             history: &past.history,
+            memory: &memory,
             photos: images,
             size: templates::match_size(first),
             kept: kept.and_then(|v| serde_json::from_value(v).ok()),

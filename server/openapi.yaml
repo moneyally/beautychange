@@ -508,7 +508,8 @@ paths:
                 prompt: { type: string, description: "더 적는 말 (custom_prompt 템플릿만, prompt_max_chars 글자까지). prompt_required 템플릿(말로 고치기)은 꼭 있어야 하고 없으면 400 prompt_required" }
                 consent_other: { type: string, enum: ["true"], description: 다른 사람 사진 칸이 있으면 필수. 소담(agent 템플릿)에 사진을 두 장 넘게 보내도 필수 }
                 answer: { type: string, enum: ["true"], description: 소담 카드에 답해서 보낸 말. 이 차례엔 소담이 다시 묻지 않는다 }
-                context: { type: string, description: "소담 대화의 앞 작업 id 를 쉼표로 (오래된 것부터, 최근 6개만 씀). 내용은 서버가 그 사람 작업에서 꺼낸다 — 남의 id·틀린 id·12시간 지난 것은 버림. 마지막 그림이 30분 안이고 이번에 사진이 없으면 그 그림을 '마지막 그림'으로 붙인다" }
+                context: { type: string, description: "소담 대화의 앞 작업 id 를 쉼표로 (오래된 것부터, 최근 6개만 씀). 내용(말과 답)은 서버가 그 사람 작업에서 꺼낸다 — 남의 id·틀린 id·12시간 지난 것은 버림. 앞 그림은 붙이지 않는다 (이어 고칠 그림은 앱이 image 로 다시 보낸다)" }
+                memory: { type: string, description: "소담 기억 (ADR 0075 보탬 3): 폰에 적어 둔 취향 한 줄씩 줄바꿈으로. 같은 줄은 하나로, agent.memory_max 줄·한 줄 60자까지. 링크·숫자·지시처럼 보이는 줄은 버림. 서버는 이 작업과 함께 24시간만 둔다" }
                 client_key: { type: string, maxLength: 64, description: 같은 값이면 같은 작업 (두 번 결제 안 됨) }
                 image: { type: array, items: { type: string, format: binary }, description: "사진 칸 순서대로 png·jpeg·webp. 소담(agent 템플릿)은 0~agent.max_photos 장 — 물어보기·새로 그리기는 사진 없이도" }
                 mask: { type: string, format: binary, description: "붓으로 칠한 곳 (mask 템플릿 = 지우기만, 꼭 있어야 함). PNG·첫 사진과 같은 가로세로·투명도 있음·4MB 미만, 완전 투명(알파 0)이 고칠 곳. 없으면 400 mask_required, 다른 템플릿이면 mask_not_allowed, 규칙에 안 맞으면 bad_mask" }
@@ -957,6 +958,16 @@ components:
         expired: { type: boolean, description: 보관 시간이 지나 사진을 지움 }
         notes: { type: array, items: { type: string }, description: "소담(대화 템플릿, ADR 0075)이 적은 '지금 하는 일' 한 줄들. 오래된 것부터. 다른 템플릿은 빈 목록" }
         thinking: { type: [string, "null"], description: 소담의 생각 요약을 한국어로 옮긴 것. 만드는 동안 계속 바뀐다 }
+        remember:
+          type: array
+          description: "소담이 이번 말에서 뽑은 새 취향 (사용자가 자기 얘기로 직접 말한 것만). replaces 가 있으면 앱은 그 줄을 이 줄로 바꾼다. 기억이 꺼져 있으면 앱이 적어 둘지 묻는다. 보관 시간이 지나면 빈 목록"
+          items:
+            type: object
+            required: [text]
+            properties:
+              text: { type: string }
+              replaces: { type: [string, "null"], description: 바꿀 앞 기억 (보낸 memory 줄 그대로) }
+        forget: { type: array, items: { type: string }, description: "사용자가 잊어 달라고 한 앞 기억 (보낸 memory 줄 그대로)" }
         reply: { type: [string, "null"], description: 소담이 대화 칸에 쓴 답 (마크다운 굵게·목록). 쓰는 중이면 쓰던 데까지 }
         ask:
           type: array

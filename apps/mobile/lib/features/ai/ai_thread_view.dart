@@ -13,6 +13,7 @@ import 'package:beautychange/core/widgets/swipe_dismiss.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/ai/ai_memory_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_run_line.dart';
 import 'package:beautychange/features/ai/ai_thread.dart';
@@ -245,6 +246,8 @@ class _Answer extends ConsumerWidget {
         SelectionArea(child: BcMarkdown(reply, key: ValueKey('ai.turn.reply.${turn.id}'))),
         const SizedBox(height: BcSpace.md),
       ],
+      if (!turn.active && (turn.remember.isNotEmpty || turn.forget.isNotEmpty))
+        _MemoryLine(turn: turn),
       if (drawing)
         ClipRRect(
           borderRadius: BorderRadius.circular(BcRadius.xl),
@@ -532,4 +535,87 @@ class _Tiny extends StatelessWidget {
     onPressed: onTap,
     icon: Icon(icon),
   );
+}
+
+/// 답 아래 작은 한 줄: 기억해 둔 것(누르면 소담 기억 화면) · 꺼져 있으면 '다음에도 기억해 둘까요?' + [기억하기].
+/// 알림창처럼 떠들지 않고 회색 한 줄로 (클로드·챗GPT 의 '메모리 업데이트' 처럼).
+class _MemoryLine extends ConsumerWidget {
+  const new({required this.turn});
+
+  final AiTurn turn;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary);
+    final added = turn.remember.map((r) => r.text).join(' · ');
+    final gone = turn.forget.join(' · ');
+    if (turn.remembered) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: BcSpace.sm),
+        child: InkWell(
+          key: ValueKey('ai.turn.memory.${turn.id}'),
+          borderRadius: BorderRadius.circular(BcRadius.sm),
+          onTap: () => unawaited(context.push(Routes.aiMemory)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: BcSpace.xs),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.bookmark_border_rounded,
+                  size: BcSize.backIcon - BcSpace.xs,
+                  color: p.textSecondary,
+                ),
+                const SizedBox(width: BcSpace.xs),
+                Expanded(
+                  child: Text(
+                    [
+                      if (added.isNotEmpty) l.aiTurnRemembered(added),
+                      if (gone.isNotEmpty) l.aiTurnForgot(gone),
+                    ].join('\n'),
+                    style: style,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    // 꺼져 있다: 새로 들은 취향이 있을 때만 묻는다 (잊어 달라는 말은 적어 둔 게 없으니 묻지 않는다).
+    if (added.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      key: ValueKey('ai.turn.memoryOffer.${turn.id}'),
+      padding: const EdgeInsets.only(bottom: BcSpace.sm),
+      child: Row(
+        children: [
+          Icon(
+            Icons.bookmark_border_rounded,
+            size: BcSize.backIcon - BcSpace.xs,
+            color: p.textSecondary,
+          ),
+          const SizedBox(width: BcSpace.xs),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.aiTurnRememberOffer, style: style),
+                Text(added, style: style?.copyWith(color: p.textPrimary)),
+              ],
+            ),
+          ),
+          TextButton(
+            key: ValueKey('ai.turn.memoryYes.${turn.id}'),
+            onPressed: () async {
+              if (!await ensureAiMemory(context, ref)) return;
+              await ref.read(aiThreadProvider.notifier).rememberNow(turn.id);
+            },
+            child: Text(l.aiTurnRememberButton),
+          ),
+        ],
+      ),
+    );
+  }
 }

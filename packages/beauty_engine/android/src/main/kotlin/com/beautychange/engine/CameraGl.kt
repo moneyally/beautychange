@@ -10,6 +10,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import java.nio.ByteBuffer
@@ -65,6 +66,14 @@ internal class CameraGl(
     /** 0 = 장면을 안 보낸다. */
     @Volatile var frameEdge = 0
     @Volatile private var waiting = false
+
+    /** [waiting] 을 건 때. 답이 사라져도 장면이 영영 멈추지 않게 [STUCK_MS] 지나면 푼다. */
+    @Volatile private var waitingSince = 0L
+
+    // 점검용 셈 (5초마다 기록 한 줄).
+    private var packed = 0
+    @Volatile private var done = 0
+    private var countedAt = 0L
 
     private var packFbo = 0
     private var packTex = 0
@@ -133,6 +142,7 @@ internal class CameraGl(
 
     /** 앱이 앞 장면을 다 썼다. */
     fun frameDone() {
+        done++
         waiting = false
     }
 
@@ -149,7 +159,16 @@ internal class CameraGl(
             firstDraw.complete(true)
             show()
             val edge = frameEdge
+            val now = SystemClock.uptimeMillis()
+            if (waiting && now - waitingSince > STUCK_MS) {
+                Log.w(TAG, "frame reply lost — resuming")
+                waiting = false
+            }
             if (edge > 0 && !waiting) pack(edge)
+            if (now - countedAt >= 5_000) {
+                if (countedAt != 0L) Log.i(TAG, "frames edge=$edge packed=$packed done=$done waiting=$waiting")
+                countedAt = now
+            }
         } catch (e: RuntimeException) {
             // updateTexImage 는 카메라가 떨어지면 던진다 — 다음 장면을 기다린다. 처음부터 계속이면 이 폰의 그래픽 문제다.
             Log.w(TAG, "frame", e)
@@ -196,7 +215,11 @@ internal class CameraGl(
         val bytes = ByteArray(w * h * 3 / 2)
         out.position(0)
         out.get(bytes)
-        if (onFrame(w, h, lastTimeUs, bytes)) waiting = true
+        // 보내기 전에 건다 — 앱 답(frameDone)이 먼저 오면 뒤에 건 표시가 영영 안 풀려 장면이 멈춘다.
+        waiting = true
+        waitingSince = SystemClock.uptimeMillis()
+        packed++
+        if (!onFrame(w, h, lastTimeUs, bytes)) waiting = false
     }
 
     /**
@@ -382,6 +405,9 @@ internal class CameraGl(
 
         /** 처음부터 이만큼 연달아 못 그리면 그리기가 안 되는 폰으로 본다. */
         const val DRAW_FAILS = 3
+
+        /** 앱이 장면 하나에 이보다 오래 답이 없으면 답을 잃은 것으로 본다. */
+        const val STUCK_MS = 1_000L
 
         /** 바로 선 자리(0~1) → [uA] 로 표시 버퍼 자리 → [uST](SurfaceTexture 변환)로 텍스처 자리. 짝맞춤이라 꼭짓점에서 해도 같다. */
         const val VERTEX = """

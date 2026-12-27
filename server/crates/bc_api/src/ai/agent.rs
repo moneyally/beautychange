@@ -55,7 +55,7 @@ const RULES: &str = "\
 You are 소담 (Sodam), the AI inside BeautyChange, a selfie and photo editing app used mostly by Korean women aged 15 to 25.
 Each turn the user sends one message and zero to four photos (image 1, image 2, ... in the order given).
 
-How you work: understand what the user wants, look at the photos carefully, then actually do it. If they want a picture made or changed (hair, makeup, outfit, background, light, mood, removing or adding something, combining photos, or a new picture), call make_image. Do not only describe how they could do it. If they ask a question, want advice or are chatting, answer in words without the tool. Ask a short question back only when you truly cannot tell what they want.
+How you work: understand what the user wants, look at the photos carefully, then actually do it. If they want a picture made or changed (hair, makeup, outfit, background, light, mood, removing or adding something, combining photos, or a new picture), call make_image. Do not only describe how they could do it. If they ask a question, want advice or are chatting, answer in words without the tool. Only when the answer would change what you make and you truly cannot tell from the message and photos, call ask_user with 1 to 3 short questions and 2 to 4 choices each, written for this user and this photo, instead of asking in prose. Never ask when the request is clear enough to try.
 make_image makes exactly one picture per turn. After it returns, reply in one or two sentences about what you changed and offer one small next idea.
 
 Your reply: Korean in polite 해요체, warm and natural, short (one to four sentences). Markdown is allowed (**bold**, short lists). No emoji, no exclamation marks. Never judge or rate anyone's face or body, never call anything a flaw. Never claim you made or changed a picture unless make_image returned it.
@@ -70,6 +70,31 @@ prompt: one English paragraph under 900 characters for an image model. Translate
 and say to keep everything else unchanged (framing, background, light, people). Keep every person's face, identity, skin tone, age and body shape. \
 Do not add an art style the user did not ask for: a photo stays a photo. Do not soften or drop details the user gave (colours, clothes, text in quotes, composition). \
 photos: which attached photos to use, by number starting at 1; an empty list means all of them.";
+
+const ASK_DESC: &str = "Ask the user before making anything, shown as a tappable card in the app. Use only when the answer changes the result and you cannot tell. \
+Write questions and choices yourself in Korean 해요체 for this user and these photos (not generic). 1 to 3 questions; each has 2 to 4 different choices. \
+question: under 60 characters. label: under 20 characters. detail: one short line under 50 characters, or an empty string. \
+After this tool the turn ends and the user's answer arrives as the next message. Do not call make_image in the same turn.";
+
+/// 소담이 묻는 것 한 장 (질문 하나 + 고를 것 2~4개). 글은 소담이 이 사용자·사진에 맞춰 쓴다.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Ask {
+    pub question: String,
+    pub options: Vec<AskOption>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AskOption {
+    pub label: String,
+    #[serde(default)]
+    pub detail: String,
+}
+
+/// ask_user 상한.
+pub const ASK_MAX: usize = 3;
+const ASK_Q_CHARS: usize = 60;
+const ASK_LABEL_CHARS: usize = 20;
+const ASK_DETAIL_CHARS: usize = 50;
 
 /// 작업에 적어 두는 것 (`ai_jobs.agent`). 앱이 읽는다.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -89,6 +114,9 @@ pub struct Turn {
     /// 그릴 사진 번호 (0부터).
     #[serde(default)]
     pub photos: Vec<usize>,
+    /// 소담이 되묻는 카드 (ask_user). 있으면 이 작업은 그림 없이 끝나고 답은 다음 말로 온다.
+    #[serde(default)]
+    pub ask: Vec<Ask>,
 }
 
 /// 생각·답을 작업에 적는 곳 (일꾼이 그 작업의 임대를 가진 동안만).
@@ -114,6 +142,8 @@ pub struct Ctx<'a> {
     pub size: String,
     /// 앞서 적어 둔 것 (다시 하는 작업).
     pub kept: Option<Turn>,
+    /// 되물어도 되는지. 소담 카드에 답해서 온 말이면 false (연달아 카드를 띄우지 않게).
+    pub can_ask: bool,
 }
 
 /// 보이는 글자 수로 자른다 (한글·이모지가 반쪽 나지 않게).
@@ -130,6 +160,116 @@ fn nonce() -> String {
 pub fn fence(tag: &str, text: &str) -> String {
     let safe = text.replace('<', "‹").replace('>', "›");
     format!("<{tag} id=\"{}\">{safe}</{tag}>", nonce())
+}
+
+fn ask_schema() -> Value {
+    json!({
+        "type": "function",
+        "name": "ask_user",
+        "description": ASK_DESC,
+        "strict": true,
+        "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["questions"],
+            "properties": {
+                "questions": { "type": "array", "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["question", "options"],
+                    "properties": {
+                        "question": { "type": "string" },
+                        "options": { "type": "array", "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["label", "detail"],
+                            "properties": {
+                                "label": { "type": "string" },
+                                "detail": { "type": "string" },
+                            },
+                        }},
+                    },
+                }},
+            },
+        },
+    })
+}
+
+/// 네/아니요 같은 대답 (이것만 있는 카드는 물을 거리가 아니다 — 그냥 하면 된다).
+fn yes_no(label: &str) -> bool {
+    const YN: [&str; 14] = [
+        "네",
+        "예",
+        "응",
+        "좋아요",
+        "좋아",
+        "그래요",
+        "아니요",
+        "아니오",
+        "아니",
+        "싫어요",
+        "괜찮아요",
+        "yes",
+        "no",
+        "ok",
+    ];
+    let l = label
+        .trim()
+        .trim_end_matches(['.', '!', '?'])
+        .to_lowercase();
+    YN.contains(&l.as_str())
+}
+
+/// ask_user 인자 → 카드. 틀리면 모델에 돌려줄 까닭 (고쳐서 다시 부르게).
+pub fn read_ask(args: &str) -> Result<Vec<Ask>, String> {
+    let v: Value = serde_json::from_str(args).map_err(|_| "arguments are not JSON.".to_string())?;
+    let one = |s: &Value| {
+        super::templates::clean(s.as_str().unwrap_or_default())
+            .trim()
+            .to_string()
+    };
+    let mut out = vec![];
+    for q in v["questions"].as_array().into_iter().flatten() {
+        let question = one(&q["question"]);
+        if question.is_empty() {
+            return Err("a question is empty.".into());
+        }
+        if question.chars().count() > ASK_Q_CHARS || has_code(&question) {
+            return Err(format!(
+                "each question must be under {ASK_Q_CHARS} characters."
+            ));
+        }
+        let mut options: Vec<AskOption> = vec![];
+        for o in q["options"].as_array().into_iter().flatten() {
+            let label = one(&o["label"]);
+            let detail = one(&o["detail"]);
+            if label.is_empty() || label.chars().count() > ASK_LABEL_CHARS {
+                return Err(format!(
+                    "each label must be 1 to {ASK_LABEL_CHARS} characters."
+                ));
+            }
+            if detail.chars().count() > ASK_DETAIL_CHARS {
+                return Err(format!(
+                    "each detail must be under {ASK_DETAIL_CHARS} characters."
+                ));
+            }
+            if options.iter().any(|x| x.label == label) {
+                return Err("choices in one question must be different.".into());
+            }
+            options.push(AskOption { label, detail });
+        }
+        if !(2..=4).contains(&options.len()) {
+            return Err("each question needs 2 to 4 choices.".into());
+        }
+        if options.iter().all(|o| yes_no(&o.label)) {
+            return Err("do not ask yes or no; if it is clear enough, just do it.".into());
+        }
+        out.push(Ask { question, options });
+    }
+    if out.is_empty() || out.len() > ASK_MAX {
+        return Err(format!("ask 1 to {ASK_MAX} questions."));
+    }
+    Ok(out)
 }
 
 fn tool_schema() -> Value {
@@ -178,7 +318,8 @@ fn model_name(ctx: &Ctx) -> String {
 }
 
 /// 한 라운드 요청 본문 (소담 llm.think 와 같은 모양).
-pub fn round_body(model: &str, input: &[Value], tools: bool, summary: bool) -> Value {
+/// `ask`: 되묻기 도구를 싣는지 (카드에 답한 말이면 빼서 연달아 묻지 못하게).
+pub fn round_body(model: &str, input: &[Value], tools: bool, summary: bool, ask: bool) -> Value {
     let mut reasoning = json!({ "effort": "low" });
     if summary {
         reasoning["summary"] = json!("auto");
@@ -191,7 +332,7 @@ pub fn round_body(model: &str, input: &[Value], tools: bool, summary: bool) -> V
         // 생각 글자도 이 상한에 든다.
         "max_output_tokens": 4000,
         "text": { "verbosity": "low" },
-        "tools": [tool_schema()],
+        "tools": if ask { json!([tool_schema(), ask_schema()]) } else { json!([tool_schema()]) },
         "tool_choice": if tools { "auto" } else { "none" },
         "parallel_tool_calls": false,
         "input": input,
@@ -580,7 +721,7 @@ async fn ask_round(
 ) -> Result<Reply, EditError> {
     for _ in 0..3 {
         let summary = !SUMMARY_OFF.load(Ordering::Relaxed);
-        let body = round_body(&model_name(ctx), input, tools, summary);
+        let body = round_body(&model_name(ctx), input, tools, summary, ctx.can_ask);
         live.lock().unwrap().text.clear();
         let on_live = live.clone();
         let on = move |p: Chunk<'_>| {
@@ -780,6 +921,11 @@ pub async fn run(ctx: &Ctx<'_>) -> Result<Vec<Vec<u8>>, EditError> {
     }));
     let mut input = first_input(ctx.words, ctx.photos);
 
+    // 다시 하는 작업: 이미 되물었으면 그대로 끝 (답은 다음 말로 온다).
+    if !live.lock().unwrap().turn.ask.is_empty() {
+        save(ctx, &live).await;
+        return Ok(vec![]);
+    }
     // 다시 하는 작업: 그리기로 정해 둔 게 있으면 생각 없이 바로.
     let kept = live.lock().unwrap().turn.drawing.clone();
     if let Some(prompt) = kept {
@@ -823,7 +969,37 @@ pub async fn run(ctx: &Ctx<'_>) -> Result<Vec<Vec<u8>>, EditError> {
         }
         input.extend(r.items.iter().cloned());
         for (call_id, name, args) in &r.calls {
-            let result = if name != "make_image" {
+            if name == "ask_user" && made.is_none() && ctx.can_ask {
+                match read_ask(args) {
+                    Ok(ask) => {
+                        // 되묻는 카드를 적고 이 차례는 끝 (모델을 또 부르지 않는다 — 버려질 답).
+                        let lead = r.text.trim();
+                        {
+                            let mut l = live.lock().unwrap();
+                            l.turn.ask = ask;
+                            if !lead.is_empty() && !has_code(lead) {
+                                l.turn.reply = clip(lead, REPLY_CHARS);
+                            }
+                        }
+                        save(ctx, &live).await;
+                        return Ok(vec![]);
+                    }
+                    Err(why) => {
+                        input.push(json!({
+                            "type": "function_call_output",
+                            "call_id": call_id,
+                            "output": fence("tool_result", &format!("Not shown: {why} Fix it and call ask_user again.")),
+                        }));
+                        continue;
+                    }
+                }
+            }
+            let result = if name == "ask_user" && !ctx.can_ask {
+                "The user is answering your earlier question. Do not ask again; make it now with make_image, or reply."
+                    .to_string()
+            } else if name == "ask_user" {
+                "A picture was already made this turn; do not ask now. Reply now.".to_string()
+            } else if name != "make_image" {
                 "There is no such tool.".to_string()
             } else if made.is_some() {
                 "Already made one picture this turn. Do not call make_image again; reply now."
@@ -851,6 +1027,65 @@ pub async fn run(ctx: &Ctx<'_>) -> Result<Vec<Vec<u8>>, EditError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 되묻는 카드: 질문 1~3개, 고를 것 2~4개 서로 다르게, 글자 수 상한. 틀리면 까닭.
+    #[test]
+    fn ask_cards_are_checked() {
+        let q = |opts: &str| {
+            format!(r#"{{"questions":[{{"question":"앞머리 어떻게 할까요?","options":{opts}}}]}}"#)
+        };
+        let ok = read_ask(&q(
+            r#"[{"label":"시스루","detail":"눈썹이 살짝 보이게"},{"label":"풀뱅","detail":""}]"#,
+        ))
+        .unwrap();
+        assert_eq!(ok.len(), 1);
+        assert_eq!(
+            ok[0].options[1],
+            AskOption {
+                label: "풀뱅".into(),
+                detail: String::new()
+            }
+        );
+        assert!(
+            read_ask(&q(r#"[{"label":"시스루","detail":""}]"#)).is_err(),
+            "하나뿐"
+        );
+        assert!(
+            read_ask(&q(
+                r#"[{"label":"a","detail":""},{"label":"a","detail":""}]"#
+            ))
+            .is_err(),
+            "같은 것"
+        );
+        let long = "가".repeat(ASK_LABEL_CHARS + 1);
+        assert!(
+            read_ask(&q(&format!(
+                r#"[{{"label":"{long}","detail":""}},{{"label":"b","detail":""}}]"#
+            )))
+            .is_err()
+        );
+        let four =
+            r#"{"question":"q","options":[{"label":"a","detail":""},{"label":"b","detail":""}]}"#;
+        assert!(
+            read_ask(&format!(r#"{{"questions":[{four},{four},{four},{four}]}}"#)).is_err(),
+            "질문 넷"
+        );
+        assert!(read_ask(r#"{"questions":[]}"#).is_err());
+        assert!(read_ask("not json").is_err());
+        assert!(
+            read_ask(&q(
+                r#"[{"label":"네","detail":""},{"label":"아니요","detail":""}]"#
+            ))
+            .is_err(),
+            "네/아니요만이면 묻지 말고 하라"
+        );
+        assert!(
+            read_ask(&q(
+                r#"[{"label":"네","detail":""},{"label":"짧게","detail":""}]"#
+            ))
+            .is_ok()
+        );
+    }
 
     /// 안 그리면서 '만들었어요'면 다시 묻고, 그렸으면 괜찮다. 해 달라는데 못 한다고만 하면 다시 묻는다.
     #[test]
@@ -939,14 +1174,28 @@ mod tests {
     /// 요청 모양: 저장 안 함, 암호화 추론을 받아 이어 넣음, 요약은 켤 때만, 마무리는 도구 없이.
     #[test]
     fn round_body_shape() {
-        let b = round_body("m", &[], true, true);
+        let b = round_body("m", &[], true, true, true);
         assert_eq!(b["store"], false);
         assert_eq!(b["include"][0], "reasoning.encrypted_content");
         assert_eq!(b["reasoning"]["summary"], "auto");
         assert_eq!(b["tool_choice"], "auto");
-        let b = round_body("m", &[], false, false);
+        let b = round_body("m", &[], false, false, true);
         assert!(b["reasoning"].get("summary").is_none());
         assert_eq!(b["tool_choice"], "none");
+        let names = |b: &Value| -> Vec<String> {
+            b["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|t| t["name"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert_eq!(names(&b), ["make_image", "ask_user"]);
+        assert_eq!(
+            names(&round_body("m", &[], true, true, false)),
+            ["make_image"],
+            "카드에 답한 말엔 되묻기 없음"
+        );
     }
 
     /// 응답에서 도구 부르기·답 글·생각 요약·거절을 읽는다.

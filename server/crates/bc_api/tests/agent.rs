@@ -199,6 +199,18 @@ fn png(w: u32, h: u32) -> Vec<u8> {
 }
 
 async fn send(env: &Env, t: &str, words: &str, photos: &[Vec<u8>], consent: bool) -> (u16, Value) {
+    send_with(env, t, words, photos, consent, false).await
+}
+
+/// [answer] = 소담 카드에 답해서 보낸 말.
+async fn send_with(
+    env: &Env,
+    t: &str,
+    words: &str,
+    photos: &[Vec<u8>],
+    consent: bool,
+    answer: bool,
+) -> (u16, Value) {
     let boundary = "bcagent";
     let mut body = Vec::new();
     let mut field = |k: &str, v: &str| {
@@ -211,6 +223,9 @@ async fn send(env: &Env, t: &str, words: &str, photos: &[Vec<u8>], consent: bool
     field("prompt", words);
     if consent {
         field("consent_other", "true");
+    }
+    if answer {
+        field("answer", "true");
     }
     for (i, p) in photos.iter().enumerate() {
         body.extend(
@@ -361,6 +376,112 @@ async fn 물어보기만_하면_그리지_않고_답하고_크레딧을_돌려�
     env.svc.sweep().await.unwrap();
     env.svc.sweep().await.unwrap();
     assert_eq!(credits(&env, &t).await, 1, "정리를 여러 번 돌려도 한 번만");
+}
+
+/// 되묻기 한 라운드 (소담이 쓴 질문·고를 것).
+fn ask_round(questions: Value) -> Value {
+    json!({ "output": [
+        { "type": "message", "role": "assistant",
+          "content": [{ "type": "output_text", "text": "하나만 여쭤볼게요." }] },
+        { "type": "function_call", "call_id": "call_a", "name": "ask_user",
+          "arguments": json!({ "questions": questions }).to_string() },
+    ] })
+}
+
+#[tokio::test]
+async fn 되물으면_소담이_쓴_카드를_적고_그리지_않고_끝내며_크레딧을_돌려준다() {
+    let card = json!([{ "question": "앞머리는 어떤 느낌이 좋아요?", "options": [
+        { "label": "시스루", "detail": "이마가 살짝 보이게" },
+        { "label": "풀뱅", "detail": "" },
+    ]}]);
+    // 틀린 카드(고를 것 하나)는 돌려보내고, 고친 카드만 앱에 간다.
+    let bad = json!([{ "question": "q", "options": [{ "label": "하나", "detail": "" }] }]);
+    let env = env(vec![ask_round(bad), ask_round(card), say("안 불려야 함")]).await;
+    let t = device(&env, 1).await;
+    let (s, v) = send(&env, &t, "앞머리 해 줘", &[png(64, 64)], false).await;
+    assert_eq!(s, 202, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(
+        (st["status"].as_str(), st["results"].as_i64()),
+        (Some("done"), Some(0))
+    );
+    assert_eq!(st["ask"][0]["question"], "앞머리는 어떤 느낌이 좋아요?");
+    assert_eq!(st["ask"][0]["options"][0]["label"], "시스루");
+    assert_eq!(st["ask"][0]["options"][0]["detail"], "이마가 살짝 보이게");
+    assert_eq!(st["reply"], "하나만 여쭤볼게요.");
+    assert_eq!(st["refunded"], true);
+    assert_eq!(credits(&env, &t).await, 1, "묻기만 했으면 돌려받는다");
+    assert!(env.painter.edits.lock().unwrap().is_empty());
+    let left = env.words.rounds.lock().unwrap().len();
+    assert_eq!(left, 1, "카드를 띄운 뒤엔 모델을 또 부르지 않는다");
+    let tools: Vec<String> = env.words.asked.lock().unwrap()[0]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        tools,
+        ["make_image", "ask_user"],
+        "처음 말엔 되묻기 도구가 실린다"
+    );
+    let second = input_of(&env, 1);
+    assert!(
+        second.iter().any(|i| i["type"] == "function_call_output"
+            && i["output"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("2 to 4 choices")),
+        "틀린 카드는 까닭과 함께 돌려보낸다"
+    );
+}
+
+#[tokio::test]
+async fn 카드에_답한_말엔_되묻기를_빼고_그래도_물으면_돌려보내_바로_그린다() {
+    let card = json!([{ "question": "색은요?", "options": [
+        { "label": "갈색", "detail": "" }, { "label": "검정", "detail": "" }]}]);
+    let env = env(vec![
+        ask_round(card),
+        draw_round(
+            "Make the bangs see-through in image 1. Keep everything else.",
+            &[],
+        ),
+        say("시스루로 내렸어요."),
+    ])
+    .await;
+    let t = device(&env, 1).await;
+    let (s, v) = send_with(
+        &env,
+        &t,
+        "앞머리 해 줘\n소담: 앞머리는? → 시스루",
+        &[png(64, 64)],
+        false,
+        true,
+    )
+    .await;
+    assert_eq!(s, 202, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(st["ask"], json!([]), "연달아 카드를 띄우지 않는다");
+    assert_eq!(st["results"], 1);
+    let asked = env.words.asked.lock().unwrap().clone();
+    let first: Vec<&str> = asked[0]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(first, ["make_image"], "되묻기 도구를 싣지 않는다");
+    assert!(
+        input_of(&env, 1).iter().any(|i| i["output"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("Do not ask again")),
+        "그래도 부르면 까닭과 함께 돌려보낸다"
+    );
 }
 
 #[tokio::test]

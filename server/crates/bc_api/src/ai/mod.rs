@@ -56,6 +56,8 @@ pub struct NewJob {
     pub variants: u32,
     pub prompt: Option<String>,
     pub consent_other: bool,
+    /// 소담 카드(되묻기)에 답해서 보낸 말. 이 차례엔 다시 묻지 않는다.
+    pub answer: bool,
     pub client_key: Option<String>,
     pub images: Vec<Vec<u8>>,
     /// 붓으로 칠한 곳 (지우기 템플릿만). PNG, 알파 0 = 고칠 곳.
@@ -82,6 +84,8 @@ pub struct JobView {
     pub thinking: Option<String>,
     /// 소담이 대화 칸에 쓴 답 (마크다운). 쓰는 중이면 쓰던 데까지. 보관 시간이 지나면 지운다.
     pub reply: Option<String>,
+    /// 소담이 되묻는 카드 (질문 + 고를 것). 소담이 그 사용자·사진에 맞춰 쓴 글. 없으면 빈 목록.
+    pub ask: Vec<agent::Ask>,
 }
 
 /// 소담이 생각·답을 작업에 적는 곳: 그 작업의 임대를 가진 일꾼만 (늦게 온 일꾼이 덮지 않게).
@@ -374,6 +378,7 @@ impl AiService {
             "prompt": extra,
             "inputs": kinds.iter().map(|k| k.ext()).collect::<Vec<_>>(),
             "mask": req.mask.is_some(),
+            "answer": req.answer,
         });
         let inserted: Option<Uuid> = sqlx::query_scalar(
             "INSERT INTO ai_jobs (id, kind, payload, user_id, credits, client_key, input_key, expires_at)
@@ -455,6 +460,11 @@ impl AiService {
                 .as_ref()
                 .map(|t| t.thinking.clone())
                 .filter(|r| !r.is_empty() && !expired),
+            ask: turn
+                .as_ref()
+                .filter(|_| !expired)
+                .map(|t| t.ask.clone())
+                .unwrap_or_default(),
             reply: turn.map(|t| t.reply).filter(|r| !r.is_empty() && !expired),
             expired,
             status,
@@ -729,6 +739,7 @@ impl AiService {
             photos: images,
             size: templates::match_size(first),
             kept: kept.and_then(|v| serde_json::from_value(v).ok()),
+            can_ask: !job.payload["answer"].as_bool().unwrap_or(false),
         })
         .await
     }

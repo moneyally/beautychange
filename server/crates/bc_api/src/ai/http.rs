@@ -83,7 +83,7 @@ pub async fn create_device(
 /// 사진을 이 시간 안에 다 받아야 한다. 앱은 15MB 에 5분까지 기다리고(초당 50KB) 그 뒤엔 스스로 끊는다.
 const UPLOAD_TIME: Duration = Duration::from_secs(360);
 
-/// multipart: template, variants, prompt?, consent_other?, client_key?, image (1~2개, 순서대로), mask? (지우기)
+/// multipart: template, variants, prompt?, consent_other?, answer? (소담 카드에 답한 말), client_key?, image (1~2개, 순서대로), mask? (지우기)
 /// 사진은 메모리에 통째로 받으므로 한 번에 몇 명만, 시간 안에. 자리가 없으면 503 ai_busy.
 pub async fn create_job(
     State(state): State<AppState>,
@@ -110,6 +110,7 @@ async fn read_job(mut form: Multipart) -> Result<NewJob, ApiError> {
         variants: 1,
         prompt: None,
         consent_other: false,
+        answer: false,
         client_key: None,
         images: Vec::new(),
         mask: None,
@@ -135,7 +136,7 @@ async fn read_job(mut form: Multipart) -> Result<NewJob, ApiError> {
                 let bytes = field.bytes().await.map_err(|_| ApiError::TooLarge)?;
                 req.mask = Some(bytes.to_vec());
             }
-            "template" | "variants" | "prompt" | "consent_other" | "client_key" => {
+            "template" | "variants" | "prompt" | "consent_other" | "answer" | "client_key" => {
                 let text = field
                     .text()
                     .await
@@ -153,6 +154,7 @@ async fn read_job(mut form: Multipart) -> Result<NewJob, ApiError> {
                     }
                     "prompt" => req.prompt = Some(text),
                     "consent_other" => req.consent_other = text.trim() == "true",
+                    "answer" => req.answer = text.trim() == "true",
                     _ => req.client_key = Some(text),
                 }
             }

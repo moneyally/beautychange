@@ -348,8 +348,26 @@ async fn 사진을_고쳐_달라면_도구로_그리고_생각과_한_줄을_한
     assert_eq!(first["tool_choice"], "auto");
     assert_eq!(first["store"], false);
     let user = &first["input"][1]["content"];
-    assert!(user[0]["text"].as_str().unwrap().contains("앞머리 내려 줘"));
+    assert_eq!(
+        user[0]["type"], "input_image",
+        "사진 먼저 (캐시 지점이 사진 뒤 글에)"
+    );
+    assert!(user[1]["text"].as_str().unwrap().contains("앞머리 내려 줘"));
     assert_eq!(user.as_array().unwrap().len(), 2);
+    assert_eq!(first["prompt_cache_key"], "bc:agent");
+    assert_eq!(
+        first["input"][0]["content"][0]["prompt_cache_breakpoint"]["mode"], "explicit",
+        "고정 규칙 끝에 캐시 지점"
+    );
+    assert_eq!(
+        user[1]["prompt_cache_breakpoint"]["mode"], "explicit",
+        "이번 말·사진 끝에도 (그린 뒤 답 라운드가 다시 씀)"
+    );
+    let second_body = env.words.asked.lock().unwrap()[1].clone();
+    assert_eq!(
+        second_body["tools"], first["tools"],
+        "라운드마다 도구 목록이 같다 (캐시)"
+    );
     // 둘째 라운드: 앞 라운드의 암호화 생각·도구 부르기를 그대로 + 도구 결과 (태그 안).
     let second = input_of(&env, 1);
     assert!(
@@ -491,7 +509,16 @@ async fn 카드에_답한_말엔_되묻기를_빼고_그래도_물으면_돌려�
         .iter()
         .map(|t| t["name"].as_str().unwrap())
         .collect();
-    assert_eq!(first, ["make_image"], "되묻기 도구를 싣지 않는다");
+    assert_eq!(
+        first,
+        ["make_image", "ask_user"],
+        "도구 목록은 늘 같게 (캐시가 안 깨지게)"
+    );
+    assert_eq!(
+        asked[0]["tool_choice"]["tools"],
+        json!([{ "type": "function", "name": "make_image" }]),
+        "되묻기는 부르지 못하게"
+    );
     assert!(
         input_of(&env, 1).iter().any(|i| i["output"]
             .as_str()

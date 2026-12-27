@@ -150,7 +150,7 @@ impl Catalog {
         }
         let now = self.current(ask);
         let user = json!({ "request": ask.words, "current": now });
-        json!({
+        let mut body = json!({
             "model": self.model,
             "store": false,
             // 생각에 쓰는 글자도 이 상한에 든다 → 생각은 짧게, 상한은 넉넉히.
@@ -163,7 +163,10 @@ impl Catalog {
             "text": { "format": {
                 "type": "json_schema", "name": "face_effect", "strict": true, "schema": self.schema(ask),
             } },
-        })
+        });
+        // 규칙 + 조각 목록은 모든 사람이 같다 → 그 끝에 캐시 지점 (소담 with_breakpoint ①).
+        super::cache::apply(&mut body, "bc:effect", false);
+        body
     }
 
     /// 앱이 보낸 '지금 효과'에서 우리가 아는 것만 (모르는 글자가 지시문에 섞이지 않게).
@@ -276,11 +279,19 @@ impl AiService {
         }
         self.money_room(Some(user)).await?;
         let meter = std::sync::Arc::new(super::usage::Meter::default());
-        let asked = super::usage::metered(
-            meter.clone(),
-            super::usage::purpose("effect", self.words.ask(cat.body(&ask))),
-        )
-        .await;
+        let once = || {
+            super::usage::metered(
+                meter.clone(),
+                super::usage::purpose("effect", self.words.ask(cat.body(&ask))),
+            )
+        };
+        let mut asked = once().await;
+        // 캐시 칸을 거절하면 끄고 한 번 더 (소담 cache_opts_off).
+        if let Err(EditError::Fatal(m)) = &asked
+            && super::cache::turn_off(m)
+        {
+            asked = once().await;
+        }
         if let Err(e) = meter.save(&self.db, None).await {
             tracing::error!(error = ?e, "말로 효과 요금을 적지 못함");
         }

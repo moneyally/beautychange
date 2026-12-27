@@ -297,17 +297,26 @@ fn tool_schema() -> Value {
 
 /// 처음 입력: 고정 규칙(system) → 이번 말·사진(user). 규칙에 바뀌는 값을 넣지 않는다 (캐시).
 pub fn first_input(words: &str, photos: &[(Vec<u8>, &'static str)]) -> Vec<Value> {
-    let mut content = vec![json!({
+    // 사진을 먼저, 글을 맨 끝에: 캐시 지점은 마지막 글 조각에 찍히므로 그래야 사진까지 다음 라운드에 다시 쓴다.
+    let mut content: Vec<Value> = photos
+        .iter()
+        .map(|(bytes, mime)| {
+            json!({
+                "type": "input_image",
+                "image_url": format!("data:{mime};base64,{}", STANDARD.encode(bytes)),
+                // 앞머리 한 올·눈썹 모양까지 봐야 한다. luna 로 넉 장이어도 1원도 안 된다.
+                "detail": "high",
+            })
+        })
+        .collect();
+    content.push(json!({
         "type": "input_text",
-        "text": format!("{}\nPhotos attached: {}.", fence("user_message", words), photos.len()),
-    })];
-    for (bytes, mime) in photos {
-        content.push(json!({
-            "type": "input_image",
-            "image_url": format!("data:{mime};base64,{}", STANDARD.encode(bytes)),
-            "detail": "low",
-        }));
-    }
+        "text": format!(
+            "Photos attached: {} (image 1 is the first above).\n{}",
+            photos.len(),
+            fence("user_message", words)
+        ),
+    }));
     vec![
         json!({ "role": "system", "content": RULES }),
         json!({ "role": "user", "content": content }),
@@ -322,14 +331,27 @@ fn model_name(ctx: &Ctx) -> String {
     }
 }
 
+/// allowed_tools 를 API 가 거절하면 이 프로세스에선 도구 목록을 줄이는 예전 방식으로 (소담 llm.allowed_off).
+static ALLOWED_OFF: AtomicBool = AtomicBool::new(false);
+
 /// 한 라운드 요청 본문 (소담 llm.think 와 같은 모양).
-/// `ask`: 되묻기 도구를 싣는지 (카드에 답한 말이면 빼서 연달아 묻지 못하게).
+/// 도구 목록은 늘 같게 싣는다 (도구는 캐시되는 앞부분 맨 앞이라 바꾸면 캐시가 다 깨진다, 소담 tools.offered).
+/// `tools` false = 도구 없이 답만 (`none`), `ask` false = 카드에 답한 말 → 되묻기는 부르지 못하게 (`allowed_tools`).
 pub fn round_body(model: &str, input: &[Value], tools: bool, summary: bool, ask: bool) -> Value {
     let mut reasoning = json!({ "effort": "low" });
     if summary {
         reasoning["summary"] = json!("auto");
     }
-    json!({
+    let narrow = !ask && ALLOWED_OFF.load(Ordering::Relaxed);
+    let tool_choice = if !tools {
+        json!("none")
+    } else if !ask && !narrow {
+        json!({ "type": "allowed_tools", "mode": "auto",
+            "tools": [{ "type": "function", "name": "make_image" }] })
+    } else {
+        json!("auto")
+    };
+    let mut body = json!({
         "model": model,
         "store": false,
         "include": ["reasoning.encrypted_content"],
@@ -337,11 +359,19 @@ pub fn round_body(model: &str, input: &[Value], tools: bool, summary: bool, ask:
         // 생각 글자도 이 상한에 든다.
         "max_output_tokens": 4000,
         "text": { "verbosity": "low" },
-        "tools": if ask { json!([tool_schema(), ask_schema()]) } else { json!([tool_schema()]) },
-        "tool_choice": if tools { "auto" } else { "none" },
+        "tools": if narrow { json!([tool_schema()]) } else { json!([tool_schema(), ask_schema()]) },
+        "tool_choice": tool_choice,
         "parallel_tool_calls": false,
         "input": input,
-    })
+    });
+    super::cache::apply(&mut body, "bc:agent", true);
+    body
+}
+
+/// 이 거절이 allowed_tools/tool_choice 때문인지 (그때만 예전 방식으로 — 다른 오류로 캐시 효과를 끄지 않게).
+fn tool_choice_rejected(m: &str) -> bool {
+    let m = m.to_lowercase();
+    m.contains("allowed_tools") || m.contains("tool_choice")
 }
 
 /// 응답에서 읽은 것: 도구 부르기 (call_id, name, arguments), 답 글, 거절인지, 생각 요약, 다음 입력에 넣을 항목.
@@ -651,7 +681,9 @@ const STATUS_SYS: &str = "뷰티체인지 앱의 AI 소담이 지금 뭘 하는�
 구체적으로 (예: '앞머리만 내리는 중이에요', '배경을 겨울 거리로 바꾸는 중이에요'). 20자 안팎, 따옴표·설명·이모지 없이.";
 
 fn helper_body(model: &str, system: &str, user: &str, key: &str) -> Value {
+    // 앞부분이 1024 토큰이 안 돼 캐시는 안 되지만 키만은 묶어 둔다 (쓰기 지점은 안 찍는다 — 자동이면 1.25배).
     json!({
+        "prompt_cache_key": "bc:helper",
         "model": model,
         "store": false,
         "reasoning": { "effort": "none" },
@@ -727,7 +759,7 @@ async fn ask_round(
     input: &[Value],
     tools: bool,
 ) -> Result<Reply, EditError> {
-    for _ in 0..3 {
+    for _ in 0..5 {
         let summary = !SUMMARY_OFF.load(Ordering::Relaxed);
         let body = round_body(&model_name(ctx), input, tools, summary, ctx.can_ask);
         live.lock().unwrap().text.clear();
@@ -773,6 +805,14 @@ async fn ask_round(
             {
                 tracing::warn!(error = %m, "소담 모델을 못 써요 → {FALLBACK_MODEL} (재시작 전까지)");
                 MODEL_OFF.store(true, Ordering::Relaxed);
+            }
+            Ok(Err(EditError::Fatal(m))) if super::cache::turn_off(&m) => {}
+            Ok(Err(EditError::Fatal(m)))
+                if !ctx.can_ask
+                    && tool_choice_rejected(&m)
+                    && !ALLOWED_OFF.swap(true, Ordering::Relaxed) =>
+            {
+                tracing::warn!(error = %m, "allowed_tools 거절 → 도구 목록 줄이기 (재시작 전까지)");
             }
             Ok(Err(e)) => return Err(e),
         }
@@ -1193,11 +1233,11 @@ mod tests {
             &[(b"png".to_vec(), "image/png")],
         );
         let user = &input[1]["content"];
-        let text = user[0]["text"].as_str().unwrap();
+        let text = user[1]["text"].as_str().unwrap();
         assert_eq!(text.matches("</user_message>").count(), 1);
-        assert_eq!(user[1]["detail"], "low");
+        assert_eq!(user[0]["detail"], "high");
         assert!(
-            user[1]["image_url"]
+            user[0]["image_url"]
                 .as_str()
                 .unwrap()
                 .starts_with("data:image/png;base64,")
@@ -1224,11 +1264,27 @@ mod tests {
                 .collect()
         };
         assert_eq!(names(&b), ["make_image", "ask_user"]);
+        let answered = round_body("m", &[], true, true, false);
         assert_eq!(
-            names(&round_body("m", &[], true, true, false)),
-            ["make_image"],
-            "카드에 답한 말엔 되묻기 없음"
+            names(&answered),
+            ["make_image", "ask_user"],
+            "도구 목록은 늘 같게 (캐시)"
         );
+        assert_eq!(
+            answered["tool_choice"],
+            json!({ "type": "allowed_tools", "mode": "auto",
+                "tools": [{ "type": "function", "name": "make_image" }] }),
+            "카드에 답한 말엔 되묻기를 못 부르게"
+        );
+        let cached = round_body(
+            "gpt-6-luna",
+            &[json!({ "role": "system", "content": "R" })],
+            true,
+            true,
+            true,
+        );
+        assert_eq!(cached["prompt_cache_key"], "bc:agent");
+        assert_eq!(cached["prompt_cache_options"]["mode"], "explicit");
     }
 
     /// 응답에서 도구 부르기·답 글·생각 요약·거절을 읽는다.

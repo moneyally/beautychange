@@ -132,6 +132,12 @@ async fn 말하면_앱에_있는_조각과_색으로_답한다() {
     assert_eq!(sent["text"]["format"]["strict"], true);
     let user: Value = serde_json::from_str(sent["input"][1]["content"].as_str().unwrap()).unwrap();
     assert_eq!(user["request"], "분홍 하트 안경에 반짝이 많이");
+    // 규칙 + 조각 목록은 모든 사람이 같다 → 캐시 키와 그 끝 지점 (소담 with_breakpoint ①).
+    assert_eq!(sent["prompt_cache_key"], "bc:effect");
+    assert_eq!(
+        sent["input"][0]["content"][0]["prompt_cache_breakpoint"]["mode"],
+        "explicit"
+    );
 }
 
 #[tokio::test]

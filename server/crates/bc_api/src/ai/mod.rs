@@ -11,6 +11,7 @@
 pub const REPORT_RETENTION_DAYS: i32 = 365;
 
 pub mod agent;
+pub mod cache;
 pub mod crypto;
 pub mod http;
 pub mod openai;

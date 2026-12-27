@@ -872,6 +872,8 @@ class LiveCameraEngine
     final beauty = _beauty;
     _drawnFaceEffect = null;
     var shotFaces = const <FaceGeometry>[];
+    // 기기 사진을 저장할 때 좌우를 뒤집나 (조용한 촬영은 장면을 이미 화면 그대로 받는다).
+    var mirror = false;
     // 조용한 촬영 프레임은 이미 화면 비율로 잘려 있다. 기기 사진만 아래에서 정한다.
     String? aspect;
     CropRect? crop;
@@ -920,6 +922,9 @@ class LiveCameraEngine
         throw EngineException(_codeOf(e.code), e.message);
       }
       silent = false;
+      // 기기 사진은 거울 없이 나온다 (CameraX ImageCapture 는 미리보기만 거울 — 흉내 갤럭시 실측 2026-12-27).
+      // '셀카를 거울처럼 저장'(기본 켬)이면 화면에서 본 그대로 좌우를 뒤집어 저장한다. 아이폰 플러그인은 실제 폰 확인 전.
+      mirror = front && config.mirrorFront;
       // 기기 사진은 센서 비율(보통 3:4)로 나온다 → 화면에서 고른 비율(1:1·9:16)과 다르면 가운데를 자른다.
       final want = cropAspectOf(config.aspectRatio);
       final size = want == null ? null : await photoSize(raw);
@@ -939,6 +944,10 @@ class LiveCameraEngine
               mapFace(g, (p) => Offset((p.dx - k.x) / k.w, (p.dy - k.y) / k.h)),
           ];
         }
+        // 가운데 자르기라 뒤집기와 순서가 바뀌어도 같다 → 자른 자리에서 좌우만 뒤집는다.
+        if (mirror) {
+          shotFaces = [for (final g in shotFaces) mapFace(g, (p) => Offset(1 - p.dx, p.dy))];
+        }
       }
     }
     void Function(Canvas, Size)? overlay;
@@ -950,7 +959,7 @@ class LiveCameraEngine
     // 조용한 촬영은 화면에서 보던 그 얼굴로 눈을 키운다. 기기 사진은 저장기가 그 사진에서 다시 찾는다.
     final known = silent ? shotFaces : null;
     final out = '${dir.path}/capture_$stamp.jpg';
-    final plan = capturePlan(layer, beauty: beauty, aspect: aspect);
+    final plan = capturePlan(layer, beauty: beauty, aspect: aspect, mirror: mirror);
     final filterId =
         filterIdOfAsset(layer.lutAsset) == null || (layer.intensity <= 0 && layer.ops.isEmpty)
         ? null
@@ -960,7 +969,7 @@ class LiveCameraEngine
     // 얼굴 효과는 입히기 전 사진에도 넣는다 (기기 사진도 그대로 두지 않고 효과를 그려 새로 쓴다).
     final keep = filterId == null
         ? null
-        : (silent || overlay != null || aspect != null
+        : (silent || overlay != null || aspect != null || mirror
               ? '${dir.path}/capture_${stamp}_raw.jpg'
               : raw);
     final (result, _) = await _dropping(
@@ -978,7 +987,12 @@ class LiveCameraEngine
                 ExportRequest(
                   sourcePath: raw,
                   // 입히기 전 사진 = 필터만 뺀 것 (피부 보정은 찍을 때 정한 것이라 그대로).
-                  plan: capturePlan(FilterLayer.original, beauty: beauty, aspect: aspect),
+                  plan: capturePlan(
+                    FilterLayer.original,
+                    beauty: beauty,
+                    aspect: aspect,
+                    mirror: mirror,
+                  ),
                   outPath: keep,
                   quality: 95,
                 ),
@@ -1148,18 +1162,22 @@ class LiveCameraEngine
     // 왔다갔다는 영상이 되니 장면을 크게 받는다 (평소엔 얼굴 찾기에 맞춰 작게).
     final least = math.min(loopEdge, math.max(_look.info?.width ?? 0, _look.info?.height ?? 0));
     source.setFrameEdge(loopEdge);
-    final take = _loop = _LoopTake((at, frame) {
-      if (size == null) {
-        final c = loopCrop(frame, aspect);
-        size = (w: c.w, h: c.h);
-      }
-      marks?.add(at, frame);
-      writing = writing.then((_) async {
-        sink.add(await loopFrame(unmirror ? frame.withMirror(!frame.mirror) : frame, aspect));
-      });
-      // 아래에서 기다리며 받는다. 그 전에 난 오류가 떠돌지 않게.
-      unawaited(writing.catchError((Object _) {}));
-    }, most: most, least: least);
+    final take = _loop = _LoopTake(
+      (at, frame) {
+        if (size == null) {
+          final c = loopCrop(frame, aspect);
+          size = (w: c.w, h: c.h);
+        }
+        marks?.add(at, frame);
+        writing = writing.then((_) async {
+          sink.add(await loopFrame(unmirror ? frame.withMirror(!frame.mirror) : frame, aspect));
+        });
+        // 아래에서 기다리며 받는다. 그 전에 난 오류가 떠돌지 않게.
+        unawaited(writing.catchError((Object _) {}));
+      },
+      most: most,
+      least: least,
+    );
     if (_loopOver) take.finish();
     _wake();
     try {
@@ -1371,9 +1389,25 @@ Future<Uint8List> _frameToBmp(CameraFrame shot, double aspect) => Isolate.run(()
 
 /// 찍은 사진에 입힐 계획: 지금 필터 한 장 (강도 그대로). 저장기가 필터 기본 효과(반짝이 등)도 같이 그린다.
 /// [aspect] = 고화질 촬영 사진(센서 비율 그대로 나옴)을 화면에서 고른 비율로 가운데 자를 때 (edit.crop 값 이름).
-RenderPlan capturePlan(FilterLayer layer, {List<RenderStep> beauty = const [], String? aspect}) {
+/// [mirror] = 거울 없이 나온 전면 기기 사진을 화면에서 본 그대로(좌우 뒤집어) 저장할 때.
+RenderPlan capturePlan(
+  FilterLayer layer, {
+  List<RenderStep> beauty = const [],
+  String? aspect,
+  bool mirror = false,
+}) {
   final id = filterIdOfAsset(layer.lutAsset);
   var stack = _stackOf(beauty);
+  if (mirror) {
+    stack = stack.apply(
+      EditOp(
+        id: 'cam.mirror',
+        type: 'edit.rotate',
+        params: const {'angle': 0.0, 'flipH': true, 'flipV': false},
+        createdAt: DateTime.utc(2026),
+      ),
+    );
+  }
   if (aspect != null) {
     stack = stack.apply(
       EditOp(

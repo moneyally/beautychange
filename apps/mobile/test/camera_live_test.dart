@@ -1448,6 +1448,100 @@ void main() {
       await e.close();
     });
 
+    group('고화질 전면 사진 거울 (기기 사진은 거울 없이 나온다, ADR 0073)', () {
+      /// 300×400 기기 사진을 찍는다. 사진 속 얼굴은 왼쪽(0.3)에 있다. 얼굴 효과 그림의 x 무게중심도 잰다.
+      Future<(CaptureResult, RecordingExporter, double)> shoot({
+        required CameraLens lens,
+        required bool mirrorFront,
+        bool face = true,
+      }) async {
+        final photo = File('${dir.path}/hq.jpg')
+          ..writeAsBytesSync(img.encodeJpg(img.Image(width: 300, height: 400)));
+        final source = FakeCameraSource()..picturePath = photo.path;
+        final exporter = RecordingExporter();
+        final e = LiveCameraEngine(
+          source: source,
+          exporter: exporter,
+          faces: FakeFaces([testFace()], inPhoto: [testFace(cx: 0.3)]),
+          captureDir: () async => dir,
+        );
+        await e.open(CameraConfig(lens: lens, silent: false, mirrorFront: mirrorFront));
+        await e.setFilter(_layer(builtInFilters.first));
+        if (face) await e.setFaceEffect(fx('geek'));
+        final r = await e.capture();
+        if (!face) {
+          await e.close();
+          return (r, exporter, -1.0);
+        }
+        final rec = ui.PictureRecorder();
+        exporter.overlays.first!(ui.Canvas(rec), const Size(200, 200));
+        final im = await rec.endRecording().toImage(200, 200);
+        final px = (await im.toByteData())!.buffer.asUint8List();
+        var sum = 0.0;
+        var n = 0;
+        for (var y = 0; y < 200; y++) {
+          for (var x = 0; x < 200; x++) {
+            if (px[(y * 200 + x) * 4 + 3] > 30) {
+              sum += x;
+              n++;
+            }
+          }
+        }
+        await e.close();
+        return (r, exporter, sum / n / 200);
+      }
+
+      bool? flipOf(ExportRequest r) => [
+        for (final s in r.plan.steps)
+          if (s.tool.id == 'edit.rotate') s.params['flipH'] == true,
+      ].firstOrNull;
+
+      test('셀카를 거울처럼 저장(기본)이면 저장본·입히기 전 사진 모두 좌우를 뒤집고 효과도 뒤집힌 얼굴 자리에', () async {
+        final (r, ex, cx) = await shoot(lens: CameraLens.front, mirrorFront: true);
+        expect(ex.requests.map(flipOf), [true, true]);
+        expect(r.rawPath, isNot(endsWith('hq.jpg')), reason: '안 뒤집은 기기 사진을 원본으로 두지 않는다');
+        expect(cx, greaterThan(0.6), reason: '사진 왼쪽(0.3) 얼굴은 뒤집으면 오른쪽(0.7)');
+      });
+
+      testWidgets('저장 계획의 뒤집기는 진짜 저장기에서 좌우가 바뀐다', (tester) async {
+        // 왼쪽 빨강 · 오른쪽 파랑.
+        final lr = img.Image(width: 40, height: 20)..clear(img.ColorRgb8(0, 0, 255));
+        img.fillRect(lr, x1: 0, y1: 0, x2: 19, y2: 19, color: img.ColorRgb8(255, 0, 0));
+        final src = File('${dir.path}/lr.png')..writeAsBytesSync(img.encodePng(lr));
+        await tester.runAsync(
+          () => DartExporter().export(
+            ExportRequest(
+              sourcePath: src.path,
+              plan: capturePlan(FilterLayer.original, mirror: true),
+              outPath: '${dir.path}/lr_out.png',
+              format: ImageFormat.png,
+            ),
+          ),
+        );
+        final out = img.decodePng(File('${dir.path}/lr_out.png').readAsBytesSync())!;
+        expect(out.getPixel(5, 10).b, greaterThan(200), reason: '왼쪽이 파랑');
+        expect(out.getPixel(35, 10).r, greaterThan(200), reason: '오른쪽이 빨강');
+      });
+
+      test('효과가 없어도 뒤집으면 입히기 전 사진을 뒤집어 새로 쓴다', () async {
+        final (r, ex, _) = await shoot(lens: CameraLens.front, mirrorFront: true, face: false);
+        expect(ex.requests.map(flipOf), [true, true]);
+        expect(r.rawPath, isNot(endsWith('hq.jpg')));
+      });
+
+      test('거울 저장을 끄면 기기 사진 그대로', () async {
+        final (_, ex, cx) = await shoot(lens: CameraLens.front, mirrorFront: false);
+        expect(ex.requests.map(flipOf).toSet(), {null});
+        expect(cx, lessThan(0.4));
+      });
+
+      test('후면은 거울 저장 설정과 상관없이 뒤집지 않는다', () async {
+        final (_, ex, cx) = await shoot(lens: CameraLens.rear, mirrorFront: true);
+        expect(ex.requests.map(flipOf).toSet(), {null});
+        expect(cx, lessThan(0.4));
+      });
+    });
+
     group('고화질 촬영 비율 (기기 사진은 센서 비율로 나온다)', () {
       /// 300×400(3:4) 기기 사진으로 [ratio] 비율을 골라 찍는다. 얼굴 효과를 켜면 그 그림 y 무게중심도 잰다.
       Future<(CaptureResult, RecordingExporter, double?)> shootHq(

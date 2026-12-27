@@ -15,6 +15,7 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_options.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/features/ai/credit_shop.dart';
 import 'package:beautychange/features/ai/prompt_paste.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
@@ -142,6 +143,7 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
     final messenger = ScaffoldMessenger.of(context);
     final l = AppLocalizations.of(context);
     ref.read(analyticsProvider).aiJobStart(typeValue: t.id);
+    final sentAt = DateTime.now();
     try {
       final job = await startAiJob(
         ref,
@@ -154,7 +156,26 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
       );
       if (!mounted) return;
       _changed();
-      unawaited(context.push(Routes.aiJobWith(job.id, idSpec: widget.idSpec)));
+      // 증명사진에서 왔으면 끝나고 증명사진 크기로 맞춰야 해서 작업 화면으로 간다.
+      // (작업을 보냈다 = AI 서버가 있다 = AI 탭도 있다.)
+      if (widget.idSpec != null) {
+        unawaited(context.push(Routes.aiJobWith(job.id, idSpec: widget.idSpec)));
+        return;
+      }
+      // 그 밖은 AI 대화창 안에서 바로 만들고 그 자리에서 저장·공유한다 (오너 2026-12-27).
+      final typed = _prompt.text.trim();
+      ref
+          .read(aiThreadProvider.notifier)
+          .adopt(
+            jobId: job.id,
+            template: t.id,
+            photo: _photos.first!,
+            prompt: typed.isEmpty
+                ? aiTemplateLabel(l, t.id)
+                : '${aiTemplateLabel(l, t.id)} · $typed',
+            sentAt: sentAt,
+          );
+      context.go(Routes.ai);
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(aiProblemText(l, aiProblemOf(e)))));
     } finally {

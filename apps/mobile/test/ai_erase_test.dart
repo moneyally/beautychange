@@ -6,6 +6,7 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/features/ai/erase_mask.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -122,7 +123,7 @@ void main() {
 
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('ai.erase.send')));
-        for (var i = 0; i < 50 && app.router.state.matchedLocation != Routes.aiJob; i++) {
+        for (var i = 0; i < 50 && app.router.state.matchedLocation != Routes.ai; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 20));
           await tester.pump();
         }
@@ -140,7 +141,11 @@ void main() {
       final m = img.decodePng(req.mask!)!;
       expect(m.data!.any((p) => p.a == 0), isTrue, reason: '칠한 곳이 있다');
       expect(m.data!.any((p) => p.a == 255), isTrue, reason: '안 칠한 곳도 있다');
-      expect(app.router.state.matchedLocation, Routes.aiJob);
+      // 따로 작업 화면으로 가지 않고 AI 대화창 안에서 이어서 만든다 (오너 2026-12-27).
+      expect(app.router.state.matchedLocation, Routes.ai);
+      final turn = app.container.read(aiThreadProvider).single;
+      expect((turn.status, turn.jobId != null), (AiTurnStatus.making, true));
+      expect(find.byKey(ValueKey('ai.run.${turn.id}')), findsOneWidget, reason: '진행 줄');
     });
 
     group('붓', () {

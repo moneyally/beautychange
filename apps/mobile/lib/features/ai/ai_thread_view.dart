@@ -10,6 +10,7 @@ import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
+import 'package:beautychange/features/ai/ai_run_line.dart';
 import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/features/ai/prompt_copy.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -143,9 +144,11 @@ class _Answer extends ConsumerWidget {
     final p = BcTheme.of(context);
     final text = Theme.of(context).textTheme;
     if (turn.active) {
+      // 대화창 안에서 바로 (오너 2026-12-27 'ChatGPT 처럼, 우리 물결로'): 진행 줄 + 물결 칸.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Semantics(liveRegion: true, child: AiRunLine(turn: turn)),
           ClipRRect(
             borderRadius: BorderRadius.circular(BcRadius.xl),
             child: SizedBox(
@@ -154,8 +157,6 @@ class _Answer extends ConsumerWidget {
               child: _Changing(photo: turn.photo),
             ),
           ),
-          const SizedBox(height: BcSpace.md),
-          Semantics(liveRegion: true, child: Text(l.aiWorking, style: text.bodyMedium)),
         ],
       );
     }
@@ -164,6 +165,7 @@ class _Answer extends ConsumerWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          AiRunLine(turn: turn),
           Semantics(
             button: true,
             label: l.aiPromptExpand,
@@ -237,6 +239,7 @@ class _Answer extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        AiRunLine(turn: turn),
         KeepWordsText(why, style: text.bodyMedium),
         const SizedBox(height: BcSpace.sm),
         OutlinedButton.icon(

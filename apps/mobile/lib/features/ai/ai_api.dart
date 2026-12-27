@@ -48,6 +48,7 @@ class AiJob {
     required this.error,
     required this.expired,
     this.refunded = false,
+    this.notes = const [],
   });
 
   factory fromJson(Map<String, Object?> j) => AiJob(
@@ -60,6 +61,11 @@ class AiJob {
     error: j['error'] as String?,
     expired: j['expired'] == true,
     refunded: j['refunded'] == true,
+    notes: [
+      if (j['notes'] case final List<Object?> list)
+        for (final n in list)
+          if (n case final String t when t.trim().isNotEmpty) t.trim(),
+    ],
   );
 
   final String id;
@@ -77,6 +83,10 @@ class AiJob {
 
   /// 끝나지 못했고 크레딧을 돌려받았는지.
   final bool refunded;
+
+  /// 서버(AI)가 단계마다 쓴 한 줄 (오래된 것부터, ADR 0075). 서버가 안 주면 비어 있고,
+  /// 그때 앱은 상태(차례 기다림·그리는 중)만 보여 준다 — 앱이 문장을 지어내지 않는다.
+  final List<String> notes;
 
   bool get finished => status == 'done' || status == 'failed';
 }

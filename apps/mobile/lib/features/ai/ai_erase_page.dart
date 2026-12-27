@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/back_guard.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
@@ -12,6 +13,7 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
+import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/features/ai/ai_upload.dart';
 import 'package:beautychange/features/ai/erase_mask.dart';
 import 'package:beautychange/features/editor/zoom_stage.dart';
@@ -121,6 +123,7 @@ class _AiErasePageState extends ConsumerState<AiErasePage> {
         return;
       }
       ref.read(analyticsProvider).aiJobStart(typeValue: t.id);
+      final sentAt = DateTime.now();
       final job = await startAiJob(
         ref,
         template: t,
@@ -133,8 +136,17 @@ class _AiErasePageState extends ConsumerState<AiErasePage> {
         clientKey: _clientKey,
       );
       if (!mounted) return;
-      // 뒤로 가면 AI 탭으로 (붓 화면에 다시 서지 않게).
-      context.pushReplacement(Routes.aiJobWith(job.id));
+      // AI 대화창 안에서 바로 이어서 만든다 (오너 2026-12-27). 붓 화면은 닫힌다.
+      ref
+          .read(aiThreadProvider.notifier)
+          .adopt(
+            jobId: job.id,
+            template: t.id,
+            photo: widget.photoPath,
+            prompt: aiTemplateLabel(l, t.id),
+            sentAt: sentAt,
+          );
+      context.go(Routes.ai);
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(aiProblemText(l, aiProblemOf(e)))));
     } finally {

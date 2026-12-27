@@ -23,6 +23,11 @@ class AiTurn {
     this.jobId,
     this.problem,
     this.refunded = true,
+    this.sentAt,
+    this.queuedAt,
+    this.drawingAt,
+    this.endedAt,
+    this.notes = const [],
   });
 
   final int id;
@@ -40,19 +45,42 @@ class AiTurn {
   /// 멈췄을 때 크레딧을 돌려받았는지.
   final bool refunded;
 
+  /// 단계 시각 (ADR 0075 '진행 줄'): 보냄 → 서버가 받음(차례 기다림) → 그리기 시작 → 끝.
+  /// 모두 이 기기 시계. 화면은 이것으로만 단계를 그린다 (지어낸 단계 없음).
+  final DateTime? sentAt;
+  final DateTime? queuedAt;
+  final DateTime? drawingAt;
+  final DateTime? endedAt;
+
+  /// 서버(AI)가 쓴 단계 한 줄들 ([AiJob.notes]).
+  final List<String> notes;
+
   bool get active => status == AiTurnStatus.sending || status == AiTurnStatus.making;
 
-  AiTurn copyWith({AiTurnStatus? status, String? jobId, AiProblem? problem, bool? refunded}) =>
-      AiTurn(
-        id: id,
-        photo: photo,
-        prompt: prompt,
-        clientKey: clientKey,
-        status: status ?? this.status,
-        jobId: jobId ?? this.jobId,
-        problem: problem ?? this.problem,
-        refunded: refunded ?? this.refunded,
-      );
+  AiTurn copyWith({
+    AiTurnStatus? status,
+    String? jobId,
+    AiProblem? problem,
+    bool? refunded,
+    DateTime? queuedAt,
+    DateTime? drawingAt,
+    DateTime? endedAt,
+    List<String>? notes,
+  }) => AiTurn(
+    id: id,
+    photo: photo,
+    prompt: prompt,
+    clientKey: clientKey,
+    status: status ?? this.status,
+    jobId: jobId ?? this.jobId,
+    problem: problem ?? this.problem,
+    refunded: refunded ?? this.refunded,
+    sentAt: sentAt,
+    queuedAt: queuedAt ?? this.queuedAt,
+    drawingAt: drawingAt ?? this.drawingAt,
+    endedAt: endedAt ?? this.endedAt,
+    notes: notes ?? this.notes,
+  );
 }
 
 /// AI 탭의 대화 (오너 2026-12-25). 탭을 옮겨 다녀도 이어서 만들고, 앱을 끄면 비워진다 — 만든 사진은 보관함에 남는다.
@@ -102,6 +130,20 @@ class AiThread extends Notifier<List<AiTurn>> {
 
   AiTurn? _find(int id) => state.where((t) => t.id == id).firstOrNull;
 
+  /// 서버 답에서 단계만 옮겨 적는다: 그리기 시작한 때, AI 가 쓴 한 줄들.
+  void _seen(int id, AiJob job) {
+    final t = _find(id);
+    if (t == null) return;
+    final drawing = job.status != 'queued' && t.drawingAt == null;
+    final notes = !listEquals(job.notes, t.notes);
+    if (!drawing && !notes) return;
+    _set(
+      id,
+      (t) =>
+          t.copyWith(drawingAt: drawing ? DateTime.now() : null, notes: notes ? job.notes : null),
+    );
+  }
+
   Future<void> send({
     required AiTemplateDef template,
     required String photo,
@@ -110,7 +152,10 @@ class AiThread extends Notifier<List<AiTurn>> {
     if (active != null) return;
     final id = _next++;
     final key = _keyFor(photo, prompt);
-    state = [...state, AiTurn(id: id, photo: photo, prompt: prompt, clientKey: key)];
+    state = [
+      ...state,
+      AiTurn(id: id, photo: photo, prompt: prompt, clientKey: key, sentAt: DateTime.now()),
+    ];
     _clock
       ..reset()
       ..start();
@@ -134,7 +179,10 @@ class AiThread extends Notifier<List<AiTurn>> {
         await _cancel(id, job.id);
         return;
       }
-      _set(id, (t) => t.copyWith(status: AiTurnStatus.making, jobId: job.id));
+      _set(
+        id,
+        (t) => t.copyWith(status: AiTurnStatus.making, jobId: job.id, queuedAt: DateTime.now()),
+      );
       _poll(id, job.id, template.id);
       await _check(id, job.id, template.id);
     } on Object catch (e) {
@@ -143,9 +191,44 @@ class AiThread extends Notifier<List<AiTurn>> {
       final stopped = _find(id)?.status == AiTurnStatus.stopped;
       _set(
         id,
-        (t) => t.copyWith(status: stopped ? null : AiTurnStatus.failed, problem: aiProblemOf(e)),
+        (t) => t.copyWith(
+          status: stopped ? null : AiTurnStatus.failed,
+          problem: aiProblemOf(e),
+          endedAt: DateTime.now(),
+        ),
       );
     }
+  }
+
+  /// 다른 화면(템플릿·지우기)에서 이미 서버에 보낸 작업을 대화로 받아 이어서 그린다
+  /// (오너 2026-12-27 '따로 화면 말고 채팅창에서 바로'). 결과는 대화 칸에서 저장·공유한다.
+  void adopt({
+    required String jobId,
+    required String template,
+    required String photo,
+    required String prompt,
+    required DateTime sentAt,
+  }) {
+    if (state.any((t) => t.jobId == jobId)) return;
+    final id = _next++;
+    _clock
+      ..reset()
+      ..start();
+    state = [
+      ...state,
+      AiTurn(
+        id: id,
+        photo: photo,
+        prompt: prompt,
+        clientKey: newClientKey(),
+        status: AiTurnStatus.making,
+        jobId: jobId,
+        sentAt: sentAt,
+        queuedAt: DateTime.now(),
+      ),
+    ];
+    _poll(id, jobId, template);
+    unawaited(_check(id, jobId, template));
   }
 
   Future<void> _check(int id, String jobId, String template) async {
@@ -153,7 +236,14 @@ class AiThread extends Notifier<List<AiTurn>> {
     try {
       final entry = await ref
           .read(aiJobsProvider)
-          .collect(jobId, seen: (_) => ref.mounted && _find(id)?.status == AiTurnStatus.making);
+          .collect(
+            jobId,
+            seen: (job) {
+              if (!ref.mounted || _find(id)?.status != AiTurnStatus.making) return false;
+              _seen(id, job);
+              return true;
+            },
+          );
       if (!ref.mounted || entry == null || _find(id)?.status != AiTurnStatus.making) return;
       _timers.remove(id)?.cancel();
       final ms = _clock.elapsedMilliseconds;
@@ -173,7 +263,7 @@ class AiThread extends Notifier<List<AiTurn>> {
         );
       }
       final problem = entry.status == 'missing' ? AiProblem.missing : null;
-      _set(id, (t) => t.copyWith(status: status, problem: problem));
+      _set(id, (t) => t.copyWith(status: status, problem: problem, endedAt: DateTime.now()));
     } on AiApiException {
       // 잠깐 끊김은 다음 차례에 다시 묻는다.
     } finally {
@@ -185,7 +275,7 @@ class AiThread extends Notifier<List<AiTurn>> {
   Future<bool> stop() async {
     final turn = active;
     if (turn == null) return true;
-    _set(turn.id, (t) => t.copyWith(status: AiTurnStatus.stopped));
+    _set(turn.id, (t) => t.copyWith(status: AiTurnStatus.stopped, endedAt: DateTime.now()));
     final job = turn.jobId;
     // 아직 보내는 중이면 send 가 답을 받는 즉시 멈춘다.
     return job == null || await _cancel(turn.id, job);

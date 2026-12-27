@@ -7,6 +7,7 @@ import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
+import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/features/camera/fx/face_model.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/projects/project.dart';
@@ -58,6 +59,7 @@ final _shots = <(String, String, bool)>[
   ('13_id_photo', Routes.idPhoto, false),
   ('14_ai_tab', Routes.ai, false),
   ('14b_ai_drawer', Routes.ai, false),
+  ('14c_ai_making', Routes.ai, false),
   ('15_login', Routes.emailLogin, false),
   ('16_ai_result', Routes.aiResultWith('j-done'), false),
 ];
@@ -179,6 +181,27 @@ void main() {
           const Offset(120, 30),
         );
         for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+      if (name == '14c_ai_making') {
+        // 템플릿에서 보낸 작업을 대화가 이어받아 그리는 중 + 진행 줄을 펼친 모습.
+        final c = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+        c
+            .read(aiThreadProvider.notifier)
+            .adopt(
+              jobId: 'j-run',
+              template: 'studio_profile',
+              photo: '${Directory.current.path}/assets/samples/cup_scarf.webp',
+              prompt: '스튜디오 프로필',
+              sentAt: DateTime.now().subtract(const Duration(seconds: 14)),
+            );
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final run = find.byKey(ValueKey('ai.run.${c.read(aiThreadProvider).single.id}'));
+        await tester.tap(run);
+        for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
       }

@@ -5,6 +5,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/l10n/ai_labels.g.dart';
+import 'package:beautychange/core/widgets/bc_app_mark.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
@@ -16,7 +17,6 @@ import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/features/ai/ai_thread_view.dart';
 import 'package:beautychange/features/ai/credit_shop.dart';
 import 'package:beautychange/features/ai/prompt_paste.dart';
-import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/foundation.dart';
@@ -26,10 +26,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// AI 탭 (설계서 SCREENS_SPEC 3장, docs/design/TABS_SPEC.html): 소담(AI)에게 말하기 (ADR 0075).
 ///
-/// 위: 크레딧 · 보관함 단추, 큰 제목, 예시 말(누르면 입력줄에 들어감), 템플릿 카드 줄.
+/// 빈 화면은 소담 마크와 인사 한 줄뿐 (클로드 앱처럼). 템플릿은 템플릿 탭에 있다.
 /// 아래 입력창([AiComposer])에서 보내면 이 자리가 대화([AiThreadView])로 바뀐다: 사진 0~4장 + 말 → 소담이 그리거나 답한다.
-/// 결과가 나오면 그 사진이 입력창에 붙어서 이어서 고친다.
-/// 만 14세 미만이면 말로 고치기가 없어(옷도 바꿀 수 있어서) 입력줄·예시를 숨기고 템플릿만 보인다.
+/// ＋ 는 [사진 넣기]·[칠해서 지우기] 메뉴. 결과가 나오면 그 사진이 입력창에 붙어서 이어서 고친다.
 class AiTabPage extends StatelessWidget {
   const new({super.key});
 
@@ -112,6 +111,72 @@ class _AiTabState extends ConsumerState<_AiTab> {
     _detached = ref.read(aiThreadProvider).lastOrNull?.id;
   });
 
+  /// ＋: 아래에서 올라오는 작은 메뉴 (클로드 앱처럼) — 사진 넣기 · 칠해서 지우기. 지우기가 없으면 바로 고른다.
+  Future<void> _plus() async {
+    final erase = ref.read(aiEraseProvider);
+    if (erase == null) {
+      await _pickPhoto();
+      return;
+    }
+    final l = AppLocalizations.of(context);
+    Widget item(
+      BuildContext sheet,
+      String key,
+      IconData icon,
+      String title,
+      String? sub,
+      _Plus v,
+    ) => ListTile(
+      key: ValueKey(key),
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: sub == null ? null : Text(sub),
+      // 시트 자기 자리에서 닫는다 (탭 화면 쪽을 닫으면 다른 화면이 빠진다).
+      onTap: () => Navigator.pop(sheet, v),
+    );
+    final pick = await showModalBottomSheet<_Plus>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: BcSpace.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              item(
+                sheet,
+                'ai.plus.photo',
+                Icons.photo_library_outlined,
+                l.aiTabPhotoButton,
+                null,
+                .photo,
+              ),
+              item(
+                sheet,
+                'ai.plus.erase',
+                Icons.brush_outlined,
+                aiTemplateLabel(l, erase.id),
+                aiTemplateDesc(l, erase.id),
+                .erase,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    switch (pick) {
+      case _Plus.photo:
+        await _pickPhoto();
+      case _Plus.erase:
+        await _erase();
+      case null:
+    }
+  }
+
   /// 지우기: 사진 하나 고르고 붓 화면으로.
   Future<void> _erase() async {
     final paths = await pickPhotos(context, ref);
@@ -185,14 +250,6 @@ class _AiTabState extends ConsumerState<_AiTab> {
     final p = BcTheme.of(context);
     final theme = Theme.of(context);
     final freeEdit = ref.watch(aiFreeEditProvider);
-    final templates = ref.watch(aiTemplatesProvider);
-    final erase = ref.watch(aiEraseProvider);
-    final examples = [
-      l.aiTabExampleSky,
-      l.aiTabExampleBackground,
-      l.aiTabExampleLight,
-      l.aiTabExampleErase,
-    ];
     final turns = ref.watch(aiThreadProvider);
     final photos = _attached(turns, ref.watch(aiHistoryProvider));
     return Scaffold(
@@ -226,7 +283,7 @@ class _AiTabState extends ConsumerState<_AiTab> {
                 photos: photos,
                 hint: turns.isEmpty ? l.aiTabInputHint : l.aiThreadMore,
                 making: turns.any((t) => t.active),
-                onPhoto: () => unawaited(_pickPhoto()),
+                onPhoto: () => unawaited(_plus()),
                 onRemovePhoto: _removePhoto,
                 onPasteImage: _pastePhoto,
                 onSend: () => unawaited(_send(freeEdit)),
@@ -254,80 +311,46 @@ class _AiTabState extends ConsumerState<_AiTab> {
                 ),
               )
             else
+              // 빈 화면: 소담 마크와 인사 한 줄뿐 (클로드 앱처럼, 오너 2026-12-27). 템플릿은 템플릿 탭에.
               Expanded(
-                child: ListView(
-                  key: const ValueKey('ai.tab.list'),
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(
-                    BcSpace.xl,
-                    BcSpace.sm,
-                    BcSpace.xl,
-                    BcSpace.xl,
-                  ),
-                  children: [
-                    Text(
-                      freeEdit == null ? l.aiTabTitleTemplates : l.aiTabTitle,
-                      style: theme.textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: BcSpace.xs),
-                    KeepWordsText(
-                      freeEdit == null ? l.aiTabSubtitleTemplates : l.aiTabSubtitle,
-                      style: theme.textTheme.bodyMedium?.copyWith(color: p.textSecondary),
-                    ),
-                    if (freeEdit != null) ...[
-                      const SizedBox(height: BcSpace.xxl),
-                      Text(l.aiTabTryTitle, style: theme.textTheme.titleMedium),
-                      const SizedBox(height: BcSpace.sm),
-                      Wrap(
-                        spacing: BcSpace.sm,
-                        children: [
-                          for (final (i, e) in examples.indexed)
-                            ActionChip(
-                              key: ValueKey('ai.tab.example.$i'),
-                              label: Text(e, maxLines: 2, overflow: TextOverflow.ellipsis),
-                              onPressed: () => _useExample(e),
+                child: LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    key: const ValueKey('ai.tab.list'),
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.symmetric(horizontal: BcSpace.xl),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: box.maxHeight),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            BcAppMark(size: BcSize.touchTarget, color: p.accent),
+                            const SizedBox(height: BcSpace.lg),
+                            Text(
+                              freeEdit == null ? l.aiTabTitleTemplates : l.aiTabTitle,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.headlineSmall,
                             ),
-                        ],
-                      ),
-                    ],
-                    if (erase != null) ...[
-                      const SizedBox(height: BcSpace.lg),
-                      Material(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(BcRadius.lg),
-                        clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          key: const ValueKey('ai.tab.erase'),
-                          leading: const Icon(Icons.brush_outlined),
-                          title: Text(aiTemplateLabel(l, erase.id)),
-                          subtitle: Text(aiTemplateDesc(l, erase.id)),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => unawaited(_erase()),
+                            const SizedBox(height: BcSpace.xs),
+                            KeepWordsText(
+                              freeEdit == null ? l.aiTabSubtitleTemplates : l.aiTabSubtitle,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(color: p.textSecondary),
+                            ),
+                            if (freeEdit == null) ...[
+                              const SizedBox(height: BcSpace.lg),
+                              FilledButton(
+                                key: const ValueKey('ai.tab.toTemplates'),
+                                onPressed: () => context.go(Routes.templates),
+                                child: Text(l.aiTplSeeAllButton),
+                              ),
+                            ],
+                            const SizedBox(height: BcSpace.xxl),
+                          ],
                         ),
                       ),
-                    ],
-                    if (templates.isNotEmpty) ...[
-                      const SizedBox(height: BcSpace.xl),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              l.aiTabTemplatesTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium,
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => context.go(Routes.templates),
-                            child: Text(l.aiTplSeeAllButton),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: BcSpace.sm),
-                      _TemplateRow(templates: templates.take(8).toList()),
-                    ],
-                  ],
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -382,29 +405,6 @@ class _Credits extends ConsumerWidget {
   }
 }
 
-/// 템플릿 표지 카드 가로 줄. 카드 높이는 고정 비율이라 글자가 커져도 줄 높이는 그대로(글자는 카드 안에서 줄임표).
-class _TemplateRow extends StatelessWidget {
-  const new({required this.templates});
-
-  final List<AiTemplateDef> templates;
-
-  static const double cardWidth = BcSize.homeCameraW;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: cardWidth / AiCoverCard.aspect + AiCoverCard.captionHeight(context),
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      itemCount: templates.length,
-      separatorBuilder: (_, _) => const SizedBox(width: BcSpace.md),
-      itemBuilder: (_, i) => SizedBox(
-        width: cardWidth,
-        child: AiCoverCard(key: ValueKey('ai.tab.tpl.${templates[i].id}'), template: templates[i]),
-      ),
-    ),
-  );
-}
-
 /// 크레딧 알약. 살 수 있는 크레딧이 있으면 누르면 크레딧 사는 시트 (없으면 보여 주기만 — 빈 버튼 금지).
 class _CreditChip extends ConsumerWidget {
   const new({required this.value, required this.child});
@@ -431,3 +431,6 @@ class _CreditChip extends ConsumerWidget {
     );
   }
 }
+
+/// ＋ 메뉴에서 고른 것.
+enum _Plus { photo, erase }

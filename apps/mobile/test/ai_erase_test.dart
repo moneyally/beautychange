@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
@@ -287,23 +288,35 @@ void main() {
     });
   });
 
-  group('AI 탭 지우기 줄', () {
-    testWidgets('어른에게는 지우기 줄이 보인다', (tester) async {
-      final app = TestApp(aiApi: FakeAiApi(), extraOverrides: [eraseLoader(photoPng(30, 30))])
-        ..systemPickResult = '/fake/picked.jpg';
+  group('AI 탭 ＋ 메뉴', () {
+    testWidgets('＋ 를 누르면 [사진 넣기]·[칠해서 지우기], 지우기를 고르면 사진을 골라 붓 화면으로', (tester) async {
+      final app = TestApp(
+        aiApi: FakeAiApi(),
+        extraPrefs: {galleryPromptedKey: true},
+        extraOverrides: [eraseLoader(photoPng(30, 30))],
+      )..systemPickResult = '/fake/picked.jpg';
       await app.pump(tester, location: Routes.ai);
-      final tile = find.byKey(const ValueKey('ai.tab.erase'));
-      await tester.scrollUntilVisible(
-        tile,
-        200,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const ValueKey('ai.tab.list')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
+      expect(find.byKey(const ValueKey('ai.tab.erase')), findsNothing, reason: '빈 화면엔 없다');
+      await tester.tap(find.byKey(const ValueKey('ai.tab.photo')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai.plus.photo')), findsOneWidget);
       expect(find.text(en.aiTplErase), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ai.plus.erase')));
+      await tester.pumpAndSettle();
+      expect(app.router.state.matchedLocation, Routes.aiErase);
+      expect(app.router.state.uri.queryParameters.values, contains('/fake/picked.jpg'));
+    });
+
+    testWidgets('＋ 에서 [사진 넣기]를 고르면 입력창에 사진이 붙는다 (메뉴는 닫힌다)', (tester) async {
+      final app = TestApp(aiApi: FakeAiApi(), extraPrefs: {galleryPromptedKey: true})
+        ..systemPicksResult = ['/fake/a.jpg'];
+      await app.pump(tester, location: Routes.ai);
+      await tester.tap(find.byKey(const ValueKey('ai.tab.photo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ai.plus.photo')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai.plus.photo')), findsNothing);
+      expect(find.byKey(const ValueKey('ai.tab.photoChip.0')), findsOneWidget);
     });
   });
 }

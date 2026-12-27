@@ -1,5 +1,6 @@
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/app/tab_bar.dart';
+import 'package:beautychange/core/widgets/bc_app_mark.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
@@ -114,23 +115,19 @@ void main() {
   });
 
   group('AI 탭', () {
-    testWidgets('예시 말을 누르면 입력줄에 들어가고, 사진 없이 보내면 사진부터 고르게 한다', (tester) async {
+    testWidgets('빈 AI 탭은 소담 인사 한 줄뿐: 예시·템플릿 줄 없이, 말이 없으면 못 보낸다', (tester) async {
       final api = FakeAiApi();
-      final app = TestApp(aiApi: api, extraPrefs: {galleryPromptedKey: true})
-        ..systemPickResult = '/fake/a.jpg';
+      final app = TestApp(aiApi: api, extraPrefs: {galleryPromptedKey: true});
       await app.pump(tester, location: Routes.ai);
       final l = _l(tester);
+      expect(find.text(l.aiTabTitle), findsOneWidget);
+      expect(find.byType(BcAppMark), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => '${w.key}'.contains('ai.tab.tpl.')), findsNothing);
+      expect(find.byType(ActionChip), findsNothing, reason: '고정 예시 말은 없다');
       final send = find.byKey(const ValueKey('ai.tab.send'));
       expect(tester.widget<IconButton>(send).onPressed, isNull, reason: '말이 없으면 못 보냄');
-      await tester.tap(find.byKey(const ValueKey('ai.tab.example.0')));
-      await tester.pumpAndSettle();
-      expect(find.text(l.aiTabExampleSky), findsWidgets);
-      expect(tester.widget<IconButton>(send).onPressed, isNotNull);
-      await tester.tap(send);
-      await tester.pumpAndSettle();
-      expect(app.systemPicks, 1);
-      expect(api.created, isEmpty, reason: '사진이 없으면 서버로 보내지 않는다');
       expect(find.byKey(const ValueKey('ai.tab.credits')), findsOneWidget);
+      expect(app.router.state.matchedLocation, Routes.ai);
     });
 
     testWidgets('보관함에서 다시 연 말로 고치기는 말을 적어야 만들기가 눌린다', (tester) async {

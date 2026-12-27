@@ -151,6 +151,8 @@ void main() {
     if (key('ai.tab.photoChip.0').evaluate().isEmpty) {
       await t.tap(key('ai.tab.photo'));
       await t.pumpAndSettle();
+      await t.tap(key('ai.plus.photo'));
+      await t.pumpAndSettle();
     }
     await t.enterText(input, text);
     await t.pump();

@@ -171,6 +171,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('ai.tab.photo')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const ValueKey('ai.plus.photo')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const ValueKey('ai.tab.photoChip.0')), findsOneWidget);
       expect(find.byKey(const ValueKey('ai.tab.photoChip.1')), findsOneWidget);
       expect(app.systemPickMax, aiAgentMaxPhotos, reason: '남은 칸만큼 고른다');

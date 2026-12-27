@@ -4159,30 +4159,6 @@
   "@aiTabSubtitle": {
     "description": "AI 탭 제목 밑 설명"
   },
-  "aiTabTryTitle": "이렇게 써 보세요",
-  "@aiTabTryTitle": {
-    "description": "AI 탭: 예시 말 묶음 제목"
-  },
-  "aiTabExampleSky": "하늘을 노을 진 하늘로 바꿔 줘",
-  "@aiTabExampleSky": {
-    "description": "AI 탭 예시 말"
-  },
-  "aiTabExampleBackground": "뒤 배경을 바닷가로 바꿔 줘",
-  "@aiTabExampleBackground": {
-    "description": "AI 탭 예시 말"
-  },
-  "aiTabExampleLight": "빛을 따뜻한 오후 햇살처럼",
-  "@aiTabExampleLight": {
-    "description": "AI 탭 예시 말"
-  },
-  "aiTabExampleErase": "뒤에 지나가는 사람을 지워 줘",
-  "@aiTabExampleErase": {
-    "description": "AI 탭 예시 말"
-  },
-  "aiTabTemplatesTitle": "템플릿으로 바로 만들기",
-  "@aiTabTemplatesTitle": {
-    "description": "AI 탭: 템플릿 카드 줄 제목"
-  },
   "aiTabInputHint": "소담에게 말하기",
   "@aiTabInputHint": {
     "description": "AI 탭 입력줄 안내"

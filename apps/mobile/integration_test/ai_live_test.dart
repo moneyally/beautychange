@@ -141,8 +141,14 @@ void main() {
     if (find.byKey(const ValueKey('ai.plus.photo')).evaluate().isNotEmpty) {
       await tapKey('ai.plus.photo');
     }
-    final tile = find.bySemanticsLabel(RegExp(r'사진$'));
-    await until(tester, '격자에 사진', () => tile.evaluate().isNotEmpty, sec: 30);
+    // 격자 칸 (이름표 기능은 기기 시험에서 꺼져 있을 수 있어 칸 자체를 찾는다).
+    final tile = find.descendant(
+      of: find.byType(SliverGrid),
+      matching: find.byType(GestureDetector),
+    );
+    await wait(tester, 2500);
+    await shot(tester, 'a1_sheet');
+    await until(tester, '격자에 사진', () => tile.evaluate().length >= 2, sec: 30);
     await wait(tester, 1500);
     await shot(tester, 'a1_grid');
     // 앨범은 새 것부터: 0번 = 머리 견본(나중에 넣음), 1번 = 얼굴 사진. 얼굴을 먼저 골라 1번 사진이 되게.

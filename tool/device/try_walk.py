@@ -170,6 +170,41 @@ def edit_face():
     assert '얼굴이 보이는 사진' not in seen, '얼굴 사진에서 얼굴을 못 찾음'
 
 
+def pull_saved():
+    """방금 보관함에 넣은 사진을 꺼내 몇 화소로 저장됐는지 적는다 (ADR 0073 — 고화질이 기본)."""
+    found = adb('shell', 'ls -t /sdcard/Pictures/*/*.jpg /sdcard/DCIM/*/*.jpg 2>/dev/null').split()
+    if not found:
+        print('저장한 사진: 못 찾음')
+        return
+    raw = adb('exec-out', 'cat', found[0], raw=True)
+    open(f'{OUT}/saved.jpg', 'wb').write(raw)
+    size = jpeg_size(raw)
+    if size is None:
+        print('저장한 사진: 크기 못 읽음', found[0], len(raw))
+        return
+    w, h = size
+    print(f'저장한 사진: {found[0]} {w}x{h} ({w * h / 1e6:.1f}백만 화소, {len(raw) // 1024}KB)')
+
+
+def jpeg_size(b):
+    """JPEG 머리(SOF)에서 가로·세로. 아니면 None."""
+    if b[:2] != b'\xff\xd8':
+        return None
+    i = 2
+    while i + 9 < len(b):
+        if b[i] != 0xFF:
+            return None
+        m = b[i + 1]
+        if m in (0xD8, 0x01) or 0xD0 <= m <= 0xD7:
+            i += 2
+            continue
+        n = int.from_bytes(b[i + 2:i + 4], 'big')
+        if m in (0xC0, 0xC1, 0xC2):
+            return int.from_bytes(b[i + 7:i + 9], 'big'), int.from_bytes(b[i + 5:i + 7], 'big')
+        i += 2 + n
+    return None
+
+
 def main():
     print(adb('install', '-r', APK, t=300))
     adb('push', FACE, '/sdcard/Pictures/')
@@ -207,6 +242,7 @@ def main():
     tap('저장')
     time.sleep(6)
     shot('7_saved')
+    pull_saved()
     adb('shell', 'input', 'keyevent', 'BACK')
     time.sleep(3)
     edit_face()

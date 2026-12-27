@@ -52,6 +52,25 @@ internal object PermissionVerdict {
      * 묻지 않고 지금 상태만 볼 때 (허용이 아닐 때). [rationale] 이 null 이면 화면이 없어 설명을 알 수 없다 → 물어볼 수 있다고 본다
      * (영구 거부로 잘못 보면 권한 창이 영영 안 뜨지만, 반대로 잘못 보면 요청 결과에서 바로잡힌다).
      */
+    enum class Access { FULL, PARTIAL }
+
+    /**
+     * 지금 허용 상태 (허용이 아니면 null). [partial] 은 '선택한 사진만' 권한 이름 (Android 14+ 사진에서만 [names] 에 들어 있다).
+     *
+     * 전체 = [partial] 을 뺀 나머지가 다 허용 — 공식 순서대로 READ_MEDIA_IMAGES 하나면 전체다
+     * (developer.android.com/about/versions/14/changes/partial-photo-video-access, 2026-12-27 확인).
+     * 예전엔 '선택한 사진만'까지 다 켜져야 전체로 봐서, Android 14 로 올린 폰(READ_MEDIA_IMAGES 만 남음)에서
+     * 다 허용해도 권한 없음으로 보고 시스템 사진 창을 띄웠다 (흉내 폰 시험으로 찾음).
+     */
+    fun access(names: List<String>, granted: (String) -> Boolean, partial: String): Access? {
+        val full = names.filter { it != partial }
+        return when {
+            full.isNotEmpty() && full.all(granted) -> Access.FULL
+            partial in names && granted(partial) -> Access.PARTIAL
+            else -> null
+        }
+    }
+
     fun status(rationale: Boolean?, deniedBefore: Boolean): Result = when {
         rationale == null || rationale -> Result.DENIED
         deniedBefore -> Result.PERMANENTLY_DENIED

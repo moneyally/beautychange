@@ -1,6 +1,5 @@
 package com.beautychange.engine
 
-import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -119,12 +118,10 @@ internal class PermissionHost(private val context: Context) :
 
     /** 허용(또는 사진 일부 허용)이면 그 상태. 허용을 봤으면 '거부한 적 있음'을 지운다 — 나중에 설정에서 꺼도 다시 묻게. */
     private fun grantedState(kind: PermissionKindMsg, names: List<String>): PermissionStateMsg? {
-        val state = when {
-            names.all(::granted) -> PermissionStateMsg.GRANTED
-            kind == PermissionKindMsg.PHOTOS_FULL &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-                granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) -> PermissionStateMsg.LIMITED
-            else -> return null
+        val state = when (PermissionVerdict.access(names, ::granted, USER_SELECTED)) {
+            PermissionVerdict.Access.FULL -> PermissionStateMsg.GRANTED
+            PermissionVerdict.Access.PARTIAL -> PermissionStateMsg.LIMITED
+            null -> return null
         }
         denied.set(key(kind), false)
         return state
@@ -137,6 +134,8 @@ internal class PermissionHost(private val context: Context) :
         ContextCompat.checkSelfPermission(context, name) == PackageManager.PERMISSION_GRANTED
 
     private companion object {
+        /** '선택한 사진만' (Android 14+). 권한표는 SDK 34 부터만 이 이름을 넣는다. */
+        const val USER_SELECTED = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
         const val REQUEST_CODE = 0x4243
 
         /** ssot/permissions.yaml 의 kind id. */

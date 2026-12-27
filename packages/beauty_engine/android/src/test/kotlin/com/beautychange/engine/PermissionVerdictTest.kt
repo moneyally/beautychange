@@ -60,4 +60,30 @@ class PermissionVerdictTest {
     @Test fun 화면이_없어_설명을_모르면_물어볼_수_있다고_본다() {
         assertEquals(DENIED, PermissionVerdict.status(rationale = null, deniedBefore = true))
     }
+
+    // 사진 권한 상태 (Android 14+ 는 '선택한 사진만' 권한이 표에 같이 있다).
+    private val images = "android.permission.READ_MEDIA_IMAGES"
+    private val picked = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+    private fun access(names: List<String>, vararg on: String) =
+        PermissionVerdict.access(names, { it in on }, picked)
+
+    @Test fun 사진_전체_권한만_있어도_전체다_안드로이드_14로_올린_폰() {
+        assertEquals(PermissionVerdict.Access.FULL, access(listOf(images, picked), images))
+        assertEquals(PermissionVerdict.Access.FULL, access(listOf(images, picked), images, picked))
+    }
+
+    @Test fun 선택한_사진만_허용이면_일부_둘_다_없으면_없음() {
+        assertEquals(PermissionVerdict.Access.PARTIAL, access(listOf(images, picked), picked))
+        assertEquals(null, access(listOf(images, picked)))
+        // 13 이하 표에는 '선택한 사진만'이 없다.
+        assertEquals(PermissionVerdict.Access.FULL, access(listOf(images), images))
+        assertEquals(null, access(listOf(images), picked))
+    }
+
+    @Test fun 사진이_아닌_권한은_전부_허용이어야_허용() {
+        val cam = "android.permission.CAMERA"
+        assertEquals(PermissionVerdict.Access.FULL, access(listOf(cam), cam))
+        assertEquals(null, access(listOf(cam)))
+        assertEquals(null, access(emptyList(), picked))
+    }
 }

@@ -1,0 +1,62 @@
+# 흉내 폰에서 진짜 시험 서버의 소담을 두 번 부른다 (OpenAI 요금이 든다). 손으로만 돌린다 — 오너가 허락했을 때.
+# 서버 쪽 키는 그 서버 안에만 있다. 이 일에는 비밀값이 없다.
+name: ai_live
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  FLUTTER_VERSION: 3.50.3
+  API_URL: https://bc.178-104-55-232.sslip.io
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - run: flutter pub get
+      - name: 앱 굽기
+        working-directory: apps/mobile
+        run: |
+          build() { flutter build apk --debug --target-platform android-x64 -t integration_test/ai_live_test.dart --dart-define=BC_API_URL="$API_URL"; }
+          build || { sleep 30; build; }
+      - uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        env:
+          DEVICE_TEST: integration_test/ai_live_test.dart
+          DEVICE_DEFINES: --dart-define=BC_API_URL=${{ env.API_URL }}
+          DEVICE_DONE: AI_LIVE_DONE
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
+          disable-animations: false
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
+          # 가상 인물 사진(우리가 만든 견본, 실제 사람 아님)을 앨범에 넣어 둔다 → 앱 격자에서 고른다.
+          script: |
+            adb push apps/mobile/assets/brand/face_model.webp /sdcard/Pictures/face_model.webp
+            adb shell content call --uri content://media --method scan_volume --arg external_primary
+            sleep 3
+            adb push apps/mobile/assets/ai_covers/spring_film.webp /sdcard/Pictures/spring_film.webp
+            adb shell content call --uri content://media --method scan_volume --arg external_primary
+            tool/device/run.sh emulator-5554 android out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ai-live
+          path: out
+          if-no-files-found: ignore

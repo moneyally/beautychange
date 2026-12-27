@@ -143,7 +143,7 @@ void main() {
       expect(find.byType(BatchPage), findsNothing);
     });
 
-    testWidgets('격자: 처음엔 누르면 바로 한 장, [여러 장]을 켜면 번호로 고른다', (tester) async {
+    testWidgets('격자: 처음엔 누르면 바로 한 장, [여러 장]을 켜면 번호로 고르고 다시 누르면 풀린다', (tester) async {
       FakePermissionGateway allowed() => FakePermissionGateway(
         states: {
           PermissionKind.photosFull: PermissionState.granted,
@@ -158,6 +158,13 @@ void main() {
       await tap(tester, 'gallery.multi');
       expect(key('gallery.multi'), findsNothing);
       await tester.tap(tiles.at(0));
+      await tester.tap(tiles.at(2));
+      await settle(tester);
+      expect(find.text(en.galleryDoneButton(2, batchMaxPhotos)), findsOneWidget);
+      // 고른 사진을 한 번 더 누르면 풀린다 (번호도 하나 빠진다), 다시 누르면 다시 고른다.
+      await tester.tap(tiles.at(2));
+      await settle(tester);
+      expect(find.text(en.galleryDoneButton(1, batchMaxPhotos)), findsOneWidget);
       await tester.tap(tiles.at(2));
       await settle(tester);
       expect(find.byType(BatchPage), findsNothing);

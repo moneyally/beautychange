@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_ai_api.dart';
 import 'support/test_app.dart';
@@ -330,8 +331,11 @@ void main() {
   testWidgets('앞 마디의 멈추기 답이 늦게 와도 그 뒤에 보낸 마디는 끝까지 받는다', (tester) async {
     for (final reaches in [true, false]) {
       final api = _LateCancelApi(reaches: reaches);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
       final c = ProviderContainer(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
           aiApiProvider.overrideWithValue(api),
           aiJobsProvider.overrideWith((ref) => _QuickJobs(ref, api)),
           analyticsSinkProvider.overrideWithValue(RecordingSink()),

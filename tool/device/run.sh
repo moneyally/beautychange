@@ -38,7 +38,8 @@ start() {
     [ -n "$tail_pid" ] && kill $tail_pid 2>/dev/null
     cat "$out/drive.txt"
     return $code
-  else flutter test integration_test/device_test.dart -d "$device" --reporter expanded; fi
+  # DEVICE_TEST·DEVICE_DEFINES 로 다른 시험을 돌린다 (ai_live.yml: 진짜 서버 주소를 넣은 소담 시험).
+  else flutter test "${DEVICE_TEST:-integration_test/device_test.dart}" -d "$device" --reporter expanded ${DEVICE_DEFINES:-}; fi
 }
 
 # 앱을 새로 굽지 않으니 시험이 앞 판의 앱으로 돌 수 없게, 없으면 바로 멈춘다.
@@ -57,6 +58,10 @@ start 2>&1 |
           adb -s "$device" exec-out run-as $app cat "$file" >"$out/$name.${file##*.}" </dev/null
         else cp "$file" "$out/$name.${file##*.}"; fi ;;
       # 카메라 권한을 준다 (권한 창은 시험이 누를 수 없다). 줬다는 표시를 남긴다.
+      # 사진 권한 (앱 안 사진 격자를 띄우려고, ai_live).
+      *GRANT:photos*)
+        adb -s "$device" shell pm grant $app android.permission.READ_MEDIA_IMAGES </dev/null &&
+          adb -s "$device" shell run-as $app touch cache/granted_photos </dev/null ;;
       *GRANT:camera*)
         adb -s "$device" shell pm grant $app android.permission.CAMERA </dev/null &&
           adb -s "$device" shell run-as $app touch cache/granted_camera </dev/null ;;
@@ -72,5 +77,5 @@ if [ "$os" = ios ]; then
     grep -v 'UIKit:BackgroundTask' | tail -400 >"$out/device_log.txt"
 fi
 # 시험이 통과로 끝나도 마지막 줄까지 못 갔으면 실패다.
-grep -q DEVICE_TEST_DONE "$out/log.txt" || code=1
+grep -q "${DEVICE_DONE:-DEVICE_TEST_DONE}" "$out/log.txt" || code=1
 exit "$code"

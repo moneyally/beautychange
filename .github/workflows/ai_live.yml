@@ -51,15 +51,15 @@ jobs:
           disk-size: 6000M
           disable-animations: false
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
-          # 막 켜진 폰은 저장소가 늦게 붙는다 (2026-12-27 실제: secure_mkdirs 실패) → 붙을 때까지 기다린다.
+          # 막 켜진 폰은 사진 폴더가 늦게 쓸 수 있게 된다 (2026-12-27 실제: secure_mkdirs·Operation not permitted) → 될 때까지 다시.
           # 가상 인물 사진(우리가 만든 견본, 실제 사람 아님)을 앨범에 넣어 둔다 → 앱 격자에서 고른다.
           script: |
-            for i in $(seq 60); do adb shell mkdir -p /sdcard/Pictures 2>/dev/null && adb shell ls /sdcard/Pictures >/dev/null 2>&1 && break; sleep 3; done
-            adb push apps/mobile/assets/brand/face_model.webp /sdcard/Pictures/face_model.webp
+            for i in $(seq 60); do adb push apps/mobile/assets/brand/face_model.webp /sdcard/Pictures/face_model.webp && break; sleep 5; done
             adb shell content call --uri content://media --method scan_volume --arg external_primary
             sleep 3
-            adb push apps/mobile/assets/ai_covers/spring_film.webp /sdcard/Pictures/spring_film.webp
+            for i in $(seq 60); do adb push apps/mobile/assets/ai_covers/spring_film.webp /sdcard/Pictures/spring_film.webp && break; sleep 5; done
             adb shell content call --uri content://media --method scan_volume --arg external_primary
+            adb shell ls -l /sdcard/Pictures
             tool/device/run.sh emulator-5554 android out
       - uses: actions/upload-artifact@v6
         if: always()

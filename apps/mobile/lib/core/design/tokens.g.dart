@@ -33,6 +33,9 @@ class BcPalette {
     required this.onGoogleButton,
     required this.kakaoButton,
     required this.onKakaoButton,
+    required this.glass,
+    required this.glassEdge,
+    required this.shadow,
   });
 
   final Color canvas;
@@ -61,16 +64,19 @@ class BcPalette {
   final Color onGoogleButton;
   final Color kakaoButton;
   final Color onKakaoButton;
+  final Color glass;
+  final Color glassEdge;
+  final Color shadow;
 }
 
 abstract final class BcColors {
   static const dark = BcPalette(
-    canvas: Color(0xFF0A0A0C),
-    surface: Color(0xFF141417),
-    surfaceRaised: Color(0xFF26262B),
-    surfaceSelected: Color(0xFF2E2E34),
-    border: Color(0xFF2B2B31),
-    textPrimary: Color(0xFFF5F5F7),
+    canvas: Color(0xFF0E0E10),
+    surface: Color(0xFF1C1C1F),
+    surfaceRaised: Color(0xFF232326),
+    surfaceSelected: Color(0xFF2C2C30),
+    border: Color(0xFF2E2E33),
+    textPrimary: Color(0xFFF2F2F3),
     textSecondary: Color(0xFFA8A8B3),
     textTertiary: Color(0xFF8F8F9A),
     accent: Color(0xFFDB0B6E),
@@ -91,16 +97,19 @@ abstract final class BcColors {
     onGoogleButton: Color(0xFFE3E3E3),
     kakaoButton: Color(0xFFFEE500),
     onKakaoButton: Color(0xD9000000),
+    glass: Color(0xB31C1C1F),
+    glassEdge: Color(0xFF3A3A40),
+    shadow: Color(0x40000000),
   );
   static const light = BcPalette(
     canvas: Color(0xFFFFFFFF),
-    surface: Color(0xFFF5F6F8),
+    surface: Color(0xFFF4F4F5),
     surfaceRaised: Color(0xFFFFFFFF),
-    surfaceSelected: Color(0xFFECEDF0),
-    border: Color(0xFFE3E5EA),
-    textPrimary: Color(0xFF0B0C0F),
-    textSecondary: Color(0xFF4B5059),
-    textTertiary: Color(0xFF62676F),
+    surfaceSelected: Color(0xFFEDEDEF),
+    border: Color(0xFFE7E7EA),
+    textPrimary: Color(0xFF141414),
+    textSecondary: Color(0xFF5C5C61),
+    textTertiary: Color(0xFF6B6B70),
     accent: Color(0xFFDB0B6E),
     onAccent: Color(0xFFFFFFFF),
     accentText: Color(0xFFC4005F),
@@ -119,6 +128,9 @@ abstract final class BcColors {
     onGoogleButton: Color(0xFF1F1F1F),
     kakaoButton: Color(0xFFFEE500),
     onKakaoButton: Color(0xD9000000),
+    glass: Color(0xA8FFFFFF),
+    glassEdge: Color(0xFFE7E7EA),
+    shadow: Color(0x14000000),
   );
 }
 
@@ -188,6 +200,11 @@ abstract final class BcSize {
   static const double guideDot = 20;
   static const double bannerDot = 6;
   static const double bannerDotActive = 16;
+  static const double wordmark = 26;
+  static const double wordmarkLarge = 32;
+  static const double glassBlur = 20;
+  static const double floatingTabBar = 64;
+  static const double mark = 8;
 }
 
 abstract final class BcMotion {

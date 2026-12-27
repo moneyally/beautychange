@@ -433,26 +433,40 @@ class _TabShellState extends ConsumerState<_TabShell> {
     final shell = widget.shell;
     final ai = widget.ai;
     final l = AppLocalizations.of(context);
+    // 글자판이 올라와 있으면 탭은 숨긴다 (입력창이 글자판 바로 위에 붙게).
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
+      // 내용이 떠 있는 탭 알약 밑으로 지나간다. 탭 화면들은 MediaQuery 아래 여백만큼 비워 둔다.
+      extendBody: true,
       body: shell,
-      bottomNavigationBar: BcTabBar(
-        tabs: [
-          (label: l.tabHome, icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
-          (
-            label: l.tabTemplates,
-            icon: Icons.grid_view_outlined,
-            selectedIcon: Icons.grid_view_rounded,
-          ),
-          if (ai)
-            (label: l.tabAi, icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome),
-          (label: l.tabMy, icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded),
-        ],
-        selected: shell.currentIndex,
-        // 같은 탭을 다시 누르면 그 탭의 처음 화면으로.
-        onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-        shutterLabel: l.homeShutter,
-        onShutter: () => context.push(Routes.camera),
-      ),
+      bottomNavigationBar: typing
+          ? null
+          : BcTabBar(
+              tabs: [
+                (label: l.tabHome, icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
+                (
+                  label: l.tabTemplates,
+                  icon: Icons.grid_view_outlined,
+                  selectedIcon: Icons.grid_view_rounded,
+                ),
+                if (ai)
+                  (
+                    label: l.tabAi,
+                    icon: Icons.auto_awesome_outlined,
+                    selectedIcon: Icons.auto_awesome,
+                  ),
+                (
+                  label: l.tabMy,
+                  icon: Icons.person_outline_rounded,
+                  selectedIcon: Icons.person_rounded,
+                ),
+              ],
+              selected: shell.currentIndex,
+              // 같은 탭을 다시 누르면 그 탭의 처음 화면으로.
+              onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+              shutterLabel: l.homeShutter,
+              onShutter: () => context.push(Routes.camera),
+            ),
     );
   }
 }

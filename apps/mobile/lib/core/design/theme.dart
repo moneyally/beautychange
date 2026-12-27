@@ -90,7 +90,7 @@ ThemeData buildTheme(Brightness brightness) {
         minimumSize: minButton,
         shape: buttonShape,
         textStyle: text.labelLarge,
-        // 검정 알약 (어두운 화면에선 흰 알약). 분홍은 '지금 고른 것·세기'에만 남긴다.
+        // 검정 알약 (어두운 화면에선 흰 알약). 분홍은 로고 점·진행·녹화에만 (ADR 0074).
         backgroundColor: p.textPrimary,
         foregroundColor: p.canvas,
         disabledBackgroundColor: p.surface,
@@ -143,11 +143,12 @@ ThemeData buildTheme(Brightness brightness) {
         side: const WidgetStatePropertyAll(BorderSide.none),
         shape: const WidgetStatePropertyAll(StadiumBorder()),
         minimumSize: const WidgetStatePropertyAll(minButton),
+        // 고른 칸 = 먹색 (ADR 0074, 분홍은 로고 점·진행·녹화만).
         backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? p.accentSoft : p.surface,
+          (s) => s.contains(WidgetState.selected) ? p.textPrimary : p.surface,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? p.onAccentSoft : p.textSecondary,
+          (s) => s.contains(WidgetState.selected) ? p.canvas : p.textSecondary,
         ),
       ),
     ),
@@ -159,37 +160,40 @@ ThemeData buildTheme(Brightness brightness) {
       ),
     ),
     sliderTheme: SliderThemeData(
-      activeTrackColor: p.accent,
+      activeTrackColor: p.textPrimary,
       inactiveTrackColor: p.border,
       thumbColor: p.textPrimary,
       overlayShape: SliderComponentShape.noOverlay,
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: p.surface,
-      // 고른 칩은 옅은 포인트 바탕 + 포인트 글자. 테두리·체크는 없앴다 (칩이 여럿이면 선이 시끄럽다).
-      selectedColor: p.accentSoft,
-      side: BorderSide.none,
+      // 고른 칩 = 먹색 바탕 + 흰 글자, 안 고른 칩 = 얇은 선 (ADR 0074). 체크 표시는 없다.
+      backgroundColor: p.canvas,
+      selectedColor: p.textPrimary,
+      side: WidgetStateBorderSide.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? BorderSide.none : BorderSide(color: p.border),
+      ),
       showCheckmark: false,
       padding: const EdgeInsets.symmetric(horizontal: BcSpace.xs, vertical: BcSpace.sm),
       labelStyle: text.labelMedium?.copyWith(
         color: WidgetStateColor.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? p.onAccentSoft : p.textPrimary,
+          (s) => s.contains(WidgetState.selected) ? p.canvas : p.textPrimary,
         ),
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BcRadius.pill)),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: p.surfaceRaised,
-      contentTextStyle: text.bodyLarge,
-      actionTextColor: p.accentText,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BcRadius.lg)),
+      // 알림 = 먹색 알약 (어두운 화면은 흰 알약).
+      backgroundColor: p.textPrimary,
+      contentTextStyle: text.bodyLarge?.copyWith(color: p.canvas),
+      actionTextColor: p.canvas,
+      shape: const StadiumBorder(),
     ),
     switchTheme: SwitchThemeData(
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? p.accent : p.border,
+        (s) => s.contains(WidgetState.selected) ? p.textPrimary : p.border,
       ),
-      thumbColor: WidgetStatePropertyAll(p.onAccent),
+      thumbColor: WidgetStatePropertyAll(p.canvas),
       trackOutlineColor: const WidgetStatePropertyAll(Color(0x00000000)),
     ),
   );

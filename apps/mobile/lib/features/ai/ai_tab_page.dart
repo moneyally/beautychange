@@ -159,18 +159,22 @@ class _AiTabState extends ConsumerState<_AiTab> {
           ),
         ],
       ),
+      // 떠 있는 탭 알약 위에 (탭 셸이 아래 여백에 알약 높이를 넣어 준다).
       bottomNavigationBar: freeEdit == null
           ? null
-          : AiComposer(
-              controller: _text,
-              focus: _focus,
-              photo: photo,
-              hint: turns.isEmpty ? l.aiTabInputHint : l.aiThreadMore,
-              making: turns.any((t) => t.active),
-              onPhoto: () => unawaited(_pickPhoto()),
-              onRemovePhoto: _removePhoto,
-              onSend: () => unawaited(_send(freeEdit)),
-              onStop: () => unawaited(_stop()),
+          : Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+              child: AiComposer(
+                controller: _text,
+                focus: _focus,
+                photo: photo,
+                hint: turns.isEmpty ? l.aiTabInputHint : l.aiThreadMore,
+                making: turns.any((t) => t.active),
+                onPhoto: () => unawaited(_pickPhoto()),
+                onRemovePhoto: _removePhoto,
+                onSend: () => unawaited(_send(freeEdit)),
+                onStop: () => unawaited(_stop()),
+              ),
             ),
       body: SafeArea(
         top: false,

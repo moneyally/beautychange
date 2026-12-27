@@ -1,14 +1,14 @@
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
-import 'package:beautychange/core/widgets/bc_fade.dart';
+import 'package:beautychange/core/widgets/bc_glass.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 아래 탭 한 칸.
 typedef BcTab = ({String label, IconData icon, IconData selectedIcon});
 
-/// 아래 탭 줄 (오너 2026-12-25 '심플하게', ADR 0060): 선 아이콘만, 고른 칸은 꽉 찬 아이콘 + 옅은 회색 알약.
-/// 한가운데는 카메라를 여는 셔터. 칸을 나누는 선은 없고 위로 지나가는 내용이 부드럽게 사라진다.
+/// 아래 탭 줄 (ADR 0060·0074): 선 아이콘만, 고른 칸은 꽉 찬 아이콘 + 옅은 회색 알약.
+/// 한가운데는 카메라를 여는 셔터. 줄 전체가 떠 있는 유리 알약이고, 내용은 그 밑으로 지나간다(`extendBody`).
 /// 이름은 안 그리지만 읽어 주기와 길게 누르기로 나온다.
 class BcTabBar extends StatelessWidget {
   const new({
@@ -35,22 +35,33 @@ class BcTabBar extends StatelessWidget {
     Widget tab(int i) => Expanded(
       child: _Tab(tab: tabs[i], selected: i == selected, onTap: () => onTap(i)),
     );
-    return CustomPaint(
-      painter: BcFadePainter(p.canvas),
-      child: ColoredBox(
-        color: p.canvas,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: BcSpace.sm, vertical: BcSpace.xs),
-            child: Row(
-              children: [
-                // 셔터가 늘 한가운데 오게 양쪽을 같은 너비로 나눈다 (탭이 셋이어도).
-                Expanded(child: Row(children: [for (var i = 0; i < left; i++) tab(i)])),
-                _Shutter(label: shutterLabel, onTap: onShutter),
-                Expanded(child: Row(children: [for (var i = left; i < tabs.length; i++) tab(i)])),
-              ],
-            ),
+    // 떠 있는 유리 알약 (ADR 0074): 내용이 밑으로 지나가며 흐려 보이고, 알약 뒤 아래쪽은 바탕색으로 스며든다.
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [p.canvas.withValues(alpha: 0), p.canvas],
+          stops: const [0, 0.6],
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          BcSpace.lg,
+          BcSpace.xl,
+          BcSpace.lg,
+          bottom > 0 ? bottom : BcSpace.md,
+        ),
+        child: BcGlass(
+          padding: const EdgeInsets.symmetric(horizontal: BcSpace.xs),
+          child: Row(
+            children: [
+              // 셔터가 늘 한가운데 오게 양쪽을 같은 너비로 나눈다 (탭이 셋이어도).
+              Expanded(child: Row(children: [for (var i = 0; i < left; i++) tab(i)])),
+              _Shutter(label: shutterLabel, onTap: onShutter),
+              Expanded(child: Row(children: [for (var i = left; i < tabs.length; i++) tab(i)])),
+            ],
           ),
         ),
       ),

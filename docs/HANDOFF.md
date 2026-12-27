@@ -78,6 +78,7 @@
 
 ## 기록 (새 것부터, 한 줄)
 
+- 2026-12-27 **리디자인 1단계 — 토큰·공통 부품** (ADR 0074, 설계도 https://claude.ai/artifact/TAEWMs4Zmcwv9xbeM7dvDa): 고른 칩·스위치·막대·알림 = 먹색(로즈는 로고 점·진행·녹화만), 둥근 단추 = 바탕색+얇은 선+옅은 그림자, 아래 탭 = 떠 있는 유리 알약(`BcGlass`, 글자판 뜨면 숨김), 로고 글자 `BcWordmark`(고운바탕 모양만, `design/wordmark`). 시험 `redesign_parts_test` 뮤테이션 4/4. 다음: 홈.
 - 2026-12-27 **뜨거워도 2400만** (ADR 0073 보탬, 오너 "좋아야 쓴다"): 저장 크기를 줄이는 건 발열 3단계(위험)만, 그때 '폰이 뜨거워서 작게 저장했어요'. 켤 때 뜨거우면 내내 1250만으로 저장되던 것(`cameraTierProvider` 에 발열이 섞임) 고침 → `saveTierProvider`. 시험 `hot_save_test`·`export_heat_test`·`device_tier_test`, 뮤테이션 6/6. 실제 폰 온도 미확인.
 - 2026-12-27 **흉내 갤럭시 눈 확인 2**: 장면이 첫 장 뒤 멈추던 것(기다림 표시를 보낸 뒤 걸던 순서) 고침 → 동그라미·얼굴 찾기·효과 넷(글리터·안경·판다·하트 볼)·찍기·저장·편집기 끝까지 됨. 고화질(이제 기본) 셀카가 '거울처럼 저장'을 안 따르던 것 고침(ADR 0073 보탬). 남은 것: 안경이 얼굴보다 조금 크고 오른쪽 렌즈 아래 옅은 네모 자국(흉내 폰 저화질이라 실제 폰에서 다시 볼 것).
 - 2026-12-27 **폰 카메라 까만 화면 고침** (흉내 갤럭시에서 눈으로 봄): `CameraGl.start()` 가 그림 판을 부른 줄(메인)에서 만들어 GL 줄이 못 썼다(EGL_BAD_ACCESS, '화면 0'). GL 줄에서 만들게 고치고, 첫 장면을 3번 연달아 못 그리면 `unsupported` 로 열기를 실패시켜 앱이 플러그인으로 넘어간다. #13~#15 갤럭시도 같은 문제였을 수 있다.
@@ -96,5 +97,3 @@
 - 2026-12-26 말로 효과 만들기 (ADR 0068): `POST /v1/ai/effects` + 만들기 판 말풍선. 조각 목록은 `bc_tool gen` 이 만든다. 실제 모델로는 미확인.
 - 2026-12-26 구도 도우미 (ADR 0067): 찍기 화면 ⌄ 안에서 켠다. 모델 다시 가르치기 = `tool/view_aim/README.md`. 눈 확인 = `test_shots/guide_shot_test.dart`(TFLITE_LIB_PATH 필요).
 - 2026-12-26 내 효과 만들기 (ADR 0066): 얼굴 효과 판 [직접 만들기] → 자리 6개에서 조각·색·양·크기, 주사위, 저장, 다시 고치기. 눈 확인 = `test_shots/effect_maker_shot_test.dart`·`effect_mix_sheet_test.dart`.
-- 2026-12-26 얼굴 점을 직접 돌린다(`mesh_net.dart`): 패키지가 염색 부품과 부딪혀 아이폰 빌드가 깨졌었다. 찍는 방식(ADR 0063) 눈 확인 = `test_shots/shoot_way_shot_test.dart`.
-- 2026-12-25 심플 리디자인 + AI 대화 (ADR 0060). 눈 확인 = `test_shots/screens_test.dart`·`ai_thread_shot_test.dart`.

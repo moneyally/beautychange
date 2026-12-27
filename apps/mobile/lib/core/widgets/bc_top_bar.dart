@@ -99,10 +99,13 @@ class BcTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// 둥근 단추 모양: 옅은 회색 동그라미, 닿는 곳은 48.
+/// 둥근 단추 모양 (ADR 0074): 바탕색 동그라미 + 얇은 선 + 아주 옅은 그림자 — 떠 있는 것처럼. 닿는 곳은 48.
 ButtonStyle bcRoundStyle(BcPalette p) => IconButton.styleFrom(
-  backgroundColor: p.surface,
-  disabledBackgroundColor: p.surface,
+  backgroundColor: p.canvas,
+  disabledBackgroundColor: p.canvas,
+  side: BorderSide(color: p.glassEdge),
+  elevation: 2,
+  shadowColor: p.shadow,
   foregroundColor: p.textPrimary,
   disabledForegroundColor: p.textTertiary.withValues(alpha: 0.45),
   fixedSize: const Size.square(BcSize.roundButton),
@@ -117,6 +120,8 @@ ButtonStyle bcRoundStyle(BcPalette p) => IconButton.styleFrom(
 ButtonStyle bcPanelStyle(BcPalette p, {required bool keep}) => bcRoundStyle(p).copyWith(
   backgroundColor: WidgetStatePropertyAll(keep ? p.textPrimary : p.surface),
   foregroundColor: WidgetStatePropertyAll(keep ? p.canvas : p.textPrimary),
+  side: const WidgetStatePropertyAll(BorderSide.none),
+  elevation: const WidgetStatePropertyAll(0),
   fixedSize: const WidgetStatePropertyAll(Size.square(BcSize.composerButton)),
   minimumSize: const WidgetStatePropertyAll(Size.square(BcSize.composerButton)),
 );
@@ -133,7 +138,11 @@ class BcButtonPair extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: BcSpace.xs),
       child: DecoratedBox(
-        decoration: ShapeDecoration(color: p.surface, shape: const StadiumBorder()),
+        decoration: ShapeDecoration(
+          color: p.canvas,
+          shape: StadiumBorder(side: BorderSide(color: p.glassEdge)),
+          shadows: [BoxShadow(color: p.shadow, blurRadius: BcSpace.sm, offset: const Offset(0, 1))],
+        ),
         child: IconButtonTheme(
           data: IconButtonThemeData(
             style: bcRoundStyle(p).copyWith(

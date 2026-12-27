@@ -368,7 +368,8 @@ class AiWorkingPainter extends CustomPainter {
             at: Offset(x, y),
             size: (5 + rnd() * 9) * (0.55 + fade * 0.45),
             kind: (rnd() * kinds).floor(),
-            phase: rnd(),
+            // 가운데에서 먼 것일수록 늦게 진해진다 = 빛이 바깥으로 퍼져 나간다. 조금씩 흩어 둔다.
+            phase: (r - hole) / (outer - hole) * 0.85 + rnd() * 0.15,
             fade: fade,
           ));
         }
@@ -384,9 +385,11 @@ class AiWorkingPainter extends CustomPainter {
     final ring = Paint()..style = PaintingStyle.stroke;
     for (final s in shapes(size)) {
       // 가장 진할 때도 아주 옅게 (흰 바탕에 #D6D6D8 쯤).
-      final color = ink.withValues(alpha: 0.18 * s.fade * twinkle(s.phase, t));
-      final half = s.size / 2;
-      final box = Rect.fromCenter(center: s.at, width: s.size, height: s.size);
+      final k = twinkle(s.phase, t);
+      final color = ink.withValues(alpha: 0.18 * s.fade * k);
+      // 진해질 때 살짝 커진다 (물결이 지나가는 게 보이게).
+      final half = s.size / 2 * (0.75 + 0.25 * (k - 0.25) / 0.75);
+      final box = Rect.fromCenter(center: s.at, width: half * 2, height: half * 2);
       switch (s.kind) {
         case 0:
           canvas.drawCircle(s.at, half, fill..color = color);

@@ -180,6 +180,25 @@ void main() {
       expect({for (final s in shapes) s.kind}.length, AiWorkingPainter.kinds);
     });
 
+    test('빛은 가운데에서 바깥으로 퍼져 나간다 (먼 모양일수록 늦게 진해진다)', () {
+      const size = Size(390, 600);
+      final center = size.center(Offset.zero);
+      final shapes = AiWorkingPainter.shapes(size);
+      double avgPhase(bool Function(double r) pick) {
+        final f = [
+          for (final s in shapes)
+            if (pick((s.at - center).distance)) s.phase,
+        ];
+        return f.reduce((a, b) => a + b) / f.length;
+      }
+
+      final near = avgPhase((r) => r < 120);
+      final mid = avgPhase((r) => r >= 150 && r < 200);
+      final far = avgPhase((r) => r > 240);
+      expect(near, lessThan(mid));
+      expect(mid, lessThan(far));
+    });
+
     test('가운데 칸 자리는 비워 두고, 바깥으로 갈수록 흐려지며, 같은 크기면 늘 같은 그림', () {
       const size = Size(390, 600);
       final center = size.center(Offset.zero);

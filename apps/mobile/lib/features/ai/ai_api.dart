@@ -49,6 +49,8 @@ class AiJob {
     required this.expired,
     this.refunded = false,
     this.notes = const [],
+    this.thinking,
+    this.reply,
   });
 
   factory fromJson(Map<String, Object?> j) => AiJob(
@@ -66,7 +68,11 @@ class AiJob {
         for (final n in list)
           if (n case final String t when t.trim().isNotEmpty) t.trim(),
     ],
+    thinking: _text(j['thinking']),
+    reply: _text(j['reply']),
   );
+
+  static String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
 
   final String id;
   final String template;
@@ -87,6 +93,12 @@ class AiJob {
   /// 서버(AI)가 단계마다 쓴 한 줄 (오래된 것부터, ADR 0075). 서버가 안 주면 비어 있고,
   /// 그때 앱은 상태(차례 기다림·그리는 중)만 보여 준다 — 앱이 문장을 지어내지 않는다.
   final List<String> notes;
+
+  /// 소담의 생각 요약 (한국어로 옮긴 것, ADR 0075). 만드는 동안 계속 바뀐다.
+  final String? thinking;
+
+  /// 소담이 대화 칸에 쓴 답 (마크다운 굵게·목록). 쓰는 중이면 쓰던 데까지.
+  final String? reply;
 
   bool get finished => status == 'done' || status == 'failed';
 }

@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -100,14 +99,20 @@ void main() {
       expect(app.container.read(aiHistoryProvider).single.status, 'failed');
     });
 
-    testWidgets('만드는 중 화면도 멈추고 까닭을 말한다 (크레딧을 돌려줬다고 하지 않는다)', (tester) async {
-      final app = TestApp(
-        aiApi: _LostApi(),
-        extraPrefs: _consent,
-        history: [_entry('j1', 'pending')],
-      );
+    testWidgets('만드는 중인 칸을 누르면 대화가 이어받고, 못 찾으면 까닭을 말한다 (돌려줬다고 하지 않는다)', (tester) async {
+      final app = TestApp(aiApi: _LostApi(), extraPrefs: _consent);
       await app.pump(tester);
-      unawaited(app.router.push(Routes.aiJobWith('j1', fromHistory: true)));
+      // 보관함을 열기 전에 못 찾음으로 바뀌지 않게, 대화로 바로 붙인다 (보관함 칸이 하는 일과 같다).
+      app.container
+          .read(aiThreadProvider.notifier)
+          .adopt(
+            jobId: 'j1',
+            template: 'studio_profile',
+            photos: const [],
+            prompt: en.aiTplStudioProfile,
+            sentAt: DateTime.now(),
+          );
+      app.router.go(Routes.ai);
       await _settle(tester);
       expect(find.text(en.aiMissing), findsOneWidget);
       expect(find.text(en.aiFailed), findsNothing);
@@ -115,19 +120,26 @@ void main() {
   });
 
   group('실패 뒤 다시 만들기', () {
-    testWidgets('보관함에서 연 실패 작업은 그 템플릿 화면으로', (tester) async {
-      final app = TestApp(
-        aiApi: FakeAiApi(status: 'failed', error: 'failed'),
-      );
-      await app.pump(tester);
-      app.router.go(Routes.aiHistory);
-      await tester.pumpAndSettle();
-      unawaited(app.router.push(Routes.aiJobWith('j9', fromHistory: true)));
+    testWidgets('보관함에서 만드는 중인 칸 → 대화 → 실패하면 [다시]는 그 템플릿 화면으로 (소담에게 보내지 않는다)', (tester) async {
+      final api = FakeAiApi();
+      final app = TestApp(aiApi: api, extraPrefs: _consent, history: [_entry('j9', 'pending')]);
+      await app.pump(tester, location: Routes.aiHistory);
+      await tester.tap(find.textContaining(en.aiTplStudioProfile));
       await _settle(tester);
-      await tester.tap(find.byKey(const ValueKey('ai.job.retry')));
+      expect(app.router.state.matchedLocation, Routes.ai);
+      final turn = app.container.read(aiThreadProvider).single;
+      expect((turn.jobId, turn.template), ('j9', 'studio_profile'));
+      api
+        ..status = 'failed'
+        ..error = 'failed';
+      await tester.pump(AiThread.poll);
+      await tester.pump(AiThread.poll);
+      expect(app.container.read(aiThreadProvider).single.status, AiTurnStatus.failed);
+      await tester.tap(find.byKey(ValueKey('ai.turn.again.${turn.id}')));
       await _settle(tester);
       expect(app.router.state.matchedLocation, Routes.aiTemplate);
       expect(app.router.state.uri.queryParameters['id'], 'studio_profile');
+      expect(api.created, isEmpty, reason: '대화에서 템플릿 작업을 새로 보내지 않는다');
     });
 
     testWidgets('보관함 실패 칸: 목록 템플릿은 그 템플릿 화면, 지우기·말로 고치기는 AI 탭 (마스크·말 없이 보내지 않게)', (tester) async {
@@ -148,24 +160,6 @@ void main() {
       await tester.tap(find.textContaining(en.aiTplStudioProfile));
       await tester.pumpAndSettle();
       expect(app.router.state.uri.toString(), Routes.aiTemplateWith('studio_profile'));
-    });
-
-    testWidgets('템플릿 화면에서 온 실패 작업은 뒤로 (넣은 사진이 그대로 있는 곳)', (tester) async {
-      final app = TestApp(
-        aiApi: FakeAiApi(status: 'failed', error: 'failed'),
-      );
-      await app.pump(tester);
-      unawaited(app.router.push(Routes.aiTemplateWith('studio_profile')));
-      await _settle(tester);
-      unawaited(app.router.push(Routes.aiJobWith('j9')));
-      await _settle(tester);
-      await tester.tap(find.byKey(const ValueKey('ai.job.retry')));
-      await _settle(tester);
-      expect(app.router.state.matchedLocation, Routes.aiTemplate);
-      // 템플릿 화면이 두 겹으로 쌓이지 않는다: 한 번 더 뒤로 가면 바로 홈.
-      app.router.pop();
-      await _settle(tester);
-      expect(app.router.state.matchedLocation, Routes.home);
     });
   });
 

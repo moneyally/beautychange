@@ -11,10 +11,9 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
-import 'package:beautychange/features/ai/ai_job_page.dart';
-import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
+import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/solid_render.dart';
@@ -655,11 +654,18 @@ void main() {
       expect(sent.template, idPhotoAiTemplate);
       expect(sent.prompt, 'navy suit, sky blue background, neatly tidied hair, soft smile');
       expect(sent.images, hasLength(1));
-      await work(tester, () => find.byType(AiJobPage).evaluate().isNotEmpty);
-      expect(tester.widget<AiJobPage>(find.byType(AiJobPage)).idSpec, 'profile');
-      api.status = 'done';
-      await work(tester, () => find.byType(AiResultPage).evaluate().isNotEmpty);
-      expect(tester.widget<AiResultPage>(find.byType(AiResultPage)).idSpec, 'profile');
+      await work(tester, () => a.router.state.matchedLocation == Routes.ai);
+      final turn = a.container.read(aiThreadProvider).single;
+      expect(turn.idSpec, 'profile', reason: '고른 크기가 대화 칸까지 따라간다');
+      api
+        ..status = 'done'
+        ..results = 1;
+      final button = find.byKey(ValueKey('ai.turn.idPhoto.${turn.id}'));
+      await work(tester, () => button.evaluate().isNotEmpty);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await work(tester, () => find.byType(IdPhotoEditPage).evaluate().isNotEmpty);
+      expect(a.router.state.uri.queryParameters['spec'], 'profile');
     });
 
     testWidgets('정면 사진에는 기울었다고 하지 않는다', (tester) async {

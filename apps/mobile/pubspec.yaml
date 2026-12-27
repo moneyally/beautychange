@@ -33,6 +33,8 @@ dependencies:
   kakao_flutter_sdk_user: ^2.1.0
   material_ui: ^1.14.0
   package_info_plus: ^10.2.2
+  # 복사해 둔 사진을 AI 입력창에 붙여넣기 (Apache-2.0, MixinNetwork). 누를 때만 읽는다.
+  pasteboard: ^0.6.2
   path_provider: ^2.1.7
   purchases_flutter: ^12.5.0
   shared_preferences: ^2.5.6

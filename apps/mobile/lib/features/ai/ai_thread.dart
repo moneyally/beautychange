@@ -11,14 +11,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum AiTurnStatus { sending, making, done, failed, blocked, stopped }
 
-/// 대화 한 마디: 내가 보낸 사진·말과 그 결과. 결과 사진은 보관함([aiHistoryProvider])에서 [jobId] 로 찾는다.
+/// 대화 한 마디: 내가 보낸 사진(0~여러 장)·말과 소담의 답. 결과 사진은 보관함([aiHistoryProvider])에서 [jobId] 로 찾는다.
 @immutable
 class AiTurn {
   const new({
     required this.id,
-    required this.photo,
+    required this.photos,
     required this.prompt,
     required this.clientKey,
+    this.template = '',
     this.status = AiTurnStatus.sending,
     this.jobId,
     this.problem,
@@ -28,14 +29,23 @@ class AiTurn {
     this.drawingAt,
     this.endedAt,
     this.notes = const [],
+    this.thinking,
+    this.reply,
+    this.idSpec,
+    this.agent = false,
   });
 
   final int id;
-  final String photo;
+
+  /// 보낸 사진 (보낸 순서 = image 1, image 2 …). 말만 보냈으면 비어 있다.
+  final List<String> photos;
   final String prompt;
 
   /// 서버가 같은 요청을 두 번 만들지 않게 하는 열쇠.
   final String clientKey;
+
+  /// 보낸 템플릿 id (다시 만들 때 같은 곳으로 — 템플릿에서 온 것을 소담에게 보내지 않게).
+  final String template;
   final AiTurnStatus status;
   final String? jobId;
 
@@ -52,8 +62,20 @@ class AiTurn {
   final DateTime? drawingAt;
   final DateTime? endedAt;
 
-  /// 서버(AI)가 쓴 단계 한 줄들 ([AiJob.notes]).
+  /// 서버(소담)가 쓴 '지금 하는 일' 한 줄들 ([AiJob.notes]).
   final List<String> notes;
+
+  /// 소담의 생각 요약 ([AiJob.thinking]).
+  final String? thinking;
+
+  /// 소담이 쓴 답 ([AiJob.reply], 마크다운).
+  final String? reply;
+
+  /// 증명사진에서 온 마디: 다 되면 그 규격으로 맞추기 단추를 보인다.
+  final String? idSpec;
+
+  /// 소담(에이전트)이 받은 마디: 그릴지 말로 답할지 소담이 정한다 (템플릿·지우기는 늘 그린다).
+  final bool agent;
 
   bool get active => status == AiTurnStatus.sending || status == AiTurnStatus.making;
 
@@ -66,11 +88,14 @@ class AiTurn {
     DateTime? drawingAt,
     DateTime? endedAt,
     List<String>? notes,
+    String? thinking,
+    String? reply,
   }) => AiTurn(
     id: id,
-    photo: photo,
+    photos: photos,
     prompt: prompt,
     clientKey: clientKey,
+    template: template,
     status: status ?? this.status,
     jobId: jobId ?? this.jobId,
     problem: problem ?? this.problem,
@@ -80,6 +105,10 @@ class AiTurn {
     drawingAt: drawingAt ?? this.drawingAt,
     endedAt: endedAt ?? this.endedAt,
     notes: notes ?? this.notes,
+    thinking: thinking ?? this.thinking,
+    reply: reply ?? this.reply,
+    idSpec: idSpec,
+    agent: agent,
   );
 }
 
@@ -114,8 +143,8 @@ class AiThread extends Notifier<List<AiTurn>> {
 
   /// 같은 사진·같은 말을 보내다 끊겼으면 그때 열쇠를 다시 쓴다: 서버에는 닿았을 수 있어서,
   /// 새 열쇠로 보내면 크레딧이 두 번 나간다.
-  String _keyFor(String photo, String prompt) {
-    final last = state.where((t) => t.photo == photo && t.prompt == prompt).lastOrNull;
+  String _keyFor(List<String> photos, String prompt) {
+    final last = state.where((t) => listEquals(t.photos, photos) && t.prompt == prompt).lastOrNull;
     return last != null && last.jobId == null && last.problem != null
         ? last.clientKey
         : newClientKey();
@@ -130,31 +159,47 @@ class AiThread extends Notifier<List<AiTurn>> {
 
   AiTurn? _find(int id) => state.where((t) => t.id == id).firstOrNull;
 
-  /// 서버 답에서 단계만 옮겨 적는다: 그리기 시작한 때, AI 가 쓴 한 줄들.
+  /// 서버 답에서 옮겨 적는다: 시작한 때, 소담이 쓴 한 줄들·생각·답 (흘러오는 중이면 쓰던 데까지).
   void _seen(int id, AiJob job) {
     final t = _find(id);
     if (t == null) return;
     final drawing = job.status != 'queued' && t.drawingAt == null;
     final notes = !listEquals(job.notes, t.notes);
-    if (!drawing && !notes) return;
+    final thinking = job.thinking != null && job.thinking != t.thinking;
+    final reply = job.reply != null && job.reply != t.reply;
+    if (!drawing && !notes && !thinking && !reply) return;
     _set(
       id,
-      (t) =>
-          t.copyWith(drawingAt: drawing ? DateTime.now() : null, notes: notes ? job.notes : null),
+      (t) => t.copyWith(
+        drawingAt: drawing ? DateTime.now() : null,
+        notes: notes ? job.notes : null,
+        thinking: thinking ? job.thinking : null,
+        reply: reply ? job.reply : null,
+      ),
     );
   }
 
+  /// 소담에게 보내기. [consentOther] = 사진 두 장부터 (다른 사람이 나올 수 있어) 동의를 받았는지.
   Future<void> send({
     required AiTemplateDef template,
-    required String photo,
+    required List<String> photos,
     required String prompt,
+    bool consentOther = false,
   }) async {
     if (active != null) return;
     final id = _next++;
-    final key = _keyFor(photo, prompt);
+    final key = _keyFor(photos, prompt);
     state = [
       ...state,
-      AiTurn(id: id, photo: photo, prompt: prompt, clientKey: key, sentAt: DateTime.now()),
+      AiTurn(
+        id: id,
+        photos: photos,
+        prompt: prompt,
+        clientKey: key,
+        template: template.id,
+        sentAt: DateTime.now(),
+        agent: template.agent,
+      ),
     ];
     _clock
       ..reset()
@@ -164,10 +209,10 @@ class AiThread extends Notifier<List<AiTurn>> {
     try {
       final job = await jobs.start(
         template: template,
-        photoPaths: [photo],
+        photoPaths: photos,
         variants: 1,
         prompt: prompt,
-        consentOther: false,
+        consentOther: consentOther,
         clientKey: key,
       );
       if (!ref.mounted) return;
@@ -202,12 +247,14 @@ class AiThread extends Notifier<List<AiTurn>> {
 
   /// 다른 화면(템플릿·지우기)에서 이미 서버에 보낸 작업을 대화로 받아 이어서 그린다
   /// (오너 2026-12-27 '따로 화면 말고 채팅창에서 바로'). 결과는 대화 칸에서 저장·공유한다.
+  /// 보관함에서 '만드는 중'을 눌렀을 때도 이것으로 대화에 붙인다 (사진을 모르면 [photos] 는 비운다).
   void adopt({
     required String jobId,
     required String template,
-    required String photo,
+    required List<String> photos,
     required String prompt,
     required DateTime sentAt,
+    String? idSpec,
   }) {
     if (state.any((t) => t.jobId == jobId)) return;
     final id = _next++;
@@ -218,9 +265,11 @@ class AiThread extends Notifier<List<AiTurn>> {
       ...state,
       AiTurn(
         id: id,
-        photo: photo,
+        photos: photos,
         prompt: prompt,
         clientKey: newClientKey(),
+        template: template,
+        idSpec: idSpec,
         status: AiTurnStatus.making,
         jobId: jobId,
         sentAt: sentAt,
@@ -262,7 +311,11 @@ class AiThread extends Notifier<List<AiTurn>> {
           reason: status == AiTurnStatus.blocked ? EvReason.safety : EvReason.server,
         );
       }
-      final problem = entry.status == 'missing' ? AiProblem.missing : null;
+      final problem = switch (entry.status) {
+        'missing' => AiProblem.missing,
+        'expired' => AiProblem.expired,
+        _ => null,
+      };
       _set(id, (t) => t.copyWith(status: status, problem: problem, endedAt: DateTime.now()));
     } on AiApiException {
       // 잠깐 끊김은 다음 차례에 다시 묻는다.
@@ -320,7 +373,8 @@ class AiThread extends Notifier<List<AiTurn>> {
 
 final aiThreadProvider = NotifierProvider<AiThread, List<AiTurn>>(AiThread.new);
 
-/// 한 마디의 결과 사진 (신고해서 숨겼으면 없다).
-String? aiTurnResult(AiTurn turn, List<AiHistoryEntry> history) => turn.status != AiTurnStatus.done
-    ? null
-    : history.where((e) => e.jobId == turn.jobId).firstOrNull?.paths.firstOrNull;
+/// 한 마디의 결과 사진들 (말로만 답했거나 신고해서 숨겼으면 비어 있다).
+List<String> aiTurnResults(AiTurn turn, List<AiHistoryEntry> history) =>
+    turn.status != AiTurnStatus.done
+    ? const []
+    : history.where((e) => e.jobId == turn.jobId).firstOrNull?.paths ?? const [];

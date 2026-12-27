@@ -12,9 +12,10 @@ import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AI 입력창: 한 알약 안에 (+) · 말 · 붙여넣기 · 보내기 ↑.
+/// 소담 입력창: 한 알약 안에 (+) · 말 · 붙여넣기 · 보내기 ↑.
 ///
-/// - 쓰기 시작하거나 사진을 넣으면 위로 커진다: 사진이 맨 위, 말, 맨 아래에 단추 줄.
+/// - 쓰기 시작하거나 사진을 넣으면 위로 커진다: 사진 줄(여러 장, 하나씩 ✕)이 맨 위, 말, 맨 아래에 단추 줄.
+/// - 붙여넣기: 복사해 둔 사진이면 사진으로 붙고, 글이면 말 칸에 들어간다. 키보드에서 고른 사진(안드로이드)도 붙는다.
 /// - 길게 적으면 여섯 줄까지 늘어나고 그 뒤로는 안에서 넘긴다. 네 줄을 넘으면 '크게 쓰기'가 나온다.
 /// - 만드는 동안 보내기 자리가 멈추기 ■로 바뀐다. 그동안에도 다음 말을 적어 둘 수 있다.
 class AiComposer extends StatefulWidget {
@@ -22,24 +23,30 @@ class AiComposer extends StatefulWidget {
     super.key,
     required this.controller,
     required this.focus,
-    required this.photo,
+    required this.photos,
     required this.hint,
     required this.making,
     required this.onPhoto,
     required this.onRemovePhoto,
     required this.onSend,
     required this.onStop,
+    this.onPasteImage,
   });
 
   final TextEditingController controller;
   final FocusNode focus;
-  final String? photo;
+
+  /// 붙은 사진 (보낼 순서).
+  final List<String> photos;
   final String hint;
   final bool making;
   final VoidCallback onPhoto;
-  final VoidCallback onRemovePhoto;
+  final ValueChanged<int> onRemovePhoto;
   final VoidCallback onSend;
   final VoidCallback onStop;
+
+  /// 붙여넣었거나 키보드에서 넣은 사진 바이트.
+  final Future<void> Function(Uint8List bytes)? onPasteImage;
 
   static const maxLines = 6;
 
@@ -100,11 +107,12 @@ class _AiComposerState extends State<AiComposer> {
     final p = BcTheme.of(context);
     final theme = Theme.of(context);
     final text = widget.controller.text;
-    final photo = widget.photo;
-    final open = widget.focus.hasFocus || text.isNotEmpty || photo != null;
+    final photos = widget.photos;
+    final open = widget.focus.hasFocus || text.isNotEmpty || photos.isNotEmpty;
     final style = theme.textTheme.bodyLarge;
     final used = text.characters.length;
     final canSend = text.trim().isNotEmpty && !widget.making;
+    final pasteImage = widget.onPasteImage;
     const button = BcSize.touchTarget;
 
     Widget small(String key, String tip, IconData icon, VoidCallback onTap) => IconButton(
@@ -126,6 +134,16 @@ class _AiComposerState extends State<AiComposer> {
       maxLines: AiComposer.maxLines,
       keyboardType: TextInputType.multiline,
       style: style,
+      // 키보드의 사진·스티커 넣기 (안드로이드 키보드). 서버가 받는 형식만.
+      contentInsertionConfiguration: pasteImage == null
+          ? null
+          : ContentInsertionConfiguration(
+              allowedMimeTypes: const ['image/png', 'image/jpeg', 'image/webp'],
+              onContentInserted: (c) {
+                final data = c.data;
+                if (data != null && data.isNotEmpty) unawaited(pasteImage(data));
+              },
+            ),
       decoration: InputDecoration(
         hintText: widget.hint,
         hintMaxLines: 1,
@@ -162,13 +180,25 @@ class _AiComposerState extends State<AiComposer> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (photo != null)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(BcSpace.md, BcSpace.md, 0, 0),
-                            child: _PhotoChip(
-                              path: photo,
-                              onTap: widget.onPhoto,
-                              onRemove: widget.onRemovePhoto,
+                        if (photos.isNotEmpty)
+                          SizedBox(
+                            key: const ValueKey('ai.tab.photos'),
+                            height: BcSize.composerPhoto + BcSpace.lg + BcSpace.md,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.fromLTRB(BcSpace.md, BcSpace.md, 0, 0),
+                              children: [
+                                for (final (i, path) in photos.indexed)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: BcSpace.xs),
+                                    child: _PhotoChip(
+                                      index: i,
+                                      path: path,
+                                      onTap: widget.onPhoto,
+                                      onRemove: () => widget.onRemovePhoto(i),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         Padding(
@@ -195,7 +225,7 @@ class _AiComposerState extends State<AiComposer> {
                       bottom: BcSpace.xs,
                       child: IconButton(
                         key: const ValueKey('ai.tab.photo'),
-                        tooltip: photo == null ? l.aiTabPhotoButton : l.aiTabPhotoChange,
+                        tooltip: l.aiTabPhotoButton,
                         style: IconButton.styleFrom(
                           backgroundColor: p.surfaceSelected,
                           foregroundColor: p.textPrimary,
@@ -228,7 +258,11 @@ class _AiComposerState extends State<AiComposer> {
                             ),
                             PromptCopyButton(key: const ValueKey('ai.tab.copy'), text: text),
                           ] else
-                            PromptPasteButton(controller: widget.controller, onPasted: _changed),
+                            PromptPasteButton(
+                              controller: widget.controller,
+                              onPasted: _changed,
+                              onImage: pasteImage,
+                            ),
                           _SendButton(
                             making: widget.making,
                             onSend: canSend ? widget.onSend : null,
@@ -240,7 +274,7 @@ class _AiComposerState extends State<AiComposer> {
                     if (wide)
                       Positioned(
                         right: 0,
-                        top: photo == null ? 0 : BcSpace.xs,
+                        top: photos.isEmpty ? 0 : BcSpace.xs,
                         child: small(
                           'ai.tab.expand',
                           l.aiPromptExpand,
@@ -290,10 +324,11 @@ class _SendButton extends StatelessWidget {
   }
 }
 
-/// 입력창 위 사진: 누르면 바꾸고 ✕ 로 뺀다.
+/// 입력창 위 사진 한 장: 누르면 사진을 더 넣고, ✕ 로 이 장만 뺀다.
 class _PhotoChip extends StatelessWidget {
-  const new({required this.path, required this.onTap, required this.onRemove});
+  const new({required this.index, required this.path, required this.onTap, required this.onRemove});
 
+  final int index;
   final String path;
   final VoidCallback onTap;
   final VoidCallback onRemove;
@@ -312,11 +347,11 @@ class _PhotoChip extends StatelessWidget {
             bottom: 0,
             child: Semantics(
               button: true,
-              label: l.aiTabPhotoChange,
+              label: l.aiTabPhotoButton,
               excludeSemantics: true,
               child: BcPressable(
                 child: GestureDetector(
-                  key: const ValueKey('ai.tab.photoChip'),
+                  key: ValueKey('ai.tab.photoChip.$index'),
                   onTap: onTap,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(BcRadius.lg),
@@ -341,7 +376,7 @@ class _PhotoChip extends StatelessWidget {
             right: 0,
             top: 0,
             child: IconButton(
-              key: const ValueKey('ai.tab.photoRemove'),
+              key: ValueKey('ai.tab.photoRemove.$index'),
               tooltip: l.aiSlotRemove,
               style: IconButton.styleFrom(
                 backgroundColor: p.textPrimary,

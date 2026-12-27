@@ -13,5 +13,7 @@ String aiProblemText(AppLocalizations l, AiProblem p) => switch (p) {
   AiProblem.prompt => l.aiErrorPrompt,
   AiProblem.mask => l.aiErrorMask,
   AiProblem.missing => l.aiMissing,
+  AiProblem.expired => l.aiExpired,
+  AiProblem.dailyLimit => l.aiErrorDailyLimit,
   AiProblem.other => l.aiErrorUnavailable,
 };

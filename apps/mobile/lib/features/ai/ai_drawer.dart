@@ -209,7 +209,7 @@ class _AiDrawerState extends ConsumerState<AiDrawer> {
                         : e.status != 'done'
                         ? l.aiHistoryFailed
                         : DateFormat.MMMd(l.localeName).format(e.createdAt.toLocal()),
-                    onTap: openAiEntry(context, e),
+                    onTap: openAiEntry(context, ref, e),
                   ),
             ],
           ),

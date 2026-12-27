@@ -4,13 +4,12 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beauty_engine/testing.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
-import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
-import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/ai/ai_working_visual.dart';
 import 'package:beautychange/features/templates/templates_page.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,47 +79,6 @@ void main() {
   });
 
   group('만드는 중', () {
-    testWidgets('작업이 실패하면 실패 문구와 다시 만들기가 보이고 묻기를 멈춘다', (tester) async {
-      final api = FakeAiApi(status: 'failed', error: 'failed');
-      final app = TestApp(
-        aiApi: api,
-        history: [_entry('job-1', status: 'pending')],
-      );
-      await app.pump(tester, location: Routes.aiJobWith('job-1'));
-      await tester.pump(AiJobPage.poll * 3);
-      expect(find.text(en.aiFailed), findsOneWidget);
-      expect(find.text(en.aiRegenerate), findsOneWidget);
-      final calls = api.jobCalls;
-      await tester.pump(AiJobPage.poll * 3);
-      expect(api.jobCalls, calls);
-      expect(app.analytics.named('ai_job_fail'), hasLength(1));
-    });
-
-    testWidgets('사진 문제로 막히면 다른 사진을 넣으라고 말한다', (tester) async {
-      final api = FakeAiApi(status: 'failed', error: 'blocked');
-      final app = TestApp(
-        aiApi: api,
-        history: [_entry('job-1', status: 'pending')],
-      );
-      await app.pump(tester, location: Routes.aiJobWith('job-1'));
-      await tester.pump(AiJobPage.poll);
-      expect(find.text(en.aiBlockedSafety), findsOneWidget);
-    });
-
-    testWidgets('진행 중이면 계속 묻고 오래 걸리면 보관함 안내를 더한다', (tester) async {
-      final api = FakeAiApi();
-      final app = TestApp(aiApi: api);
-      await app.pump(tester);
-      app.router.go(Routes.aiJobWith('job-1'));
-      await tester.pump();
-      await tester.pump(BcMotion.sheet);
-      expect(find.byType(AiWorkingVisual), findsOneWidget);
-      expect(find.text(en.aiWorkingLong), findsNothing);
-      await tester.pump(AiJobPage.longAfter + AiJobPage.poll * 2);
-      expect(api.jobCalls, greaterThan(3));
-      expect(find.text(en.aiWorkingLong), findsOneWidget);
-    });
-
     testWidgets('가운데 칸은 그림 한가운데, 그림은 받은 자리를 다 채운다', (tester) async {
       await tester.pumpWidget(
         Directionality(

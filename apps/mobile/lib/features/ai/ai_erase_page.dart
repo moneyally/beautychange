@@ -142,7 +142,7 @@ class _AiErasePageState extends ConsumerState<AiErasePage> {
           .adopt(
             jobId: job.id,
             template: t.id,
-            photo: widget.photoPath,
+            photos: [widget.photoPath],
             prompt: aiTemplateLabel(l, t.id),
             sentAt: sentAt,
           );

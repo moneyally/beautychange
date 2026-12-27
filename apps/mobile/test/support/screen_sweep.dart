@@ -158,8 +158,6 @@ final List<SweepScreen> screens = [
   ),
   (name: 'AI 두 명', location: Routes.aiTemplateWith('film_couple'), onboarding: false, live: false),
   (name: 'AI 없는 템플릿', location: Routes.aiTemplateWith('nope'), onboarding: false, live: false),
-  (name: 'AI 만드는 중', location: Routes.aiJobWith('j-run'), onboarding: false, live: false),
-  (name: 'AI 실패', location: Routes.aiJobWith('j-fail'), onboarding: false, live: false),
   (name: 'AI 결과', location: Routes.aiResultWith('j-done'), onboarding: false, live: false),
   (name: 'AI 보관함', location: Routes.aiHistory, onboarding: false, live: false),
   (name: 'AI 지우기', location: Routes.aiEraseWith('/fake/p.jpg'), onboarding: false, live: false),
@@ -203,7 +201,7 @@ class SweepRun {
   TestApp? _before;
 
   Future<void> open() async {
-    final ai = FakeAiApi(status: screen.location.contains('j-fail') ? 'failed' : 'running')
+    final ai = FakeAiApi()
       ..mine = [
         for (final (i, s) in const ['open', 'reviewed', 'actioned', 'dismissed'].indexed)
           AiReportEntry(

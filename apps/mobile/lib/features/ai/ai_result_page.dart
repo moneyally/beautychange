@@ -10,6 +10,7 @@ import 'package:beautychange/core/l10n/ai_labels.g.dart';
 import 'package:beautychange/core/permissions/permission_flow.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
+import 'package:beautychange/core/widgets/swipe_dismiss.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_report_sheet.dart';
@@ -53,6 +54,24 @@ Future<void> saveAiResult(BuildContext context, WidgetRef ref, String path) asyn
   }
 }
 
+/// 결과 여러 장을 한 번에 앨범에 (알림은 한 번). 한 장이면 [saveAiResult] 와 같다.
+Future<void> saveAiResults(BuildContext context, WidgetRef ref, List<String> paths) async {
+  if (paths.length == 1) return await saveAiResult(context, ref, paths.single);
+  final l = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final access = await ensurePermission(context, ref, PermissionKind.photosAdd);
+    if (!access.usable) return;
+    final library = ref.read(mediaLibraryProvider);
+    for (final path in paths) {
+      await library.save(path, album: 'Beautychange');
+    }
+    messenger.showSnackBar(SnackBar(content: Text(l.aiSavedAllToast(paths.length))));
+  } on EngineException {
+    messenger.showSnackBar(SnackBar(content: Text(l.aiSaveFailedToast)));
+  }
+}
+
 Future<void> shareAiResult(
   BuildContext context,
   WidgetRef ref,
@@ -82,9 +101,12 @@ final FutureProvider<List<ShareTarget>> _installedTargetsProvider =
 
 /// 결과 보기: 여러 장이면 넘겨 보며 고르고, 고른 장을 사진첩에 저장하거나 바로 공유한다.
 class AiResultPage extends ConsumerStatefulWidget {
-  const new({super.key, required this.jobId, this.idSpec});
+  const new({super.key, required this.jobId, this.idSpec, this.start = 0});
 
   final String jobId;
+
+  /// 처음 보일 장 (대화 격자에서 누른 장).
+  final int start;
 
   /// 맞출 증명사진 규격. 보관함에서 열었으면 없다 → 가장 흔한 이력서 크기.
   final String? idSpec;
@@ -94,8 +116,8 @@ class AiResultPage extends ConsumerStatefulWidget {
 }
 
 class _AiResultPageState extends ConsumerState<AiResultPage> {
-  final _pages = PageController();
-  int _index = 0;
+  late final _pages = PageController(initialPage: widget.start);
+  late int _index = widget.start;
   bool _saving = false;
 
   @override
@@ -174,18 +196,22 @@ class _AiResultPageState extends ConsumerState<AiResultPage> {
               child: Text(l.aiPickResult, style: theme.textTheme.bodyMedium),
             ),
           Expanded(
-            child: PageView.builder(
-              controller: _pages,
-              itemCount: paths.length,
-              onPageChanged: (i) => setState(() => _index = i),
-              itemBuilder: (_, i) => Padding(
-                padding: const EdgeInsets.all(BcSpace.lg),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(BcRadius.xl),
-                  child: Image.file(
-                    File(paths[i]),
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => ColoredBox(color: p.surface),
+            // 옆으로 넘기고, 아래로 밀면 닫힌다 (오너 '슬라이드 다 되게').
+            child: SwipeDismiss(
+              onDismiss: () => context.popOrHome(),
+              child: PageView.builder(
+                controller: _pages,
+                itemCount: paths.length,
+                onPageChanged: (i) => setState(() => _index = i),
+                itemBuilder: (_, i) => Padding(
+                  padding: const EdgeInsets.all(BcSpace.lg),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(BcRadius.xl),
+                    child: Image.file(
+                      File(paths[i]),
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => ColoredBox(color: p.surface),
+                    ),
                   ),
                 ),
               ),

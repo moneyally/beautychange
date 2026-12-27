@@ -1696,14 +1696,6 @@
       }
     }
   },
-  "aiWorking": "만드는 중이에요",
-  "@aiWorking": {
-    "description": "AI 작업 진행"
-  },
-  "aiWorkingLong": "몇 분 걸릴 수 있어요. 나가도 AI 보관함에서 이어서 받아요.",
-  "@aiWorkingLong": {
-    "description": "오래 걸리는 AI 작업"
-  },
   "aiPickResult": "어떤 게 제일 마음에 들어요?",
   "@aiPickResult": {
     "description": "AI 결과 고르기 제목"
@@ -4159,11 +4151,11 @@
   "@myWorksSubtitle": {
     "description": "나 탭 '작업' 줄 부제 (AI 가 있는 빌드)"
   },
-  "aiTabTitle": "사진에서 뭘 바꿀까요",
+  "aiTabTitle": "소담에게 말해 보세요",
   "@aiTabTitle": {
     "description": "AI 탭 큰 제목"
   },
-  "aiTabSubtitle": "사진을 넣고 바꾸고 싶은 걸 적어 주세요",
+  "aiTabSubtitle": "사진을 넣고 바꾸고 싶은 걸 말하거나, 궁금한 걸 물어보세요",
   "@aiTabSubtitle": {
     "description": "AI 탭 제목 밑 설명"
   },
@@ -4191,17 +4183,13 @@
   "@aiTabTemplatesTitle": {
     "description": "AI 탭: 템플릿 카드 줄 제목"
   },
-  "aiTabInputHint": "바꾸고 싶은 걸 적어 주세요",
+  "aiTabInputHint": "소담에게 말하기",
   "@aiTabInputHint": {
     "description": "AI 탭 입력줄 안내"
   },
   "aiTabPhotoButton": "사진 넣기",
   "@aiTabPhotoButton": {
     "description": "AI 탭 입력줄 사진 단추 (도움말)"
-  },
-  "aiTabPhotoChange": "사진 바꾸기",
-  "@aiTabPhotoChange": {
-    "description": "AI 탭 입력줄: 넣은 사진을 바꾸는 단추 (도움말)"
   },
   "aiTabSendButton": "보내기",
   "@aiTabSendButton": {
@@ -5977,31 +5965,70 @@
     "description": "AI 탭 서랍: AI 로 만든 것 최근 목록 묶음 이름"
   },
   "aiRunSending": "사진과 말을 보내는 중",
-  "@aiRunSending": {"description": "AI 진행 줄 첫 줄: 앱이 서버로 사진·말을 올리는 중"},
+  "@aiRunSending": {
+    "description": "AI 진행 줄 첫 줄: 앱이 서버로 사진·말을 올리는 중"
+  },
   "aiRunQueued": "차례를 기다리는 중",
-  "@aiRunQueued": {"description": "AI 진행 줄 첫 줄: 서버가 받았고 아직 그리기 전"},
+  "@aiRunQueued": {
+    "description": "AI 진행 줄 첫 줄: 서버가 받았고 아직 그리기 전"
+  },
   "aiRunDrawing": "그리는 중",
-  "@aiRunDrawing": {"description": "AI 진행 줄 첫 줄: 서버가 그림을 만드는 중"},
+  "@aiRunDrawing": {
+    "description": "AI 진행 줄 첫 줄: 서버가 그림을 만드는 중"
+  },
   "aiRunDone": "다 만들었어요",
-  "@aiRunDone": {"description": "AI 진행 줄: 끝났을 때 접힌 한 줄"},
+  "@aiRunDone": {
+    "description": "AI 진행 줄: 끝났을 때 접힌 한 줄"
+  },
   "aiRunFailed": "만들지 못했어요",
-  "@aiRunFailed": {"description": "AI 진행 줄: 실패로 끝났을 때"},
+  "@aiRunFailed": {
+    "description": "AI 진행 줄: 실패로 끝났을 때"
+  },
   "aiRunStopped": "멈췄어요",
-  "@aiRunStopped": {"description": "AI 진행 줄: 사용자가 멈췄을 때"},
+  "@aiRunStopped": {
+    "description": "AI 진행 줄: 사용자가 멈췄을 때"
+  },
   "aiRunStepSend": "사진과 말 보내기",
-  "@aiRunStepSend": {"description": "AI 진행 줄을 펼친 단계 1"},
+  "@aiRunStepSend": {
+    "description": "AI 진행 줄을 펼친 단계 1"
+  },
   "aiRunStepQueue": "차례 기다리기",
-  "@aiRunStepQueue": {"description": "AI 진행 줄을 펼친 단계 2"},
+  "@aiRunStepQueue": {
+    "description": "AI 진행 줄을 펼친 단계 2"
+  },
   "aiRunStepDraw": "그리기",
-  "@aiRunStepDraw": {"description": "AI 진행 줄을 펼친 단계 3"},
+  "@aiRunStepDraw": {
+    "description": "AI 진행 줄을 펼친 단계 3"
+  },
   "aiRunInput": "넣은 사진",
-  "@aiRunInput": {"description": "AI 진행 줄을 펼쳤을 때 참고한 사진 작은 칸 이름"},
+  "@aiRunInput": {
+    "description": "AI 진행 줄을 펼쳤을 때 참고한 사진 작은 칸 이름"
+  },
   "aiRunSeconds": "{seconds}초",
-  "@aiRunSeconds": {"description": "걸린 시간 (1분 미만)", "placeholders": {"seconds": {"type": "int"}}},
+  "@aiRunSeconds": {
+    "description": "걸린 시간 (1분 미만)",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "aiRunMinutes": "{minutes}분 {seconds}초",
-  "@aiRunMinutes": {"description": "걸린 시간 (1분 이상)", "placeholders": {"minutes": {"type": "int"}, "seconds": {"type": "int"}}},
+  "@aiRunMinutes": {
+    "description": "걸린 시간 (1분 이상)",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "aiRunToggle": "단계 보기",
-  "@aiRunToggle": {"description": "AI 진행 줄 > 단추 읽어 주기: 단계를 펼치고 접는다"},
+  "@aiRunToggle": {
+    "description": "AI 진행 줄 > 단추 읽어 주기: 단계를 펼치고 접는다"
+  },
   "aiDrawerSearchHint": "검색",
   "@aiDrawerSearchHint": {
     "description": "AI 서랍 아래 검색칸 안내: 고정됨·최근 항목을 이름으로 찾는다"
@@ -6026,7 +6053,7 @@
   "@aiThreadEdit": {
     "description": "보낸 말과 사진을 입력줄에 다시 넣는 단추"
   },
-  "aiThreadMore": "이어서 고칠 말을 적어 주세요",
+  "aiThreadMore": "소담에게 이어서 말하기",
   "@aiThreadMore": {
     "description": "결과가 나온 뒤 입력줄 안내"
   },
@@ -6180,5 +6207,92 @@
   "videoEditWithoutPro": "빼고 저장",
   "@videoEditWithoutPro": {
     "description": "영상 저장: PRO 시트 첫 버튼"
+  },
+  "aiAssistantName": "소담",
+  "@aiAssistantName": {
+    "description": "AI 탭에서 답하는 AI 의 이름 (대화의 이름표). 오너가 정한 이름"
+  },
+  "aiRunThinking": "생각하는 중",
+  "@aiRunThinking": {
+    "description": "소담 진행 줄: 소담이 말·사진을 보고 무엇을 할지 정하는 중"
+  },
+  "aiRunAnswered": "답했어요",
+  "@aiRunAnswered": {
+    "description": "소담 진행 줄: 그림 없이 말로 답하고 끝남"
+  },
+  "aiRunStepWork": "생각하고 만들기",
+  "@aiRunStepWork": {
+    "description": "소담 진행 시트의 셋째 단계 (생각하고, 정했으면 그리기)"
+  },
+  "aiRunSheetTitle": "소담이 한 일",
+  "@aiRunSheetTitle": {
+    "description": "진행 줄을 눌러 올라오는 시트의 제목"
+  },
+  "aiRunThinkingTitle": "생각",
+  "@aiRunThinkingTitle": {
+    "description": "진행 시트에서 소담의 생각 요약 칸 제목"
+  },
+  "aiPhotosMaxToast": "사진은 {max}장까지 넣어요",
+  "@aiPhotosMaxToast": {
+    "description": "소담 입력창에 사진을 더 넣을 수 없을 때 (max = 4)",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "aiPasteNothingToast": "복사한 사진이나 글이 없어요",
+  "@aiPasteNothingToast": {
+    "description": "붙여넣기를 눌렀는데 클립보드가 비었을 때 (사진도 받는 칸)"
+  },
+  "aiPasteImageFailedToast": "이 사진은 붙여넣을 수 없어요",
+  "@aiPasteImageFailedToast": {
+    "description": "붙여넣은 사진 형식을 못 읽을 때 (PNG·JPG·WebP 만)"
+  },
+  "aiOthersConsentTitle": "함께 나오는 사람이 있나요",
+  "@aiOthersConsentTitle": {
+    "description": "소담에게 사진 두 장 넘게 보낼 때 묻는 시트 제목"
+  },
+  "aiOthersConsentButton": "동의받았어요",
+  "@aiOthersConsentButton": {
+    "description": "위 시트의 확인 단추"
+  },
+  "aiSaveAllButton": "모두 저장",
+  "@aiSaveAllButton": {
+    "description": "결과가 여러 장일 때 한 번에 앨범에 저장"
+  },
+  "aiSavedAllToast": "{count}장 저장했어요",
+  "@aiSavedAllToast": {
+    "description": "여러 장 저장 뒤 알림",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiPhotoOpen": "{n}번째 사진 크게 보기",
+  "@aiPhotoOpen": {
+    "description": "사진 격자의 한 칸 (스크린 리더용)",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiPhotoCount": "{at}/{total}",
+  "@aiPhotoCount": {
+    "description": "사진 크게 보기 위쪽의 몇 번째 장",
+    "placeholders": {
+      "at": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "aiErrorDailyLimit": "오늘 소담에게 보낼 수 있는 횟수를 다 썼어요. 내일 다시 보내 주세요.",
+  "@aiErrorDailyLimit": {
+    "description": "소담 하루 횟수(24시간 40번)를 다 썼을 때"
   }
 }

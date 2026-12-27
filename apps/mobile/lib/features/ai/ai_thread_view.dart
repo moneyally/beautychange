@@ -4,21 +4,27 @@ import 'dart:io';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
+import 'package:beautychange/core/widgets/bc_app_mark.dart';
+import 'package:beautychange/core/widgets/bc_markdown.dart';
 import 'package:beautychange/core/widgets/bc_pressable.dart';
+import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
+import 'package:beautychange/core/widgets/swipe_dismiss.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
-import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_run_line.dart';
 import 'package:beautychange/features/ai/ai_thread.dart';
+import 'package:beautychange/features/ai/ai_working_visual.dart';
 import 'package:beautychange/features/ai/prompt_copy.dart';
+import 'package:beautychange/features/id_photo/id_photo_page.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AI 탭의 대화: 내 말은 오른쪽 말풍선, 결과는 왼쪽 큰 사진. 새 말은 늘 아래에.
+/// 소담과의 대화 (ADR 0075, 채팅창 모양): 내 말은 오른쪽 말풍선(위에 사진 격자), 소담은 왼쪽에 이름표 ·
+/// 진행 줄 · 답(마크다운) · 결과 사진 격자 · 저장·공유. 새 말은 늘 아래에.
 class AiThreadView extends ConsumerWidget {
   const new({super.key, required this.turns, required this.onEdit, required this.onAgain});
 
@@ -55,7 +61,7 @@ class AiThreadView extends ConsumerWidget {
               const SizedBox(height: BcSpace.lg),
               _Answer(
                 turn: turn,
-                result: aiTurnResult(turn, history),
+                results: aiTurnResults(turn, history),
                 last: i == 0,
                 onAgain: busy ? null : () => onAgain(turn),
               ),
@@ -67,7 +73,74 @@ class AiThreadView extends ConsumerWidget {
   }
 }
 
-/// 내가 보낸 사진과 말.
+/// 사진 격자 (오너 '그리드 방식'): 한 장이면 그 한 장, 두 장이면 나란히, 셋·넷이면 두 줄.
+/// [onTap] 은 누른 장 번호.
+class AiPhotoGrid extends StatelessWidget {
+  const new({
+    super.key,
+    required this.paths,
+    required this.width,
+    required this.onTap,
+    this.single = 4 / 3,
+    this.idPrefix = 'ai.grid',
+  });
+
+  final List<String> paths;
+  final double width;
+  final ValueChanged<int> onTap;
+
+  /// 한 장일 때 세로/가로 비율.
+  final double single;
+  final String idPrefix;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    const gap = BcSpace.xxs;
+    final cols = paths.length == 1 ? 1 : 2;
+    final cell = (width - gap * (cols - 1)) / cols;
+    Widget tile(int i) => Semantics(
+      button: true,
+      label: l.aiPhotoOpen(i + 1),
+      excludeSemantics: true,
+      child: BcPressable(
+        child: GestureDetector(
+          key: ValueKey('$idPrefix.$i'),
+          onTap: () => onTap(i),
+          child: SizedBox(
+            width: cell,
+            height: cols == 1 ? cell * single : cell,
+            child: Image.file(
+              File(paths[i]),
+              fit: BoxFit.cover,
+              cacheWidth: cols == 1 ? 1080 : 540,
+              gaplessPlayback: true,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => ColoredBox(
+                color: p.surface,
+                child: Icon(Icons.image_outlined, color: p.textTertiary),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(BcRadius.xl),
+      child: SizedBox(
+        width: width,
+        child: Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [for (var i = 0; i < paths.length; i++) tile(i)],
+        ),
+      ),
+    );
+  }
+}
+
+/// 내가 보낸 사진(격자)과 말(말풍선).
 class _Mine extends StatelessWidget {
   const new({required this.turn, required this.onEdit});
 
@@ -78,27 +151,19 @@ class _Mine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final p = BcTheme.of(context);
+    final photos = turn.photos;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(BcRadius.lg),
-          child: SizedBox(
-            width: BcSize.threadPhotoW,
-            height: BcSize.threadPhotoH,
-            child: Image.file(
-              File(turn.photo),
-              fit: BoxFit.cover,
-              cacheWidth: 400,
-              excludeFromSemantics: true,
-              errorBuilder: (_, _, _) => ColoredBox(
-                color: p.surface,
-                child: Icon(Icons.image_outlined, color: p.textTertiary),
-              ),
-            ),
+        if (photos.isNotEmpty) ...[
+          AiPhotoGrid(
+            idPrefix: 'ai.turn.photo.${turn.id}',
+            paths: photos,
+            width: photos.length == 1 ? BcSize.threadPhotoW : BcSize.threadPhotoW * 1.6,
+            onTap: (i) => unawaited(showAiPhotos(context, photos, start: i)),
           ),
-        ),
-        const SizedBox(height: BcSpace.sm),
+          const SizedBox(height: BcSpace.sm),
+        ],
         Padding(
           padding: const EdgeInsets.only(left: BcSpace.huge),
           child: DecoratedBox(
@@ -129,151 +194,302 @@ class _Mine extends StatelessWidget {
   }
 }
 
-/// 결과·만드는 중·안 됐을 때.
-class _Answer extends ConsumerWidget {
-  const new({required this.turn, required this.result, required this.last, required this.onAgain});
-
-  final AiTurn turn;
-  final String? result;
-  final bool last;
-  final VoidCallback? onAgain;
+/// 소담 이름표: 앱 아이콘 손거울 + '소담'.
+class _Who extends StatelessWidget {
+  const new();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context);
+  Widget build(BuildContext context) {
     final p = BcTheme.of(context);
     final text = Theme.of(context).textTheme;
-    if (turn.active) {
-      // 대화창 안에서 바로 (오너 2026-12-27 'ChatGPT 처럼, 우리 물결로'): 진행 줄 + 물결 칸.
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(liveRegion: true, child: AiRunLine(turn: turn)),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(BcRadius.xl),
-            child: SizedBox(
-              width: BcSize.threadMakingW,
-              height: BcSize.threadMakingH,
-              child: _Changing(photo: turn.photo),
-            ),
-          ),
-        ],
-      );
-    }
-    final shot = result;
-    if (shot != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AiRunLine(turn: turn),
-          Semantics(
-            button: true,
-            label: l.aiPromptExpand,
-            child: BcPressable(
-              child: GestureDetector(
-                key: ValueKey('ai.turn.open.${turn.id}'),
-                onTap: () => unawaited(context.push(Routes.aiResultWith(turn.jobId!))),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    // 다음 단추·입력창이 같이 보이게 화면의 절반까지만.
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(BcRadius.xl),
-                    child: Image.file(
-                      File(shot),
-                      fit: BoxFit.contain,
-                      cacheWidth: 1080,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => SizedBox(
-                        width: BcSize.threadMakingW,
-                        height: BcSize.threadMakingH,
-                        child: ColoredBox(color: p.surface),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: BcSpace.sm),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              FilledButton(
-                key: ValueKey('ai.turn.save.${turn.id}'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(BcSize.touchTarget + BcSpace.lg, BcSize.composerButton),
-                  padding: const EdgeInsets.symmetric(horizontal: BcSpace.xl),
-                ),
-                onPressed: () => unawaited(saveAiResult(context, ref, shot)),
-                child: Text(l.commonSave),
-              ),
-              const SizedBox(width: BcSpace.xs),
-              _Tiny(
-                id: 'ai.turn.share.${turn.id}',
-                tip: l.aiShareButton,
-                icon: Icons.ios_share_rounded,
-                onTap: () => unawaited(shareAiResult(context, ref, shot)),
-              ),
-              _Tiny(
-                id: 'ai.turn.again.${turn.id}',
-                tip: l.aiRegenerate,
-                icon: Icons.refresh_rounded,
-                onTap: onAgain,
-              ),
-            ],
-          ),
-          if (last) KeepWordsText(l.aiThreadNext, style: text.bodySmall),
-        ],
-      );
-    }
-    final why = switch (turn.status) {
-      AiTurnStatus.stopped => turn.refunded ? l.aiStoppedRefund : l.aiStoppedSpent,
-      AiTurnStatus.blocked => l.aiBlockedSafety,
-      _ when turn.problem != null => aiProblemText(l, turn.problem!),
-      // 다 됐는데 사진이 없다 = 신고해서 숨긴 결과.
-      AiTurnStatus.done => l.aiReportDoneToast,
-      _ => l.aiFailed,
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        AiRunLine(turn: turn),
-        KeepWordsText(why, style: text.bodyMedium),
-        const SizedBox(height: BcSpace.sm),
-        OutlinedButton.icon(
-          key: ValueKey('ai.turn.again.${turn.id}'),
-          onPressed: onAgain,
-          icon: const Icon(Icons.refresh_rounded),
-          label: Text(l.aiRegenerate),
+        BcAppMark(size: BcSpace.xl, color: p.accent),
+        const SizedBox(width: BcSpace.xs),
+        Text(
+          AppLocalizations.of(context).aiAssistantName,
+          style: text.labelLarge?.copyWith(color: p.textSecondary),
         ),
       ],
     );
   }
 }
 
+/// 소담의 답: 진행 줄 · 답 글 · (만드는 중이면 물결 칸) · 결과 격자 · 단추.
+class _Answer extends ConsumerWidget {
+  const new({required this.turn, required this.results, required this.last, required this.onAgain});
+
+  final AiTurn turn;
+  final List<String> results;
+  final bool last;
+  final VoidCallback? onAgain;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final reply = turn.reply;
+    final width = MediaQuery.sizeOf(context).width - BcSpace.xl * 2;
+    final answered = turn.status == AiTurnStatus.done && results.isEmpty && reply != null;
+    // 소담은 그리기로 정한 뒤에(첫 한 줄이 온 뒤) 물결 칸을 연다. 템플릿·지우기는 처음부터 그린다.
+    final drawing = turn.active && (!turn.agent || turn.notes.isNotEmpty);
+
+    final children = <Widget>[
+      const _Who(),
+      Semantics(
+        liveRegion: turn.active,
+        child: AiRunLine(turn: turn, answered: answered),
+      ),
+      if (reply != null) ...[
+        SelectionArea(child: BcMarkdown(reply, key: ValueKey('ai.turn.reply.${turn.id}'))),
+        const SizedBox(height: BcSpace.md),
+      ],
+      if (drawing)
+        ClipRRect(
+          borderRadius: BorderRadius.circular(BcRadius.xl),
+          child: SizedBox(
+            width: BcSize.threadMakingW,
+            height: BcSize.threadMakingH,
+            child: _Changing(photo: turn.photos.firstOrNull),
+          ),
+        ),
+    ];
+
+    if (turn.active) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    }
+    if (results.isNotEmpty) {
+      final one = results.length == 1;
+      children.addAll([
+        ConstrainedBox(
+          // 다음 단추·입력창이 같이 보이게 화면의 절반까지만.
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+          child: one
+              ? _OneResult(turn: turn, path: results.first)
+              : SingleChildScrollView(
+                  child: AiPhotoGrid(
+                    idPrefix: 'ai.turn.result.${turn.id}',
+                    paths: results,
+                    width: width,
+                    onTap: (i) => unawaited(
+                      context.push(Routes.aiResultWith(turn.jobId!, start: i, idSpec: turn.idSpec)),
+                    ),
+                  ),
+                ),
+        ),
+        const SizedBox(height: BcSpace.sm),
+        if (turn.idSpec != null) ...[
+          FilledButton.icon(
+            key: ValueKey('ai.turn.idPhoto.${turn.id}'),
+            onPressed: () => context.push(
+              Routes.idPhotoWith(
+                spec: turn.idSpec ?? idPhotoAiSpec,
+                source: results.first,
+                fromAi: true,
+              ),
+            ),
+            icon: const Icon(Icons.badge_outlined),
+            label: Text(l.idPhotoFromAi),
+          ),
+          const SizedBox(height: BcSpace.xs),
+        ],
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton(
+              key: ValueKey('ai.turn.save.${turn.id}'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(BcSize.touchTarget + BcSpace.lg, BcSize.composerButton),
+                padding: const EdgeInsets.symmetric(horizontal: BcSpace.xl),
+              ),
+              onPressed: () => unawaited(saveAiResults(context, ref, results)),
+              child: Text(one ? l.commonSave : l.aiSaveAllButton),
+            ),
+            const SizedBox(width: BcSpace.xs),
+            if (one)
+              _Tiny(
+                id: 'ai.turn.share.${turn.id}',
+                tip: l.aiShareButton,
+                icon: Icons.ios_share_rounded,
+                onTap: () => unawaited(shareAiResult(context, ref, results.first)),
+              ),
+            _Tiny(
+              id: 'ai.turn.again.${turn.id}',
+              tip: l.aiRegenerate,
+              icon: Icons.refresh_rounded,
+              onTap: onAgain,
+            ),
+          ],
+        ),
+        if (last) KeepWordsText(l.aiThreadNext, style: text.bodySmall),
+      ]);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    }
+    if (answered) {
+      // 말로만 답했다: 답을 복사하거나 같은 말로 다시 물을 수 있다.
+      children.add(
+        Row(
+          children: [
+            PromptCopyButton(key: ValueKey('ai.turn.replyCopy.${turn.id}'), text: reply),
+            _Tiny(
+              id: 'ai.turn.again.${turn.id}',
+              tip: l.aiRegenerate,
+              icon: Icons.refresh_rounded,
+              onTap: onAgain,
+            ),
+          ],
+        ),
+      );
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    }
+    final why = switch (turn.status) {
+      AiTurnStatus.stopped => turn.refunded ? l.aiStoppedRefund : l.aiStoppedSpent,
+      AiTurnStatus.blocked => l.aiBlockedSafety,
+      _ when turn.problem != null => aiProblemText(l, turn.problem!),
+      // 다 됐는데 사진도 답도 없다 = 신고해서 숨긴 결과.
+      AiTurnStatus.done => l.aiReportDoneToast,
+      _ => l.aiFailed,
+    };
+    children.addAll([
+      KeepWordsText(why, style: text.bodyMedium),
+      const SizedBox(height: BcSpace.sm),
+      OutlinedButton.icon(
+        key: ValueKey('ai.turn.again.${turn.id}'),
+        onPressed: onAgain,
+        icon: const Icon(Icons.refresh_rounded),
+        label: Text(l.aiRegenerate),
+      ),
+    ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+  }
+}
+
+/// 결과 한 장: 사진 비율 그대로, 누르면 크게 보기.
+class _OneResult extends StatelessWidget {
+  const new({required this.turn, required this.path});
+
+  final AiTurn turn;
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    return Semantics(
+      button: true,
+      label: l.aiPhotoOpen(1),
+      child: BcPressable(
+        child: GestureDetector(
+          key: ValueKey('ai.turn.open.${turn.id}'),
+          onTap: () =>
+              unawaited(context.push(Routes.aiResultWith(turn.jobId!, idSpec: turn.idSpec))),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(BcRadius.xl),
+            child: Image.file(
+              File(path),
+              fit: BoxFit.contain,
+              cacheWidth: 1080,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => SizedBox(
+                width: BcSize.threadMakingW,
+                height: BcSize.threadMakingH,
+                child: ColoredBox(color: p.surface),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 만드는 중: 내 사진이 흐릿하게 녹아 있고 그 위로 바탕색 막 + 반짝이는 모양들.
-/// 흐림은 아주 작게 풀어 키운 것이라 따로 계산하지 않는다 (발열).
+/// 흐림은 아주 작게 풀어 키운 것이라 따로 계산하지 않는다 (발열). 사진이 없으면 막과 모양만.
 class _Changing extends StatelessWidget {
   const new({required this.photo});
 
-  final String photo;
+  final String? photo;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      Image.file(
-        File(photo),
-        fit: BoxFit.cover,
-        cacheWidth: 14,
-        excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => const SizedBox.expand(),
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
+    final shot = photo;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (shot != null)
+          Image.file(
+            File(shot),
+            fit: BoxFit.cover,
+            cacheWidth: 14,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => const SizedBox.expand(),
+          ),
+        AiWorkingVisual(veil: shot == null ? p.surface : p.canvas.withValues(alpha: 0.6)),
+      ],
+    );
+  }
+}
+
+/// 넣은 사진 크게 보기: 옆으로 넘기고, 아래로 밀거나 ✕ 로 닫는다.
+Future<void> showAiPhotos(BuildContext context, List<String> paths, {int start = 0}) =>
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _PhotoPager(paths: paths, start: start),
       ),
-      AiWorkingVisual(veil: BcTheme.of(context).canvas.withValues(alpha: 0.6)),
-    ],
-  );
+    );
+
+class _PhotoPager extends StatefulWidget {
+  const new({required this.paths, required this.start});
+
+  final List<String> paths;
+  final int start;
+
+  @override
+  State<_PhotoPager> createState() => _PhotoPagerState();
+}
+
+class _PhotoPagerState extends State<_PhotoPager> {
+  late final _pages = PageController(initialPage: widget.start);
+  late int _at = widget.start;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final n = widget.paths.length;
+    return Scaffold(
+      key: const ValueKey('ai.photos'),
+      appBar: BcTopBar(
+        close: true,
+        closeKey: const ValueKey('ai.photos.close'),
+        onClose: () => Navigator.of(context).maybePop(),
+        title: n > 1 ? l.aiPhotoCount(_at + 1, n) : null,
+      ),
+      body: SwipeDismiss(
+        onDismiss: () => Navigator.of(context).maybePop(),
+        child: PageView.builder(
+          controller: _pages,
+          itemCount: n,
+          onPageChanged: (i) => setState(() => _at = i),
+          itemBuilder: (_, i) => Padding(
+            padding: const EdgeInsets.all(BcSpace.lg),
+            child: Image.file(
+              File(widget.paths[i]),
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => ColoredBox(color: p.surface),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 말·결과 밑의 작은 선 아이콘 (닿는 곳은 48).

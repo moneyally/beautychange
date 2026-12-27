@@ -9,9 +9,8 @@ import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
-import 'package:beautychange/features/ai/ai_job_page.dart';
-import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/id_photo/person_mask.dart';
@@ -154,10 +153,12 @@ void main() {
     // 앱의 만들기 단추를 한 번만 누른다.
     await tester.tap(find.byType(FilledButton).last);
     final watch = Stopwatch()..start();
-    await until('기다리는 화면', () => has(find.byType(AiJobPage)));
+    await until('대화 칸', () => app.container.read(aiThreadProvider).isNotEmpty);
     await still(6);
     await shot('3_wait');
-    await until('결과 화면', () => has(find.byType(AiResultPage)), sec: 200);
+    final id = app.container.read(aiThreadProvider).single.id;
+    final toId = find.byKey(ValueKey('ai.turn.idPhoto.$id'));
+    await until('결과', () => has(toId), sec: 200);
     // 눈 확인용 출력.
     // ignore: avoid_print
     print('만드는 데 ${watch.elapsed.inSeconds}초');
@@ -166,7 +167,8 @@ void main() {
     await shot('4_result');
     await tester.runAsync(() => vision.look(path));
     File(path).copySync('test_shots/out/live_gpt.png');
-    await tester.tap(find.byKey(const ValueKey('ai.toIdPhoto')));
+    await tester.ensureVisible(toId);
+    await tester.tap(toId);
     await until('크기 맞추기', () => has(find.byKey(const ValueKey('idPhoto.preview'))));
     await still();
     await shot('5_fit');

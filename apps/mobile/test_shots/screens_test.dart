@@ -51,7 +51,6 @@ final _shots = <(String, String, bool)>[
   ('07_paywall', Routes.paywall, false),
   ('08_ai_template', Routes.aiTemplateWith('film_couple'), false),
   ('08b_ai_template_one', Routes.aiTemplateWith('studio_profile'), false),
-  ('09_ai_job', Routes.aiJobWith('j-run'), false),
   ('10_ai_history', Routes.aiHistory, false),
   ('11_onboarding', Routes.onboarding, true),
   ('11b_age', Routes.onboarding, true),
@@ -192,7 +191,7 @@ void main() {
             .adopt(
               jobId: 'j-run',
               template: 'studio_profile',
-              photo: '${Directory.current.path}/assets/samples/cup_scarf.webp',
+              photos: ['${Directory.current.path}/assets/samples/cup_scarf.webp'],
               prompt: '스튜디오 프로필',
               sentAt: DateTime.now().subtract(const Duration(seconds: 14)),
             );

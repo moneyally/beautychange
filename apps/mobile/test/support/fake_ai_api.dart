@@ -15,6 +15,11 @@ class FakeAiApi implements AiApi {
   int jobCalls = 0;
   final List<AiJobRequest> created = [];
 
+  /// 소담(에이전트)이 쓴 것 (ADR 0075): '지금 하는 일' 한 줄들, 생각 요약, 답.
+  List<String> notes = const [];
+  String? thinking;
+  String? reply;
+
   AiJob _job(String id) => AiJob(
     id: id,
     template: created.lastOrNull?.template ?? 'studio_profile',
@@ -24,6 +29,10 @@ class FakeAiApi implements AiApi {
     results: results,
     error: error,
     expired: false,
+    notes: notes,
+    thinking: thinking,
+    reply: reply,
+    refunded: status == 'done' && results == 0,
   );
 
   @override

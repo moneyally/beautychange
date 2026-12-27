@@ -264,11 +264,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text(en.collageLeaveGo));
       await tester.pumpAndSettle();
-      expect(app.router.state.matchedLocation, isNot(Routes.aiErase));
+      final left = app.router.state.matchedLocation;
+      expect(left, isNot(Routes.aiErase));
       api.gate.complete();
       await tester.pumpAndSettle();
       expect(app.container.read(aiHistoryProvider).single.jobId, 'job-1');
-      expect(app.router.state.matchedLocation, isNot(Routes.aiJob), reason: '나간 사람을 끌고 가지 않는다');
+      expect(app.router.state.matchedLocation, left, reason: '나간 사람을 끌고 가지 않는다');
+      expect(app.container.read(aiThreadProvider), isEmpty, reason: '대화에도 끼워 넣지 않는다');
     });
 
     testWidgets('사진을 못 읽으면 그 이유를 보여 주고 보내기를 막는다', (tester) async {

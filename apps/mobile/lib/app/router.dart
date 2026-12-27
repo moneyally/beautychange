@@ -13,7 +13,6 @@ import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_drawer.dart';
 import 'package:beautychange/features/ai/ai_erase_page.dart';
 import 'package:beautychange/features/ai/ai_history_page.dart';
-import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
 import 'package:beautychange/features/ai/ai_tab_page.dart';
 import 'package:beautychange/features/ai/ai_template_page.dart';
@@ -72,7 +71,6 @@ abstract final class Routes {
   static const idPhoto = '/id-photo';
   static const idPhotoEdit = '/id-photo/edit';
   static const aiTemplate = '/ai/template';
-  static const aiJob = '/ai/job';
   static const aiResult = '/ai/result';
   static const aiHistory = '/ai/history';
   static const aiErase = '/ai/erase';
@@ -149,14 +147,11 @@ abstract final class Routes {
   static String aiEraseWith(String photo) =>
       Uri(path: aiErase, queryParameters: {'photo': photo}).toString();
 
-  /// [fromHistory] = 보관함에서 열었음 → 실패했을 때 [다시 만들기]가 뒤(보관함)가 아니라 그 템플릿으로 간다.
-  static String aiJobWith(String jobId, {bool fromHistory = false, String? idSpec}) => Uri(
-    path: aiJob,
-    queryParameters: {'id': jobId, if (fromHistory) 'from': 'history', 'spec': ?idSpec},
+  /// 결과 크게 보기. [start] = 처음 보일 장 (대화의 격자에서 누른 장).
+  static String aiResultWith(String jobId, {String? idSpec, int start = 0}) => Uri(
+    path: aiResult,
+    queryParameters: {'job': jobId, 'spec': ?idSpec, if (start > 0) 'start': '$start'},
   ).toString();
-
-  static String aiResultWith(String jobId, {String? idSpec}) =>
-      Uri(path: aiResult, queryParameters: {'job': jobId, 'spec': ?idSpec}).toString();
 
   static String paywallFor(EvTrigger trigger) =>
       Uri(path: paywall, queryParameters: {'trigger': trigger.wire}).toString();
@@ -327,21 +322,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: Routes.aiJob,
-        builder: (_, state) => PageWidth(
-          child: AiJobPage(
-            jobId: state.uri.queryParameters['id'] ?? '',
-            fromHistory: state.uri.queryParameters['from'] == 'history',
-            idSpec: state.uri.queryParameters['spec'],
-          ),
-        ),
-      ),
-      GoRoute(
         path: Routes.aiResult,
         builder: (_, state) => PageWidth(
           child: AiResultPage(
             jobId: state.uri.queryParameters['job'] ?? '',
             idSpec: state.uri.queryParameters['spec'],
+            start: int.tryParse(state.uri.queryParameters['start'] ?? '') ?? 0,
           ),
         ),
       ),

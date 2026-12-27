@@ -7,9 +7,9 @@ import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
-import 'package:beautychange/features/ai/ai_job_page.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_thread.dart';
+import 'package:beautychange/features/ai/ai_working_visual.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -148,7 +148,7 @@ void main() {
   }
 
   Future<void> send(WidgetTester t, String text) async {
-    if (key('ai.tab.photoChip').evaluate().isEmpty) {
+    if (key('ai.tab.photoChip.0').evaluate().isEmpty) {
       await t.tap(key('ai.tab.photo'));
       await t.pumpAndSettle();
     }
@@ -170,6 +170,11 @@ void main() {
     expect((req.template, req.prompt, req.variants), ('free_edit', '하늘을 노을로', 1));
     expect(key('ai.tab.stop'), findsOneWidget);
     expect(key('ai.tab.send'), findsNothing);
+    // 소담은 그리기로 정하기 전(첫 한 줄 전)엔 생각만: 물결 칸이 아직 없다.
+    expect(find.byType(AiWorkingVisual), findsNothing);
+    api.notes = ['하늘을 노을로 바꾸는 중이에요'];
+    await until(tester, () => turns(tester).single.notes.isNotEmpty);
+    await tester.pump();
     expect(find.byType(AiWorkingVisual), findsOneWidget);
 
     api
@@ -179,21 +184,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(key('ai.turn.save.0'), findsOneWidget);
     // 결과가 입력창에 붙어 있어서 사진을 다시 안 고르고 이어서 보낸다.
-    expect(key('ai.tab.photoChip'), findsOneWidget);
+    expect(key('ai.tab.photoChip.0'), findsOneWidget);
     final result = box(tester).read(aiHistoryProvider).single.paths.single;
     api
       ..status = 'running'
       ..results = 0;
     await send(tester, '머리는 단발로');
     await until(tester, () => api.created.length == 2);
-    expect(turns(tester).last.photo, result);
+    expect(turns(tester).last.photos, [result]);
     expect(turns(tester), hasLength(2));
     // 끝내기 (움직이는 그림이 남지 않게).
     await tester.tap(key('ai.tab.stop'));
     await tester.pumpAndSettle();
   });
 
-  testWidgets('붙은 결과를 ✕ 로 빼면 새 사진을 골라야 보낼 수 있다', (tester) async {
+  testWidgets('붙은 결과를 ✕ 로 빼면 사진 없이 소담에게 말로 보낸다 (물어보기·새로 그리기)', (tester) async {
     final api = _SlowApi()
       ..gate.complete()
       ..status = 'done'
@@ -203,17 +208,19 @@ void main() {
     await send(tester, '밝게');
     await until(tester, () => turns(tester).single.status == AiTurnStatus.done);
     await tester.pumpAndSettle();
-    await tester.tap(key('ai.tab.photoRemove'));
+    await tester.tap(key('ai.tab.photoRemove.0'));
     await tester.pumpAndSettle();
-    expect(key('ai.tab.photoChip'), findsNothing);
+    expect(key('ai.tab.photoChip.0'), findsNothing);
     final picks = a.systemPicks;
     await tester.enterText(input, '더 밝게');
     await tester.pump();
     await tester.tap(key('ai.tab.send'));
+    await until(tester, () => api.created.length == 2);
+    expect(a.systemPicks, picks, reason: '사진을 고르라고 하지 않는다');
+    expect(api.created.last.images, isEmpty);
+    expect(typed(tester), isEmpty);
+    await until(tester, () => turns(tester).last.status == AiTurnStatus.done);
     await tester.pumpAndSettle();
-    expect(a.systemPicks, picks + 1);
-    expect(api.created, hasLength(1));
-    expect(typed(tester), '더 밝게', reason: '적은 말은 그대로');
     // 새로 시작하면 처음 화면으로.
     await tester.tap(key('ai.tab.new'));
     await tester.pumpAndSettle();
@@ -234,7 +241,7 @@ void main() {
     await tester.tap(key('ai.turn.edit.0'));
     await tester.pumpAndSettle();
     expect(typed(tester), '바닷가로');
-    expect(key('ai.tab.photoChip'), findsOneWidget);
+    expect(key('ai.tab.photoChip.0'), findsOneWidget);
   });
 
   testWidgets('크레딧을 못 돌려받았으면 그렇게 말한다', (tester) async {
@@ -327,9 +334,9 @@ void main() {
       final thread = c.read(aiThreadProvider.notifier);
       final edit = c.read(aiFreeEditProvider)!;
       c.listen(aiThreadProvider, (_, _) {});
-      await thread.send(template: edit, photo: photo, prompt: 'A');
+      await thread.send(template: edit, photos: [photo], prompt: 'A');
       final stopping = thread.stop();
-      await thread.send(template: edit, photo: photo, prompt: 'B');
+      await thread.send(template: edit, photos: [photo], prompt: 'B');
       expect(c.read(aiThreadProvider).last.status, AiTurnStatus.making);
       api.gate.complete();
       expect(await stopping, reaches);
@@ -367,21 +374,6 @@ void main() {
     await tester.tap(key('ai.tab.stop'));
     await until(tester, () => turns(tester).single.status == AiTurnStatus.done);
     expect(api.canceled, isEmpty);
-  });
-
-  testWidgets('템플릿 만드는 중 화면의 멈추기: 앞 화면으로 돌아가고 실패로 안 보인다', (tester) async {
-    final api = FakeAiApi();
-    final a = app(api);
-    await a.pump(tester, location: Routes.aiTemplateWith('studio_profile'));
-    unawaited(a.router.push(Routes.aiJobWith('j')));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(key('ai.job.stop'));
-    await tester.pumpAndSettle();
-    expect(api.canceled, ['j']);
-    expect(find.text(en.aiStoppedRefund), findsOneWidget);
-    expect(find.text(en.aiFailed), findsNothing);
-    expect(find.byType(AiJobPage), findsNothing);
   });
 
   testWidgets('길게 적으면 입력창이 여섯 줄까지 늘고, 크게 쓰기에서 고친 글이 그대로 남는다', (tester) async {

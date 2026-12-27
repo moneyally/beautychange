@@ -57,6 +57,20 @@ Future<bool> ensureAiConsent(
   return true;
 }
 
+/// 소담에게 사진을 두 장 넘게 보낼 때: 함께 나오는 사람에게 동의를 받았는지 (AI 기능 이용 정책 제4조).
+/// 매번 묻는다 — 사진마다 사람이 다르다.
+Future<bool> confirmOthersConsent(BuildContext context) async {
+  final l = AppLocalizations.of(context);
+  final ok = await showBcSheet(
+    context,
+    title: l.aiOthersConsentTitle,
+    body: l.aiConsentOther,
+    primary: l.aiOthersConsentButton,
+    secondary: l.commonCancel,
+  );
+  return ok == true;
+}
+
 /// 결과 장 수 선택지 (aiMaxVariants 까지).
 const aiVariantChoices = [1, 2, 4];
 
@@ -156,24 +170,20 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
       );
       if (!mounted) return;
       _changed();
-      // 증명사진에서 왔으면 끝나고 증명사진 크기로 맞춰야 해서 작업 화면으로 간다.
-      // (작업을 보냈다 = AI 서버가 있다 = AI 탭도 있다.)
-      if (widget.idSpec != null) {
-        unawaited(context.push(Routes.aiJobWith(job.id, idSpec: widget.idSpec)));
-        return;
-      }
-      // 그 밖은 AI 대화창 안에서 바로 만들고 그 자리에서 저장·공유한다 (오너 2026-12-27).
+      // 대화창 안에서 바로 만들고 그 자리에서 저장·공유한다 (오너 2026-12-27). (작업을 보냈다 = AI 서버가 있다 = AI 탭도 있다.)
+      // 증명사진에서 왔으면 다 된 칸에 '증명사진으로 맞추기'가 붙는다.
       final typed = _prompt.text.trim();
       ref
           .read(aiThreadProvider.notifier)
           .adopt(
             jobId: job.id,
             template: t.id,
-            photo: _photos.first!,
+            photos: [for (final p in _photos) ?p],
             prompt: typed.isEmpty
                 ? aiTemplateLabel(l, t.id)
                 : '${aiTemplateLabel(l, t.id)} · $typed',
             sentAt: sentAt,
+            idSpec: widget.idSpec,
           );
       context.go(Routes.ai);
     } on Object catch (e) {

@@ -159,6 +159,17 @@ class AiJobs {
       return e;
     }
     if (job.expired) return await history.markStatus(jobId, 'expired');
+    if (job.results == 0) {
+      // 소담이 그림 없이 말로만 답했다 (ADR 0075): 보관함에 남길 사진이 없고, 크레딧은 돌려받았다.
+      await history.remove(jobId);
+      _ref.invalidate(aiCreditsProvider);
+      return AiHistoryEntry(
+        jobId: jobId,
+        template: job.template,
+        createdAt: DateTime.now(),
+        status: 'done',
+      );
+    }
     final images = [for (var i = 0; i < job.results; i++) await api.result(jobId, i)];
     return await history.finished(jobId, images);
   }
@@ -206,6 +217,12 @@ enum AiProblem {
 
   /// 지금 계정으로는 서버에서 못 찾는 작업.
   missing,
+
+  /// 보관 시간이 지나 서버에서 지운 작업.
+  expired,
+
+  /// 소담 하루 횟수를 다 썼다.
+  dailyLimit,
   other,
 }
 
@@ -220,6 +237,7 @@ AiProblem aiProblemOf(Object e) => switch (e) {
     AiProblem.photo,
   AiApiException(code: 'template_paused') => AiProblem.paused,
   AiApiException(code: 'not_found') => AiProblem.missing,
+  AiApiException(code: 'daily_limit') => AiProblem.dailyLimit,
   AiApiException(code: 'consent_required') => AiProblem.consent,
   AiApiException(code: 'prompt_required') => AiProblem.prompt,
   AiApiException(code: 'mask_required' || 'bad_mask' || 'mask_not_allowed') => AiProblem.mask,

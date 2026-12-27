@@ -1,12 +1,11 @@
 // 결제 상태: 승인 대기, 스토어가 뒤늦게 알려 준 권한, PRO 를 우리 서버 사용자로 묶기, 남은 크레딧 새로 읽기.
-import 'dart:async';
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
-import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,18 +129,24 @@ void main() {
       final app = TestApp(aiApi: api, extraPrefs: consent);
       await app.pump(tester, location: Routes.aiTemplateWith('studio_profile'));
       expect(find.text(en.aiOutOfCredits), findsOneWidget);
-      unawaited(app.router.push(Routes.aiJobWith('j1')));
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      // 다른 곳에서 돌던 작업이 실패해 크레딧을 돌려받는다.
+      app.container
+          .read(aiThreadProvider.notifier)
+          .adopt(
+            jobId: 'j1',
+            template: 'studio_profile',
+            photos: const [],
+            prompt: 'x',
+            sentAt: DateTime.utc(2026),
+          );
       api
         ..status = 'failed'
         ..balance = 50;
-      await tester.pump(const Duration(seconds: 2));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('ai.job.retry')));
-      await tester.pumpAndSettle();
-      expect(app.container.read(aiHistoryProvider).single.status, 'failed');
+      expect(app.container.read(aiThreadProvider).single.status, AiTurnStatus.failed);
       expect(find.text(en.aiOutOfCredits), findsNothing);
     });
 

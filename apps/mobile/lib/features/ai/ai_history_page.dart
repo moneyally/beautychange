@@ -11,6 +11,7 @@ import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
+import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -123,7 +124,7 @@ class _AiHistoryViewState extends ConsumerState<AiHistoryView> {
                 label: [label, ?status].join(' · '),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(BcRadius.lg),
-                  onTap: openAiEntry(context, e),
+                  onTap: openAiEntry(context, ref, e),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(BcRadius.lg),
                     child: Stack(
@@ -180,14 +181,26 @@ class _AiHistoryViewState extends ConsumerState<AiHistoryView> {
   }
 }
 
-/// 보관함 한 칸을 눌렀을 때 (보관함 화면·AI 서랍 공통): 다 된 건 결과, 만드는 중은 진행 화면,
+/// 보관함 한 칸을 눌렀을 때 (보관함 화면·AI 서랍 공통): 다 된 건 크게 보기, 만드는 중은 대화로 붙여 이어서 보기,
 /// 실패한 건 새로 만들 곳으로 (빈 탭 금지) — 템플릿 화면, 말로 고치기·지우기는 AI 탭.
-VoidCallback? openAiEntry(BuildContext context, AiHistoryEntry e) => switch (e.status) {
-  'done' => () => context.push(Routes.aiResultWith(e.jobId)),
-  'pending' => () => context.push(Routes.aiJobWith(e.jobId, fromHistory: true)),
-  _ => switch (aiRetryLocation(e.template)) {
-    final String to when to == Routes.ai => () => context.go(to),
-    final String to => () => context.push(to),
-    null => null,
-  },
-};
+VoidCallback? openAiEntry(BuildContext context, WidgetRef ref, AiHistoryEntry e) =>
+    switch (e.status) {
+      'done' => () => context.push(Routes.aiResultWith(e.jobId)),
+      'pending' => () {
+        ref
+            .read(aiThreadProvider.notifier)
+            .adopt(
+              jobId: e.jobId,
+              template: e.template,
+              photos: const [],
+              prompt: aiTemplateLabel(AppLocalizations.of(context), e.template),
+              sentAt: e.createdAt,
+            );
+        context.go(Routes.ai);
+      },
+      _ => switch (aiRetryLocation(e.template)) {
+        final String to when to == Routes.ai => () => context.go(to),
+        final String to => () => context.push(to),
+        null => null,
+      },
+    };

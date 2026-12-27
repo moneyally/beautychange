@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:beauty_engine/beauty_engine.dart';
@@ -22,6 +23,7 @@ import 'package:beautychange/core/storage/temp_files.dart';
 import 'package:beautychange/core/widgets/photo_source.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/ai/prompt_paste.dart';
 import 'package:beautychange/features/editor/face_parts.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/home/launch_film.dart';
@@ -282,6 +284,7 @@ class TestApp {
     this.aiApi,
     this.tempFiles,
     this.extraOverrides = const [],
+    this.clipboardImage,
     this.extraPrefs = const {},
     this.launchFilm = false,
     this.faceLocator = const NoFaceLocator(),
@@ -361,6 +364,9 @@ class TestApp {
 
   /// 화면 하나만 쓰는 대체 주입 (지우기 사진 읽기 등).
   final List<Override> extraOverrides;
+
+  /// 클립보드에 복사해 둔 사진 (기본 = 없음). 시험 기계엔 클립보드 플러그인이 없어서 늘 가짜로 둔다.
+  final Future<Uint8List?> Function()? clipboardImage;
 
   /// 출시 기념 필름 창 (기본 = 안 뜸 — 홈을 여는 시험을 가리지 않게).
   final bool launchFilm;
@@ -444,6 +450,7 @@ class TestApp {
         appDirsProvider.overrideWith((ref) async => dirs),
         analyticsSinkProvider.overrideWithValue(analytics),
         tempFilesProvider.overrideWithValue(tempFiles ?? TempFiles(() async => const [])),
+        clipboardImageProvider.overrideWithValue(clipboardImage ?? () async => null),
         ...extraOverrides,
         faceLocatorProvider.overrideWithValue(faceLocator),
         facePartsFinderProvider.overrideWithValue(facePartsFinder),

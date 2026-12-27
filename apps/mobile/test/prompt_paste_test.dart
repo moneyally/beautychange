@@ -55,7 +55,7 @@ void main() {
     await TestApp(aiApi: FakeAiApi()).pump(tester, location: Routes.ai);
     await tester.tap(paste);
     await tester.pumpAndSettle();
-    expect(find.text(en.aiPasteEmptyToast), findsOneWidget);
+    expect(find.text(en.aiPasteNothingToast), findsOneWidget, reason: 'AI 탭은 사진도 붙는 칸');
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     clipboard(tester, '👩‍👩‍👧' * (aiPromptMaxChars + 5));

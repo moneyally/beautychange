@@ -7,7 +7,6 @@ import 'package:beautychange/features/ai/ai_ask_card.dart';
 import 'package:beautychange/features/ai/ai_composer.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_thread.dart';
-import 'package:beautychange/features/ai/prompt_paste.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,10 +83,7 @@ void main() {
     final app = TestApp(
       aiApi: api,
       extraPrefs: {galleryPromptedKey: true, 'ai.consent.v1': true},
-      extraOverrides: [
-        aiJobsProvider.overrideWith((ref) => _Jobs(ref, api)),
-        clipboardImageProvider.overrideWithValue(() async => null),
-      ],
+      extraOverrides: [aiJobsProvider.overrideWith((ref) => _Jobs(ref, api))],
     );
     await app.pump(tester);
     app.router.go(Routes.ai);

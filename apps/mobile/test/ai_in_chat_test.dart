@@ -145,10 +145,7 @@ void main() {
       final app = TestApp(
         aiApi: api,
         extraPrefs: {galleryPromptedKey: true, 'ai.consent.v1': true},
-        extraOverrides: [
-          aiJobsProvider.overrideWith((ref) => _NoResizeJobs(ref, api)),
-          clipboardImageProvider.overrideWithValue(() async => null),
-        ],
+        extraOverrides: [aiJobsProvider.overrideWith((ref) => _NoResizeJobs(ref, api))],
       )..systemPicksResult = picks;
       await app.pump(tester);
       app.router.go(Routes.ai);
@@ -252,10 +249,8 @@ void main() {
       final app = TestApp(
         aiApi: api,
         extraPrefs: {galleryPromptedKey: true, 'ai.consent.v1': true},
+        clipboardImage: () async => Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1]),
         extraOverrides: [
-          clipboardImageProvider.overrideWithValue(
-            () async => Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1]),
-          ),
           pastedPhotoStoreProvider.overrideWithValue((b) async => '/fake/pasted-${n++}.png'),
         ],
       );
@@ -286,9 +281,7 @@ void main() {
       final app = TestApp(
         aiApi: FakeAiApi(),
         extraPrefs: {galleryPromptedKey: true, 'ai.consent.v1': true},
-        extraOverrides: [
-          clipboardImageProvider.overrideWithValue(() async => Uint8List.fromList([1, 2, 3])),
-        ],
+        clipboardImage: () async => Uint8List.fromList([1, 2, 3]),
       );
       await app.pump(tester);
       app.router.go(Routes.ai);

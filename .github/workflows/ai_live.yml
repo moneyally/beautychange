@@ -51,8 +51,10 @@ jobs:
           disk-size: 6000M
           disable-animations: false
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
+          # 막 켜진 폰은 저장소가 늦게 붙는다 (2026-12-27 실제: secure_mkdirs 실패) → 붙을 때까지 기다린다.
           # 가상 인물 사진(우리가 만든 견본, 실제 사람 아님)을 앨범에 넣어 둔다 → 앱 격자에서 고른다.
           script: |
+            for i in $(seq 60); do adb shell mkdir -p /sdcard/Pictures 2>/dev/null && adb shell ls /sdcard/Pictures >/dev/null 2>&1 && break; sleep 3; done
             adb push apps/mobile/assets/brand/face_model.webp /sdcard/Pictures/face_model.webp
             adb shell content call --uri content://media --method scan_volume --arg external_primary
             sleep 3

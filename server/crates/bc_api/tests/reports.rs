@@ -553,3 +553,29 @@ async fn 사용자가_말을_적는_템플릿은_신고로_안_멈춘다() {
     }
     assert_eq!(paused(&env).await, json!([]));
 }
+
+/// 운영자 요금 보기 (소담 `.사용량`): 운영자 토큰으로만, 날·모델·쓰임새마다 달러와 캐시 적중 비율.
+#[tokio::test]
+async fn 운영자는_토큰으로만_ai_요금을_본다() {
+    let env = env(true).await;
+    assert_eq!(
+        admin(&env, "GET", "/v1/admin/ai/usage", None, None).await.0,
+        401
+    );
+    sqlx::query(
+        "INSERT INTO ai_usage (day, model, purpose, input, cached, written, output, calls, micro)
+         VALUES ($1, 'gpt-6-luna', 'agent', 10000, 7500, 0, 400, 3, 250000)",
+    )
+    .bind(bc_api::ai::usage::today())
+    .execute(&env.db)
+    .await
+    .unwrap();
+    let (s, v) = admin(&env, "GET", "/v1/admin/ai/usage?days=1", Some(ADMIN), None).await;
+    assert_eq!(s, 200, "{v}");
+    let row = &v["items"][0];
+    assert_eq!(row["purpose"], "agent");
+    assert_eq!(row["cache_rate"], 0.75);
+    assert_eq!(row["usd"], 0.25);
+    assert_eq!(v["today_usd"], 0.25);
+    assert!(v["daily_usd"].as_f64().unwrap() > 0.0);
+}

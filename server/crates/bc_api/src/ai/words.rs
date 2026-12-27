@@ -274,7 +274,17 @@ impl AiService {
                 .execute(&self.db)
                 .await?;
         }
-        let answer = match self.words.ask(cat.body(&ask)).await {
+        self.money_room(Some(user)).await?;
+        let meter = std::sync::Arc::new(super::usage::Meter::default());
+        let asked = super::usage::metered(
+            meter.clone(),
+            super::usage::purpose("effect", self.words.ask(cat.body(&ask))),
+        )
+        .await;
+        if let Err(e) = meter.save(&self.db, None).await {
+            tracing::error!(error = ?e, "말로 효과 요금을 적지 못함");
+        }
+        let answer = match asked {
             Ok(text) => cat.read(&ask, &text),
             // 거절된 말은 못 알아들은 말과 같다: 놓을 조각이 없다.
             Err(EditError::Blocked) => Some(Answer {

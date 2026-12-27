@@ -854,6 +854,7 @@ void main() {
     const base = '''
 defaults: {model: m, quality: medium, rules: [Keep faces.]}
 limits: {prompt_max_chars: 100, max_variants: 4, max_input_bytes: 1000000}
+costs: {cache_write_mult: 1.25, daily_usd: 10, user_daily_usd: 1, prices: {m: [8, 2, 30], m1: [0.1, 0.01, 0.5], m2: [0.1, 0.01, 0.5]}}
 sizes: {portrait: 1024x1536, square: 1024x1024, landscape: 1536x1024}
 categories: [{id: profile, label: aiTplCatProfile}]
 templates:
@@ -966,6 +967,28 @@ $base  - id: edit
         errors,
       );
       expect(errors.join(), contains('소담 템플릿은'));
+    });
+
+    test('요금(costs): 서버 목록에 실리고, 쓰는 모델 요금이 없거나 한도가 거꾸로면 막는다', () {
+      final server = jsonDecode(serverJson(spec)) as Map<String, Object?>;
+      final costs = server['costs']! as Map;
+      expect(costs['prices'], containsPair(spec.model, hasLength(3)), reason: '저장소 그림 모델 요금');
+      expect(costs['user_daily_usd'], spec.userDailyUsd);
+      final errors = <String>[];
+      AiTemplatesSpec.parse(loadYamlMap(base.replaceFirst('m: [8, 2, 30], ', '')), errors);
+      expect(errors.join(), contains('쓰는 모델 m 의 요금'));
+      errors.clear();
+      AiTemplatesSpec.parse(
+        loadYamlMap(base.replaceFirst('user_daily_usd: 1', 'user_daily_usd: 99')),
+        errors,
+      );
+      expect(errors.join(), contains('하루 한도'));
+      errors.clear();
+      AiTemplatesSpec.parse(
+        loadYamlMap(base.replaceFirst('m: [8, 2, 30]', 'm: [1, 2, 3]')),
+        errors,
+      );
+      expect(errors.join(), contains('캐시 입력이 입력보다'));
     });
 
     test('지우기(mask): 앱·서버 목록에 mask 가 실리고, 사진 칸 둘·더 적기와 같이 쓰면 막는다', () {

@@ -13,6 +13,33 @@
     "daily": 40,
     "rules": "Keep every person's face, identity, skin tone, age and body shape exactly as in their photo.\nDo not slim faces or bodies, enlarge eyes, or change facial features.\nPhotorealistic photograph. No text, no logos, no watermark, no frames unless the layout asks for them."
   },
+  "costs": {
+    "cache_write_mult": 1.25,
+    "daily_usd": 50.0,
+    "user_daily_usd": 2.0,
+    "prices": {
+      "gpt-6-luna": [
+        0.1,
+        0.01,
+        0.5
+      ],
+      "gpt-5.4-mini": [
+        0.75,
+        0.075,
+        4.5
+      ],
+      "gpt-image-2.5-sunburst": [
+        8.0,
+        2.0,
+        30.0
+      ],
+      "gpt-image-2.5-flare": [
+        8.0,
+        2.0,
+        30.0
+      ]
+    }
+  },
   "templates": {
     "studio_profile": {
       "inputs": 1,

@@ -10,6 +10,7 @@ use bc_api::{
         AiService, agent,
         crypto::EncryptedStorage,
         openai::{EditError, EditRequest, ImageEditor},
+        usage,
         words::{Chunk, TextModel},
     },
     router,
@@ -32,8 +33,10 @@ struct Script {
 
 impl TextModel for Script {
     fn ask(&self, body: Value) -> BoxFut<'_, Result<String, EditError>> {
+        let model = body["model"].as_str().unwrap_or_default().to_string();
         self.helped.lock().unwrap().push(body);
-        Box::pin(async {
+        Box::pin(async move {
+            usage::record(&model, &json!({ "input_tokens": 200, "output_tokens": 20 }));
             Ok(
                 json!({ "ko": "앞머리 길이를 보고 있어요", "s": "앞머리만 내리는 중이에요" })
                     .to_string(),
@@ -53,7 +56,16 @@ impl TextModel for Script {
         } else {
             r[0].clone()
         };
+        let model = self.asked.lock().unwrap().last().unwrap()["model"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
         Box::pin(async move {
+            usage::record(
+                &model,
+                &json!({ "input_tokens": 3000, "output_tokens": 100,
+                    "input_tokens_details": { "cached_tokens": 2000 } }),
+            );
             for o in out["output"].as_array().unwrap() {
                 if let Some(s) = o["summary"][0]["text"].as_str() {
                     on(Chunk::Summary(s));
@@ -80,10 +92,15 @@ struct Painter {
 
 impl ImageEditor for Painter {
     fn edit(&self, req: EditRequest) -> BoxFut<'_, Result<Vec<Vec<u8>>, EditError>> {
+        let model = req.model.clone();
         self.edits.lock().unwrap().push(req);
         let fail = std::mem::take(&mut *self.fail_once.lock().unwrap());
         let blocked = *self.blocked.lock().unwrap();
         Box::pin(async move {
+            usage::record(
+                &model,
+                &json!({ "input_tokens": 500, "output_tokens": 1500 }),
+            );
             if blocked {
                 Err(EditError::Blocked)
             } else if fail {
@@ -701,6 +718,115 @@ async fn 잠깐_오류로_다시_할_때_생각은_다시_하지_않고_정한_�
     let edits = env.painter.edits.lock().unwrap();
     assert_eq!(edits.len(), 2);
     assert_eq!(edits[0].prompt, edits[1].prompt);
+}
+
+/// 소담 llm._record·_check_budget: 작업마다 쓴 요금을 작업과 하루 표에 적고, 하루 달러 상한을 넘으면 새 요청을 막는다.
+#[tokio::test]
+async fn 쓴_요금을_작업과_하루_표에_적고_하루_상한을_넘으면_막는다() {
+    let env = env(vec![
+        draw_round("Make the sky a sunset in image 1.", &[]),
+        say("노을로 바꿨어요."),
+    ])
+    .await;
+    let t = device(&env, 5).await;
+    let (_, v) = send(&env, &t, "하늘을 노을로", &[png(64, 64)], false).await;
+    let id: Uuid = v["id"].as_str().unwrap().parse().unwrap();
+    assert!(env.svc.work_once().await.unwrap());
+    let rows: Vec<(String, i32, i64)> = sqlx::query_as(
+        "SELECT purpose, calls, micro FROM ai_usage WHERE day = $1 ORDER BY purpose",
+    )
+    .bind(usage::today())
+    .fetch_all(&env.db)
+    .await
+    .unwrap();
+    let purposes: Vec<&str> = rows.iter().map(|r| r.0.as_str()).collect();
+    assert_eq!(purposes, ["agent", "helper", "image"], "{rows:?}");
+    assert_eq!(rows[0].1, 2, "생각 라운드 둘 (그리기 + 마무리)");
+    let cost: i64 = sqlx::query_scalar("SELECT cost_micro FROM ai_jobs WHERE id = $1")
+        .bind(id)
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    let day: i64 = rows.iter().map(|r| r.2).sum();
+    assert_eq!(cost, day, "작업 요금 = 그날 쌓인 것");
+    let c = usage::costs();
+    let image = c.micro(
+        &bc_api::ai::templates::catalog().model,
+        usage::Tokens {
+            input: 500,
+            output: 1500,
+            ..Default::default()
+        },
+    );
+    assert_eq!(rows[2].2, image, "그림 모델 요금표로");
+
+    // 한 사람 하루 상한을 넘으면 그날은 막는다.
+    sqlx::query("UPDATE ai_jobs SET cost_micro = $2 WHERE id = $1")
+        .bind(id)
+        .bind(c.user_daily_micro())
+        .execute(&env.db)
+        .await
+        .unwrap();
+    let (s, v) = send(&env, &t, "또", &[], false).await;
+    assert_eq!(
+        (s, v["error"]["code"].as_str()),
+        (429, Some("daily_limit")),
+        "{v}"
+    );
+    // 서버 전체 상한을 넘으면 다른 사람도 잠깐 막는다.
+    let other = device(&env, 5).await;
+    assert_eq!(send(&env, &other, "안녕", &[], false).await.0, 202);
+    sqlx::query("UPDATE ai_usage SET micro = $2 WHERE day = $1 AND purpose = 'image'")
+        .bind(usage::today())
+        .bind(c.daily_micro())
+        .execute(&env.db)
+        .await
+        .unwrap();
+    let (s, v) = send(&env, &other, "안녕", &[], false).await;
+    assert_eq!(
+        (s, v["error"]["code"].as_str()),
+        (503, Some("ai_busy")),
+        "{v}"
+    );
+    // 줄 서 있던 것도 만들지 않고 돌려준다.
+    let before = credits(&env, &other).await;
+    let asked = env.words.asked.lock().unwrap().len();
+    assert!(env.svc.work_once().await.unwrap());
+    assert_eq!(credits(&env, &other).await, before + 1, "돌려받는다");
+    assert_eq!(
+        env.words.asked.lock().unwrap().len(),
+        asked,
+        "모델을 부르지 않는다"
+    );
+}
+
+/// 그림을 받은 뒤 마무리 답이 실패해도 작업을 실패로 돌리지 않는다: 다시 하면 그림을 또 그려 값을 두 번 낸다.
+#[tokio::test]
+async fn 그림을_받은_뒤_답이_실패해도_그림으로_끝내고_다시_그리지_않는다() {
+    let env = env(vec![
+        draw_round("Make the sky a sunset in image 1.", &[]),
+        json!({ "output": [], "fail": true }),
+    ])
+    .await;
+    let t = device(&env, 1).await;
+    let (_, v) = send(&env, &t, "하늘을 노을로", &[png(64, 64)], false).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    assert!(env.svc.work_once().await.unwrap());
+    let st = view(&env, &t, &id).await;
+    assert_eq!(st["status"], "done", "{st}");
+    assert_eq!(st["results"], 1);
+    assert_eq!(
+        st["reply"],
+        agent::MADE_REPLY,
+        "쓰다 끊긴 글 대신 정한 한 줄"
+    );
+    assert_eq!(st["refunded"], false);
+    sqlx::query("UPDATE ai_jobs SET run_after = now()")
+        .execute(&env.db)
+        .await
+        .unwrap();
+    assert!(!env.svc.work_once().await.unwrap(), "다시 할 일이 없다");
+    assert_eq!(env.painter.edits.lock().unwrap().len(), 1, "그림은 한 번만");
 }
 
 #[tokio::test]

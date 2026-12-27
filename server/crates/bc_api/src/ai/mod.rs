@@ -17,6 +17,7 @@ pub mod openai;
 pub mod popular;
 pub mod reports;
 pub mod templates;
+pub mod usage;
 pub mod words;
 
 use crate::{
@@ -261,6 +262,7 @@ impl AiService {
             self.agent_room(user, &req.template, cat.agent.daily)
                 .await?;
         }
+        self.money_room(Some(user)).await?;
 
         let id = Uuid::now_v7();
         if let Err(e) = self.keep_inputs(id, &req, &kinds).await {
@@ -312,6 +314,20 @@ impl AiService {
             return Err(ApiError::AiBusy);
         }
         if mine >= daily {
+            return Err(ApiError::DailyLimit);
+        }
+        Ok(())
+    }
+
+    /// 하루 달러 상한 (소담 llm._check_budget): 서버 전체 넘으면 잠깐 막고, 한 사람 넘으면 그날은 막는다.
+    pub(crate) async fn money_room(&self, user: Option<Uuid>) -> Result<(), ApiError> {
+        let c = usage::costs();
+        let (all, mine) = usage::spent(&self.db, user).await?;
+        if all >= c.daily_micro() {
+            tracing::error!(spent = all, "AI: 오늘 서버 전체 달러 상한을 다 썼어요");
+            return Err(ApiError::AiBusy);
+        }
+        if mine >= c.user_daily_micro() {
             return Err(ApiError::DailyLimit);
         }
         Ok(())
@@ -576,13 +592,21 @@ impl AiService {
         let Some(job) = q.claim(&[JOB_KIND], LEASE).await? else {
             return Ok(false);
         };
+        // 줄 서 있는 동안 서버 하루 상한을 넘었으면 만들지 않고 돌려준다 (소담: 부르기 전마다 예산 확인).
+        if let Err(ApiError::AiBusy) = self.money_room(None).await {
+            self.give_up(&job, "budget").await?;
+            return Ok(true);
+        }
+        let meter = Arc::new(usage::Meter::default());
         let made = tokio::select! {
-            made = self.run(&job) => made,
+            made = usage::metered(meter.clone(), self.run(&job)) => made,
             () = self.stopped(job.id) => {
+                self.save_usage(&meter, job.id).await;
                 self.drop_if_stopped(job.id).await?;
                 return Ok(true);
             }
         };
+        self.save_usage(&meter, job.id).await;
         match made {
             Ok(images) => {
                 if let Err(e) = self.keep_outputs(job.id, &images).await {
@@ -617,6 +641,13 @@ impl AiService {
             Err(e) => self.give_up(&job, &e.to_string()).await?,
         }
         Ok(true)
+    }
+
+    /// 요금 기록. 못 적어도 작업 결과는 그대로 (기록 실패로 사용자가 잃는 것이 없게).
+    async fn save_usage(&self, meter: &usage::Meter, job: Uuid) {
+        if let Err(e) = meter.save(&self.db, Some(job)).await {
+            tracing::error!(job = %job, error = ?e, "AI 요금을 적지 못함");
+        }
     }
 
     async fn keep_outputs(&self, id: Uuid, images: &[Vec<u8>]) -> anyhow::Result<()> {
@@ -692,8 +723,9 @@ impl AiService {
         if t.mask && mask.is_none() {
             return Err(EditError::Fatal("지우기 작업에 칠한 곳이 없어요".into()));
         }
-        self.editor
-            .edit(EditRequest {
+        usage::purpose(
+            "template",
+            self.editor.edit(EditRequest {
                 model: cat.model.clone(),
                 prompt: templates::final_prompt(t, p["prompt"].as_str()),
                 size: templates::output_size(t, first),
@@ -701,8 +733,9 @@ impl AiService {
                 n: p["variants"].as_u64().unwrap_or(1) as u32,
                 images,
                 mask,
-            })
-            .await
+            }),
+        )
+        .await
     }
 
     /// 소담 한 마디 (ADR 0075): 생각 → 적어 두기 → 그리기(정했으면). 다시 하는 작업이면 적어 둔 생각을 다시 쓴다

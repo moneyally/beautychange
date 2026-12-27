@@ -11,6 +11,8 @@ pub struct Catalog {
     pub max_variants: u32,
     pub max_input_bytes: usize,
     pub agent: AgentSpec,
+    /// 요금표·하루 달러 상한 (ai_templates.yaml costs).
+    pub costs: super::usage::Costs,
     pub templates: HashMap<String, Template>,
 }
 

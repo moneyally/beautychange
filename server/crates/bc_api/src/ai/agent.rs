@@ -39,6 +39,11 @@ pub const CALL_CAP: Duration = Duration::from_secs(60);
 pub const THINK_GAP: Duration = Duration::from_millis(1200);
 /// 한 마디에서 생각을 한국어로 옮기는 최대 횟수 (작은 모델 요금 상한).
 pub const MAX_TRANSLATIONS: usize = 8;
+/// 한 마디 전체 벽시계 상한 (소담 DEADLINE). 그림을 받은 뒤 이걸 넘기면 더 묻지 않고 그림으로 끝낸다.
+/// 임대 [super::LEASE] 420초 안: 생각 몇 번 + 그림 최대 170초 + 마무리.
+pub const DEADLINE: Duration = Duration::from_secs(240);
+/// 그림은 받았는데 마무리 답을 못 받았을 때의 답.
+pub const MADE_REPLY: &str = "바꿔 봤어요. 마음에 안 드는 곳이 있으면 말해 줘요.";
 /// 진행 줄 한 줄 수·길이, 답·생각·그림 지시문 길이 (보이는 글자).
 pub const MAX_NOTES: usize = 4;
 pub const NOTE_CHARS: usize = 40;
@@ -664,10 +669,13 @@ fn helper_body(model: &str, system: &str, user: &str, key: &str) -> Value {
 
 async fn helper(ctx: &Ctx<'_>, system: &str, user: &str, key: &str) -> Option<String> {
     let body = helper_body(ctx.helper, system, user, key);
-    let text = tokio::time::timeout(Duration::from_secs(15), ctx.brain.ask(body))
-        .await
-        .ok()?
-        .ok()?;
+    let text = tokio::time::timeout(
+        Duration::from_secs(15),
+        super::usage::purpose("helper", ctx.brain.ask(body)),
+    )
+    .await
+    .ok()?
+    .ok()?;
     let v: Value = serde_json::from_str(&text).ok()?;
     let s = v[key].as_str()?.trim().to_string();
     (!s.is_empty()).then_some(s)
@@ -731,7 +739,7 @@ async fn ask_round(
                 Chunk::Text(t) => l.text.push_str(t),
             }
         };
-        let call = ctx.brain.respond(body, &on);
+        let call = super::usage::purpose("agent", ctx.brain.respond(body, &on));
         let ticker = async {
             loop {
                 tokio::time::sleep(THINK_GAP).await;
@@ -825,20 +833,22 @@ async fn draw(
         mask: None,
     };
     if req.images.is_empty() {
-        ctx.painter.generate(req).await
+        super::usage::purpose("image", ctx.painter.generate(req)).await
     } else {
-        ctx.painter.edit(req).await
+        super::usage::purpose("image", ctx.painter.edit(req)).await
     }
 }
 
 /// 마무리 답 한 번 (도구 없이). 실패해도 그림은 버리지 않는다.
-async fn closing(ctx: &Ctx<'_>, live: &Arc<Mutex<Live>>, input: &[Value]) {
+async fn closing(ctx: &Ctx<'_>, live: &Arc<Mutex<Live>>, input: &[Value], made: bool) {
     match ask_round(ctx, live, input, false).await {
         Ok(r) if !r.text.trim().is_empty() && !has_code(&r.text) => {
             live.lock().unwrap().turn.reply = clip(r.text.trim(), REPLY_CHARS);
         }
+        // 쓰다 끊긴 글을 남기지 않는다.
+        Ok(_) | Err(_) if made => live.lock().unwrap().turn.reply = MADE_REPLY.into(),
         Ok(_) => {}
-        Err(e) => tracing::warn!(error = %e, "소담 마무리 답 실패 (그림은 그대로)"),
+        Err(e) => tracing::warn!(error = %e, "소담 마무리 답 실패"),
     }
 }
 
@@ -913,6 +923,13 @@ async fn make_image(
     }
 }
 
+/// 그림은 받았는데 마무리 답을 못 받았다: 쓰다 만 글 대신 정한 한 줄로 끝낸다.
+async fn keep_made(ctx: &Ctx<'_>, live: &Mutex<Live>, made: Option<Vec<Vec<u8>>>) -> Vec<Vec<u8>> {
+    live.lock().unwrap().turn.reply = MADE_REPLY.into();
+    save(ctx, live).await;
+    made.unwrap_or_default()
+}
+
 /// 한 마디 처리 → 결과 그림 (0장이면 말로만 답함 → 부른 쪽이 크레딧을 돌려준다).
 pub async fn run(ctx: &Ctx<'_>) -> Result<Vec<Vec<u8>>, EditError> {
     let live = Arc::new(Mutex::new(Live {
@@ -934,16 +951,32 @@ pub async fn run(ctx: &Ctx<'_>) -> Result<Vec<Vec<u8>>, EditError> {
         input.push(json!({ "role": "system", "content": format!(
             "You already called make_image and it returned the picture for this: {}. Reply now about what you changed.",
             fence("tool_result", &prompt)) }));
-        closing(ctx, &live, &input).await;
+        closing(ctx, &live, &input, true).await;
         save(ctx, &live).await;
         return Ok(made);
     }
 
     let mut made: Option<Vec<Vec<u8>>> = None;
     let mut checked = false;
+    let started = std::time::Instant::now();
     for _ in 0..MAX_STEPS {
-        let r = ask_round(ctx, &live, &input, made.is_none()).await?;
+        // 그림을 받은 뒤엔 어떤 일이 있어도 그림을 버리지 않는다: 여기서 실패로 끝내면 작업 줄이 다시 하며
+        // 그림을 또 그려 값을 두 번 낸다 (소담 agent DEADLINE: 시간이 다 되면 지금까지로 답).
+        if made.is_some() && started.elapsed() > DEADLINE {
+            return Ok(keep_made(ctx, &live, made).await);
+        }
+        let r = match ask_round(ctx, &live, &input, made.is_none()).await {
+            Ok(r) => r,
+            Err(e) if made.is_some() => {
+                tracing::warn!(error = %e, "그림 뒤 소담 답 실패 → 그림은 그대로");
+                return Ok(keep_made(ctx, &live, made).await);
+            }
+            Err(e) => return Err(e),
+        };
         if r.refusal {
+            if made.is_some() {
+                return Ok(keep_made(ctx, &live, made).await);
+            }
             return Err(EditError::Blocked);
         }
         if r.calls.is_empty() {
@@ -1019,7 +1052,7 @@ pub async fn run(ctx: &Ctx<'_>) -> Result<Vec<Vec<u8>>, EditError> {
         }
     }
     // 라운드를 다 썼다: 도구 없이 마무리 답만.
-    closing(ctx, &live, &input).await;
+    closing(ctx, &live, &input, made.is_some()).await;
     save(ctx, &live).await;
     Ok(made.unwrap_or_default())
 }

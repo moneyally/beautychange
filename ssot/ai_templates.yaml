@@ -50,6 +50,25 @@ agent:
   max_photos: 4
   daily: 40
 
+# 요금·하루 달러 한도 (텔레그램 소담 costs.py·llm._record 와 같은 셈). 모든 AI 호출(소담·템플릿·말로 효과)의 토큰을
+# 모델 요금으로 마이크로달러로 바꿔 ai_usage 에 하루씩 쌓고, 작업마다 ai_jobs.cost_micro 에 적는다.
+#   prices            모델 → [입력, 캐시 입력, 출력] $ / 1M 토큰. 쓰는 모델은 다 있어야 한다 (bc_tool check).
+#                     요금표에 없는 모델이 오면 표의 가장 비싼 값으로 센다 (적게 세지 않게).
+#                     값 확인: OpenAI 요금표 2026-10-05 (글 모델)·2026-09-27 (이미지 모델) — 소담 costs.py 와 같다.
+#                     이미지 모델은 장당이 아니라 토큰 값. 입력은 더 비싼 '사진 입력' 값으로 (글·사진 입력을 못 나눠서).
+#   cache_write_mult  캐시에 새로 쓰는 입력 토큰은 입력값의 이만큼 (GPT-5.6 이후, cache_write_tokens).
+#   daily_usd         서버 전체 하루(한국 날짜) 상한. 넘으면 새 AI 요청을 잠깐 막는다 (ai_busy).
+#   user_daily_usd    한 사람 하루 상한. 넘으면 그날은 막는다 (daily_limit). 크레딧과 따로 — 말로만 묻기도 돈이 든다.
+costs:
+  cache_write_mult: 1.25
+  daily_usd: 50
+  user_daily_usd: 2
+  prices:
+    gpt-6-luna: [0.10, 0.01, 0.50]
+    gpt-5.4-mini: [0.75, 0.075, 4.50]         # 소담 모델 이름이 거절될 때 쓰는 것 (agent.rs FALLBACK_MODEL)
+    gpt-image-2.5-sunburst: [8.00, 2.00, 30.00]
+    gpt-image-2.5-flare: [8.00, 2.00, 30.00]
+
 sizes:
   portrait: 1024x1536
   square: 1024x1024

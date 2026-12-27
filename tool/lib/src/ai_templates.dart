@@ -88,6 +88,10 @@ class AiTemplatesSpec {
     this.agentHelper = '',
     this.agentMaxPhotos = 0,
     this.agentDaily = 0,
+    this.prices = const {},
+    this.cacheWriteMult = 1,
+    this.dailyUsd = 0,
+    this.userDailyUsd = 0,
   });
 
   factory empty() => const AiTemplatesSpec(
@@ -105,7 +109,7 @@ class AiTemplatesSpec {
   factory parse(Map<String, Object?> y, List<String> errors) {
     const where = 'ai_templates.yaml';
     final root = Fields(where, y, errors)
-      ..onlyKeys({'defaults', 'limits', 'sizes', 'categories', 'templates', 'agent'});
+      ..onlyKeys({'defaults', 'limits', 'sizes', 'categories', 'templates', 'agent', 'costs'});
     final d = Fields('$where.defaults', root.obj('defaults'), errors)
       ..onlyKeys({'model', 'quality', 'rules'});
     final lim = Fields('$where.limits', root.obj('limits'), errors)
@@ -116,6 +120,32 @@ class AiTemplatesSpec {
         ? (Fields('$where.agent', root.obj('agent'), errors)
             ..onlyKeys({'model', 'helper', 'max_photos', 'daily'}))
         : null;
+    // 요금·하루 달러 한도 (소담 costs.py). 소담·템플릿이 쓰는 모델은 다 요금이 있어야 한다.
+    final c = Fields('$where.costs', root.obj('costs'), errors)
+      ..onlyKeys({'cache_write_mult', 'daily_usd', 'user_daily_usd', 'prices'});
+    final prices = <String, List<double>>{};
+    final pricesRaw = c.obj('prices');
+    for (final MapEntry(:key, :value) in pricesRaw.entries) {
+      final ok =
+          value is List && value.length == 3 && value.every((n) => n is num && n >= 0 && n < 1000);
+      if (!ok) {
+        errors.add('$where.costs.prices.$key: [입력, 캐시 입력, 출력] 세 숫자 (\$ / 1M 토큰)');
+        continue;
+      }
+      prices[key] = [for (final n in value) (n as num).toDouble()];
+      if (prices[key]![1] > prices[key]![0]) {
+        errors.add('$where.costs.prices.$key: 캐시 입력이 입력보다 비싸요');
+      }
+    }
+    final cacheWriteMult = c.number('cache_write_mult');
+    if (cacheWriteMult < 1 || cacheWriteMult > 3) {
+      errors.add('$where.costs.cache_write_mult: 1~3');
+    }
+    final dailyUsd = c.number('daily_usd');
+    final userDailyUsd = c.number('user_daily_usd');
+    if (dailyUsd <= 0 || userDailyUsd <= 0 || userDailyUsd > dailyUsd) {
+      errors.add('$where.costs: 하루 한도는 0보다 크고, 한 사람 값이 서버 전체보다 크면 안 돼요');
+    }
     final sizesRaw = root.obj('sizes');
     final sizes = <String, String>{};
     for (final k in aiTemplateSizes) {
@@ -263,10 +293,19 @@ class AiTemplatesSpec {
     if (ag == null && templates.any((t) => t.agent)) {
       errors.add('$where.agent: 소담 템플릿이 있으면 agent 묶음(model·helper·max_photos·daily)이 있어야 해요');
     }
+    final model = d.str('model');
+    for (final m in [
+      model,
+      if (ag != null) ...[ag.str('model'), ag.str('helper')],
+    ]) {
+      if (m.isNotEmpty && !prices.containsKey(m)) {
+        errors.add('$where.costs.prices: 쓰는 모델 $m 의 요금이 없어요');
+      }
+    }
     final rules = d.strings('rules');
     if (rules.isEmpty) errors.add('$where.defaults.rules: 얼굴을 지키는 규칙이 있어야 해요');
     return AiTemplatesSpec(
-      model: d.str('model'),
+      model: model,
       quality: d.oneOf('quality', ['low', 'medium', 'high']),
       rules: rules,
       promptMaxChars: lim.integer('prompt_max_chars', min: 10, max: 500),
@@ -279,6 +318,10 @@ class AiTemplatesSpec {
       agentHelper: ag?.str('helper') ?? '',
       agentMaxPhotos: ag?.integer('max_photos', min: 1, max: 8) ?? 0,
       agentDaily: ag?.integer('daily', min: 1, max: 500) ?? 0,
+      prices: prices,
+      cacheWriteMult: cacheWriteMult,
+      dailyUsd: dailyUsd,
+      userDailyUsd: userDailyUsd,
     );
   }
 
@@ -297,6 +340,12 @@ class AiTemplatesSpec {
   final String agentHelper;
   final int agentMaxPhotos;
   final int agentDaily;
+
+  /// 모델 → [입력, 캐시 입력, 출력] $ / 1M 토큰. 캐시 쓰기 배수, 서버·한 사람 하루 달러 상한.
+  final Map<String, List<double>> prices;
+  final double cacheWriteMult;
+  final double dailyUsd;
+  final double userDailyUsd;
 
   /// 서버가 그대로 OpenAI 에 보내는 프롬프트. 사용자가 더 적은 말은 서버가 맨 끝에 덧붙인다.
   String promptOf(AiTemplateSpec t) {
@@ -478,6 +527,12 @@ String serverJson(AiTemplatesSpec s) {
       'max_photos': s.agentMaxPhotos,
       'daily': s.agentDaily,
       'rules': s.rules.map((r) => r.endsWith('.') ? r : '$r.').join('\n'),
+    },
+    'costs': {
+      'cache_write_mult': s.cacheWriteMult,
+      'daily_usd': s.dailyUsd,
+      'user_daily_usd': s.userDailyUsd,
+      'prices': s.prices,
     },
     'templates': {
       for (final t in s.templates)

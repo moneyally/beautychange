@@ -78,6 +78,7 @@ impl ImageEditor for OpenAiImages {
 
 impl OpenAiImages {
     async fn generate_inner(&self, req: EditRequest) -> Result<Vec<Vec<u8>>, EditError> {
+        let model = req.model.clone();
         let body = serde_json::json!({
             "model": req.model,
             "prompt": req.prompt,
@@ -93,10 +94,11 @@ impl OpenAiImages {
             .send()
             .await
             .map_err(lost)?;
-        read_images(resp).await
+        read_images(resp, &model).await
     }
 
     async fn edit_inner(&self, req: EditRequest) -> Result<Vec<Vec<u8>>, EditError> {
+        let model = req.model.clone();
         let mut form = reqwest::multipart::Form::new()
             .text("model", req.model)
             .text("prompt", req.prompt)
@@ -126,14 +128,15 @@ impl OpenAiImages {
             .send()
             .await
             .map_err(lost)?;
-        read_images(resp).await
+        read_images(resp, &model).await
     }
 }
 
-/// 이미지 답 (고치기·새로 그리기 같은 모양): data[].b64_json.
-async fn read_images(resp: reqwest::Response) -> Result<Vec<Vec<u8>>, EditError> {
+/// 이미지 답 (고치기·새로 그리기 같은 모양): data[].b64_json. 요금은 토큰으로 (`usage`, 소담 llm.image → _record).
+async fn read_images(resp: reqwest::Response, model: &str) -> Result<Vec<Vec<u8>>, EditError> {
     let status = resp.status();
     let body: serde_json::Value = resp.json().await.map_err(lost)?;
+    super::usage::record(model, &body["usage"]);
     if !status.is_success() {
         let code = body["error"]["code"].as_str().unwrap_or_default();
         let message = body["error"]["message"].as_str().unwrap_or_default();
@@ -179,6 +182,7 @@ impl OpenAiText {
             .map_err(lost)?;
         let status = resp.status();
         let v: serde_json::Value = resp.json().await.map_err(lost)?;
+        super::usage::record(body_model(&body), &v["usage"]);
         if !status.is_success() {
             let code = v["error"]["code"].as_str().unwrap_or_default();
             let message = v["error"]["message"].as_str().unwrap_or_default();
@@ -240,9 +244,12 @@ impl OpenAiText {
             let message = v["error"]["message"].as_str().unwrap_or_default();
             return Err(classify(status.as_u16(), code, message));
         }
+        let model = body_model(&body).to_string();
         let mut sse = Sse::default();
         while let Some(chunk) = resp.chunk().await.map_err(lost)? {
             for event in sse.feed(&chunk) {
+                // 끝난 답(완료·덜 됨·실패)에 든 usage 를 센다 (실패해도 그때까지 쓴 값은 나간다).
+                super::usage::record(&model, &event["response"]["usage"]);
                 if let Some(done) = sse.handle(&event, on)? {
                     return Ok(done);
                 }
@@ -325,6 +332,10 @@ impl Sse {
         }
         Ok(None)
     }
+}
+
+fn body_model(body: &serde_json::Value) -> &str {
+    body["model"].as_str().unwrap_or_default()
 }
 
 /// 답을 못 받은 오류.

@@ -675,6 +675,42 @@ paths:
                   paused: { type: array, items: { type: string } }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /admin/ai/usage:
+    get:
+      operationId: getAiUsage
+      summary: 운영자 AI 요금 (날·모델·쓰임새마다 토큰·캐시 적중·달러) + 오늘 쓴 것과 하루 상한. BC_ADMIN_TOKEN 이 없는 서버는 404
+      security: [{ admin: [] }]
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 90, default: 7 } }
+      responses:
+        "200":
+          description: 요금
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, today_usd, daily_usd, user_daily_usd]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        day: { type: string, format: date }
+                        model: { type: string }
+                        purpose: { type: string, enum: [agent, helper, image, template, effect, misc] }
+                        input: { type: integer }
+                        cached: { type: integer }
+                        written: { type: integer }
+                        output: { type: integer }
+                        calls: { type: integer }
+                        usd: { type: number }
+                        cache_rate: { type: number }
+                  today_usd: { type: number }
+                  daily_usd: { type: number }
+                  user_daily_usd: { type: number }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /admin/ai/reports/{id}:
     post:
       operationId: setAiReportStatus

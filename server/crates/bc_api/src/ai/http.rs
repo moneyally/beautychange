@@ -263,6 +263,58 @@ pub async fn admin_reports(
     ))
 }
 
+/// 날·모델·쓰임새·입력·캐시 읽기·캐시 쓰기·출력·횟수·마이크로달러.
+type UsageRow = (
+    chrono::NaiveDate,
+    String,
+    String,
+    i64,
+    i64,
+    i64,
+    i64,
+    i32,
+    i64,
+);
+
+#[derive(Deserialize)]
+pub struct UsageQuery {
+    pub days: Option<i32>,
+}
+
+/// 운영자: AI 요금 (소담 `.사용량`·tools/usage_report.py). 날·모델·쓰임새마다 토큰·캐시 적중·요금, 오늘 쓴 것과 상한.
+pub async fn admin_usage(
+    State(state): State<AppState>,
+    _: AdminAuth,
+    Query(q): Query<UsageQuery>,
+) -> Result<impl IntoResponse, ApiError> {
+    let days = q.days.unwrap_or(7).clamp(1, 90);
+    let rows: Vec<UsageRow> = sqlx::query_as(
+        "SELECT day, model, purpose, input, cached, written, output, calls, micro FROM ai_usage
+             WHERE day > $1 - $2 ORDER BY day DESC, micro DESC",
+    )
+    .bind(super::usage::today())
+    .bind(days)
+    .fetch_all(&state.db)
+    .await?;
+    let items: Vec<_> = rows
+        .into_iter()
+        .map(|(day, model, purpose, input, cached, written, output, calls, micro)| {
+            json!({ "day": day, "model": model, "purpose": purpose, "input": input, "cached": cached,
+                "written": written, "output": output, "calls": calls, "usd": micro as f64 / super::usage::MICRO,
+                // 캐시에서 읽은 입력 비율 (소담 실측 agent 65~79%)
+                "cache_rate": if input > 0 { cached as f64 / input as f64 } else { 0.0 } })
+        })
+        .collect();
+    let c = super::usage::costs();
+    let (today, _) = super::usage::spent(&state.db, None).await?;
+    Ok(Json(json!({
+        "items": items,
+        "today_usd": today as f64 / super::usage::MICRO,
+        "daily_usd": c.daily_usd,
+        "user_daily_usd": c.user_daily_usd,
+    })))
+}
+
 #[derive(Deserialize)]
 pub struct ReportStatus {
     pub status: String,

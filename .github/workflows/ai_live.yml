@@ -31,15 +31,18 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - run: flutter pub get
+      - name: 몇 번째를 부를지
+        run: echo "STEP=$(tail -1 tool/device/ai_live.run | grep -oP 'step=\K\w+' || echo both)" >> "$GITHUB_ENV"
       - name: 앱 굽기
         working-directory: apps/mobile
         run: |
-          build() { flutter build apk --debug --target-platform android-x64 -t integration_test/ai_live_test.dart --dart-define=BC_API_URL="$API_URL"; }
+          build() { flutter build apk --debug --target-platform android-x64 -t integration_test/ai_live_test.dart --dart-define=BC_API_URL="$API_URL" --dart-define=AI_LIVE_STEP="$STEP"; }
           build || { sleep 30; build; }
       - uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
         env:
           DEVICE_TEST: integration_test/ai_live_test.dart
-          DEVICE_DEFINES: --dart-define=BC_API_URL=${{ env.API_URL }}
+          # 두 번째만 다시 돌릴 땐 ai_live.run 맨 끝 줄에 'step=second'.
+          DEVICE_DEFINES: --dart-define=BC_API_URL=${{ env.API_URL }} --dart-define=AI_LIVE_STEP=${{ env.STEP }}
           DEVICE_DONE: AI_LIVE_DONE
         with:
           api-level: 36

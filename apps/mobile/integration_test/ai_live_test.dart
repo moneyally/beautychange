@@ -21,6 +21,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// both = 두 번 다 (사진 고르기·기억하기 포함), second = 두 번째만 — 앞 판에서 첫 번째가 이미 불린 뒤, 호출 수를 지키려고
+/// 기억 한 줄을 미리 넣고 얼굴 사진 한 장으로 '이어서 고치기'만 한 번 부른다.
+const _step = String.fromEnvironment('AI_LIVE_STEP', defaultValue: 'both');
+
 void _say(String line) {
   // 결과를 읽을 수 있는 유일한 길.
   // ignore: avoid_print
@@ -71,6 +75,16 @@ void main() {
     // 사진 읽기 안내는 이미 봤다 → 권한만 있으면 앱 안 격자(아래에서 올라오는 판)가 뜬다.
     // 바깥 스크립트가 가상 인물 사진을 앨범에 넣어 두고, 'GRANT:photos' 를 보면 사진 권한을 준다.
     await prefs.setBool(galleryPromptedKey, true);
+    if (_step == 'second') {
+      final now = DateTime.now().toIso8601String();
+      await prefs.setBool('ai.memory_on.v1', true);
+      await prefs.setString(
+        'ai.memory.v1',
+        jsonEncode([
+          {'text': '앞머리 있는 단발을 좋아함', 'saved': now, 'used': now},
+        ]),
+      );
+    }
     await bootstrap();
     await until(tester, '첫 화면', () => find.byType(BeautychangeApp).evaluate().isNotEmpty);
     await wait(tester, 3000);
@@ -103,8 +117,17 @@ void main() {
 
     Future<AiTurn> turn(String words, String name) async {
       final before = c.read(aiThreadProvider).length;
-      await tester.enterText(find.byKey(const ValueKey('ai.tab.input')), words);
-      await wait(tester);
+      // 기억 창 같은 판이 닫힌 뒤엔 입력 연결이 꼬일 수 있다 → 놓았다가 다시 눌러서 치고, 들어갔는지 본다.
+      final input = find.byKey(const ValueKey('ai.tab.input'));
+      for (var i = 0; i < 3 && find.text(words).evaluate().isEmpty; i++) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        await wait(tester);
+        await tester.tap(input);
+        await wait(tester);
+        await tester.enterText(input, words);
+        await wait(tester);
+      }
+      expect(find.text(words), findsWidgets, reason: '입력칸에 글자가 안 들어감');
       await shot(tester, '${name}_typed');
       await tapKey('ai.tab.send');
       await agree(before);
@@ -163,6 +186,21 @@ void main() {
       );
     }
 
+    if (_step == 'second') {
+      // 앨범 1번(오래된 것) = 얼굴 사진 한 장.
+      await pick(1, 1);
+      await tester.tap(find.textContaining('완료 1/').last);
+      await wait(tester, 2500);
+      await shot(tester, 'a1_photo');
+      _say('MEMORY_NOTES: ${jsonEncode(c.read(aiMemoryProvider).sendable)}');
+      final only = await turn('조금 더 밝고 따뜻한 느낌으로 해 줘', 't2');
+      expect(only.status, AiTurnStatus.done);
+      c.read(routerProvider).go(Routes.aiMemory);
+      await wait(tester, 1500);
+      await shot(tester, 't3_memory_page');
+      _say('AI_LIVE_DONE');
+      return;
+    }
     await pick(1, 1);
     await pick(0, 2);
     await shot(tester, 'a1_grid_two');

@@ -10,6 +10,7 @@ import 'package:beautychange/core/widgets/bc_pressable.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/swipe_dismiss.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_copy.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_result_page.dart';
@@ -322,6 +323,27 @@ class _Answer extends ConsumerWidget {
           ],
         ),
         if (last) KeepWordsText(l.aiThreadNext, style: text.bodySmall),
+      ]);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    }
+    if (turn.status == AiTurnStatus.done && turn.ask.isNotEmpty) {
+      // 소담이 되물었다: 카드가 떠 있는 동안엔 카드에만 (같은 글 두 번 X). 닫거나 답한 뒤엔 물은 것을 남기고,
+      // 닫기만 했으면 다시 열 수 있다 (마지막 마디만).
+      final p = BcTheme.of(context);
+      children.addAll([
+        for (final (i, a) in turn.askClosed ? turn.ask.indexed : const <(int, AiAsk)>[])
+          Padding(
+            key: ValueKey('ai.turn.asked.${turn.id}.$i'),
+            padding: const EdgeInsets.only(bottom: BcSpace.xs),
+            child: Text(a.question, style: text.bodyMedium?.copyWith(color: p.textSecondary)),
+          ),
+        if (last && turn.askClosed)
+          TextButton.icon(
+            key: ValueKey('ai.turn.askOpen.${turn.id}'),
+            onPressed: () => ref.read(aiThreadProvider.notifier).closeAsk(turn.id, closed: false),
+            icon: const Icon(Icons.chat_bubble_outline_rounded),
+            label: Text(l.aiAskReopenButton),
+          ),
       ]);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
     }

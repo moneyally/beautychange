@@ -36,6 +36,57 @@ class AuthOptions {
   final bool passwordReset;
 }
 
+/// 소담이 되묻는 카드 한 장 (질문 + 고를 것 2~4개). 글은 소담이 이 사용자·사진에 맞춰 쓴 것 — 앱은 그리기만 한다.
+@immutable
+class AiAsk {
+  const new({required this.question, required this.options});
+
+  final String question;
+  final List<AiAskOption> options;
+
+  /// 서버 글을 받는다. 틀린 장(질문 없음·고를 것 둘 미만)은 버린다.
+  static List<AiAsk> listFrom(Object? v) => [
+    if (v case final List<Object?> list)
+      for (final q in list)
+        if (q case {'question': final String question, 'options': final List<Object?> opts}
+            when question.trim().isNotEmpty)
+          if ([
+                for (final o in opts)
+                  if (o case {'label': final String label} when label.trim().isNotEmpty)
+                    AiAskOption(
+                      label: label.trim(),
+                      detail: o['detail'] is String ? (o['detail']! as String).trim() : '',
+                    ),
+              ]
+              case final options when options.length >= 2)
+            AiAsk(question: question.trim(), options: options),
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is AiAsk && other.question == question && listEquals(other.options, options);
+
+  @override
+  int get hashCode => Object.hash(question, Object.hashAll(options));
+}
+
+@immutable
+class AiAskOption {
+  const new({required this.label, this.detail = ''});
+
+  final String label;
+
+  /// 한 줄 설명. 없으면 빈 글.
+  final String detail;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AiAskOption && other.label == label && other.detail == detail;
+
+  @override
+  int get hashCode => Object.hash(label, detail);
+}
+
 /// 작업 상태 (GET /v1/ai/jobs/{id}).
 class AiJob {
   const new({
@@ -51,6 +102,7 @@ class AiJob {
     this.notes = const [],
     this.thinking,
     this.reply,
+    this.ask = const [],
   });
 
   factory fromJson(Map<String, Object?> j) => AiJob(
@@ -70,6 +122,7 @@ class AiJob {
     ],
     thinking: _text(j['thinking']),
     reply: _text(j['reply']),
+    ask: AiAsk.listFrom(j['ask']),
   );
 
   static String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
@@ -100,6 +153,9 @@ class AiJob {
   /// 소담이 대화 칸에 쓴 답 (마크다운 굵게·목록). 쓰는 중이면 쓰던 데까지.
   final String? reply;
 
+  /// 소담이 되묻는 카드. 있으면 그림 없이 끝났고, 답은 [AiJobRequest.answer] 로 다음 말에 보낸다.
+  final List<AiAsk> ask;
+
   bool get finished => status == 'done' || status == 'failed';
 }
 
@@ -112,6 +168,7 @@ class AiJobRequest {
     this.variants = 1,
     this.prompt,
     this.consentOther = false,
+    this.answer = false,
     this.mask,
   });
 
@@ -122,6 +179,9 @@ class AiJobRequest {
   final int variants;
   final String? prompt;
   final bool consentOther;
+
+  /// 소담 카드에 답해서 보낸 말 (서버가 이 차례엔 다시 묻지 않는다).
+  final bool answer;
 
   /// 붓으로 칠한 곳 (지우기 템플릿만). PNG, 첫 사진과 같은 크기, 알파 0 = 고칠 곳.
   final Uint8List? mask;
@@ -567,6 +627,7 @@ class HttpAiApi implements AiApi {
     field('variants', '${req.variants}');
     field('client_key', req.clientKey);
     if (req.consentOther) field('consent_other', 'true');
+    if (req.answer) field('answer', 'true');
     if (req.prompt case final p? when p.trim().isNotEmpty) field('prompt', p.trim());
     for (var i = 0; i < req.images.length; i++) {
       b

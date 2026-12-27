@@ -98,6 +98,7 @@ class _QuickJobs extends AiJobs {
     required String clientKey,
     List<Uint8List>? prepared,
     Uint8List? mask,
+    bool answer = false,
   }) async => api.make(prompt!, 'running');
 
   @override

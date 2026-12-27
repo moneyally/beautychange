@@ -1476,5 +1476,15 @@
   "aiSavedAllToast": "Saved {count} photos",
   "aiPhotoOpen": "Open photo {n}",
   "aiPhotoCount": "{at}/{total}",
-  "aiErrorDailyLimit": "You've used today's messages to Sodam. Try again tomorrow."
+  "aiErrorDailyLimit": "You've used today's messages to Sodam. Try again tomorrow.",
+  "aiRunAsked": "Asked you",
+  "aiAskPage": "{at} of {total}",
+  "aiAskPrevTooltip": "Previous question",
+  "aiAskNextTooltip": "Next question",
+  "aiAskTypeHint": "Type your own",
+  "aiAskSkipButton": "Skip",
+  "aiAskNextButton": "Next",
+  "aiAskSendButton": "Send",
+  "aiAskReopenButton": "Answer",
+  "aiAskPicked": "{label} selected"
 }

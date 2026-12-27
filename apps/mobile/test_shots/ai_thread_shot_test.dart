@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +62,39 @@ void main() {
     ('ai_3_making', [turn(AiTurnStatus.making)], ''),
     ('ai_4_done', [turn(AiTurnStatus.done)], ''),
     ('ai_5_stopped', [turn(AiTurnStatus.stopped, prompt: long)], ''),
+    (
+      'ai_6_ask',
+      [
+        AiTurn(
+          id: 0,
+          photos: [before],
+          prompt: '앞머리 자연스럽게 해 줘',
+          clientKey: 'k',
+          status: AiTurnStatus.done,
+          jobId: 'j-ask',
+          agent: true,
+          reply: '어떤 느낌으로 할지 하나만 여쭤볼게요.',
+          ask: const [
+            AiAsk(
+              question: '앞머리는 어떤 느낌이 좋아요?',
+              options: [
+                AiAskOption(label: '시스루', detail: '이마가 살짝 비치게 가볍게'),
+                AiAskOption(label: '풀뱅', detail: '눈썹을 덮는 도톰한 앞머리'),
+                AiAskOption(label: '옆으로 넘기기', detail: '한쪽으로 자연스럽게'),
+              ],
+            ),
+            AiAsk(
+              question: '머리 색도 바꿀까요?',
+              options: [
+                AiAskOption(label: '그대로'),
+                AiAskOption(label: '애쉬 브라운'),
+              ],
+            ),
+          ],
+        ),
+      ],
+      '',
+    ),
   ];
   for (final (name, turns, typed) in cases) {
     testWidgets(name, (tester) async {

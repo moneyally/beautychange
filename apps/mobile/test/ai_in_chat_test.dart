@@ -35,6 +35,7 @@ class _NoResizeJobs extends AiJobs {
     required String clientKey,
     List<Uint8List>? prepared,
     Uint8List? mask,
+    bool answer = false,
   }) => api.create(
     AiJobRequest(
       template: template.id,
@@ -43,6 +44,7 @@ class _NoResizeJobs extends AiJobs {
       variants: variants,
       prompt: prompt,
       consentOther: consentOther,
+      answer: answer,
     ),
   );
 }

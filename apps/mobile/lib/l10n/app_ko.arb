@@ -6270,5 +6270,58 @@
   "aiErrorDailyLimit": "오늘 소담에게 보낼 수 있는 횟수를 다 썼어요. 내일 다시 보내 주세요.",
   "@aiErrorDailyLimit": {
     "description": "소담 하루 횟수(24시간 40번)를 다 썼을 때"
+  },
+  "aiRunAsked": "물어봤어요",
+  "@aiRunAsked": {
+    "description": "소담 진행 줄: 그리기 전에 되묻는 카드를 띄우고 끝남"
+  },
+  "aiAskPage": "{total}개 중 {at}번째",
+  "@aiAskPage": {
+    "description": "소담 질문 카드 위: 지금 몇 번째 질문인지",
+    "placeholders": {
+      "at": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAskPrevTooltip": "이전 질문",
+  "@aiAskPrevTooltip": {
+    "description": "소담 질문 카드: 앞 질문으로"
+  },
+  "aiAskNextTooltip": "다음 질문",
+  "@aiAskNextTooltip": {
+    "description": "소담 질문 카드: 다음 질문으로"
+  },
+  "aiAskTypeHint": "직접 쓰기",
+  "@aiAskTypeHint": {
+    "description": "소담 질문 카드: 고를 것 말고 직접 쓰는 칸"
+  },
+  "aiAskSkipButton": "건너뛰기",
+  "@aiAskSkipButton": {
+    "description": "소담 질문 카드: 이 질문은 답하지 않고 넘기기"
+  },
+  "aiAskNextButton": "다음",
+  "@aiAskNextButton": {
+    "description": "소담 질문 카드: 다음 질문으로"
+  },
+  "aiAskSendButton": "보내기",
+  "@aiAskSendButton": {
+    "description": "소담 질문 카드: 고른 답을 소담에게 보내기"
+  },
+  "aiAskReopenButton": "답하기",
+  "@aiAskReopenButton": {
+    "description": "닫은 소담 질문 카드를 다시 열기"
+  },
+  "aiAskPicked": "{label} 고름",
+  "@aiAskPicked": {
+    "description": "소담 질문 카드: 고른 칸의 읽어 주기 글",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
   }
 }

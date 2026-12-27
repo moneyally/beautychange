@@ -33,6 +33,10 @@ class AiTurn {
     this.reply,
     this.idSpec,
     this.agent = false,
+    this.sent,
+    this.answer = false,
+    this.ask = const [],
+    this.askClosed = false,
   });
 
   final int id;
@@ -77,6 +81,21 @@ class AiTurn {
   /// 소담(에이전트)이 받은 마디: 그릴지 말로 답할지 소담이 정한다 (템플릿·지우기는 늘 그린다).
   final bool agent;
 
+  /// 서버에 보낸 말이 화면 말([prompt])과 다를 때 (카드 답: 화면엔 고른 것만, 서버엔 앞 말 + 질문·답).
+  final String? sent;
+
+  /// 서버에 실제로 보낸 말.
+  String get words => sent ?? prompt;
+
+  /// 소담 카드에 답한 마디 (서버가 이 차례엔 다시 묻지 않는다).
+  final bool answer;
+
+  /// 소담이 되묻는 카드 ([AiJob.ask]). 비어 있으면 묻지 않았다.
+  final List<AiAsk> ask;
+
+  /// 카드를 닫았거나 답했는지.
+  final bool askClosed;
+
   bool get active => status == AiTurnStatus.sending || status == AiTurnStatus.making;
 
   AiTurn copyWith({
@@ -90,6 +109,8 @@ class AiTurn {
     List<String>? notes,
     String? thinking,
     String? reply,
+    List<AiAsk>? ask,
+    bool? askClosed,
   }) => AiTurn(
     id: id,
     photos: photos,
@@ -109,6 +130,10 @@ class AiTurn {
     reply: reply ?? this.reply,
     idSpec: idSpec,
     agent: agent,
+    sent: sent,
+    answer: answer,
+    ask: ask ?? this.ask,
+    askClosed: askClosed ?? this.askClosed,
   );
 }
 
@@ -144,7 +169,7 @@ class AiThread extends Notifier<List<AiTurn>> {
   /// 같은 사진·같은 말을 보내다 끊겼으면 그때 열쇠를 다시 쓴다: 서버에는 닿았을 수 있어서,
   /// 새 열쇠로 보내면 크레딧이 두 번 나간다.
   String _keyFor(List<String> photos, String prompt) {
-    final last = state.where((t) => listEquals(t.photos, photos) && t.prompt == prompt).lastOrNull;
+    final last = state.where((t) => listEquals(t.photos, photos) && t.words == prompt).lastOrNull;
     return last != null && last.jobId == null && last.problem != null
         ? last.clientKey
         : newClientKey();
@@ -167,7 +192,8 @@ class AiThread extends Notifier<List<AiTurn>> {
     final notes = !listEquals(job.notes, t.notes);
     final thinking = job.thinking != null && job.thinking != t.thinking;
     final reply = job.reply != null && job.reply != t.reply;
-    if (!drawing && !notes && !thinking && !reply) return;
+    final ask = !listEquals(job.ask, t.ask);
+    if (!drawing && !notes && !thinking && !reply && !ask) return;
     _set(
       id,
       (t) => t.copyWith(
@@ -175,16 +201,23 @@ class AiThread extends Notifier<List<AiTurn>> {
         notes: notes ? job.notes : null,
         thinking: thinking ? job.thinking : null,
         reply: reply ? job.reply : null,
+        ask: ask ? job.ask : null,
       ),
     );
   }
 
+  /// 소담 카드를 닫는다 (건너뛰기·✕·답 보냄). 다시 열 수 있게 질문은 남긴다.
+  void closeAsk(int id, {bool closed = true}) => _set(id, (t) => t.copyWith(askClosed: closed));
+
   /// 소담에게 보내기. [consentOther] = 사진 두 장부터 (다른 사람이 나올 수 있어) 동의를 받았는지.
+  /// 카드 답이면 [answer] 를 켜고 [shown] (말풍선에 보일 고른 것)을 따로 준다 — [prompt] 는 서버에 가는 말.
   Future<void> send({
     required AiTemplateDef template,
     required List<String> photos,
     required String prompt,
     bool consentOther = false,
+    String? shown,
+    bool answer = false,
   }) async {
     if (active != null) return;
     final id = _next++;
@@ -194,7 +227,9 @@ class AiThread extends Notifier<List<AiTurn>> {
       AiTurn(
         id: id,
         photos: photos,
-        prompt: prompt,
+        prompt: shown ?? prompt,
+        sent: shown == null ? null : prompt,
+        answer: answer,
         clientKey: key,
         template: template.id,
         sentAt: DateTime.now(),
@@ -214,6 +249,7 @@ class AiThread extends Notifier<List<AiTurn>> {
         prompt: prompt,
         consentOther: consentOther,
         clientKey: key,
+        answer: answer,
       );
       if (!ref.mounted) return;
       // 보내는 사이에 멈췄다 → 서버에서도 멈춘다.

@@ -53,7 +53,8 @@ String aiRunTitle(AppLocalizations l, AiTurn t, {bool answered = false}) {
     AiRunStep.queue => l.aiRunQueued,
     AiRunStep.work => t.agent ? l.aiRunThinking : l.aiRunDrawing,
     null => switch (t.status) {
-      AiTurnStatus.done => answered ? l.aiRunAnswered : l.aiRunDone,
+      AiTurnStatus.done =>
+        t.ask.isNotEmpty ? l.aiRunAsked : (answered ? l.aiRunAnswered : l.aiRunDone),
       AiTurnStatus.stopped => l.aiRunStopped,
       _ => l.aiRunFailed,
     },

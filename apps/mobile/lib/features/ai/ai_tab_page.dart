@@ -9,6 +9,7 @@ import 'package:beautychange/core/widgets/bc_app_mark.dart';
 import 'package:beautychange/core/widgets/bc_top_bar.dart';
 import 'package:beautychange/core/widgets/keep_words.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
+import 'package:beautychange/features/ai/ai_ask_card.dart';
 import 'package:beautychange/features/ai/ai_composer.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
@@ -215,17 +216,48 @@ class _AiTabState extends ConsumerState<_AiTab> {
     _focus.unfocus();
   }
 
-  void _start(AiTemplateDef t, List<String> photos, String prompt) => unawaited(
+  void _start(
+    AiTemplateDef t,
+    List<String> photos,
+    String prompt, {
+    String? shown,
+    bool answer = false,
+  }) => unawaited(
     ref
         .read(aiThreadProvider.notifier)
-        .send(template: t, photos: photos, prompt: prompt, consentOther: photos.length > 1),
+        .send(
+          template: t,
+          photos: photos,
+          prompt: prompt,
+          consentOther: photos.length > 1,
+          shown: shown,
+          answer: answer,
+        ),
   );
+
+  /// 소담 카드에 답함: 말풍선엔 고른 것만, 소담에겐 앞 말 + 질문마다 고른 것 (같은 사진으로).
+  void _answer(AiTemplateDef freeEdit, AiTurn t, List<(String, String)> answers) {
+    ref.read(aiThreadProvider.notifier).closeAsk(t.id);
+    _start(
+      freeEdit,
+      t.photos,
+      aiAnswerPrompt(t.words, answers),
+      shown: answers.map((a) => a.$2).join(' · '),
+      answer: true,
+    );
+  }
 
   /// 다시 만들기: 소담에게 보낸 말은 같은 사진·말로 소담에게, 템플릿·지우기에서 온 것은 그 화면으로
   /// (지우기는 칠한 곳, 템플릿은 고른 값이 있어야 해서 대화에서 바로 다시 보내지 않는다).
   void _again(AiTemplateDef freeEdit, AiTurn t) {
     if (t.agent || t.template == freeEdit.id) {
-      _start(freeEdit, t.photos, t.prompt);
+      _start(
+        freeEdit,
+        t.photos,
+        t.words,
+        shown: t.sent == null ? null : t.prompt,
+        answer: t.answer,
+      );
       return;
     }
     final photo = t.photos.firstOrNull;
@@ -252,6 +284,10 @@ class _AiTabState extends ConsumerState<_AiTab> {
     final freeEdit = ref.watch(aiFreeEditProvider);
     final turns = ref.watch(aiThreadProvider);
     final photos = _attached(turns, ref.watch(aiHistoryProvider));
+    final asking = switch (turns.lastOrNull) {
+      final t? when t.status == AiTurnStatus.done && t.ask.isNotEmpty && !t.askClosed => t,
+      _ => null,
+    };
     return Scaffold(
       // 서랍: 고정됨·최근 항목 (ADR 0074). 왼쪽 끝에서 밀어도 열린다 (탭 첫 화면이라 뒤로 가기와 겹치지 않는다).
       appBar: BcTopBar(
@@ -277,18 +313,26 @@ class _AiTabState extends ConsumerState<_AiTab> {
           ? null
           : Padding(
               padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-              child: AiComposer(
-                controller: _text,
-                focus: _focus,
-                photos: photos,
-                hint: turns.isEmpty ? l.aiTabInputHint : l.aiThreadMore,
-                making: turns.any((t) => t.active),
-                onPhoto: () => unawaited(_plus()),
-                onRemovePhoto: _removePhoto,
-                onPasteImage: _pastePhoto,
-                onSend: () => unawaited(_send(freeEdit)),
-                onStop: () => unawaited(_stop()),
-              ),
+              // 소담이 되물었으면 입력창 자리에 카드 (클로드처럼). 닫으면 입력창이 돌아온다.
+              child: asking != null
+                  ? AiAskCard(
+                      key: ValueKey('ai.ask.${asking.id}'),
+                      asks: asking.ask,
+                      onSend: (a) => _answer(freeEdit, asking, a),
+                      onClose: () => ref.read(aiThreadProvider.notifier).closeAsk(asking.id),
+                    )
+                  : AiComposer(
+                      controller: _text,
+                      focus: _focus,
+                      photos: photos,
+                      hint: turns.isEmpty ? l.aiTabInputHint : l.aiThreadMore,
+                      making: turns.any((t) => t.active),
+                      onPhoto: () => unawaited(_plus()),
+                      onRemovePhoto: _removePhoto,
+                      onPasteImage: _pastePhoto,
+                      onSend: () => unawaited(_send(freeEdit)),
+                      onStop: () => unawaited(_stop()),
+                    ),
             ),
       body: SafeArea(
         top: false,

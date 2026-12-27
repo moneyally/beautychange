@@ -20,6 +20,9 @@ class FakeAiApi implements AiApi {
   String? thinking;
   String? reply;
 
+  /// 소담이 되묻는 카드.
+  List<AiAsk> ask = const [];
+
   AiJob _job(String id) => AiJob(
     id: id,
     template: created.lastOrNull?.template ?? 'studio_profile',
@@ -32,6 +35,7 @@ class FakeAiApi implements AiApi {
     notes: notes,
     thinking: thinking,
     reply: reply,
+    ask: ask,
     refunded: status == 'done' && results == 0,
   );
 

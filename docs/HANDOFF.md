@@ -78,6 +78,7 @@
 
 ## 기록 (새 것부터, 한 줄)
 
+- 2026-12-27 **폰 카메라 까만 화면 고침** (흉내 갤럭시에서 눈으로 봄): `CameraGl.start()` 가 그림 판을 부른 줄(메인)에서 만들어 GL 줄이 못 썼다(EGL_BAD_ACCESS, '화면 0'). GL 줄에서 만들게 고치고, 첫 장면을 3번 연달아 못 그리면 `unsupported` 로 열기를 실패시켜 앱이 플러그인으로 넘어간다. #13~#15 갤럭시도 같은 문제였을 수 있다.
 - 2026-12-26 **무료도 2400만, 덜 뜨겁게** (ADR 0073 보탬, 오너 "첫 체험이 좋아야"): 무료 저장 상한 2048 을 없애고 결제 화면 '두 배 크게 저장'을 뺐다. JPEG 는 폰 압축기로(`MediaHostApi.encodeJpeg`, Dart 는 2400만 한 장에 CPU 2초), 저장 때 발열 2단계 이상이면 4096. 시험 `export_heat_test`·`JpegRulesTest`·흉내 안드로이드 `video_probe_test` 'JPEG 굽기'(네 칸 색 그대로, 2400만 한 장 0.7초), 뮤테이션 14/14. 실제 폰 온도·아이폰 컴파일(맥 대기줄) 미확인.
 - 2026-12-26 **고화질이 기본, '소리 끔'은 선택** (ADR 0073, 오너): 무음 촬영은 160만 화소라 아이폰(2400만)의 15분의 1이었다. 기본 = 기기 사진(안드로이드 사진 칸 2400만 근처, 고화소 목록까지), 소리 끔 = 예전 무음. 저장 상한 q3 폰 5712(2400만)·나머지 4096, 실패하면 4096 으로 다시. 아이폰 2400만은 아이폰 엔진 때. 실제 갤럭시 화소·찍는 시간 미확인.
 - 2026-12-26 **폰 카메라** (ADR 0072, 안드로이드): CameraX 장면을 우리 GL(`CameraGl.kt`)이 바로 세워 Flutter 텍스처에 그리고, 앱엔 원할 때만 긴 변 640 NV21(왔다갔다는 1280)을 한 장씩 — 1080p 통째 복사가 없다. 조용한 촬영은 폰이 원래 크기로 세워 잘라 BMP 로(`grab`). 3:4 는 4:3 장면이라 화각이 넓다. 못 열면 플러그인으로(`PreferredCameraSource`), 원격 설정 `native_camera_android`. 아이폰은 아직 플러그인(`native_camera_ios` 끔, 구현 전). 회전·거울 계산 시험 16(`CameraGeometryTest`, `LC_ALL=C.UTF-8 ./gradlew :beauty_engine:testDebugUnitTest`). **실제 갤럭시에서 방향·거울·찍기·영상은 미확인** (써 보기판 '카메라 폰 480×640').
@@ -96,4 +97,3 @@
 - 2026-12-26 얼굴 점을 직접 돌린다(`mesh_net.dart`): 패키지가 염색 부품과 부딪혀 아이폰 빌드가 깨졌었다. 찍는 방식(ADR 0063) 눈 확인 = `test_shots/shoot_way_shot_test.dart`.
 - 2026-12-25 심플 리디자인 + AI 대화 (ADR 0060). 눈 확인 = `test_shots/screens_test.dart`·`ai_thread_shot_test.dart`.
 - 2026-12-26 내 효과 저장 (ADR 0059): 이름 칸 [저장] → 원본 왼쪽 동그라미. 얼굴 효과 칸 그림을 마네킹 → 내 얼굴(없으면 견본 얼굴)로. 셔터와 동그라미 사이 벌림. 눈 확인 = `test_shots/my_effect_shot_test.dart`.
-- 2026-12-26 얼굴 효과 새 엔진 (ADR 0062). 효과 더하기 = `design/effects/<id>.json` + `ssot/face_effects.yaml` 한 줄 + `bc_tool gen`. 눈 확인 = `test_shots/face_fx_preview_test.dart`·`face_fx_sheet_test.dart`. 투명 뿔테 3·날개 안경 3 더함(48개), 스포티(방패형)·강아지는 별로라 뺌.

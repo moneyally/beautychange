@@ -17,6 +17,7 @@ import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * 폰 카메라의 그래픽 칩 일 (ADR 0072). 자기 스레드 하나에서만 GL 을 부른다.
@@ -72,8 +73,18 @@ internal class CameraGl(
 
     private var dead = false
 
-    /** GL 을 띄운다 (외부 텍스처·SurfaceTexture 까지). 실패하면 false. */
-    fun start(): Boolean = run {
+    /**
+     * 첫 장면을 실제로 받아 그렸으면 true, 그리기가 [DRAW_FAILS] 번 연달아 실패하면 false (그 전엔 안 끝난다).
+     * 여는 쪽이 false 를 보면 이 폰에선 폰 카메라를 안 쓴다 — 까만 화면 대신 플러그인으로 (2026-12-27 흉내 갤럭시에서 본 것).
+     */
+    val firstDraw = CompletableDeferred<Boolean>()
+    private var drawFails = 0
+
+    /**
+     * GL 을 띄운다 (외부 텍스처·SurfaceTexture 까지). 실패하면 false.
+     * 반드시 GL 스레드에서 — 부른 스레드(앱 메인)에서 만들면 판이 거기 붙어 GL 스레드가 못 쓰고(EGL_BAD_ACCESS) 화면이 까맣다.
+     */
+    fun start(): Boolean = sync(START_WAIT_SEC) {
         try {
             setUpEgl()
             oes = texture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
@@ -87,7 +98,7 @@ internal class CameraGl(
             Log.w(TAG, "gl start", e)
             false
         }
-    }
+    } ?: false
 
     /**
      * 카메라 버퍼 크기, 센서 → 바로 선 그림까지 전체 회전 [total](크기용), 셰이더가 표시 버퍼에 더 걸 회전 [remaining]·거울
@@ -134,12 +145,15 @@ internal class CameraGl(
             tex.getTransformMatrix(st)
             lastTimeUs = tex.timestamp / 1000
             hasImage = true
+            drawFails = 0
+            firstDraw.complete(true)
             show()
             val edge = frameEdge
             if (edge > 0 && !waiting) pack(edge)
         } catch (e: RuntimeException) {
-            // updateTexImage 는 카메라가 떨어지면 던진다 — 다음 장면을 기다린다.
+            // updateTexImage 는 카메라가 떨어지면 던진다 — 다음 장면을 기다린다. 처음부터 계속이면 이 폰의 그래픽 문제다.
             Log.w(TAG, "frame", e)
+            if (++drawFails >= DRAW_FAILS) firstDraw.complete(false)
         }
         checkLost()
     }
@@ -272,8 +286,8 @@ internal class CameraGl(
         }
     }
 
-    /** GL 스레드에서 돌리고 결과를 기다린다 (2초 넘으면 포기 — 카메라 화면이 멈춰 있지 않게). */
-    private fun <T> sync(job: () -> T): T? {
+    /** GL 스레드에서 돌리고 결과를 기다린다 ([waitSec] 넘으면 포기 — 카메라 화면이 멈춰 있지 않게). */
+    private fun <T> sync(waitSec: Long = 2, job: () -> T): T? {
         if (Thread.currentThread() == thread) return job()
         var out: T? = null
         var error: Throwable? = null
@@ -290,7 +304,7 @@ internal class CameraGl(
         ) {
             return null
         }
-        if (!done.await(2, TimeUnit.SECONDS)) return null
+        if (!done.await(waitSec, TimeUnit.SECONDS)) return null
         error?.let { throw it }
         return out
     }
@@ -362,6 +376,12 @@ internal class CameraGl(
 
     private companion object {
         const val TAG = "bc.camera.gl"
+
+        /** 띄울 때는 셰이더 굽기까지라 넉넉히 (흉내 폰은 느리다). */
+        const val START_WAIT_SEC = 5L
+
+        /** 처음부터 이만큼 연달아 못 그리면 그리기가 안 되는 폰으로 본다. */
+        const val DRAW_FAILS = 3
 
         /** 바로 선 자리(0~1) → [uA] 로 표시 버퍼 자리 → [uST](SurfaceTexture 변환)로 텍스처 자리. 짝맞춤이라 꼭짓점에서 해도 같다. */
         const val VERTEX = """

@@ -345,6 +345,11 @@ internal class NativeCameraHost(
         if (withTimeoutOrNull(OPEN_WAIT_MS) { first.await() } == null) {
             throw FlutterError("camera_disconnected", "no surface", null)
         }
+        // 장면은 오는데 그래픽이 못 그리면 화면이 까맣다 → 이 폰에선 폰 카메라를 안 쓴다(앱이 플러그인으로 바꾼다).
+        // 그냥 느린 것(기다림이 끝남)은 실패로 보지 않는다.
+        if (withTimeoutOrNull(FIRST_DRAW_WAIT_MS) { gl.firstDraw.await() } == false) {
+            throw FlutterError("unsupported", "gl draw", null)
+        }
     }
 
     private fun bindSafely(
@@ -549,6 +554,9 @@ internal class NativeCameraHost(
     private companion object {
         const val TAG = "bc.camera"
         const val OPEN_WAIT_MS = 5_000L
+
+        /** 첫 장면을 그렸는지 기다리는 시간. 넘으면 느린 폰으로 보고 그대로 연다. */
+        const val FIRST_DRAW_WAIT_MS = 3_000L
         const val START_WAIT_MS = 2_000L
         const val STOP_WAIT_MS = 5_000L
 

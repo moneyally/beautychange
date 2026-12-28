@@ -938,7 +938,7 @@ components:
           description: "지금 플랜 (ADR 0077). 살아 있는 pro 이용 권한의 상품 id 로 정한다 — tier: plus 상품이면 plus, 아니면 pro, 없으면 free"
         chat_today:
           type: object
-          description: "소담과 최근 24시간 보낸 횟수 / 플랜 한도 (원격 설정 chat_daily_free·pro·plus). used 는 limit 을 넘지 않게 자른다"
+          description: "소담과 최근 24시간 보낸 횟수 / 플랜 한도 (원격 설정 chat_daily_free·pro·plus). 소담이 되물은 카드에 답한 말(그 물음에 처음 한 번)은 세지 않는다. used 는 limit 을 넘지 않게 자른다"
           required: [used, limit]
           properties:
             used: { type: integer, format: int64 }

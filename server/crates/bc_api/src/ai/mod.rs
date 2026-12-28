@@ -271,9 +271,11 @@ impl AiService {
         if reports::paused(&self.db).await?.contains(&req.template) {
             return Err(ApiError::Conflict("template_paused"));
         }
-        if t.agent {
-            self.agent_room(user, &req.template).await?;
-        }
+        let answers = if t.agent {
+            self.agent_room(user, &req).await?
+        } else {
+            None
+        };
         self.money_room(Some(user)).await?;
 
         let id = Uuid::now_v7();
@@ -291,6 +293,7 @@ impl AiService {
                 extra,
                 client_key.as_deref(),
                 t.agent,
+                answers,
             )
             .await
         {
@@ -312,25 +315,33 @@ impl AiService {
     }
 
     /// 소담 하루 횟수 (ADR 0077): 한 사람 24시간 = 그 플랜의 말 한도, 서버 전체 [AGENT_SERVER_DAILY] 번 (멈춘 것도 센다).
-    async fn agent_room(&self, user: Uuid, template: &str) -> Result<(), ApiError> {
+    /// 소담이 되물은 카드에 답한 말은 그 물음 하나에 한 번만 세지 않는다 — 앱이 `answer` 라고만 해서는 안 되고,
+    /// 서버가 그 사람의 앞 작업(`context`) 가운데 실제로 물었고 아직 답하지 않은 작업을 찾아야 한다. 찾으면 그 작업 id.
+    /// 답한 말은 다시 묻지 않으므로(`can_ask`) 공짜 답은 센 말 하나에 많아야 하나다.
+    async fn agent_room(&self, user: Uuid, req: &NewJob) -> Result<Option<Uuid>, ApiError> {
         let all: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM ai_jobs
              WHERE kind = $1 AND payload->>'template' = $2 AND created_at > now() - interval '24 hours'",
         )
         .bind(JOB_KIND)
-        .bind(template)
+        .bind(&req.template)
         .fetch_one(&self.db)
         .await?;
         if all >= AGENT_SERVER_DAILY {
             tracing::error!("소담: 오늘 서버 전체 횟수를 다 썼어요");
             return Err(ApiError::AiBusy);
         }
+        if req.answer
+            && let Some(asked) = crate::plans::open_ask(&self.db, user, &req.context).await?
+        {
+            return Ok(Some(asked));
+        }
         let tier = crate::plans::tier(&self.db, user).await?;
         let limit = crate::plans::chat_limit(&self.db, tier).await?;
         if crate::plans::chat_used(&self.db, user).await? >= limit {
             return Err(ApiError::DailyLimit);
         }
-        Ok(())
+        Ok(None)
     }
 
     /// 하루 달러 상한 (소담 llm._check_budget): 서버 전체 넘으면 잠깐 막고, 한 사람 넘으면 그날은 막는다.
@@ -377,6 +388,7 @@ impl AiService {
         extra: Option<String>,
         client_key: Option<&str>,
         talk_only: bool,
+        answers: Option<Uuid>,
     ) -> Result<Option<Uuid>, ApiError> {
         let cost = unit * i64::from(req.variants);
         let mut tx = self.db.begin().await?;
@@ -386,6 +398,11 @@ impl AiService {
             .bind(user)
             .execute(&mut *tx)
             .await?;
+        // 같은 물음에 동시에 두 번 답했으면 잠금 뒤에 다시 보고, 늦은 쪽은 세는 말로 둔다.
+        let answers = match answers {
+            Some(asked) if crate::plans::answered(&mut *tx, user, asked).await? => None,
+            a => a,
+        };
         let payload = json!({
             "template": req.template,
             "variants": req.variants,
@@ -393,6 +410,7 @@ impl AiService {
             "inputs": kinds.iter().map(|k| k.ext()).collect::<Vec<_>>(),
             "mask": req.mask.is_some(),
             "answer": req.answer,
+            "answers": answers,
             "context": req.context,
             "memory": req.memory,
         });

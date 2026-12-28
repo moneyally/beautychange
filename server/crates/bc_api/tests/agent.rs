@@ -1208,6 +1208,99 @@ async fn 하루에_말할_수_있는_횟수는_플랜마다_다르다() {
     assert_eq!(s, 202, "PRO+ 는 150번까지: {v}");
 }
 
+/// 소담이 되물은(카드를 띄운) 작업 하나를 [hours] 시간 전에 만든 것처럼 넣는다.
+async fn asked(env: &Env, user: Uuid, hours: i64) -> Uuid {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO ai_jobs (id, kind, payload, user_id, credits, expires_at, created_at, agent)
+         VALUES ($1, 'ai.template', '{\"template\":\"free_edit\"}', $2, 0, now() + interval '1 day',
+                 now() - make_interval(hours => $3::int),
+                 '{\"ask\":[{\"question\":\"앞머리는 어떤 느낌이 좋아요?\",\"options\":[]}]}')",
+    )
+    .bind(id)
+    .bind(user)
+    .bind(hours as i32)
+    .execute(&env.db)
+    .await
+    .unwrap();
+    id
+}
+
+#[tokio::test]
+async fn 소담이_물어본_카드에_답한_말은_한_번만_세지_않는다() {
+    let env = env(vec![say("네"), say("네"), say("네")]).await;
+    let t = device(&env, 100).await;
+    let user = user_of(&env, &t).await;
+    // 한도 아래: 답한 말이 세는 수에 안 들어간다 (화면 수는 한도에서 잘리므로 아래에서 본다).
+    let first = asked(&env, user, 0).await;
+    assert_eq!(
+        me(&env, &t).await["chat_today"]["used"],
+        1,
+        "물어본 말 자체는 센다"
+    );
+    let (s, v) = send_full(&env, &t, "시스루", &[], false, true, &first.to_string()).await;
+    assert_eq!(s, 202, "{v}");
+    assert_eq!(
+        me(&env, &t).await["chat_today"]["used"],
+        1,
+        "답한 말은 세지 않는다"
+    );
+
+    // 한도를 다 쓴 뒤에도 소담이 물은 데엔 답할 수 있다.
+    talked(&env, user, 8).await;
+    let q = asked(&env, user, 0).await;
+    assert_eq!(me(&env, &t).await["chat_today"]["used"], 10);
+
+    let (s, v) = send_full(&env, &t, "시스루", &[], false, true, &q.to_string()).await;
+    assert_eq!(
+        s, 202,
+        "한도를 다 썼어도 소담이 물은 데엔 답할 수 있다: {v}"
+    );
+    assert_eq!(
+        me(&env, &t).await["chat_today"]["used"],
+        10,
+        "답한 말은 세지 않는다"
+    );
+    let answers: Option<String> =
+        sqlx::query_scalar("SELECT payload->>'answers' FROM ai_jobs WHERE id = $1::uuid")
+            .bind(v["id"].as_str().unwrap())
+            .fetch_one(&env.db)
+            .await
+            .unwrap();
+    assert_eq!(answers, Some(q.to_string()));
+
+    let (s, _) = send_full(&env, &t, "다시 시스루", &[], false, true, &q.to_string()).await;
+    assert_eq!(s, 429, "같은 물음에 두 번째 답부터는 센다");
+}
+
+#[tokio::test]
+async fn 소담이_물어본_척_답이라고만_해서는_공짜가_아니다() {
+    let env = env(vec![say("네")]).await;
+    let t = device(&env, 100).await;
+    let user = user_of(&env, &t).await;
+    talked(&env, user, 10).await;
+    let plain: Uuid = sqlx::query_scalar("SELECT id FROM ai_jobs WHERE user_id = $1 LIMIT 1")
+        .bind(user)
+        .fetch_one(&env.db)
+        .await
+        .unwrap();
+    let (s, _) = send_full(&env, &t, "답", &[], false, true, "").await;
+    assert_eq!(s, 429, "앞 작업이 없으면 센다");
+    let (s, _) = send_full(&env, &t, "답", &[], false, true, &plain.to_string()).await;
+    assert_eq!(s, 429, "소담이 묻지 않은 작업에 답했다고 해도 센다");
+    let old = asked(&env, user, 25).await;
+    let (s, _) = send_full(&env, &t, "답", &[], false, true, &old.to_string()).await;
+    assert_eq!(s, 429, "하루 지난 물음엔 답해도 센다");
+
+    let other = device(&env, 100).await;
+    let theirs = asked(&env, user_of(&env, &other).await, 0).await;
+    let (s, _) = send_full(&env, &t, "답", &[], false, true, &theirs.to_string()).await;
+    assert_eq!(s, 429, "남의 물음으로는 안 된다");
+    let mine = asked(&env, user, 0).await;
+    let (s, _) = send_full(&env, &t, "답", &[], false, false, &mine.to_string()).await;
+    assert_eq!(s, 429, "카드 답이 아니라 새로 건 말이면 센다");
+}
+
 #[tokio::test]
 async fn 끝난_구독은_무료_한도로_돌아가고_운영자가_바꾼_한도를_쓴다() {
     let env = env(vec![say("네")]).await;

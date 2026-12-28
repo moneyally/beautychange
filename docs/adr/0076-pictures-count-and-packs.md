@@ -1,6 +1,6 @@
 # 0076. 그림 장수 세기 · 다 쓰면 말로 돕고 대화 안에서 묶음으로 (2026-12-27)
 
-- 상태: 채택 (오너 2026-12-27 "카운트도 세고 다 쓰면 묶음으로 넘어가게", 설계 `docs/design/AI_CREDITS_FLOW.md` 를 보고 "클로드가 하고 싶은 대로").
+- 상태: 채택, 일부 바뀜 — 묶음·'말은 세지 않는다'는 ADR 0077 로 바뀜 (오너 2026-12-27 "카운트도 세고 다 쓰면 묶음으로 넘어가게", 설계 `docs/design/AI_CREDITS_FLOW.md` 를 보고 "클로드가 하고 싶은 대로").
 - 바꾸는 것: ADR 0029·0030 의 포함 장수, 묶음 권장가. 크레딧 원장·쓰는 순서(ADR 0009·0030)는 그대로.
 - 코드: 서버 `pro_credits::detail`, `account::me_json`(`credits_detail`), `ai/mod.rs insert_and_charge`(말만 하는 작업),
   `ai/agent.rs` `Allow`·`Ctx::no_draw`·`NO_DRAW_NOTE` / 앱 `credit_shop.dart`(남은 그림 판), `ai_thread.dart`(`AiWalletNote`),

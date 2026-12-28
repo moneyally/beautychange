@@ -292,7 +292,14 @@ internal class NativeCameraHost(
         p.setSurfaceProvider(main) { request -> provide(request, gl) }
         val v = VideoCapture.Builder(
             Recorder.Builder()
-                .setQualitySelector(QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.HD)))
+                // FHD 가 기본. HD 도 없는 카메라(흉내 폰, 오래된 폰)는 'Unable to find selected quality' 로 영상 칸을 못 붙인다
+                // (기기 시험 2026-12-28 logcat) → 가진 것 중 SD 에 가장 가까운 것까지 받는다 (CameraX 영상 문서의 순서 목록 예).
+                .setQualitySelector(
+                    QualitySelector.fromOrderedList(
+                        listOf(Quality.FHD, Quality.HD, Quality.SD),
+                        FallbackStrategy.lowerQualityOrHigherThan(Quality.SD),
+                    ),
+                )
                 .build(),
         ).setTargetRotation(rotation).build()
         val shot = if (wantsPhoto) {

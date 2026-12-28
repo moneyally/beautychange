@@ -6646,5 +6646,25 @@
   "aiWalletSwitched": "구독 그림을 다 써서 받은 그림에서 쓰고 있어요",
   "@aiWalletSwitched": {
     "description": "그림 만든 답 아래 회색 한 줄: 구독 몫을 다 쓰고 받은 그림으로 넘어감 (한 기간에 한 번)"
+  },
+  "suggestLevelButton": "수평 맞추기",
+  "@suggestLevelButton": {
+    "description": "사진 보고 제안 알약: 기운 사진을 반듯하게"
+  },
+  "suggestFaceLightButton": "얼굴 밝게",
+  "@suggestFaceLightButton": {
+    "description": "사진 보고 제안 알약: 바탕보다 어두운 얼굴을 밝게"
+  },
+  "suggestBrightenButton": "밝게",
+  "@suggestBrightenButton": {
+    "description": "사진 보고 제안 알약: 어두운 사진을 밝게 (자동 보정)"
+  },
+  "suggestDehazeButton": "안개 걷기",
+  "@suggestDehazeButton": {
+    "description": "사진 보고 제안 알약: 뿌연 사진을 또렷하게"
+  },
+  "suggestBeautyAutoButton": "원탭 보정",
+  "@suggestBeautyAutoButton": {
+    "description": "사진 보고 제안 알약: 얼굴 원탭 보정"
   }
 }

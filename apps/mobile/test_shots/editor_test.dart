@@ -1,5 +1,5 @@
 // 편집 화면 눈 확인: 묶음마다 한 장 + 필터·룩 고르기 (전체 시험에 안 들어감).
-//   FACES_JSON=/path/faces_all.json PHOTO=studio_profile [PERSON_MASK=/path/mask.png] flutter test test_shots/editor_test.dart --update-goldens
+//   FACES_JSON=/path/faces_all.json PHOTO=studio_profile [PHOTO_FILE=…] [PERSON_MASK=/path/mask.png] [PARTS_PY=…] flutter test test_shots/editor_test.dart --update-goldens
 // 결과: test_shots/out/ed_*.png (저장소에 안 넣음). 얼굴 점은 MediaPipe 로 미리 잰 것 (여긴 ML Kit 이 안 돈다).
 import 'dart:convert';
 import 'dart:io';
@@ -44,7 +44,13 @@ void main() {
     final dir = Directory('test_shots/out')..createSync(recursive: true);
     final src = '${dir.absolute.path}/ed_src.png';
     File(src).writeAsBytesSync(
-      img.encodePng(img.decodeWebP(File('assets/ai_covers/$photo.webp').readAsBytesSync())!),
+      // PHOTO_FILE = 같은 사진을 손본 판 (얼굴 점은 PHOTO 것을 쓴다, 예: 역광으로 어둡게 한 것).
+      img.encodePng(
+        img.decodeImage(
+          File(Platform.environment['PHOTO_FILE'] ?? 'assets/ai_covers/$photo.webp')
+              .readAsBytesSync(),
+        )!,
+      ),
     );
     final shot = (jsonDecode(File(path!).readAsStringSync()) as List)
         .cast<Map<String, dynamic>>()
@@ -91,6 +97,15 @@ void main() {
     await settle(40);
     final c = app.container.read(editorControllerProvider(args).notifier);
     await snap('0_first');
+    // 사진 보고 제안 (EDIT_PLUS_PLAN.md 3장): 첫 칩을 눌러 보고 다시 눌러 뺀다.
+    if (c.showSuggestions) {
+      final first = c.suggestionChips.first;
+      await c.toggleSuggestion(first);
+      await settle();
+      await snap('0b_suggest_${first.name}');
+      await c.toggleSuggestion(first);
+      await settle();
+    }
     ToolDef tool(String id) => ToolRegistry.builtIn[id]!;
     c.openTool(tool('beauty.auto'));
     await settle();

@@ -96,6 +96,41 @@
       "key": "pictures_few_left",
       "type": "int",
       "default": 3
+    },
+    {
+      "key": "suggest_tilt_deg",
+      "type": "double",
+      "default": 1.0
+    },
+    {
+      "key": "suggest_backlight_gap",
+      "type": "double",
+      "default": 0.3
+    },
+    {
+      "key": "suggest_dark_exposure",
+      "type": "int",
+      "default": 12
+    },
+    {
+      "key": "suggest_haze_mid",
+      "type": "double",
+      "default": 0.3
+    },
+    {
+      "key": "suggest_haze_spread",
+      "type": "double",
+      "default": 0.6
+    },
+    {
+      "key": "suggest_face_light",
+      "type": "int",
+      "default": 20
+    },
+    {
+      "key": "suggest_dehaze_amount",
+      "type": "int",
+      "default": 25
     }
   ]
 }

@@ -1551,5 +1551,10 @@
   "aiOutOfPicturesReady": "Want me to try that again",
   "aiOutOfPicturesRetryButton": "Try again",
   "aiWalletFewLeft": "{count} PRO pictures left",
-  "aiWalletSwitched": "PRO pictures used up, now using extra ones"
+  "aiWalletSwitched": "PRO pictures used up, now using extra ones",
+  "suggestLevelButton": "Straighten",
+  "suggestFaceLightButton": "Brighten face",
+  "suggestBrightenButton": "Brighten",
+  "suggestDehazeButton": "Dehaze",
+  "suggestBeautyAutoButton": "One-tap fix"
 }

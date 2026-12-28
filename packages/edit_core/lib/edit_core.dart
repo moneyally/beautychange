@@ -18,6 +18,7 @@ export 'src/catalog/mix_parts.dart';
 export 'src/collage/collage.dart';
 export 'src/color/auto_tone.dart';
 export 'src/color/curve.dart';
+export 'src/color/photo_look.dart';
 export 'src/decor/decor.dart';
 export 'src/gate/entitlement.dart';
 export 'src/gate/paywall_gate.dart';

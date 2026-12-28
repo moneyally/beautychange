@@ -37,6 +37,7 @@ import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/push_layer.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
+import 'package:beautychange/features/editor/param_icons.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
 import 'package:beautychange/features/editor/region_panel.dart';
 import 'package:beautychange/features/editor/rotate_panel.dart';
@@ -723,7 +724,26 @@ class _ToolPicker extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          PresetBar(controller: controller, stack: state.stack),
+          PresetBar(
+            controller: controller,
+            stack: state.stack,
+            leading: [
+              if (controller.showSuggestions)
+                for (final s in controller.suggestionChips)
+                  // 바로 아래 아이콘 줄에 같은 이름이 있으면 (뷰티 탭의 원탭 보정) 두 번 보이지 않게.
+                  if (!tools.any((t) => toolLabel(l, t.id) == _suggestLabel(l, s)))
+                    BarChip(
+                      key: ValueKey('suggest.${s.name}'),
+                      label: _suggestLabel(l, s),
+                      icon: _suggestIcon(s),
+                      selected: controller.suggestedOn.contains(s),
+                      onTap: () {
+                        unawaited(HapticFeedback.selectionClick());
+                        unawaited(controller.toggleSuggestion(s));
+                      },
+                    ),
+            ],
+          ),
           SizedBox(
             height: _toolRowHeight(context),
             child: ListView.separated(
@@ -750,6 +770,22 @@ class _ToolPicker extends StatelessWidget {
     );
   }
 }
+
+String _suggestLabel(AppLocalizations l, Suggestion s) => switch (s) {
+  Suggestion.level => l.suggestLevelButton,
+  Suggestion.faceLight => l.suggestFaceLightButton,
+  Suggestion.brighten => l.suggestBrightenButton,
+  Suggestion.dehaze => l.suggestDehazeButton,
+  Suggestion.beautyAuto => l.suggestBeautyAutoButton,
+};
+
+IconData _suggestIcon(Suggestion s) => switch (s) {
+  Suggestion.level => Icons.straighten,
+  Suggestion.faceLight => Icons.face_retouching_natural,
+  Suggestion.brighten => Icons.wb_sunny_outlined,
+  Suggestion.dehaze => paramIcon('dehaze'),
+  Suggestion.beautyAuto => Icons.auto_fix_high,
+};
 
 class _ToolButton extends StatelessWidget {
   new({

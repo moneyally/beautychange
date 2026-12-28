@@ -11,32 +11,37 @@ class AutoToneSampler {
   new(this.faces);
 
   final FaceStore faces;
-  final _found = <String, Future<Map<String, int>?>>{};
+  final _found = <String, Future<({Map<String, int>? tone, PhotoLook? look})>>{};
 
   /// 분석용 그림 긴 변 (조사 docs/research/engine_color_overlay_2026-12-23.md 3절).
   static const longEdge = 256;
 
   /// 못 풀거나 너무 작으면 null (그러면 자동 보정 도구를 숨긴다).
-  Future<Map<String, int>?> analyze(String path) => _found.putIfAbsent(path, () async {
-    try {
-      final image = await decodePhoto(path, maxLongEdge: longEdge);
-      try {
-        final data = await image.toByteData();
-        if (data == null) return null;
-        final found = await faces.facesFor(path);
-        return AutoTone.analyze(
-          data.buffer.asUint8List(),
-          image.width,
-          image.height,
-          focus: _largestFace(found),
-        );
-      } finally {
-        image.dispose();
-      }
-    } on Object {
-      return null;
-    }
-  });
+  Future<Map<String, int>?> analyze(String path) async => (await _of(path)).tone;
+
+  /// 같은 작은 그림으로 잰 밝기 숫자 (사진 보고 제안, EDIT_PLUS_PLAN.md 3장). 못 재면 null.
+  Future<PhotoLook?> look(String path) async => (await _of(path)).look;
+
+  Future<({Map<String, int>? tone, PhotoLook? look})> _of(String path) =>
+      _found.putIfAbsent(path, () async {
+        try {
+          final image = await decodePhoto(path, maxLongEdge: longEdge);
+          try {
+            final data = await image.toByteData();
+            if (data == null) return (tone: null, look: null);
+            final px = data.buffer.asUint8List();
+            final focus = _largestFace(await faces.facesFor(path));
+            return (
+              tone: AutoTone.analyze(px, image.width, image.height, focus: focus),
+              look: PhotoLook.of(px, image.width, image.height, focus: focus),
+            );
+          } finally {
+            image.dispose();
+          }
+        } on Object {
+          return (tone: null, look: null);
+        }
+      });
 
   static ({double x, double y, double w, double h})? _largestFace(List<FaceGeometry> faces) {
     ({double x, double y, double w, double h})? best;

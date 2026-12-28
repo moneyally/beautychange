@@ -17,9 +17,12 @@ import 'package:material_ui/material_ui.dart';
 /// 내 보정 줄 (ADR 0040): 저장해 둔 보정을 누르면 입고, 다시 누르면 벗는다. 저장할 보정이 있으면 [내 보정 저장].
 /// 저장한 것도 저장할 것도 없으면 자리를 차지하지 않는다.
 class PresetBar extends ConsumerWidget {
-  const new({super.key, required this.controller, required this.stack});
+  const new({super.key, required this.controller, required this.stack, this.leading = const []});
 
   final EditorController controller;
+
+  /// 맨 앞에 붙일 알약 (사진 보고 제안).
+  final List<Widget> leading;
 
   /// 편집 기록이 바뀌면 다시 그린다 (입은 표시·저장 버튼).
   final EditStack stack;
@@ -29,7 +32,7 @@ class PresetBar extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final presets = ref.watch(presetsProvider).value ?? const [];
     final canSave = controller.canSavePreset;
-    if (presets.isEmpty && !canSave) return const SizedBox.shrink();
+    if (presets.isEmpty && !canSave && leading.isEmpty) return const SizedBox.shrink();
     final worn = controller.wornPreset;
     return SizedBox(
       height: BcSize.touchTarget + BcSpace.xs,
@@ -38,15 +41,16 @@ class PresetBar extends ConsumerWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: BcSpace.lg),
         children: [
+          ...leading,
           // 저장할 게 없을 땐 흐리게 자리만 지킨다 — 사라지면 옆 칩이 밀려 와서, 벗으려고 또 누른 자리에 다른 칩이 온다.
-          _Chip(
+          BarChip(
             key: const ValueKey('preset.save'),
             label: l.presetSaveButton,
             icon: Icons.add,
             onTap: canSave ? () => unawaited(_save(context, ref, presets)) : null,
           ),
           for (final p in presets)
-            _Chip(
+            BarChip(
               key: ValueKey('preset.${p.id}'),
               label: p.name,
               selected: p.id == worn,
@@ -135,7 +139,8 @@ class PresetBar extends ConsumerWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
+/// 편집기 아이콘 줄 위 알약 하나 (내 보정·사진 보고 제안이 같이 쓴다).
+class BarChip extends StatelessWidget {
   const new({
     super.key,
     required this.label,

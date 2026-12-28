@@ -153,6 +153,7 @@ class EditorState {
     this.parts,
     this.faceId,
     this.picked,
+    this.suggestions = const [],
   }) : stack = stack ?? EditStack.empty;
 
   final EditorStatus status;
@@ -189,6 +190,9 @@ class EditorState {
   /// 고른 글자·스티커의 번호 (지금 연 도구 안에서).
   final int? picked;
 
+  /// 사진을 보고 고른 손질 (EDIT_PLUS_PLAN.md 3장). 비었으면 칩 줄이 없다.
+  final List<Suggestion> suggestions;
+
   /// 고를 수 있는 얼굴들 (왼쪽부터). 하나 이하면 고르는 줄을 보이지 않는다.
   List<FaceGeometry> get people => pickableFaces(faces);
 
@@ -216,6 +220,7 @@ class EditorState {
     FaceParts? parts,
     int? Function()? faceId,
     int? Function()? picked,
+    List<Suggestion>? suggestions,
   }) => EditorState(
     status: status ?? this.status,
     project: project ?? this.project,
@@ -237,6 +242,7 @@ class EditorState {
     picked: picked != null
         ? picked()
         : (draft != null && draft()?.tool.id != this.draft?.tool.id ? null : this.picked),
+    suggestions: suggestions ?? this.suggestions,
   );
 }
 
@@ -405,6 +411,8 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
           createdAt: now,
           updatedAt: now,
         );
+        // 처음 붙는 줄(돌려 찍기·고른 필터)은 사람이 만진 게 아니다 — 제안 칩을 그대로 띄운다.
+        _startOps = {for (final op in project.stack.ops) op.id};
       }
       state = state.copyWith(status: EditorStatus.ready, project: project, stack: project.stack);
       final first = ToolCategory.values
@@ -414,6 +422,7 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
       if (first != null) openTool(first);
       unawaited(_findFaces(project.sourcePath));
       unawaited(_analyzeTone(project.sourcePath));
+      unawaited(_suggest(project.sourcePath));
       await _openPreview(project.sourcePath);
     } on Object {
       if (!ref.mounted) return;
@@ -496,6 +505,154 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
         error: () => e.code == EngineErrorCode.unsupported ? null : e.code,
       );
     }
+  }
+
+  /// 새로 만든 프로젝트의 처음 편집 기록 줄들 (제안 칩 판단에서 사람이 만진 것으로 안 센다).
+  Set<String> _startOps = const {};
+
+  /// 자동 수평이 돌리려는 각도 (제안 '수평 맞추기'가 쓴다).
+  double? _tilt;
+
+  /// 사진을 보고 제안 칩을 고른다 (EDIT_PLUS_PLAN.md 3장). 이미 하는 분석(얼굴·자동 보정)이 끝난 뒤, 수평은 그다음에.
+  /// AI 호출 없음, 사진은 기기 밖으로 안 나간다. 이미 고친 사진(다시 연 작업)엔 안 띄운다.
+  Future<void> _suggest(String path) async {
+    if (!_untouched) return;
+    final sampler = ref.read(autoToneProvider);
+    final look = await sampler.look(path);
+    final tone = await sampler.analyze(path);
+    final faces = await ref.read(faceStoreProvider).facesFor(path);
+    if (!ref.mounted || !_untouched) return;
+    // 기울기는 선 찾기가 따로 돈다 — 다른 분석이 다 끝난 뒤 한 번만 (ADR 0053 갱신).
+    final tilt = await ref.read(horizonFinderProvider).tiltOf(path);
+    if (!ref.mounted || !_untouched) return;
+    _tilt = tilt;
+    final c = ref.read(remoteConfigProvider);
+    state = state.copyWith(
+      suggestions: pickSuggestions(
+        limits: (
+          tiltDeg: c.suggestTiltDeg,
+          backlightGap: c.suggestBacklightGap,
+          darkExposure: c.suggestDarkExposure,
+          hazeMid: c.suggestHazeMid,
+          hazeSpread: c.suggestHazeSpread,
+        ),
+        tilt: tilt,
+        look: look,
+        exposure: tone?['exposure'],
+        hasFace: faces.any((f) => f.usable),
+      ),
+    );
+  }
+
+  static const _suggestSession = 'suggest';
+
+  static bool _isSuggested(EditOp op) => op.sessionId?.startsWith('$_suggestSession:') ?? false;
+
+  /// 사람이 아직 아무것도 안 만졌나 (처음 줄·제안으로 넣은 줄만 있다).
+  bool get _untouched =>
+      state.stack.active.every((op) => _startOps.contains(op.id) || _isSuggested(op));
+
+  /// 칩 줄을 보일까: 고를 게 있고, 도구를 안 열었고, 사람이 다른 걸 아직 안 만졌다. 하나라도 만지면 사라진다.
+  bool get showSuggestions => suggestionChips.isNotEmpty && state.draft == null && _untouched;
+
+  /// 띄울 칩: 고른 것 가운데 그 도구가 이 사진·이 기기에서 보이는 것만 (못 그리는 칩은 안 띄운다).
+  /// '얼굴 밝게'는 사람 지도가 있어야 한다 — 없으면(아직이거나 못 찾음) 그 자리에 '밝게'.
+  List<Suggestion> get suggestionChips {
+    final on = suggestedOn;
+    final out = <Suggestion>[];
+    for (final s in state.suggestions) {
+      final x = s == Suggestion.faceLight && (!_canSuggest(s) || on.contains(Suggestion.brighten))
+          ? Suggestion.brighten
+          : s;
+      if (_canSuggest(x) && !out.contains(x)) out.add(x);
+    }
+    return out;
+  }
+
+  bool _canSuggest(Suggestion s) => switch (_registry[_suggestTool(s)]) {
+    final t? => toolsIn(t.category).any((x) => x.id == t.id),
+    null => false,
+  };
+
+  static String _suggestTool(Suggestion s) => switch (s) {
+    Suggestion.level => rotateTool,
+    Suggestion.faceLight => regionTool,
+    Suggestion.brighten => 'adjust.auto',
+    Suggestion.dehaze => 'adjust.basic',
+    Suggestion.beautyAuto => 'beauty.auto',
+  };
+
+  /// 지금 넣어 둔 제안 (넣은 순서).
+  List<Suggestion> get suggestedOn => [
+    for (final op in state.stack.active)
+      if (_isSuggested(op)) Suggestion.values.byName(op.sessionId!.split(':')[1]),
+  ];
+
+  /// 칩 누르기: 넣거나 뺀다. 칩마다 편집 기록 한 줄(되돌리기 한 번). 같은 조정 칸을 둘이 쓰면(밝게·안개 걷기) 겹쳐 보이게
+  /// 남은 칩을 처음 순서대로 다시 넣는다.
+  Future<void> toggleSuggestion(Suggestion s) async {
+    if (!showSuggestions) return;
+    final on = suggestedOn;
+    final next = on.contains(s) ? [...on.where((x) => x != s)] : [...on, s];
+    var stack = state.stack;
+    for (final op in stack.active.where(_isSuggested).toList()) {
+      stack = stack.remove(op.id);
+    }
+    for (final x in next) {
+      final op = _suggestOp(x, stack);
+      if (op != null) stack = stack.apply(op);
+    }
+    state = state.copyWith(stack: stack);
+    await _pushPreview();
+    await _persist();
+  }
+
+  /// 제안 하나 → 편집 기록 한 줄. 할 수 없는 사진이면 null.
+  EditOp? _suggestOp(Suggestion s, EditStack on) {
+    ToolDef? tool(String id) => _registry[id];
+    Map<String, Object?> last(String id) => {
+      ...?tool(id)?.defaults,
+      ...?on.active.where((op) => op.type == id && op.enabled).lastOrNull?.params,
+    };
+    final made = switch (s) {
+      Suggestion.level => switch (_tilt) {
+        final off? => () {
+          final p = last(_rotateTool);
+          final (:quarter, tilt: _) = splitAngle((p['angle'] as num?) ?? 0);
+          final want = (p['flipH'] == true) != (p['flipV'] == true) ? off : -off;
+          return (_rotateTool, {...p, 'angle': joinAngle(quarter, want.clamp(-maxTilt, maxTilt))});
+        }(),
+        null => null,
+      },
+      Suggestion.faceLight => (
+        regionTool,
+        {
+          ...last(regionTool),
+          regionParam(Region.person, 'Brightness'): ref.read(remoteConfigProvider).suggestFaceLight,
+        },
+      ),
+      Suggestion.brighten => (
+        'adjust.basic',
+        AutoTone.apply(
+          last('adjust.basic'),
+          state.autoTone ?? const {},
+          (last(_suggestTool(s))['amount'] as num?)?.round() ?? 0,
+        ),
+      ),
+      Suggestion.dehaze => (
+        'adjust.basic',
+        {...last('adjust.basic'), 'dehaze': ref.read(remoteConfigProvider).suggestDehazeAmount},
+      ),
+      Suggestion.beautyAuto => (_suggestTool(s), {...?tool(_suggestTool(s))?.defaults}),
+    };
+    if (made == null || tool(made.$1) == null) return null;
+    return EditOp(
+      id: _newId(),
+      type: made.$1,
+      params: made.$2,
+      createdAt: DateTime.now(),
+      sessionId: '$_suggestSession:${s.name}:${_newId()}',
+    );
   }
 
   /// 자동 보정 값을 미리 만들어 둔다 (긴 변 256 그림, 얼굴이 있으면 얼굴 밝기 기준). 못 하면 도구가 숨는다.

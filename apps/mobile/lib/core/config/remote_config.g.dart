@@ -23,6 +23,13 @@ const remoteConfigDefaults = <String, Object>{
   'chat_daily_pro': 50,
   'chat_daily_plus': 150,
   'pictures_few_left': 3,
+  'suggest_tilt_deg': 1.0,
+  'suggest_backlight_gap': 0.3,
+  'suggest_dark_exposure': 12,
+  'suggest_haze_mid': 0.3,
+  'suggest_haze_spread': 0.6,
+  'suggest_face_light': 20,
+  'suggest_dehaze_amount': 25,
 };
 
 /// 원격 값 읽기. [_read] 가 null 이나 다른 타입을 주면 기본값을 쓴다.
@@ -97,4 +104,25 @@ class RemoteConfigValues {
 
   /// 이번 기간 그림이 이만큼 남으면 답 아래에 한 번 알려 줌 (ADR 0076)
   int get picturesFewLeft => _typed<num>('pictures_few_left')?.toInt() ?? 3;
+
+  /// 사진 보고 제안: 자동 수평이 이만큼(°) 넘게 돌리려 하면 '수평 맞추기' (EDIT_PLUS_PLAN 3장)
+  double get suggestTiltDeg => _typed<num>('suggest_tilt_deg')?.toDouble() ?? 1.0;
+
+  /// 사진 보고 제안: 얼굴이 바탕(얼굴 밖 밝은 쪽 75%)보다 이만큼(밝기 0~1) 어두우면 '얼굴 밝게' (표지 13장 최대 +0.17, 역광 +0.62)
+  double get suggestBacklightGap => _typed<num>('suggest_backlight_gap')?.toDouble() ?? 0.3;
+
+  /// 사진 보고 제안: 자동 보정이 노출을 이만큼 넘게 올리려 하면 '밝게'
+  int get suggestDarkExposure => _typed<num>('suggest_dark_exposure')?.toInt() ?? 12;
+
+  /// 사진 보고 제안: 중간 밝기가 이만큼(0~1) 넘고 (어두운 사진은 안개가 아니다)
+  double get suggestHazeMid => _typed<num>('suggest_haze_mid')?.toDouble() ?? 0.3;
+
+  /// 사진 보고 제안: 밝은 끝과 어두운 끝 차이가 이만큼 안 되면 '안개 걷기'
+  double get suggestHazeSpread => _typed<num>('suggest_haze_spread')?.toDouble() ?? 0.6;
+
+  /// 사진 보고 제안: '얼굴 밝게'를 누르면 넣는 부분 보정 사람 밝기 값
+  int get suggestFaceLight => _typed<num>('suggest_face_light')?.toInt() ?? 20;
+
+  /// 사진 보고 제안: '안개 걷기'를 누르면 넣는 안개 걷기 값
+  int get suggestDehazeAmount => _typed<num>('suggest_dehaze_amount')?.toInt() ?? 25;
 }

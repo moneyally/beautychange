@@ -1,5 +1,5 @@
 # 필터 레시피 — sparkle_dream (꿈빛)
-# `dart run tool/bin/bc_tool.dart lut bake --id sparkle_dream` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id sparkle_dream` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "꿈빛"
 ops:
   - {exposure: 0.06}

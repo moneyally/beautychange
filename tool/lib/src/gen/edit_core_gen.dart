@@ -8,6 +8,11 @@ List<GenFile> editCoreFiles(Ssot s) => [
   GenFile('$editCoreGen/tools.g.dart', toolsDart(s.tools), sources: ['ssot/tools.yaml']),
   GenFile('$editCoreGen/filters.g.dart', filtersDart(s.filters), sources: ['ssot/filters.yaml']),
   GenFile(
+    '$editCoreGen/lut_recipes.g.dart',
+    lutRecipesDart(s),
+    sources: ['ssot/filters.yaml', 'design/filters/*.yaml'],
+  ),
+  GenFile(
     '$editCoreGen/face_effects.g.dart',
     faceEffectsDart(s.faceEffects),
     sources: ['ssot/face_effects.yaml'],
@@ -103,6 +108,37 @@ String toolsDart(ToolsSpec t) {
   b.writeln('];');
   return b.toString();
 }
+
+/// 앱 안 필터 색표의 레시피. 폰이 이걸로 색표를 굽는다 — 색표 PNG 는 앱에 넣지 않는다 (ADR 0078).
+/// 서버로 내는 필터(ship: server)는 받은 PNG 를 쓰니 빠진다.
+String lutRecipesDart(Ssot s) {
+  final b = StringBuffer(dartHeader(['ssot/filters.yaml', 'design/filters/*.yaml']))
+    ..writeln("import 'package:edit_core/src/lut/bake.dart';")
+    ..writeln()
+    ..writeln('/// 색표 이름(필터 id 또는 전면 전용 front_lut) → 굽는 법.')
+    ..writeln('const builtInLutRecipes = <String, LutRecipe>{');
+  for (final f in s.filters.filters.where((x) => !x.server)) {
+    for (final l in s.filters.lutsOf(f)) {
+      final rel = 'design/filters/${l.id}.yaml';
+      if (!s.repo.exists(rel)) continue; // 레시피 없는 색표는 bc_tool check 가 잡는다.
+      final ops = loadYamlMap(s.repo.read(rel), sourceUrl: rel)['ops'];
+      b.writeln(
+        '  ${dartStr(l.id)}: LutRecipe(toneGuard: ${f.toneGuard}, '
+        'sha256: ${l.sha256 == null ? 'null' : dartStr(l.sha256!)}, ops: ${_recipeLit(ops ?? const [])}),',
+      );
+    }
+  }
+  b.writeln('};');
+  return b.toString();
+}
+
+/// 레시피 값을 Dart 상수로. 맵·목록은 `Recipe.parse` 가 읽는 모양(`Map<String, Object?>`·`List<Object?>`)으로.
+String _recipeLit(Object? v) => switch (v) {
+  final Map<Object?, Object?> m =>
+    '<String, Object?>{${m.entries.map((e) => '${dartStr('${e.key}')}: ${_recipeLit(e.value)}').join(', ')}}',
+  final List<Object?> l => '<Object?>[${l.map(_recipeLit).join(', ')}]',
+  _ => dartLit(v),
+};
 
 String filtersDart(FiltersSpec f) {
   final b = StringBuffer(dartHeader(['ssot/filters.yaml']))

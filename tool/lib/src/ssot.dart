@@ -449,11 +449,15 @@ class FilterSpec {
   /// 생략하면 [toneGuardCategories] 카테고리만 켠다.
   final bool toneGuard;
 
-  /// 색표 PNG 자리. 앱 필터는 앱 assets 에, 서버 필터는 앱에 실리지 않는 [serverLutDir] 에.
-  String get _dir => server ? serverLutDir : 'apps/mobile/assets/luts';
+  /// 색표 PNG 자리. 앱 필터는 [builtInLutDir] (앱에 넣지 않고 폰이 레시피로 굽는다 — 이 PNG 는 검사·지문의 기준),
+  /// 서버 필터는 [serverLutDir] (서버가 그대로 내려 준다).
+  String get _dir => server ? serverLutDir : builtInLutDir;
   String get lutFile => '$_dir/${id}_v$version.png';
   String? get frontLutFile => frontLut == null ? null : '$_dir/${frontLut}_v$version.png';
 }
+
+/// 앱 안 필터 색표 PNG (`bc_tool lut bake` 가 굽고 `lut verify` 가 잰다). 앱에는 레시피만 실린다 (ADR 0078).
+const builtInLutDir = 'design/filters/luts';
 
 /// 서버로 내는 필터의 색표를 두는 곳 (앱 assets 밖, `bc_tool filters push` 가 올린다).
 const serverLutDir = 'design/filters/server_luts';
@@ -1063,7 +1067,9 @@ class EntitlementsSpec {
       if (m['entitlement'] != null) f.oneOf('entitlement', ents);
       if (m['tier'] != null) {
         f.oneOf('tier', const ['pro', 'plus']);
-        if (m['entitlement'] == null) errors.add('entitlements.yaml[$id]: tier 는 이용 권한이 있는 상품에만 써요');
+        if (m['entitlement'] == null) {
+          errors.add('entitlements.yaml[$id]: tier 는 이용 권한이 있는 상품에만 써요');
+        }
       }
       // 그림 묶음(credits)은 팔지 않는다 (ADR 0077). 소모품은 grants(주는 이용 권한)가 있어야 한다.
       if (type == 'consumable' && m['grants'] == null) {

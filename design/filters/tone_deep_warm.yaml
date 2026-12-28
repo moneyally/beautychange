@@ -1,5 +1,5 @@
 # 필터 레시피 — tone_deep_warm (깊게 웜)
-# `dart run tool/bin/bc_tool.dart lut bake --id tone_deep_warm` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id tone_deep_warm` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "깊게 + 따뜻하게"
 ops:
   - {white_balance: {temperature: 0.12, tint: 0}}

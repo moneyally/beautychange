@@ -7,7 +7,6 @@ import 'package:beautychange/features/camera/live/live_eyes.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/lut_files.dart';
-import 'package:flutter/services.dart';
 
 /// 실시간 필터 셰이더(shaders/live_camera.frag)에 값을 넣는 곳. 미리보기와 필터 띠 동그라미가 같이 쓴다.
 
@@ -17,21 +16,20 @@ Future<ui.FragmentProgram?> liveCameraProgram() =>
         .then<ui.FragmentProgram?>((p) => p, onError: (Object _) => null);
 Future<ui.FragmentProgram?>? _program;
 
-/// LUT 띠 그림 (자산 경로별로 한 번만 푼다). 셰이더가 가까운 점으로 칸 한가운데를 읽는다.
+/// LUT 띠 그림 (색표 자리별로 한 번만 푼다). 셰이더가 가까운 점으로 칸 한가운데를 읽는다.
 final Map<String, Future<ui.Image?>> _lutImages = {};
 final Map<String, ui.Image> _lutReady = {};
 
-Future<ui.Image?> lutStripImage(String asset, {AssetBundle? bundle}) =>
-    _lutImages.putIfAbsent(asset, () async {
-      try {
-        final codec = await ui.instantiateImageCodec(await loadLutBytes(asset, bundle: bundle));
-        final frame = await codec.getNextFrame();
-        codec.dispose();
-        return _lutReady[asset] = frame.image;
-      } on Object {
-        return null;
-      }
-    });
+Future<ui.Image?> lutStripImage(String asset) => _lutImages.putIfAbsent(asset, () async {
+  try {
+    final codec = await ui.instantiateImageCodec(await loadLutBytes(asset));
+    final frame = await codec.getNextFrame();
+    codec.dispose();
+    return _lutReady[asset] = frame.image;
+  } on Object {
+    return null;
+  }
+});
 
 /// 이미 풀어 둔 LUT 띠. 아직이면 null ([lutStripImage] 로 건다).
 ui.Image? lutStripReady(String asset) => _lutReady[asset];

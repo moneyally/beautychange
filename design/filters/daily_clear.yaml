@@ -1,5 +1,5 @@
 # 필터 레시피 — daily_clear (말간)
-# `dart run tool/bin/bc_tool.dart lut bake --id daily_clear` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id daily_clear` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 데일리 폰카 묶음 (오너 요청 2026-12-21, 조사 docs/research/daily_phone_look_2026-12-21.md):
 # 대비·채도가 센 폰 기본 사진을 '덜 꾸민 맑은 톤'으로 — 살짝 따뜻하게, 대비·채도 조금 빼고, 하이라이트 말고 그림자 들기.
 # 수치는 리뷰 방향을 보고 약하게 잡은 추정값이다(같은 장면 쌍 사진으로 맞추기 전).

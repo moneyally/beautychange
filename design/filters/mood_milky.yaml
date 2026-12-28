@@ -1,5 +1,5 @@
 # 필터 레시피 — mood_milky (우윳빛)
-# `dart run tool/bin/bc_tool.dart lut bake --id mood_milky` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_milky` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 카메라 묶음용 (ssot/cameras.yaml). 근거: docs/research/korean_feed_looks_2026-12-25.md
 desc: "물 먹은 듯 뽀얗고 볼만 발그레한 톤"
 ops:

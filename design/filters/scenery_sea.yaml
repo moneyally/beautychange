@@ -1,5 +1,5 @@
 # 필터 레시피 — scenery_sea (바다)
-# `dart run tool/bin/bc_tool.dart lut bake --id scenery_sea` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id scenery_sea` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "바다"
 ops:
   - {hsl: [{hue: 190, width: 70, sat: 0.25, hue_shift: -6}]}

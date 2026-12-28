@@ -1,5 +1,5 @@
 # 필터 레시피 — tone_soft (부드럽게)
-# `dart run tool/bin/bc_tool.dart lut bake --id tone_soft` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id tone_soft` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "그림자와 하이라이트를 펴 줌"
 ops:
   - {contrast: -0.1}

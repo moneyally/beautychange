@@ -1,5 +1,5 @@
 # 필터 레시피 — bw_silver (은빛 흑백)
-# `dart run tool/bin/bc_tool.dart lut bake --id bw_silver` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id bw_silver` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "은빛 흑백"
 ops:
   - {mono: {r: 0.3, g: 0.6, b: 0.1}}

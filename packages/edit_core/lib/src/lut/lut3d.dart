@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:bc_tool/src/lut/color.dart';
+import 'package:edit_core/src/lut/color.dart';
 import 'package:image/image.dart' as img;
 
 /// 3D LUT. 입력·출력 모두 감마가 적용된 sRGB 0~1.

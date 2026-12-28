@@ -1,5 +1,5 @@
 # 필터 레시피 — film_greige (그레이지 필름)
-# `dart run tool/bin/bc_tool.dart lut bake --id film_greige` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id film_greige` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 근거: 밝은 곳은 따뜻하게 그림자는 차갑게 (cultpd.com 아날로그 감성 보정법) + 회색 필름과 같은 검정
 desc: "회색에 따뜻한 베이지를 한 방울 섞은 필름"
 ops:

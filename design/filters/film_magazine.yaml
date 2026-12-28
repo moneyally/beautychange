@@ -1,5 +1,5 @@
 # 필터 레시피 — film_magazine (잡지 필름)
-# `dart run tool/bin/bc_tool.dart lut bake --id film_magazine` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id film_magazine` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 근거: 올해 가장 많이 본 필름 레시피 대부분이 색을 누르고 대비를 세운 계열 (https://fujixweekly.com/2026/08/03/)
 desc: "진한 대비에 색은 눌러 둔 옛 잡지 사진"
 ops:

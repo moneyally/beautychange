@@ -159,7 +159,6 @@ class FilterThumbs {
           await _asset(sample == null ? sampleAsset : '$sampleDir$sample.webp'),
           FilterLayer.camera(c, f, CameraLens.rear),
           luts,
-          bundle: _bundle,
         );
         return _keep(key, baked);
       } on Object {
@@ -172,7 +171,7 @@ class FilterThumbs {
     if (_disposed) return null;
     try {
       final base = await sample(f);
-      final table = await luts.table(f.id, bundle: _bundle);
+      final table = await luts.table(f.id);
       final out = await bakeLut(base, table, amount: f.rearIntensity / 100);
       if (_done.length >= maxCached) _done.remove(_done.keys.first);
       return _keep(f.id, out);

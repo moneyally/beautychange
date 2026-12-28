@@ -1,5 +1,5 @@
 # 필터 레시피 — daily_picnic (피크닉)
-# `dart run tool/bin/bc_tool.dart lut bake --id daily_picnic` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id daily_picnic` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
 desc: "잔디 초록과 하늘 파랑이 맑게 사는 바깥 낮 사진"
 ops:

@@ -1,10 +1,9 @@
-import 'package:bc_tool/src/lut/lut3d.dart';
-import 'package:bc_tool/src/lut/recipe.dart';
 import 'package:bc_tool/src/lut/verify.dart';
 import 'package:bc_tool/src/repo.dart';
 import 'package:bc_tool/src/ssot.dart';
 import 'package:bc_tool/src/yaml_util.dart';
 import 'package:crypto/crypto.dart';
+import 'package:edit_core/lut.dart';
 
 /// design/filters/{id}.yaml 레시피를 구워 LUT PNG 로 쓴다. 전면 변형은 {front_lut}.yaml.
 List<String> bakeRecipes(Ssot s, {String? only}) {

@@ -1,5 +1,5 @@
 # 필터 레시피 — mood_cherry (체리)
-# `dart run tool/bin/bc_tool.dart lut bake --id mood_cherry` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id mood_cherry` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
 desc: "버건디 그림자의 진한 빨강 무드에 밝은 곳 작은 하트"
 ops:

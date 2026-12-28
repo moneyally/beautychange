@@ -1,5 +1,5 @@
 # 필터 레시피 — food_espresso (에스프레소)
-# `dart run tool/bin/bc_tool.dart lut bake --id food_espresso` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id food_espresso` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
 desc: "짙은 커피 갈색, 파랑·초록을 빼서 차분하고 깊게"
 ops:

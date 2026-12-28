@@ -8,8 +8,8 @@ import 'package:test/test.dart';
 void main() {
   late Directory tmp;
   late Repo repo;
-  const rear = 'apps/mobile/assets/luts/portrait_a_v1.0.png';
-  const front = 'apps/mobile/assets/luts/portrait_a_front_v1.0.png';
+  const rear = 'design/filters/luts/portrait_a_v1.0.png';
+  const front = 'design/filters/luts/portrait_a_front_v1.0.png';
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('bc_tool_lut');

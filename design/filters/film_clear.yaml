@@ -1,5 +1,5 @@
 # 필터 레시피 — film_clear (맑은 필름)
-# `dart run tool/bin/bc_tool.dart lut bake --id film_clear` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id film_clear` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 근거: Reala Ace 계열 (fujixweekly 2026 순위 11·20위): 중립 색, 또렷한 그림자, 부드러운 밝은 곳
 desc: "색은 정직하고 그림자만 부드러운 요즘 필름"
 ops:

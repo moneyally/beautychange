@@ -1,5 +1,5 @@
 # 필터 레시피 — night_neon (네온)
-# `dart run tool/bin/bc_tool.dart lut bake --id night_neon` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id night_neon` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "네온"
 ops:
   - {saturation: 0.15}

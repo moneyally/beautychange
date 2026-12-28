@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:bc_tool/src/lut/color.dart';
-import 'package:bc_tool/src/lut/lut3d.dart';
+import 'package:edit_core/src/lut/color.dart';
+import 'package:edit_core/src/lut/lut3d.dart';
 
 /// 필터 레시피: 색 연산 목록을 순서대로 적용해 LUT 를 굽는다 (설계서 19.3).
 ///

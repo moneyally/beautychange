@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:beautychange/app/analytics_sink.dart';
@@ -62,11 +63,15 @@ Future<void> bootstrap({List<Override> extra = const [], Widget Function(Widget 
   );
 }
 
-/// 받은 필터를 [FilterShelf] 에 넣는다. 못 읽어도 앱은 켜진다 (앱 안 필터만).
+/// 받은 필터를 [FilterShelf] 에 넣고, 폰에서 구운 색표 폴더를 정한다 (ADR 0078). 못 읽어도 앱은 켜진다 (앱 안 필터만).
 Future<void> installDownloadedFilters(Future<Directory> Function() folder) async {
   try {
-    final dir = filterDirOf(await folder());
+    final root = await folder();
+    final dir = filterDirOf(root);
     LutFiles.downloaded = dir;
+    LutFiles.baked = bakedLutDirOf(root);
+    // 앱을 새 판으로 올리면 레시피가 바뀐 색표의 옛 구운 파일이 남는다. 첫 화면을 기다리게 하지 않는다.
+    unawaited(cleanBakedLuts());
     FilterShelf.install(await FilterStore(dir).load());
   } on Object {
     FilterShelf.install(const []);

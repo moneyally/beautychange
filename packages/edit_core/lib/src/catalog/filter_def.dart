@@ -90,13 +90,14 @@ class FilterDef {
     CameraLens.front => frontIntensity ?? (rearIntensity * frontScale).round(),
   };
 
-  /// 렌즈별 LUT 경로. 앱 안 필터 = 자산 경로, 받은 필터 = `dl:<해시>` ([downloadedLutSha] 로 푼다).
+  /// 렌즈별 LUT 자리. 앱 안 필터 = `lut:<색표 이름>` (폰이 레시피로 굽는다, [builtInLutName] 으로 푼다),
+  /// 받은 필터 = `dl:<해시>` ([downloadedLutSha] 로 푼다).
   String lutAsset(CameraLens lens) {
     if (downloaded) {
       return '$downloadedLutPrefix${lens == CameraLens.front && frontSha256 != null ? frontSha256 : sha256}';
     }
     final lut = lens == CameraLens.front && frontLut != null ? frontLut! : id;
-    return 'assets/luts/${lut}_v$version.png';
+    return '$builtInLutPrefix$lut';
   }
 
   /// [lang] 으로 쓴 이름 (받은 필터만). 없으면 한국어, 그것도 없으면 null.
@@ -105,6 +106,13 @@ class FilterDef {
   /// 사진 메타데이터·분석 이벤트에 남기는 식별자.
   String get ref => '$id@$version';
 }
+
+/// 앱 안 필터의 LUT 자리 앞머리. 뒤는 색표 이름 (design/filters/{이름}.yaml).
+const builtInLutPrefix = 'lut:';
+
+/// `lut:<이름>` 이면 그 이름, 아니면 null.
+String? builtInLutName(String path) =>
+    path.startsWith(builtInLutPrefix) ? path.substring(builtInLutPrefix.length) : null;
 
 /// 받은 필터의 LUT 경로 앞머리.
 const downloadedLutPrefix = 'dl:';

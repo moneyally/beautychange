@@ -26,8 +26,8 @@ void main() {
     test('전면 기본 강도와 전용 LUT', () {
       final cream = builtInFilters.firstWhere((f) => f.id == 'portrait_cream');
       expect(cream.defaultIntensity(CameraLens.front, frontScale: filterFrontScale), 60);
-      expect(cream.lutAsset(CameraLens.front), 'assets/luts/portrait_cream_front_v1.0.png');
-      expect(cream.lutAsset(CameraLens.rear), 'assets/luts/portrait_cream_v1.0.png');
+      expect(cream.lutAsset(CameraLens.front), 'lut:portrait_cream_front');
+      expect(cream.lutAsset(CameraLens.rear), 'lut:portrait_cream');
       expect(cream.ref, 'portrait_cream@1.0');
     });
   });

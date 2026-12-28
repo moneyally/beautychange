@@ -1,5 +1,5 @@
 #version 100
-// 만든 파일 (tool/video_shader.sh) — 손으로 고치지 않는다. 원본 지문: a73626f4f0989b52b408dbe8c8724c4abf988b5ee2658454cb96dde0d9df4df9
+// 만든 파일 (tool/video_shader.sh) — 손으로 고치지 않는다. 원본 지문: d972cd37f125bce71c01d72cc66d065fa11ba97ce6d3f1010a532b898166a64d
 precision mediump float;
 precision highp int;
 

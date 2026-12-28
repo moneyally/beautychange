@@ -29,7 +29,6 @@ Future<ui.Image> bakeLook(
   FilterLayer layer,
   LutCache luts, {
   CameraLens lens = CameraLens.rear,
-  AssetBundle? bundle,
   DateTime? date,
   bool paper = true,
 }) async {
@@ -38,11 +37,7 @@ Future<ui.Image> bakeLook(
   final photo = Size(frame.width.toDouble(), frame.height.toDouble());
   final filtered = id == null || r.filterAmount <= 0
       ? null
-      : await bakeLut(
-          frame,
-          await luts.table(id, lens: lens, bundle: bundle),
-          amount: r.filterAmount,
-        );
+      : await bakeLut(frame, await luts.table(id, lens: lens), amount: r.filterAmount);
   final grain = await grainFor(r.effects);
   final edge = paper ? r.frame : null;
   final whole = framedSize(edge, photo);

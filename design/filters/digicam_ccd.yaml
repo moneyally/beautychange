@@ -1,5 +1,5 @@
 # 필터 레시피 — digicam_ccd (CCD 디카)
-# `dart run tool/bin/bc_tool.dart lut bake --id digicam_ccd` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id digicam_ccd` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "CCD 디카"
 ops:
   - {white_balance: {temperature: -0.06, tint: 0.04}}

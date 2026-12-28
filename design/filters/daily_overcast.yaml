@@ -1,5 +1,5 @@
 # 필터 레시피 — daily_overcast (흐린 날 맑게)
-# `dart run tool/bin/bc_tool.dart lut bake --id daily_overcast` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id daily_overcast` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 서버로 내는 필터 (ADR 0071). 근거: docs/research/filters_winter_2026-12-26.md 4장 — 수치는 제안값에서 시작해 눈으로 다듬음.
 desc: "흐린 낮을 맑게"
 ops:

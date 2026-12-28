@@ -1,5 +1,5 @@
 # 필터 레시피 — portrait_peach (복숭아)
-# `dart run tool/bin/bc_tool.dart lut bake --id portrait_peach` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id portrait_peach` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "복숭아빛 볼"
 ops:
   - {white_balance: {temperature: 0.05, tint: 0.08}}

@@ -1,5 +1,5 @@
 # 필터 레시피 — film_instant (즉석 사진)
-# `dart run tool/bin/bc_tool.dart lut bake --id film_instant` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id film_instant` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 근거: docs/research/film_trends_2026-12-23.md 1장 10번 — 대비가 세고 검정이 살짝 붉으며 흰색이 쉽게 날아가는 즉석 사진.
 desc: "즉석 사진"
 ops:

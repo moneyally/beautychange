@@ -37,7 +37,7 @@ void main() {
       expect(f.lutAsset(CameraLens.rear), 'dl:$_sha');
       expect(f.lutAsset(CameraLens.front), 'dl:$_sha2');
       expect(downloadedLutSha(f.lutAsset(CameraLens.rear)), _sha);
-      expect(downloadedLutSha('assets/luts/a_v1.0.png'), isNull);
+      expect(downloadedLutSha('lut:a'), isNull);
     });
 
     test('앱이 그릴 수 없는 항목은 그 하나만 빼고 이유를 남긴다', () {

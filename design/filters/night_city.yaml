@@ -1,5 +1,5 @@
 # 필터 레시피 — night_city (도시의 밤)
-# `dart run tool/bin/bc_tool.dart lut bake --id night_city` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id night_city` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "도시의 밤"
 ops:
   - {shadows: 0.12}

@@ -7,7 +7,6 @@ import 'package:bc_tool/src/decor.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/gen/legal_gen.dart';
 import 'package:bc_tool/src/gen/output.dart';
-import 'package:bc_tool/src/lut/lut3d.dart';
 import 'package:bc_tool/src/lut/lut_commands.dart';
 import 'package:bc_tool/src/lut/verify.dart';
 import 'package:bc_tool/src/promises.dart';
@@ -15,6 +14,7 @@ import 'package:bc_tool/src/repo.dart';
 import 'package:bc_tool/src/samples.dart';
 import 'package:bc_tool/src/ssot.dart';
 import 'package:crypto/crypto.dart';
+import 'package:edit_core/lut.dart';
 
 const arbDir = 'apps/mobile/lib/l10n';
 
@@ -517,7 +517,9 @@ void _checkFont(Ssot s, Issues issues) {
     if (!RegExp('family:\\s*${RegExp.escape(hf)}\\s*\$', multiLine: true).hasMatch(pubspec)) {
       issues.error('apps/mobile/pubspec.yaml', 'fonts 에 family: $hf 가 없어요');
     }
-    final entry = RegExp('asset:\\s*${RegExp.escape(asset)}\\s*\\n\\s*weight:\\s*${h['weight']}\\b');
+    final entry = RegExp(
+      'asset:\\s*${RegExp.escape(asset)}\\s*\\n\\s*weight:\\s*${h['weight']}\\b',
+    );
     if (!entry.hasMatch(pubspec)) {
       issues.error('apps/mobile/pubspec.yaml', 'fonts 에 $asset (weight: ${h['weight']}) 가 없어요');
     }

@@ -4,7 +4,7 @@
 // - 입력·LUT 는 sRGB 부호화 값이다 (텍스처를 sRGB 포맷으로 만들지 않는다). LUT 는 레시피를
 //   sRGB 값에 적용해 구운 것이기 때문이다 (tool/lib/src/lut).
 // - LUT 텍스처: 가로 size², 세로 size 의 띠. x = r + b·size, y = g. NEAREST 로 만들고 texelFetch 만 쓴다.
-// - 피부 보호는 tool/lib/src/lut/recipe.dart 의 protectSkin 과 같은 식이다. 한쪽을 고치면 다른 쪽도 고친다.
+// - 피부 보호는 packages/edit_core/lib/src/lut/recipe.dart 의 protectSkin 과 같은 식이다. 한쪽을 고치면 다른 쪽도 고친다.
 
 layout(location = 0) in vec2 vUv;
 layout(location = 0) out vec4 outColor;
@@ -35,7 +35,7 @@ vec3 lutAt(sampler2D lut, int size, int r, int g, int b) {
   return texelFetch(lut, ivec2(r + b * size, g), 0).rgb;
 }
 
-// tool/lib/src/lut/lut3d.dart Lut3D.sample 과 같은 4면체 보간.
+// packages/edit_core/lib/src/lut/lut3d.dart Lut3D.sample 과 같은 4면체 보간.
 vec3 sampleLut(sampler2D lut, int size, vec3 c) {
   int n = size - 1;
   vec3 f = clamp(c, 0.0, 1.0) * float(n);
@@ -68,7 +68,7 @@ vec3 sampleLut(sampler2D lut, int size, vec3 c) {
          lutAt(lut, size, r0 + 1, g0 + 1, b0) * (d.r - d.b) + c111 * d.b;
 }
 
-// ───── 색 공간 (tool/lib/src/lut/color.dart 와 같은 상수) ─────
+// ───── 색 공간 (packages/edit_core/lib/src/lut/color.dart 와 같은 상수) ─────
 
 vec3 toLinear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));

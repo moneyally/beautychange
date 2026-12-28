@@ -1,8 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:bc_tool/src/lut/color.dart';
-import 'package:bc_tool/src/lut/lut3d.dart';
-import 'package:bc_tool/src/lut/recipe.dart';
+import 'package:edit_core/lut.dart';
 
 /// Monk Skin Tone 10단계 기준색 (Google·Ellis Monk, CC BY 4.0).
 /// 1·2·5 는 공개 표와 대조했다. 나머지는 skintone.google 에서 다시 확인할 것 (설계서 23장 미확인 목록).

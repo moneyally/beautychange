@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bc_tool/src/lut/lut3d.dart';
 import 'package:bc_tool/src/lut/lut_commands.dart';
 import 'package:bc_tool/src/lut/verify.dart';
 import 'package:bc_tool/src/repo.dart';
 import 'package:bc_tool/src/ssot.dart';
 import 'package:crypto/crypto.dart';
+import 'package:edit_core/lut.dart';
 
 /// 서버로 내는 필터(ship: server)의 목록 한 줄 (ADR 0071). 앱 parseFilterDrop 이 읽는 모양.
 Map<String, Object?> filterManifestItem(FilterSpec f) => {

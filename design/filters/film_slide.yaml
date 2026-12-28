@@ -1,5 +1,5 @@
 # 필터 레시피 — film_slide (슬라이드)
-# `dart run tool/bin/bc_tool.dart lut bake --id film_slide` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id film_slide` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "슬라이드"
 ops:
   - {contrast: 0.2}

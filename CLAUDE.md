@@ -70,7 +70,7 @@ dart run tool/bin/bc_tool.dart lut bake|verify|pack|import|identity
 |---|---|---|
 | 편집 도구·카테고리·렌더 단계·값 정의 | `ssot/tools.yaml` | `edit_core/.../gen/tools.g.dart`, 앱 `labels.g.dart` |
 | 필터 목록·강도·피부 보호 | `ssot/filters.yaml` | `edit_core/.../gen/filters.g.dart` |
-| 필터 색 | `design/filters/{id}.yaml` 또는 `.cube` | `apps/mobile/assets/luts/{id}_v{n}.png` (+ sha256 은 filters.yaml) |
+| 필터 색 | `design/filters/{id}.yaml` 또는 `.cube` | `design/filters/luts/{id}_v{n}.png` (검사 기준, + sha256 은 filters.yaml) · 앱엔 레시피만 `edit_core/.../gen/lut_recipes.g.dart` (폰이 굽는다, ADR 0078) |
 | 얼굴 효과 (ADR 0062) | 이름·묶음·무료/PRO `ssot/face_effects.yaml`, 그림 값 `design/effects/{id}.json` | `edit_core/.../gen/face_effects.g.dart`, `labels.g.dart`, `camera/fx/recipes.g.dart` |
 | 권한·OS 권한 문구 | `ssot/permissions.yaml` | Manifest·Info.plist 구간, `InfoPlist.strings`, Kotlin 권한 표, `PermissionKind`, `permission_copy.g.dart` |
 | 앱 이름·언어·법적 고지 주소 | `ssot/app.yaml` | `InfoPlist.strings`, `strings.xml`, `app_links.g.dart` |
@@ -144,7 +144,7 @@ dart run tool/bin/bc_tool.dart lut bake|verify|pack|import|identity
 - 지금 실제 구현: 권한(Android·iOS), 사진 보관함 저장·읽기(MediaStore·PhotoKit, ADR 0013), 동영상 굽기(Media3·Metal, ADR 0048).
   카메라·렌더 GPU 엔진은 `Unsupported*Host`가 `unsupported`를 돌려준다. 구현할 때 이 클래스를 바꾼다.
   그 사이 앱이 대신 그린다: Flutter 실시간 렌더러(ADR 0016)·실시간 카메라(ADR 0023).
-- 필터 수식은 같아야 한다: `tool/lib/src/lut/recipe.dart`(굽기·검사), 앱 `features/editor/live/live_math.dart`·
+- 필터 수식은 같아야 한다: `packages/edit_core/lib/src/lut/recipe.dart`(굽기·검사, 폰에서도 이걸로 굽는다), 앱 `features/editor/live/live_math.dart`·
   `live_color.dart`(Dart), 앱 `shaders/live_camera.frag`·`live_tone.frag`(GLSL, 실제로 앱에 실림). 하나를 고치면 다 고치고
   `lut verify`와 `packages/beauty_engine/tool/video_shader.sh`(동영상 저장 셰이더, ADR 0048)를 다시 돌린다. `packages/beauty_engine/shaders/filter.frag` 는 네이티브 엔진용으로 남겨 둔 것(지금 앱에 안 실림).
 - 권한 선언의 원본은 `ssot/permissions.yaml` 하나다. `never` 목록(위치, `QUERY_ALL_PACKAGES`, 연락처,

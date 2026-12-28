@@ -110,7 +110,7 @@ void main() {
 
   group('피부 보호', () {
     test('굽는 도구(tool protectSkin)와 같은 값을 낸다', () {
-      // tool/lib/src/lut/recipe.dart protectSkin 으로 뽑은 기준값 (2026-12-21, ADR 0021 변화 상한 식).
+      // packages/edit_core/lib/src/lut/recipe.dart protectSkin 으로 뽑은 기준값 (2026-12-21, ADR 0021 변화 상한 식).
       const gold = [
         (
           (0.85, 0.62, 0.5),

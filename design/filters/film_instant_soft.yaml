@@ -1,5 +1,5 @@
 # 필터 레시피 — film_instant_soft (즉석 파스텔)
-# `dart run tool/bin/bc_tool.dart lut bake --id film_instant_soft` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id film_instant_soft` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 근거: docs/research/film_trends_2026-12-23.md 1장 10번 — 대비 낮은 파스텔, 그림자는 하늘색, 밝은 곳은 크림색으로 둥글게.
 desc: "즉석 파스텔"
 ops:

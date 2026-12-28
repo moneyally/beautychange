@@ -11,14 +11,15 @@ import 'package:beautychange/features/filters/filter_store.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:crypto/crypto.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:edit_core/lut.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_ai_api.dart';
 
-/// 진짜 색표 한 장 (앱 안 흑백 필터의 것) — 받은 필터도 이렇게 생겼다.
-final _png = Uint8List.fromList(File('assets/luts/bw_classic_v1.0.png').readAsBytesSync());
+/// 진짜 색표 한 장 (앱 안 흑백 필터를 구운 것) — 받은 필터도 이렇게 생겼다.
+final Uint8List _png = bakeBuiltInLut('bw_classic')!;
 final _sha = sha256.convert(_png).toString();
 
 Map<String, Object?> _item(String id, {bool hidden = false}) => {

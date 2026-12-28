@@ -1,5 +1,5 @@
 # 필터 레시피 — food_bright (밝은 접시)
-# `dart run tool/bin/bc_tool.dart lut bake --id food_bright` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id food_bright` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "밝은 접시"
 ops:
   - {exposure: 0.14}

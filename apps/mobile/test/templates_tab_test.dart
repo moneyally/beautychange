@@ -349,12 +349,12 @@ void main() {
     });
   });
 
-  testWidgets('자산 묶음이 캐시를 쥔 뒤에도 LUT 표를 Isolate 에서 읽는다 (보낼 수 없는 값을 데려가지 않는다)', (tester) async {
+  testWidgets('자산 묶음이 캐시를 쥔 뒤에도 LUT 표를 Isolate 에서 굽고 읽는다 (보낼 수 없는 값을 데려가지 않는다)', (tester) async {
     final f = builtInFilters.first;
     final table = await tester.runAsync(() async {
       // 그림 목록(AssetManifest)을 읽으면 자산 묶음 캐시에 SynchronousFuture 가 남는다 — 앱에선 Image.asset 이 한다.
       await AssetManifest.loadFromAssetBundle(rootBundle);
-      return await LutCache().table(f.id, bundle: rootBundle);
+      return await LutCache().table(f.id);
     });
     expect(table!.size, greaterThan(1));
   });

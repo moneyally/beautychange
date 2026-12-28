@@ -1,5 +1,5 @@
 # 필터 레시피 — food_dessert (디저트)
-# `dart run tool/bin/bc_tool.dart lut bake --id food_dessert` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id food_dessert` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "디저트"
 ops:
   - {exposure: 0.08}

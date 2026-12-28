@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:bc_tool/bc_tool.dart';
 import 'package:bc_tool/src/gen/app_gen.dart';
 import 'package:bc_tool/src/gen/platform_gen.dart';
-import 'package:bc_tool/src/lut/color.dart';
 import 'package:bc_tool/src/yaml_util.dart';
 import 'package:test/test.dart';
 
@@ -710,7 +709,10 @@ void main() {
       expect(byStoreId.containsKey('pro'), isFalse);
       expect(byStoreId.keys.where((k) => k.contains('credits')), isEmpty, reason: '그림 묶음은 팔지 않음');
       String? tier(String id) => products.firstWhere((p) => p['id'] == id)['tier'] as String?;
-      expect((tier('pro_monthly'), tier('pro_lifetime'), tier('pro_plus_yearly')), ('pro', 'pro', 'plus'));
+      expect(
+        (tier('pro_monthly'), tier('pro_lifetime'), tier('pro_plus_yearly')),
+        ('pro', 'pro', 'plus'),
+      );
     });
   });
 

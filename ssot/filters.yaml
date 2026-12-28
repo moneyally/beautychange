@@ -1,7 +1,7 @@
 # 필터 — SSOT (설계서 19장)
 #
 # 생성물: packages/edit_core/lib/src/gen/filters.g.dart (직접 수정 금지)
-# LUT 파일: apps/mobile/assets/luts/{id}_v{version}.png (33³ 16비트 PNG)
+# LUT 파일: design/filters/luts/{id}_v{version}.png (33³ 16비트 PNG). 앱에는 넣지 않는다 — 폰이 레시피로 굽는다 (ADR 0078)
 # 색 원본: design/filters/{id}.yaml 레시피 또는 {id}.cube → bc_tool lut bake → lut verify → lut pack
 #
 # 필드

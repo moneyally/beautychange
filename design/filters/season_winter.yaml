@@ -1,5 +1,5 @@
 # 필터 레시피 — season_winter (겨울)
-# `dart run tool/bin/bc_tool.dart lut bake --id season_winter` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id season_winter` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "겨울"
 ops:
   - {white_balance: {temperature: -0.14, tint: 0.02}}

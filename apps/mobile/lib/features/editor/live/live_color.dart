@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-/// 피부 보호 색 계산 — tool/lib/src/lut/color.dart · recipe.dart `protectSkin` 과 같은 식 (시험이 기준값 대조).
+/// 피부 보호 색 계산 — packages/edit_core/lib/src/lut/color.dart · recipe.dart `protectSkin` 과 같은 식 (시험이 기준값 대조).
 /// 실시간 렌더러는 얼굴 마스크가 없어 마스크 1 + 색 범위 가중치로 부른다 (recipe 주석의 '마스크가 없을 때').
 
 typedef Rgb = ({double r, double g, double b});
@@ -90,7 +90,7 @@ double skinColorWeight(Rgb c) {
 
 /// 피부 보호 (ADR 0021): 필터가 피부 색상·채도를 바꾸는 양에 부드러운 상한 (밝기는 필터 결과).
 /// 작은 변화는 그대로(얼굴도 장면 빛을 조금 따라간다), 큰 변화만 색상 4°·채도 10% 근처에서 멈춘다.
-/// tool/lib/src/lut/recipe.dart `protectSkin`·엔진 filter.frag 와 같은 식 (시험이 값으로 대조).
+/// packages/edit_core/lib/src/lut/recipe.dart `protectSkin`·엔진 filter.frag 와 같은 식 (시험이 값으로 대조).
 const skinHueCapDeg = 4.0;
 const skinChromaCapRatio = 0.1;
 

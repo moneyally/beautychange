@@ -37,19 +37,14 @@ class LutCache {
 
   /// 따라 한 색감이면([ColorLook]) 그 사진 [photo] 에 맞춘 표를 만든다.
   /// [lens] 가 전면이면 전면 전용 LUT 가 있는 필터는 그것 (카메라 찍기 — 미리보기와 같은 색).
-  Future<LutTable> table(
-    String filterId, {
-    AssetBundle? bundle,
-    CameraLens lens = CameraLens.rear,
-    String? photo,
-  }) {
+  Future<LutTable> table(String filterId, {CameraLens lens = CameraLens.rear, String? photo}) {
     if (ColorLook.isLook(filterId)) return _lookTable(filterId, photo);
     final f = FilterShelf.byId(filterId);
     if (f == null) return Future.error(ArgumentError('모르는 필터: $filterId'));
     final asset = f.lutAsset(lens);
     final skin = f.skinProtect / 100;
     return _tables.putIfAbsent(asset, () async {
-      final bytes = await loadLutBytes(asset, bundle: bundle);
+      final bytes = await loadLutBytes(asset);
       // 피부 보호까지 표에 구워 둔다 (filters.yaml skin_protect, 흑백·톤 필터는 0).
       return await _decodeInIsolate(bytes, skin);
     });

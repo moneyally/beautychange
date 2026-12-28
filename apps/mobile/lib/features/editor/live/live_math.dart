@@ -22,7 +22,7 @@ import 'package:flutter/foundation.dart' show immutable;
 /// 실시간 렌더러가 그리는 값 계산 (ADR 0016). 픽셀 바깥 계산만 — 화면·파일 일은 live_photo / dart_exporter.
 
 /// 3D LUT 표 (sRGB 0~1). data[((b·size+g)·size+r)·3 + 채널].
-/// 사면체 보간은 tool/lib/src/lut/lut3d.dart `Lut3D.sample`·`shaders/filter.frag` 와 같은 식 (시험이 값으로 대조).
+/// 사면체 보간은 packages/edit_core/lib/src/lut/lut3d.dart `Lut3D.sample`·`shaders/filter.frag` 와 같은 식 (시험이 값으로 대조).
 class LutTable {
   new(this.size, this.data) : assert(data.length == size * size * size * 3, 'data length');
 

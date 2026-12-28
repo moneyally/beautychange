@@ -1,5 +1,5 @@
 # 필터 레시피 — film_pastel (파스텔 필름)
-# `dart run tool/bin/bc_tool.dart lut bake --id film_pastel` 로 LUT 를 굽는다. 연산 설명은 tool/lib/src/lut/recipe.dart.
+# `dart run tool/bin/bc_tool.dart lut bake --id film_pastel` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 # 근거: docs/research/film_trends_2026-12-23.md 1장 7번 — 살짝 밝게 찍은 파스텔, 덜 진하고 덜 대비, 초록은 청록 쪽, 밝은 곳에 민트.
 desc: "파스텔 필름"
 ops:

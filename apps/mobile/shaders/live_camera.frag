@@ -1,7 +1,7 @@
 #version 460 core
 // 실시간 카메라 필터 (ADR 0023): 카메라 미리보기 위에 ImageFilter.shader 로 건다 (Impeller 에서만).
 // 순서는 packages/beauty_engine/shaders/filter.frag 와 같다: LUT(4면체 보간) → 강도 섞기 → 피부 변화 상한 → 스와이프 경계.
-// 수식은 filter.frag · tool/lib/src/lut/recipe.dart · lib/features/editor/live/live_color.dart 와 같아야 한다.
+// 수식은 filter.frag · packages/edit_core/lib/src/lut/recipe.dart · lib/features/editor/live/live_color.dart 와 같아야 한다.
 //
 // Flutter 실행 셰이더 제약 (docs.flutter.dev fragment-shaders): 두 인자 texture() 만 → texelFetch 대신 칸 한가운데를
 // 가까운 점(FilterQuality.none)으로 읽는다. 첫 float 칸(vec2)과 첫 sampler 는 엔진이 넣는다 (입력 그림·크기).
@@ -46,7 +46,7 @@ out vec4 fragColor;
 #define LUT_AT(S, size, r, g, b) \
   texture(S, vec2(((r) + (b) * (size) + 0.5) / ((size) * (size)), ((g) + 0.5) / (size))).rgb
 
-// tool/lib/src/lut/lut3d.dart Lut3D.sample 과 같은 4면체 보간.
+// packages/edit_core/lib/src/lut/lut3d.dart Lut3D.sample 과 같은 4면체 보간.
 #define DEFINE_SAMPLE_LUT(NAME, S)                                                           \
   vec3 NAME(float size, vec3 c) {                                                            \
     float n = size - 1.0;                                                                    \
@@ -85,7 +85,7 @@ DEFINE_SAMPLE_LUT(sampleLeft, uLutLeft)
 DEFINE_SAMPLE_LUT(sampleRight, uLutRight)
 // [video:keep]
 
-// ───── 색 공간 (tool/lib/src/lut/color.dart 와 같은 상수) ─────
+// ───── 색 공간 (packages/edit_core/lib/src/lut/color.dart 와 같은 상수) ─────
 
 vec3 toLinear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));

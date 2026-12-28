@@ -43,7 +43,7 @@ void main() {
     test('전면 렌즈는 전면 LUT 와 피부 보호 값을 쓴다', () {
       final cream = builtInFilters.firstWhere((f) => f.id == 'portrait_cream');
       final l = FilterLayer.of(cream, CameraLens.front, 60);
-      expect(l.lutAsset, 'assets/luts/portrait_cream_front_v1.0.png');
+      expect(l.lutAsset, 'lut:portrait_cream_front');
       expect(l.skinProtect, cream.skinProtect);
     });
 

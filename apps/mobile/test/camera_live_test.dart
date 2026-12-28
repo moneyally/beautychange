@@ -26,6 +26,7 @@ import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_effects.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/lut_files.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:beautychange/l10n/gen/app_localizations.dart';
 import 'package:edit_core/edit_core.dart';
@@ -641,7 +642,7 @@ void main() {
       final result = await tester.runAsync(() async {
         final asset = f.lutAsset(CameraLens.rear);
         final strip = (await lutStripImage(asset))!;
-        final table = decodeLutPng((await rootBundle.load(asset)).buffer.asUint8List());
+        final table = decodeLutPng(await loadLutBytes(asset));
         final input = await imageOf(src, w, h);
         final gpu = await runShader(
           input,
@@ -779,7 +780,7 @@ void main() {
         var most = 0.0;
         final s3 = Float32List(3);
         for (final f in builtInFilters.where((d) => !d.tonal)) {
-          decodeLutPng((await rootBundle.load(f.lutAsset(CameraLens.rear))).buffer.asUint8List())
+          decodeLutPng(await loadLutBytes(f.lutAsset(CameraLens.rear)))
               .sampleInto(skin[0] / 255, skin[1] / 255, skin[2] / 255, s3);
           final d = dh(hue([for (final v in s3) (v * 255).round()]));
           if (d > most) {

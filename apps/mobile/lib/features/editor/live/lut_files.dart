@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:beautychange/features/filters/filter_store.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:edit_core/lut.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +20,11 @@ abstract final class LutFiles {
   /// 정하기 전이면(시험) 굽기만 하고 남기지 않는다.
   static Directory? baked;
 
+  /// 시험용: 다른 실·파일 없이 그 자리에서 굽고 여기에 기억한다. 화면 시험의 가짜 시계 안에서는
+  /// 다른 실의 답·파일 읽기를 기다리지 못해서다 (앱에서는 늘 null).
+  @visibleForTesting
+  static Map<String, Uint8List>? bakeInline;
+
   /// 이 실행에서 실제로 구운 횟수 (시험용 — 폴더에서 읽은 것·같이 기다린 것은 안 센다).
   @visibleForTesting
   static int bakes = 0;
@@ -38,9 +42,13 @@ Directory bakedLutDirOf(Directory root) => Directory('${root.path}/luts_baked');
 /// [path] (`lut:<이름>` 또는 `dl:<해시>`) 의 색표 바이트.
 Future<Uint8List> loadLutBytes(String path) async {
   if (builtInLutName(path) case final lut?) {
+    if (LutFiles.bakeInline case final mem?) {
+      return mem[lut] ??= bakeBuiltInLut(lut) ?? (throw ArgumentError('모르는 색표: $lut'));
+    }
     // 다 구우면(실패해도) 뺀다 — 그 뒤로는 폴더에서 읽고, 실패한 것은 다음에 다시 굽는다.
     return await (_baking[lut] ??= _baked(lut).whenComplete(() {
       // 블록으로 쓴다: `=> remove` 면 지운 Future(= 이 Future 자신)를 돌려줘 스스로를 기다리며 멈춘다.
+      // ignore: discarded_futures — 지운 것은 이 Future 자신이라 기다릴 일이 없다.
       _baking.remove(lut);
     }));
   }

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   late Directory tmp;
   setUp(() {
+    LutFiles.bakeInline = null; // 이 파일은 앱과 같은 길(다른 실에서 굽고 폴더에 남김)을 본다.
     tmp = Directory.systemTemp.createTempSync('bc_baked');
     LutFiles.baked = bakedLutDirOf(tmp);
     LutFiles.bakes = 0;

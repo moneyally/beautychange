@@ -12,6 +12,7 @@ import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_color.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/lut_files.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -181,8 +182,7 @@ void main() {
       final f = builtInFilters.firstWhere((d) => d.skinProtect > 0);
       final cached = await tester.runAsync(() => LutCache().table(f.id));
       final raw = await tester.runAsync(() async {
-        final data = await rootBundle.load(f.lutAsset(CameraLens.rear));
-        return decodeLutPng(data.buffer.asUint8List());
+        return decodeLutPng(await loadLutBytes(f.lutAsset(CameraLens.rear)));
       });
       final want = raw!.withSkinProtect(f.skinProtect / 100);
       expect(cached!.data, want.data);

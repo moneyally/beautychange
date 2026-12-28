@@ -6,6 +6,7 @@ import 'package:beautychange/core/storage/app_dirs.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:crypto/crypto.dart';
 import 'package:edit_core/edit_core.dart';
+import 'package:edit_core/lut.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 서버에서 받은 필터를 폰에 두는 곳 (ADR 0071). 앱 폴더 `luts/`: 색표 `{sha256}.png` + 목록 `list.json`.
@@ -82,18 +83,6 @@ class FilterStore {
     }
     return const [];
   }
-}
-
-/// 33³ 색표 PNG 머리 (1089×33, 16비트 RGB). 서버와 같은 검사.
-bool isLutPng(List<int> b) {
-  const sig = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-  if (b.length < 33) return false;
-  for (var i = 0; i < 8; i++) {
-    if (b[i] != sig[i]) return false;
-  }
-  int u32(int i) => b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3];
-  const side = filterLutSize;
-  return u32(16) == side * side && u32(20) == side && b[24] == 16 && b[25] == 2;
 }
 
 /// 받은 필터 폴더 (`<앱 폴더>/luts`).

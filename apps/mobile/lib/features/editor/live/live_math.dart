@@ -566,6 +566,8 @@ Depth depthOf({Map<String, Object?>? blur, Map<String, Object?>? region}) {
   return Depth(
     blur: (v(blur, 'amount') / 100).clamp(0.0, 1.0),
     person: look(Region.person),
+    hair: look(Region.hair),
+    clothes: look(Region.clothes),
     background: look(Region.background),
   );
 }

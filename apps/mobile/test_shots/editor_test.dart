@@ -10,6 +10,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/face_parts.dart';
 import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:beautychange/features/presets/preset_store.dart';
@@ -52,6 +53,10 @@ void main() {
     final app = TestApp(
       settings: const AppSettings(onboardingDone: true, birthYear: 1998, themeMode: _theme),
       fullEngine: false,
+      facePartsFinder: switch (Platform.environment['PARTS_PY']) {
+        final String py => _PyParts(py),
+        null => const NoFaceParts(),
+      },
       extraOverrides: [
         if (Platform.environment['PERSON_MASK'] case final m?)
           personSegmenterProvider.overrideWithValue(_MaskFile(m)),
@@ -149,6 +154,19 @@ void main() {
         ..setParam('backgroundTemperature', -30);
       await settle();
       await snap('9_region_background');
+      if (c.regions.contains(Region.clothes)) {
+        c
+          ..setParam('backgroundSaturation', 0)
+          ..setParam('backgroundTemperature', 0)
+          ..setParam('personBrightness', 0);
+        await tester.tap(find.byKey(const ValueKey('region.clothes')));
+        await settle();
+        for (final hue in [-30, 25]) {
+          c.setParam('clothesHue', hue);
+          await settle();
+          await snap('9_region_clothes$hue');
+        }
+      }
     }
   });
 
@@ -256,5 +274,32 @@ class _MaskFile implements PersonSegmenter {
   Future<PersonMask?> segment(ui.Image upright) async {
     final m = img.decodePng(File(path).readAsBytesSync())!;
     return PersonMask(m.width, m.height, Uint8List.fromList([for (final p in m) p.r.toInt()]));
+  }
+}
+
+/// 부위 모델을 파이썬으로 돌린다 (PARTS_PY = 스크립트 경로, 여긴 LiteRT 플러그인이 안 돈다). 입력은 앱과 같은 그림.
+class _PyParts implements FacePartsFinder {
+  const new(this.script);
+
+  final String script;
+
+  @override
+  Future<PartsGrid?> find(ui.Image upright, Rect box) async {
+    final input = await LiteRtParts.squareInput(upright, box);
+    final dir = Directory.systemTemp.createTempSync('parts');
+    try {
+      File('${dir.path}/in.raw').writeAsBytesSync(input);
+      final r = await Process.run('python3', [
+        script,
+        LiteRtParts.asset,
+        '${dir.path}/in.raw',
+        '${dir.path}/out.raw',
+      ]);
+      if (r.exitCode != 0) throw StateError('${r.stderr}');
+      final raw = File('${dir.path}/out.raw').readAsBytesSync();
+      return PartsGrid(LiteRtParts.side, softmax(Float32List.fromList(raw.buffer.asFloat32List())));
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
   }
 }

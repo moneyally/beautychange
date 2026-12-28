@@ -26,6 +26,7 @@ class PartsGrid {
   static const hair = 1;
   static const body = 2;
   static const face = 3;
+  static const clothes = 4;
 
   final int side;
   final Float32List values;
@@ -41,13 +42,13 @@ class LiteRtParts implements FacePartsFinder {
   @override
   Future<PartsGrid?> find(ui.Image upright, Rect box) async {
     final model = _model ??= (await rootBundle.load(asset)).buffer.asUint8List();
-    final input = await _square(upright, box);
+    final input = await squareInput(upright, box);
     final values = await _run(model, input);
     return PartsGrid(side, values);
   }
 
-  /// [box] 를 256×256 으로 늘려 담은 픽셀.
-  static Future<Uint8List> _square(ui.Image image, Rect box) async {
+  /// [box] 를 256×256 으로 늘려 담은 픽셀 (모델에 넣는 그대로 — 화면 확인 도구도 쓴다).
+  static Future<Uint8List> squareInput(ui.Image image, Rect box) async {
     final rec = ui.PictureRecorder();
     ui.Canvas(rec).drawImageRect(
       image,
@@ -153,13 +154,15 @@ class PartsStore {
       final box = partsBox(found.map(faceBox), photo.width, photo.height);
       final grid = await finder.find(photo, box);
       if (grid == null) return null;
+      // 옷이 네모 밖으로 이어지면(허리·전신 사진) 옷만 사진 전체로 한 번 더 잰다 — 사진마다 한 번, 그때만.
+      final whole = wearCut(grid, box) ? await finder.find(photo, _all) : null;
       final px = (await photo.toByteData())!.buffer.asUint8List();
       var main = Rect.zero;
       for (final f in found) {
         final b = faceBox(f);
         if (b.width * b.height > main.width * main.height) main = b;
       }
-      return await _measure(px, photo.width, photo.height, grid, box, [
+      return await _measure(px, photo.width, photo.height, grid, box, whole, [
         for (final f in found) _spotsOf(f),
       ], found.length > 1 ? main : null);
     } finally {
@@ -173,9 +176,12 @@ class PartsStore {
     int h,
     PartsGrid grid,
     Rect box,
+    PartsGrid? whole,
     List<FaceSpots> faces,
     Rect? main,
-  ) => Isolate.run(() => partsFrom(rgba, w, h, grid, box, faces, main: main));
+  ) => Isolate.run(() => partsFrom(rgba, w, h, grid, box, faces, main: main, whole: whole));
+
+  static const _all = Rect.fromLTRB(0, 0, 1, 1);
 
   static FaceSpots _spotsOf(FaceGeometry f) {
     Offset mid(List<Offset> p) => p.reduce((a, b) => a + b) / p.length.toDouble();
@@ -201,6 +207,7 @@ Rect partsBox(Iterable<Rect> faces, int w, int h) {
 
 /// 모델 답([box] 안) → 사진 크기 지도로 옮기고 머리카락 결에 맞춰 다듬은 뒤 잰다.
 /// 여러 명이면 [main] 얼굴 둘레의 목만 — 남의 살색에 맞추지 않게.
+/// [whole] = 사진 전체로 잰 모델 답 (옷이 [box] 밖으로 이어질 때만, 옷 지도에만 쓴다).
 FaceParts partsFrom(
   Uint8List rgba,
   int w,
@@ -209,10 +216,11 @@ FaceParts partsFrom(
   Rect box,
   List<FaceSpots> faces, {
   Rect? main,
+  PartsGrid? whole,
 }) {
   final n = w * h;
-  final side = grid.side;
-  Uint8List spread(int klass) {
+  Uint8List spreadOf(PartsGrid grid, Rect box, int klass) {
+    final side = grid.side;
     final out = Uint8List(n);
     for (var y = 0; y < h; y++) {
       final v = ((y + 0.5) / h - box.top) / box.height * side - 0.5;
@@ -235,6 +243,7 @@ FaceParts partsFrom(
     return out;
   }
 
+  Uint8List spread(int klass) => spreadOf(grid, box, klass);
   final skin = refineParts(spread(PartsGrid.body), rgba, w, h, from: 0.08, to: 0.6);
   final body = Uint8List.fromList([for (final v in skin) (v * 255).round()]);
   if (main != null) {
@@ -252,6 +261,14 @@ FaceParts partsFrom(
     }
   }
   final face = spread(PartsGrid.face);
+  // 옷이 잰 네모의 끝(사진 끝이 아닌 쪽)까지 닿으면 네모 밖에도 옷이 있다 → 사진 전체로 잰 답으로.
+  // 그것도 없으면 옷 지도를 안 만든다 (색이 가슴께에서 끊겨 보인다).
+  final wearRaw = whole != null
+      ? spreadOf(whole, const Rect.fromLTRB(0, 0, 1, 1), PartsGrid.clothes)
+      : wearCut(grid, box)
+      ? null
+      : spread(PartsGrid.clothes);
+  final wear = wearRaw == null ? null : refineParts(wearRaw, rgba, w, h, from: 0.15, to: 0.6);
   return measureParts(
     rgba,
     w,
@@ -267,5 +284,36 @@ FaceParts partsFrom(
     ),
     body: body,
     face: face,
+    clothes: wear == null ? null : Uint8List.fromList([for (final v in wear) (v * 255).round()]),
   );
 }
+
+/// 옷이 [box] 의 끝 가운데 사진 끝이 아닌 쪽에 [wearEdgeShare] 넘게 닿아 있나 (ADR 0079).
+bool wearCut(PartsGrid grid, Rect box) {
+  final side = grid.side;
+  bool worn(int x, int y) =>
+      grid.values[(y * side + x) * PartsGrid.classes + PartsGrid.clothes] > 0.5;
+  double share(Iterable<(int, int)> cells) {
+    var (n, on) = (0, 0);
+    for (final (x, y) in cells) {
+      n++;
+      if (worn(x, y)) on++;
+    }
+    return on / n;
+  }
+
+  final last = side - 1;
+  final edges = [
+    if (box.bottom < wearPhotoEdge) [for (var x = 0; x < side; x++) (x, last)],
+    if (box.top > 1 - wearPhotoEdge) [for (var x = 0; x < side; x++) (x, 0)],
+    if (box.left > 1 - wearPhotoEdge) [for (var y = 0; y < side; y++) (0, y)],
+    if (box.right < wearPhotoEdge) [for (var y = 0; y < side; y++) (last, y)],
+  ];
+  return edges.any((e) => share(e) > wearEdgeShare);
+}
+
+/// 네모 한 변에서 옷 칸이 이만큼 넘으면 네모 밖으로 이어진다고 본다.
+const wearEdgeShare = 0.05;
+
+/// 네모 끝이 이보다 바깥이면 사진 끝으로 본다 (0~1).
+const wearPhotoEdge = 0.995;

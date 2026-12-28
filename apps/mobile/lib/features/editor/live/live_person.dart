@@ -51,7 +51,13 @@ bool _same(List<double> a, List<double> b) {
 
 @immutable
 class Depth {
-  const new({this.blur = 0, this.person = RegionLook.none, this.background = RegionLook.none});
+  const new({
+    this.blur = 0,
+    this.person = RegionLook.none,
+    this.hair = RegionLook.none,
+    this.clothes = RegionLook.none,
+    this.background = RegionLook.none,
+  });
 
   static const none = Depth();
 
@@ -59,32 +65,43 @@ class Depth {
   final double blur;
 
   final RegionLook person;
+
+  /// 머리·옷은 사람 지도 그림의 초록·파랑 칸에 담긴 지도로 (region_mask.dart `regionMaskOf`).
+  final RegionLook hair;
+  final RegionLook clothes;
   final RegionLook background;
 
-  bool get isNone => blur == 0 && person.isNone && background.isNone;
+  bool get isNone =>
+      blur == 0 && person.isNone && hair.isNone && clothes.isNone && background.isNone;
 
   @override
   bool operator ==(Object other) =>
       other is Depth &&
       other.blur == blur &&
       other.person == person &&
+      other.hair == hair &&
+      other.clothes == clothes &&
       other.background == background;
 
   @override
-  int get hashCode => Object.hash(blur, person, background);
+  int get hashCode => Object.hash(blur, person, hair, clothes, background);
 }
 
-/// 사람 지도 [mask](불투명 회색, 밝을수록 사람)를 한 가지 색의 비치는 그림으로: 알파 = 지도 값.
-Paint personPaint({Color color = const Color(0xFFFFFFFF), BlendMode mode = BlendMode.srcOver}) =>
-    Paint()
-      ..filterQuality = FilterQuality.medium
-      ..blendMode = mode
-      ..colorFilter = ColorFilter.matrix([
-        0, 0, 0, 0, color.r * 255, //
-        0, 0, 0, 0, color.g * 255, //
-        0, 0, 0, 0, color.b * 255, //
-        1, 0, 0, 0, 0, //
-      ]);
+/// 사람 지도 [mask](불투명, 빨강 = 사람 · 초록 = 머리 · 파랑 = 옷, region_mask.dart `regionMaskOf`)의 [channel] 칸(0 빨강 · 1 초록 · 2 파랑)을
+/// 한 가지 색의 비치는 그림으로: 알파 = 지도 값. 머리·옷 지도가 없는 사람 지도는 회색이라 빨강 칸 = 사람.
+Paint personPaint({
+  Color color = const Color(0xFFFFFFFF),
+  BlendMode mode = BlendMode.srcOver,
+  int channel = 0,
+}) => Paint()
+  ..filterQuality = FilterQuality.medium
+  ..blendMode = mode
+  ..colorFilter = ColorFilter.matrix([
+    0, 0, 0, 0, color.r * 255, //
+    0, 0, 0, 0, color.g * 255, //
+    0, 0, 0, 0, color.b * 255, //
+    if (channel == 0) 1 else 0, if (channel == 1) 1 else 0, if (channel == 2) 1 else 0, 0, 0, //
+  ]);
 
 /// 배경 흐림의 번짐 크기 (긴 변 대비).
 double depthSigma(double blur) => 0.003 + 0.017 * blur;
@@ -167,27 +184,33 @@ void _paintLight(
     return Color.from(alpha: 1, red: g, green: g, blue: g);
   }
 
-  for (final (look, keep) in [(d.person, BlendMode.dstIn), (d.background, BlendMode.dstOut)]) {
+  // 사람 → 머리·옷(사람 안의 부분) → 배경 차례. 배경은 사람 지도를 거꾸로 (빨강 칸의 바깥).
+  final parts = [
+    (d.person, 0, BlendMode.dstIn),
+    (d.hair, 1, BlendMode.dstIn),
+    (d.clothes, 2, BlendMode.dstIn),
+    (d.background, 0, BlendMode.dstOut),
+  ];
+  for (final (look, channel, keep) in parts) {
     if (look.matrix case final m?) {
       canvas
         ..saveLayer(area, Paint())
         ..saveLayer(area, Paint()..colorFilter = ColorFilter.matrix(m));
       photo(canvas);
       canvas.restore();
-      mask(canvas, personPaint(mode: keep));
+      mask(canvas, personPaint(mode: keep, channel: channel));
       canvas.restore();
     }
   }
-  if (d.person.light != 0) {
+  for (final (look, channel, keep) in parts) {
+    if (look.light == 0) continue;
     canvas.saveLayer(area, layer);
-    mask(canvas, personPaint(color: gray(d.person.light)));
-    canvas.restore();
-  }
-  if (d.background.light != 0) {
-    canvas
-      ..saveLayer(area, layer)
-      ..drawRect(area, Paint()..color = gray(d.background.light));
-    mask(canvas, personPaint(mode: BlendMode.dstOut));
+    if (keep == BlendMode.dstIn) {
+      mask(canvas, personPaint(color: gray(look.light), channel: channel));
+    } else {
+      canvas.drawRect(area, Paint()..color = gray(look.light));
+      mask(canvas, personPaint(mode: BlendMode.dstOut, channel: channel));
+    }
     canvas.restore();
   }
 }

@@ -6,11 +6,14 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/face_parts.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/live_bend.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/live_tint.dart';
+import 'package:beautychange/features/editor/live/region_mask.dart';
 import 'package:beautychange/features/editor/person_store.dart';
 import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:beautychange/features/projects/project.dart';
@@ -117,12 +120,22 @@ void main() {
       WidgetTester tester,
       List<(String, Map<String, Object?>)> ops, {
       PersonSegmenter? segmenter,
+      FaceParts? parts,
     }) async {
       final out = '${dir.path}/out${ops.hashCode}.png';
       await tester.runAsync(
-        () => DartExporter(person: PersonStore(segmenter ?? _Segmenter()).maskFor).export(
-          ExportRequest(sourcePath: photo, plan: _plan(ops), outPath: out, format: ImageFormat.png),
-        ),
+        () =>
+            DartExporter(
+              person: PersonStore(segmenter ?? _Segmenter()).maskFor,
+              parts: parts == null ? null : (_) async => parts,
+            ).export(
+              ExportRequest(
+                sourcePath: photo,
+                plan: _plan(ops),
+                outPath: out,
+                format: ImageFormat.png,
+              ),
+            ),
       );
       return img.decodePng(File(out).readAsBytesSync())!;
     }
@@ -213,6 +226,34 @@ void main() {
         _detail(flat, _bgFar),
         lessThan(_detail(before, _bgFar) * 0.6),
         reason: '배경 줄무늬가 옅어진다',
+      );
+    });
+
+    testWidgets('옷 색상은 옷 지도 안만 돌리고, 사람 지도 밖(배경)의 옷 지도는 무시한다', (tester) async {
+      // 옷 = 사진 아래쪽 반 (사람 밖까지 넓게) — 사람 안 아래쪽만 바뀌어야 한다.
+      final wear = Uint8List(_w * _h);
+      for (var i = _w * _h ~/ 2; i < wear.length; i++) {
+        wear[i] = 255;
+      }
+      final parts = FaceParts(clothes: PartMap(_w, _h, wear));
+      final before = _photo();
+      final got = await save(tester, [
+        (regionTool, {'clothesHue': 50}),
+      ], parts: parts);
+      const low = Rect.fromLTRB(92, 200, 148, 300);
+      const high = Rect.fromLTRB(92, 110, 148, 150);
+      const bgLow = Rect.fromLTRB(8, 200, 48, 300);
+      final (b, g) = (_mean(before, low), _mean(got, low));
+      expect((g.r - b.r).abs() + (g.g - b.g).abs(), greaterThan(80), reason: '빨간 옷 색이 돌아간다');
+      expect(
+        (_mean(got, high).g - _mean(before, high).g).abs(),
+        lessThan(1.5),
+        reason: '위쪽(옷 아님)은 그대로',
+      );
+      expect(
+        (_mean(got, bgLow).r - _mean(before, bgLow).r).abs(),
+        lessThan(1.5),
+        reason: '배경은 그대로',
       );
     });
 
@@ -354,10 +395,17 @@ void main() {
   });
 
   group('편집기', () {
-    Future<EditorController> open(WidgetTester tester, PersonSegmenter segmenter) async {
+    Future<EditorController> open(
+      WidgetTester tester,
+      PersonSegmenter segmenter, {
+      FaceParts? parts,
+    }) async {
       final app = TestApp(
         fullEngine: false,
-        extraOverrides: [personSegmenterProvider.overrideWithValue(segmenter)],
+        extraOverrides: [
+          personSegmenterProvider.overrideWithValue(segmenter),
+          if (parts != null) partsStoreProvider.overrideWithValue(_Parts(parts)),
+        ],
         projects: [
           Project(
             id: 'p',
@@ -417,10 +465,52 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('머리·옷 지도가 있으면 머리·옷 알약도 뜨고, 옷엔 색상 칸이 있다', (tester) async {
+      final wear = Uint8List(_w * _h)..fillRange(_w * _h ~/ 2, _w * _h, 255);
+      final c = await open(tester, _Segmenter(), parts: FaceParts(clothes: PartMap(_w, _h, wear)));
+      expect(c.regions, [Region.person, Region.clothes, Region.background], reason: '머리 지도는 없다');
+      c.openTool(ToolRegistry.builtIn[regionTool]!);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('region.hair')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('region.clothes')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('deck.item.clothesHue')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('사람이 없는 사진엔 두 도구가 안 보인다', (tester) async {
       final c = await open(tester, _Segmenter(none: true));
       expect(c.toolsIn(ToolCategory.edit).map((t) => t.id), isNot(contains(blurTool)));
       expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), isNot(contains(regionTool)));
     });
   });
+
+  test('부분 보정 지도: 빨강 = 사람 그대로, 초록 = 머리, 파랑 = 옷 × 사람 (ADR 0079)', () {
+    // 2×1 사람 지도: 왼쪽은 사람(200), 오른쪽은 배경(0).
+    final person = Uint8List.fromList([200, 200, 200, 255, 0, 0, 0, 255]);
+    final out = regionMaskPixels(
+      person,
+      2,
+      1,
+      hair: (Uint8List.fromList([90, 90]), 2, 1, null),
+      clothes: (Uint8List.fromList([255, 255]), 2, 1, null),
+    );
+    expect(out, [200, 90, 200, 255, 0, 90, 0, 255]);
+    expect(regionMaskPixels(person, 2, 1), [200, 0, 0, 255, 0, 0, 0, 255], reason: '지도가 없으면 0');
+  });
+}
+
+/// 머리·옷 지도를 정해 둔 창고 (모델 없이).
+class _Parts extends PartsStore {
+  new(this.parts) : super(_NoFinder(), (_) async => const []);
+
+  final FaceParts parts;
+
+  @override
+  Future<FaceParts?> partsFor(String path) async => parts;
+}
+
+class _NoFinder implements FacePartsFinder {
+  @override
+  Future<PartsGrid?> find(ui.Image upright, Rect box) async => null;
 }

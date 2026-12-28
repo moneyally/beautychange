@@ -118,7 +118,7 @@ class HairMap {
 /// 사진 한 장에서 잰 것. 없는 것은 null — 그 도구는 이 사진에서 숨는다.
 @immutable
 class FaceParts {
-  const new({this.hair, this.hairLight = 0.3, this.neck, this.match});
+  const new({this.hair, this.hairLight = 0.3, this.neck, this.match, this.clothes});
 
   final HairMap? hair;
 
@@ -127,12 +127,16 @@ class FaceParts {
   final PartMap? neck;
   final NeckMatch? match;
 
+  /// 옷 (부분 보정, ADR 0079). 사진에서 [leastRegion] 이 안 되면 null.
+  final PartMap? clothes;
+
   /// 사진의 [crop] (0~1) 만 자른 그림에 맞는 것 (고르기 카드).
   FaceParts cropped(ui.Rect crop) => FaceParts(
     hair: hair?.cropped(crop),
     hairLight: hairLight,
     neck: neck?.cropped(crop),
     match: match,
+    clothes: clothes?.cropped(crop),
   );
 
   bool has(String key) => (key == neckTool ? neck : hair) != null;
@@ -491,6 +495,7 @@ FaceParts measureParts(
   required HairMap? hair,
   required Uint8List body,
   required Uint8List face,
+  Uint8List? clothes,
 }) {
   final n = w * h;
   Lab at(int i) => labOf(rgba[i * 4] / 255, rgba[i * 4 + 1] / 255, rgba[i * 4 + 2] / 255);
@@ -528,8 +533,22 @@ FaceParts measureParts(
     hairLight: hasHair ? hairL[hairL.length ~/ 2] : 0.3,
     neck: fits ? PartMap(w, h, body) : null,
     match: fits ? match : null,
+    clothes: clothes != null && _covers(clothes, leastRegion) ? PartMap(w, h, clothes) : null,
   );
 }
+
+/// 지도의 반 넘게 찬 칸이 [share] 보다 많은가.
+bool _covers(Uint8List map, double share) {
+  final step = math.max(1, map.length ~/ 60000);
+  var on = 0;
+  for (var i = 0; i < map.length; i += step) {
+    if (map[i] > 127) on++;
+  }
+  return on * step > map.length * share;
+}
+
+/// 부분 보정 알약을 띄울 만큼 그 부분이 보여야 하는 비율 (사진의 2%).
+const leastRegion = 0.02;
 
 /// 머리카락·살이 사진의 이만큼은 보여야 한다.
 const _leastHair = 0.008;

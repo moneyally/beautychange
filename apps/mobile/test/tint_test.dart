@@ -108,6 +108,20 @@ class _Finder implements FacePartsFinder {
   Future<PartsGrid?> find(ui.Image upright, Rect box) async => grid;
 }
 
+/// 모델에 넣은 네모를 적어 둔다.
+class _Boxes implements FacePartsFinder {
+  new(this.grid);
+
+  final PartsGrid grid;
+  final boxes = <Rect>[];
+
+  @override
+  Future<PartsGrid?> find(ui.Image upright, Rect box) async {
+    boxes.add(box);
+    return grid;
+  }
+}
+
 class _Locator implements FaceLocator {
   const new(this.faces);
 
@@ -317,6 +331,32 @@ void main() {
     return PartsGrid(n, v);
   }
 
+  test('옷이 잰 네모 끝(사진 끝이 아닌 쪽)까지 닿으면 네모 밖으로 이어진다고 본다 (ADR 0079)', () {
+    expect(wearCut(grid(), const Rect.fromLTRB(0, 0, 1, 1)), isFalse, reason: '사진 끝은 괜찮다');
+    expect(wearCut(grid(), const Rect.fromLTRB(0, 0, 1, 0.8)), isTrue, reason: '아래가 잘렸다');
+    expect(
+      wearCut(grid(hair: false), const Rect.fromLTRB(0.1, 0, 1, 1)),
+      isFalse,
+      reason: '왼쪽 끝엔 옷이 없다',
+    );
+  });
+
+  test('옷이 네모 밖으로 이어지면 사진 전체로 잰 답으로 옷 지도를 만들고, 그것도 없으면 안 만든다', () {
+    final (w, h) = _size;
+    const cut = Rect.fromLTRB(0, 0, 1, 0.8);
+    final none = partsFrom(_photo(), w, h, grid(), cut, const [_spots]);
+    expect(none.clothes, isNull, reason: '가슴께에서 끊긴 옷은 안 쓴다');
+    final full = partsFrom(_photo(), w, h, grid(), cut, const [_spots], whole: grid());
+    expect(full.clothes, isNotNull);
+    final whole = partsFrom(_photo(), w, h, grid(), const Rect.fromLTRB(0, 0, 1, 1), const [
+      _spots,
+    ]);
+    expect(whole.clothes, isNotNull, reason: '네모가 사진 전체면 그대로');
+    // 전체 답의 옷은 사진 맨 아래 줄까지 (끊긴 네모 답은 0.8 에서 끝난다).
+    final m = full.clothes!;
+    expect(m.values[(m.height - 1) * m.width + m.width - 2], greaterThan(0));
+  });
+
   test('여러 명이면 가장 큰 얼굴 둘레의 목만', () {
     final (w, h) = _size;
     const all = Rect.fromLTRB(0, 0, 1, 1);
@@ -408,6 +448,23 @@ void main() {
       await tester.pump();
       expect(LiveRecipe.from(c.previewPlan).tints, isEmpty);
       await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('옷이 잰 네모 밖으로 이어질 때만 사진 전체로 한 번 더 잰다', (tester) async {
+      Future<List<Rect>> boxes(FaceGeometry f) async {
+        final finder = _Boxes(grid());
+        final faces = FaceStore(_Locator([f]));
+        final got = await tester.runAsync(() => PartsStore(finder, faces.facesFor).partsFor(path));
+        expect(got?.clothes, isNotNull);
+        return finder.boxes;
+      }
+
+      // 작은 얼굴(허리·전신 사진): 얼굴 둘레 네모가 사진 아래에 안 닿는다 → 전체로 한 번 더.
+      final small = await boxes(_geometry(const Rect.fromLTRB(0.4, 0.08, 0.6, 0.2)));
+      expect(small, hasLength(2));
+      expect(small.last, const Rect.fromLTRB(0, 0, 1, 1));
+      // 큰 얼굴(셀카): 네모가 사진 끝까지 → 한 번만.
+      expect(await boxes(face), hasLength(1));
     });
 
     testWidgets('머리카락이 안 보이거나 모델이 못 돌면 도구가 없다', (tester) async {

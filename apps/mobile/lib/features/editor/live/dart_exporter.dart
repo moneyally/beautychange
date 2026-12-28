@@ -18,6 +18,7 @@ import 'package:beautychange/features/editor/live/live_stamp.dart';
 import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/photo_exif.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
+import 'package:beautychange/features/editor/live/region_mask.dart';
 import 'package:beautychange/features/editor/live/solid_render.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:edit_core/edit_core.dart';
@@ -224,6 +225,14 @@ class DartExporter {
     }
     // 창고 그림이라 우리가 놓지 않게 복사해 쓴다.
     var mask = r.depth.isNone ? null : (await person?.call(request.sourcePath))?.clone();
+    // 머리·옷을 고쳤으면 그 지도를 사람 지도 그림의 초록·파랑 칸에 (미리보기와 같은 그림, ADR 0079).
+    if (mask != null && !(r.depth.hair.isNone && r.depth.clothes.isNone)) {
+      if (await parts?.call(request.sourcePath) case final found?) {
+        final both = await regionMaskOf(mask, found);
+        mask.dispose();
+        mask = both;
+      }
+    }
     // 얼굴형: 미리보기와 같은 순서 — 원본·필터 그림을 같은 휘기로 (필터는 픽셀마다라 순서가 달라도 같은 색).
     if (r.reshape != noReshape || !r.reshapeOwn.isEmpty) {
       final found = known ?? await faces.facesFor(request.sourcePath);

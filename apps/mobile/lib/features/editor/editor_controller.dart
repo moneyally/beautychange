@@ -26,7 +26,9 @@ import 'package:beautychange/features/editor/live/live_red.dart';
 import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/per_face.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
+import 'package:beautychange/features/editor/live/region_mask.dart';
 import 'package:beautychange/features/editor/pro_steps.dart';
+
 import 'package:beautychange/features/projects/project.dart';
 import 'package:beautychange/features/projects/project_repository.dart';
 import 'package:edit_core/edit_core.dart';
@@ -516,14 +518,38 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
     final person = await ref.read(personStoreProvider).maskFor(path);
     if (!ref.mounted || person == null) return;
     // 창고가 오래된 지도를 버려도 이 화면은 그대로 쓰게 복사해 든다.
-    final mine = person.clone();
+    var mine = person.clone();
+    // 머리·옷 지도가 있으면 사람 지도 그림의 초록·파랑 칸에 함께 담는다 (부분 보정, ADR 0079).
+    if (parts != null && (parts.hair != null || parts.clothes != null)) {
+      try {
+        final both = await regionMaskOf(mine, parts);
+        mine.dispose();
+        mine = both;
+        _maskParts = parts;
+      } on Object catch (_) {
+        // 못 담으면 사람·배경만 (머리·옷 알약을 안 띄운다).
+      }
+    }
+    if (!ref.mounted) {
+      mine.dispose();
+      return;
+    }
     ref.onDispose(mine.dispose);
     state = state.copyWith(person: mine);
   }
 
-  /// 부분 보정에서 고칠 수 있는 부분: 사람 지도가 있으면 사람·배경 (ADR 0079). 머리·옷 지도는 아직 안 붙였다.
-  List<Region> get regions =>
-      state.person == null ? const [] : const [Region.person, Region.background];
+  /// 사람 지도 그림에 함께 담은 머리·옷 지도 (없으면 null → 머리·옷 알약 없음).
+  FaceParts? _maskParts;
+
+  /// 부분 보정에서 고칠 수 있는 부분 (ADR 0079): 사람 지도가 있으면 사람·배경, 머리·옷은 그 지도가 있을 때만.
+  List<Region> get regions => [
+    if (state.person != null) ...[
+      Region.person,
+      if (_maskParts?.hair != null) Region.hair,
+      if (_maskParts?.clothes != null) Region.clothes,
+      Region.background,
+    ],
+  ];
 
   /// 이 사진에서 잰 머리카락·목.
   FaceParts? get parts => state.parts;

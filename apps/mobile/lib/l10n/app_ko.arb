@@ -1913,7 +1913,7 @@
   "@paywallMinorNote": {
     "description": "미성년자 계약 취소권 고지 (민법 제5조, 전자상거래법 제13조). 미성년일 수 있는 사용자에게 결제 버튼 아래"
   },
-  "paywallWithdrawNote": "결제 후 7일 안에는 쓰지 않은 PRO와 산 그림을 취소할 수 있어요. PRO 기능으로 저장했거나 그림을 쓴 뒤에는 취소가 제한돼요.",
+  "paywallWithdrawNote": "결제 후 7일 안에는 쓰지 않은 PRO를 취소할 수 있어요. PRO 기능으로 저장했거나 구독 그림을 쓴 뒤에는 취소가 제한돼요.",
   "@paywallWithdrawNote": {
     "description": "청약철회 제한 고지 (전자상거래법 제17조 제2항). 결제 버튼 아래에 늘 보인다"
   },
@@ -6551,8 +6551,8 @@
       }
     }
   },
-  "aiWalletSwitched": "구독 그림을 다 써서 산 그림에서 쓰고 있어요",
+  "aiWalletSwitched": "구독 그림을 다 써서 받은 그림에서 쓰고 있어요",
   "@aiWalletSwitched": {
-    "description": "그림 만든 답 아래 회색 한 줄: 구독 몫을 다 쓰고 산 그림으로 넘어감 (한 기간에 한 번)"
+    "description": "그림 만든 답 아래 회색 한 줄: 구독 몫을 다 쓰고 받은 그림으로 넘어감 (한 기간에 한 번)"
   }
 }

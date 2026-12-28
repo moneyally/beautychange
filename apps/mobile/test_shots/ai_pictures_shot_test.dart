@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:beautychange/app/router.dart';
+import 'package:beautychange/core/analytics/events.g.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
@@ -44,6 +45,7 @@ void main() {
     await load('Pretendard', [
       for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) 'assets/fonts/Pretendard-$w.otf',
     ]);
+    await load('GowunBatang', ['assets/fonts/decor/GowunBatang.ttf']);
   });
 
   final root = Directory.current.path;
@@ -194,6 +196,24 @@ void main() {
       wallet: const AiWallet(chatUsed: 10, chatLimit: 10),
     );
     await shot(tester, 'pics_7_daily');
+  });
+
+  testWidgets('pics_8_paywall', (tester) async {
+    final app = await open(tester, turns: const [], balance: 2);
+    app.router.go(Routes.paywallFor(EvTrigger.creditsEmpty));
+    await settle(tester);
+    // 상품이 늦게 들어오면 단추 글자색이 바뀌는 중일 수 있다 — 다 바뀐 뒤 찍는다.
+    await tester.pump(const Duration(seconds: 1));
+    await shot(tester, 'pics_8_paywall');
+  });
+
+  testWidgets('pics_9_paywall_plus', (tester) async {
+    final app = await open(tester, turns: const [], balance: 2);
+    app.router.go(Routes.paywallFor(EvTrigger.creditsEmpty, plus: true));
+    await settle(tester);
+    // 상품이 늦게 들어오면 단추 글자색이 바뀌는 중일 수 있다 — 다 바뀐 뒤 찍는다.
+    await tester.pump(const Duration(seconds: 1));
+    await shot(tester, 'pics_9_paywall_plus');
   });
 
   testWidgets('pics_6_note', (tester) async {

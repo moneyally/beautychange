@@ -82,8 +82,15 @@ class _CaptureReviewState extends State<CaptureReview> {
                         child: RotatedBox(
                           key: const ValueKey('camera.review.rotation'),
                           quarterTurns: widget.spins % 4,
-                          child: Image.file(
-                            File(_raw && raw != null ? raw : widget.capture.path),
+                          // 2400만 화소 원본을 다 풀면 찍자마자 100MB 가까이 쓰고 한 박자 멈춘다.
+                          // 여긴 확대가 없으니 화면의 긴 변 화소만큼만 풀어도 보이는 건 같다.
+                          child: Image(
+                            image: ResizeImage(
+                              FileImage(File(_raw && raw != null ? raw : widget.capture.path)),
+                              width: screenLongSide(context),
+                              height: screenLongSide(context),
+                              policy: ResizeImagePolicy.fit,
+                            ),
                             key: const ValueKey('camera.review.photo'),
                             fit: BoxFit.contain,
                             gaplessPlayback: true,
@@ -247,4 +254,11 @@ class ReviewSide extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 화면 긴 변의 실제 화소 수 — 확대하지 않는 큰 사진은 이만큼만 풀면 된다 (돌려도 그대로).
+int screenLongSide(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  final ratio = MediaQuery.devicePixelRatioOf(context);
+  return (size.longestSide * ratio).ceil();
 }

@@ -32,15 +32,16 @@ Future<void> bootstrap({List<Override> extra = const [], Widget Function(Widget 
   final prefs = await SharedPreferences.getInstance();
   // 첫 화면 전에 DB 에서 목록을 읽어 둔다 (빈 보관함이 잠깐 보였다 바뀌지 않게). 둘 다 작은 표다.
   // 어느 것이 안 열려도 앱은 켜진다 ([openAppData]·[SecureTokenStore.load] 가 오류를 삼키고 빈 값으로).
-  final (data, tokens) = await (
+  // 받은 필터도 첫 화면 전에 끼워 둔다 — 띠·편집기·저장이 처음부터 같은 목록을 본다 (ADR 0071).
+  // 넷은 서로 기다릴 일이 없어서 한꺼번에 연다 (차례로 열면 그만큼 첫 화면이 늦다).
+  final (data, tokens, _, billing) = await (
     openAppData(open: AppDatabase.open, folder: getApplicationSupportDirectory),
     SecureTokenStore.load(const PlatformSecretBox(), prefs),
+    installDownloadedFilters(getApplicationSupportDirectory),
+    RevenueCatBillingService.create().catchError(
+      (Object _) => const UnavailableBillingService() as BillingService,
+    ),
   ).wait;
-  // 받은 필터를 첫 화면 전에 끼워 둔다 — 띠·편집기·저장이 처음부터 같은 목록을 본다 (ADR 0071).
-  await installDownloadedFilters(getApplicationSupportDirectory);
-  final billing = await RevenueCatBillingService.create().catchError(
-    (Object _) => const UnavailableBillingService() as BillingService,
-  );
   final root = wrap ?? (app) => app;
   runApp(
     ProviderScope(

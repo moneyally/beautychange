@@ -133,11 +133,15 @@ void main() {
 
   testWidgets('원본 보기는 누르고 있는 동안만, 다시 찍기는 카메라로 돌아간다', (tester) async {
     final app = await shoot(tester, filter: freeFilter);
-    String path() =>
-        (tester.widget<Image>(find.byKey(const ValueKey('camera.review.photo'))).image as FileImage)
-            .file
-            .path;
+    ResizeImage shown() =>
+        tester.widget<Image>(find.byKey(const ValueKey('camera.review.photo'))).image
+            as ResizeImage;
+    String path() => (shown().imageProvider as FileImage).file.path;
     final baked = path();
+    // 큰 원본을 다 풀지 않고 화면 긴 변 화소만큼만 (확대가 없는 화면).
+    final view = tester.view;
+    final long = view.physicalSize.longestSide.ceil();
+    expect((shown().width, shown().height, shown().policy), (long, long, ResizeImagePolicy.fit));
     final g = await tester.startGesture(
       tester.getCenter(find.byKey(const ValueKey('camera.review.compare'))),
     );

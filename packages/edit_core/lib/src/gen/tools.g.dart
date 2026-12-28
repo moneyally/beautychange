@@ -1239,6 +1239,8 @@ const builtInTools = <ToolDef>[
       ParamDef(name: 'temperature', type: ParamType.int, min: -50, max: 50, defaultValue: 0),
       ParamDef(name: 'tint', type: ParamType.int, min: -50, max: 50, defaultValue: 0),
       ParamDef(name: 'clarity', type: ParamType.int, min: -50, max: 50, defaultValue: 0),
+      ParamDef(name: 'sharpen', type: ParamType.int, min: 0, max: 100, defaultValue: 0),
+      ParamDef(name: 'dehaze', type: ParamType.int, min: -50, max: 50, defaultValue: 0),
       ParamDef(name: 'fade', type: ParamType.int, min: 0, max: 100, defaultValue: 0),
     ],
   ),

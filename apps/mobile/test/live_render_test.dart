@@ -377,8 +377,12 @@ void main() {
       ('하이라이트', {'highlights': 50}, (150, 150, 150)),
       ('그림자', {'shadows': 50}, (40, 40, 40)),
       ('생동감', {'vibrance': 50}, (150, 120, 110)),
+      ('안개 걷기', {'dehaze': 50}, (200, 200, 200)),
+      ('뿌옇게', {'dehaze': -50}, (60, 60, 60)),
+      ('살색에 건 안개 걷기', {'dehaze': 50}, (225, 190, 190)),
+      ('노란 안개에 건 안개 걷기', {'dehaze': 50}, (190, 200, 150)),
     ]) {
-      testWidgets('$name 은 셰이더 그림과 계산(toneOf)이 같다', (tester) async {
+      testWidgets('$name 값은 셰이더 그림과 계산(toneOf)이 같다', (tester) async {
         final src = photo(8, 8, img.ColorRgb8(rgb.$1, rgb.$2, rgb.$3));
         final out = '${dir.path}/tone.png';
         await tester.runAsync(
@@ -431,6 +435,106 @@ void main() {
       expect(o.getPixel(398, 8).r, lessThan(90), reason: '경계 바로 앞 어두운 쪽은 더 어둡게');
       expect(o.getPixel(402, 8).r, greaterThan(160), reason: '경계 바로 뒤 밝은 쪽은 더 밝게');
       expect((o.getPixel(100, 8).r - 90).abs(), lessThanOrEqualTo(3), reason: '멀리 평평한 곳은 그대로');
+    });
+
+    Future<img.Image> sharpened(
+      WidgetTester tester,
+      img.Image im,
+      Map<String, Object?> params,
+    ) async {
+      final src = '${dir.path}/sh_src.png';
+      File(src).writeAsBytesSync(img.encodePng(im));
+      final out = '${dir.path}/sh.png';
+      await tester.runAsync(
+        () => DartExporter().export(
+          ExportRequest(
+            sourcePath: src,
+            plan: plan([('adjust.basic', params)]),
+            outPath: out,
+            format: ImageFormat.png,
+          ),
+        ),
+      );
+      return img.decodePng(File(out).readAsBytesSync())!;
+    }
+
+    img.Image stripes(int Function(int x, int y) v) {
+      final im = img.Image(width: 600, height: 16);
+      for (final p in im) {
+        final c = v(p.x, p.y);
+        p
+          ..r = c
+          ..g = c
+          ..b = c;
+      }
+      return im;
+    }
+
+    testWidgets('또렷하게는 경계 바로 옆만 키우고, 셰이더와 계산(toneOf)이 같다', (tester) async {
+      final o = await sharpened(tester, stripes((x, _) => x < 300 ? 100 : 200), {'sharpen': 100});
+      final r = LiveRecipe.from(
+        plan([
+          ('adjust.basic', {'sharpen': 100}),
+        ]),
+      );
+      Rgb g(int v) => (r: v / 255, g: v / 255, b: v / 255);
+      // 299 칸: 이웃 = 왼쪽 100 · 오른쪽 200 · 위아래 100 (거리 1칸 — 긴 변 600 < 1500).
+      final want = toneOf(
+        100 / 255,
+        100 / 255,
+        100 / 255,
+        g(100),
+        r.tone,
+        detail: sharpenDetail(g(100), [g(100), g(200), g(100), g(100)]),
+      );
+      expect((o.getPixel(299, 8).r - want.r * 255).abs(), lessThanOrEqualTo(2), reason: '어두운 쪽 경계');
+      // 차이 25/255 → 문턱을 빼고 상한 0.08 × 1.5 만큼만 (상한이 없으면 64 근처까지 간다).
+      expect(o.getPixel(299, 8).r, inInclusiveRange(67, 72), reason: '상한까지만 어둡게');
+      expect(o.getPixel(300, 8).r, greaterThan(220), reason: '밝은 쪽 경계는 더 밝게');
+      expect((o.getPixel(100, 8).r - 100).abs(), lessThanOrEqualTo(1), reason: '평평한 곳은 그대로');
+    });
+
+    testWidgets('또렷하게는 아주 작은 차이(노이즈)는 키우지 않는다', (tester) async {
+      // 한 칸 차이(1/255)는 문턱 아래 — 바둑판 잔무늬가 거칠어지지 않아야 한다.
+      final o = await sharpened(tester, stripes((x, y) => 120 + ((x + y) & 1)), {'sharpen': 100});
+      for (final x in [100, 101, 300, 301]) {
+        final v = 120 + ((x + 8) & 1);
+        expect((o.getPixel(x, 8).r - v).abs(), lessThanOrEqualTo(1), reason: '$x');
+      }
+    });
+
+    testWidgets('안개 걷기는 밝고 뿌연 곳을 주로 맑게 하고 어두운 곳은 조금만 바꾼다', (tester) async {
+      final o = await sharpened(tester, stripes((x, _) => x < 300 ? 60 : 160), {'dehaze': 50});
+      final dark = (o.getPixel(100, 8).r - 60).abs();
+      final bright = (o.getPixel(500, 8).r - 160).abs();
+      expect(dark, lessThanOrEqualTo(12), reason: '어두운 곳은 조금만');
+      expect(bright, greaterThanOrEqualTo(dark * 3), reason: '밝고 뿌연 곳이 훨씬 많이 ($bright vs $dark)');
+      expect(o.getPixel(500, 8).r, lessThan(156), reason: '공기 빛을 걷어 낸 만큼 진해진다');
+    });
+
+    testWidgets('안개 걷기는 뿌연 곳이 얼마나 뿌연지를 주변(흐린 그림)으로 잰다', (tester) async {
+      // 밝은 안개 속 가는 어두운 줄: 줄 자체는 어둡지만 주변이 뿌여니 줄이 더 진해져야 한다.
+      final o = await sharpened(tester, stripes((x, _) => x == 300 ? 60 : 170), {'dehaze': 50});
+      expect(o.getPixel(300, 8).r, lessThan(45), reason: '안개 속 어두운 줄은 더 진하게');
+    });
+
+    testWidgets('안개 걷기는 분홍빛 살색을 회색보다 훨씬 덜 바꾼다 (얼굴이 빨개지지 않게)', (tester) async {
+      Future<int> change(int r, int g, int b) async {
+        final im = img.Image(width: 600, height: 16);
+        for (final p in im) {
+          p
+            ..r = r
+            ..g = g
+            ..b = b;
+        }
+        final o = await sharpened(tester, im, {'dehaze': 50});
+        final px = o.getPixel(300, 8);
+        return (px.r - r).abs().toInt() + (px.g - g).abs().toInt() + (px.b - b).abs().toInt();
+      }
+
+      final skin = await change(225, 190, 190);
+      final gray = await change(200, 200, 200);
+      expect(skin * 3, lessThan(gray), reason: '살색 $skin vs 회색 $gray');
     });
 
     testWidgets('흑백 필터를 끝까지 씌워 저장하면 결과가 회색이다', (tester) async {

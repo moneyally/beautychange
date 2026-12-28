@@ -182,12 +182,62 @@ const liveAdjustParams = {
   'shadows',
   'vibrance',
   'clarity',
+  // 또렷하게(이웃 4칸과의 차이)·안개 걷기(흐린 그림으로 잰 뿌연 정도) — 같은 톤 셰이더에서.
+  'sharpen',
+  'dehaze',
 };
 
-/// 톤 단계 값 (-1~1): 하이라이트 · 그림자 · 생동감 · 선명도. 셰이더 uTone 과 같은 순서.
-typedef Tone = ({double highlights, double shadows, double vibrance, double clarity});
+/// 톤 단계 값: 하이라이트 · 그림자 · 생동감 · 선명도 (-1~1, 셰이더 uTone 과 같은 순서) ·
+/// 또렷하게 (0~1, uSharpen) · 안개 걷기 (-1~1, uDehaze. − 는 뿌옇게).
+typedef Tone = ({
+  double highlights,
+  double shadows,
+  double vibrance,
+  double clarity,
+  double sharpen,
+  double dehaze,
+});
 
-const Tone noTone = (highlights: 0, shadows: 0, vibrance: 0, clarity: 0);
+const Tone noTone = (highlights: 0, shadows: 0, vibrance: 0, clarity: 0, sharpen: 0, dehaze: 0);
+
+/// 또렷하게 (언샤프 마스크, GPUImageSharpenFilter 와 같은 이웃 4칸 모양): 가운데 밝기 − 이웃 4칸 평균 밝기를 키운다.
+/// 이 차이보다 작으면 노이즈로 보고 무시한다.
+const sharpenThreshold = 0.004;
+
+/// 한 칸에 더하는 차이 상한 (테두리가 번쩍이지 않게).
+const sharpenCap = 0.08;
+
+/// 또렷하게 1 일 때 차이에 곱하는 값.
+const sharpenGain = 1.5;
+
+/// 이웃을 읽는 거리 (픽셀): 긴 변 1500 마다 1칸 — 미리보기와 저장의 느낌을 맞춘다. 셰이더도 같은 식.
+double sharpenRadius(int width, int height) => math.max(1, math.max(width, height) / 1500);
+
+/// 또렷하게에 쓰는 차이: 가운데 밝기 − 이웃 4칸 평균 밝기 (셰이더도 피부 보정 전 원본으로 잰다).
+double sharpenDetail(Rgb c, List<Rgb> around) {
+  double luma(Rgb v) => 0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b;
+  var sum = 0.0;
+  for (final a in around) {
+    sum += luma(a);
+  }
+  return luma(c) - sum / around.length;
+}
+
+/// 안개 걷기: I = J·t + A·(1−t) 를 거꾸로 J = A + (I − A)/t (A = 밝은 회색 공기 빛). t 는 칸마다 '어두운 채널'로 찾지 않고
+/// (US 20110188775 를 피한다) 흐린 그림의 밝기로 정한다 — 밝고 뿌연 곳일수록 많이. 걷어 낸 만큼 채도도 조금 돌려준다.
+const hazeAir = 0.92;
+
+/// 1 − t 의 상한 (안개 걷기 ±1 일 때).
+const hazeMax = 0.4;
+
+/// 1 − t 만큼 채도에 더하는 비율 (− 면 뿌옇게 하며 채도도 줄인다).
+const hazeSat = 0.4;
+
+/// 살색([warmSkinWeight])에서 안개 걷기를 덜 거는 비율 (1 = 안 건다). 얼굴이 빨갛게 진해지지 않게.
+const hazeSkinGuard = 0.8;
+
+/// 살색에서 또렷하게를 덜 거는 비율 (모공·잔주름을 키우지 않게).
+const sharpenSkinGuard = 0.6;
 
 /// 피부 보정 값 (skin.smooth·skin.tone·skin.shine·skin.detail). smooth·texture·shine·detail 0~1, warmth·brightness -1~1.
 typedef Skin = ({
@@ -314,15 +364,34 @@ double _curveAt(Uint8List t, int ch, double v) {
 }
 
 /// 톤 계산 (셰이더 live_tone.frag 와 같은 식, 0~1 sRGB). 시험이 셰이더 그림과 이 값을 대조한다.
+/// [detail] = 피부 보정 전 원본에서 잰 '가운데 밝기 − 이웃 4칸([sharpenRadius] 거리) 평균 밝기' (또렷하게에만, [sharpenDetail]).
+/// 안개 걷기·또렷하게는 살색(흐린 그림으로 잰 [warmSkinWeight])에선 덜 ([hazeSkinGuard]·[sharpenSkinGuard]) — 얼굴을 진하게·거칠게 만들지 않게.
 ({double r, double g, double b}) toneOf(
   double r,
   double g,
   double b,
   ({double r, double g, double b}) blur,
-  Tone t,
-) {
+  Tone t, {
+  double detail = 0,
+}) {
+  final skin = (t.dehaze != 0 || t.sharpen > 0) ? warmSkinWeight(blur) : 0.0;
   double luma(double r, double g, double b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  final l = luma(r, g, b);
+  var (r0, g0, b0) = (r, g, b);
+  if (t.dehaze != 0) {
+    final lb = luma(blur.r, blur.g, blur.b);
+    final where = t.dehaze > 0 ? smoothstep(0.1, 0.7, lb) : 0.5 + 0.5 * lb;
+    final h = (t.dehaze * hazeMax * where * (1 - hazeSkinGuard * skin)).clamp(-hazeMax, hazeMax);
+    double lift(double c) => hazeAir + (c - hazeAir) / (1 - h);
+    final (jr, jg, jb) = (lift(r0), lift(g0), lift(b0));
+    final lj = luma(jr, jg, jb);
+    final k = 1 + hazeSat * h;
+    (r0, g0, b0) = (
+      (lj + (jr - lj) * k).clamp(0.0, 1.0),
+      (lj + (jg - lj) * k).clamp(0.0, 1.0),
+      (lj + (jb - lj) * k).clamp(0.0, 1.0),
+    );
+  }
+  final l = luma(r0, g0, b0);
   double step(double c, double bc) {
     final v = c + t.highlights * 0.35 * l * l + t.shadows * 0.35 * (1 - l) * (1 - l);
     final mid = 1 - (l * 2 - 1).abs();
@@ -331,15 +400,24 @@ double _curveAt(Uint8List t, int ch, double v) {
   }
 
   // 선명도는 '이미 하이라이트·그림자를 더한 값 − 흐린 값'.
-  var cr = step(r, blur.r);
-  var cg = step(g, blur.g);
-  var cb = step(b, blur.b);
+  var cr = step(r0, blur.r);
+  var cg = step(g0, blur.g);
+  var cb = step(b0, blur.b);
   final lc = luma(cr, cg, cb);
   final sat = math.max(cr, math.max(cg, cb)) - math.min(cr, math.min(cg, cb));
   final k = 1 + t.vibrance * (1 - sat);
   cr = (lc + (cr - lc) * k).clamp(0.0, 1.0);
   cg = (lc + (cg - lc) * k).clamp(0.0, 1.0);
   cb = (lc + (cb - lc) * k).clamp(0.0, 1.0);
+  if (t.sharpen > 0) {
+    final m = detail.abs() <= sharpenThreshold
+        ? 0.0
+        : (detail.sign * (detail.abs() - sharpenThreshold)).clamp(-sharpenCap, sharpenCap);
+    final add = m * t.sharpen * sharpenGain * (1 - sharpenSkinGuard * skin);
+    cr = (cr + add).clamp(0.0, 1.0);
+    cg = (cg + add).clamp(0.0, 1.0);
+    cb = (cb + add).clamp(0.0, 1.0);
+  }
   return (r: cr, g: cg, b: cb);
 }
 
@@ -549,6 +627,8 @@ class LiveRecipe {
             shadows: v('shadows'),
             vibrance: v('vibrance'),
             clarity: v('clarity'),
+            sharpen: (v('sharpen') / 2).clamp(0.0, 1.0),
+            dehaze: v('dehaze'),
           );
         case 'filter.lut':
           final f = s.params['filter'];
@@ -760,8 +840,8 @@ class LiveRecipe {
   /// 셰이더 단계(피부·톤·곡선·색상별)가 있는가.
   bool get hasTone => tone != noTone || _hasSkin || finish.active;
 
-  /// 셰이더에 흐린 그림이 필요한가 (선명도, 피부 — 피부 판단을 흐린 그림으로 한다).
-  bool get needsBlur => tone.clarity != 0 || _hasSkin;
+  /// 셰이더에 흐린 그림이 필요한가 (선명도·안개 걷기, 피부 — 피부 판단을 흐린 그림으로 한다).
+  bool get needsBlur => tone.clarity != 0 || tone.dehaze != 0 || _hasSkin;
 
   /// 자르기 저장 값 그대로 (`{x, y, w, h}` 또는 null). 실제 칸은 [cropFor].
   final Object? cropRect;

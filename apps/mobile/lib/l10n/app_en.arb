@@ -734,6 +734,8 @@
   "paramTemperature": "Temperature",
   "paramTint": "Tint",
   "paramClarity": "Clarity",
+  "paramSharpen": "Sharpen",
+  "paramDehaze": "Dehaze",
   "paramFade": "Fade",
   "paramCurve": "Curve",
   "paramHsl": "Color mix",

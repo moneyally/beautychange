@@ -9,6 +9,8 @@ const Map<String, IconData> paramIcons = {
   'background': Icons.landscape_outlined,
   'brightness': Icons.brightness_6_outlined,
   'clarity': Icons.deblur_outlined,
+  'sharpen': Icons.center_focus_strong_outlined,
+  'dehaze': Icons.filter_drama_outlined,
   'contrast': Icons.contrast,
   'direction': Icons.explore_outlined,
   'dust': Icons.grain,

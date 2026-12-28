@@ -618,11 +618,13 @@ void paintTone(
     ..setFloat(9, skin.brightness)
     ..setFloat(10, skin.shine)
     ..setFloat(11, skin.detail)
-    ..setFloat(12, useCurve ? 1 : 0)
-    ..setFloat(13, hsl != null ? 1 : 0);
+    ..setFloat(12, t.sharpen)
+    ..setFloat(13, t.dehaze)
+    ..setFloat(14, useCurve ? 1 : 0)
+    ..setFloat(15, hsl != null ? 1 : 0);
   // 색상 8 · 채도 8 · 밝기 8 → uHue0·uHue1·uSat0·uSat1·uLum0·uLum1 (각 vec4).
   for (var i = 0; i < 24; i++) {
-    shader.setFloat(14 + i, hsl?[i] ?? 0);
+    shader.setFloat(16 + i, hsl?[i] ?? 0);
   }
   shader
     ..setImageSampler(0, mid)

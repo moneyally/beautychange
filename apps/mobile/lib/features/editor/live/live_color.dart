@@ -88,6 +88,18 @@ double skinColorWeight(Rgb c) {
   return hueW * satW * valW;
 }
 
+/// 안개 걷기·또렷하게가 덜 걸 살색 가중치 0~1. [skinColorWeight] 보다 붉은 쪽(분홍빛 피부·입술, 색상 −20°~25°)을 넓게 보고,
+/// 경계를 완만하게(22°→42°) 해서 노란 안개(색상 50° 넘음)에선 켜졌다 꺼졌다 하지 않는다 — 압축 네모가 얼룩으로 드러난다(실측 2026-12-28).
+/// 셰이더 shaders/live_tone.frag `warmSkinWeight` 와 같은 식.
+double warmSkinWeight(Rgb c) {
+  final hsv = rgbToHsv(c);
+  final d = ((hsv.h - 5 + 180) % 360 - 180).abs();
+  final hueW = 1 - smoothstep(22, 42, d);
+  final satW = smoothstep(0.04, 0.08, hsv.s) * (1 - smoothstep(0.55, 0.7, hsv.s));
+  final valW = smoothstep(0.2, 0.3, hsv.v);
+  return hueW * satW * valW;
+}
+
 /// 피부 보호 (ADR 0021): 필터가 피부 색상·채도를 바꾸는 양에 부드러운 상한 (밝기는 필터 결과).
 /// 작은 변화는 그대로(얼굴도 장면 빛을 조금 따라간다), 큰 변화만 색상 4°·채도 10% 근처에서 멈춘다.
 /// packages/edit_core/lib/src/lut/recipe.dart `protectSkin`·엔진 filter.frag 와 같은 식 (시험이 값으로 대조).

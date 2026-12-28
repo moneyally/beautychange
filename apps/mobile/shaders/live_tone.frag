@@ -1,5 +1,5 @@
 #version 460 core
-// 실시간 렌더러 셰이더 단계 (ADR 0016): 피부 보정(매끈·피부톤·번들거림) → 톤(하이라이트 · 그림자 · 선명도 · 생동감)
+// 실시간 렌더러 셰이더 단계 (ADR 0016): 피부 보정(매끈·피부톤·번들거림) → 안개 걷기 → 톤(하이라이트 · 그림자 · 선명도 · 생동감) → 또렷하게
 // → 곡선 → 색상별 조정 (adjust.curve · adjust.hsl, live_math.dart `finishOf`).
 // 입력은 sRGB 값 그대로. 수식은 lib/features/editor/live/live_math.dart `toneOf` 와 같아야 한다 (시험이 그림으로 대조).
 #include <flutter/runtime_effect.glsl>
@@ -13,6 +13,9 @@ uniform vec4 uSkin;
 uniform float uShine;
 // 선명하게(결 살리기) 0~1.
 uniform float uDetail;
+// 또렷하게 0~1 · 안개 걷기 -1~1 (live_math.dart Tone.sharpen · Tone.dehaze).
+uniform float uSharpen;
+uniform float uDehaze;
 // 곡선을 쓰면 1 (uCurve 를 읽는다), 색상별 조정을 쓰면 1.
 uniform float uUseCurve;
 uniform float uUseHsl;
@@ -53,6 +56,30 @@ float skinWeight(vec3 c) {
   float hueW = 1.0 - smoothstep(18.0, 28.0, abs(h - 30.0));
   float satW = smoothstep(0.015, 0.05, s) * (1.0 - smoothstep(0.7, 0.85, s));
   float valW = smoothstep(0.02, 0.06, mx);
+  return hueW * satW * valW;
+}
+
+// live_color.dart warmSkinWeight 와 같은 식 (색상 5° 근처 ±22°, 42° 까지 완만하게 · 채도 · 밝기).
+float warmSkinWeight(vec3 c) {
+  float mx = max(max(c.r, c.g), c.b);
+  float mn = min(min(c.r, c.g), c.b);
+  float d = mx - mn;
+  float h = 0.0;
+  if (d > 0.0) {
+    if (mx == c.r) {
+      h = 60.0 * mod((c.g - c.b) / d, 6.0);
+    } else if (mx == c.g) {
+      h = 60.0 * ((c.b - c.r) / d + 2.0);
+    } else {
+      h = 60.0 * ((c.r - c.g) / d + 4.0);
+    }
+  }
+  if (h < 0.0) h += 360.0;
+  float s = mx == 0.0 ? 0.0 : d / mx;
+  float dist = abs(mod(h - 5.0 + 180.0, 360.0) - 180.0);
+  float hueW = 1.0 - smoothstep(22.0, 42.0, dist);
+  float satW = smoothstep(0.04, 0.08, s) * (1.0 - smoothstep(0.55, 0.7, s));
+  float valW = smoothstep(0.2, 0.3, mx);
   return hueW * satW * valW;
 }
 
@@ -143,6 +170,20 @@ void main() {
   vec3 c = src.a > 0.0 ? src.rgb / src.a : src.rgb;
   vec4 bl = texture(uBlur, uv);
   vec3 blur = bl.a > 0.0 ? bl.rgb / bl.a : bl.rgb;
+  // 또렷하게: 가운데 밝기 − 이웃 4칸 평균 (피부 보정 전 원본으로 잰다 — 매끈하게 한 가운데와 안 한 이웃을 비교하면 가짜 결이 생긴다). 거리 = 긴 변 1500 마다 1칸 (sharpenRadius).
+  float detail = 0.0;
+  if (uSharpen > 0.0) {
+    vec2 px = vec2(max(1.0, max(uSize.x, uSize.y) / 1500.0)) / uSize;
+    vec4 n0 = texture(uImage, uv + vec2(px.x, 0.0));
+    vec4 n1 = texture(uImage, uv - vec2(px.x, 0.0));
+    vec4 n2 = texture(uImage, uv + vec2(0.0, px.y));
+    vec4 n3 = texture(uImage, uv - vec2(0.0, px.y));
+    vec3 a0 = n0.a > 0.0 ? n0.rgb / n0.a : n0.rgb;
+    vec3 a1 = n1.a > 0.0 ? n1.rgb / n1.a : n1.rgb;
+    vec3 a2 = n2.a > 0.0 ? n2.rgb / n2.a : n2.rgb;
+    vec3 a3 = n3.a > 0.0 ? n3.rgb / n3.a : n3.rgb;
+    detail = luma(c) - luma((a0 + a1 + a2 + a3) * 0.25);
+  }
   // 피부 (live_math.dart skinOf 와 같은 식, 상수 skinEdge 0.12 · skinWarmth 0.05 · skinBrightness 0.08 · skinShine 0.18 · skinDetail 0.8).
   // 피부 판단은 흐린 그림으로 (픽셀마다 하면 얼룩이 진다).
   float w = skinWeight(blur);
@@ -157,6 +198,16 @@ void main() {
     c *= 1.0 - uShine * w * hi * 0.18;
     c = clamp(c, 0.0, 1.0);
   }
+  // 안개 걷기 (live_math.dart toneOf, 상수 hazeAir 0.92 · hazeMax 0.4 · hazeSat 0.4 · hazeSkinGuard 0.8):
+  // J = A + (I − A) / (1 − h). h 는 흐린 그림 밝기로 — 칸마다 어두운 채널을 찾지 않는다.
+  float warm = (uDehaze != 0.0 || uSharpen > 0.0) ? warmSkinWeight(blur) : 0.0;
+  if (uDehaze != 0.0) {
+    float lb = luma(blur);
+    float where = uDehaze > 0.0 ? smoothstep(0.1, 0.7, lb) : 0.5 + 0.5 * lb;
+    float h = clamp(uDehaze * 0.4 * where * (1.0 - 0.8 * warm), -0.4, 0.4);
+    vec3 j = vec3(0.92) + (c - vec3(0.92)) / (1.0 - h);
+    c = clamp(mix(vec3(luma(j)), j, 1.0 + 0.4 * h), 0.0, 1.0);
+  }
   float l = luma(c);
   c += uTone.x * 0.35 * l * l;
   c += uTone.y * 0.35 * (1.0 - l) * (1.0 - l);
@@ -166,6 +217,11 @@ void main() {
   float lc = luma(c);
   float sat = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
   c = clamp(mix(vec3(lc), c, 1.0 + uTone.z * (1.0 - sat)), 0.0, 1.0);
+  // 또렷하게 (상수 sharpenThreshold 0.004 · sharpenCap 0.08 · sharpenGain 1.5 · sharpenSkinGuard 0.6).
+  if (uSharpen > 0.0 && abs(detail) > 0.004) {
+    float m = clamp(sign(detail) * (abs(detail) - 0.004), -0.08, 0.08);
+    c = clamp(c + vec3(m * uSharpen * 1.5 * (1.0 - 0.6 * warm)), 0.0, 1.0);
+  }
   if (uUseCurve > 0.5) {
     c = vec3(curveAt(c.r, 0), curveAt(c.g, 1), curveAt(c.b, 2));
   }

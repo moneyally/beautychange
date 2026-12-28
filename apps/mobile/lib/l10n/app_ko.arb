@@ -3073,6 +3073,14 @@
   "@paramClarity": {
     "description": "도구 값 이름 (tools.yaml params.clarity)"
   },
+  "paramSharpen": "또렷하게",
+  "@paramSharpen": {
+    "description": "도구 값 이름 (tools.yaml params.sharpen) — 이웃 칸과의 차이를 키워 윤곽을 또렷하게"
+  },
+  "paramDehaze": "안개 걷기",
+  "@paramDehaze": {
+    "description": "도구 값 이름 (tools.yaml params.dehaze) — 뿌연 사진을 맑게, 낮추면 뿌옇게"
+  },
   "paramFade": "바랜 느낌",
   "@paramFade": {
     "description": "도구 값 이름 (tools.yaml params.fade)"

@@ -117,6 +117,15 @@ void main() {
     c.setParam('brightness', 12);
     await settle();
     await snap('7_adjust');
+    // 또렷하게·안개 걷기 (docs/design/EDIT_PLUS_PLAN.md 1장): 아이콘 줄을 밀어 그 칸을 누른다.
+    await tester.drag(find.text('대비'), const Offset(-520, 0));
+    await settle();
+    for (final (param, label, value) in [('sharpen', '또렷하게', 60), ('dehaze', '안개 걷기', 30)]) {
+      await tester.tap(find.text(label));
+      c.setParam(param, value);
+      await settle();
+      await snap('8_$param');
+    }
   });
 
   testWidgets('내 보정', skip: path == null, (tester) async {

@@ -3081,6 +3081,94 @@
   "@paramDehaze": {
     "description": "도구 값 이름 (tools.yaml params.dehaze) — 뿌연 사진을 맑게, 낮추면 뿌옇게"
   },
+  "toolRegion": "부분 보정",
+  "@toolRegion": {
+    "description": "도구 이름 (tools.yaml adjust.region) — 사람·머리·옷·배경 중 한 부분만 밝기·색을 고친다"
+  },
+  "paramPersonBrightness": "사람 밝기",
+  "@paramPersonBrightness": {
+    "description": "도구 값 이름 (tools.yaml params.personBrightness)"
+  },
+  "paramPersonContrast": "사람 대비",
+  "@paramPersonContrast": {
+    "description": "도구 값 이름 (tools.yaml params.personContrast)"
+  },
+  "paramPersonSaturation": "사람 채도",
+  "@paramPersonSaturation": {
+    "description": "도구 값 이름 (tools.yaml params.personSaturation)"
+  },
+  "paramPersonTemperature": "사람 색온도",
+  "@paramPersonTemperature": {
+    "description": "도구 값 이름 (tools.yaml params.personTemperature)"
+  },
+  "paramHairBrightness": "머리 밝기",
+  "@paramHairBrightness": {
+    "description": "도구 값 이름 (tools.yaml params.hairBrightness)"
+  },
+  "paramHairContrast": "머리 대비",
+  "@paramHairContrast": {
+    "description": "도구 값 이름 (tools.yaml params.hairContrast)"
+  },
+  "paramHairSaturation": "머리 채도",
+  "@paramHairSaturation": {
+    "description": "도구 값 이름 (tools.yaml params.hairSaturation)"
+  },
+  "paramHairTemperature": "머리 색온도",
+  "@paramHairTemperature": {
+    "description": "도구 값 이름 (tools.yaml params.hairTemperature)"
+  },
+  "paramClothesBrightness": "옷 밝기",
+  "@paramClothesBrightness": {
+    "description": "도구 값 이름 (tools.yaml params.clothesBrightness)"
+  },
+  "paramClothesContrast": "옷 대비",
+  "@paramClothesContrast": {
+    "description": "도구 값 이름 (tools.yaml params.clothesContrast)"
+  },
+  "paramClothesSaturation": "옷 채도",
+  "@paramClothesSaturation": {
+    "description": "도구 값 이름 (tools.yaml params.clothesSaturation)"
+  },
+  "paramClothesTemperature": "옷 색온도",
+  "@paramClothesTemperature": {
+    "description": "도구 값 이름 (tools.yaml params.clothesTemperature)"
+  },
+  "paramClothesHue": "옷 색상",
+  "@paramClothesHue": {
+    "description": "도구 값 이름 (tools.yaml params.clothesHue)"
+  },
+  "paramBackgroundBrightness": "배경 밝기",
+  "@paramBackgroundBrightness": {
+    "description": "도구 값 이름 (tools.yaml params.backgroundBrightness)"
+  },
+  "paramBackgroundContrast": "배경 대비",
+  "@paramBackgroundContrast": {
+    "description": "도구 값 이름 (tools.yaml params.backgroundContrast)"
+  },
+  "paramBackgroundSaturation": "배경 채도",
+  "@paramBackgroundSaturation": {
+    "description": "도구 값 이름 (tools.yaml params.backgroundSaturation)"
+  },
+  "paramBackgroundTemperature": "배경 색온도",
+  "@paramBackgroundTemperature": {
+    "description": "도구 값 이름 (tools.yaml params.backgroundTemperature)"
+  },
+  "regionPerson": "사람",
+  "@regionPerson": {
+    "description": "부분 보정 알약: 고칠 부분"
+  },
+  "regionHair": "머리",
+  "@regionHair": {
+    "description": "부분 보정 알약: 고칠 부분"
+  },
+  "regionClothes": "옷",
+  "@regionClothes": {
+    "description": "부분 보정 알약: 고칠 부분"
+  },
+  "regionBackground": "배경",
+  "@regionBackground": {
+    "description": "부분 보정 알약: 고칠 부분"
+  },
   "paramFade": "바랜 느낌",
   "@paramFade": {
     "description": "도구 값 이름 (tools.yaml params.fade)"
@@ -5379,10 +5467,6 @@
   "legsHint": "두 줄 사이만 길어져요. 줄을 골반과 발목에 맞춰 보세요.",
   "@legsHint": {
     "description": "다리 길이 안내 한 줄"
-  },
-  "toolLightSplit": "인물·배경 빛",
-  "@toolLightSplit": {
-    "description": "도구 이름: 인물과 배경 밝기를 따로"
   },
   "paramSubject": "인물",
   "@paramSubject": {

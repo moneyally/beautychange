@@ -521,6 +521,10 @@ class EditorController extends Notifier<EditorState> with DecorDesk {
     state = state.copyWith(person: mine);
   }
 
+  /// 부분 보정에서 고칠 수 있는 부분: 사람 지도가 있으면 사람·배경 (ADR 0079). 머리·옷 지도는 아직 안 붙였다.
+  List<Region> get regions =>
+      state.person == null ? const [] : const [Region.person, Region.background];
+
   /// 이 사진에서 잰 머리카락·목.
   FaceParts? get parts => state.parts;
 

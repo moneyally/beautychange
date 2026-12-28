@@ -31,12 +31,14 @@ import 'package:beautychange/features/editor/live/live_draw.dart';
 import 'package:beautychange/features/editor/live/live_look.dart';
 import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
+import 'package:beautychange/features/editor/live/live_person.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/live_tint.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/push_layer.dart';
 import 'package:beautychange/features/editor/param_deck.dart';
 import 'package:beautychange/features/editor/photo_choices.dart';
+import 'package:beautychange/features/editor/region_panel.dart';
 import 'package:beautychange/features/editor/rotate_panel.dart';
 import 'package:beautychange/features/editor/swatch_row.dart';
 import 'package:beautychange/features/editor/tool_icons.dart';
@@ -1069,6 +1071,8 @@ class _ParamArea extends StatelessWidget {
         children: [
           if (draft.tool.id == rotateTool)
             RotatePanel(draft: draft, controller: controller)
+          else if (draft.tool.id == regionTool)
+            RegionPanel(draft: draft, controller: controller, regions: controller.regions)
           // 값이 여럿이면 아이콘 줄 + 큰 막대 하나 (카메라 보정 앱처럼), 하나뿐이면 막대 그대로.
           // 막대 값은 전부 같은 막대 (− / + 1 단위, 세밀하게). 하나뿐이면 아이콘 줄 없이 막대만.
           else if (_sliders(controller.paramsOf(draft.tool)).isNotEmpty) ...[

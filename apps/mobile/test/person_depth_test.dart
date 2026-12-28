@@ -171,17 +171,49 @@ void main() {
     testWidgets('인물 밝기는 사람만, 배경 밝기는 배경만 움직인다', (tester) async {
       final before = _photo();
       final subject = await save(tester, [
-        (lightTool, {'subject': 50, 'background': 0}),
+        (regionTool, {'personBrightness': 50}),
       ]);
       expect(_mean(subject, _inside).g, greaterThan(_mean(before, _inside).g + 8));
       expect((_mean(subject, _bgFar).g - _mean(before, _bgFar).g).abs(), lessThan(1.5));
       // 사람 안의 아주 어두운 데(머리카락)는 뿌옇게 뜨지 않는다: 몇 배로만 밝아진다.
       expect(_mean(subject, _inside).g, lessThan(_mean(before, _inside).g * 1.6));
       final back = await save(tester, [
-        (lightTool, {'subject': 0, 'background': -50}),
+        (regionTool, {'backgroundBrightness': -50}),
       ]);
       expect(_mean(back, _bgFar).g, lessThan(_mean(before, _bgFar).g - 25));
       expect((_mean(back, _inside).r - _mean(before, _inside).r).abs(), lessThan(1.5));
+    });
+
+    testWidgets('부분 보정의 색온도·채도·대비는 고른 부분만 바꾼다 (ADR 0079)', (tester) async {
+      final before = _photo();
+      final warm = await save(tester, [
+        (regionTool, {'backgroundTemperature': 50}),
+      ]);
+      final bg0 = _mean(before, _bgFar);
+      final bg1 = _mean(warm, _bgFar);
+      expect(bg1.r - bg1.b, greaterThan(bg0.r - bg0.b + 25), reason: '배경이 따뜻해진다');
+      expect(
+        (_mean(warm, _inside).b - _mean(before, _inside).b).abs(),
+        lessThan(1.5),
+        reason: '사람은 그대로',
+      );
+      final dull = await save(tester, [
+        (regionTool, {'personSaturation': -50}),
+      ]);
+      expect(
+        _mean(dull, _inside).g,
+        greaterThan(_mean(before, _inside).g + 40),
+        reason: '빨강이 옅어진다',
+      );
+      expect((_mean(dull, _bgFar).r - bg0.r).abs(), lessThan(1.5), reason: '배경은 그대로');
+      final flat = await save(tester, [
+        (regionTool, {'backgroundContrast': -50}),
+      ]);
+      expect(
+        _detail(flat, _bgFar),
+        lessThan(_detail(before, _bgFar) * 0.6),
+        reason: '배경 줄무늬가 옅어진다',
+      );
     });
 
     testWidgets('사람이 없거나 지도를 못 만들면 사진은 그대로다', (tester) async {
@@ -189,7 +221,7 @@ void main() {
       for (final s in [_Segmenter(none: true), _Segmenter(whole: true), _Segmenter(fail: true)]) {
         final got = await save(tester, [
           (blurTool, {'amount': 100}),
-          (lightTool, {'subject': 50, 'background': -50}),
+          (regionTool, {'personBrightness': 50, 'backgroundBrightness': -50}),
         ], segmenter: s);
         expect(got.toUint8List(), plain.toUint8List());
       }
@@ -244,7 +276,15 @@ void main() {
   testWidgets('화면에 보이는 것과 저장한 것이 같다', (tester) async {
     final plan = _plan([
       (blurTool, {'amount': 70}),
-      (lightTool, {'subject': 30, 'background': -30}),
+      (
+        regionTool,
+        {
+          'personBrightness': 30,
+          'backgroundBrightness': -30,
+          'backgroundSaturation': -40,
+          'personTemperature': 20,
+        },
+      ),
     ]);
     final store = PersonStore(_Segmenter());
     final person = (await tester.runAsync(() => store.maskFor(photo)))!;
@@ -345,17 +385,42 @@ void main() {
     testWidgets('사람이 있으면 두 도구가 보이고, 열어서 끌면 값이 남는다', (tester) async {
       final c = await open(tester, _Segmenter());
       expect(c.toolsIn(ToolCategory.edit).map((t) => t.id), contains(blurTool));
-      expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), contains(lightTool));
+      expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), contains(regionTool));
       c.openTool(ToolRegistry.builtIn[blurTool]!);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byType(Slider), findsWidgets);
     });
 
+    testWidgets('부분 보정 판: 알약으로 부분을 고르고, 바꾼 부분엔 점, 두 번 누르면 처음으로', (tester) async {
+      final c = await open(tester, _Segmenter());
+      expect(c.regions, [Region.person, Region.background], reason: '머리·옷 지도는 아직 없다');
+      c.openTool(ToolRegistry.builtIn[regionTool]!);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('region.person')), findsOneWidget);
+      expect(find.byKey(const ValueKey('region.hair')), findsNothing, reason: '못 하는 알약은 안 띄운다');
+      expect(find.byKey(const ValueKey('deck.item.personBrightness')), findsOneWidget);
+      expect(find.byKey(const ValueKey('deck.item.personHue')), findsNothing, reason: '색상은 옷만');
+      await tester.tap(find.byKey(const ValueKey('region.background')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('deck.item.backgroundBrightness')), findsOneWidget);
+      c.setParam('backgroundSaturation', -30);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('region.background.changed')), findsOneWidget);
+      expect(find.byKey(const ValueKey('region.person.changed')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('region.background')));
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(find.byKey(const ValueKey('region.background')));
+      await tester.pumpAndSettle();
+      expect(c.state.draft!.params['backgroundSaturation'], 0);
+      expect(find.byKey(const ValueKey('region.background.changed')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('사람이 없는 사진엔 두 도구가 안 보인다', (tester) async {
       final c = await open(tester, _Segmenter(none: true));
       expect(c.toolsIn(ToolCategory.edit).map((t) => t.id), isNot(contains(blurTool)));
-      expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), isNot(contains(lightTool)));
+      expect(c.toolsIn(ToolCategory.adjust).map((t) => t.id), isNot(contains(regionTool)));
     });
   });
 }

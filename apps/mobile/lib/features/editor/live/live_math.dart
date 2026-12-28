@@ -548,6 +548,62 @@ ColorMatrix adjustMatrix(Map<String, Object?> params) {
   return m;
 }
 
+/// 배경 흐림·부분 보정 값 → 그리는 값. 부분 보정의 대비·채도·색온도는 조정(adjust.basic)과 같은 행렬 식, 옷 색상은 색상 돌리기.
+Depth depthOf({Map<String, Object?>? blur, Map<String, Object?>? region}) {
+  double v(Map<String, Object?>? m, String k) => ((m?[k] as num?) ?? 0).toDouble();
+  RegionLook look(Region r) {
+    double at(String value) => v(region, regionParam(r, value)).clamp(-50, 50).toDouble();
+    var m = adjustMatrix({
+      'contrast': at('Contrast'),
+      'saturation': at('Saturation'),
+      'temperature': at('Temperature'),
+    });
+    final hue = at('Hue');
+    if (hue != 0) m = composeMatrix(m, hueMatrix(hue / 50 * regionHueMaxDeg));
+    return RegionLook(light: at('Brightness') / 50, matrix: _isIdentity(m) ? null : m);
+  }
+
+  return Depth(
+    blur: (v(blur, 'amount') / 100).clamp(0.0, 1.0),
+    person: look(Region.person),
+    background: look(Region.background),
+  );
+}
+
+/// 부분 보정 색상 막대 끝에서 색을 몇 도까지 돌리나 (옷 색 바꾸기).
+const regionHueMaxDeg = 180.0;
+
+/// 밝기를 지키며 색상만 [deg] 도 돌리는 행렬 (W3C Filter Effects `hueRotate` 와 같은 식).
+ColorMatrix hueMatrix(double deg) {
+  final a = math.cos(deg * math.pi / 180);
+  final b = math.sin(deg * math.pi / 180);
+  return [
+    0.213 + 0.787 * a - 0.213 * b,
+    0.715 - 0.715 * a - 0.715 * b,
+    0.072 - 0.072 * a + 0.928 * b,
+    0,
+    0, //
+    0.213 - 0.213 * a + 0.143 * b,
+    0.715 + 0.285 * a + 0.140 * b,
+    0.072 - 0.072 * a - 0.283 * b,
+    0,
+    0, //
+    0.213 - 0.213 * a - 0.787 * b,
+    0.715 - 0.715 * a + 0.715 * b,
+    0.072 + 0.928 * a + 0.072 * b,
+    0,
+    0, //
+    0, 0, 0, 1, 0, //
+  ];
+}
+
+bool _isIdentity(ColorMatrix m) {
+  for (var i = 0; i < m.length; i++) {
+    if (m[i] != identityMatrix[i]) return false;
+  }
+  return true;
+}
+
 /// 색 행렬을 픽셀 하나(0~255)에 적용 — 시험·내보내기 대조용.
 List<int> applyMatrix(ColorMatrix m, int r, int g, int b) => [
   for (var row = 0; row < 3; row++)
@@ -604,7 +660,7 @@ class LiveRecipe {
     Map<String, Object?>? perspective;
     Map<String, Object?>? blur;
     final tints = <Tint>[];
-    Map<String, Object?>? light;
+    Map<String, Object?>? region;
     // 효과 도구가 직접 정한 값 (있으면 필터 기본 효과보다 먼저).
     Map<String, Object?>? grainOp;
     Map<String, Object?>? vignetteOp;
@@ -649,8 +705,8 @@ class LiveRecipe {
           }
         case blurTool:
           blur = s.params;
-        case lightTool:
-          light = s.params;
+        case regionTool:
+          region = s.params;
         case legsTool:
           legs = s.params;
         case perspectiveTool:
@@ -696,7 +752,7 @@ class LiveRecipe {
       angle: angle,
       flipH: flipH,
       flipV: flipV,
-      depth: Depth.of(blur: blur, light: light),
+      depth: depthOf(blur: blur, region: region),
       bend: Bend.of(legs: legs, perspective: perspective),
       tone: tone,
       skin: skin,

@@ -3,45 +3,75 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-/// 인물과 배경을 따로 다루는 도구: 배경 흐림 · 인물/배경 밝기 (ADR 0051).
+/// 인물과 배경을 따로 다루는 도구: 배경 흐림 · 부분 보정 (ADR 0051·0079).
 /// 색·톤·화장까지 끝난 사진 위, 효과(알갱이·빛 샘) 아래. 사람 지도는 기기 안에서만 만든다.
 const blurTool = 'bg.blur';
-const lightTool = 'light.split';
-const Set<String> personTools = {blurTool, lightTool};
+const regionTool = 'adjust.region';
+const Set<String> personTools = {blurTool, regionTool};
+
+/// 부분 보정이 고치는 부분 (tools.yaml adjust.region 값 이름의 앞머리).
+enum Region { person, hair, clothes, background }
+
+/// 부분 보정의 값 (tools.yaml 값 이름의 뒷머리). 색상은 옷만.
+const regionValues = ['Brightness', 'Contrast', 'Saturation', 'Temperature', 'Hue'];
+
+/// [r] 부분의 [value] 값 이름 (`personBrightness` …).
+String regionParam(Region r, String value) => '${r.name}$value';
+
+/// 한 부분을 어떻게 고치나. [light] = 밝기(-1~1, 옛 인물·배경 빛과 같은 식), [matrix] = 대비·채도·색온도·색상 (null = 그대로).
+@immutable
+class RegionLook {
+  const new({this.light = 0, this.matrix});
+
+  static const none = RegionLook();
+
+  final double light;
+  final List<double>? matrix;
+
+  bool get isNone => light == 0 && matrix == null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RegionLook &&
+      other.light == light &&
+      (other.matrix == null) == (matrix == null) &&
+      (matrix == null || _same(other.matrix!, matrix!));
+
+  @override
+  int get hashCode => Object.hash(light, matrix == null ? null : Object.hashAll(matrix!));
+}
+
+bool _same(List<double> a, List<double> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
 
 @immutable
 class Depth {
-  const new({this.blur = 0, this.subject = 0, this.background = 0});
-
-  factory of({Map<String, Object?>? blur, Map<String, Object?>? light}) {
-    double v(Map<String, Object?>? m, String k, double by) => ((m?[k] as num?) ?? 0) / by;
-    return Depth(
-      blur: v(blur, 'amount', 100).clamp(0.0, 1.0),
-      subject: v(light, 'subject', 50).clamp(-1.0, 1.0),
-      background: v(light, 'background', 50).clamp(-1.0, 1.0),
-    );
-  }
+  const new({this.blur = 0, this.person = RegionLook.none, this.background = RegionLook.none});
 
   static const none = Depth();
 
   /// 0~1.
   final double blur;
 
-  /// -1~1.
-  final double subject;
-  final double background;
+  final RegionLook person;
+  final RegionLook background;
 
-  bool get isNone => blur == 0 && subject == 0 && background == 0;
+  bool get isNone => blur == 0 && person.isNone && background.isNone;
 
   @override
   bool operator ==(Object other) =>
       other is Depth &&
       other.blur == blur &&
-      other.subject == subject &&
+      other.person == person &&
       other.background == background;
 
   @override
-  int get hashCode => Object.hash(blur, subject, background);
+  int get hashCode => Object.hash(blur, person, background);
 }
 
 /// 사람 지도 [mask](불투명 회색, 밝을수록 사람)를 한 가지 색의 비치는 그림으로: 알파 = 지도 값.
@@ -72,7 +102,7 @@ void paintDepth(
   required void Function(Canvas canvas, Paint paint) mask,
 }) {
   if (d.isNone) return;
-  _paintLight(canvas, size, d, mask);
+  _paintLight(canvas, size, d, photo, mask);
   if (d.blur <= 0) return;
   final area = Offset.zero & size;
   final long = size.longestSide;
@@ -94,7 +124,7 @@ void paintDepth(
   final cut = shrink((c) {
     c.saveLayer(area, Paint());
     photo(c);
-    _paintLight(c, size, d, mask);
+    _paintLight(c, size, d, photo, mask);
     mask(c, personPaint(mode: BlendMode.dstOut));
     c.restore();
   });
@@ -120,12 +150,14 @@ void paintDepth(
   soft.dispose();
 }
 
-/// 인물·배경 밝기: 회색을 '겹쳐 진하게'로 섞는다. 어두운 쪽은 몇 배로 밝아지고 밝은 쪽은 흰색에 닿기 전에 눌려서,
+/// 부분 보정: 먼저 색(대비·채도·색온도·색상)을 그 부분에만, 그다음 밝기.
+/// 밝기는 회색을 '겹쳐 진하게'로 섞는다. 어두운 쪽은 몇 배로 밝아지고 밝은 쪽은 흰색에 닿기 전에 눌려서,
 /// 검은 머리가 뿌옇게 뜨거나 흰 옷이 날아가지 않는다. 가운데 회색(0.5) = 그대로.
 void _paintLight(
   Canvas canvas,
   Size size,
   Depth d,
+  void Function(Canvas canvas) photo,
   void Function(Canvas canvas, Paint paint) mask,
 ) {
   final area = Offset.zero & size;
@@ -135,15 +167,26 @@ void _paintLight(
     return Color.from(alpha: 1, red: g, green: g, blue: g);
   }
 
-  if (d.subject != 0) {
+  for (final (look, keep) in [(d.person, BlendMode.dstIn), (d.background, BlendMode.dstOut)]) {
+    if (look.matrix case final m?) {
+      canvas
+        ..saveLayer(area, Paint())
+        ..saveLayer(area, Paint()..colorFilter = ColorFilter.matrix(m));
+      photo(canvas);
+      canvas.restore();
+      mask(canvas, personPaint(mode: keep));
+      canvas.restore();
+    }
+  }
+  if (d.person.light != 0) {
     canvas.saveLayer(area, layer);
-    mask(canvas, personPaint(color: gray(d.subject)));
+    mask(canvas, personPaint(color: gray(d.person.light)));
     canvas.restore();
   }
-  if (d.background != 0) {
+  if (d.background.light != 0) {
     canvas
       ..saveLayer(area, layer)
-      ..drawRect(area, Paint()..color = gray(d.background));
+      ..drawRect(area, Paint()..color = gray(d.background.light));
     mask(canvas, personPaint(mode: BlendMode.dstOut));
     canvas.restore();
   }

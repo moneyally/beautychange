@@ -1,12 +1,17 @@
 // 편집 화면 눈 확인: 묶음마다 한 장 + 필터·룩 고르기 (전체 시험에 안 들어감).
-//   FACES_JSON=/path/faces_all.json PHOTO=studio_profile flutter test test_shots/editor_test.dart --update-goldens
+//   FACES_JSON=/path/faces_all.json PHOTO=studio_profile [PERSON_MASK=/path/mask.png] flutter test test_shots/editor_test.dart --update-goldens
 // 결과: test_shots/out/ed_*.png (저장소에 안 넣음). 얼굴 점은 MediaPipe 로 미리 잰 것 (여긴 ML Kit 이 안 돈다).
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
+import 'package:beautychange/core/state/providers.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/live/live_person.dart';
+import 'package:beautychange/features/id_photo/person_mask.dart';
 import 'package:beautychange/features/presets/preset_store.dart';
 import 'package:beautychange/features/projects/project.dart';
 import 'package:edit_core/edit_core.dart';
@@ -47,6 +52,10 @@ void main() {
     final app = TestApp(
       settings: const AppSettings(onboardingDone: true, birthYear: 1998, themeMode: _theme),
       fullEngine: false,
+      extraOverrides: [
+        if (Platform.environment['PERSON_MASK'] case final m?)
+          personSegmenterProvider.overrideWithValue(_MaskFile(m)),
+      ],
       faceLocator: ShotFaces([
         for (final f in shot['faces'] as List) shotGeom((f as Map)['geom'] as Map<String, dynamic>),
       ]),
@@ -125,6 +134,21 @@ void main() {
       c.setParam(param, value);
       await settle();
       await snap('8_$param');
+    }
+    // 부분 보정 (EDIT_PLUS_PLAN.md 2장): 사람 지도가 있을 때만.
+    if (c.regions.isNotEmpty) {
+      c.openTool(tool(regionTool));
+      await settle();
+      c.setParam('personBrightness', 15);
+      await settle();
+      await snap('9_region_person');
+      await tester.tap(find.byKey(const ValueKey('region.background')));
+      await settle();
+      c
+        ..setParam('backgroundSaturation', -50)
+        ..setParam('backgroundTemperature', -30);
+      await settle();
+      await snap('9_region_background');
     }
   });
 
@@ -220,4 +244,17 @@ void main() {
     await settle();
     await snap('h2_done');
   });
+}
+
+/// 미리 만든 사람 지도 (회색 PNG, 경로 = PERSON_MASK). 여긴 ML Kit 이 안 돈다.
+class _MaskFile implements PersonSegmenter {
+  const new(this.path);
+
+  final String path;
+
+  @override
+  Future<PersonMask?> segment(ui.Image upright) async {
+    final m = img.decodePng(File(path).readAsBytesSync())!;
+    return PersonMask(m.width, m.height, Uint8List.fromList([for (final p in m) p.r.toInt()]));
+  }
 }

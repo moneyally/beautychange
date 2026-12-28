@@ -24,7 +24,7 @@ void main() {
     for (final t in ToolRegistry.builtIn.all) {
       for (final p in t.params) {
         if (p.type != ParamType.int && p.type != ParamType.angle) continue;
-        expect(paramIcons.containsKey(p.name), isTrue, reason: '${t.id}.${p.name}');
+        expect(hasParamIcon(p.name), isTrue, reason: '${t.id}.${p.name}');
       }
     }
   });

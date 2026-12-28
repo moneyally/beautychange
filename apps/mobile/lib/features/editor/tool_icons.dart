@@ -44,7 +44,7 @@ const Map<String, IconData> toolItemIcons = {
   'edit.rotate': Icons.rotate_90_degrees_cw_outlined,
   'edit.crop': Icons.crop,
   'bg.blur': Icons.blur_linear,
-  'light.split': Icons.brightness_medium_outlined,
+  'adjust.region': Icons.layers_outlined,
   'edit.perspective': Icons.vrpano_outlined,
   'body.legs': Icons.height,
   'overlay.text': Icons.title,

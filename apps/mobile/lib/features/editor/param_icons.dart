@@ -39,4 +39,18 @@ const Map<String, IconData> paramIcons = {
   'warmth': Icons.local_fire_department_outlined,
 };
 
-IconData paramIcon(String name) => paramIcons[name] ?? Icons.tune;
+/// 부분 보정 값(`personBrightness` …, ADR 0079)은 부분 이름을 떼고 같은 아이콘. 옷 색상은 팔레트.
+IconData? _iconOf(String name) {
+  final own = paramIcons[name];
+  if (own != null) return own;
+  final m = RegExp(r'^(person|hair|clothes|background)([A-Z]\w*)$').firstMatch(name);
+  if (m == null) return null;
+  final rest = m[2]!;
+  if (rest == 'Hue') return Icons.palette_outlined;
+  return paramIcons[rest[0].toLowerCase() + rest.substring(1)];
+}
+
+/// 이 값에 정해 둔 아이콘이 있나 (시험이 빠진 이름을 찾는다).
+bool hasParamIcon(String name) => _iconOf(name) != null;
+
+IconData paramIcon(String name) => _iconOf(name) ?? Icons.tune;

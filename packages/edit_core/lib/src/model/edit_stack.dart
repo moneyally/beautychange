@@ -45,9 +45,37 @@ class EditStack {
   }
 
   /// 저장 형식 버전. 올리면 [_migrations] 에 이전 버전 변환을 추가한다.
-  static const schemaVersion = 1;
+  /// 2: 인물·배경 빛(light.split) → 부분 보정(adjust.region) (ADR 0079).
+  static const schemaVersion = 2;
 
-  static final Map<int, Map<String, Object?> Function(Map<String, Object?>)> _migrations = {};
+  static final Map<int, Map<String, Object?> Function(Map<String, Object?>)> _migrations = {
+    1: _lightSplitToRegion,
+  };
+
+  static Map<String, Object?> _lightSplitToRegion(Map<String, Object?> data) {
+    Object? move(Object? o) {
+      if (o is! Map || o['type'] != 'light.split') return o;
+      final old = (o['params'] as Map?) ?? const {};
+      final params = <String, Object?>{
+        for (final (from, to) in [
+          ('subject', 'personBrightness'),
+          ('background', 'backgroundBrightness'),
+        ])
+          if (old[from] case final num v when v != 0) to: v,
+      };
+      return {
+        ...Map<String, Object?>.from(o),
+        'type': 'adjust.region',
+        if (params.isEmpty) 'params': null else 'params': params,
+      }..removeWhere((k, v) => k == 'params' && v == null);
+    }
+
+    return {
+      ...data,
+      'schemaVersion': 2,
+      'ops': [for (final o in (data['ops'] as List? ?? const [])) move(o)],
+    };
+  }
 
   static final EditStack empty = EditStack();
 

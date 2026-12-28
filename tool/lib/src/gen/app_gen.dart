@@ -378,10 +378,10 @@ String productsDart(EntitlementsSpec e) {
     ..writeln('    this.period,')
     ..writeln('    this.trial,')
     ..writeln('    this.entitlement,')
-    ..writeln('    this.credits = 0,')
     ..writeln('    this.grants,')
     ..writeln('    this.remoteFlag,')
     ..writeln('    this.primary = false,')
+    ..writeln("    this.tier = 'pro',")
     ..writeln('  });')
     ..writeln()
     ..writeln('  final String id;')
@@ -394,12 +394,14 @@ String productsDart(EntitlementsSpec e) {
     ..writeln('  final String? period;')
     ..writeln('  final String? trial;')
     ..writeln('  final String? entitlement;')
-    ..writeln('  final int credits;')
     ..writeln('  final String? grants;')
     ..writeln()
     ..writeln('  /// 이 원격 설정이 true 일 때만 보여준다.')
     ..writeln('  final String? remoteFlag;')
     ..writeln('  final bool primary;')
+    ..writeln()
+    ..writeln('  /// 같은 이용 권한 안의 등급: pro = PRO, plus = PRO+ (ADR 0077).')
+    ..writeln('  final String tier;')
     ..writeln()
     ..writeln('  /// 스토어 상품 id (Play 구독은 product:basePlan).')
     ..writeln('  String storeId({required bool ios}) =>')
@@ -440,8 +442,8 @@ String productsDart(EntitlementsSpec e) {
     if (m['remote_flag'] != null) {
       b.writeln('    remoteFlag: ${dartStr(m['remote_flag']! as String)},');
     }
-    if (m['credits'] != null) b.writeln('    credits: ${m['credits']},');
     if (m['primary'] == true) b.writeln('    primary: true,');
+    if (m['tier'] != null && m['tier'] != 'pro') b.writeln('    tier: ${dartStr(m['tier']! as String)},');
     b.writeln('  ),');
   }
   b.writeln('];');
@@ -602,9 +604,9 @@ String serverProductsJson(EntitlementsSpec e) {
         {
           'id': p.id,
           'type': p.type,
-          'credits': (p.m['credits'] as int?) ?? 0,
           'entitlement': p.m['entitlement'],
           'grants': p.m['grants'],
+          'tier': p.m['tier'] ?? (p.m['entitlement'] == null ? null : 'pro'),
           'store_ids': [
             p.m['app_store'],
             // Play 구독은 상품 하나에 요금제가 여럿이라 '상품:요금제'만 (상품 id 만으론 어느 것인지 모름).

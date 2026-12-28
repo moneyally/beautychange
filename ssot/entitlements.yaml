@@ -5,9 +5,14 @@
 # 아래 suggested_krw 는 스토어 콘솔에 넣을 때 참고하는 값이다.
 # 근거: docs/pricing.md (2026-12-20 한국 App Store 경쟁 앱 가격표). 최종 금액은 오너가 정한다.
 
+# 구독제 (ADR 0077): 무료 · PRO · PRO+. 그림 묶음(소모품)은 팔지 않는다.
+# tier: 같은 이용 권한(pro) 안의 등급. pro = PRO, plus = PRO+ (그림·말 한도가 더 많음, 원격 설정).
+# App Store: 모두 한 구독 그룹, PRO+ 가 더 높은 단계(level 1) — 올리면 바로, 내리면 다음 갱신부터 (Apple 구독 그룹 문서).
+# Play: 구독 상품 하나(pro)에 요금제(base plan)를 나눈다.
+
 entitlements:
   - id: pro
-    desc: PRO 도구 저장, 워터마크 없음, 포함 크레딧 (저장 크기는 무료와 같다, ADR 0073)
+    desc: PRO 도구 저장, 워터마크 없음, 기간마다 그림·하루 말 한도 (저장 크기는 무료와 같다, ADR 0073·0077)
 
 products:
   - id: pro_weekly
@@ -40,15 +45,19 @@ products:
     play: {product: pro_lifetime}
     suggested_krw: 99000
     remote_flag: show_lifetime
-  - id: credits_10
-    type: consumable
-    credits: 10
-    app_store: com.beautychange.app.credits.10
-    play: {product: credits_10}
-    suggested_krw: 2900
-  - id: credits_50
-    type: consumable
-    credits: 50
-    app_store: com.beautychange.app.credits.50
-    play: {product: credits_50}
-    suggested_krw: 11000
+  - id: pro_plus_monthly
+    type: subscription
+    period: P1M
+    entitlement: pro
+    tier: plus
+    app_store: com.beautychange.app.proplus.monthly
+    play: {product: pro, base_plan: plus-monthly}
+    suggested_krw: 19900
+  - id: pro_plus_yearly
+    type: subscription
+    period: P1Y
+    entitlement: pro
+    tier: plus
+    app_store: com.beautychange.app.proplus.yearly
+    play: {product: pro, base_plan: plus-yearly}
+    suggested_krw: 149000

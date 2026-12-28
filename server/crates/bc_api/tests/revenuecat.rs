@@ -92,91 +92,31 @@ async fn balance(env: &Env) -> i64 {
     bc_api::credits::balance(&env.db, env.user).await.unwrap()
 }
 
-#[tokio::test]
-async fn 크레딧을_사면_상품표만큼_넣고_같은_이벤트가_다시_와도_한_번만() {
-    let e = env().await;
-    let body = event(
-        e.user,
-        "NON_RENEWING_PURCHASE",
-        "credits_10",
-        "GPA.1",
-        "ev-1",
-    );
-    let (s, v) = send(&e, &body).await;
-    assert_eq!(s, 200);
-    assert_eq!(v["outcome"], "granted");
-    assert_eq!(balance(&e).await, 10);
-    // RevenueCat 재시도 = 같은 event.id
-    let (s, v) = send(&e, &body).await;
-    assert_eq!((s, v["outcome"].as_str()), (200, Some("duplicate")));
-    // 드물게 다른 event.id 로 같은 거래가 와도 원장은 거래 번호로 한 번만
-    let again = event(
-        e.user,
-        "NON_RENEWING_PURCHASE",
-        "credits_10",
-        "GPA.1",
-        "ev-1b",
-    );
-    send(&e, &again).await;
-    assert_eq!(balance(&e).await, 10);
+/// 산 이벤트 (만료가 30일 뒤).
+fn buy(user: Uuid, product: &str, txn: &str, id: &str) -> Value {
+    until(event(user, "INITIAL_PURCHASE", product, txn, id), 30)
 }
 
 #[tokio::test]
-async fn 앱스토어_상품_id_와_수량도_맞춘다() {
+async fn 앱스토어_상품_id_로도_플랜을_찾고_같은_이벤트가_다시_와도_한_번만() {
     let e = env().await;
-    let mut body = event(
+    let body = buy(
         e.user,
-        "NON_RENEWING_PURCHASE",
-        "com.beautychange.app.credits.50",
+        "com.beautychange.app.proplus.monthly",
         "200001",
         "ev-2",
     );
-    body["event"]["quantity"] = json!(2);
-    send(&e, &body).await;
-    assert_eq!(balance(&e).await, 100);
-}
-
-#[tokio::test]
-async fn 환불되면_빼고_환불_취소면_다시_넣는다() {
-    let e = env().await;
-    send(
-        &e,
-        &event(e.user, "NON_RENEWING_PURCHASE", "credits_50", "T9", "a"),
-    )
-    .await;
-    let mut refund = event(e.user, "CANCELLATION", "credits_50", "T9", "b");
-    refund["event"]["cancel_reason"] = json!("CUSTOMER_SUPPORT");
-    let (_, v) = send(&e, &refund).await;
-    assert_eq!(v["outcome"], "revoked");
-    assert_eq!(balance(&e).await, 0);
-    let (_, v) = send(
-        &e,
-        &event(e.user, "REFUND_REVERSED", "credits_50", "T9", "c"),
-    )
-    .await;
-    assert_eq!(v["outcome"], "granted");
-    assert_eq!(balance(&e).await, 50);
-}
-
-#[tokio::test]
-async fn 환불이_아닌_취소는_크레딧을_건드리지_않는다() {
-    let e = env().await;
-    send(
-        &e,
-        &event(e.user, "NON_RENEWING_PURCHASE", "credits_10", "T1", "a"),
-    )
-    .await;
-    let mut c = event(e.user, "CANCELLATION", "credits_10", "T1", "b");
-    c["event"]["cancel_reason"] = json!("UNKNOWN");
-    let (_, v) = send(&e, &c).await;
-    assert_eq!(v["outcome"], "ignored");
-    assert_eq!(balance(&e).await, 10);
+    let (s, v) = send(&e, &body).await;
+    assert_eq!((s, v["outcome"].as_str()), (200, Some("entitlement")));
+    assert_eq!(plan(&e).await.as_deref(), Some("pro_plus_monthly"));
+    let (s, v) = send(&e, &body).await;
+    assert_eq!((s, v["outcome"].as_str()), (200, Some("duplicate")));
 }
 
 #[tokio::test]
 async fn 인증_값이_틀리거나_없으면_401_이고_아무것도_안_넣는다() {
     let e = env().await;
-    let body = event(e.user, "NON_RENEWING_PURCHASE", "credits_10", "T", "x");
+    let body = buy(e.user, "pro:monthly", "T", "x");
     assert_eq!(post(&e, &body, &[]).await.0, 401);
     assert_eq!(
         post(&e, &body, &[("authorization", "Bearer wrong".into())])
@@ -184,7 +124,7 @@ async fn 인증_값이_틀리거나_없으면_401_이고_아무것도_안_넣는
             .0,
         401
     );
-    assert_eq!(balance(&e).await, 0);
+    assert!(pro(&e).await.is_none());
     let n: i64 = sqlx::query_scalar("SELECT count(*) FROM revenuecat_events")
         .fetch_one(&e.db)
         .await
@@ -195,7 +135,7 @@ async fn 인증_값이_틀리거나_없으면_401_이고_아무것도_안_넣는
 #[tokio::test]
 async fn 설정이_없으면_웹훅_경로가_없다() {
     let e = env_with(None).await;
-    let body = event(e.user, "NON_RENEWING_PURCHASE", "credits_10", "T", "x");
+    let body = buy(e.user, "pro:monthly", "T", "x");
     assert_eq!(send(&e, &body).await.0, 404);
 }
 
@@ -208,7 +148,7 @@ fn sign(body: &str, t: i64) -> String {
 #[tokio::test]
 async fn 서명을_켜면_맞는_서명만_받고_오래된_서명은_거절한다() {
     let e = env_with(Some(Settings::new(AUTH, Some(HMAC_SECRET), false))).await;
-    let body = event(e.user, "NON_RENEWING_PURCHASE", "credits_10", "S1", "s1");
+    let body = buy(e.user, "pro:monthly", "S1", "s1");
     let raw = body.to_string();
     let now = chrono::Utc::now().timestamp();
     let auth = ("authorization", AUTH.to_string());
@@ -220,51 +160,37 @@ async fn 서명을_켜면_맞는_서명만_받고_오래된_서명은_거절한�
     // 10분 전 서명
     let old = ("x-revenuecat-webhook-signature", sign(&raw, now - 600));
     assert_eq!(post(&e, &body, &[auth.clone(), old]).await.0, 401);
-    assert_eq!(balance(&e).await, 0);
+    assert!(pro(&e).await.is_none());
     let ok = ("x-revenuecat-webhook-signature", sign(&raw, now));
     assert_eq!(post(&e, &body, &[auth, ok]).await.0, 200);
-    assert_eq!(balance(&e).await, 10);
+    assert_eq!(pro(&e).await.unwrap().0, "active");
 }
 
 #[tokio::test]
 async fn 샌드박스_구매는_운영_서버에서_반영하지_않는다() {
     let e = env().await;
-    let mut body = event(e.user, "NON_RENEWING_PURCHASE", "credits_10", "SB", "sb");
+    let mut body = buy(e.user, "pro:monthly", "SB", "sb");
     body["event"]["environment"] = json!("SANDBOX");
     let (s, v) = send(&e, &body).await;
     assert_eq!((s, v["outcome"].as_str()), (200, Some("sandbox")));
-    assert_eq!(balance(&e).await, 0);
+    assert!(pro(&e).await.is_none());
 
     let staging = env_with(Some(Settings::new(AUTH, None, true))).await;
-    let mut body = event(
-        staging.user,
-        "NON_RENEWING_PURCHASE",
-        "credits_10",
-        "SB",
-        "sb",
-    );
+    let mut body = buy(staging.user, "pro:monthly", "SB", "sb");
     body["event"]["environment"] = json!("SANDBOX");
     send(&staging, &body).await;
-    assert_eq!(balance(&staging).await, 10);
+    assert_eq!(pro(&staging).await.unwrap().0, "active");
 }
 
 #[tokio::test]
 async fn 모르는_사용자_상품_시험_이벤트는_200_으로_받고_표에_남긴다() {
     let e = env().await;
     let stranger = Uuid::now_v7();
-    let (s, v) = send(
-        &e,
-        &event(stranger, "NON_RENEWING_PURCHASE", "credits_10", "N1", "n1"),
-    )
-    .await;
+    let (s, v) = send(&e, &buy(stranger, "pro:monthly", "N1", "n1")).await;
     assert_eq!((s, v["outcome"].as_str()), (200, Some("no_user")));
-    let (_, v) = send(
-        &e,
-        &event(e.user, "NON_RENEWING_PURCHASE", "credits_999", "N2", "n2"),
-    )
-    .await;
+    let (_, v) = send(&e, &buy(e.user, "credits_10", "N2", "n2")).await;
     assert_eq!(v["outcome"], "unknown_product");
-    let (_, v) = send(&e, &event(e.user, "TEST", "credits_10", "N3", "n3")).await;
+    let (_, v) = send(&e, &event(e.user, "TEST", "pro:monthly", "N3", "n3")).await;
     assert_eq!(v["outcome"], "test");
     let rows: Vec<(String, String)> =
         sqlx::query_as("SELECT id, outcome FROM revenuecat_events ORDER BY id")
@@ -279,7 +205,10 @@ async fn 모르는_사용자_상품_시험_이벤트는_200_으로_받고_표에
             ("n3".into(), "test".into())
         ]
     );
-    assert_eq!(balance(&e).await, 0);
+    assert!(
+        pro(&e).await.is_none(),
+        "팔지 않는 묶음(credits_10)은 모르는 상품"
+    );
 }
 
 #[tokio::test]
@@ -448,25 +377,14 @@ fn until(mut e: Value, days: i64) -> Value {
 async fn 익명으로_산_것의_소식은_합쳐진_계정에_붙는다() {
     let env = env().await;
     let anon = new_user(&env).await;
-    send(
-        &env,
-        &event(anon, "NON_RENEWING_PURCHASE", "credits_10", "t1", "e1"),
-    )
-    .await;
+    send(&env, &buy(anon, "pro:monthly", "t1", "e1")).await;
     merge(&env, anon, env.user).await;
-    assert_eq!(balance(&env).await, 10);
-    // 로그인한 뒤에 도착한 구매와 환불. 스토어는 여전히 예전 번호를 부른다.
-    let (_, v) = send(
-        &env,
-        &event(anon, "NON_RENEWING_PURCHASE", "credits_10", "t2", "e2"),
-    )
-    .await;
-    assert_eq!(v["outcome"], "granted");
-    assert_eq!(balance(&env).await, 20);
-    let mut refund = event(anon, "CANCELLATION", "credits_10", "t1", "e3");
+    assert_eq!(pro(&env).await.unwrap().0, "active");
+    // 로그인한 뒤에 도착한 소식. 스토어는 여전히 예전 번호를 부른다.
+    let mut refund = event(anon, "CANCELLATION", "pro:monthly", "t1", "e3");
     refund["event"]["cancel_reason"] = json!("CUSTOMER_SUPPORT");
     send(&env, &refund).await;
-    assert_eq!(balance(&env).await, 10);
+    assert_eq!(pro(&env).await.unwrap().0, "refunded");
     let renewal = until(event(anon, "RENEWAL", "pro:monthly", "t9", "e4"), 30);
     send(&env, &renewal).await;
     assert_eq!(pro(&env).await.unwrap().0, "active");

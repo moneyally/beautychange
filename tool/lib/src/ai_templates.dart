@@ -87,7 +87,6 @@ class AiTemplatesSpec {
     this.agentModel = '',
     this.agentHelper = '',
     this.agentMaxPhotos = 0,
-    this.agentDaily = 0,
     this.memoryMax = 0,
     this.memoryDays = 0,
     this.prices = const {},
@@ -120,7 +119,7 @@ class AiTemplatesSpec {
     final hasAgent = y.containsKey('agent');
     final ag = hasAgent
         ? (Fields('$where.agent', root.obj('agent'), errors)
-            ..onlyKeys({'model', 'helper', 'max_photos', 'daily', 'memory_max', 'memory_days'}))
+            ..onlyKeys({'model', 'helper', 'max_photos', 'memory_max', 'memory_days'}))
         : null;
     // 요금·하루 달러 한도 (소담 costs.py). 소담·템플릿이 쓰는 모델은 다 요금이 있어야 한다.
     final c = Fields('$where.costs', root.obj('costs'), errors)
@@ -293,7 +292,7 @@ class AiTemplatesSpec {
     }
     if (templates.where((t) => t.agent).length > 1) errors.add('$where: 소담 템플릿은 하나만 둬요');
     if (ag == null && templates.any((t) => t.agent)) {
-      errors.add('$where.agent: 소담 템플릿이 있으면 agent 묶음(model·helper·max_photos·daily)이 있어야 해요');
+      errors.add('$where.agent: 소담 템플릿이 있으면 agent 묶음(model·helper·max_photos)이 있어야 해요');
     }
     final model = d.str('model');
     for (final m in [
@@ -319,7 +318,6 @@ class AiTemplatesSpec {
       agentModel: ag?.str('model') ?? '',
       agentHelper: ag?.str('helper') ?? '',
       agentMaxPhotos: ag?.integer('max_photos', min: 1, max: 8) ?? 0,
-      agentDaily: ag?.integer('daily', min: 1, max: 500) ?? 0,
       memoryMax: ag?.integer('memory_max', min: 1, max: 30) ?? 0,
       memoryDays: ag?.integer('memory_days', min: 7, max: 365) ?? 0,
       prices: prices,
@@ -343,7 +341,6 @@ class AiTemplatesSpec {
   final String agentModel;
   final String agentHelper;
   final int agentMaxPhotos;
-  final int agentDaily;
 
   /// 취향 기억: 최대 줄 수, 대화에 안 쓰고 지나면 지우는 날 수.
   final int memoryMax;
@@ -537,7 +534,6 @@ String serverJson(AiTemplatesSpec s) {
       'model': s.agentModel,
       'helper': s.agentHelper,
       'max_photos': s.agentMaxPhotos,
-      'daily': s.agentDaily,
       'memory_max': s.memoryMax,
       'rules': s.rules.map((r) => r.endsWith('.') ? r : '$r.').join('\n'),
     },

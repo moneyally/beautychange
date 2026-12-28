@@ -5,9 +5,9 @@
     {
       "id": "pro_weekly",
       "type": "subscription",
-      "credits": 0,
       "entitlement": "pro",
       "grants": null,
+      "tier": "pro",
       "store_ids": [
         "com.beautychange.app.pro.weekly",
         "pro:weekly"
@@ -16,9 +16,9 @@
     {
       "id": "pro_monthly",
       "type": "subscription",
-      "credits": 0,
       "entitlement": "pro",
       "grants": null,
+      "tier": "pro",
       "store_ids": [
         "com.beautychange.app.pro.monthly",
         "pro:monthly"
@@ -27,9 +27,9 @@
     {
       "id": "pro_yearly",
       "type": "subscription",
-      "credits": 0,
       "entitlement": "pro",
       "grants": null,
+      "tier": "pro",
       "store_ids": [
         "com.beautychange.app.pro.yearly",
         "pro:yearly"
@@ -38,34 +38,34 @@
     {
       "id": "pro_lifetime",
       "type": "non_consumable",
-      "credits": 0,
       "entitlement": "pro",
       "grants": null,
+      "tier": "pro",
       "store_ids": [
         "com.beautychange.app.pro.lifetime",
         "pro_lifetime"
       ]
     },
     {
-      "id": "credits_10",
-      "type": "consumable",
-      "credits": 10,
-      "entitlement": null,
+      "id": "pro_plus_monthly",
+      "type": "subscription",
+      "entitlement": "pro",
       "grants": null,
+      "tier": "plus",
       "store_ids": [
-        "com.beautychange.app.credits.10",
-        "credits_10"
+        "com.beautychange.app.proplus.monthly",
+        "pro:plus-monthly"
       ]
     },
     {
-      "id": "credits_50",
-      "type": "consumable",
-      "credits": 50,
-      "entitlement": null,
+      "id": "pro_plus_yearly",
+      "type": "subscription",
+      "entitlement": "pro",
       "grants": null,
+      "tier": "plus",
       "store_ids": [
-        "com.beautychange.app.credits.50",
-        "credits_50"
+        "com.beautychange.app.proplus.yearly",
+        "pro:plus-yearly"
       ]
     }
   ]

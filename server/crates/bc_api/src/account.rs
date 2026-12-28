@@ -577,10 +577,15 @@ pub async fn me_json(db: &PgPool, user: Uuid) -> Result<Value, ApiError> {
     .await?;
     let balance = credits::balance(db, user).await?;
     let detail = crate::pro_credits::detail(db, user).await?;
+    let tier = crate::plans::tier(db, user).await?;
+    let chat_limit = crate::plans::chat_limit(db, tier).await?;
+    let chat_used = crate::plans::chat_used(db, user).await?;
     Ok(json!({
         "user_id": user,
         "credits": balance,
         "credits_detail": detail,
+        "plan": tier.name(),
+        "chat_today": { "used": chat_used.min(chat_limit), "limit": chat_limit },
         "account": provider.map(|p| json!({ "provider": p })),
     }))
 }

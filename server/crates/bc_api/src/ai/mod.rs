@@ -272,8 +272,7 @@ impl AiService {
             return Err(ApiError::Conflict("template_paused"));
         }
         if t.agent {
-            self.agent_room(user, &req.template, cat.agent.daily)
-                .await?;
+            self.agent_room(user, &req.template).await?;
         }
         self.money_room(Some(user)).await?;
 
@@ -312,13 +311,12 @@ impl AiService {
         }
     }
 
-    /// 소담 하루 횟수: 한 사람 24시간 `daily` 번, 서버 전체 [AGENT_SERVER_DAILY] 번 (멈춘 것도 센다).
-    async fn agent_room(&self, user: Uuid, template: &str, daily: i64) -> Result<(), ApiError> {
-        let (mine, all): (i64, i64) = sqlx::query_as(
-            "SELECT count(*) FILTER (WHERE user_id = $1), count(*) FROM ai_jobs
-             WHERE kind = $2 AND payload->>'template' = $3 AND created_at > now() - interval '24 hours'",
+    /// 소담 하루 횟수 (ADR 0077): 한 사람 24시간 = 그 플랜의 말 한도, 서버 전체 [AGENT_SERVER_DAILY] 번 (멈춘 것도 센다).
+    async fn agent_room(&self, user: Uuid, template: &str) -> Result<(), ApiError> {
+        let all: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM ai_jobs
+             WHERE kind = $1 AND payload->>'template' = $2 AND created_at > now() - interval '24 hours'",
         )
-        .bind(user)
         .bind(JOB_KIND)
         .bind(template)
         .fetch_one(&self.db)
@@ -327,7 +325,9 @@ impl AiService {
             tracing::error!("소담: 오늘 서버 전체 횟수를 다 썼어요");
             return Err(ApiError::AiBusy);
         }
-        if mine >= daily {
+        let tier = crate::plans::tier(&self.db, user).await?;
+        let limit = crate::plans::chat_limit(&self.db, tier).await?;
+        if crate::plans::chat_used(&self.db, user).await? >= limit {
             return Err(ApiError::DailyLimit);
         }
         Ok(())

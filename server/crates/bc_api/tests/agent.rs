@@ -1120,20 +1120,12 @@ async fn 사진은_넉_장까지_두_장부터는_동의를_묻는다() {
     );
 }
 
-#[tokio::test]
-async fn 하루_횟수를_넘으면_막는다() {
-    let env = env(vec![say("네")]).await;
-    let t = device(&env, 100).await;
-    let daily = bc_api::ai::templates::catalog().agent.daily;
-    let user: Uuid = sqlx::query_scalar("SELECT user_id FROM devices WHERE token_hash = $1")
-        .bind(bc_api::auth::hash(&t))
-        .fetch_one(&env.db)
-        .await
-        .unwrap();
-    for _ in 0..daily {
+/// 소담과 말한 기록 n 개를 넣는다 (24시간 안).
+async fn talked(env: &Env, user: Uuid, n: i64) {
+    for _ in 0..n {
         sqlx::query(
             "INSERT INTO ai_jobs (id, kind, payload, user_id, credits, expires_at)
-             VALUES ($1, 'ai.template', '{\"template\":\"free_edit\"}', $2, 1, now() + interval '1 day')",
+             VALUES ($1, 'ai.template', '{\"template\":\"free_edit\"}', $2, 0, now() + interval '1 day')",
         )
         .bind(Uuid::now_v7())
         .bind(user)
@@ -1141,8 +1133,115 @@ async fn 하루_횟수를_넘으면_막는다() {
         .await
         .unwrap();
     }
+}
+
+async fn user_of(env: &Env, t: &str) -> Uuid {
+    sqlx::query_scalar("SELECT user_id FROM devices WHERE token_hash = $1")
+        .bind(bc_api::auth::hash(t))
+        .fetch_one(&env.db)
+        .await
+        .unwrap()
+}
+
+async fn subscribe(env: &Env, user: Uuid, plan: &str) {
+    sqlx::query(
+        "INSERT INTO entitlements (user_id, product, status, expires_at, plan, event_at)
+         VALUES ($1, 'pro', 'active', now() + interval '30 days', $2, now())
+         ON CONFLICT (user_id, product) DO UPDATE SET plan = EXCLUDED.plan",
+    )
+    .bind(user)
+    .bind(plan)
+    .execute(&env.db)
+    .await
+    .unwrap();
+}
+
+async fn me(env: &Env, t: &str) -> Value {
+    let (_, v) = call(
+        &env.app,
+        Request::get("/v1/me")
+            .header("authorization", format!("Bearer {t}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    v
+}
+
+#[tokio::test]
+async fn 하루에_말할_수_있는_횟수는_플랜마다_다르다() {
+    let env = env(vec![say("네")]).await;
+    let t = device(&env, 100).await;
+    let user = user_of(&env, &t).await;
+    let m = me(&env, &t).await;
+    assert_eq!(
+        (m["plan"].as_str(), &m["chat_today"]),
+        (Some("free"), &json!({ "used": 0, "limit": 10 }))
+    );
+    talked(&env, user, 10).await;
     let (s, v) = send(&env, &t, "하나 더", &[], false).await;
-    assert_eq!((s, v["error"]["code"].as_str()), (429, Some("daily_limit")));
+    assert_eq!(
+        (s, v["error"]["code"].as_str()),
+        (429, Some("daily_limit")),
+        "무료는 하루 10번"
+    );
+
+    subscribe(&env, user, "pro_monthly").await;
+    let m = me(&env, &t).await;
+    assert_eq!(
+        (m["plan"].as_str(), &m["chat_today"]),
+        (Some("pro"), &json!({ "used": 10, "limit": 50 }))
+    );
+    let (s, v) = send(&env, &t, "하나 더", &[], false).await;
+    assert_eq!(s, 202, "PRO 는 50번까지: {v}");
+    talked(&env, user, 39).await;
+    let (s, _) = send(&env, &t, "또", &[], false).await;
+    assert_eq!(s, 429, "PRO 도 50번에서 멈춘다");
+
+    subscribe(&env, user, "pro_plus_yearly").await;
+    let m = me(&env, &t).await;
+    assert_eq!(
+        (m["plan"].as_str(), m["chat_today"]["limit"].as_i64()),
+        (Some("plus"), Some(150))
+    );
+    let (s, v) = send(&env, &t, "또", &[], false).await;
+    assert_eq!(s, 202, "PRO+ 는 150번까지: {v}");
+}
+
+#[tokio::test]
+async fn 끝난_구독은_무료_한도로_돌아가고_운영자가_바꾼_한도를_쓴다() {
+    let env = env(vec![say("네")]).await;
+    let t = device(&env, 100).await;
+    let user = user_of(&env, &t).await;
+    subscribe(&env, user, "pro_plus_monthly").await;
+    sqlx::query("UPDATE entitlements SET status = 'expired' WHERE user_id = $1")
+        .bind(user)
+        .execute(&env.db)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO remote_config (key, value) VALUES ('chat_daily_free', '3')")
+        .execute(&env.db)
+        .await
+        .unwrap();
+    let m = me(&env, &t).await;
+    assert_eq!(
+        (m["plan"].as_str(), m["chat_today"]["limit"].as_i64()),
+        (Some("free"), Some(3))
+    );
+    // 하루(24시간)가 지난 말은 세지 않는다.
+    sqlx::query(
+        "INSERT INTO ai_jobs (id, kind, payload, user_id, credits, expires_at, created_at)
+         SELECT gen_random_uuid(), 'ai.template', '{\"template\":\"free_edit\"}', $1, 0,
+                now() + interval '1 day', now() - interval '25 hours' FROM generate_series(1, 5)",
+    )
+    .bind(user)
+    .execute(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(me(&env, &t).await["chat_today"]["used"], 0);
+    talked(&env, user, 3).await;
+    let (s, _) = send(&env, &t, "하나 더", &[], false).await;
+    assert_eq!(s, 429);
 }
 
 #[tokio::test]

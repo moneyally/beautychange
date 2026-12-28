@@ -43,12 +43,12 @@ limits:
   max_input_bytes: 15000000          # 사진 한 장 상한 (앱이 긴 변 2048 PNG 로 줄여 보낸다)
 
 # 소담 (AI 에이전트, ADR 0075): AI 탭 대화를 받는다. 사진 0~max_photos 장 + 말 → 소담이 '지금 하는 일' 한 줄씩 적고,
-# 그릴지 말로 답할지 정한다. 안 그리면(질문에 답만) 크레딧을 돌려준다. 그래서 한 사람 하루 횟수(daily)로 막는다.
+# 그릴지 말로 답할지 정한다. 안 그리면(질문에 답만) 그림 장수를 돌려준다. 하루에 말할 수 있는 횟수는 플랜마다 원격 설정
+# (chat_daily_free·chat_daily_pro·chat_daily_plus, ADR 0077).
 agent:
   model: gpt-6-luna                  # 생각·답 (말로 효과 만들기와 같은 모델). 그림은 defaults.model
   helper: gpt-6-luna                 # 생각 요약을 한국어로 옮기기·'지금 하는 일' 한 줄 짓기 (생각 없이, 짧게)
   max_photos: 4
-  daily: 40
   # 취향 기억 (폰에만 둔다, ADR 0075 보탬 3): 한 사람 최대 줄 수, 대화에 안 쓰고 이만큼 지나면 지운다.
   memory_max: 12
   memory_days: 60

@@ -19,4 +19,8 @@ keys:
   - {key: credits_weekly,                 type: int,    default: 6,     desc: "주간 구독 포함 그림 장수 (주, ADR 0076)"}
   - {key: credits_monthly,                type: int,    default: 25,    desc: "월간 구독 포함 그림 장수 (월, ADR 0076)"}
   - {key: credits_yearly_per_month,       type: int,    default: 25,    desc: "연간 구독 포함 그림 장수 (월, ADR 0076)"}
+  - {key: credits_plus_monthly,           type: int,    default: 80,    desc: "PRO+ (월간·연간) 매달 그림 장수 (ADR 0077)"}
+  - {key: chat_daily_free,                type: int,    default: 10,    desc: "무료: 소담과 하루에 말할 수 있는 횟수 (그림 그린 말 포함, ADR 0077)"}
+  - {key: chat_daily_pro,                 type: int,    default: 50,    desc: "PRO: 소담과 하루에 말할 수 있는 횟수 (ADR 0077)"}
+  - {key: chat_daily_plus,                type: int,    default: 150,   desc: "PRO+: 소담과 하루에 말할 수 있는 횟수 (ADR 0077)"}
   - {key: pictures_few_left,              type: int,    default: 3,     desc: "이번 기간 그림이 이만큼 남으면 답 아래에 한 번 알려 줌 (ADR 0076)"}

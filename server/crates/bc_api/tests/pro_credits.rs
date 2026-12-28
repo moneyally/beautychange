@@ -365,3 +365,23 @@ async fn 남은_장수를_이번_달_몫과_산_것으로_나눠_보여준다() 
     let d = pro_credits::detail(&db, u).await.unwrap();
     assert_eq!((d.period_left, d.bought), (0, 1));
 }
+
+#[tokio::test]
+async fn pro_plus_는_월간_연간_모두_매달_80장() {
+    let db = common::fresh_db().await;
+    let (m, y) = (user(&db).await, user(&db).await);
+    subscribe(&db, m, "pro_plus_monthly", "active").await;
+    subscribe(&db, y, "pro_plus_yearly", "active").await;
+    pro_credits::sweep(&db).await.unwrap();
+    assert_eq!((bal(&db, m).await, bal(&db, y).await), (80, 80));
+    for u in [m, y] {
+        let len: f64 = sqlx::query_scalar(
+            "SELECT EXTRACT(EPOCH FROM period_end - period_start)::float8 / 86400 FROM pro_credit_periods WHERE user_id = $1",
+        )
+        .bind(u)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert!((28.0..=31.0).contains(&len), "연간도 한 달마다: {len}일");
+    }
+}

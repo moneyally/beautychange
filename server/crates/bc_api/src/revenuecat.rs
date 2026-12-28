@@ -53,9 +53,10 @@ pub struct Product {
     pub id: String,
     #[serde(rename = "type")]
     pub kind: String,
-    #[serde(default)]
-    pub credits: i64,
     pub entitlement: Option<String>,
+    /// 같은 이용 권한 안의 등급 (pro · plus, ADR 0077). 소모품은 None.
+    #[serde(default)]
+    pub tier: Option<String>,
     pub store_ids: Vec<String>,
 }
 
@@ -114,15 +115,11 @@ struct Event {
     expiration_at_ms: Option<i64>,
     #[serde(default)]
     grace_period_expiration_at_ms: Option<i64>,
-    #[serde(default)]
-    quantity: Option<i64>,
 }
 
 /// 처리 결과 (표 `outcome` 칸·응답에 그대로).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
-    Granted,
-    Revoked,
     Entitlement,
     Duplicate,
     Ignored,
@@ -135,8 +132,6 @@ pub enum Outcome {
 impl Outcome {
     pub fn as_str(self) -> &'static str {
         match self {
-            Outcome::Granted => "granted",
-            Outcome::Revoked => "revoked",
             Outcome::Entitlement => "entitlement",
             Outcome::Duplicate => "duplicate",
             Outcome::Ignored => "ignored",
@@ -313,36 +308,6 @@ async fn apply(
     let Some(user) = user else {
         return Ok(Outcome::NoUser);
     };
-    // 크레딧 상품: 산 만큼 넣고, 환불되면 뺀다 (이미 썼으면 잔액이 0 아래로 — 다음 충전에서 메운다).
-    if product.credits > 0 {
-        let Some(txn) = e.transaction_id.as_deref().filter(|t| !t.is_empty()) else {
-            return Ok(Outcome::Ignored);
-        };
-        let amount = product.credits * e.quantity.unwrap_or(1).clamp(1, 100);
-        let (delta, reason, key) = match (e.kind.as_str(), e.cancel_reason.as_deref()) {
-            ("NON_RENEWING_PURCHASE", _) => (amount, "purchase", format!("rc:buy:{txn}")),
-            ("CANCELLATION", Some("CUSTOMER_SUPPORT")) => {
-                (-amount, "refund", format!("rc:refund:{txn}"))
-            }
-            ("REFUND_REVERSED", _) => (amount, "refund_reversed", format!("rc:refund_rev:{txn}")),
-            _ => return Ok(Outcome::Ignored),
-        };
-        sqlx::query(
-            "INSERT INTO credit_ledger (user_id, delta, reason, idem_key)
-             VALUES ($1, $2, $3, $4) ON CONFLICT (idem_key) DO NOTHING",
-        )
-        .bind(user)
-        .bind(delta)
-        .bind(reason)
-        .bind(key)
-        .execute(&mut *tx)
-        .await?;
-        return Ok(if delta > 0 {
-            Outcome::Granted
-        } else {
-            Outcome::Revoked
-        });
-    }
     // 이용 권한(PRO): 상태만 적는다. 앱은 지금도 RevenueCat SDK 로 PRO 를 판단하고, 이 표는 서버 쪽 판단용.
     let Some(ent) = product.entitlement.as_deref() else {
         return Ok(Outcome::Ignored);

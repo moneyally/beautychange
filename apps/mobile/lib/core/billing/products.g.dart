@@ -15,10 +15,10 @@ class ProductDef {
     this.period,
     this.trial,
     this.entitlement,
-    this.credits = 0,
     this.grants,
     this.remoteFlag,
     this.primary = false,
+    this.tier = 'pro',
   });
 
   final String id;
@@ -31,12 +31,14 @@ class ProductDef {
   final String? period;
   final String? trial;
   final String? entitlement;
-  final int credits;
   final String? grants;
 
   /// 이 원격 설정이 true 일 때만 보여준다.
   final String? remoteFlag;
   final bool primary;
+
+  /// 같은 이용 권한 안의 등급: pro = PRO, plus = PRO+ (ADR 0077).
+  final String tier;
 
   /// 스토어 상품 id (Play 구독은 product:basePlan).
   String storeId({required bool ios}) =>
@@ -50,8 +52,8 @@ abstract final class Products {
   static const proMonthly = 'pro_monthly';
   static const proYearly = 'pro_yearly';
   static const proLifetime = 'pro_lifetime';
-  static const credits10 = 'credits_10';
-  static const credits50 = 'credits_50';
+  static const proPlusMonthly = 'pro_plus_monthly';
+  static const proPlusYearly = 'pro_plus_yearly';
 }
 
 const builtInProducts = <ProductDef>[
@@ -93,17 +95,23 @@ const builtInProducts = <ProductDef>[
     remoteFlag: 'show_lifetime',
   ),
   ProductDef(
-    id: 'credits_10',
-    kind: ProductKind.consumable,
-    appStoreId: 'com.beautychange.app.credits.10',
-    playProductId: 'credits_10',
-    credits: 10,
+    id: 'pro_plus_monthly',
+    kind: ProductKind.subscription,
+    appStoreId: 'com.beautychange.app.proplus.monthly',
+    playProductId: 'pro',
+    playBasePlan: 'plus-monthly',
+    period: 'P1M',
+    entitlement: 'pro',
+    tier: 'plus',
   ),
   ProductDef(
-    id: 'credits_50',
-    kind: ProductKind.consumable,
-    appStoreId: 'com.beautychange.app.credits.50',
-    playProductId: 'credits_50',
-    credits: 50,
+    id: 'pro_plus_yearly',
+    kind: ProductKind.subscription,
+    appStoreId: 'com.beautychange.app.proplus.yearly',
+    playProductId: 'pro',
+    playBasePlan: 'plus-yearly',
+    period: 'P1Y',
+    entitlement: 'pro',
+    tier: 'plus',
   ),
 ];

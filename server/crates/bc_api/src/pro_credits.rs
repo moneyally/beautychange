@@ -29,6 +29,7 @@ pub fn plan_spec(plan: &str) -> Option<(&'static str, &'static str)> {
         "pro_weekly" => Some(("7 days", "credits_weekly")),
         "pro_monthly" => Some(("1 month", "credits_monthly")),
         "pro_yearly" => Some(("1 month", "credits_yearly_per_month")),
+        "pro_plus_monthly" | "pro_plus_yearly" => Some(("1 month", "credits_plus_monthly")),
         _ => None,
     }
 }

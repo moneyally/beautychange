@@ -1045,8 +1045,8 @@ class EntitlementsSpec {
           'suggested_krw',
           'primary',
           'remote_flag',
-          'credits',
           'grants',
+          'tier',
         })
         ..str('id', pattern: RegExp(r'^[a-z][a-z0-9_]*$'))
         ..str('app_store', pattern: RegExp(r'^com\.beautychange\.app\.[a-z0-9.]+$'))
@@ -1061,8 +1061,13 @@ class EntitlementsSpec {
       }
       if (m['trial'] != null) f.str('trial', pattern: RegExp(r'^P\d+[DW]$'));
       if (m['entitlement'] != null) f.oneOf('entitlement', ents);
-      if (type == 'consumable' && m['credits'] == null && m['grants'] == null) {
-        errors.add('entitlements.yaml[$id]: 소모품은 credits 나 grants 가 필요해요');
+      if (m['tier'] != null) {
+        f.oneOf('tier', const ['pro', 'plus']);
+        if (m['entitlement'] == null) errors.add('entitlements.yaml[$id]: tier 는 이용 권한이 있는 상품에만 써요');
+      }
+      // 그림 묶음(credits)은 팔지 않는다 (ADR 0077). 소모품은 grants(주는 이용 권한)가 있어야 한다.
+      if (type == 'consumable' && m['grants'] == null) {
+        errors.add('entitlements.yaml[$id]: 소모품은 grants 가 필요해요 (그림 묶음은 팔지 않음, ADR 0077)');
       }
       products.add(ProductSpec(m));
     }

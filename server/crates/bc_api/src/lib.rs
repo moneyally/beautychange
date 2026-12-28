@@ -20,6 +20,7 @@ pub mod jobs;
 pub mod limits;
 pub mod manage;
 pub mod password;
+pub mod plans;
 pub mod pro_credits;
 pub mod remote_config;
 pub mod revenuecat;

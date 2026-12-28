@@ -693,7 +693,7 @@ void main() {
   });
 
   group('서버 상품표 (ADR 0025)', () {
-    test('스토어 상품 id 마다 한 상품, Play 구독은 상품:요금제만, 크레딧 수는 SSOT 그대로', () {
+    test('스토어 상품 id 마다 한 상품, Play 구독은 상품:요금제만, 등급은 SSOT 그대로 (ADR 0077)', () {
       final s = Ssot.load(Repo.find());
       final json = jsonDecode(serverProductsJson(s.entitlements)) as Map<String, Object?>;
       final products = (json['products']! as List).cast<Map<String, Object?>>();
@@ -704,12 +704,13 @@ void main() {
           byStoreId[id] = p['id']! as String;
         }
       }
-      expect(byStoreId['credits_10'], 'credits_10');
-      expect(byStoreId['com.beautychange.app.credits.50'], 'credits_50');
       expect(byStoreId['pro:yearly'], 'pro_yearly');
+      expect(byStoreId['pro:plus-monthly'], 'pro_plus_monthly');
+      expect(byStoreId['com.beautychange.app.proplus.yearly'], 'pro_plus_yearly');
       expect(byStoreId.containsKey('pro'), isFalse);
-      final c50 = products.firstWhere((p) => p['id'] == 'credits_50');
-      expect(c50['credits'], 50);
+      expect(byStoreId.keys.where((k) => k.contains('credits')), isEmpty, reason: '그림 묶음은 팔지 않음');
+      String? tier(String id) => products.firstWhere((p) => p['id'] == id)['tier'] as String?;
+      expect((tier('pro_monthly'), tier('pro_lifetime'), tier('pro_plus_yearly')), ('pro', 'pro', 'plus'));
     });
   });
 
@@ -949,7 +950,7 @@ $base  - id: edit
     scene: {subject: the same photo as image 1}
 ''';
       const block =
-          'agent: {model: m1, helper: m2, max_photos: 4, daily: 40, memory_max: 12, memory_days: 60}\n';
+          'agent: {model: m1, helper: m2, max_photos: 4, memory_max: 12, memory_days: 60}\n';
       final sp = parse('$block$base$tpl');
       expect(sp.templates.single.agent, isTrue);
       final server = jsonDecode(serverJson(sp)) as Map<String, Object?>;

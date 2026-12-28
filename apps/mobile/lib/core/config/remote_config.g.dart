@@ -18,6 +18,10 @@ const remoteConfigDefaults = <String, Object>{
   'credits_weekly': 6,
   'credits_monthly': 25,
   'credits_yearly_per_month': 25,
+  'credits_plus_monthly': 80,
+  'chat_daily_free': 10,
+  'chat_daily_pro': 50,
+  'chat_daily_plus': 150,
   'pictures_few_left': 3,
 };
 
@@ -78,6 +82,18 @@ class RemoteConfigValues {
 
   /// 연간 구독 포함 그림 장수 (월, ADR 0076)
   int get creditsYearlyPerMonth => _typed<num>('credits_yearly_per_month')?.toInt() ?? 25;
+
+  /// PRO+ (월간·연간) 매달 그림 장수 (ADR 0077)
+  int get creditsPlusMonthly => _typed<num>('credits_plus_monthly')?.toInt() ?? 80;
+
+  /// 무료: 소담과 하루에 말할 수 있는 횟수 (그림 그린 말 포함, ADR 0077)
+  int get chatDailyFree => _typed<num>('chat_daily_free')?.toInt() ?? 10;
+
+  /// PRO: 소담과 하루에 말할 수 있는 횟수 (ADR 0077)
+  int get chatDailyPro => _typed<num>('chat_daily_pro')?.toInt() ?? 50;
+
+  /// PRO+: 소담과 하루에 말할 수 있는 횟수 (ADR 0077)
+  int get chatDailyPlus => _typed<num>('chat_daily_plus')?.toInt() ?? 150;
 
   /// 이번 기간 그림이 이만큼 남으면 답 아래에 한 번 알려 줌 (ADR 0076)
   int get picturesFewLeft => _typed<num>('pictures_few_left')?.toInt() ?? 3;

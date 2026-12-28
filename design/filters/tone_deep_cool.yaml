@@ -2,8 +2,8 @@
 # `dart run tool/bin/bc_tool.dart lut bake --id tone_deep_cool` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "깊게 + 차갑게"
 ops:
-  - {white_balance: {temperature: -0.12, tint: 0}}
-  - {contrast: 0.22}
-  - {saturation: -0.06}
-  - {shadows: -0.15}
-  - {highlights: -0.25}
+  - {white_balance: {temperature: -0.216, tint: 0.0}}
+  - {contrast: 0.396}
+  - {saturation: -0.108}
+  - {shadows: -0.27}
+  - {highlights: -0.45}

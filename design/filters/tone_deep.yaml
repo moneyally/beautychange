@@ -2,7 +2,7 @@
 # `dart run tool/bin/bc_tool.dart lut bake --id tone_deep` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "대비를 깊게, 채도는 낮게"
 ops:
-  - {contrast: 0.22}
-  - {saturation: -0.08}
-  - {shadows: -0.15}
-  - {highlights: -0.25}
+  - {contrast: 0.484}
+  - {saturation: -0.176}
+  - {shadows: -0.33}
+  - {highlights: -0.55}

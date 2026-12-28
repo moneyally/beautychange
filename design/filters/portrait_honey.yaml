@@ -2,7 +2,8 @@
 # `dart run tool/bin/bc_tool.dart lut bake --id portrait_honey` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "꿀처럼 따뜻한 빛"
 ops:
-  - {white_balance: {temperature: 0.14, tint: 0.0}}
-  - {split_tone: {shadow_hue: 35, shadow_sat: 0.04, highlight_hue: 40, highlight_sat: 0.08}}
-  - {contrast: 0.05}
-  - {highlights: -0.2}
+  - {exposure: -0.06}
+  - {white_balance: {temperature: 0.442, tint: 0.0}}
+  - {split_tone: {shadow_hue: 35, shadow_sat: 0.201, highlight_hue: 42, highlight_sat: 0.201}}
+  - {contrast: 0.241}
+  - {highlights: -0.402}

@@ -3,9 +3,9 @@
 # 필터 40개 추가 (2026-12-21). 근거·수치 출처는 docs/research/filters40_2026-12-21.md — 대부분 흐름 방향만 보고 정한 추정값.
 desc: "햇볕 받은 따뜻한 얼굴빛에 광대 둘레 금빛 펄"
 ops:
-  - {exposure: 0.08}
-  - {white_balance: {temperature: 0.09, tint: 0.01}}
-  - {highlights: -0.2}
-  - {shadows: 0.1}
-  - {vibrance: 0.1}
-  - {split_tone: {highlight_hue: 38, highlight_sat: 0.06, shadow_hue: 25, shadow_sat: 0.02}}
+  - {exposure: 0.201}
+  - {white_balance: {temperature: 0.402, tint: 0.06}}
+  - {highlights: -0.402}
+  - {shadows: 0.241}
+  - {vibrance: 0.302}
+  - {split_tone: {highlight_hue: 38, highlight_sat: 0.201, shadow_hue: 18, shadow_sat: 0.121}}

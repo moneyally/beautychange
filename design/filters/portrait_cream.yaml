@@ -2,8 +2,9 @@
 # `dart run tool/bin/bc_tool.dart lut bake --id portrait_cream` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "크림처럼 부드러운 하이라이트"
 ops:
-  - {white_balance: {temperature: 0.06, tint: 0.03}}
-  - {fade: 0.04}
-  - {contrast: -0.06}
-  - {saturation: -0.06}
-  - {highlights: -0.2}
+  - {exposure: 0.21}
+  - {white_balance: {temperature: 0.14, tint: 0.042}}
+  - {fade: 0.098}
+  - {contrast: -0.168}
+  - {saturation: -0.112}
+  - {highlights: -0.35}

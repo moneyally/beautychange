@@ -2,6 +2,7 @@
 # `dart run tool/bin/bc_tool.dart lut bake --id portrait_rosy` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "장밋빛 혈색"
 ops:
-  - {white_balance: {temperature: 0.0, tint: 0.1}}
-  - {split_tone: {shadow_hue: 330, shadow_sat: 0.01, highlight_hue: 350, highlight_sat: 0.06}}
+  - {white_balance: {temperature: -0.02, tint: 0.06}}
+  - {split_tone: {shadow_hue: 340, shadow_sat: 0.015, highlight_hue: 10, highlight_sat: 0.1}}
+  - {vibrance: 0.1}
   - {highlights: -0.15}

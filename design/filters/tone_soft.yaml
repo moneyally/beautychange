@@ -2,7 +2,7 @@
 # `dart run tool/bin/bc_tool.dart lut bake --id tone_soft` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "그림자와 하이라이트를 펴 줌"
 ops:
-  - {contrast: -0.1}
-  - {shadows: 0.12}
-  - {highlights: -0.25}
-  - {saturation: -0.04}
+  - {contrast: -0.18}
+  - {shadows: 0.216}
+  - {highlights: -0.45}
+  - {saturation: -0.072}

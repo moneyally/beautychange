@@ -2,8 +2,9 @@
 # `dart run tool/bin/bc_tool.dart lut bake --id portrait_milk` 로 LUT 를 굽는다. 연산 설명은 packages/edit_core/lib/src/lut/recipe.dart.
 desc: "밝고 낮은 채도"
 ops:
-  - {exposure: 0.12}
-  - {fade: 0.05}
-  - {saturation: -0.12}
-  - {contrast: -0.1}
-  - {highlights: -0.3}
+  - {exposure: 0.28}
+  - {fade: 0.1}
+  - {saturation: -0.08}
+  - {contrast: -0.2}
+  - {highlights: -0.35}
+  - {shadows: 0.2}

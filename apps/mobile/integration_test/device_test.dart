@@ -678,7 +678,7 @@ void main() {
         );
         _say('RESULT_FILE:camera_${lens}_raw=${r.rawPath}');
         _say('RESULT_FILE:camera_${lens}_bw=${r.path}');
-        expect(r.silent, isTrue);
+        expect(r.silent, isFalse, reason: '기본은 가장 큰 화소의 기기 사진 (ADR 0073), 소리 없이는 "소리 끔"을 켤 때만');
         expect(r.height, greaterThan(r.width), reason: '세로로 든 폰은 세로 사진');
         expect(mono, lessThan(0.03), reason: '흑백 필터가 찍은 사진에 들어갔다');
         await cam.flip();

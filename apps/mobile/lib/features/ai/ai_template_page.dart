@@ -351,12 +351,11 @@ class _AiTemplatePageState extends ConsumerState<AiTemplatePage> {
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
               ),
-              if ((credits.value ?? cost) < cost &&
-                  (ref.watch(creditOffersProvider).value?.isNotEmpty ?? false))
+              if ((credits.value ?? cost) < cost)
                 TextButton(
                   key: const ValueKey('ai.template.buyCredits'),
                   onPressed: () => unawaited(showPicturesSheet(context, ref)),
-                  child: Text(l.creditBuyButton),
+                  child: Text(l.picturesSeeButton),
                 ),
               const SizedBox(height: BcSpace.sm),
               FilledButton(

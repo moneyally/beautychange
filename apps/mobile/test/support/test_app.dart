@@ -95,12 +95,7 @@ class FakeLogin implements LoginProviders {
 }
 
 class FakeBilling implements BillingService {
-  new({
-    this.purchaseResult,
-    this.trialEligible = true,
-    this.sellCredits = false,
-    this.sellLifetime = false,
-  });
+  new({this.purchaseResult, this.trialEligible = true, this.sellLifetime = false});
 
   final PurchaseOutcome? purchaseResult;
 
@@ -108,9 +103,6 @@ class FakeBilling implements BillingService {
   final bool trialEligible;
   final List<String> purchased = [];
   int restores = 0;
-
-  /// true 면 크레딧 묶음도 판다 (ADR 0025).
-  final bool sellCredits;
 
   /// 평생 상품(원격 설정 show_lifetime 으로 보이는 것)도 판다.
   final bool sellLifetime;
@@ -159,19 +151,20 @@ class FakeBilling implements BillingService {
       if (p.entitlement == entitlementPro && (p.remoteFlag == null || sellLifetime))
         StoreOffer(
           product: p,
-          priceString: switch (p.period) {
-            'P1W' => r'$2.99',
-            'P1M' => r'$6.99',
+          priceString: switch ((p.tier, p.period)) {
+            ('plus', 'P1M') => r'$13.99',
+            ('plus', _) => r'$99.99',
+            (_, 'P1W') => r'$2.99',
+            (_, 'P1M') => r'$6.99',
             _ => r'$29.99',
           },
-          perMonthString: p.period == 'P1Y' ? r'$2.49' : null,
+          perMonthString: switch ((p.tier, p.period)) {
+            ('plus', 'P1Y') => r'$8.33',
+            (_, 'P1Y') => r'$2.49',
+            _ => null,
+          },
           trial: trialEligible ? p.trial : null,
         ),
-    // 스토어는 순서를 약속하지 않는다 — 큰 묶음부터 줘서 앱이 정렬하는지 본다.
-    if (sellCredits)
-      for (final p in builtInProducts.reversed)
-        if (p.credits > 0)
-          StoreOffer(product: p, priceString: p.credits == 10 ? r'$2.99' : r'$9.99'),
   ];
 
   @override

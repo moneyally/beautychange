@@ -244,7 +244,9 @@ void main() {
       final app = await tab(tester, api);
       await say(tester, '안녕');
       await waitFor(tester, () => app.container.read(aiThreadProvider).any((t) => !t.active));
-      expect(find.text(en.aiErrorDailyLimit), findsOneWidget);
+      expect(find.text(en.aiDailyLimitTitle), findsOneWidget);
+      expect(find.text(en.picturesChatNote), findsOneWidget, reason: '언제 다시 되는지');
+      expect(find.text(en.aiRunFailed), findsNothing, reason: '고장처럼 보이지 않게');
     });
 
     testWidgets('붙여넣기: 복사한 사진이면 사진으로 붙고, 다섯째 장은 넣지 않고 알린다', (tester) async {

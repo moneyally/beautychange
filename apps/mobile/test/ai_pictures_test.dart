@@ -1,14 +1,13 @@
-// 그림 장수 세기 · 다 쓰면 묶음으로 (ADR 0076): 알약 → 남은 그림 판, 다 떨어지면 말로 돕고 대화 안 카드,
-// 사면 [다시 하기], 구독 몫이 넘어가는 때만 한 기간에 한 번 한 줄.
+// 그림 장수 세기 (ADR 0076) · 플랜별 한도 (ADR 0077): 알약 → 남은 그림·오늘 대화 판, 다 떨어지면 말로 돕고
+// 대화 안 카드에 한 칸 위 플랜, 그림이 다시 들어오면 [다시 하기], 구독 몫이 넘어가는 때만 한 기간에 한 번 한 줄.
+// 묶음은 팔지 않는다.
 import 'dart:typed_data';
 
 import 'package:beautychange/app/router.dart';
-import 'package:beautychange/core/billing/billing_service.dart';
 import 'package:beautychange/core/widgets/photo_pick.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_thread.dart';
-import 'package:beautychange/features/ai/credit_shop.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,19 +39,10 @@ class _Jobs extends AiJobs {
   );
 }
 
-/// 결제하면 서버 웹훅이 [credit] 만큼 넣는 것처럼 잔액을 올린다.
-class _WebhookBilling extends FakeBilling {
-  new(this.api, {this.credit = 10}) : super(sellCredits: true);
-
-  final FakeAiApi api;
-  final int credit;
-
+/// 오늘 말한 횟수를 다 쓴 서버.
+class _LimitApi extends FakeAiApi {
   @override
-  Future<PurchaseOutcome> purchase(StoreOffer offer) async {
-    final r = await super.purchase(offer);
-    if (r is Purchased) api.balance += credit;
-    return r;
-  }
+  Future<AiJob> create(AiJobRequest req) async => throw const AiApiException('daily_limit', 429);
 }
 
 void main() {
@@ -80,19 +70,13 @@ void main() {
     bool pro = false,
     Map<String, Object> prefs = const {},
   }) async {
-    final billing = _WebhookBilling(api);
+    final billing = FakeBilling();
     if (pro) billing.now = const Entitlements(isPro: true);
     final app = TestApp(
       aiApi: api,
       billing: billing,
       extraPrefs: {galleryPromptedKey: true, 'ai.consent.v1': true, ...prefs},
-      extraOverrides: [
-        aiJobsProvider.overrideWith((ref) => _Jobs(ref, api)),
-        creditRefreshProvider.overrideWithValue((
-          every: const Duration(milliseconds: 10),
-          times: 3,
-        )),
-      ],
+      extraOverrides: [aiJobsProvider.overrideWith((ref) => _Jobs(ref, api))],
     );
     await app.pump(tester);
     app.router.go(Routes.ai);
@@ -108,10 +92,18 @@ void main() {
     await wait(tester, done);
   }
 
-  testWidgets('알약을 누르면 구독 몫·산 그림을 나눠 보이고 다시 채워지는 날을 적는다', (tester) async {
+  testWidgets('알약을 누르면 구독 몫·받은 그림·오늘 대화를 나눠 보이고 PRO 는 PRO+ 를 권한다', (tester) async {
     final api = FakeAiApi(balance: 18)
-      ..wallet = AiWallet(periodLeft: 13, periodTotal: 25, periodEndsAt: ends, bought: 5);
-    await open(tester, api, pro: true);
+      ..wallet = AiWallet(
+        periodLeft: 13,
+        periodTotal: 25,
+        periodEndsAt: ends,
+        bought: 5,
+        tier: AiTier.pro,
+        chatUsed: 12,
+        chatLimit: 50,
+      );
+    final app = await open(tester, api, pro: true);
     expect(find.text(en.aiCreditBadge(18)), findsOneWidget);
     await tester.tap(key('ai.tab.buyCredits'));
     await settle(tester);
@@ -119,41 +111,70 @@ void main() {
     expect(find.text(en.picturesPeriodValue(13, 25)), findsOneWidget);
     expect(find.text(en.picturesPeriodRefill('Jan 27', 25)), findsOneWidget);
     expect(find.text(en.picturesBoughtValue(5)), findsOneWidget);
-    expect(find.text(en.picturesTalkFree), findsOneWidget);
-    expect(key('pictures.pro'), findsNothing, reason: '구독 중이면 PRO 권하지 않는다');
-    // 묶음은 판 안에서만, 가격은 스토어 글자 그대로.
-    expect(key('credits.buy.credits_10'), findsOneWidget);
+    expect(find.text(en.picturesChatValue(12, 50)), findsOneWidget);
+    expect(find.text(en.picturesChatNote), findsOneWidget);
+    expect(find.text(en.picturesUpgradePro), findsOneWidget);
+    expect(find.textContaining('credits_'), findsNothing, reason: '묶음은 팔지 않는다');
+    await tester.tap(key('pictures.upgrade'));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, Routes.paywall);
+    expect(app.router.state.uri.queryParameters['tier'], 'plus', reason: 'PRO 에겐 PRO+ 를 바로');
   });
 
-  testWidgets('구독이 없으면 구독 몫 대신 PRO 한 줄, 누르면 결제 화면', (tester) async {
+  testWidgets('무료면 구독 몫 줄 없이 받은 그림, PRO 를 권하고 결제 화면은 PRO 쪽', (tester) async {
     final api = FakeAiApi(balance: 2);
     final app = await open(tester, api);
     await tester.tap(key('ai.tab.buyCredits'));
     await settle(tester);
     expect(key('pictures.period'), findsNothing);
-    expect(find.text(en.picturesBoughtValue(2)), findsOneWidget, reason: '처음 받은 것도 산 그림으로 센다');
-    await tester.tap(key('pictures.pro'));
+    expect(find.text(en.picturesBoughtValue(2)), findsOneWidget, reason: '처음 받은 것은 받은 그림');
+    expect(key('pictures.chat'), findsNothing, reason: '옛 서버(대화 수 없음)면 지어내지 않는다');
+    expect(find.text(en.picturesUpgradeFree), findsOneWidget);
+    await tester.tap(key('pictures.upgrade'));
     await tester.pumpAndSettle();
     expect(app.router.state.uri.path, Routes.paywall);
+    expect(app.router.state.uri.queryParameters['tier'], isNull);
   });
 
-  testWidgets('다 떨어지면 말로 돕고 카드를 띄우고, 사면 다시 하기로 같은 말을 다시 보낸다', (tester) async {
+  testWidgets('PRO+ 면 위 플랜이 없어서 권하지 않는다', (tester) async {
+    final api = FakeAiApi(balance: 80)
+      ..wallet = AiWallet(
+        periodLeft: 80,
+        periodTotal: 80,
+        periodEndsAt: ends,
+        tier: AiTier.plus,
+        chatUsed: 0,
+        chatLimit: 150,
+      );
+    await open(tester, api, pro: true);
+    await tester.tap(key('ai.tab.buyCredits'));
+    await settle(tester);
+    expect(find.text(en.picturesChatValue(0, 150)), findsOneWidget);
+    expect(key('pictures.upgrade'), findsNothing);
+    expect(find.text(en.picturesUpgradePro), findsNothing);
+  });
+
+  testWidgets('다 떨어지면 말로 돕고 카드에 PRO, 다녀와서 그림이 들어오면 다시 하기로 같은 말을 보낸다', (tester) async {
     final api = FakeAiApi(status: 'done', balance: 0)
       ..reply = '앞머리는 눈썹 바로 아래까지 내리면 잘 어울려요.'
       ..outOfPictures = true;
-    await open(tester, api);
+    final app = await open(tester, api);
     await say(tester, '앞머리 내려 줘', () => find.textContaining('눈썹 바로 아래').evaluate().isNotEmpty);
     expect(key('ai.turn.out.0'), findsOneWidget);
     expect(find.text(en.aiOutOfPicturesTitle), findsOneWidget);
-    expect(key('ai.turn.outPro.0'), findsOneWidget, reason: '구독이 없으면 PRO 가 앞에');
     expect(find.text(en.aiOutOfPicturesBody), findsOneWidget);
     // 결제창을 저절로 띄우지 않는다 — 누를 때만.
     expect(key('pictures.sheet'), findsNothing);
+    expect(app.router.state.uri.path, Routes.ai);
 
-    await tester.tap(key('ai.turn.outBuy.0.credits_10'));
+    await tester.tap(key('ai.turn.outUp.0'));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, Routes.paywall);
+    api.balance = 25;
+    app.router.pop();
+    await tester.pumpAndSettle();
     await settle(tester);
-    expect(find.text(en.creditBuyDoneToast), findsOneWidget);
-    expect(find.text(en.aiOutOfPicturesReady), findsOneWidget);
+    expect(find.text(en.aiOutOfPicturesReady), findsOneWidget, reason: '돌아오면 새로 읽는다');
 
     api
       ..outOfPictures = false
@@ -164,15 +185,59 @@ void main() {
     expect(key('ai.turn.out.1'), findsNothing);
   });
 
-  testWidgets('구독 몫이 있으면 카드에 다시 채워지는 날을 적고 PRO 는 권하지 않는다', (tester) async {
+  testWidgets('PRO 가 다 쓰면 카드에 다시 채워지는 날과 PRO+', (tester) async {
     final api = FakeAiApi(status: 'done', balance: 0)
       ..reply = '말로 알려 드릴게요.'
       ..outOfPictures = true
-      ..wallet = AiWallet(periodTotal: 25, periodEndsAt: ends);
+      ..wallet = AiWallet(periodTotal: 25, periodEndsAt: ends, tier: AiTier.pro);
     await open(tester, api, pro: true);
     await say(tester, '앞머리', () => find.text('말로 알려 드릴게요.').evaluate().isNotEmpty);
     expect(find.text(en.aiOutOfPicturesRefill('Jan 27', 25)), findsOneWidget);
-    expect(key('ai.turn.outPro.0'), findsNothing);
+    expect(find.text(en.aiOutOfPicturesBody), findsNothing);
+    expect(find.text(en.picturesPlusButton), findsOneWidget);
+  });
+
+  testWidgets('평생 PRO(기간 몫 없음)가 다 쓰면 무료용 설명 없이 PRO+ 만', (tester) async {
+    final api = FakeAiApi(status: 'done', balance: 0)
+      ..reply = '말로 알려 드릴게요.'
+      ..outOfPictures = true
+      ..wallet = const AiWallet(tier: AiTier.pro);
+    await open(tester, api, pro: true);
+    await say(tester, '앞머리', () => find.text('말로 알려 드릴게요.').evaluate().isNotEmpty);
+    expect(find.text(en.aiOutOfPicturesBody), findsNothing, reason: "'PRO로 바꾸면' 은 무료에게만");
+    expect(find.text(en.picturesPlusButton), findsOneWidget);
+  });
+
+  testWidgets('PRO+ 가 다 쓰면 카드에 날짜만, 위 플랜 단추는 없다', (tester) async {
+    final api = FakeAiApi(status: 'done', balance: 0)
+      ..reply = '말로 알려 드릴게요.'
+      ..outOfPictures = true
+      ..wallet = AiWallet(periodTotal: 80, periodEndsAt: ends, tier: AiTier.plus);
+    await open(tester, api, pro: true);
+    await say(tester, '앞머리', () => find.text('말로 알려 드릴게요.').evaluate().isNotEmpty);
+    expect(find.text(en.aiOutOfPicturesRefill('Jan 27', 80)), findsOneWidget);
+    expect(key('ai.turn.outUp.0'), findsNothing);
+  });
+
+  testWidgets('오늘 대화를 다 쓰면 다시 하기 대신 위 플랜, PRO+ 는 아무것도 권하지 않는다', (tester) async {
+    final api = _LimitApi()..wallet = const AiWallet(chatUsed: 10, chatLimit: 10);
+    final app = await open(tester, api);
+    await say(tester, '안녕', () => key('ai.turn.daily.0').evaluate().isNotEmpty);
+    expect(key('ai.turn.again.0'), findsNothing, reason: '다시 해도 같은 답이라');
+    await tester.ensureVisible(key('ai.turn.dailyUp.0'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('ai.turn.dailyUp.0'));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, Routes.paywall);
+  });
+
+  testWidgets('PRO+ 가 오늘 대화를 다 쓰면 단추 없이 글만', (tester) async {
+    final api = _LimitApi()
+      ..wallet = const AiWallet(tier: AiTier.plus, chatUsed: 150, chatLimit: 150);
+    await open(tester, api, pro: true);
+    await say(tester, '안녕', () => key('ai.turn.daily.0').evaluate().isNotEmpty);
+    expect(key('ai.turn.dailyUp.0'), findsNothing);
+    expect(key('ai.turn.again.0'), findsNothing);
   });
 
   testWidgets('그림이 남아 있으면 카드가 없다', (tester) async {
@@ -196,7 +261,7 @@ void main() {
     expect(key('ai.turn.wallet.1'), findsNothing, reason: '한 기간에 한 번');
   });
 
-  testWidgets('구독 몫을 다 쓰고 산 그림으로 넘어가면 한 번 알린다', (tester) async {
+  testWidgets('구독 몫을 다 쓰고 받은 그림으로 넘어가면 한 번 알린다', (tester) async {
     final api = FakeAiApi(status: 'done', results: 1, balance: 4)
       ..wallet = AiWallet(periodTotal: 25, periodEndsAt: ends, bought: 4);
     await open(tester, api, pro: true);
@@ -214,10 +279,12 @@ void main() {
     expect(key('ai.turn.wallet.0'), findsNothing);
   });
 
-  test('서버 내역을 읽고, 없으면 전부 산 그림으로 본다', () {
-    final me = AiMe.fromJson({
+  test('서버 내역·플랜·오늘 대화를 읽고, 없으면 무료·전부 받은 그림으로 본다', () {
+    final me = AiMe.fromJson(const {
       'user_id': 'u',
       'credits': 18,
+      'plan': 'plus',
+      'chat_today': {'used': 7, 'limit': 150},
       'credits_detail': {
         'period_left': 13,
         'period_total': 25,
@@ -227,6 +294,10 @@ void main() {
     });
     expect((me.wallet.periodLeft, me.wallet.periodTotal, me.wallet.bought), (13, 25, 5));
     expect(me.wallet.total, 18);
+    expect((me.wallet.tier, me.wallet.chatUsed, me.wallet.chatLimit), (AiTier.plus, 7, 150));
+    expect(AiTier.parse('pro'), AiTier.pro);
+    expect(AiTier.parse('weird'), AiTier.free, reason: '모르는 값은 무료로');
+    expect((AiTier.free.next, AiTier.pro.next, AiTier.plus.next), (AiTier.pro, AiTier.plus, null));
     expect(me.wallet.periodEndsAt?.toUtc(), DateTime.utc(2027, 1, 27));
     Map<String, Object?> job({bool? out}) => {
       'id': 'j',
@@ -240,7 +311,8 @@ void main() {
     };
     expect(AiJob.fromJson(job(out: true)).outOfPictures, isTrue);
     expect(AiJob.fromJson(job()).outOfPictures, isFalse);
-    final old = AiMe.fromJson({'user_id': 'u', 'credits': 7});
+    final old = AiMe.fromJson(const {'user_id': 'u', 'credits': 7});
     expect((old.wallet.bought, old.wallet.hasPeriod), (7, false));
+    expect((old.wallet.tier, old.wallet.chatLimit), (AiTier.free, null));
   });
 }

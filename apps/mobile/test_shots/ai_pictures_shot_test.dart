@@ -6,6 +6,7 @@ import 'package:beautychange/app/router.dart';
 import 'package:beautychange/core/settings/app_settings.dart';
 import 'package:beautychange/features/ai/ai_api.dart';
 import 'package:beautychange/features/ai/ai_history.dart';
+import 'package:beautychange/features/ai/ai_state.dart';
 import 'package:beautychange/features/ai/ai_thread.dart';
 import 'package:edit_core/edit_core.dart';
 import 'package:flutter/services.dart';
@@ -84,7 +85,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetDevicePixelRatio);
-    final billing = FakeBilling(sellCredits: true);
+    final billing = FakeBilling();
     if (pro) billing.now = const Entitlements(isPro: true);
     final app = TestApp(
       settings: const AppSettings(
@@ -127,7 +128,15 @@ void main() {
       turns: const [],
       balance: 18,
       pro: true,
-      wallet: AiWallet(periodLeft: 13, periodTotal: 25, periodEndsAt: ends, bought: 5),
+      wallet: AiWallet(
+        periodLeft: 13,
+        periodTotal: 25,
+        periodEndsAt: ends,
+        bought: 5,
+        tier: AiTier.pro,
+        chatUsed: 12,
+        chatLimit: 50,
+      ),
     );
     await tester.tap(find.byKey(const ValueKey('ai.tab.buyCredits')));
     await settle(tester);
@@ -135,7 +144,12 @@ void main() {
   });
 
   testWidgets('pics_2_sheet_free', (tester) async {
-    await open(tester, turns: const [], balance: 2);
+    await open(
+      tester,
+      turns: const [],
+      balance: 2,
+      wallet: const AiWallet(bought: 2, chatUsed: 3, chatLimit: 10),
+    );
     await tester.tap(find.byKey(const ValueKey('ai.tab.buyCredits')));
     await settle(tester);
     await shot(tester, 'pics_2_sheet_free');
@@ -152,7 +166,7 @@ void main() {
       turns: [out()],
       balance: 0,
       pro: true,
-      wallet: AiWallet(periodTotal: 25, periodEndsAt: ends),
+      wallet: AiWallet(periodTotal: 25, periodEndsAt: ends, tier: AiTier.pro),
     );
     await shot(tester, 'pics_4_out_pro');
   });
@@ -160,6 +174,26 @@ void main() {
   testWidgets('pics_5_ready', (tester) async {
     await open(tester, turns: [out()], balance: 10);
     await shot(tester, 'pics_5_ready');
+  });
+
+  testWidgets('pics_7_daily', (tester) async {
+    await open(
+      tester,
+      turns: [
+        const AiTurn(
+          id: 0,
+          photos: [],
+          prompt: '앞머리 어떻게 잘라',
+          clientKey: 'k',
+          status: AiTurnStatus.failed,
+          problem: AiProblem.dailyLimit,
+          agent: true,
+        ),
+      ],
+      balance: 0,
+      wallet: const AiWallet(chatUsed: 10, chatLimit: 10),
+    );
+    await shot(tester, 'pics_7_daily');
   });
 
   testWidgets('pics_6_note', (tester) async {

@@ -99,6 +99,50 @@ void main() {
     });
   });
 
+  group('PRO / PRO+ 고르기 (ADR 0077)', () {
+    testWidgets('PRO 칸이 먼저, 하루 대화 수를 혜택으로 적고 PRO+ 로 바꾸면 PRO+ 상품과 수', (tester) async {
+      final app = TestApp(aiApi: FakeAiApi());
+      await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+      expect(find.byKey(const ValueKey('paywall.tier')), findsOneWidget);
+      expect(find.text(en.paywallBenefitChat(50)), findsOneWidget);
+      expect(find.text(en.paywallBenefitCreditsMonthly(25)), findsOneWidget);
+      expect(find.textContaining(r'$99.99'), findsNothing, reason: 'PRO+ 가격은 PRO+ 칸에서만');
+      await tester.tap(find.text(en.paywallTierPlus));
+      await tester.pumpAndSettle();
+      expect(find.text(en.paywallBenefitChat(150)), findsOneWidget);
+      expect(find.text(en.paywallBenefitCreditsMonthly(80)), findsOneWidget);
+      expect(find.textContaining(r'$99.99'), findsWidgets);
+      expect(find.textContaining(r'$29.99'), findsNothing);
+      await tester.tap(find.text(en.paywallSubscribe));
+      await tester.pumpAndSettle();
+      expect(app.billing.purchased, ['pro_plus_yearly'], reason: 'PRO+ 칸도 연간이 먼저');
+    });
+
+    testWidgets('tier=plus 로 열면 PRO+ 칸이 골라져 있고 월간도 살 수 있다', (tester) async {
+      final app = TestApp(aiApi: FakeAiApi());
+      await app.pump(tester, location: Routes.paywallFor(EvTrigger.creditsEmpty, plus: true));
+      expect(find.text(en.paywallBenefitChat(150)), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('plan.pro_plus_monthly')));
+      await tester.pumpAndSettle();
+      expect(find.text(en.paywallBenefitCreditsMonthly(80)), findsOneWidget);
+      await tester.tap(find.text(en.paywallSubscribe));
+      await tester.pumpAndSettle();
+      expect(app.billing.purchased, ['pro_plus_monthly']);
+    });
+
+    testWidgets('운영자가 바꾼 대화 수를 적고, AI 서버가 없으면 대화 줄도 없다', (tester) async {
+      final app = TestApp(
+        aiApi: FakeAiApi(),
+        extraPrefs: {'remote_config.v1': '{"chat_daily_pro": 70}'},
+      );
+      await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+      expect(find.text(en.paywallBenefitChat(70)), findsOneWidget);
+      final bare = TestApp();
+      await bare.pump(tester, location: Routes.paywallFor(EvTrigger.settings));
+      expect(find.textContaining('Talk with'), findsNothing);
+    });
+  });
+
   testWidgets('결제하면 PRO 가 켜지고 체험 시작을 기록한다', (tester) async {
     final app = TestApp();
     await app.pump(tester, location: Routes.paywallFor(EvTrigger.settings));

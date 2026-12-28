@@ -29,9 +29,12 @@ import 'package:url_launcher/url_launcher.dart';
 /// 가격은 스토어가 준 현지화 문자열만 쓴다. 무료 체험이 있으면 끝나는 날짜와 결제 금액을
 /// 버튼 바로 위에 적는다 (App Store 3.1.2, Google Play 구독 정책).
 class PaywallPage extends ConsumerStatefulWidget {
-  const new({required this.trigger, super.key});
+  const new({required this.trigger, this.plus = false, super.key});
 
   final EvTrigger trigger;
+
+  /// PRO+ 칸을 먼저 골라 둔다 (PRO 를 쓰다 다 썼을 때, ADR 0077).
+  final bool plus;
 
   @override
   ConsumerState<PaywallPage> createState() => _PaywallPageState();
@@ -40,6 +43,7 @@ class PaywallPage extends ConsumerStatefulWidget {
 class _PaywallPageState extends ConsumerState<PaywallPage> {
   String? _selectedId;
   bool _busy = false;
+  late bool _plus = widget.plus;
 
   @override
   void initState() {
@@ -47,32 +51,51 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
     ref.read(analyticsProvider).paywallView(trigger: widget.trigger);
   }
 
-  /// 구독·평생 상품만 보여준다. 크레딧은 크레딧 화면에서 판다.
-  static List<StoreOffer> _plans(List<StoreOffer> offers, RemoteConfigValues rc) => [
+  /// PRO 이용 권한을 주는 구독·평생 상품 전부 (ADR 0077: 그림 묶음은 팔지 않는다).
+  static List<StoreOffer> _all(List<StoreOffer> offers, RemoteConfigValues rc) => [
     for (final o in offers)
       if (o.product.entitlement == entitlementPro)
         if (o.product.remoteFlag != 'show_lifetime' || rc.showLifetime) o,
   ];
 
+  /// 고른 칸(PRO / PRO+)의 상품만. 스토어가 PRO+ 를 안 주면 PRO 만.
+  List<StoreOffer> _plans(List<StoreOffer> offers, RemoteConfigValues rc) {
+    final all = _all(offers, rc);
+    final plus = _plus && all.any((o) => o.product.tier == 'plus');
+    return [
+      for (final o in all)
+        if ((o.product.tier == 'plus') == plus) o,
+    ];
+  }
+
   StoreOffer? _selected(List<StoreOffer> plans) {
     if (plans.isEmpty) return null;
+    // PRO+ 칸에도 대표 상품(연간)과 같은 기간을 먼저 고른다 — 대표는 SSOT 에 하나뿐이라.
+    final period = builtInProducts.where((p) => p.primary).firstOrNull?.period;
     return plans.where((o) => o.product.id == _selectedId).firstOrNull ??
         plans.where((o) => o.product.primary).firstOrNull ??
+        plans.where((o) => o.product.period == period).firstOrNull ??
         plans.first;
   }
 
-  /// 고른 이용권에 기간마다 들어오는 AI 크레딧 (서버가 주는 수 = 원격 설정, ADR 0030).
-  /// AI 서버가 없는 빌드, 평생 이용권, 0개면 줄을 안 보인다 (주지 않는 것을 혜택으로 적지 않게).
-  String? _creditsBenefit(AppLocalizations l, RemoteConfigValues rc, StoreOffer? plan) {
-    if (plan == null || ref.read(aiApiProvider) == null) return null;
-    final (n, weekly) = switch (plan.product.id) {
+  /// 고른 이용권에 들어오는 AI 혜택 (서버가 주는 수 = 원격 설정, ADR 0030·0077): 기간마다 그림, 하루 말 횟수.
+  /// AI 서버가 없는 빌드면 줄을 안 보인다 (주지 않는 것을 혜택으로 적지 않게). 0 이면 그 줄만 뺀다.
+  List<String> _aiBenefits(AppLocalizations l, RemoteConfigValues rc, StoreOffer? plan) {
+    if (plan == null || ref.read(aiApiProvider) == null) return const [];
+    final plus = plan.product.tier == 'plus';
+    final (pictures, weekly) = switch (plan.product.id) {
       Products.proWeekly => (rc.creditsWeekly, true),
       Products.proMonthly => (rc.creditsMonthly, false),
       Products.proYearly => (rc.creditsYearlyPerMonth, false),
+      _ when plus => (rc.creditsPlusMonthly, false),
       _ => (0, false),
     };
-    if (n <= 0) return null;
-    return weekly ? l.paywallBenefitCreditsWeekly(n) : l.paywallBenefitCreditsMonthly(n);
+    final chat = plus ? rc.chatDailyPlus : rc.chatDailyPro;
+    return [
+      if (pictures > 0 && weekly) l.paywallBenefitCreditsWeekly(pictures),
+      if (pictures > 0 && !weekly) l.paywallBenefitCreditsMonthly(pictures),
+      if (chat > 0) l.paywallBenefitChat(chat),
+    ];
   }
 
   /// ISO 8601 기간의 일 수 (P3D, P1W). 모르면 원격 설정 값.
@@ -189,9 +212,27 @@ class _PaywallPageState extends ConsumerState<PaywallPage> {
                       child: _title(context, l),
                     ),
                     const SizedBox(height: BcSpace.lg),
+                    if (offers case AsyncData(:final value)
+                        when _all(value, rc).any((o) => o.product.tier == 'plus'))
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(BcSpace.xxl, 0, BcSpace.xxl, BcSpace.lg),
+                        child: SegmentedButton<bool>(
+                          key: const ValueKey('paywall.tier'),
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment(value: false, label: Text(l.paywallTierPro)),
+                            ButtonSegment(value: true, label: Text(l.paywallTierPlus)),
+                          ],
+                          selected: {_plus},
+                          onSelectionChanged: (v) => setState(() {
+                            _plus = v.first;
+                            _selectedId = null;
+                          }),
+                        ),
+                      ),
                     for (final b in [
                       l.paywallBenefitTools(paywallEffects.length),
-                      ?_creditsBenefit(l, rc, switch (offers) {
+                      ..._aiBenefits(l, rc, switch (offers) {
                         AsyncData(:final value) => _selected(_plans(value, rc)),
                         _ => null,
                       }),

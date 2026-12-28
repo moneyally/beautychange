@@ -2,9 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:beautychange/app/router.dart';
-import 'package:beautychange/core/analytics/events.g.dart';
-import 'package:beautychange/core/billing/billing_service.dart';
-import 'package:beautychange/core/billing/entitlements_notifier.dart';
 import 'package:beautychange/core/design/theme.dart';
 import 'package:beautychange/core/design/tokens.g.dart';
 import 'package:beautychange/core/state/providers.dart';
@@ -244,10 +241,12 @@ class _Answer extends ConsumerWidget {
 
     final children = <Widget>[
       const _Who(),
-      Semantics(
-        liveRegion: turn.active,
-        child: AiRunLine(turn: turn, answered: answered),
-      ),
+      // 오늘 횟수를 다 써서 보내지도 못한 말은 '만들지 못했어요' 줄 없이 카드 하나만 (ADR 0077).
+      if (turn.problem != AiProblem.dailyLimit)
+        Semantics(
+          liveRegion: turn.active,
+          child: AiRunLine(turn: turn, answered: answered),
+        ),
       if (reply != null) ...[
         SelectionArea(child: BcMarkdown(reply, key: ValueKey('ai.turn.reply.${turn.id}'))),
         const SizedBox(height: BcSpace.md),
@@ -384,6 +383,11 @@ class _Answer extends ConsumerWidget {
       AiTurnStatus.done => l.aiReportDoneToast,
       _ => l.aiFailed,
     };
+    if (turn.problem == AiProblem.dailyLimit) {
+      // 오늘 말 횟수를 다 썼다 (ADR 0077): 다시 하기는 소용없으니 카드에 언제 돌아오는지와 위 플랜만.
+      children.add(_DailyLimit(turn: turn, last: last));
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    }
     children.addAll([
       KeepWordsText(why, style: text.bodyMedium),
       const SizedBox(height: BcSpace.sm),
@@ -654,7 +658,7 @@ class _WalletNote extends StatelessWidget {
 }
 
 /// 그림이 다 떨어져서 말로만 도운 답 아래 카드 (ADR 0076). 결제창을 갑자기 띄우지 않고 대화 안에서만:
-/// 다시 채워지는 날 · 묶음 · (구독이 없으면) PRO. 그림이 들어오면 '다시 하기' 하나로 바뀐다.
+/// 다시 채워지는 날 · 한 칸 위 플랜 (ADR 0077, 묶음은 팔지 않음). 그림이 들어오면 '다시 하기' 하나로 바뀐다.
 class _OutOfPictures extends ConsumerWidget {
   const new({required this.turn, required this.onAgain});
 
@@ -684,53 +688,101 @@ class _OutOfPictures extends ConsumerWidget {
       );
     } else {
       final wallet = ref.watch(aiWalletProvider).value;
-      final offers = ref.watch(creditOffersProvider).value ?? const <StoreOffer>[];
-      final pro = ref.watch(entitlementsProvider).isPro;
+      final tier = wallet?.tier ?? AiTier.free;
       final ends = wallet?.periodEndsAt;
+      final up = upgradeLabel(l, tier);
       final sub = wallet != null && wallet.hasPeriod && ends != null
           ? l.aiOutOfPicturesRefill(picturesDate(l, ends), wallet.periodTotal)
-          : l.aiOutOfPicturesBody;
+          : tier == AiTier.free
+          ? l.aiOutOfPicturesBody
+          : null;
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(l.aiOutOfPicturesTitle, style: text.titleSmall),
-          const SizedBox(height: BcSpace.xxs),
-          Text(sub, style: text.bodySmall?.copyWith(color: p.textSecondary)),
-          const SizedBox(height: BcSpace.md),
-          if (!pro) ...[
+          if (sub != null) ...[
+            const SizedBox(height: BcSpace.xxs),
+            Text(sub, style: text.bodySmall?.copyWith(color: p.textSecondary)),
+          ],
+          if (up != null) ...[
+            const SizedBox(height: BcSpace.md),
             FilledButton(
-              key: ValueKey('ai.turn.outPro.${turn.id}'),
+              key: ValueKey('ai.turn.outUp.${turn.id}'),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(BcSize.touchTarget + BcSpace.xs),
               ),
-              onPressed: () => unawaited(context.push(Routes.paywallFor(EvTrigger.creditsEmpty))),
-              child: Text(l.picturesProButton),
+              onPressed: () => openUpgrade(context, tier),
+              child: Text(up),
             ),
-            const SizedBox(height: BcSpace.xs),
           ],
-          for (final o in offers)
-            Padding(
-              padding: const EdgeInsets.only(bottom: BcSpace.xs),
-              child: PicturesPackButton(
-                key: ValueKey('ai.turn.outBuy.${turn.id}.${o.product.id}'),
-                offer: o,
-                onTap: () => unawaited(buyCredits(context, ref, o)),
-              ),
-            ),
         ],
       );
     }
+    return _PlanCard(id: 'ai.turn.out.${turn.id}', child: body);
+  }
+}
+
+/// 다 떨어짐·오늘 다 씀 카드의 테두리 (같은 모양으로).
+class _PlanCard extends StatelessWidget {
+  const new({required this.id, required this.child});
+
+  final String id;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BcTheme.of(context);
     return Container(
-      key: ValueKey('ai.turn.out.${turn.id}'),
+      key: ValueKey(id),
       width: double.infinity,
-      margin: const EdgeInsets.only(top: BcSpace.md),
+      margin: const EdgeInsets.only(top: BcSpace.sm),
       padding: const EdgeInsets.all(BcSpace.lg),
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(BcRadius.xl),
         border: Border.all(color: p.border),
       ),
-      child: AnimatedSize(duration: BcMotion.crossfade, child: body),
+      child: AnimatedSize(duration: BcMotion.crossfade, child: child),
+    );
+  }
+}
+
+/// 오늘 말 횟수를 다 쓴 마디 (ADR 0077): 언제 돌아오는지 + 한 칸 위 플랜. 맨 위(PRO+)면 단추 없이 글만.
+/// 위 플랜 단추는 마지막 마디에만 (지난 마디마다 결제 단추가 쌓이지 않게).
+class _DailyLimit extends ConsumerWidget {
+  const new({required this.turn, required this.last});
+
+  final AiTurn turn;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final p = BcTheme.of(context);
+    final text = Theme.of(context).textTheme;
+    final tier = ref.watch(aiWalletProvider).value?.tier;
+    final up = !last || tier == null ? null : upgradeLabel(l, tier);
+    return _PlanCard(
+      id: 'ai.turn.daily.${turn.id}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.aiDailyLimitTitle, style: text.titleSmall),
+          const SizedBox(height: BcSpace.xxs),
+          Text(l.picturesChatNote, style: text.bodySmall?.copyWith(color: p.textSecondary)),
+          if (tier != null && up != null) ...[
+            const SizedBox(height: BcSpace.md),
+            FilledButton(
+              key: ValueKey('ai.turn.dailyUp.${turn.id}'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(BcSize.touchTarget + BcSpace.xs),
+              ),
+              onPressed: () => openUpgrade(context, tier),
+              child: Text(up),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

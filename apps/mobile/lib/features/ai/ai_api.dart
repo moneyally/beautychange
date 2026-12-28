@@ -235,7 +235,7 @@ class AiMe {
       userId: id,
       credits: credits,
       provider: account is Map ? account['provider'] as String? : null,
-      wallet: AiWallet.fromJson(j['credits_detail'], credits),
+      wallet: AiWallet.fromMe(j, credits),
     );
   }
 
@@ -248,21 +248,53 @@ class AiMe {
   AiWallet get wallet => _wallet ?? AiWallet(bought: credits);
 }
 
-/// 남은 그림 장수를 둘로 (GET /v1/me `credits_detail`, ADR 0076): 구독에 든 이번 기간 몫 + 산 것(묶음·처음 받은 것).
-/// 쓸 때는 이번 기간 몫부터 빠진다 (ADR 0030).
+/// 구독 등급 (ADR 0077). 같은 이용 권한(PRO) 안에서 PRO+ 가 위.
+enum AiTier {
+  free,
+  pro,
+  plus;
+
+  /// 지금보다 한 칸 위 (맨 위면 null) — 다 썼을 때 권하는 플랜.
+  AiTier? get next => switch (this) {
+    AiTier.free => AiTier.pro,
+    AiTier.pro => AiTier.plus,
+    AiTier.plus => null,
+  };
+
+  static AiTier parse(Object? v) =>
+      AiTier.values.where((t) => t.name == v).firstOrNull ?? AiTier.free;
+}
+
+/// 남은 그림·오늘 말한 횟수 (GET /v1/me `credits_detail`·`plan`·`chat_today`, ADR 0076·0077):
+/// 그림 = 구독에 든 이번 기간 몫 + 받은 것(처음 받은 것 등). 쓸 때는 이번 기간 몫부터 빠진다 (ADR 0030).
 @immutable
 class AiWallet {
-  const new({this.periodLeft = 0, this.periodTotal = 0, this.periodEndsAt, this.bought = 0});
+  const new({
+    this.periodLeft = 0,
+    this.periodTotal = 0,
+    this.periodEndsAt,
+    this.bought = 0,
+    this.tier = AiTier.free,
+    this.chatUsed,
+    this.chatLimit,
+  });
 
-  static AiWallet? fromJson(Object? v, int credits) {
-    if (v is! Map<String, Object?>) return null;
-    int n(String k) => ((v[k] as num?)?.toInt() ?? 0).clamp(0, 1 << 30);
-    final ends = v['period_ends_at'];
+  /// `/v1/me` 전체에서 읽는다. 내역이 없는 옛 서버면 전부 받은 그림으로.
+  factory fromMe(Map<String, Object?> j, int credits) {
+    final v = j['credits_detail'];
+    final d = v is Map<String, Object?> ? v : const <String, Object?>{};
+    int n(Map<String, Object?> m, String k) => ((m[k] as num?)?.toInt() ?? 0).clamp(0, 1 << 30);
+    final ends = d['period_ends_at'];
+    final chat = j['chat_today'];
+    final c = chat is Map<String, Object?> ? chat : null;
     return AiWallet(
-      periodLeft: n('period_left'),
-      periodTotal: n('period_total'),
+      periodLeft: n(d, 'period_left'),
+      periodTotal: n(d, 'period_total'),
       periodEndsAt: ends is String ? DateTime.tryParse(ends)?.toLocal() : null,
-      bought: n('bought'),
+      bought: v is Map ? n(d, 'bought') : credits.clamp(0, 1 << 30),
+      tier: AiTier.parse(j['plan']),
+      chatUsed: c == null ? null : n(c, 'used'),
+      chatLimit: c == null ? null : n(c, 'limit'),
     );
   }
 
@@ -278,16 +310,26 @@ class AiWallet {
   /// 구독에 그림이 들어 있는지 (평생 이용권·무료는 없다).
   bool get hasPeriod => periodTotal > 0;
 
+  final AiTier tier;
+
+  /// 최근 24시간 소담과 말한 횟수·그 플랜의 한도. 서버가 안 주면 null.
+  final int? chatUsed;
+  final int? chatLimit;
+
   @override
   bool operator ==(Object other) =>
       other is AiWallet &&
       other.periodLeft == periodLeft &&
       other.periodTotal == periodTotal &&
       other.periodEndsAt == periodEndsAt &&
-      other.bought == bought;
+      other.bought == bought &&
+      other.tier == tier &&
+      other.chatUsed == chatUsed &&
+      other.chatLimit == chatLimit;
 
   @override
-  int get hashCode => Object.hash(periodLeft, periodTotal, periodEndsAt, bought);
+  int get hashCode =>
+      Object.hash(periodLeft, periodTotal, periodEndsAt, bought, tier, chatUsed, chatLimit);
 }
 
 /// 내 계정의 로그인 방법 하나. provider 는 'apple'·'google'·'kakao'·'password', email 은 가린 이메일(password 만).

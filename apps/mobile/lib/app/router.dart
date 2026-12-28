@@ -155,8 +155,11 @@ abstract final class Routes {
     queryParameters: {'job': jobId, 'spec': ?idSpec, if (start > 0) 'start': '$start'},
   ).toString();
 
-  static String paywallFor(EvTrigger trigger) =>
-      Uri(path: paywall, queryParameters: {'trigger': trigger.wire}).toString();
+  /// 결제 화면. [plus] 면 PRO+ 칸을 먼저 골라 둔다 (PRO 를 쓰다 다 썼을 때, ADR 0077).
+  static String paywallFor(EvTrigger trigger, {bool plus = false}) => Uri(
+    path: paywall,
+    queryParameters: {'trigger': trigger.wire, if (plus) 'tier': 'plus'},
+  ).toString();
 }
 
 /// 화면 닫기. 밑에 화면이 있으면 돌아가고, 없으면(알림·링크로 바로 열린 경우) 홈으로.
@@ -361,6 +364,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               (t) => t.wire == state.uri.queryParameters['trigger'],
               orElse: () => EvTrigger.settings,
             ),
+            plus: state.uri.queryParameters['tier'] == 'plus',
           ),
         ),
       ),

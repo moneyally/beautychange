@@ -72,6 +72,13 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- 얼굴 찾기 모델은 앱에 넣지 않고 구글 플레이 서비스가 설치 때 같이 받아 둔다 (약 6MB 덜, build.gradle.kts).
+             https://developers.google.com/ml-kit/vision/face-detection/android -->
+        <!-- beauty_engine 이 이미 subject_segment(사람·물건 오려내기)를 적어 두어서, 둘을 합쳐 이 값으로 덮는다. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="face,subject_segment"
+            tools:replace="android:value" />
         <!-- GeneratedPluginRegistrant 생성에 필요하다. 지우지 않는다. -->
         <meta-data
             android:name="flutterEmbedding"

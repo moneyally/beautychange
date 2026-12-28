@@ -65,15 +65,3 @@ kotlin {
 flutter {
     source = "../.."
 }
-
-// 얼굴 찾기(ML Kit)는 앱에 묶은 모델(약 6.9MB) 대신 구글 플레이 서비스 모델(약 0.8MB)을 쓴다.
-// 플러그인이 끌어오는 묶음 모델은 빼고, 같은 API 의 플레이 서비스 판을 넣는다. 모델은 설치 때 받는다(AndroidManifest).
-// 받기 전에는 얼굴을 못 찾을 뿐 오류는 없다 (앱은 '얼굴 없음'으로 처리한다).
-// https://developers.google.com/ml-kit/vision/face-detection/android
-configurations.all {
-    exclude(group = "com.google.mlkit", module = "face-detection")
-}
-
-dependencies {
-    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
-}

@@ -8,6 +8,7 @@ import 'package:beauty_engine/beauty_engine.dart';
 import 'package:beautychange/features/editor/live/dart_exporter.dart';
 import 'package:beautychange/features/editor/live/face_locator.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
+import 'package:beautychange/features/editor/live/live_math.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
@@ -151,6 +152,57 @@ void main() {
           await Future<void>.delayed(Duration(milliseconds: Platform.isIOS ? 500 : 0));
         }
       }
+      // 미리보기 쪽 (2026-12-29 흉내 아이폰: 편집기 미리보기·룩 카드에 계단 모양 빈 띠, 저장한 사진은 멀쩡).
+      // 룩 카드는 풀어 둔 미리보기 사진을 자르기만 하는데도 띠가 있었다 → 푼 사진이 처음부터 깨지나, 나중에 깨지나 가린다.
+      Future<void> look(String name, ui.Image i) async {
+        final r = badRows(await bytes(i), i.width, i.height);
+        if (r.isNotEmpty) broken++;
+        say('$name ${i.width}x${i.height} — 빈 줄 ${rows(r)}');
+      }
+
+      final pv = await decodePhoto(src.path, maxLongEdge: LivePhoto.previewLongEdge);
+      for (var i = 0; i < 12; i++) {
+        final one = await decodePhoto(src.path, maxLongEdge: LivePhoto.previewLongEdge);
+        await look('미리보기 크기로 풀기 $i', one);
+        one.dispose();
+      }
+      final tone = (await liveToneProgram())!;
+      final recipe = LiveRecipe.from(RenderPlan.build(all));
+      for (var round = 0; round < 6; round++) {
+        final (mid, blur) = toneInputsSync(pv, null, recipe, pv.width, pv.height);
+        await look('[$round] 톤 입력', mid);
+        final rec = ui.PictureRecorder();
+        paintTone(
+          ui.Canvas(rec),
+          tone,
+          mid,
+          blur,
+          recipe.tone,
+          pv.width,
+          pv.height,
+          skin: recipe.skin,
+        );
+        final pic = rec.endRecording();
+        final toned = pic.toImageSync(pv.width, pv.height);
+        pic.dispose();
+        await look('[$round] 톤 셰이더', toned);
+        final warped = warpImageSync(program, pv, [testFace()], recipe.reshape);
+        await look('[$round] 얼굴형', warped);
+        // 미리보기 굳히기처럼 큰 칸에 한 번 더.
+        final big = ui.PictureRecorder();
+        ui.Canvas(big)
+          ..scale(2400 / pv.width)
+          ..drawImage(toned, ui.Offset.zero, ui.Paint());
+        final bp = big.endRecording();
+        final baked = bp.toImageSync(2400, (pv.height * 2400 / pv.width).round());
+        bp.dispose();
+        await look('[$round] 크게 굳히기', baked);
+        await look('[$round] 풀어 둔 사진 다시 읽기', pv);
+        for (final i in {mid, blur, toned, warped, baked}) {
+          if (!identical(i, pv)) i.dispose();
+        }
+      }
+      pv.dispose();
       say('끝 (깨짐 모두 $broken번)');
     });
   }, timeout: const Timeout(Duration(minutes: 10)));

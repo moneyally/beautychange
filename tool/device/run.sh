@@ -101,6 +101,12 @@ code=${PIPESTATUS[0]}
 # 앱이 통째로 꺼졌으면(시험은 'did not complete' 만 남긴다) 꺼진 기록을 함께 남긴다.
 if [ "$os" = ios ]; then
   cp ~/Library/Logs/DiagnosticReports/Runner*.ips "$out/" 2>/dev/null
+  # 그래픽 오류만 따로 (덜 그린 그림·빠진 글자가 그래픽 메모리 부족 때문인지 보려고, 2026-12-29).
+  # 흉내 폰은 맥의 그래픽을 빌려 쓴다 — 빌린 인텔 맥은 'Apple Paravirtualized Graphics Device, VRAM 64 MB'.
+  system_profiler SPDisplaysDataType 2>/dev/null | grep -E 'Chipset|VRAM|Metal' >"$out/gpu.txt"
+  limit 120 xcrun simctl spawn "$device" log show --last 40m --style compact \
+    --predicate 'process == "Runner" AND (messageType == error OR messageType == fault OR eventMessage CONTAINS[c] "metal" OR eventMessage CONTAINS[c] "impeller" OR eventMessage CONTAINS[c] "texture" OR eventMessage CONTAINS[c] "allocat")' \
+    2>/dev/null | grep -v MLKITx | tail -3000 >"$out/gpu_log.txt"
   xcrun simctl spawn "$device" log show --last 5m --style compact --predicate 'process == "Runner"' 2>/dev/null |
     grep -v 'UIKit:BackgroundTask' | tail -400 >"$out/device_log.txt"
 fi

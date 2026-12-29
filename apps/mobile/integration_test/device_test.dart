@@ -278,9 +278,12 @@ void main() {
       ('face.eyes.aegyo', {'amount': 40}),
       ('makeup.look', {'look': 'glam', 'amount': 60}),
     ]) {
+      // 아이폰 흉내 폰이 이 고리 어딘가에서 멈췄다 (2026-12-28 두 번) → 어느 도구에서인지 남긴다.
+      _say('STEP: $tool 열기');
       c.openTool(ToolRegistry.builtIn[tool]!);
       params.forEach(c.setParam);
       await wait(tester, 400);
+      _say('STEP: $tool 그림');
       if (tool == 'makeup.look') {
         // 룩 카드: 내 얼굴에 칠한 그림이 실제로 뜨는지, 얼마나 걸리는지.
         final card = Stopwatch()..start();
@@ -293,6 +296,7 @@ void main() {
         await shot(tester, '13a_looks');
       }
       await c.applyTool();
+      _say('STEP: $tool 확정');
     }
     await shot(tester, '13_shape_makeup');
     expect(tester.takeException(), isNull);

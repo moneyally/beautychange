@@ -33,7 +33,26 @@ start() {
       say="$(limit 30 xcrun simctl get_app_container "$device" $app data 2>/dev/null)/Library/Caches/device_say.txt"
     done
     if [ -f "$say" ]; then tail -n +1 -F "$say" 2>/dev/null & tail_pid=$!; fi
+    # 멈춤 감시: 앱이 STALL_SEC(10분 — 증명사진 사람 가르기는 8분까지 말없이 기다린다) 동안 한 줄도 안 남기면 그 순간 화면·앱 기록·스레드 모습을 남기고 끊는다.
+    # 예전엔 멈추면 단계 시간(60분)을 다 써서 기록이 하나도 안 남았다 (2026-12-28 두 번).
+    local size=-1 still=0 now
+    while kill -0 $run 2>/dev/null; do
+      sleep 10
+      now=$(wc -c <"$say" 2>/dev/null || echo 0)
+      if [ "$now" = "$size" ]; then still=$((still + 10)); else size=$now still=0; fi
+      if [ "$still" -ge "${STALL_SEC:-600}" ]; then
+        echo "STALL: ${still}초 동안 앱이 아무 말도 안 함 — 기록 남기고 끊음"
+        limit 30 xcrun simctl io "$device" screenshot "$out/stall.png" >/dev/null 2>&1
+        pid=$(pgrep -f 'Runner.app/Runner' | head -1)
+        [ -n "$pid" ] && limit 60 sample "$pid" 5 -file "$out/stall_sample.txt" >/dev/null 2>&1
+        limit 60 xcrun simctl spawn "$device" log show --last 10m --style compact \
+          --predicate 'process == "Runner"' 2>/dev/null | tail -600 >"$out/stall_log.txt"
+        kill $run 2>/dev/null
+        break
+      fi
+    done
     wait $run; code=$?
+    [ "$still" -ge "${STALL_SEC:-600}" ] && code=1
     sleep 5
     [ -n "$tail_pid" ] && kill $tail_pid 2>/dev/null
     cat "$out/drive.txt"

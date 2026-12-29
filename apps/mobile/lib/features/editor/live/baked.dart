@@ -53,6 +53,10 @@ class RenderBaked extends RenderProxyBox {
   @visibleForTesting
   int get edge => math.max(_image?.width ?? 0, _image?.height ?? 0);
 
+  /// 지금 굳혀 둔 그림 (기기 시험이 픽셀을 읽어 빈 칸을 센다). 읽는 쪽은 clone 해서 쓰고 놓는다.
+  @visibleForTesting
+  ui.Image? get image => _image;
+
   /// 굳힌 그림의 긴 변 상한 (큰 태블릿에서 메모리를 아낀다).
   static const maxLongEdge = 2400.0;
 

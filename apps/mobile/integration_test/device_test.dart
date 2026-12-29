@@ -30,10 +30,12 @@ import 'package:beautychange/features/camera/live/mesh_faces.dart';
 import 'package:beautychange/features/collage/collage_maker.dart';
 import 'package:beautychange/features/collage/collage_stage.dart';
 import 'package:beautychange/features/editor/editor_controller.dart';
+import 'package:beautychange/features/editor/live/baked.dart';
 import 'package:beautychange/features/editor/live/face_warp.dart';
 import 'package:beautychange/features/editor/live/live_decor.dart';
 import 'package:beautychange/features/editor/live/live_mosaic.dart';
 import 'package:beautychange/features/editor/live/live_photo.dart';
+import 'package:beautychange/features/editor/live/open_photo.dart';
 import 'package:beautychange/features/editor/live/push_field.dart';
 import 'package:beautychange/features/editor/live/warp_render.dart';
 import 'package:beautychange/features/id_photo/id_photo_maker.dart';
@@ -204,6 +206,31 @@ void main() {
     final watch = Stopwatch()..start();
     router.go(Routes.editorWith(source: src.path, category: ToolCategory.beauty));
     EditorState state() => container.read(editorControllerProvider(args));
+
+    // 아이폰 흉내 폰의 미리보기에 계단 모양 빈 띠가 생긴다 (2026-12-29, 저장 사진은 멀쩡). 따로 떼어 낸 그래픽 점검
+    // (gpu.yml)에선 안 생긴다 → 앱 안에서 직접 잰다: 풀어 둔 사진이 깨졌나, 굳힌 미리보기 그림만 깨졌나.
+    Future<void> holes(String name) async {
+      Future<String> count(Image i) async {
+        final p = (await i.toByteData())!.buffer.asUint8List();
+        var n = 0;
+        for (var k = 3; k < p.length; k += 4) {
+          if (p[k] < 128) n++;
+        }
+        return '$n/${p.length ~/ 4}';
+      }
+
+      final photo = await openPhotos.take(src.path);
+      final a = await count(photo);
+      photo.dispose();
+      final baked = find.byKey(const ValueKey('editor.live.baked'));
+      final shown = baked.evaluate().isEmpty
+          ? null
+          : tester.renderObject<RenderBaked>(baked).image?.clone();
+      final b = shown == null ? '없음' : await count(shown);
+      shown?.dispose();
+      _say('MEASURE: 빈 칸 $name · 풀어 둔 사진 $a · 굳힌 미리보기 $b');
+    }
+
     await until(tester, '얼굴 찾기 끝', () => state().faces != null);
     _say('MEASURE: 편집기 열고 얼굴 찾기까지 ${watch.elapsedMilliseconds}ms');
 
@@ -233,6 +260,7 @@ void main() {
       () => find.byKey(const ValueKey('editor.live')).evaluate().isNotEmpty,
     );
     await shot(tester, '10_editor_beauty');
+    await holes('10_editor_beauty');
 
     // 원탭 보정: 막대를 끌 때 한 장 그리는 시간도 잰다.
     c.openTool(ToolRegistry.builtIn['beauty.auto']!);
@@ -248,6 +276,7 @@ void main() {
     c.setParam('amount', 60);
     await wait(tester);
     await shot(tester, '11_beauty_auto');
+    await holes('11_beauty_auto');
     await c.applyTool();
     await wait(tester);
 
@@ -268,6 +297,7 @@ void main() {
     expect((spot[0] as num).toDouble(), closeTo(cheek.dx, 0.02), reason: '누른 자리 = 원본 자리');
     expect((spot[1] as num).toDouble(), closeTo(cheek.dy, 0.02));
     await shot(tester, '12_blemish_brush');
+    await holes('12_blemish_brush');
     await c.applyTool();
 
     // 얼굴형·화장까지 겹쳐 본다.
@@ -299,6 +329,7 @@ void main() {
       _say('STEP: $tool 확정');
     }
     await shot(tester, '13_shape_makeup');
+    await holes('13_shape_makeup');
     expect(tester.takeException(), isNull);
 
     // 손으로 밀기: 진짜로 사진을 손가락으로 민다. 그물(drawVertices)이 이 기기 그래픽에서 그려지는지는 여기서만 확인된다.
@@ -606,6 +637,7 @@ void main() {
     );
     await wait(tester, 8000);
     await shot(tester, '19_bg_blur');
+    await holes('19_bg_blur');
     expect(tester.takeException(), isNull);
 
     // 어두운 화면.

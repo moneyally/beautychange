@@ -39,12 +39,21 @@ start() {
     while kill -0 $run 2>/dev/null; do
       sleep 10
       now=$(wc -c <"$say" 2>/dev/null || echo 0)
+      # 1분마다 앱 메모리·CPU 와 맥 전체 남은 메모리 (멈춤이 메모리 부족 때문인지 보려고).
+      if [ $((SECONDS % 60)) -lt 10 ]; then
+        pid=$(pgrep -f 'Runner.app/Runner' | head -1)
+        printf '%s 앱 %s · 맥 %s\n' "$(date +%T)" \
+          "$([ -n "$pid" ] && ps -o rss=,%cpu= -p "$pid" | awk '{printf "%dMB CPU %s%%", $1/1024, $2}')" \
+          "$(vm_stat | awk '/page size of/ {p=$8} /Pages free/ {f=$3} /Pages inactive/ {i=$3} END {printf "빈 메모리 %dMB", (f+i)*p/1048576}')" \
+          >>"$out/mem.txt"
+      fi
       if [ "$now" = "$size" ]; then still=$((still + 10)); else size=$now still=0; fi
       if [ "$still" -ge "${STALL_SEC:-600}" ]; then
         echo "STALL: ${still}초 동안 앱이 아무 말도 안 함 — 기록 남기고 끊음"
         limit 30 xcrun simctl io "$device" screenshot "$out/stall.png" >/dev/null 2>&1
         pid=$(pgrep -f 'Runner.app/Runner' | head -1)
         [ -n "$pid" ] && limit 60 sample "$pid" 5 -file "$out/stall_sample.txt" >/dev/null 2>&1
+        top -l 1 -o mem -n 15 >"$out/stall_top.txt" 2>/dev/null
         limit 60 xcrun simctl spawn "$device" log show --last 10m --style compact \
           --predicate 'process == "Runner"' 2>/dev/null | tail -600 >"$out/stall_log.txt"
         kill $run 2>/dev/null
